@@ -59,7 +59,7 @@ let libraryFlacOnly=false;
 let playlists=null,logoGreeting=null,navigation=null,queueViews=[],trackEditor=null,playerPages=null,albumSelection=null;
 const systemMotion=matchMedia('(prefers-reduced-motion: reduce)');
 const motionAllowed=()=>state.animations && !systemMotion.matches;
-const libraryFilters=['all','favorites','imports','videos','albums','playlists'];
+const libraryFilters=['all','favorites','imports','albums','playlists'];
 let libraryLoaded = false;
 const savedTrackIds = new Set();
 const current = () => state.tracks.find(t => t.id === state.currentId);
@@ -146,9 +146,10 @@ async function restoreLibrary() {
     const records = await dbRequest('readonly', store => store.getAll());
     for (const record of records) {
       if (['mediastore','document-tree','document'].includes(record.nativeSource?.provider)) {
+        if(record.kind==='video')continue; // Vídeo foi removido do Onda: o registro antigo fica guardado, mas não aparece nem toca.
         const referenced=materialize(record);state.tracks.push(referenced);savedTrackIds.add(record.id);
         if(record.storageVersion===3)audio.commitLinkedTrack?.(record.id);
-      } else if (record.file instanceof Blob) {
+      } else if (record.file instanceof Blob && record.kind!=='video') {
         const info=mediaInfo({name:record.fileName || record.file.name || '',type:record.file.type});
         if (record.tagVersion!==2 || info?.format==='FLAC' && !record.sampleRate) {
           const tags=await readTags(record.file);Object.assign(record,supplementTags(record,tags));if(tags.format==='FLAC')Object.assign(record,mergeNativeFormat(record,{...tags,formatVerified:true,nativeFormatVersion:1}));
@@ -242,7 +243,6 @@ function renderLibrary() {
   $('favorite-count').textContent = favoriteCount;
   $('tab-favorite-count').textContent = favoriteCount;
   $('import-count').textContent = state.tracks.filter(t=>!t.demo).length;
-  $('video-count').textContent = state.tracks.filter(t=>t.kind==='video').length;
   $('library-title').textContent = { all:'Minha Biblioteca', favorites:'Suas favoritas', imports:'Minha Biblioteca', demos:'Sessão ONDA', videos:'Seus vídeos', albums:albumView.selected?.title||'Seus álbuns', playlists:playlistView?.selected?.name || 'Suas playlists' }[state.filter];
   const videos=tracks.filter(t=>t.kind==='video').length;
   const songs=tracks.length-videos;

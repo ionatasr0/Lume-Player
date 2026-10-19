@@ -59,7 +59,7 @@ bridge.commitLinkedTrack=id=>{const linked=registered.get(id);if(!linked?.legacy
 bridge.command=json=>{const data=JSON.parse(json);commands.push(data);if(['play','video'].includes(data.action)&&activeLegacy&&activeLegacy!==data.track.id){legacyPrivate.delete(activeLegacy);activeLegacy='';}};
 let chosen=[newSong];
 const deliver=(requestId,items)=>queueMicrotask(()=>{globalThis.__ondaMusicDiscovery({requestId,type:'batch',items});globalThis.__ondaMusicDiscovery({requestId,type:'done'});});
-bridge.pickMusicFiles=(id,flac,videos)=>{pickerCalls++;assert.equal(flac,false);assert.equal(videos,true);deliver(id,chosen);};
+bridge.pickMusicFiles=(id,flac,videos)=>{pickerCalls++;assert.equal(flac,false);assert.equal(videos,false,'0.12: o seletor pede somente áudio');deliver(id,chosen);};
 bridge.scanMusic=id=>deliver(id,[sourceA,newSong]);bridge.scanMusicFolder=bridge.scanMusic;bridge.cancelMusicScan=()=>{};
 bridge.resolveMusic=(id,json)=>{
  const rows=[];for(const token of JSON.parse(json)){
@@ -97,13 +97,14 @@ let playlists=await readStore('playlists');assert.deepEqual(playlists[0].trackId
 // An unavailable original reports access trouble, never importing a replacement Blob.
 available=false;click('section-files');click('tab-imports');document.querySelector('[data-track="new-song"]').querySelector('[data-track-action=play]').click();await wait();
 assert.ok($('toast').textContent.includes('original'));assert.equal((await readStore()).find(t=>t.id==='new-song').file,undefined);available=true;
-// New video selections also remain original references and use the read-only media stream.
-chosen=[video];document.querySelector('[data-import]').click();await until(()=>$('music-discovery-dialog').open&&!$('discovery-review').hidden&&$('discovery-results').textContent.includes('Meu vídeo')&&!$('discovery-confirm').disabled);click('discovery-confirm');await until(()=>!$('music-discovery-dialog').open);
-rows=await readStore();const savedVideo=rows.find(t=>t.id==='new-video');assert.equal(savedVideo.file,undefined);assert.equal(savedVideo.kind,'video');click('tab-imports');document.querySelector('[data-track="new-video"]').querySelector('[data-track-action=play]').click();await wait();assert.ok($('audio').src.includes('/native-media/new-video'));
+// 0.12: vídeo foi removido. Uma seleção de vídeo é ignorada e nada é salvo.
+chosen=[video];document.querySelector('[data-import]').click();await until(()=>$('music-discovery-dialog').open&&$('discovery-status').textContent.includes('ignoradas')&&$('discovery-review').hidden);
+rows=await readStore();assert.equal(rows.find(t=>t.id==='new-video'),undefined,'vídeo não é salvo');$('music-discovery-dialog').close();await wait();
+click('tab-imports');document.querySelector('[data-track="new-song"]').querySelector('[data-track-action=play]').click();await wait();
 assert.ok(!legacyPrivate.has('a'),'changing source releases the old private audio copy');
 // Restart restores linked and unmatched legacy entries without recreating copies or changing IDs.
 const saved=settings();dom.window.close();frames.clear();dom=environment(saved);
 Object.assign(globalThis.OndaAndroid,{hasTrack:bridge.hasTrack,snapshot:()=> '{}',storageReport:bridge.storageReport,commitLinkedTrack:bridge.commitLinkedTrack});
 await import(pathToFileURL(root+'/app.js').href+'?alpha9-reload');document.getElementById('launch-enter')?.click();await wait();await wait();
-rows=await readStore();assert.equal(rows.length,5);assert.equal(rows.find(t=>t.id==='a').file,undefined);assert.equal(await rows.find(t=>t.id==='b').file.text(),'song-b');assert.deepEqual(settings().favorites,['a']);assert.equal(settings().futurePreference,'preserved');assert.deepEqual((await readStore('playlists'))[0].trackIds,['c','a','b']);
+rows=await readStore();assert.equal(rows.length,4);assert.equal(rows.find(t=>t.id==='a').file,undefined);assert.equal(await rows.find(t=>t.id==='b').file.text(),'song-b');assert.deepEqual(settings().favorites,['a']);assert.equal(settings().futurePreference,'preserved');assert.deepEqual((await readStore('playlists'))[0].trackIds,['c','a','b']);
 console.log('Alpha 9 integration passed: native manual add without Blobs, original-verified legacy linking, failed save protection, deferred cleanup, stable playback/IDs/edits/queue/playlists/favorites, unavailable originals, video streaming and restart.');dom.window.close();process.exit(0);

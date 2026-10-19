@@ -120,7 +120,7 @@ public final class MainActivity extends Activity {
         picker.setType("*/*");
         String[] types=params.getAcceptTypes();
         if (types.length>0 && types[0]!=null && types[0].startsWith("image/")) picker.putExtra(Intent.EXTRA_MIME_TYPES,new String[]{"image/*"});
-        else picker.putExtra(Intent.EXTRA_MIME_TYPES,new String[]{"audio/*","video/*","application/ogg","application/octet-stream"});
+        else picker.putExtra(Intent.EXTRA_MIME_TYPES,new String[]{"audio/*","application/ogg","application/octet-stream"});
         picker.putExtra(Intent.EXTRA_ALLOW_MULTIPLE,params.getMode()==FileChooserParams.MODE_OPEN_MULTIPLE);
         picker.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION|Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);
         try {startActivityForResult(picker,41);} catch (ActivityNotFoundException e) {callback.onReceiveValue(null);fileCallback=null;}
@@ -328,11 +328,12 @@ public final class MainActivity extends Activity {
       if(!validId(requestId))return;
       main.post(()->{
         if(pendingDocumentsRequest!=null){musicDiscovery.error(requestId,"busy","Conclua a seleção anterior.");return;}
-        pendingDocumentsRequest=requestId;pendingDocumentsFlac=flacOnly;pendingDocumentsVideos=videos;
+        // Vídeo foi removido do Onda (0.12): o seletor aceita apenas áudio.
+        pendingDocumentsRequest=requestId;pendingDocumentsFlac=flacOnly;pendingDocumentsVideos=false;
         Intent picker=new Intent(Intent.ACTION_OPEN_DOCUMENT);picker.addCategory(Intent.CATEGORY_OPENABLE);picker.setType("*/*");
         // File providers can report FLAC as audio/mpeg. The signature probe applies
         // the user's FLAC filter after selection, before the review or any addition.
-        picker.putExtra(Intent.EXTRA_MIME_TYPES,videos&&!flacOnly?new String[]{"audio/*","video/*","application/ogg","application/octet-stream"}:new String[]{"audio/*","application/ogg","application/octet-stream"});
+        picker.putExtra(Intent.EXTRA_MIME_TYPES,new String[]{"audio/*","application/ogg","application/octet-stream"});
         picker.putExtra(Intent.EXTRA_ALLOW_MULTIPLE,true);picker.putExtra(Intent.EXTRA_LOCAL_ONLY,true);
         picker.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION|Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);
         try{startActivityForResult(picker,45);}catch(ActivityNotFoundException e){pendingDocumentsRequest=null;musicDiscovery.error(requestId,"picker_unavailable","O seletor de arquivos do Android não está disponível.");}
