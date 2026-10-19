@@ -1,0 +1,75 @@
+package com.interbus.ondaplayer;
+
+import android.content.Context;
+import android.content.SharedPreferences;
+import org.json.*;
+
+/** A bookmark for the same native service. Reading never creates a service or plays audio. */
+final class NativeSessionStore {
+  private static SharedPreferences prefs(Context context){return context.getSharedPreferences("onda_native_session",Context.MODE_PRIVATE);}
+  static final class State {
+    JSONObject track;
+    JSONArray queue=new JSONArray();
+    String repeat="off",error="";
+    long position,duration;
+    float volume=.75f;
+    boolean muted,playing,buffering,light,amoled;
+  }
+  static State read(Context context){
+    SharedPreferences p=prefs(context);State state=new State();
+    try{String json=p.getString("track","");if(!json.isEmpty())state.track=new JSONObject(json);state.queue=new JSONArray(p.getString("queue","[]"));}catch(JSONException ignored){}
+    state.position=p.getLong("position",0);state.duration=p.getLong("duration",0);state.repeat=p.getString("repeat","off");
+    state.volume=p.getFloat("volume",.75f);state.muted=p.getBoolean("muted",false);state.light="light".equals(theme(context));state.amoled="amoled".equals(theme(context));
+    if(PlaybackService.instance!=null&&state.track!=null)try{
+      JSONObject live=new JSONObject(PlaybackService.snapshot);
+      if(state.track.optString("id").equals(live.optString("id"))){
+        state.playing=live.optBoolean("playing");state.buffering=live.optBoolean("buffering");state.error=live.optString("error");
+        state.position=(long)(live.optDouble("position")*1000);state.duration=(long)(live.optDouble("duration")*1000);
+        state.volume=(float)live.optDouble("volume",state.volume);state.muted=live.optBoolean("muted",state.muted);
+      }
+    }catch(JSONException ignored){}
+    return state;
+  }
+  static boolean available(Context context,JSONObject track){
+    if(track==null||track.optBoolean("video")||!MainActivity.validId(track.optString("id")))return false;
+    return track.optBoolean("demo")?track.optString("asset").matches("audio/(orbita|horizonte|mare)\\.mp3"):(MainActivity.musicFile(context,track.optString("id")).isFile()||NativeMusicFiles.uri(context,track.optString("id"))!=null);
+  }
+  static void save(Context context,JSONObject track,JSONArray queue,String repeat,long position,long duration,float volume,boolean muted){
+    if(track==null)return;
+    SharedPreferences p=prefs(context);SharedPreferences.Editor edit=p.edit();
+    String trackJson=track.toString(),queueJson=queue.toString();
+    if(!trackJson.equals(p.getString("track","")))edit.putString("track",trackJson);
+    if(!queueJson.equals(p.getString("queue","[]")))edit.putString("queue",queueJson);
+    edit.putString("repeat",repeat).putLong("position",Math.max(0,position)).putLong("duration",Math.max(0,duration)).putFloat("volume",volume).putBoolean("muted",muted).apply();
+  }
+  static void selectVideo(Context context,JSONObject data){
+    JSONObject track=data.optJSONObject("track");if(track==null||!track.optBoolean("video"))return;
+    State old=read(context);JSONArray queue=data.optJSONArray("queue");
+    save(context,track,queue!=null?queue:old.queue,data.optString("repeat",old.repeat),0,(long)(track.optDouble("duration")*1000),(float)data.optDouble("volume",old.volume),data.optBoolean("muted",old.muted));
+  }
+  static void saveVolume(Context context,float volume,boolean muted){prefs(context).edit().putFloat("volume",volume).putBoolean("muted",muted).apply();}
+  static boolean setTheme(Context context,String theme){
+    String next="light".equals(theme)?"light":"amoled".equals(theme)?"amoled":"dark";SharedPreferences p=prefs(context);
+    if(next.equals(p.getString("theme","dark")))return false;p.edit().putString("theme",next).apply();return true;
+  }
+  static String theme(Context context){return prefs(context).getString("theme","dark");}
+  static JSONObject listeningHistory(Context context){
+    try{return new JSONObject(prefs(context).getString("listening_history","{\"version\":1,\"entries\":{}}"));}catch(JSONException e){return new JSONObject();}
+  }
+  static void recordListening(Context context,String id){
+    if(!MainActivity.validId(id))return;
+    try{
+      JSONObject history=listeningHistory(context),entries=history.optJSONObject("entries");if(entries==null)entries=new JSONObject();
+      JSONObject old=entries.optJSONObject(id);int count=old==null?0:old.optInt("count");
+      entries.put(id,new JSONObject().put("count",Math.min(1000000,count+1)).put("lastPlayed",System.currentTimeMillis()));
+      if(entries.length()>5000){String oldest=null;long at=Long.MAX_VALUE;java.util.Iterator<String> keys=entries.keys();while(keys.hasNext()){String key=keys.next();long time=entries.getJSONObject(key).optLong("lastPlayed");if(time<at){oldest=key;at=time;}}if(oldest!=null)entries.remove(oldest);}
+      history.put("version",1).put("entries",entries);prefs(context).edit().putString("listening_history",history.toString()).apply();
+    }catch(JSONException ignored){}
+  }
+  static String snapshot(Context context){
+    State s=read(context);if(!available(context,s.track))return "{}";
+    try{return new JSONObject().put("id",s.track.optString("id")).put("playing",false).put("buffering",false)
+      .put("position",s.position/1000.0).put("duration",s.duration/1000.0).put("volume",s.volume).put("muted",s.muted)
+      .put("video",false).put("repeat",s.repeat).put("error","").put("queue",s.queue).toString();}catch(JSONException e){return "{}";}
+  }
+}

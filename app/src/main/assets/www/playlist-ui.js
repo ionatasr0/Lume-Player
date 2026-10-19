@@ -1,0 +1,168 @@
+import {normalize} from './core.js';
+import {cleanPlaylist,selectPlaylistTracks,editPlaylistTracks,preparePlaylistCover} from './playlists.js';
+
+export function setupPlaylists({getTracks,getFilter,persist,erase,notify,onChange,onSelect,onPlay,onRemoveTrack,escape,icon}) {
+  const $=id=>document.getElementById(id);
+  let records=[],activeId=null,draft=null,coverPreview=null,session=0,menuTrackId=null,menuPlaylistId=null,busy=false;
+  const covers=new Map(),temporary=new Set();
+  const active=()=>records.find(record=>record.id===activeId) || null;
+  const find=id=>records.find(record=>record.id===id);
+  const count=record=>selectPlaylistTracks(record,getTracks()).length;
+  const plural=value=>`${value} ${value===1 ? 'faixa' : 'faixas'}`;
+  function artwork(record) {
+    const previous=covers.get(record.id);
+    if(previous?.blob===record.cover)return previous.url;
+    if(previous)URL.revokeObjectURL(previous.url);
+    covers.delete(record.id);
+    if(!record.cover)return null;
+    const url=URL.createObjectURL(record.cover);covers.set(record.id,{blob:record.cover,url});return url;
+  }
+  function coverMarkup(record) {
+    const url=artwork(record);
+    if(url)return `<img src="${escape(url)}" alt="">`;
+    const art=record.trackIds.map(id=>getTracks().find(t=>t.id===id)?.artwork).filter(Boolean).filter((value,index,all)=>all.indexOf(value)===index).slice(0,4);
+    return art.length>1?`<span class="playlist-mosaic">${Array.from({length:4},(_,i)=>`<img src="${escape(art[i%art.length])}" alt="" loading="lazy">`).join('')}</span>`:art.length?`<img src="${escape(art[0])}" alt="">`:icon('logo');
+  }
+  function render(query='') {
+    $('playlist-count').textContent=records.length;
+    const selected=active();
+    $('playlist-detail').hidden=!selected;
+    $('playlist-grid').hidden=!!selected;
+    const filtered=records.filter(record=>normalize(record.name).includes(normalize(query).trim()));
+    $('playlist-grid').innerHTML=filtered.map(record=>`<article class="playlist-card"><button class="playlist-open" data-open-playlist="${escape(record.id)}" aria-label="Abrir playlist ${escape(record.name)}"><span class="playlist-cover">${coverMarkup(record)}</span><strong class="playlist-card-name">${escape(record.name)}</strong><span class="playlist-card-count">${plural(count(record))}${temporary.has(record.id) ? ' · nesta sessão' : ''}</span></button><button class="playlist-card-edit" data-edit-playlist="${escape(record.id)}" aria-label="Editar playlist ${escape(record.name)}">${icon('more')}</button></article>`).join('');
+    if(selected) {
+      $('playlist-detail-cover').innerHTML=coverMarkup(selected);
+      $('playlist-detail-name').textContent=selected.name;
+      $('playlist-detail-count').textContent=`${plural(count(selected))}${temporary.has(selected.id) ? ' · Salva só nesta sessão' : ''}`;
+      $('playlist-play').disabled=count(selected)===0;
+    }
+    return {selected,overview:!selected,empty:!selected && !filtered.length};
+  }
+  function updateRecord(record,saved) {
+    const index=records.findIndex(item=>item.id===record.id);
+    if(index===-1)records.unshift(record);else records[index]=record;
+    if(saved)temporary.delete(record.id);else temporary.add(record.id);
+    onChange();
+  }
+  function setEditorMessage(message='') {$('playlist-editor-message').textContent=message;$('playlist-editor-message').hidden=!message;}
+  function setBusy(value) {busy=value;$('save-playlist').disabled=value;$('pick-playlist-cover').disabled=value;$('playlist-editor').toggleAttribute('data-busy',value);}
+  function renderCover() {
+    if(coverPreview)URL.revokeObjectURL(coverPreview);coverPreview=null;
+    if(draft?.cover) {coverPreview=URL.createObjectURL(draft.cover);$('playlist-cover-preview').innerHTML=`<img src="${escape(coverPreview)}" alt="Prévia da capa">`;}
+    else $('playlist-cover-preview').innerHTML=icon('image');
+    $('clear-playlist-cover').hidden=!draft?.cover;
+  }
+  function renderEditorTracks() {
+    if(!draft)return;
+    const query=normalize($('playlist-track-search').value).trim();
+    const all=getTracks();const byId=new Map(all.map(track=>[track.id,track]));
+    const selected=draft.trackIds.map(id=>byId.get(id)).filter(Boolean);
+    const options=[...selected,...all.filter(track=>!draft.trackIds.includes(track.id))].filter(track=>!query || normalize(`${track.title} ${track.artist} ${track.album}`).includes(query));
+    $('playlist-editor-count').textContent=`${plural(selected.length)} ${selected.length===1 ? 'selecionada' : 'selecionadas'}`;
+    $('playlist-editor-tracks').innerHTML=options.map(track=>{
+      const index=draft.trackIds.indexOf(track.id);
+      return `<div class="editor-track"><label><input type="checkbox" data-pick-track="${escape(track.id)}"${index!==-1 ? ' checked' : ''}><span class="editor-track-label"><strong>${escape(track.title)}</strong><small>${escape(track.artist)}</small></span></label>${index!==-1 ? `<div class="editor-order"><span>${index+1}</span><button type="button" data-order-track="${escape(track.id)}" data-order="up" aria-label="Mover ${escape(track.title)} para cima"${index===0 ? ' disabled' : ''}>${icon('up')}</button><button type="button" data-order-track="${escape(track.id)}" data-order="down" aria-label="Mover ${escape(track.title)} para baixo"${index===draft.trackIds.length-1 ? ' disabled' : ''}>${icon('down')}</button></div>` : ''}</div>`;
+    }).join('') || '<p class="editor-no-tracks">Nenhuma faixa encontrada. Importe seus arquivos pela biblioteca.</p>';
+  }
+  function openEditor(id=null,trackId=null) {
+    if(busy)return;
+    const original=find(id);session++;
+    draft=original ? {...original,trackIds:[...original.trackIds]} : {id:crypto.randomUUID(),name:'',trackIds:trackId ? [trackId] : [],cover:null,createdAt:Date.now(),updatedAt:Date.now()};
+    $('playlist-name').value=draft.name;$('playlist-track-search').value='';$('playlist-cover-input').value='';
+    $('playlist-editor-title').textContent=original ? 'Sua playlist' : 'Nova playlist';
+    $('delete-playlist').hidden=!original;
+    setEditorMessage();renderCover();renderEditorTracks();
+    $('playlist-editor').showModal();$('playlist-name').focus();
+  }
+  function renderTrackMenu() {
+    const track=getTracks().find(track=>track.id===menuTrackId);if(!track)return;
+    $('track-menu-title').textContent=track.title;$('track-menu-subtitle').textContent=track.artist;
+    $('track-playlists').innerHTML=records.map(record=>`<button class="track-playlist-option" data-add-to-playlist="${escape(record.id)}"${record.trackIds.includes(track.id) ? ' disabled' : ''}><span>${escape(record.name)}</span><small>${record.trackIds.includes(track.id) ? 'Já está aqui' : '+ Adicionar'}</small></button>`).join('') || '<p class="editor-no-tracks">Sua primeira playlist pode começar por essa faixa.</p>';
+    $('remove-from-playlist').hidden=!menuPlaylistId;
+    $('menu-remove-track').hidden=!!track.demo;
+  }
+  function openTrackMenu(trackId) {
+    menuTrackId=trackId;menuPlaylistId=getFilter()==='playlists' ? activeId : null;renderTrackMenu();$('track-menu').showModal();
+  }
+  async function saveEditor(event) {
+    event.preventDefault();if(!draft || busy)return;
+    const record=cleanPlaylist({...draft,name:$('playlist-name').value.trim(),updatedAt:Date.now()},new Set(getTracks().map(track=>track.id)));
+    if(!record){setEditorMessage('Dê um nome para a sua playlist.');$('playlist-name').focus();return;}
+    const thisSession=session;setBusy(true);setEditorMessage('Salvando sua seleção…');
+    try {
+      const saved=await persist(record);updateRecord(record,saved);
+      if(thisSession===session){$('playlist-editor').close();activeId=record.id;onSelect(activeId);}
+      notify(saved ? 'Playlist salva. Dá o play!' : 'Playlist criada só nesta sessão: o navegador não permitiu guardá-la.');
+    } catch {setEditorMessage('Não foi possível salvar. Sua seleção continua aqui para tentar de novo.');}
+    finally {setBusy(false);}
+  }
+  $('playlist-form').addEventListener('submit',saveEditor);
+  $('playlist-editor').addEventListener('cancel',event=>{if(busy)event.preventDefault();});
+  $('playlist-editor').addEventListener('close',()=>{session++;draft=null;if(coverPreview)URL.revokeObjectURL(coverPreview);coverPreview=null;});
+  $('new-playlist').addEventListener('click',()=>openEditor());
+  $('empty-create').addEventListener('click',()=>openEditor(activeId));
+  $('playlist-grid').addEventListener('click',event=>{
+    const edit=event.target.closest('[data-edit-playlist]');if(edit){openEditor(edit.dataset.editPlaylist);return;}
+    const open=event.target.closest('[data-open-playlist]');if(open){activeId=open.dataset.openPlaylist;onSelect(activeId);}
+  });
+  $('playlist-back').addEventListener('click',()=>{activeId=null;onSelect(null);});
+  $('edit-playlist').addEventListener('click',()=>openEditor(activeId));
+  $('playlist-play').addEventListener('click',()=>{const selected=active();if(selected){const ids=selectPlaylistTracks(selected,getTracks()).map(track=>track.id);if(ids.length)onPlay(ids);}});
+  $('playlist-track-search').addEventListener('input',renderEditorTracks);
+  $('playlist-editor-tracks').addEventListener('change',event=>{
+    if(!draft || busy || !event.target.matches('[data-pick-track]'))return;
+    const id=event.target.dataset.pickTrack;draft.trackIds=editPlaylistTracks(draft.trackIds,id,event.target.checked ? 'add' : 'remove');renderEditorTracks();
+    [...$('playlist-editor-tracks').querySelectorAll('[data-pick-track]')].find(input=>input.dataset.pickTrack===id)?.focus({preventScroll:true});
+  });
+  $('playlist-editor-tracks').addEventListener('click',event=>{
+    const button=event.target.closest('[data-order-track]');if(!button || !draft || busy)return;
+    const id=button.dataset.orderTrack,action=button.dataset.order;draft.trackIds=editPlaylistTracks(draft.trackIds,id,action);renderEditorTracks();
+    const target=[...$('playlist-editor-tracks').querySelectorAll('[data-order-track]')].find(item=>item.dataset.orderTrack===id && item.dataset.order===action && !item.disabled);
+    (target || [...$('playlist-editor-tracks').querySelectorAll('[data-pick-track]')].find(input=>input.dataset.pickTrack===id))?.focus({preventScroll:true});
+  });
+  $('pick-playlist-cover').addEventListener('click',()=>$('playlist-cover-input').click());
+  $('clear-playlist-cover').addEventListener('click',()=>{if(draft && !busy){draft.cover=null;renderCover();}});
+  $('playlist-cover-input').addEventListener('change',async event=>{
+    const file=event.target.files[0];if(!file || !draft || busy)return;
+    const thisSession=session;setBusy(true);setEditorMessage('Preparando sua capa…');
+    try{const cover=await preparePlaylistCover(file);if(thisSession===session && draft){draft.cover=cover;renderCover();setEditorMessage();}}
+    catch(error){if(thisSession===session)setEditorMessage(error.message);}
+    finally{setBusy(false);event.target.value='';}
+  });
+  $('delete-playlist').addEventListener('click',()=>{if(!draft || busy)return;$('playlist-delete-description').textContent=`A playlist “${find(draft.id)?.name || draft.name}” será removida deste aparelho.`;$('playlist-delete-dialog').showModal();});
+  $('confirm-delete-playlist').addEventListener('click',async()=>{
+    if(!draft || busy)return;const id=draft.id;setBusy(true);$('confirm-delete-playlist').disabled=true;
+    try {
+      await erase(id);records=records.filter(record=>record.id!==id);temporary.delete(id);
+      const previous=covers.get(id);if(previous)URL.revokeObjectURL(previous.url);covers.delete(id);
+      if(activeId===id)activeId=null;
+      $('playlist-delete-dialog').close();$('playlist-editor').close();onSelect(activeId);onChange();notify('Playlist excluída. As faixas continuam na biblioteca.');
+    } catch {notify('Não foi possível excluir a playlist. Tente novamente.');}
+    finally{setBusy(false);$('confirm-delete-playlist').disabled=false;}
+  });
+  $('track-playlists').addEventListener('click',async event=>{
+    const button=event.target.closest('[data-add-to-playlist]');if(!button)return;
+    const previous=find(button.dataset.addToPlaylist),id=menuTrackId;if(!previous || !id)return;
+    button.disabled=true;
+    const record={...previous,trackIds:editPlaylistTracks(previous.trackIds,id,'add'),updatedAt:Date.now()};
+    try{const saved=await persist(record);updateRecord(record,saved);renderTrackMenu();notify(saved ? `Adicionada a “${record.name}”.` : 'Adicionada só nesta sessão: o navegador não permitiu salvar.');}
+    catch{button.disabled=false;notify('Não foi possível salvar a alteração. Tente novamente.');}
+  });
+  $('track-new-playlist').addEventListener('click',()=>{const id=menuTrackId;$('track-menu').close();openEditor(null,id);});
+  $('remove-from-playlist').addEventListener('click',async()=>{
+    const previous=find(menuPlaylistId),id=menuTrackId;if(!previous || !id)return;
+    $('remove-from-playlist').disabled=true;
+    try{const record={...previous,trackIds:editPlaylistTracks(previous.trackIds,id,'remove'),updatedAt:Date.now()};const saved=await persist(record);updateRecord(record,saved);$('track-menu').close();notify('Faixa removida da playlist. Continua na biblioteca.');}
+    catch{notify('Não foi possível salvar a alteração. Tente novamente.');}
+    finally{$('remove-from-playlist').disabled=false;}
+  });
+  $('menu-remove-track').addEventListener('click',()=>{const id=menuTrackId;$('track-menu').close();onRemoveTrack(id);});
+  return {
+    get records(){return records;},get active(){return active();},get temporaryCount(){return temporary.size;},get menuTrack(){return menuTrackId;},
+    restore(values){const available=new Set(getTracks().map(track=>track.id));records=values.map(record=>cleanPlaylist(record,available)).filter(Boolean);onChange();},
+    render,openEditor,openTrackMenu,cover:coverMarkup,tracks:query=>selectPlaylistTracks(active(),getTracks(),query),
+    select(id){activeId=find(id) ? id : null;},
+    withoutTrackRecords(id){return records.filter(record=>record.trackIds.includes(id)).map(record=>({...record,trackIds:record.trackIds.filter(trackId=>trackId!==id),updatedAt:Date.now()}));},
+    forgetTrack(id){records=records.map(record=>({...record,trackIds:record.trackIds.filter(trackId=>trackId!==id)}));onChange();}
+  };
+}

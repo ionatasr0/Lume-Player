@@ -1,0 +1,19 @@
+{
+  "name": "onda-player-android",
+  "version": "1.9.1",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test tests/*.test.js",
+    "test:integration": "node tests/integration/alpha9.mjs --native",
+    "test:layout": "node tests/integration/player-layout-browser.cjs",
+    "test:library-native": "python3 tests/run-native-library.py",
+    "test:library-ui": "node tests/integration/library-engine-browser.cjs",
+    "test:launch": "node tests/integration/launch-browser.cjs"
+  },
+  "androidVersion": "0.11.1-alpha",
+  "devDependencies": {
+    "fake-indexeddb": "6.2.6",
+    "jsdom": "30.1.3"
+  }
+}

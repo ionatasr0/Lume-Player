@@ -1,0 +1,591 @@
+# Onda Player — Alpha 11.1 — Abertura animada e interface limpa (0.11.1-alpha)
+
+Atualização sobre a Alpha 11, sem alterar o motor de áudio, a biblioteca SAF,
+o equalizador, as playlists ou os favoritos. Pacote com.interbus.ondaplayer,
+versionCode 14, Android 8 ou superior e mesma assinatura de teste anterior.
+Instale Onda-Player-0.11.1-alpha.apk por cima da versão atual, sem desinstalar
+nem limpar os dados. Os projetos Windows e web não foram alterados.
+
+Foram removidos os atalhos de adicionar e configurações do cabeçalho, a lupa
+no Início e o X do cabeçalho da página de configurações. A navegação inferior
+continua oferecendo Configurações, Início e Minha Biblioteca. A biblioteca
+mantém seleção de arquivos, pastas e busca; a personalização do Início permanece.
+
+Ao iniciar uma nova sessão da interface, uma abertura de aproximadamente 1,6 s
+mostra a logo, ondinhas animadas e exatamente “Aperte o play. Desligue o resto.”.
+Um toque em qualquer ponto dispensa a abertura. Ela não volta ao navegar entre
+páginas ou retomar a mesma sessão em segundo plano. Não toca músicas, muda a
+fila ou envia comandos ao serviço. As cores acompanham o tema. Com animações
+desligadas ou movimento reduzido do sistema, o app abre diretamente na interface.
+A saída usa temporizador independente do evento de fim da animação, evitando
+que um evento perdido deixe a tela de abertura presa. Voltar/Esc também fecha.
+
+Validação: passaram os 149 testes JavaScript/JVM e as integrações de migração e
+armazenamento existentes. No Chromium, foram verificados a animação real das
+ondas, o texto, duração e dispensa, movimento reduzido, acesso às configurações,
+a ausência dos quatro controles, retomada sem repetir a abertura, preservação
+de referências/favoritos/preferências e zero comandos de play/pause/seek pela
+abertura. A integração de layout passou novamente com fila de 203 faixas e
+nove resoluções, mantendo player sem rolagem e controles sem sobreposição.
+Não houve execução em aparelho ou emulador Android; aparência e ciclo real de
+abertura/retomada no WebView precisam de conferência no aparelho.
+
+Teste específico: npm run test:launch (Chromium/Playwright; ONDA_CHROMIUM permite
+informar um executável). O arquivo android_launch_patch.py reproduz a mudança
+após os patchers da Alpha 11 em sync_web.py. Os demais comandos continuam abaixo.
+
+---
+
+# Onda Player — Alpha 11 — Onda Library Engine e queixo (0.11.0-alpha)
+
+Atualização sobre a Alpha 10.1. Pacote com.interbus.ondaplayer, versionCode 13,
+Android 8 ou superior, SDK 36 e mesma chave de assinatura de teste das versões anteriores.
+Instale Onda-Player-0.11.0-alpha.apk por cima da versão existente, sem desinstalar
+nem limpar os dados, para conservar biblioteca, playlists, favoritos e preferências.
+O projeto Android é independente dos projetos Windows e web.
+
+## Biblioteca de músicas
+
+Abra Configurações > Biblioteca de músicas > Adicionar pasta. O seletor nativo SAF
+permite autorizar uma pasta por vez, no aparelho ou no cartão. Repita para adicionar
+outras. A primeira leitura começa após a autorização; as próximas verificações
+acontecem ao abrir o aplicativo, ao retornar após pelo menos cinco minutos e em
+Atualizar biblioteca. Desligue Atualização automática se preferir atualizar manualmente.
+A sincronização acontece com o aplicativo aberto e não cria serviço ou agendamento
+extra em segundo plano. Ela não depende de notificações de alterações do SAF.
+
+Apenas as pastas escolhidas são percorridas. Incluir subpastas controla a recursão;
+desligar a opção não exclui músicas cadastradas. A seção informa os locais, a
+quantidade de músicas, o andamento, a última atualização e erros de acesso.
+Adicionar pasta à biblioteca também está disponível em Identificar músicas.
+A busca manual anterior em Music/Download e a seleção de vários arquivos continuam.
+
+O índice nativo SQLite guarda a identidade do documento (provedor + document ID),
+as associações às pastas e os metadados. Tamanho e data de modificação válidos
+permitem reutilizar os dados sem reler áudio. Quando a data não é fornecida, o
+arquivo é conferido novamente para evitar presumir que não mudou. Novos arquivos
+recebem referências; modificações atualizam os metadados conservando o ID e as
+edições pessoais. Pastas sobrepostas usam a mesma identidade e cópias de conteúdo
+são comparadas com SHA-256 completo, em blocos de 64 KiB. Arquivos idênticos que
+depois divergirem são separados. Lotes de até 50 registros chegam à interface.
+
+Arquivos ausentes, permissões revogadas e armazenamento desconectado são marcados
+como indisponíveis; registros, playlists e favoritos permanecem. Uma enumeração
+incompleta ou cancelada não serve como prova de exclusão. Remover pasta interrompe
+a sincronização do local sem remover suas faixas. Autorizações necessárias às
+músicas já cadastradas são conservadas. As URIs usam permissões persistentes de
+leitura, independentes de READ_MEDIA_AUDIO. O Android continua controlando as
+restrições do seletor, inclusive raiz de Download, raízes de armazenamento e
+Android/data ou Android/obb nas versões em que forem bloqueadas. Se necessário,
+escolha uma subpasta existente. Referências não são caminhos absolutos.
+
+FLAC, MP3, WAV, AAC, M4A, OGG e OPUS entram na inspeção nativa. MediaExtractor e os
+decodificadores disponíveis no aparelho verificam o conteúdo; PCM/WAV usa o caminho
+PCM do mecanismo existente. FLAC mantém a verificação de assinatura e STREAMINFO,
+mesmo com nome/MIME incorretos. Arquivos corrompidos ou sem suporte são reportados
+sem adicionar uma fonte falsa. Capa reduzida, título, artista, álbum, duração,
+formato, tamanho, taxa, bits e modificação são guardados quando disponíveis.
+A compatibilidade de cada codificação depende do Android e do aparelho.
+
+O filtro Somente FLAC, em Minha Biblioteca, modifica somente a visualização.
+Desmarcá-lo mostra novamente os outros formatos; nada é excluído do banco.
+A seleção manual antiga conserva seu filtro próprio de importação. A nova
+sincronização por pastas sempre procura todos os formatos compatíveis.
+
+Nenhum áudio/vídeo é copiado para a área privada ou para IndexedDB: são guardados
+vínculos, informações e capas pequenas. As cópias de versões antigas continuam
+protegidas pelo fluxo de vinculação e confirmação já existente; a sincronização
+não descarta sua única cópia. Nenhum original é escrito, movido ou excluído.
+
+## Próximas músicas e queixo
+
+Há uma única página de fila, agora chamada Próximas músicas, com um botão de voltar,
+total de faixas e a lista rolável. Foram retiradas as abas Player / A seguir, o
+botão Equalizador — Em preparação e o antigo painel de fila duplicado. Os acessos
+externos do app direcionam à mesma página. O botão de voltar e o voltar do Android
+retornam ao player expandido. Capas, seleção, artistas, reordenação e remoção da
+fila continuam; remover da fila não exclui a música.
+
+O queixo é o botão integrado à parte inferior do player. Sua superfície inteira
+abre a fila. Exibe exatamente PRÓXIMA FAIXA, capa, título e artista da próxima
+seleção da fila existente, respeitando sua ordem e repetição. Sem próxima seleção,
+mostra FIM DA FILA, conserva o acesso e não inventa dados. Ele não contém transporte,
+instância de áudio, serviço, fila ou estado de reprodução próprio. Substitui o
+antigo botão A seguir; o botão de avançar faixa permanece.
+
+O mesmo player expandido continua sem rolagem vertical, com capa dimensionada
+pelo espaço disponível, controles circulares existentes, volume, equalizador
+nativo de dez bandas, logo e O mundo pode esperar um pouco. com digitação.
+O player compacto e seus gestos de abertura/recolhimento foram preservados.
+O queixo encaixa no limite inferior útil; as barras e recortes do Android são
+tratados uma só vez no contêiner nativo. Clássico, Claro, AMOLED e Vidro permanecem.
+
+A fila entra de baixo para cima em 200 ms e retorna na direção inversa. A barra
+de progresso tem 6 px, brilho discreto e uma onda leve em SVG/CSS. O input range
+continua sendo o controle real, com toque, arraste, teclado e tempos. A decoração
+não recebe eventos. Animações respeitam o ajuste do aplicativo e movimento
+reduzido do sistema; a onda pausa junto com a reprodução.
+
+## Validação desta versão
+
+Os testes disponíveis cobrem, separadamente:
+
+- 149 testes de regras e módulos JavaScript/JVM: armazenamento, formato, fila, navegação, volume,
+  EQ, widgets, playlists, favoritos, filtro, queixo e preservação de dados.
+- Scanner de produção LibraryEngine executado em JVM com SQLite real: uma/várias
+  pastas, sobreposição, arquivos novos/modificados/ausentes/corrompidos, cópias
+  idênticas, divergência posterior, subpastas, perda/recuperação de acesso simulada,
+  interrupção, exclusão de pasta, reabertura do índice e 3.000 arquivos inalterados
+  com zero releituras do conteúdo. Adaptadores de documentos e metadados são
+  substitutos controlados; este teste não é uma execução do SAF no Android.
+- Integração Chromium com ponte controlada: duas pastas, lotes idempotentes,
+  banco IndexedDB, referências sem Blob, edições preservadas, filtro de exibição,
+  sincronização sem comandos de play/pause/seek, queixo clicável, estados de
+  próxima/fim, toque e arraste do progresso, transições e movimento reduzido.
+- Layout Chromium: 203 faixas, rolagem por toque repetida até a última, rotação,
+  reordenação/remoção, volume/EQ e player sem rolagem nem controles sobrepostos em
+  390×844, 390×774, 360×640, 320×568, 320×480, 844×390, 640×360, 568×320 e 1280×900.
+- Integração anterior de migração segura: falha transacional, liberação adiada,
+  IDs/edições/playlists/favoritos e referências de vídeo após reiniciar.
+
+O APK é compilado com SDK 36, alinhado e assinado com a mesma chave de teste.
+Não há aparelho ou emulador Android nesta execução. O seletor nativo, SD físico,
+permissões após reinício real do dispositivo, codecs/FLAC, efeitos do EQ e áreas
+seguras com gestos/três botões precisam ser conferidos no aparelho. Os testes de
+ponte e SQLite não equivalem a essas verificações físicas.
+
+## Reproduzir compilação e testes
+
+```sh
+python3 sync_web.py --source /caminho/para/onda-source/dist
+npm install
+npm test
+npm run test:integration
+npm run test:library-native
+ONDA_CHROMIUM=/caminho/do/chromium npm run test:layout
+ONDA_CHROMIUM=/caminho/do/chromium npm run test:library-ui
+ONDA_ANDROID_SDK=/caminho/do/android-sdk python3 build.py
+```
+
+Os testes de navegador exigem Playwright (ou o runtime indicado por
+CODEX_PRIMARY_RUNTIME_NODE_MODULES). O teste nativo usa JDK e quatro dependências
+Maven com SHA-256 fixado; são obtidas na primeira execução em .toolchain/library-tests.
+A compilação não exige essas dependências nem Gradle: build.py usa JDK, aapt2, D8,
+zipalign e apksigner do SDK. Os patchers android_* reproduzem a UI Android sobre a
+base web 1.9.1 sem modificar o site original.
+
+---
+
+## Histórico — notas de versões anteriores (comportamento pode ter sido substituído acima)
+
+# Onda Player — Alpha 10.1 — Player único e fila rolável (0.10.1-alpha)
+
+Base web 1.9.1. Android 8.0 ou superior, compilação para API 36.
+
+## Instalação
+
+Instale Onda-Player-0.10.1-alpha.apk por cima da versão anterior.
+O pacote com.interbus.ondaplayer e a chave de assinatura foram mantidos.
+Não desinstale nem limpe os dados para preservar as importações e preferências.
+A biblioteca do aplicativo é independente da biblioteca do navegador.
+
+## Alpha 10.1 — somente APK Android
+
+A navegação inferior passa a ser Configurações, Início e Minha Biblioteca. A antiga
+página Player foi removida. O app abre no Início; toque na capa ou no nome da faixa
+no mini-player para abrir o único player completo. O mini-player acompanha as três
+páginas e desaparece enquanto o player completo está aberto. Ambos controlam a
+mesma reprodução, sem reinício, cópia de áudio ou troca do elemento de mídia.
+
+O player completo não tem rolagem vertical. A capa se ajusta ao espaço restante
+na tela, com título limitado a duas linhas, artista, formato, progresso, botões
+circulares antigos e atalhos para A seguir, Volume e Equalizador. Em paisagem,
+capa e controles ficam lado a lado. A logo aparece no canto superior esquerdo com
+“O mundo pode esperar um pouco.” em efeito de digitação. Desligar as animações
+ou ativar movimento reduzido no sistema mostra a frase inteira imediatamente.
+
+A fila mantém rolagem vertical independente: tanto A seguir quanto o painel
+lateral têm altura limitada à janela, sem crescer junto com centenas de faixas.
+Deslizar sobre capas e nomes rola a lista; apenas a alça inicia a reordenação.
+A rotação mantém a fila aberta. Remover uma faixa da fila não exclui o arquivo,
+a biblioteca, a playlist ou o favorito.
+
+Os espaços das barras do Android são aplicados uma vez no contêiner nativo. A
+WebView recebe esses insets zerados, mas continua recebendo atualizações de barras,
+recortes e teclado. A navegação flutuante fica a 10 px da área útil (8 px em
+paisagem), e o player ocupa a altura útil sem reservar outra barra inferior.
+A correção dos insets precisa ser conferida também no aparelho, com a navegação
+por gestos e com os três botões do Android.
+
+Uma playlist abre como página própria: capa (ou mosaico das capas), nome, total
+de faixas e duração, Reproduzir, Aleatório, Editar e Fixar no início. A busca é
+exclusiva daquela playlist. Voltar no Android retorna à lista de playlists.
+Nessa página não aparecem a identificação, os filtros ou a busca geral da biblioteca.
+
+O início mostra últimas tocadas, playlist preferida e artista preferido. Em
+Personalizar, escolha a playlist e o artista; sem escolha de artista, o app usa
+seu artista mais ouvido quando houver histórico. Não há histórico de demonstração
+inventado. O serviço nativo registra uma reprodução após um segundo ainda tocando,
+uma vez por carregamento de faixa, inclusive em segundo plano. A interface lê esse
+histórico ao abrir ou voltar ao app e mantém as escolhas pessoais separadas.
+
+O tema AMOLED usa fundo #000000 no app, no player completo, nas barras do Android
+e nos widgets. O tema branco, o clássico escuro e a opção independente Vidro
+continuam disponíveis. Os elementos flutuantes mantêm contraste e os reflexos do
+Vidro são estáticos. O layout atende retrato, paisagem e janelas largas como base
+para o trabalho futuro no Windows; esta entrega continua sendo um APK Android.
+
+### FLAC exibido como MP3
+
+A identificação nativa agora confere a assinatura do áudio e o STREAMINFO do
+FLAC antes de aplicar o filtro. Reconhece FLAC mesmo com nome/MIME de MP3, incluindo
+arquivos com um prefixo ID3v2. Também distingue um cabeçalho real MPEG Layer III.
+São lidos formato, taxa de amostragem, bits, canais e duração disponíveis. Não há
+conversão, recodificação ou nova cópia do áudio. Renomear um MP3 para .flac não faz
+o app tratá-lo como um FLAC verdadeiro.
+
+Cadastros antigos são inspecionados em segundo plano na abertura, com as permissões
+já concedidas. Apenas os campos técnicos verificados são corrigidos; IDs, nomes
+editados, artista, álbum, capas, favoritos e playlists são preservados. Referências
+nativas corrigidas são persistidas sem Blob. Uma cópia antiga ainda não vinculada
+pode ter a etiqueta conferida sem regravar seu Blob nem apagar seu único exemplar.
+Vincular originais agora também impede que um rótulo MP3 antigo substitua um FLAC
+verificado. Toque no pequeno indicador de formato para consultar os dados da faixa.
+
+O seletor oferece áudios compatíveis antes da conferência, pois o provedor Android
+pode informar um MIME incorreto. Filtrar FLAC continua marcado por padrão na
+identificação e a exclusão acontece antes da revisão/adição. A consulta permanece
+limitada a Music/Download e subpastas acessíveis, no aparelho e no SD. Arquivos de
+mensageiros, gravações e temporários continuam excluídos. A seleção avulsa explícita
+continua disponível com autorização persistente e sem copiar as músicas.
+
+### Validação desta entrega
+
+Passaram 141 testes automatizados, incluindo o leitor nativo com um FLAC real de
+24 bits, FLAC em taxas diferentes, prefixo ID3, cabeçalhos truncados, MP3 real,
+correção de cadastros, filtro pelo conteúdo, histórico e preservação das preferências.
+A integração de armazenamento verificou importação sem Blob, migração com falha de
+gravação e limpeza adiada, nomes/IDs/queue/favoritos/playlists e reabertura.
+
+A interface foi executada em Chromium com 203 faixas e dimensões 390×844,
+390×774, 360×640, 320×568, 320×480, 844×390, 640×360, 568×320 e 1280×900.
+A verificação cobre rolagem por toque nas duas filas, acesso à última faixa,
+rotação, reordenação, remoção sem apagar o original, player sem rolagem ou
+sobreposição, navegação e configurações, temas, digitação e movimento reduzido,
+playlist/busca, formato e preservação da biblioteca. Volume e EQ continuam na
+mesma sessão de áudio. A ponte nativa nesses testes de interface é um
+dublê de teste, não um aparelho Android. O Java do APK foi compilado para SDK 36,
+e a assinatura foi conferida contra a Alpha 10. Não houve teste em aparelho ou
+emulador; leitura física do SD, permissões reais e decodificação no M34 continuam
+dependendo da conferência no dispositivo. O site publicado e seu código não foram
+alterados.
+
+Comandos de verificação: npm test; npm run test:integration. Para a integração
+visual: instale Playwright e execute npm run test:layout.
+ONDA_CHROMIUM pode apontar para um Chrome local; ONDA_QA_OUTPUT define a pasta
+somente local dos resultados visuais. O build continua por python3 build.py ou
+pelo projeto Android/Gradle existente.
+
+## Leitura direta dos originais — mantida da Alpha 9
+
+Esta versão troca a importação de mídias por vínculos de leitura aos arquivos
+originais. A versão web publicada não foi alterada. O Android não cria novas
+cópias de áudio/vídeo no IndexedDB nem em files/music. A biblioteca salva caminhos
+content:// com autorização persistente, títulos, artistas, álbuns, preferências e
+miniaturas de capa reduzidas. A leitura usa o mesmo serviço, EQ, fila e widgets.
+
+Adicionar músicas, Identificar músicas > Escolher arquivos, Music/Download e a
+seleção de pastas no SD usam referências nativas. Arquivos avulsos são escolhidos
+por ACTION_OPEN_DOCUMENT com acesso persistente de leitura e seleção múltipla.
+O seletor prioriza arquivos locais. Pastas do SD continuam usando permissões de
+árvore; a busca automática continua restrita a Music/Download nos volumes montados.
+Os originais nunca são modificados, movidos ou excluídos.
+
+A ponte antiga de envio de bytes beginTrack/appendTrack/finishTrack/abortTrack
+foi removida. Reabrir a biblioteca não recria arquivos. Áudios tocam diretamente
+por MediaPlayer.setDataSource(Context, Uri). Vídeos usam uma resposta somente de
+leitura a partir do original, com Content-Range e Cache-Control: no-store, mantendo
+a experiência de vídeo e o seek sem criar cache de mídia no aplicativo.
+
+### Migrar cópias antigas e liberar espaço
+
+Abra Configurações > Arquivos no aparelho > Localizar originais de versões
+anteriores. Identifique os arquivos ou escolha seus originais no seletor Android.
+A revisão marca as correspondências como Vincular original. Confirme para migrar.
+A comparação usa SHA-256 do conteúdo completo, sem confiar apenas no título.
+
+O ID da faixa, os títulos/álbuns editados, as capas existentes, favoritos e vínculos
+das playlists são mantidos. O original é revalidado antes de preparar a migração.
+Quando existe uma cópia privada nativa, seu hash também precisa corresponder.
+O cadastro sem Blob só é aplicado após a transação de persistência terminar;
+somente então o app autoriza a remoção da cópia privada comprovadamente igual.
+Uma falha ao salvar deixa a cópia antiga e os registros preservados. Uma retomada
+após encerramento entre persistência e limpeza tenta concluir a mesma limpeza.
+
+Se a cópia antiga estiver em reprodução, sua limpeza espera a liberação desse
+reprodutor, normalmente ao trocar de faixa. Arquivos sem original correspondente,
+sem permissão, fora do cartão inserido ou alterados não são apagados por uma
+migração sem prova. Eles continuam identificados como cópias antigas pendentes.
+Não há limpeza indiscriminada dos dados do app. O painel informa a quantidade de
+faixas com cópias antigas e o espaço ocupado por Blobs antigos e arquivos privados.
+O Android/WebView pode atualizar a contabilização de espaço de forma assíncrona.
+
+Remover uma faixa da biblioteca remove o vínculo/cadastro e eventuais cópias antigas
+do Onda; nunca exclui o original. Retirar o cartão ou remover/mover um original pode
+interromper seu acesso. O app mostra uma mensagem para recuperar esse acesso, em
+vez de criar uma cópia de segurança. A disponibilidade depende das permissões e
+dos volumes mantidos pelo Android e pelo provedor selecionado.
+
+### Verificação da Alpha 9
+
+Passaram 133 testes automatizados do pacote Android, incluindo armazenamento sem
+Blob, seleção manual nativa, proteção transacional de cópias antigas, verificação
+de conteúdo, vários volumes, cancelamento/permissões, limpeza adiada e intervalos
+de leitura maiores que 4 GB. O teste de integração com DOM e IndexedDB verificou
+adição manual sem cópia, migração com nomes/IDs preservados, falha de gravação,
+reabertura, fila/favoritos/playlists, original indisponível e streaming de vídeo.
+A integração anterior de EQ, widgets, orientação e gestos também passou.
+
+O APK foi compilado e assinado com a chave anterior. Não houve execução em aparelho
+ou emulador. A leitura e a contabilização física de espaço no M34/SD precisam de
+validação no dispositivo. Não foi publicada uma alteração na versão web.
+
+## Cartão SD — integração mantida
+
+A busca agora enumera MediaStore.getExternalVolumeNames e consulta cada volume
+montado, incluindo cartões removíveis, com URIs específicas do volume. Nos Androids
+8 e 9, os limites das consultas e a validação de referências consideram também os
+pontos de montagem do SD retornados pelo sistema, além do armazenamento principal.
+A pesquisa permanece restrita a Music e Download, com subpastas e filtro FLAC.
+
+Para músicas não indexadas no cartão, use Minha Biblioteca > Identificar músicas >
+Escolher pasta do SD. No seletor do Android, abra Music no cartão e confirme Usar
+esta pasta. O acesso é somente de leitura, persistido com a permissão de diretório
+do Android, e não depende de READ_MEDIA_AUDIO para tocar os arquivos dessa pasta.
+Os áudios continuam no cartão; o app guarda referências e miniaturas. Não há cópia
+da música, novo player ou alteração dos arquivos originais.
+
+O seletor de pastas do Android 11+ pode bloquear a raiz de Download. Nesse caso,
+autorize uma subpasta já existente dentro de Download, ou use seleção de arquivos.
+A raiz do cartão e pastas fora de Music/Download não são aceitas. Pastas autorizadas
+entram nas buscas seguintes, mesmo se seus arquivos continuarem fora do índice.
+Uma busca mostra os locais consultados e avisa sobre fontes sem acesso.
+
+Os testes cobrem vários volumes montados, SD sem armazenamento principal, caminhos
+legados, limites de subpastas, URIs persistentes, reabertura, deduplicação entre
+MediaStore e pastas, falta de acesso e manutenção da reprodução/favoritos/playlists.
+Passaram 101 testes web e 124 testes Android, além das integrações de interface
+para navegador, MediaStore e documentos do SD. A seleção real e o SD físico ainda
+precisam ser validados no aparelho. Não houve teste em aparelho ou emulador.
+
+## Identificar músicas
+
+Abra Minha Biblioteca > Identificar músicas. O filtro FLAC vem marcado: desmarque
+para incluir outros formatos de áudio. A revisão mostra novas músicas, duplicatas
+e arquivos ignorados. Marque as faixas desejadas e confirme para adicioná-las.
+Repita a busca sempre que baixar músicas novas. Nada altera os arquivos originais.
+
+### Android
+
+Buscar no aparelho solicita READ_MEDIA_AUDIO no Android 13+; no Android 8–12,
+READ_EXTERNAL_STORAGE, declarada com maxSdkVersion 32. A consulta ao MediaStore.Audio
+é restrita a Music/ e Download/, incluindo subpastas e volumes externos acessíveis.
+O filtro FLAC é aplicado ao conteúdo identificado antes da revisão e da leitura completa para deduplicação.
+Pastas de WhatsApp/Telegram, gravações, temporários e mídias sinalizadas como
+alarme, toque, notificação ou gravação são descartadas. Não há acesso irrestrito
+a todo o armazenamento nem permissão de escrita.
+
+O conteúdo é comparado com SHA-256 em blocos, sem guardar o áudio na memória todo
+nem copiar músicas para a área privada do aplicativo. A pesquisa ocorre fora da
+interface e pode ser cancelada. Depois da confirmação, o app salva referências
+content:// e miniaturas, além de título, artista, álbum e duração disponíveis.
+O serviço, o EQ, a notificação e os widgets usam a reprodução existente. Referências
+a pastas autorizadas usam document-tree e sobrevivem a sessões e reinícios enquanto
+a permissão e o cartão continuarem disponíveis.
+
+As referências são persistidas e validadas contra permissões, existência, tamanho,
+data e versão do MediaStore. Uma nova busca pode recuperar uma referência antiga
+apenas quando encontra os mesmos bytes, mantendo IDs, nomes editados e playlists.
+Se o usuário remover ou alterar um arquivo, retirar a permissão ou desmontar um
+volume, a faixa não poderá tocar até recuperar o acesso. Os registros são mantidos.
+
+Downloads que o Android não expõe na coleção de áudio não podem ser descobertos
+por essa consulta. Use Escolher arquivos para autorizá-los manualmente em Music ou
+Download. A seleção manual também mantém uma referência persistente, sem copiar o áudio.
+Não existe uma busca simulada para arquivos que o sistema não disponibilizou.
+
+### Navegador, iOS e PC
+
+Escolher pasta usa seleção de diretório autorizada, quando disponível, ou o campo
+de seleção de pasta do navegador. Escolha a raiz Music ou Download (Downloads no
+PC também é aceito). A leitura inclui subpastas, ignorando as regiões indesejadas.
+Se o navegador não oferece pastas, Escolher arquivos permite seleção múltipla.
+Arquivos avulsos não informam sua pasta real: a interface orienta selecionar as
+duas pastas, sem alegar um acesso automático que o navegador não oferece.
+
+O filtro atua antes de ler metadados e conteúdo. SHA-256 encontra cópias com nomes
+e datas diferentes, dentro da seleção e entre músicas já cadastradas. Na revisão,
+a lista mostra 100 itens por vez e permite mostrar mais, selecionar todos e
+desmarcar faixas. Só a confirmação inclui músicas; falhas de armazenamento não
+criam entradas temporárias. O navegador salva os arquivos confirmados em IndexedDB,
+sujeito ao espaço e à retenção de armazenamento que ele oferece.
+
+### Verificação da Alpha 8
+
+Passaram 100 testes da base web e 121 testes do pacote Android, incluindo SHA-256,
+limites de pastas, exclusões, filtro durante a busca e um lote de 320 arquivos.
+A integração da interface foi executada com DOM e IndexedDB de teste na web e na
+ponte Android: confirmação seletiva, duplicatas, repetição, cancelamento/permissão,
+falha de escrita, restauração e preservação de posição, fila, favoritos e playlists.
+A integração anterior de EQ, widgets, gestos e orientação também passou.
+
+O APK foi compilado com o SDK 36. O acesso real ao MediaStore, o diálogo de
+permissão, as capas/codecs e o visual da nova tela ainda precisam ser conferidos
+em um aparelho Android. Não houve teste em aparelho ou emulador nesta sessão.
+
+## Widgets na tela inicial
+
+Há dois formatos: ONDA · Compacto (4 × 1) e ONDA · Capa e controles (4 × 2).
+A grade e o espaço exatos dependem do launcher. O maior pode ser redimensionado
+nos dois eixos; em alturas pequenas, adota a disposição compacta.
+
+No app, abra Configurações > Widgets na tela inicial e escolha um formato.
+O Android mostra a confirmação de fixação quando o launcher oferece suporte.
+Também é possível usar o seletor de widgets do próprio launcher e procurar ONDA.
+
+Os widgets exibem capa (ou logo quando indisponível), nome, artista, progresso e
+controles de anterior/play-pausa/próxima. Toque na capa ou no texto para abrir o
+player completo. Os widgets acompanham os temas claro, clássico escuro e AMOLED do app.
+
+Os comandos usam o MESMO PlaybackService, a mesma MediaSession e a mesma fila.
+Adicionar, redimensionar, atualizar ou reinstalar o widget nunca inicia música.
+Somente um toque em um controle de transporte pode reproduzir áudio. Bibliotecas
+vazias, vídeos e arquivos indisponíveis levam ao app, sem inserir demonstrações.
+
+Mudanças de faixa e estado atualizam imediatamente. O progresso é atualizado a
+cada 15 segundos enquanto o serviço de áudio já está em reprodução. Não há
+alarme, tarefa periódica nem serviço permanente criado só para os widgets.
+As imagens são reduzidas e há cache da capa atual.
+
+O serviço salva a seleção, a fila e a posição em armazenamento privado, sem
+alterar o IndexedDB da biblioteca. Ao retomar após encerramento do processo,
+o widget usa a posição salva; em encerramento inesperado ela pode estar até
+15 segundos atrás. Ler o estado salvo não inicia a reprodução. Ao abrir o app,
+a sessão nativa ativa tem prioridade e não é reiniciada.
+
+## Modo horizontal
+
+O app segue a rotação permitida pelo Android. Ative Rotação automática no aparelho
+para alternar entre retrato e paisagem. A interface horizontal reduz a navegação
+lateral e coloca capa e controles lado a lado, mantendo os controles alinhados e os textos à esquerda. A fila continua em uma página lateral, por gesto ou botão.
+
+A mesma WebView é redimensionada: girar não recarrega a biblioteca, não reinicia a
+música nem fecha o EQ. A página da fila e a posição de rolagem são preservadas.
+O código também solicita novamente as margens de barras e recortes do Android.
+
+## Equalizador de 10 bandas
+
+Abra Configurações > Seu som > Equalizador de 10 bandas, ou o botão EQ na página
+da fila do player. Ative a chave e ajuste 31, 63, 125, 250, 500 Hz, 1, 2, 4, 8 e
+16 kHz entre −12 e +12 dB, em passos de 0,5 dB. Há perfis Neutro, Graves suaves,
+Voz em destaque e Mais detalhes, além dos ajustes personalizados.
+
+Desligar preserva as bandas para comparação; Zerar bandas mantém a chave e zera
+apenas os ganhos. Ao elevar bandas, uma margem de entrada automática equivalente
+ao maior reforço reduz o risco de saturação. Não há compressor ou ganho extra.
+Os ajustes ficam em armazenamento nativo privado e também nas preferências da
+interface. O estado nativo salvo tem prioridade na abertura do app.
+
+O efeito atua na sessão do MESMO MediaPlayer, sem criar outro player, trocar a
+fonte, mexer na posição ou alterar a fila. Continua no serviço em segundo plano,
+nas trocas de faixa e ao retomar pelos widgets. Desligado, o processador é
+liberado. A interface agrupa atualizações durante o arraste dos controles.
+
+Em Android 9/API 28 ou superior, usa DynamicsProcessing com dez bandas reais,
+estéreo e resolução de frequência adequada às bandas graves. Quando o aparelho
+não oferece esse efeito (inclusive no Android 8), usa o Equalizer disponível,
+interpolando a curva em frequência logarítmica e mostrando a quantidade REAL de
+bandas em modo compatível. Se não houver efeito disponível, avisa e continua a
+reprodução original. Vídeos mantêm o áudio original; o EQ desta alpha é musical.
+A permissão normal MODIFY_AUDIO_SETTINGS foi adicionada, sem nova confirmação.
+
+## Vidro estático
+
+A tela inicial ganhou transparência, brilho nas bordas, reflexos e sombras fixas
+nos cartões do player e da fila. Não usa blur, filtros de distorção, rastreamento
+do toque ou animação contínua. Temas branco/escuro e a chave Vidro são mantidos.
+As áreas com texto denso do player e EQ têm fundo mais sólido para leitura.
+O aplicativo continua sem permissão de internet e inclui todos os recursos.
+A versão web pública continua em 1.8.0 e não foi publicada novamente.
+
+## Verificação
+
+Passaram 107 testes: base, transporte dos widgets, persistência de posição, curva
+e margem do EQ nativo, limites das bandas e comandos sem alteração de transporte.
+O Java foi compilado contra API 36. A integração de DOM verificou os dez sliders,
+perfis, chave, restauração dos ajustes, tema, biblioteca, renomeação e fila.
+
+No Chromium com ponte Android simulada, foram conferidas interfaces em 390×844
+e 844×390, textos/ícones centralizados, play circular, volume visível, preservação
+da página da fila ao girar, EQ em ambas as orientações, temas branco/escuro e
+restauração de preferências sem comandos extras de play/pausa/seek.
+
+O APK foi alinhado e assinado com a mesma chave das versões anteriores. Não houve
+execução em aparelho ou emulador Android. O processamento audível, a rotação com
+as barras reais do sistema e os widgets precisam de conferência no dispositivo.
+
+## Limites da alpha
+
+- A ondinha que mede o Web Audio fica plana com o áudio nativo.
+- Vídeos usam o elemento da interface; a reprodução em segundo plano é de áudio.
+- Cópias vindas de versões anteriores permanecem até reconhecer e vincular os
+  originais. A Alpha 9 não cria novas cópias de áudio ou vídeo.
+- Desinstalar ou limpar os dados apaga importações; os originais ficam intactos.
+- A assinatura é de testes. Preserve signing/onda-test.keystore para conseguir
+  instalar futuras versões por cima desta. Não é uma chave de produção.
+
+## Compilar
+
+Requer Python 3 e JDK 17+, com java e keytool disponíveis:
+
+```bash
+python3 build.py
+```
+
+O script baixa o SDK oficial, verifica checksums, compila Java, gera DEX,
+alinha e assina o APK. Para usar um SDK existente, defina ONDA_ANDROID_SDK.
+Há configuração de Android Studio, cuja rota não foi executada nesta sessão.
+
+Para sincronizar a interface web e testar:
+
+```bash
+python3 sync_web.py --source /caminho/do/projeto/dist
+node --test tests/*.test.js
+```
+
+## Referências de implementação
+
+- https://developer.android.com/reference/android/media/audiofx/DynamicsProcessing
+- https://developer.android.com/reference/android/media/audiofx/Equalizer
+- https://developer.android.com/develop/adaptive-apps/cookbook/webview-state
+- https://developer.android.com/develop/ui/views/appwidgets
+- https://developer.android.com/develop/background-work/services/fgs/restrictions-bg-start
+- https://developer.android.com/reference/android/app/PendingIntent#getForegroundService(android.content.Context,%20int,%20android.content.Intent,%20int)
+
+- https://developer.android.com/training/data-storage/shared/media
+- https://developer.android.com/training/data-storage/shared/documents-files
+
+
+## Executar a integração de armazenamento
+
+Com Node 22+ e as dependências de desenvolvimento instaladas:
+
+```bash
+npm install
+npm test
+npm run test:integration
+```
+
+O teste usa DOM e IndexedDB locais de teste, sem aparelho ou acesso aos arquivos
+pessoais reais. Para regenerar o pacote Android a partir da base web, sync_web.py
+aplica android_storage_patch.py depois da sincronização; mantenha os dois scripts.

@@ -1,0 +1,1 @@
+(()=>{try{const settings=JSON.parse(localStorage.getItem('onda:settings')||'{}');document.documentElement.dataset.theme=['light','amoled'].includes(settings.theme)?settings.theme:'dark';document.documentElement.dataset.glass=String(settings.glass===true);}catch{}})();

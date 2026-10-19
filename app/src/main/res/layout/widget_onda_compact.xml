@@ -1,0 +1,17 @@
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+ android:id="@+id/widget_root" android:layout_width="match_parent" android:layout_height="match_parent"
+ android:background="@drawable/widget_background_dark" android:orientation="vertical" android:gravity="center_vertical"
+ android:paddingStart="12dp" android:paddingEnd="12dp" android:paddingTop="6dp" android:paddingBottom="6dp">
+ <LinearLayout android:layout_width="match_parent" android:layout_height="44dp" android:orientation="horizontal" android:gravity="center_vertical">
+  <ImageView android:id="@+id/widget_cover" android:layout_width="40dp" android:layout_height="40dp" android:layout_marginEnd="8dp" android:src="@drawable/ic_launcher" android:scaleType="centerCrop" android:contentDescription="Abrir o player completo"/>
+  <LinearLayout android:id="@+id/widget_information" android:layout_width="0dp" android:layout_weight="1" android:layout_height="match_parent" android:orientation="vertical" android:gravity="center_vertical" android:paddingEnd="3dp">
+   <TextView android:id="@+id/widget_status" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="ONDA PLAYER" android:textSize="9sp" android:textColor="#D0E89D" android:visibility="gone"/>
+   <TextView android:id="@+id/widget_title" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Seu próximo play" android:textColor="#F0F5E8" android:textSize="14sp" android:textStyle="bold" android:maxLines="1" android:ellipsize="end"/>
+   <TextView android:id="@+id/widget_artist" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Abra o ONDA" android:textColor="#B3C2A3" android:textSize="11sp" android:maxLines="1" android:ellipsize="end"/>
+  </LinearLayout>
+  <ImageButton android:id="@+id/widget_previous" android:layout_width="40dp" android:layout_height="40dp" android:minWidth="0dp" android:minHeight="0dp" android:padding="9dp" android:background="@android:color/transparent" android:src="@drawable/widget_previous_dark" android:scaleType="fitCenter" android:contentDescription="Faixa anterior"/>
+  <ImageButton android:id="@+id/widget_play" android:layout_width="40dp" android:layout_height="40dp" android:minWidth="0dp" android:minHeight="0dp" android:padding="9dp" android:background="@drawable/widget_play_background" android:src="@drawable/widget_play" android:scaleType="fitCenter" android:contentDescription="Reproduzir música"/>
+  <ImageButton android:id="@+id/widget_next" android:layout_width="40dp" android:layout_height="40dp" android:minWidth="0dp" android:minHeight="0dp" android:padding="9dp" android:background="@android:color/transparent" android:src="@drawable/widget_next_dark" android:scaleType="fitCenter" android:contentDescription="Próxima faixa"/>
+ </LinearLayout>
+ <ProgressBar android:id="@+id/widget_progress" style="?android:attr/progressBarStyleHorizontal" android:layout_width="match_parent" android:layout_height="3dp" android:layout_marginTop="5dp" android:max="1000" android:progress="0" android:indeterminate="false" android:progressDrawable="@drawable/widget_progress" android:contentDescription="Progresso da música"/>
+</LinearLayout>
