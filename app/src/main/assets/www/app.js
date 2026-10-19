@@ -2,6 +2,7 @@ import {setupLaunchIntro} from './android-launch.js';
 import {setupLibraryEngine,mergeLibraryRecord,visibleLibraryTracks} from './android-library-engine.js';
 import {setupPlayerLayout} from './android-player-layout.js';
 import {setupAndroidShell} from './android-shell.js';
+import {setupVault} from './android-vault.js';
 import {mergeNativeFormat} from './android-format.js';
 import { formatTime, parseFilename, filterTracks, sortTracks, shuffleArray, upcomingIds, nextId, fileSignature, readTags, mediaInfo, formatTechnical } from './core.js';
 import {setupOffline} from './android-offline.js';
@@ -256,7 +257,7 @@ function renderLibrary() {
     const liked = state.favorites.has(track.id);
     return `<div class="track-row${selected ? ' selected' : ''}" role="row" data-track="${escape(track.id)}"${selected ? ' aria-current="true"' : ''}>
       <div role="cell"><button class="track-index" data-track-action="play" data-id="${escape(track.id)}" aria-label="${isPlaying() && selected ? 'Pausar' : 'Reproduzir'} ${escape(track.title)}">${selected && isPlaying() ? '<span class="track-equalizer" aria-hidden="true"><i></i><i></i><i></i></span>' : `<span class="index-number">${String(index+1).padStart(2,'0')}</span><span class="index-play">${icon('play')}</span>`}</button></div>
-      <div role="cell"><button class="track-main" data-track-action="play" data-id="${escape(track.id)}" aria-label="${isPlaying() && selected ? 'Pausar' : 'Reproduzir'} ${escape(track.title)}, ${escape(track.artist)}"><img class="track-thumb" src="${escape(track.artwork)}" alt="" loading="lazy"><span class="track-details"><strong>${escape(track.title)}</strong><small>${track.format==='FLAC' ? '<span class="track-format lossless">FLAC</span> ' : track.kind==='video' ? '<span class="track-format">VÍDEO</span> ' : ''}${escape(track.artist)}${track.availability&&track.availability!=='available'?'<em class="track-unavailable"> · Indisponível — confira a pasta e a permissão</em>':''}</small></span></button></div>
+      <div role="cell"><button class="track-main" data-track-action="play" data-id="${escape(track.id)}" aria-label="${isPlaying() && selected ? 'Pausar' : 'Reproduzir'} ${escape(track.title)}, ${escape(track.artist)}"><img class="track-thumb" src="${escape(track.artwork)}" alt="" loading="lazy"><span class="track-details"><strong>${escape(track.title)}</strong><small>${track.format==='FLAC' ? '<span class="track-format lossless">FLAC</span> ' : track.kind==='video' ? '<span class="track-format">VÍDEO</span> ' : ''}${escape(track.artist)}${globalThis.__ondaVaultIds?.has(track.id)?`<span class="track-vault-badge" title="Protegida no Onda Vault">${icon('vault')}<span class="sr-only">Protegida no Onda Vault</span></span>`:''}${track.availability&&track.availability!=='available'?(globalThis.__ondaVaultIds?.has(track.id)?'<em class="track-vault-fallback"> · Original indisponível — tocando a cópia do Onda Vault</em>':'<em class="track-unavailable"> · Indisponível — confira a pasta e a permissão</em>'):''}</small></span></button></div>
       <span class="track-album" role="cell">${hasAlbum(track)&&track.kind!=='video'?`<button class="track-album-link" data-track-action="album" data-id="${escape(track.id)}" title="Ver ${albumCounts.get(albumKey(track))||1} faixa(s) deste álbum">${escape(track.album)}${(albumCounts.get(albumKey(track))||0)>1?`<small>${albumCounts.get(albumKey(track))} faixas</small>`:''}</button>`:escape(track.album)}</span><span class="track-duration" role="cell">${formatTime(track.duration)}</span>
       <div class="track-actions" role="cell"><button class="${liked ? 'liked' : ''}" data-track-action="favorite" data-id="${escape(track.id)}" aria-label="${liked ? 'Remover' : 'Adicionar'} ${escape(track.title)} ${liked ? 'das' : 'às'} favoritas" aria-pressed="${liked}">${icon('heart')}</button><button class="track-more" data-track-action="menu" data-id="${escape(track.id)}" aria-label="Opções de ${escape(track.title)}. Adicionar a playlist e mais">${icon('more')}</button></div></div>`;
   }).join('');
@@ -839,6 +840,8 @@ function setupWorkspace() {
     openPlaylist:id=>{playlists.select(id);state.query='';$('search').value='';$('playlist-search').value='';setFilter('playlists',true);},
     openArtist:name=>{state.query=name;$('search').value=name;setFilter('all',true);}
   });
+  setupVault({getTracks:()=>state.tracks,notify:toast,escape,icon});
+  document.addEventListener('onda:vault-changed',()=>{if(libraryLoaded)renderLibrary();});
   $('playlist-shuffle').addEventListener('click',()=>{const record=playlists.active;if(!record?.trackIds.length)return;const ids=shuffleArray(record.trackIds);state.shuffle=true;state.baseQueue=[...record.trackIds];state.queue=ids;updateModes();chooseTrack(ids[0],null,false);});
   $('playlist-pin').addEventListener('click',()=>{if(!playlists.active)return;state.homePlaylistId=state.homePlaylistId===playlists.active.id?'@queue':playlists.active.id;saveSettings();renderLibrary();});
   $('playlist-search-toggle').addEventListener('click',()=>{$('playlist-search-field').hidden=false;$('playlist-search').focus();});

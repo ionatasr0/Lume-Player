@@ -82,7 +82,7 @@ export function setupPlaylists({getTracks,getFilter,persist,erase,notify,onChang
     $('menu-remove-track').hidden=!!track.demo;
   }
   function openTrackMenu(trackId) {
-    menuTrackId=trackId;menuPlaylistId=getFilter()==='playlists' ? activeId : null;renderTrackMenu();$('track-menu').showModal();
+    menuTrackId=trackId;{const menu=$('track-menu');if(menu?.dataset)menu.dataset.trackId=trackId;}menuPlaylistId=getFilter()==='playlists' ? activeId : null;renderTrackMenu();$('track-menu').showModal();
   }
   async function saveEditor(event) {
     event.preventDefault();if(!draft || busy)return;

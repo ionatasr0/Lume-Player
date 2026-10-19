@@ -181,8 +181,10 @@ public final class PlaybackService extends Service {
         android.net.Uri source=NativeMusicFiles.uri(this,id);
         if(source!=null)player.setDataSource(this,source);
         else if(NativeMusicFiles.legacyFallback(this,id)){player.setDataSource(MainActivity.musicFile(this,id).getAbsolutePath());legacySourceId=id;}
+        else if(OndaVault.file(this,id)!=null)player.setDataSource(OndaVault.file(this,id).getAbsolutePath()); // Original indisponível: toca a cópia do Onda Vault.
         else{fail("Esta música está sem acesso. Use Identificar músicas para conferir a permissão e localizar o arquivo novamente.");return;}
-      }else{player.setDataSource(MainActivity.musicFile(this,id).getAbsolutePath());legacySourceId=id;}
+      }else if(!MainActivity.musicFile(this,id).isFile()&&OndaVault.file(this,id)!=null){player.setDataSource(OndaVault.file(this,id).getAbsolutePath());}
+      else{player.setDataSource(MainActivity.musicFile(this,id).getAbsolutePath());legacySourceId=id;}
       cover=BitmapFactory.decodeFile(MainActivity.artFile(this,id).getAbsolutePath());
       if(cover==null)cover=BitmapFactory.decodeResource(getResources(),R.drawable.ic_launcher);
       player.setOnPreparedListener(p->{

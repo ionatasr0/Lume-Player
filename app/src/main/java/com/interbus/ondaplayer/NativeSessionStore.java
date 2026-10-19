@@ -32,7 +32,7 @@ final class NativeSessionStore {
   }
   static boolean available(Context context,JSONObject track){
     if(track==null||track.optBoolean("video")||!MainActivity.validId(track.optString("id")))return false;
-    return track.optBoolean("demo")?track.optString("asset").matches("audio/(orbita|horizonte|mare)\\.mp3"):(MainActivity.musicFile(context,track.optString("id")).isFile()||NativeMusicFiles.uri(context,track.optString("id"))!=null);
+    return track.optBoolean("demo")?track.optString("asset").matches("audio/(orbita|horizonte|mare)\\.mp3"):(MainActivity.musicFile(context,track.optString("id")).isFile()||NativeMusicFiles.uri(context,track.optString("id"))!=null||OndaVault.has(context,track.optString("id")));
   }
   static void save(Context context,JSONObject track,JSONArray queue,String repeat,long position,long duration,float volume,boolean muted){
     if(track==null)return;

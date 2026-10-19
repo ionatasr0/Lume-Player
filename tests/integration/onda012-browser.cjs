@@ -17,7 +17,13 @@ const stage=process.argv[2]||'all';
    equalizerSettings:()=>JSON.stringify({version:1,enabled:false,gains:Array(10).fill(0),status:'off',saved:true,bands:0}),
    command:json=>{nativeCommands.push(JSON.parse(json));},scanMusic(){},resolveMusic(){},cancelMusicScan(){},pickMusicFiles(id,flac,videos){window.lastPick={flac,videos};},
    inspectMusicFormats:(requestId)=>setTimeout(()=>window.__ondaMusicDiscovery?.({requestId,type:'done'}),0),
-   ...(window.qaBridgeExtras||{})
+   // Onda Vault em memória: guarda ids e tamanhos como o nativo faria.
+   vaultReport(){const v=JSON.parse(localStorage.getItem('qa-vault')||'{}');const ids=Object.keys(v);return JSON.stringify({count:ids.length,bytes:ids.reduce((n,id)=>n+v[id],0),files:ids.length,ids});},
+   vaultSave(requestId,json){window.vaultSaves=(window.vaultSaves||0)+1;const tracks=JSON.parse(json);let i=0;const v=JSON.parse(localStorage.getItem('qa-vault')||'{}');let saved=0,already=0;
+     const step=()=>{if(i<tracks.length){window.__ondaVaultEvent({requestId,type:'progress',done:i,total:tracks.length,title:tracks[i].title});if(v[tracks[i].id])already++;else{v[tracks[i].id]=12345678;saved++;}i++;setTimeout(step,20);return;}
+       localStorage.setItem('qa-vault',JSON.stringify(v));window.__ondaVaultEvent({requestId,type:'done',saved,already,failed:0,errors:[],report:JSON.parse(window.OndaAndroid.vaultReport())});};setTimeout(step,10);},
+   vaultRemove(json){const v=JSON.parse(localStorage.getItem('qa-vault')||'{}');for(const id of JSON.parse(json))delete v[id];localStorage.setItem('qa-vault',JSON.stringify(v));return window.OndaAndroid.vaultReport();},
+   vaultCancel(){}
   };
  });
  const page=await context.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.stack));const url='http://127.0.0.1:'+server.address().port;
@@ -70,6 +76,50 @@ const stage=process.argv[2]||'all';
   await page.locator('#section-settings').click();await page.locator('#settings-style').selectOption('original');
   assert.equal(await page.evaluate(()=>document.documentElement.dataset.glass),'false','volta ao Original');
   console.log('Onda Glass ok: opção salva, desfoque 20px e 30% de opacidade nas superfícies flutuantes, cartões sem desfoque, volta ao Original.');
+ }
+ if(run('vault')){
+  await page.evaluate(async()=>{
+   const request=indexedDB.open('onda-music',2),db=await new Promise(resolve=>request.onsuccess=()=>resolve(request.result));
+   const tx=db.transaction(['tracks'],'readwrite');
+   const songs=[['a','Razões e emoções','NX Zero','FLAC'],['b','Do lado de cá','Chimarruts','MP3'],['c','Sol de inverno','Artista de teste','FLAC']];
+   songs.forEach(([id,title,artist,format],i)=>tx.objectStore('tracks').put({id,title,artist,album:'Meu álbum',fileName:id+'.'+format.toLowerCase(),format,mime:format==='FLAC'?'audio/flac':'audio/mpeg',kind:'audio',nativeSource:{provider:'document',uri:'content://qa/'+id},storageVersion:3,tagVersion:2,fileSize:12345678,contentHash:'qa-'+id,duration:200,color:i,addedAt:10-i,availability:id==='c'?'missing':'available'}));
+   await new Promise(r=>tx.oncomplete=r);
+  });
+  await page.reload();await page.waitForTimeout(500);
+  await page.locator('#section-settings').click();await page.waitForTimeout(200);
+  assert.ok(await page.locator('#vault-settings').isVisible(),'seção Onda Vault nas Configurações');
+  assert.equal(await page.locator('#vault-count').textContent(),'Nenhuma música guardada');
+  await page.locator('#vault-settings').scrollIntoViewIfNeeded();await shot('vault-configuracoes');
+  await page.locator('#vault-manage').click();await page.locator('#vault-dialog[open]').waitFor();
+  assert.equal(await page.locator('#vault-list .vault-row').count(),3,'só músicas reais, sem as demonstrações');
+  await page.locator('#vault-select-all').check();
+  assert.equal(await page.locator('#vault-save').textContent(),'Salvar no Onda (3)');
+  await page.locator('#vault-save').click();await page.waitForFunction(()=>!document.getElementById('vault-dialog').classList.contains('is-busy'));
+  assert.equal(await page.locator('#vault-dialog-summary').textContent(),'3 músicas guardadas · 35 MB ocupados');
+  assert.equal(await page.locator('#vault-list .vault-badge').count(),3,'todas marcadas como No Vault');
+  await shot('vault-gerenciar');
+  // Salvar de novo não duplica: nada é pedido ao nativo.
+  const saves=await page.evaluate(()=>window.vaultSaves);
+  await page.locator('#vault-select-all').check();assert.ok(await page.locator('#vault-save').isDisabled(),'nada novo para salvar');
+  // Excluir uma cópia pede confirmação e mantém a música na biblioteca.
+  await page.locator('#vault-select-all').uncheck();await page.locator('[data-vault-id="b"]').check();
+  await page.locator('#vault-delete').click();await page.locator('#vault-confirm[open]').waitFor();await shot('vault-confirmar');
+  await page.locator('#vault-confirm-yes').click();
+  assert.equal(await page.locator('#vault-dialog-summary').textContent(),'2 músicas guardadas · 24 MB ocupados');
+  await page.locator('#vault-dialog [data-close-dialog]').click();
+  assert.equal(await page.evaluate(()=>window.vaultSaves),saves);
+  // Biblioteca: uma entrada por música, selo do Vault e aviso de original indisponível.
+  await page.locator('#section-files').click();await page.waitForTimeout(300);
+  assert.equal(await page.locator('[data-track="a"]').count(),1,'sem entradas duplicadas');
+  assert.equal(await page.locator('[data-track="a"] .track-vault-badge').count(),1);assert.equal(await page.locator('[data-track="b"] .track-vault-badge').count(),0);
+  assert.ok((await page.locator('[data-track="c"]').textContent()).includes('tocando a cópia do Onda Vault'));
+  await shot('vault-biblioteca');
+  // Menu da faixa: salvar uma música individualmente.
+  await page.locator('[data-track="b"] [data-track-action=menu], [data-track="b"] .track-menu-button').first().click();await page.locator('#track-menu[open]').waitFor();
+  assert.ok((await page.locator('#track-vault').textContent()).includes('Salvar no Onda'));await shot('vault-menu');
+  await page.locator('#track-vault').click();await page.waitForFunction(()=>JSON.parse(localStorage.getItem('qa-vault')||'{}').b);await page.waitForTimeout(200);
+  assert.equal(await page.locator('[data-track="b"] .track-vault-badge').count(),1,'salva pelo menu');
+  console.log('Onda Vault ok: seção nas Configurações, salvar várias e uma pelo menu, sem duplicar, excluir com confirmação, selo e fallback na biblioteca.');
  }
  if(typeof globalThis.onda012Extra==='function')await globalThis.onda012Extra({page,shot,assert,run});
  assert.deepEqual(errors,[],'sem erros de JavaScript');

@@ -29,6 +29,7 @@ public final class MainActivity extends Activity {
   private volatile boolean openPlayerRequested;
   private AndroidMusicDiscovery musicDiscovery;
   private LibraryEngine libraryEngine;
+  private OndaVault vault;
   private String pendingLibraryFolder;
   private String pendingMusicRequest;
   private boolean pendingMusicFlac;
@@ -45,6 +46,10 @@ public final class MainActivity extends Activity {
     libraryEngine=new LibraryEngine(this,musicDiscovery,message->main.post(()->{
       if(web!=null)web.evaluateJavascript("window.__ondaLibraryEvent && window.__ondaLibraryEvent("+message.toString()+")",null);
     }));
+    vault=new OndaVault(this,message->main.post(()->{
+      if(web!=null)web.evaluateJavascript("window.__ondaVaultEvent && window.__ondaVaultEvent("+message.toString()+")",null);
+    }));
+    OndaVault.cleanTemporary(this);
     active = new WeakReference<>(this);
     openPlayerRequested=getIntent().getBooleanExtra(OndaWidgets.EXTRA_OPEN_PLAYER,false);
     setVolumeControlStream(android.media.AudioManager.STREAM_MUSIC);
@@ -250,6 +255,7 @@ public final class MainActivity extends Activity {
   @Override protected void onResume(){super.onResume();if(web!=null)web.onResume();publishState(PlaybackService.snapshot);if(web!=null)web.evaluateJavascript("window.__ondaLibraryResume && window.__ondaLibraryResume()",null);}
   @Override protected void onDestroy(){
     if(libraryEngine!=null)libraryEngine.close();
+    if(vault!=null)vault.close();
     if(musicDiscovery!=null)musicDiscovery.close();
     if(active.get()==this)active.clear();
     if(fileCallback!=null)fileCallback.onReceiveValue(null);
@@ -346,7 +352,7 @@ public final class MainActivity extends Activity {
     @JavascriptInterface public void resolveMusic(String requestId,String tokens){
       if(validId(requestId)&&tokens!=null&&tokens.length()<2000000)musicDiscovery.resolve(requestId,tokens);
     }
-    @JavascriptInterface public boolean hasTrack(String id){return validId(id)&&(NativeMusicFiles.uri(MainActivity.this,id)!=null||(!NativeMusicFiles.referenced(MainActivity.this,id)||NativeMusicFiles.legacyFallback(MainActivity.this,id))&&musicFile(MainActivity.this,id).isFile());}
+    @JavascriptInterface public boolean hasTrack(String id){return validId(id)&&(NativeMusicFiles.uri(MainActivity.this,id)!=null||(!NativeMusicFiles.referenced(MainActivity.this,id)||NativeMusicFiles.legacyFallback(MainActivity.this,id))&&musicFile(MainActivity.this,id).isFile()||OndaVault.has(MainActivity.this,id));}
     @JavascriptInterface public boolean commitLinkedTrack(String id){
       if(!validId(id)||!NativeMusicFiles.commitLink(MainActivity.this,id))return false;
       main.post(()->{PlaybackService service=PlaybackService.instance;if(service==null||!service.usesLegacySource(id))NativeMusicFiles.cleanupCommitted(MainActivity.this,id);});return true;
@@ -358,6 +364,17 @@ public final class MainActivity extends Activity {
     }
     @JavascriptInterface public void removeTrack(String id) {
       if(!validId(id))return;NativeMusicFiles.forget(MainActivity.this,id);musicFile(MainActivity.this,id).delete();artFile(MainActivity.this,id).delete();
+      OndaVault.forget(MainActivity.this,id); // A música saiu da biblioteca: a cópia do Vault não fica órfã.
+    }
+    // Onda Vault. Cópias iniciadas somente pelo usuário; o original nunca é alterado.
+    @JavascriptInterface public String vaultReport(){return OndaVault.report(MainActivity.this).toString();}
+    @JavascriptInterface public void vaultSave(String request,String tracks){
+      if(!validId(request)||tracks==null||tracks.length()>4000000)return;
+      try{vault.save(request,new org.json.JSONArray(tracks));}catch(org.json.JSONException e){}
+    }
+    @JavascriptInterface public void vaultCancel(){vault.cancel();}
+    @JavascriptInterface public String vaultRemove(String ids){
+      try{return OndaVault.remove(MainActivity.this,new org.json.JSONArray(ids==null?"[]":ids)).toString();}catch(org.json.JSONException e){return OndaVault.report(MainActivity.this).toString();}
     }
     @JavascriptInterface public void saveArtwork(String id,String encoded) {
       if(!validId(id)||encoded==null||encoded.length()>1000000)return;
