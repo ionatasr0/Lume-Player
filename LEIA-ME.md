@@ -1,3 +1,17 @@
+# Onda Player — 0.12.1-alpha — Player desce suave
+
+Correção sobre a 0.12.0-alpha (versionCode 16, mesma assinatura; instale por cima).
+- Arrastar o player para baixo travava, principalmente no Onda Glass. O player aberto agora é uma
+  camada própria (will-change: transform), então o aparelho só move a camada em vez de redesenhar
+  tudo a cada quadro. Vale também para o estilo Original.
+- No Onda Glass, o queixo e os botões do player não aplicam mais um segundo desfoque sobre a capa
+  (que já está desfocada); o visual é o mesmo e o custo por quadro cai.
+- Medição no Chromium (renderização por software, arrastando o player): quadros lentos (p90) caíram
+  de ~220 ms para ~90 ms no Glass e de ~140 ms para ~90 ms no Original. No celular os números
+  absolutos são bem menores; o que importa é a proporção.
+
+---
+
 # Onda Player — Alpha 12 — Onda Glass, Onda Vault e Sua Onda (0.12.0-alpha)
 
 Atualização sobre a Alpha 11.1. Pacote com.interbus.ondaplayer, versionCode 15, mesma

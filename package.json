@@ -11,7 +11,7 @@
     "test:library-ui": "node tests/integration/library-engine-browser.cjs",
     "test:launch": "node tests/integration/launch-browser.cjs"
   },
-  "androidVersion": "0.12.0-alpha",
+  "androidVersion": "0.12.1-alpha",
   "devDependencies": {
     "fake-indexeddb": "6.2.6",
     "jsdom": "30.1.3"
