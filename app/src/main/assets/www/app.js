@@ -82,7 +82,7 @@ function updateAppearance() {
   applyAppearance(document.documentElement,state);
   globalThis.OndaAndroid?.setAppearance?.(state.theme);
   document.querySelector('meta[name="theme-color"]').content=state.theme==='light'?'#f5f7f1':state.theme==='amoled'?'#000000':'#101210';
-  $('settings-theme').value=state.theme;$('settings-glass').checked=state.glass;
+  $('settings-theme').value=state.theme;$('settings-style').value=state.glass?'glass':'original';
 }
 
 function toast(message, duration = 3600) {
@@ -786,7 +786,7 @@ function setupWorkspace() {
   queueViews=[setupQueueView($('expanded-queue-list'),{...queueOptions,getIds:()=>state.queue})];
   updateAppearance();
   $('settings-theme').addEventListener('change',event=>{state.theme=event.target.value;updateAppearance();saveSettings();});
-  $('settings-glass').addEventListener('change',event=>{state.glass=event.target.checked;updateAppearance();saveSettings();});
+  $('settings-style').addEventListener('change',event=>{state.glass=event.target.value==='glass';updateAppearance();saveSettings();});
   setupEqualizer({media:audio,initial:state.equalizer,onChange:value=>{state.equalizer=value;saveSettings();}});
   $('settings-equalizer').addEventListener('click',()=>{$('equalizer-dialog').showModal();});
   for(const [id,next] of [['track-queue-add',false],['track-queue-next',true]])$(id).addEventListener('click',()=>{queueTrack(playlists.menuTrack,{next});$('track-menu').close();});

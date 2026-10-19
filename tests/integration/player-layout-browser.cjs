@@ -82,9 +82,9 @@ const server=http.createServer((req,res)=>{
  await page.locator('#settings-equalizer').click();await page.locator('#equalizer-preset').selectOption('warm');await page.waitForTimeout(50);
  assert.equal(await page.locator('#equalizer-enabled').isChecked(),true);assert.equal(await page.locator('#equalizer-bands input:not([disabled])').count(),10);await page.locator('[data-close-dialog=equalizer-dialog]').click();
  await page.locator('#section-home').click();await page.locator('#section-settings').click();assert.equal(await page.locator('#settings-screen').isVisible(),true);
- await page.locator('#settings-theme').selectOption('light');await page.locator('#settings-glass').check();
+ await page.locator('#settings-theme').selectOption('light');await page.locator('#settings-style').selectOption('glass');
  await page.locator('#section-home').click();await checkDock('home-light-glass');
- await page.locator('#section-settings').click();await page.locator('#settings-theme').selectOption('amoled');await page.locator('#settings-glass').uncheck();await page.locator('#section-home').click();
+ await page.locator('#section-settings').click();await page.locator('#settings-theme').selectOption('amoled');await page.locator('#settings-style').selectOption('original');await page.locator('#section-home').click();
  assert.equal(await nativeTransport(),baseline,'settings and navigation cannot restart playback');
 
  // Genuine touch scrolling in the one shared queue page.

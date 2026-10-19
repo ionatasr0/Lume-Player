@@ -8,7 +8,7 @@ const server=http.createServer((req,res)=>{const target=path.resolve(base,'.'+de
 const stage=process.argv[2]||'all';
 (async()=>{
  await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
- const browser=await chromium.launch({headless:true,...(process.env.ONDA_CHROMIUM?{executablePath:process.env.ONDA_CHROMIUM}:{}),args:['--no-sandbox']});
+ const browser=await chromium.launch({headless:true,...(process.env.ONDA_CHROMIUM?{executablePath:process.env.ONDA_CHROMIUM}:{}),args:['--no-sandbox','--use-angle=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist']});
  const context=await browser.newContext({viewport:{width:390,height:844},hasTouch:true,isMobile:true,deviceScaleFactor:2});
  await context.addInitScript(()=>{
   window.nativeCommands=[];
@@ -49,6 +49,27 @@ const stage=process.argv[2]||'all';
   const pick=await page.evaluate(()=>window.lastPick);if(pick)assert.equal(pick.videos,false,'seletor sem vídeo');
   await page.keyboard.press('Escape');
   console.log('Etapa 0 ok: sem aba/importação de vídeo, X dispensa a sugestão de forma persistente, identificação segue nas Configurações.');
+ }
+ if(run('glass')){
+  await page.locator('#section-settings').click();await page.waitForTimeout(300);
+  const style=page.locator('#settings-style');
+  assert.deepEqual(await style.locator('option').allTextContents(),['Onda Original','Onda Glass (Experimental)']);
+  assert.equal(await style.inputValue(),'original','Original é o padrão');
+  await style.selectOption('glass');
+  assert.equal(await page.evaluate(()=>document.documentElement.dataset.glass),'true');
+  await page.reload();await page.waitForTimeout(400);
+  assert.equal(await page.evaluate(()=>document.documentElement.dataset.glass),'true','Glass continua salvo após reabrir');
+  assert.equal(await page.locator('#settings-style').inputValue(),'glass');
+  const dock=await page.locator('.bottom-dock').evaluate(e=>{const s=getComputedStyle(e);return {blur:s.backdropFilter,bg:s.backgroundColor};});
+  assert.match(dock.blur,/blur\(20px\)/,'barra com desfoque de 20px');assert.match(dock.bg,/0\.3\)$/,'vidro com 30% de opacidade (70% de transparência)');
+  // Cartões em lista não recebem desfoque (desempenho).
+  const card=await page.locator('.settings-content .settings-section').first().evaluate(e=>getComputedStyle(e).backdropFilter);assert.equal(card,'none');
+  // Toques continuam chegando aos controles por baixo do vidro.
+  await page.locator('#section-home').click();await page.waitForTimeout(200);assert.equal(await page.evaluate(()=>document.body.dataset.section||document.querySelector('#section-home').getAttribute('aria-selected')),await page.evaluate(()=>document.body.dataset.section?'home':'true'));
+  await shot('glass-inicio');
+  await page.locator('#section-settings').click();await page.locator('#settings-style').selectOption('original');
+  assert.equal(await page.evaluate(()=>document.documentElement.dataset.glass),'false','volta ao Original');
+  console.log('Onda Glass ok: opção salva, desfoque 20px e 30% de opacidade nas superfícies flutuantes, cartões sem desfoque, volta ao Original.');
  }
  if(typeof globalThis.onda012Extra==='function')await globalThis.onda012Extra({page,shot,assert,run});
  assert.deepEqual(errors,[],'sem erros de JavaScript');
