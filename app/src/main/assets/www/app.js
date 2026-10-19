@@ -3,6 +3,7 @@ import {setupLibraryEngine,mergeLibraryRecord,visibleLibraryTracks} from './andr
 import {setupPlayerLayout} from './android-player-layout.js';
 import {setupAndroidShell} from './android-shell.js';
 import {setupVault} from './android-vault.js';
+import {setupSuaOnda} from './android-sua-onda.js';
 import {mergeNativeFormat} from './android-format.js';
 import { formatTime, parseFilename, filterTracks, sortTracks, shuffleArray, upcomingIds, nextId, fileSignature, readTags, mediaInfo, formatTechnical } from './core.js';
 import {setupOffline} from './android-offline.js';
@@ -841,6 +842,7 @@ function setupWorkspace() {
     openArtist:name=>{state.query=name;$('search').value=name;setFilter('all',true);}
   });
   setupVault({getTracks:()=>state.tracks,notify:toast,escape,icon});
+  setupSuaOnda({getTracks:()=>state.tracks,play:ids=>{if(ids.length)chooseTrack(ids[0],ids,false);},escape,icon,notify:toast});
   document.addEventListener('onda:vault-changed',()=>{if(libraryLoaded)renderLibrary();});
   $('playlist-shuffle').addEventListener('click',()=>{const record=playlists.active;if(!record?.trackIds.length)return;const ids=shuffleArray(record.trackIds);state.shuffle=true;state.baseQueue=[...record.trackIds];state.queue=ids;updateModes();chooseTrack(ids[0],null,false);});
   $('playlist-pin').addEventListener('click',()=>{if(!playlists.active)return;state.homePlaylistId=state.homePlaylistId===playlists.active.id?'@queue':playlists.active.id;saveSettings();renderLibrary();});

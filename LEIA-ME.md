@@ -1,3 +1,76 @@
+# Onda Player — Alpha 12 — Onda Glass, Onda Vault e Sua Onda (0.12.0-alpha)
+
+Atualização sobre a Alpha 11.1. Pacote com.interbus.ondaplayer, versionCode 15, mesma
+assinatura de teste (signing/onda-test.keystore). Instale Onda-Player-0.12.0-alpha.apk por
+cima da versão atual, sem desinstalar nem limpar dados. O motor de áudio (android.media.MediaPlayer
+no PlaybackService), o equalizador, a biblioteca SAF, playlists, favoritas, fila e o queixo foram
+preservados. Nenhum serviço externo foi adicionado.
+
+## Etapa 0 — ajustes (branch etapa-0-ajustes)
+- O cartão "Seu som já está no aparelho?" ganhou um X. Dispensado, não volta (localStorage
+  onda:identify-dismissed). Identificar músicas continua em Configurações > Biblioteca de músicas.
+- Vídeo removido: aba Vídeos, importação de vídeo (o seletor do Android pede só áudio) e textos.
+  Registros de vídeo de versões antigas ficam guardados no banco, mas não aparecem nem tocam.
+
+## Etapa A — Onda Glass (branch etapa-a-onda-glass)
+- Configurações > Aparência > Estilo: Onda Original / Onda Glass (Experimental). Salvo entre
+  aberturas. O antigo interruptor Vidro foi substituído; quem o usava cai no Onda Glass.
+- Vidro verde-sálvia com 70% de transparência (preenchimento 30%) e desfoque de 20px
+  (50% da escala 0–40px) na barra inferior, queixo, menus, modais, volume e controles do player.
+  Cartões, painéis de configurações e playlists usam transparência e borda de luz sem desfoque,
+  para não pesar em aparelhos intermediários. O player aberto usa a capa desfocada ao fundo.
+- Fallback sólido quando o WebView não suporta backdrop-filter ou o sistema pede transparência
+  reduzida. Funciona com os temas Escuro, AMOLED e Branco. O Tamed (GPL-3.0, Kotlin) serviu só
+  como referência visual; nenhum código foi copiado.
+- Arquivos: android-glass.css, android-glass.js (capa no fundo do player).
+
+## Etapa B — Onda Vault (branch etapa-b-onda-vault)
+- "Salvar no Onda" no menu de cada faixa e Configurações > Onda Vault > Gerenciar (salvar várias,
+  excluir cópias, filtros Todas/No Vault/Fora do Vault). Cópia iniciada somente pelo usuário.
+- OndaVault.java copia os bytes originais para files/vault, sem converter (FLAC, MP3 e demais
+  formatos aceitos). Verifica tamanho, grava em arquivo temporário, sincroniza e só então registra.
+  Os arquivos são nomeados pelo SHA-256: músicas idênticas ocupam espaço uma vez. Mantém 200 MB
+  livres no aparelho.
+- files/vault é separado de files/music (cópias de versões antigas que a limpeza apaga).
+- Se o original ficar indisponível, o mesmo PlaybackService toca a cópia do Vault. A biblioteca
+  continua com uma entrada por música, com selo de protegida.
+- Remover uma música da biblioteca também exclui sua cópia do Vault (o diálogo avisa).
+  Os originais nunca são alterados ou apagados.
+- Aviso: as cópias ficam no armazenamento privado e somem ao desinstalar. Não é backup.
+  OndaVault.manifest() já lista id, SHA-256, tamanho, nome e formato para uma futura
+  exportação/restauração.
+
+## Etapa C — Sua Onda (branch etapa-c-sua-onda)
+- Cartão "Sua Onda neste mês" no Início e tela Sua Onda ("Cada minuto tem uma trilha sonora.")
+  com filtros Hoje, Semana, Mês, Ano e Tudo; resumo, seus artistas, suas músicas, seus álbuns,
+  seu histórico e um gráfico de barras leve (CSS). Funciona nos estilos Original e Glass.
+- Contagem no PlaybackService (vale em segundo plano): a cada 0,5 s soma o avanço real da posição
+  desde a amostra anterior, só se o player estava tocando. Pausa, parada, falha, buffering, app
+  aberto sem música e saltos (seek > 3 s) não contam. Troca de faixa, retomada e mudanças de estado
+  não duplicam tempo (ListenPolicy.java).
+- Critério de reprodução válida: ouvir pelo menos METADE da música, uma vez por execução
+  (carregar a faixa, repetir uma ou voltar ao início começam nova execução). Duração desconhecida:
+  4 minutos.
+- Persistência em SQLite local (onda-sua-onda.db): gravação a cada 15 s de escuta, ao pausar,
+  trocar de faixa, ao concluir e ao encerrar o serviço. Se o Android matar o processo à força,
+  podem se perder no máximo ~15 s.
+- Nada é enviado para a internet. "Apagar histórico e estatísticas" pede confirmação e também
+  limpa as Últimas tocadas do Início.
+
+## Validação desta versão
+- Testes automatizados (npm test): 153 de 154 passaram. A falha (music-discovery.test.js, teste 77) já existia
+  antes destas mudanças e vem da diferença File/Blob do Node 22, não do app.
+- Novos testes JVM (rodam dentro do npm test): VaultPolicyTest e ListenPolicyTest passaram.
+- Chromium (tests/integration/onda012-browser.cjs, com bridge Android simulado) passou para as
+  quatro etapas; os testes de navegador existentes (abertura, biblioteca, layout do player) também.
+- As classes Java novas foram compiladas contra stubs da API Android; a compilação completa do
+  APK acontece no GitHub Actions (.github/workflows/build-apk.yml).
+- Não executado em aparelho ou emulador: conferir no celular o desfoque real do WebView, cópias
+  grandes de FLAC para o Vault, reprodução pela cópia com o cartão removido, a contagem em segundo
+  plano e o equalizador/widgets após a atualização.
+
+---
+
 # Onda Player — Alpha 11.1 — Abertura animada e interface limpa (0.11.1-alpha)
 
 Atualização sobre a Alpha 11, sem alterar o motor de áudio, a biblioteca SAF,

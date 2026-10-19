@@ -31,11 +31,37 @@ public final class PlaybackService extends Service {
   private long lastWidgetSync=-1,resumePosition,loadingPosition;
   private String resumeTrackId="";
   private String legacySourceId="";
+  // Sua Onda: contagem do tempo realmente ouvido (ver ListenPolicy).
+  private long listenPosition,listenHeard,listenPending;
+  private boolean listenWasPlaying,listenCounted;
+  private JSONObject listenTrack;
   boolean usesLegacySource(String id){return id.equals(legacySourceId)&&player!=null;}
   private String error="";
   private Bitmap cover;
   private final BroadcastReceiver noisy=new BroadcastReceiver(){@Override public void onReceive(Context c,Intent i){pause();}};
-  private final Runnable ticker=new Runnable(){@Override public void run(){emit(false);if(isPlaying())handler.postDelayed(this,500);}};
+  private final Runnable ticker=new Runnable(){@Override public void run(){sampleListening();emit(false);if(isPlaying())handler.postDelayed(this,500);}};
+
+  /** Soma o avanço real da posição desde a amostra anterior, se estava tocando. */
+  private void sampleListening(){
+    if(listenTrack==null||player==null||!prepared)return;
+    long now=position();
+    long delta=ListenPolicy.heardDelta(listenWasPlaying,listenPosition,now);
+    listenPosition=now;listenWasPlaying=isPlaying();
+    if(delta<=0)return;
+    listenHeard+=delta;listenPending+=delta;
+    if(!listenCounted&&ListenPolicy.validPlay(listenHeard,duration())){listenCounted=true;flushListening(true);return;}
+    if(ListenPolicy.shouldFlush(listenPending))flushListening(false);
+  }
+  private void flushListening(boolean countedPlay){
+    if(listenTrack==null||(listenPending<=0&&!countedPlay))return;
+    ListeningStats.get(this).add(listenTrack,listenPending,countedPlay);listenPending=0;
+  }
+  /** Nova execução da faixa: carregar, repetir ou voltar ao início. */
+  private void startListening(JSONObject track){
+    flushListening(false);
+    listenTrack=track;listenHeard=0;listenPending=0;listenCounted=false;listenWasPlaying=false;listenPosition=0;
+  }
+  private void stopSampling(){sampleListening();listenWasPlaying=false;flushListening(false);}
 
   @Override public void onCreate(){
     super.onCreate();instance=this;equalizer=new NativeEqualizer(this);
@@ -158,6 +184,7 @@ public final class PlaybackService extends Service {
     lastWidgetSync=now;persistSession();OndaWidgets.updateAll(this);
   }
   private void releasePlayer(){
+    stopSampling();
     prepared=false;restoreSeekPending=false;countedListen=false;loadingPosition=0;handler.removeCallbacks(ticker);
     if(equalizer!=null)equalizer.detach();
     if(player!=null){player.setOnCompletionListener(null);player.release();player=null;}
@@ -165,7 +192,7 @@ public final class PlaybackService extends Service {
     if(!retired.isEmpty())NativeMusicFiles.cleanupCommitted(this,retired);
   }
   private void load(JSONObject track,boolean autoplay){
-    releasePlayer();current=track;error="";playWhenReady=autoplay;
+    releasePlayer();current=track;error="";playWhenReady=autoplay;startListening(track);
     String id=track.optString("id");
     final long bookmarked=id.equals(resumeTrackId)?resumePosition:0;resumeTrackId="";resumePosition=0;loadingPosition=bookmarked;
     if(!MainActivity.validId(id)){fail("Arquivo inválido.");return;}
@@ -193,7 +220,9 @@ public final class PlaybackService extends Service {
         if(target>0){restoreSeekPending=true;p.seekTo(target,MediaPlayer.SEEK_CLOSEST);emit(true);}
         else if(playWhenReady)play();else emit(true);
       });
-      player.setOnCompletionListener(p->{advance(1,true);});
+      player.setOnCompletionListener(p->{if(listenWasPlaying){long end=duration();if(end>listenPosition&&end-listenPosition<=ListenPolicy.MAX_STEP_MS){listenHeard+=end-listenPosition;listenPending+=end-listenPosition;}listenPosition=end;}
+        if(!listenCounted&&ListenPolicy.validPlay(listenHeard,duration())){listenCounted=true;flushListening(true);}else flushListening(false);
+        listenWasPlaying=false;advance(1,true);});
       player.setOnErrorListener((p,what,extra)->{fail("O Android não conseguiu reproduzir este arquivo. Tente outra faixa.");return true;});
       player.setOnSeekCompleteListener(p->{if(restoreSeekPending){restoreSeekPending=false;loadingPosition=0;if(playWhenReady)play();}emit(true);});
       player.prepareAsync();emit(true);
@@ -221,6 +250,7 @@ public final class PlaybackService extends Service {
         if(!hasFocus){playWhenReady=false;dropForeground();emit(true);return;}
       }
       resumeAfterFocus=false;applyVolume();player.start();session.setActive(true);
+      listenPosition=position();listenWasPlaying=true;
       final MediaPlayer heardPlayer=player;final String heardId=current.optString("id");
       if(!countedListen)handler.postDelayed(()->{if(player==heardPlayer&&isPlaying()&&!countedListen&&current!=null&&heardId.equals(current.optString("id"))){countedListen=true;NativeSessionStore.recordListening(PlaybackService.this,heardId);}},1000);
       handler.removeCallbacks(ticker);handler.post(ticker);emit(true);
@@ -231,6 +261,7 @@ public final class PlaybackService extends Service {
   }
   private void pause(boolean abandonFocus){
     playWhenReady=false;resumeAfterFocus=false;
+    stopSampling();
     if(isPlaying())player.pause();
     handler.removeCallbacks(ticker);
     if(hasFocus&&abandonFocus){audioManager.abandonAudioFocusRequest(focus);hasFocus=false;}
@@ -240,7 +271,9 @@ public final class PlaybackService extends Service {
   private void seek(long target){
     if(!prepared||player==null)return;
     long bounded=Math.max(0,Math.min(duration(),target));if(restoreSeekPending)loadingPosition=bounded;
-    player.seekTo(bounded,MediaPlayer.SEEK_CLOSEST);emit(true);
+    sampleListening();
+    if(bounded==0&&listenTrack!=null&&listenHeard>0)startListening(current); // voltou ao início: nova execução
+    player.seekTo(bounded,MediaPlayer.SEEK_CLOSEST);listenPosition=bounded;emit(true);
   }
   private void previous(){if(position()>3000)seek(0);else advance(-1,false);}
   private void advance(int direction,boolean automatic){
@@ -307,7 +340,7 @@ public final class PlaybackService extends Service {
   private void shutdown(){pause();stopForeground(STOP_FOREGROUND_REMOVE);getSystemService(NotificationManager.class).cancel(NOTIFICATION);stopSelf();}
   @Override public IBinder onBind(Intent intent){return null;}
   @Override public void onDestroy(){
-    persistSession();instance=null;handler.removeCallbacksAndMessages(null);releasePlayer();
+    persistSession();instance=null;handler.removeCallbacksAndMessages(null);releasePlayer();ListeningStats.get(this).drain();
     if(audioManager!=null&&focus!=null)audioManager.abandonAudioFocusRequest(focus);
     try{unregisterReceiver(noisy);}catch(IllegalArgumentException ignored){}
     if(session!=null){session.setActive(false);session.release();session=null;}

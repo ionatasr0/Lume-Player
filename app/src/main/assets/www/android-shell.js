@@ -10,6 +10,8 @@ export function setupAndroidShell({getTracks,getPlaylists,getPreferredPlaylist,s
     try{history=mergeListeningHistory(history,JSON.parse(globalThis.OndaAndroid.listeningHistory()));save();return true;}catch{return false;}
   }
   readNativeHistory();
+  // Sua Onda > Apagar histórico: esquece também as Últimas tocadas (mantém o artista preferido escolhido).
+  globalThis.__ondaClearListening=()=>{history=cleanHistory({preferredArtist:history.preferredArtist});save();render();};
   const observe=createListeningObserver(id=>{if(!readNativeHistory())history=recordListen(history,id);save();render();});
   document.addEventListener('visibilitychange',()=>{if(!document.hidden){readNativeHistory();render();}});
   media.addEventListener('timeupdate',()=>observe({trackId:current()?.id,time:media.currentTime,playing:!media.paused&&!media.ended}));

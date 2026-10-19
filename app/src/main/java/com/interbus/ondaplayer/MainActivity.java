@@ -285,7 +285,7 @@ public final class MainActivity extends Activity {
       if(!manager.isRequestPinAppWidgetSupported())return false;
       try{return manager.requestPinAppWidget(new ComponentName(MainActivity.this,"compact".equals(kind)?OndaCompactWidgetProvider.class:OndaWidgetProvider.class),null,null);}catch(RuntimeException e){return false;}
     }
-    @JavascriptInterface public String version(){return "0.11.1-alpha";}
+    @JavascriptInterface public String version(){return "0.12.0-alpha";}
     @JavascriptInterface public String listeningHistory(){return NativeSessionStore.listeningHistory(MainActivity.this).toString();}
     @JavascriptInterface public void inspectMusicFormats(String requestId,String ids){if(validId(requestId)&&ids!=null&&ids.length()<1000000)musicDiscovery.inspectFormats(requestId,ids);}
     @JavascriptInterface public String equalizerSettings(){return NativeEqualizer.snapshot(MainActivity.this);}
@@ -366,6 +366,9 @@ public final class MainActivity extends Activity {
       if(!validId(id))return;NativeMusicFiles.forget(MainActivity.this,id);musicFile(MainActivity.this,id).delete();artFile(MainActivity.this,id).delete();
       OndaVault.forget(MainActivity.this,id); // A música saiu da biblioteca: a cópia do Vault não fica órfã.
     }
+    // Sua Onda: estatísticas locais. Nada sai do aparelho.
+    @JavascriptInterface public String listeningStats(String period){return ListeningStats.get(MainActivity.this).report(period==null?"month":period).toString();}
+    @JavascriptInterface public boolean clearListeningStats(){ListeningStats.get(MainActivity.this).clear(MainActivity.this);return true;}
     // Onda Vault. Cópias iniciadas somente pelo usuário; o original nunca é alterado.
     @JavascriptInterface public String vaultReport(){return OndaVault.report(MainActivity.this).toString();}
     @JavascriptInterface public void vaultSave(String request,String tracks){

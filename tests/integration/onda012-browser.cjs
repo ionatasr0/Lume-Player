@@ -23,7 +23,23 @@ const stage=process.argv[2]||'all';
      const step=()=>{if(i<tracks.length){window.__ondaVaultEvent({requestId,type:'progress',done:i,total:tracks.length,title:tracks[i].title});if(v[tracks[i].id])already++;else{v[tracks[i].id]=12345678;saved++;}i++;setTimeout(step,20);return;}
        localStorage.setItem('qa-vault',JSON.stringify(v));window.__ondaVaultEvent({requestId,type:'done',saved,already,failed:0,errors:[],report:JSON.parse(window.OndaAndroid.vaultReport())});};setTimeout(step,10);},
    vaultRemove(json){const v=JSON.parse(localStorage.getItem('qa-vault')||'{}');for(const id of JSON.parse(json))delete v[id];localStorage.setItem('qa-vault',JSON.stringify(v));return window.OndaAndroid.vaultReport();},
-   vaultCancel(){}
+   vaultCancel(){},
+   // Sua Onda em memória: relatório no formato do ListeningStats nativo.
+   listeningStats(period){
+     if(localStorage.getItem('qa-stats-cleared'))return JSON.stringify({period,totalMs:0,plays:0,distinctTracks:0,totals:{today:0,week:0,month:0,year:0,all:0},tracks:[],artists:[],albums:[],history:[],series:[]});
+     window.statsCalls=(window.statsCalls||[]).concat(period);
+     const now=new Date(),key=d=>d.getFullYear()*10000+(d.getMonth()+1)*100+d.getDate();const series=[];
+     for(let i=0;i<20;i++){const d=new Date(now);d.setDate(now.getDate()-i);series.push({key:key(d),ms:(i*37%11+1)*600000});}
+     const scale={today:.05,week:.25,month:1,year:3,all:4}[period]||1;
+     return JSON.stringify({period,from:period==='week'?key(new Date(now.getFullYear(),now.getMonth(),now.getDate()-now.getDay())):0,totalMs:Math.round(152280000*scale),plays:Math.round(214*scale),distinctTracks:38,
+       totals:{today:7600000,week:38000000,month:152280000,year:456840000,all:609120000},
+       tracks:[{id:'demo-orbita',title:'Órbita',artist:'Estúdio ONDA',album:'Sessão ONDA, Vol. 01',plays:31,ms:5520000},{id:'demo-horizonte',title:'Horizonte',artist:'Estúdio ONDA',album:'Sessão ONDA, Vol. 01',plays:22,ms:3900000},{id:'gone',title:'Faixa removida',artist:'NX Zero',album:'Sete chaves',plays:9,ms:1900000}],
+       artists:[{name:'Estúdio ONDA',ms:9420000,plays:53,track:'demo-orbita'},{name:'NX Zero',ms:1900000,plays:9,track:'gone'}],
+       albums:[{name:'Sessão ONDA, Vol. 01',artist:'Estúdio ONDA',ms:9420000,plays:53,track:'demo-horizonte'}],
+       history:[{id:'demo-orbita',title:'Órbita',artist:'Estúdio ONDA',at:Date.now()-5*60000,ms:30000},{id:'demo-horizonte',title:'Horizonte',artist:'Estúdio ONDA',at:Date.now()-26*3600000,ms:32000}],
+       series:period==='all'?[{key:now.getFullYear()*100+now.getMonth()+1,ms:152280000}]:series,seriesUnit:period==='all'?'month':'day'});
+   },
+   clearListeningStats(){localStorage.setItem('qa-stats-cleared','1');return true;}
   };
  });
  const page=await context.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.stack));const url='http://127.0.0.1:'+server.address().port;
@@ -120,6 +136,44 @@ const stage=process.argv[2]||'all';
   await page.locator('#track-vault').click();await page.waitForFunction(()=>JSON.parse(localStorage.getItem('qa-vault')||'{}').b);await page.waitForTimeout(200);
   assert.equal(await page.locator('[data-track="b"] .track-vault-badge').count(),1,'salva pelo menu');
   console.log('Onda Vault ok: seção nas Configurações, salvar várias e uma pelo menu, sem duplicar, excluir com confirmação, selo e fallback na biblioteca.');
+ }
+ if(run('sua-onda')){
+  await page.locator('#section-home').click();await page.waitForTimeout(300);
+  const card=page.locator('#home-sua-onda');assert.ok(await card.isVisible(),'cartão Sua Onda no Início');
+  assert.ok((await card.textContent()).includes('Sua Onda neste mês'));
+  assert.ok((await card.textContent()).includes('42 horas e 18 minutos'),'formato amigável');
+  await card.scrollIntoViewIfNeeded();await shot('sua-onda-inicio');
+  await page.locator('#sua-onda-open').click();await page.locator('#sua-onda[open]').waitFor();
+  assert.equal(await page.locator('#sua-onda-title').textContent(),'Sua Onda.');
+  assert.equal(await page.locator('.sua-onda-subtitle').textContent(),'Cada minuto tem uma trilha sonora.');
+  assert.deepEqual(await page.locator('[data-sua-period]').allTextContents(),['Hoje','Semana','Mês','Ano','Tudo']);
+  for(const h of ['Resumo','Seus artistas','Suas músicas','Seus álbuns','Seu histórico'])assert.ok((await page.locator('#sua-onda-body').textContent()).includes(h),h);
+  assert.equal(await page.locator('.sua-onda-bar').count(),new Date().getDate(),'uma barra por dia do mês');
+  await shot('sua-onda-mes');
+  await page.locator('.sua-onda-scroll').evaluate(e=>e.scrollTop=700);await page.waitForTimeout(150);await shot('sua-onda-rankings');
+  await page.locator('[data-sua-period="week"]').click();await page.waitForTimeout(150);
+  assert.equal(await page.locator('.sua-onda-bar').count(),7,'semana com 7 dias');
+  assert.ok((await page.locator('.sua-onda-hero-label').textContent()).includes('nesta semana'));
+  await page.locator('[data-sua-period="year"]').click();await page.waitForTimeout(150);assert.equal(await page.locator('.sua-onda-bar').count(),new Date().getMonth()+1);
+  await page.locator('[data-sua-period="all"]').click();await page.waitForTimeout(150);assert.equal(await page.locator('.sua-onda-bar').count(),12);
+  // Faixa removida da biblioteca continua no ranking, mas não pode ser tocada.
+  await page.locator('[data-sua-period="month"]').click();await page.waitForTimeout(150);
+  assert.ok(await page.locator('[data-sua-play="gone"]').isDisabled());
+  // Tocar a partir do ranking usa o mesmo player.
+  const before=await page.evaluate(()=>nativeCommands.length);
+  await page.locator('[data-sua-play="demo-horizonte"]').click();await page.waitForTimeout(300);
+  assert.ok(!(await page.locator('#sua-onda[open]').count()),'fecha a tela ao tocar');
+  assert.ok(await page.evaluate(b=>nativeCommands.slice(b).some(c=>c.action==='play'&&c.track?.id==='demo-horizonte'),before),'tocou pelo player existente');
+  // Apagar exige confirmação explícita.
+  await page.locator('.bottom-dock').waitFor();await page.evaluate(()=>document.querySelector('#expanded-player.is-expanded')&&document.querySelector('#back-to-library')?.click());await page.waitForTimeout(200);
+  await page.locator('#section-home').click();await page.locator('#sua-onda-open').click();await page.locator('#sua-onda[open]').waitFor();
+  await page.locator('#sua-onda-clear').click();await page.locator('#sua-onda-confirm[open]').waitFor();await shot('sua-onda-apagar');
+  await page.locator('#sua-onda-keep').click();assert.equal(await page.evaluate(()=>localStorage.getItem('qa-stats-cleared')),null,'Manter não apaga');
+  await page.locator('#sua-onda-clear').click();await page.locator('#sua-onda-erase').click();await page.waitForTimeout(150);
+  assert.ok((await page.locator('#sua-onda-body').textContent()).includes('0 minutos'),'estatísticas zeradas');
+  await page.locator('#sua-onda-back').click();
+  assert.ok((await page.locator('#home-sua-onda').textContent()).includes('Cada minuto tem uma trilha sonora.'));
+  console.log('Sua Onda ok: cartão no Início com formato amigável, filtros Hoje/Semana/Mês/Ano/Tudo, seções, gráfico discreto, tocar pelo ranking, apagar só com confirmação.');
  }
  if(typeof globalThis.onda012Extra==='function')await globalThis.onda012Extra({page,shot,assert,run});
  assert.deepEqual(errors,[],'sem erros de JavaScript');

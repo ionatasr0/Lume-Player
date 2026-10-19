@@ -3,7 +3,7 @@ package com.interbus.ondaplayer;
 public final class VaultPolicyTest {
   static void check(boolean ok,String what){if(!ok)throw new AssertionError(what);}
   public static void main(String[] args){
-    String hash="ab".repeat(32);
+    String hash="";for(int i=0;i<32;i++)hash+="ab";
     check(VaultPolicy.blobName(hash).equals(hash+".audio"),"blob name from SHA-256");
     check(VaultPolicy.validBlobName(hash+".audio"),"valid blob");
     check(!VaultPolicy.validBlobName("../"+hash+".audio")&&!VaultPolicy.validBlobName(".tmp-a")&&!VaultPolicy.validBlobName(null),"no traversal or temp names");

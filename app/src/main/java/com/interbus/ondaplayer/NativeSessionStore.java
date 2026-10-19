@@ -56,6 +56,8 @@ final class NativeSessionStore {
   static JSONObject listeningHistory(Context context){
     try{return new JSONObject(prefs(context).getString("listening_history","{\"version\":1,\"entries\":{}}"));}catch(JSONException e){return new JSONObject();}
   }
+  /** Apagar histórico (Sua Onda): também esquece as "Últimas tocadas" deste aparelho. */
+  static void clearListeningHistory(Context context){prefs(context).edit().remove("listening_history").commit();}
   static void recordListening(Context context,String id){
     if(!MainActivity.validId(id))return;
     try{
