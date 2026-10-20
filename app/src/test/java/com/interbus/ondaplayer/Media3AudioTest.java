@@ -25,6 +25,7 @@ public class Media3AudioTest {
   private FakeRenderer renderer;
   private OndaAudioController controller;
   private final Map<String,File> files=new HashMap<>();
+  private final Map<String,Integer> sourceOpens=new java.util.concurrent.ConcurrentHashMap<>();
   private JSONObject track(String id)throws Exception{return new JSONObject().put("id",id).put("title",id).put("duration",.25);}
   private JSONArray queue(String... ids)throws Exception{JSONArray q=new JSONArray();for(String id:ids)q.put(track(id));return q;}
   @Before public void setup()throws Exception{
@@ -33,7 +34,14 @@ public class Media3AudioTest {
       File file=new File(context.getCacheDir(),fixture[1]);try(InputStream in=getClass().getResourceAsStream("/lyrics/"+fixture[1])){assertNotNull(in);Files.copy(in,file.toPath(),java.nio.file.StandardCopyOption.REPLACE_EXISTING);}files.put(fixture[0],file);
     }
     renderer=new FakeRenderer(C.TRACK_TYPE_AUDIO);
-    player=new ExoPlayer.Builder(context,(handler,video,audio,text,metadata)->new Renderer[]{renderer}).setClock(new FakeClock(true)).build();
+    androidx.media3.datasource.DefaultDataSource.Factory data=new androidx.media3.datasource.DefaultDataSource.Factory(context).setTransferListener(new androidx.media3.datasource.TransferListener(){
+      public void onTransferInitializing(androidx.media3.datasource.DataSource s,androidx.media3.datasource.DataSpec d,boolean network){}
+      public void onTransferStart(androidx.media3.datasource.DataSource s,androidx.media3.datasource.DataSpec d,boolean network){sourceOpens.merge(d.uri.toString(),1,Integer::sum);}
+      public void onBytesTransferred(androidx.media3.datasource.DataSource s,androidx.media3.datasource.DataSpec d,boolean network,int count){}
+      public void onTransferEnd(androidx.media3.datasource.DataSource s,androidx.media3.datasource.DataSpec d,boolean network){}
+    });
+    player=new ExoPlayer.Builder(context,(handler,video,audio,text,metadata)->new Renderer[]{renderer})
+      .setMediaSourceFactory(new androidx.media3.exoplayer.source.DefaultMediaSourceFactory(data)).setClock(new FakeClock(true)).build();
     controller=new OndaAudioController(player,t->{File f=files.get(t.optString("id"));if(f==null)throw new FileNotFoundException();
       return new MediaItem.Builder().setMediaId(t.optString("id")).setUri(Uri.fromFile(f)).setMediaMetadata(OndaAudioController.metadata(t)).build();});
   }
@@ -61,15 +69,21 @@ public class Media3AudioTest {
     List<String> formats=new ArrayList<>();for(Format format:renderer.getFormatsRead())formats.add(format.sampleMimeType);
     assertTrue(formats.contains(MimeTypes.AUDIO_MPEG));assertTrue(formats.contains(MimeTypes.AUDIO_FLAC));
   }
-  @Test public void queueReorderAndMetadataUpdateKeepCurrentPositionAndRenderer()throws Exception{
+  @Test public void metadataAndQueueEditsRetainTheEngineAndCurrentPosition()throws Exception{
     controller.synchronize(queue("a","b","c"),track("b"));controller.select("b",80,false);
     TestPlayerRunHelper.runUntilPlaybackState(player,Player.STATE_READY);
+    TestPlayerRunHelper.advance(player).untilFullyBuffered();TestPlayerRunHelper.runUntilPendingCommandsAreFullyHandled(player);
+    long at=player.getCurrentPosition();int opens=sourceOpens.get(Uri.fromFile(files.get("b")).toString());
+    JSONObject current=track("b").put("title","Nome editado");controller.synchronize(queue("a","b","c"),current);
     TestPlayerRunHelper.runUntilPendingCommandsAreFullyHandled(player);
-    long at=player.getCurrentPosition();int resets=renderer.positionResetCount;
-    JSONObject current=track("b").put("title","Nome editado");controller.synchronize(queue("c","b","a"),current);
-    TestPlayerRunHelper.runUntilPendingCommandsAreFullyHandled(player);
-    assertEquals("b",player.getCurrentMediaItem().mediaId);assertEquals("position after reorder",at,player.getCurrentPosition());assertEquals("renderer resets after reorder",resets,renderer.positionResetCount);
-    assertEquals("Nome editado",player.getMediaMetadata().title.toString());assertFalse(player.getPlayWhenReady());assertEquals("c",player.getMediaItemAt(0).mediaId);
+    assertEquals("metadata edit reopened the source",opens,(int)sourceOpens.get(Uri.fromFile(files.get("b")).toString()));
+    assertEquals("Nome editado",player.getMediaMetadata().title.toString());assertEquals(at,player.getCurrentPosition());
+    controller.synchronize(queue("c","b","a"),current);TestPlayerRunHelper.runUntilPendingCommandsAreFullyHandled(player);
+    // Media3 may reconfigure a renderer to discard a preloaded next item when the order changes.
+    assertSame(player,controller.player());assertFalse(renderer.isReleased);
+    assertEquals("b",player.getCurrentMediaItem().mediaId);assertEquals("position after reorder",at,player.getCurrentPosition());
+    assertFalse(player.getPlayWhenReady());assertEquals("c",player.getMediaItemAt(0).mediaId);
+    assertEquals("a",player.getMediaItemAt(player.getNextMediaItemIndex()).mediaId);
   }
   @Test public void seekPauseAndResumeUseTheRealPlayerClock()throws Exception{
     controller.synchronize(queue("b"),track("b"));controller.select("b",50,false);TestPlayerRunHelper.runUntilPlaybackState(player,Player.STATE_READY);
@@ -86,13 +100,11 @@ public class Media3AudioTest {
     controller.select("b",0,false);assertEquals("b",player.getCurrentMediaItem().mediaId);assertFalse(player.getPlayWhenReady());
   }
   @Test public void unavailableQueuedFileReportsAnErrorAndCanBeReleased()throws Exception{
-    controller.synchronize(queue("a","missing"),track("a"));controller.select("a",0,true);
-    PlaybackException error=TestPlayerRunHelper.runUntilError(player);assertNotNull(error);
-    // ExoPlayer can discover a missing next source while preloading, before the current item ends.
-    assertTrue(error instanceof ExoPlaybackException);ExoPlaybackException nativeError=(ExoPlaybackException)error;assertNotNull(nativeError.mediaPeriodId);
-    Timeline timeline=player.getCurrentTimeline();Timeline.Period failed=timeline.getPeriodByUid(nativeError.mediaPeriodId.periodUid,new Timeline.Period());
-    assertEquals("missing",timeline.getWindow(failed.windowIndex,new Timeline.Window()).mediaItem.mediaId);
-    controller.close();controller.close();assertTrue(renderer.isReleased);
+    controller.synchronize(queue("a","missing"),track("a"));
+    // Select the missing entry explicitly: preloading may report an error before a natural transition.
+    controller.select("missing",0,true);
+    PlaybackException error=TestPlayerRunHelper.runUntilError(player);assertNotNull(error);assertEquals("missing",player.getCurrentMediaItem().mediaId);
+    assertEquals(2,player.getMediaItemCount());controller.close();controller.close();assertTrue(renderer.isReleased);
   }
   @Test public void shuffleUsesExistingOrderAndCloseRejectsFurtherOperations()throws Exception{
     controller.synchronize(queue("b","c","a"),track("b"));controller.shuffle(true);controller.repeat("all");

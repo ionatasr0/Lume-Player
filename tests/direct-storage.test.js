@@ -67,7 +67,7 @@ test('native cleanup and range policies protect the sole remaining copy and stre
 });
 test('the APK has no writable audio import bridge or Blob-copy route; explicit file grants and read-only streams replace it',async()=>{
   const [activity,app,media,registry,stream]=await Promise.all(['app/src/main/java/com/interbus/ondaplayer/MainActivity.java','app/src/main/assets/www/app.js','app/src/main/assets/www/android-media.js','app/src/main/java/com/interbus/ondaplayer/NativeMusicFiles.java','app/src/main/java/com/interbus/ondaplayer/NativeMediaStream.java'].map(file=>readFile(path.join(root,file),'utf8')));
-  assert.doesNotMatch(activity+media,/beginTrack|appendTrack|finishTrack|abortTrack/);assert.match(activity,/EXTRA_LOCAL_ONLY,true/);assert.match(activity,/takePersistableUriPermission\(uri,read\)/);assert.match(registry,/getPersistedUriPermissions/);
+  assert.doesNotMatch(activity+media,/beginTrack|appendTrack|finishTrack|abortTrack/);assert.match(activity,/EXTRA_LOCAL_ONLY,true/);assert.match(activity,/takePersistableUriPermission\(uri,Intent.FLAG_GRANT_READ_URI_PERMISSION\)/);assert.match(registry,/getPersistedUriPermissions/);
   const manual=app.slice(app.indexOf('async function importFiles'),app.indexOf('async function trackFingerprint'));
   assert.match(manual,/chooseNativeFiles/);assert.doesNotMatch(manual,/store\.put|fileSignature|readTags|cacheTrack/);
   assert.match(stream,/openAssetFileDescriptor\(uri,"r"\)/);assert.match(stream,/no-store/);assert.doesNotMatch(stream,/FileOutputStream|\.delete\(/);

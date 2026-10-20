@@ -13,7 +13,7 @@ import org.robolectric.android.controller.ServiceController;
 import org.robolectric.annotation.*;
 
 @RunWith(RobolectricTestRunner.class)
-@Config(sdk={28,35})
+@Config(sdk={26,28,35})
 @LooperMode(LooperMode.Mode.PAUSED)
 public class Media3SessionTest {
   @Test public void sessionControlsEnterTheSameTransportAndCannotReplaceTheLibrary(){

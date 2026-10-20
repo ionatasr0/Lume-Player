@@ -207,7 +207,7 @@ public final class MainActivity extends Activity {
         if(!NativeMusicFiles.validTree(tree))throw new SecurityException();
         int read=data.getFlags()&Intent.FLAG_GRANT_READ_URI_PERMISSION;
         if(read==0)throw new SecurityException();
-        getContentResolver().takePersistableUriPermission(tree,read);
+        getContentResolver().takePersistableUriPermission(tree,Intent.FLAG_GRANT_READ_URI_PERMISSION);
         if(!NativeMusicFiles.hasTreePermission(this,tree)||!NativeMusicFiles.rememberTree(this,tree))throw new IOException();
         libraryEngine.addFolder(id,tree);
       }catch(Exception e){libraryEngine.error(id,"Não foi possível manter a leitura desta pasta. Selecione uma pasta permitida pelo Android e autorize o acesso.");}
@@ -220,7 +220,7 @@ public final class MainActivity extends Activity {
       List<Uri> readable=new ArrayList<>();int unavailable=0;
       for(Uri uri:selected)try{
         int read=data.getFlags()&Intent.FLAG_GRANT_READ_URI_PERMISSION;if(read==0||!"content".equals(uri.getScheme()))throw new SecurityException();
-        getContentResolver().takePersistableUriPermission(uri,read);
+        getContentResolver().takePersistableUriPermission(uri,Intent.FLAG_GRANT_READ_URI_PERMISSION);
         if(!NativeMusicFiles.rememberDocument(this,uri))throw new IOException();readable.add(uri);
       }catch(Exception e){unavailable++;}
       if(readable.isEmpty()){musicDiscovery.error(id,"document_permission","Não foi possível manter acesso aos originais. Escolha arquivos locais no seletor do Android e permita a leitura.");return;}
@@ -234,7 +234,7 @@ public final class MainActivity extends Activity {
       try{
         int read=data.getFlags()&Intent.FLAG_GRANT_READ_URI_PERMISSION;
         if(read==0)throw new SecurityException();
-        getContentResolver().takePersistableUriPermission(tree,read);
+        getContentResolver().takePersistableUriPermission(tree,Intent.FLAG_GRANT_READ_URI_PERMISSION);
         if(!NativeMusicFiles.rememberTree(this,tree))throw new IOException();
         musicDiscovery.scanFolder(id,flac,tree);
       }catch(Exception e){musicDiscovery.error(id,"folder_permission","Não foi possível manter o acesso à pasta. Escolha a pasta novamente e toque em Usar esta pasta.");}
@@ -256,6 +256,8 @@ public final class MainActivity extends Activity {
     if(NativeMusicFiles.permitted(this)||!NativeMusicFiles.readableTrees(this).isEmpty())musicDiscovery.scan(id,flac);
     else musicDiscovery.error(id,"permission","Permita o acesso a músicas e áudios para buscar em Music e Download, ou escolha os arquivos manualmente.");
   }
+  // Existing per-activity manifest opt-out keeps the WebView back bridge in use.
+  @android.annotation.SuppressLint("GestureBackNavigation")
   @Override public void onBackPressed() {
     if(fullscreen!=null){hideFullscreen();return;}
     web.evaluateJavascript("(()=>{const d=document.querySelector('dialog[open]');if(d){d.close();return true;}if(window.__ondaQueueBack?.())return true;if(document.querySelector('#expanded-player.is-expanded')){document.querySelector('#back-to-library').click();return true;}return window.__ondaNavigateBack?.()||false;})()",value->{if(!"true".equals(value))moveTaskToBack(true);});

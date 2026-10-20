@@ -74,6 +74,7 @@ final class NativeEqualizer {
   }
   private interface Processor {void apply(float[] values);void release();int bands();boolean compatibility();}
   // Isolated so Android 8 can load NativeEqualizer without resolving API 28 classes.
+  @android.annotation.TargetApi(28)
   private static final class TenBand implements Processor {
     private final DynamicsProcessing effect;
     TenBand(int session){

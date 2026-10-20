@@ -56,7 +56,7 @@ final class NativeMusicFiles {
       if(root.equals(id))return true;
       if("com.android.externalstorage.documents".equals(tree.getAuthority()))return id.startsWith(root.endsWith("/")||root.endsWith(":")?root:root+"/");
       Uri rootUri=DocumentsContract.buildDocumentUriUsingTree(tree,root);
-      return DocumentsContract.isChildDocument(c.getContentResolver(),rootUri,uri);
+      return Build.VERSION.SDK_INT>=29&&DocumentsContract.isChildDocument(c.getContentResolver(),rootUri,uri);
     }catch(Exception e){return false;}
   }
   static boolean rememberTree(Context c,Uri tree){

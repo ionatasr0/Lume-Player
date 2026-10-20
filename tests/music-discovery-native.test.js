@@ -34,7 +34,7 @@ test('unindexed SD folders use a persistent read-only tree grant and retain acce
   const [storage,activity,scanner,registry]=await Promise.all(['MusicStorage.java','MainActivity.java','AndroidMusicDiscovery.java','NativeMusicFiles.java'].map(read));
   assert.match(storage,/getExternalVolumeNames/);assert.match(scanner,/for\(String volume:MusicStorage\.volumes/);
   assert.match(scanner,/getContentUri\(volume\)/);assert.match(activity,/ACTION_OPEN_DOCUMENT_TREE/);
-  assert.match(activity,/takePersistableUriPermission\(tree,read\)/);assert.match(registry,/getPersistedUriPermissions/);
+  assert.match(activity,/takePersistableUriPermission\(tree,Intent.FLAG_GRANT_READ_URI_PERMISSION\)/);assert.match(registry,/getPersistedUriPermissions/);
   assert.match(scanner,/buildChildDocumentsUriUsingTree/);assert.match(scanner,/MusicScanPolicy.withinTree/);
   assert.ok(registry.indexOf('return checkedDocument')<registry.indexOf('||!permitted(c)'), 'tree references cannot depend on READ_MEDIA_AUDIO');
   assert.doesNotMatch(activity.slice(activity.indexOf('public void scanMusicFolder'),activity.indexOf('public void cancelMusicScan')),/FLAG_GRANT_WRITE_URI_PERMISSION/);

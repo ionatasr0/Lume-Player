@@ -95,7 +95,7 @@ public final class PlaybackService extends MediaSessionService {
       }
       @Override public ListenableFuture<SessionResult> onCustomCommand(MediaSession session,MediaSession.ControllerInfo info,SessionCommand command,Bundle args){
         if(ACTION_SHUFFLE.equals(command.customAction))toggleShuffle();else if(ACTION_FAVORITE.equals(command.customAction))toggleFavorite();
-        else return Futures.immediateFuture(new SessionResult(SessionResult.RESULT_ERROR_NOT_SUPPORTED));
+        else return Futures.immediateFuture(new SessionResult(SessionError.ERROR_NOT_SUPPORTED));
         return Futures.immediateFuture(new SessionResult(SessionResult.RESULT_SUCCESS));
       }
       @Override public ListenableFuture<MediaSession.MediaItemsWithStartPosition> onPlaybackResumption(MediaSession session,MediaSession.ControllerInfo info){

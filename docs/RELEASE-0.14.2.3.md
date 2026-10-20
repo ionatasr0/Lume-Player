@@ -18,14 +18,26 @@ Media3 **1.11.1** (common, exoplayer, session), AGP 8.13.0 e wrapper Gradle 8.13
 
 O build passa pelo Android Gradle Plugin para incorporar corretamente os AARs/recursos/manifestos AndroidX. `python3 build.py` executa assembleDebug, testDebugUnitTest e lintDebug e verifica assinatura/alinhamento do APK. A chave incluída continua sendo de teste.
 
+## Arquivos da migração
+
+- Motor/sessão: PlaybackService.java, OndaAudioController.java, SessionTransport.java e PlaybackIntents.java.
+- Integração: MainActivity.java, OndaWidgets.java, NativeEqualizer.java e a proteção de API em NativeMusicFiles.java.
+- Build/compatibilidade: app/build.gradle, AndroidManifest.xml, values/styles.xml, gradle.properties, wrapper/gradlew, build.py e build-apk.yml.
+- Versão pública: index.html, package.json (androidVersion) e sync_web.py.
+- Verificação: Media3AudioTest.java, Media3SessionTest.java, harness alpha9.mjs e regras de widgets/discovery/direct-storage/versões nos testes existentes.
+
 ## Verificação
 
 - `npm test`: regressões JavaScript e regras nativas.
 - `npm run test:integration`: integração JSDOM; ambiente corrigido para fornecer MutationObserver/getComputedStyle utilizados pelo app.
-- `:app:testDebugUnitTest`: Robolectric, ExoPlayer real e extratores MP3/FLAC com renderer de teste; fila contínua, seek, pausa/retomada, repetição, temporizador por fim de item, ordem aleatória, atualização sem reinício, arquivo indisponível, comandos e ciclos de liberação de serviço (APIs 28/35).
+- `:app:testDebugUnitTest`: Robolectric, ExoPlayer real e extratores MP3/FLAC com renderer de teste; fila contínua, seek, pausa/retomada, repetição, temporizador por fim de item, ordem aleatória, atualização mantendo motor e posição, arquivo indisponível, comandos e ciclos de liberação de serviço (APIs 26/28/35).
 - `:app:lintDebug` e `:app:assembleDebug`: análise e construção Android. Relatórios publicados pelo pipeline.
 
 A execução e os resultados efetivos são registrados no PR. Testes com renderer de teste não verificam decodificador físico, saída de áudio ou qualidade audível.
+
+## Compatibilidade identificada pelo lint
+
+O build Gradle passou a verificar também código anterior à migração. Foram anotadas as chamadas do efeito isolado de API 28 (já protegido em tempo de execução), mantida a opção explícita da Activity por navegação voltar antiga com supressão localizada do aviso que ignora essa opção, tipadas as permissões SAF somente leitura e a resposta de comando Media3, e removido o debug fixo do manifesto (o build debug continua de teste). A dica de cor de navegação API 27 é ignorada no Android 8.0. Provedores SAF não padrão que exigem isChildDocument passam a falhar de forma segura antes da API 29, em vez de chamar uma API inexistente; Music/Download e cartões com o provedor Android continuam no caminho existente.
 
 ## Validação ainda necessária em aparelho
 
