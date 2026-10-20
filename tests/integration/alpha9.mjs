@@ -30,7 +30,7 @@ function environment(settings){
     return{top,left,width,height,bottom:top+height,right:left+width,x:left,y:top,toJSON(){return this;}};
   };
   w.matchMedia=()=>({matches:false,addEventListener(){},removeEventListener(){}});w.scrollTo=options=>{scroll=options.top||0;};Object.defineProperty(w,'scrollY',{get:()=>scroll});
-  for(const name of ['window','document','location','localStorage','HTMLElement','Element','Image','Event','CustomEvent','KeyboardEvent','EventTarget'])Object.defineProperty(globalThis,name,{value:w[name],configurable:true,writable:true});
+  for(const name of ['window','document','location','localStorage','HTMLElement','Element','Image','Event','CustomEvent','KeyboardEvent','EventTarget','MutationObserver','getComputedStyle'])Object.defineProperty(globalThis,name,{value:w[name],configurable:true,writable:true});
   Object.defineProperty(globalThis,'navigator',{value:w.navigator,configurable:true});Object.defineProperty(globalThis,'performance',{value:{now:()=>clock},configurable:true});
   globalThis.matchMedia=w.matchMedia;globalThis.indexedDB=indexedDB;w.indexedDB=indexedDB;
   globalThis.requestAnimationFrame=cb=>{frames.set(++frameId,cb);return frameId;};globalThis.cancelAnimationFrame=id=>frames.delete(id);

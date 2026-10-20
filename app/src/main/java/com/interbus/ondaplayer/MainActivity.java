@@ -315,7 +315,7 @@ public final class MainActivity extends Activity {
       if(!manager.isRequestPinAppWidgetSupported())return false;
       try{return manager.requestPinAppWidget(new ComponentName(MainActivity.this,"compact".equals(kind)?OndaCompactWidgetProvider.class:OndaWidgetProvider.class),null,null);}catch(RuntimeException e){return false;}
     }
-    @JavascriptInterface public String version(){return "0.14.2.2-alpha";}
+    @JavascriptInterface public String version(){return "0.14.2.3";}
     @JavascriptInterface public String listeningHistory(){return NativeSessionStore.listeningHistory(MainActivity.this).toString();}
     @JavascriptInterface public void inspectMusicFormats(String requestId,String ids){if(validId(requestId)&&ids!=null&&ids.length()<1000000)musicDiscovery.inspectFormats(requestId,ids);}
     @JavascriptInterface public String equalizerSettings(){return NativeEqualizer.snapshot(MainActivity.this);}
@@ -441,7 +441,7 @@ public final class MainActivity extends Activity {
             else publishEqualizer(NativeEqualizer.snapshot(MainActivity.this));
           }else if(action.equals("play")) {
             if(Build.VERSION.SDK_INT>=33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)!=PackageManager.PERMISSION_GRANTED)requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS},42);
-            startForegroundService(new Intent(MainActivity.this,PlaybackService.class).setAction("play").putExtra("payload",json));
+            startForegroundService(PlaybackIntents.command(MainActivity.this,"play").putExtra("payload",json));
           }else if(PlaybackService.instance!=null)PlaybackService.instance.handle(data);
           else if(action.equals("video")){NativeSessionStore.selectVideo(MainActivity.this,data);OndaWidgets.updateAll(MainActivity.this);}
           else if(action.equals("sleep")){

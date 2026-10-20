@@ -19,7 +19,8 @@ test('native integration requests read-only audio access and retains scoped refe
   assert.match(scan,/"Music\/%"/);assert.match(scan,/"Download\/%"/);assert.match(scan,/RELATIVE_PATH/);assert.match(scan,/MediaStore\.Audio\.Media\.getContentUri/);assert.match(scan,/newSingleThreadExecutor/);
   assert.doesNotMatch(scan+registry,/getContentResolver\(\)\.(delete|update|insert)\(/);
   assert.match(registry,/getSharedPreferences/);assert.match(registry,/mediaStoreVersion/);assert.match(registry,/MusicScanPolicy.allowedPath/);
-  assert.match(player,/player\.setDataSource\(this,source\)/);
+  const source=await readFile(path.join(root,'app/src/main/java/com/interbus/ondaplayer/OndaAudioController.java'),'utf8');
+  assert.match(source,/NativeMusicFiles.uri\(context,id\)/);assert.match(source,/setUri\(uri\)/);assert.doesNotMatch(source,/copyFile|openOutputStream/);
 });
 test('mounted volume plan includes every SD card and never fabricates primary-only storage',async()=>{
   const target=await mkdtemp(path.join(tmpdir(),'onda-sd-plan-'));

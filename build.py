@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build the test APK with Google's SDK and Java 17+, without Gradle dependencies."""
+"""Build and verify the signed Media3 APK through the pinned Gradle wrapper."""
 import hashlib
 import os
 from pathlib import Path
@@ -54,37 +54,22 @@ def package(path):
             return target
     raise RuntimeError('SDK indisponível: '+path)
 
+# Media3 is packaged by Android Gradle Plugin; the old javac/D8-only path cannot
+# resolve AAR resources, manifests or transitive AndroidX dependencies.
+configured=os.environ.get('ONDA_ANDROID_SDK') or os.environ.get('ANDROID_SDK_ROOT') or os.environ.get('ANDROID_HOME')
+if configured:SDK=Path(configured)
 platform=package('platforms;android-36')
 tools=package('build-tools;36.0.0')
-build=ROOT/'build'
-if build.exists():shutil.rmtree(build)
-for directory in ['compiled','generated','classes','dex']:(build/directory).mkdir(parents=True)
-source=ROOT/'app/src/main'
-manifest=build/'AndroidManifest.xml'
-manifest.write_text((source/'AndroidManifest.xml').read_text(encoding='utf-8').replace('<manifest ', '<manifest package="com.interbus.ondaplayer" ',1),encoding='utf-8')
-suffix='.exe' if sys.platform=='win32' else ''
-run(tools/('aapt2'+suffix),'compile','--dir',source/'res','-o',build/'compiled')
-compiled=sorted((build/'compiled').glob('*.flat'))
-run(tools/('aapt2'+suffix),'link','-o',build/'resources.apk','-I',platform/'android.jar','--manifest',manifest,'--java',build/'generated','--auto-add-overlay',*compiled)
-java_sources=sorted((source/'java').rglob('*.java'))+sorted((build/'generated').rglob('*.java'))
-run(JAVA,'-m','jdk.compiler/com.sun.tools.javac.Main','--release','8','-encoding','UTF-8','-classpath',platform/'android.jar','-d',build/'classes',*java_sources)
-with zipfile.ZipFile(build/'classes.jar','w') as z:
-    for f in sorted((build/'classes').rglob('*.class')):z.write(f,f.relative_to(build/'classes'))
-run(JAVA,'-cp',tools/'lib/d8.jar','com.android.tools.r8.D8','--lib',platform/'android.jar','--min-api','26','--output',build/'dex',build/'classes.jar')
-shutil.copy(build/'resources.apk',build/'unsigned.apk')
-with zipfile.ZipFile(build/'unsigned.apk','a',compression=zipfile.ZIP_STORED) as z:
-    for f in sorted((build/'dex').glob('*.dex')):z.write(f,f.name)
-    for f in sorted((source/'assets').rglob('*')):
-        if f.is_file():z.write(f,'assets/'+f.relative_to(source/'assets').as_posix())
-run(tools/('zipalign'+suffix),'-f','-p','4',build/'unsigned.apk',build/'aligned.apk')
-key=ROOT/'signing/onda-test.keystore'
-key.parent.mkdir(exist_ok=True)
-if not key.exists():
-    run(KEYTOOL,'-genkeypair','-keystore',key,'-storepass','android','-keypass','android','-alias','androiddebugkey','-dname','CN=Onda Player Test, O=InterBus, C=BR','-keyalg','RSA','-keysize','2048','-validity','10000','-storetype','JKS')
-out=ROOT/'Onda-Player-0.14.2.2-alpha.apk'
-run(JAVA,'-jar',tools/'lib/apksigner.jar','sign','--ks',key,'--ks-key-alias','androiddebugkey','--ks-pass','pass:android','--key-pass','pass:android','--out',out,build/'aligned.apk')
+os.environ['ANDROID_HOME']=str(SDK.resolve())
+wrapper=ROOT/('gradlew.bat' if sys.platform=='win32' else 'gradlew')
+if sys.platform!='win32':wrapper.chmod(wrapper.stat().st_mode|0o111)
+run(wrapper,'--no-daemon',':app:assembleDebug',':app:testDebugUnitTest',':app:lintDebug')
+built=ROOT/'app/build/outputs/apk/debug/app-debug.apk'
+if not built.is_file():raise RuntimeError('Gradle did not generate the debug APK')
+out=ROOT/'Onda-Player-0.14.2.3.apk'
+shutil.copyfile(built,out)
 run(JAVA,'-jar',tools/'lib/apksigner.jar','verify','--verbose',out)
-run(tools/('zipalign'+suffix),'-c','4',out)
+run(tools/('zipalign.exe' if sys.platform=='win32' else 'zipalign'),'-c','4',out)
 digest=hashlib.sha256(out.read_bytes()).hexdigest()
 (ROOT/'SHA256SUMS.txt').write_text(digest+'  '+out.name+'\n',encoding='utf-8')
 print('APK:',out,'\nSHA-256:',digest)

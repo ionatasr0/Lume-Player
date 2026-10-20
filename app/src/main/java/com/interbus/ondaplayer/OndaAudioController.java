@@ -1,0 +1,108 @@
+package com.interbus.ondaplayer;
+
+import android.content.Context;
+import android.net.Uri;
+import androidx.media3.common.*;
+import androidx.media3.exoplayer.ExoPlayer;
+import java.io.*;
+import java.util.*;
+import org.json.*;
+
+/** One owner, one Player, one looper. The service owns policy; this class owns the
+ * timeline and audio resources. Future Labs engines must use a separate owner. */
+@androidx.annotation.OptIn(markerClass = androidx.media3.common.util.UnstableApi.class)
+final class OndaAudioController implements AutoCloseable {
+  interface Resolver {MediaItem resolve(JSONObject track)throws Exception;}
+  private final Player player;
+  private final Resolver resolver;
+  private boolean closed;
+
+  OndaAudioController(Context context){
+    this(new ExoPlayer.Builder(context.getApplicationContext())
+      .setAudioAttributes(new AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MUSIC).build(),true)
+      .setHandleAudioBecomingNoisy(true).setWakeMode(C.WAKE_MODE_LOCAL).build(),track->localItem(context,track));
+    // Native session effects need PCM through AudioTrack rather than offload.
+    player.setTrackSelectionParameters(player.getTrackSelectionParameters().buildUpon()
+      .setTrackTypeDisabled(C.TRACK_TYPE_VIDEO,true)
+      .setAudioOffloadPreferences(new TrackSelectionParameters.AudioOffloadPreferences.Builder()
+        .setAudioOffloadMode(TrackSelectionParameters.AudioOffloadPreferences.AUDIO_OFFLOAD_MODE_DISABLED).build()).build());
+  }
+  OndaAudioController(Player player,Resolver resolver){this.player=player;this.resolver=resolver;}
+  Player player(){return player;}
+  private void requireOpen(){if(closed)throw new IllegalStateException("Audio controller released");}
+  int indexOf(String id){for(int i=0;i<player.getMediaItemCount();i++)if(id.equals(player.getMediaItemAt(i).mediaId))return i;return C.INDEX_UNSET;}
+
+  /** Diff the timeline in place: moving/adding queue entries must not restart audio. */
+  void synchronize(JSONArray queue,JSONObject current)throws Exception{
+    requireOpen();List<JSONObject> desired=new ArrayList<>();Set<String> seen=new HashSet<>();
+    for(int i=0;i<queue.length();i++){
+      JSONObject track=queue.optJSONObject(i);if(track==null||track.optBoolean("video"))continue;
+      String id=track.optString("id");if(MainActivity.validId(id)&&seen.add(id))desired.add(current!=null&&id.equals(current.optString("id"))?current:track);
+    }
+    if(current!=null&&!current.optBoolean("video")&&seen.add(current.optString("id")))desired.add(0,current);
+    List<MediaItem> items=new ArrayList<>();
+    for(JSONObject track:desired){
+      try{items.add(resolver.resolve(track));}
+      catch(Exception error){
+        if(current!=null&&track.optString("id").equals(current.optString("id")))throw error;
+        // Keep unavailable queue entries visible; report an error when reached.
+        items.add(new MediaItem.Builder().setMediaId(track.optString("id")).setUri("onda-unavailable://"+track.optString("id"))
+          .setMediaMetadata(metadata(track)).build());
+      }
+    }
+    for(int i=0;i<items.size();i++){
+      MediaItem wanted=items.get(i);int at=C.INDEX_UNSET;
+      for(int j=i;j<player.getMediaItemCount();j++)if(wanted.mediaId.equals(player.getMediaItemAt(j).mediaId)){at=j;break;}
+      if(at==C.INDEX_UNSET)player.addMediaItem(i,wanted);
+      else{
+        if(at!=i)player.moveMediaItem(at,i);
+        if(!wanted.equals(player.getMediaItemAt(i)))player.replaceMediaItem(i,wanted);
+      }
+    }
+    if(player.getMediaItemCount()>items.size())player.removeMediaItems(items.size(),player.getMediaItemCount());
+  }
+  void select(String id,long position,boolean autoplay){
+    requireOpen();int index=indexOf(id);if(index==C.INDEX_UNSET)throw new IllegalArgumentException("Track absent from native queue");
+    player.seekTo(index,Math.max(0,position));if(player.getPlaybackState()==Player.STATE_IDLE)player.prepare();player.setPlayWhenReady(autoplay);
+  }
+  void repeat(String repeat){requireOpen();player.setRepeatMode("one".equals(repeat)?Player.REPEAT_MODE_ONE:"all".equals(repeat)?Player.REPEAT_MODE_ALL:Player.REPEAT_MODE_OFF);}
+  void shuffle(boolean enabled){
+    requireOpen();
+    // The existing queue policy already shuffled its IDs. Do not shuffle twice.
+    if(player instanceof ExoPlayer)((ExoPlayer)player).setShuffleOrder(new androidx.media3.exoplayer.source.ShuffleOrder.UnshuffledShuffleOrder(player.getMediaItemCount()));
+    player.setShuffleModeEnabled(enabled);
+  }
+  void pauseAtEnd(boolean value){if(player instanceof ExoPlayer)((ExoPlayer)player).setPauseAtEndOfMediaItems(value);}
+  void clear(){requireOpen();player.stop();player.clearMediaItems();}
+  boolean referencesLegacy(Context context,String id){
+    if(closed)return false;Uri legacy=Uri.fromFile(MainActivity.musicFile(context,id));
+    for(int i=0;i<player.getMediaItemCount();i++){MediaItem item=player.getMediaItemAt(i);if(item.mediaId.equals(id)&&item.localConfiguration!=null&&legacy.equals(item.localConfiguration.uri))return true;}
+    return false;
+  }
+  @Override public void close(){if(closed)return;closed=true;player.release();}
+
+  static MediaMetadata metadata(JSONObject track){
+    return new MediaMetadata.Builder().setTitle(track.optString("title","Onda Player")).setArtist(track.optString("artist"))
+      .setAlbumTitle(track.optString("album")).setIsPlayable(true).setMediaType(MediaMetadata.MEDIA_TYPE_MUSIC).build();
+  }
+  static MediaItem localItem(Context context,JSONObject track)throws Exception{
+    String id=track.optString("id");if(!MainActivity.validId(id)||track.optBoolean("video"))throw new IOException("Invalid audio track");
+    Uri uri;
+    if(track.optBoolean("demo")){
+      String asset=track.optString("asset");if(!asset.matches("audio/(orbita|horizonte|mare)\\.mp3"))throw new IOException("Invalid asset");
+      uri=Uri.parse("asset:///www/"+asset);
+    }else if(NativeMusicFiles.referenced(context,id)){
+      uri=NativeMusicFiles.uri(context,id);
+      if(uri==null){
+        File fallback=NativeMusicFiles.legacyFallback(context,id)?MainActivity.musicFile(context,id):OndaVault.file(context,id);
+        if(fallback==null||!fallback.isFile())throw new FileNotFoundException("Original unavailable");uri=Uri.fromFile(fallback);
+      }
+    }else{
+      File file=MainActivity.musicFile(context,id);if(!file.isFile())file=OndaVault.file(context,id);
+      if(file==null||!file.isFile())throw new FileNotFoundException("Original unavailable");uri=Uri.fromFile(file);
+    }
+    MediaMetadata.Builder meta=metadata(track).buildUpon();File art=MainActivity.artFile(context,id);
+    if(art.isFile())meta.setArtworkUri(Uri.fromFile(art));
+    return new MediaItem.Builder().setMediaId(id).setUri(uri).setMediaMetadata(meta.build()).build();
+  }
+}

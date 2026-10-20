@@ -33,22 +33,30 @@ jobs:
       # SDK Android baixado pelo build.py (dl.google.com) fica em cache entre execuções.
       - uses: actions/cache@v4
         with:
-          path: .toolchain
-          key: onda-android-sdk-36-${{ runner.os }}
+          path: |
+            .toolchain
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: onda-media3-1.11.1-gradle-8.13-sdk36-${{ runner.os }}
 
       - name: Testes obrigatórios (JavaScript e regras nativas)
         run: |
           npm install --no-audit --no-fund --package-lock=false
           npm test
 
-      # Harness anterior ao Vault: falta MutationObserver também na base 0.14.
-      # Os testes Chromium exercitam essa UI; esta exceção não vale para npm test.
-      - name: Harness JSDOM legado (limitação conhecida)
+      - name: Integração JSDOM
         run: npm run test:integration
-        continue-on-error: true
 
-      - name: Compilar e assinar o APK
+      - name: Gradle - compilar, testar, lint e assinar o APK
         run: python3 build.py
+
+      - name: Relatórios Gradle
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: Onda-Gradle-Reports
+          path: app/build/reports/
+          if-no-files-found: ignore
 
       - name: Publicar o APK
         uses: actions/upload-artifact@v4

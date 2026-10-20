@@ -89,15 +89,13 @@ test('regras nativas: aleatório preserva a faixa atual e volta à ordem; fade e
   }finally{rmSync(out,{recursive:true,force:true});}
 });
 
-test('notificação: Aleatório e Favoritar como ações da sessão (13+) e da notificação (8–12); motor continua MediaPlayer',()=>{
+test('notificação: Aleatório e Favoritar preservados pela MediaSession3; temporizador usa o mesmo volume',()=>{
   const service=java('PlaybackService.java');
-  assert.match(service,/new PlaybackState\.CustomAction\.Builder\(ACTION_SHUFFLE/);assert.match(service,/new PlaybackState\.CustomAction\.Builder\(ACTION_FAVORITE/);
-  assert.match(service,/onCustomAction\(String action,Bundle extras\)/);
-  assert.match(service,/action\("shuffle_toggle",5\)[\s\S]*"Anterior"[\s\S]*"Próxima"[\s\S]*action\("favorite_toggle",6\)/,'Aleatório | Anterior | Play | Próxima | Favoritar');
-  assert.match(service,/setShowActionsInCompactView\(1,2,3\)/);
-  assert.match(service,/sleepGain\*equalizer\.volumeScale\(\)/,'fade do temporizador no volume');
-  assert.match(service,/if\(sleepAfterTrack\)\{finishTrackForSleep\(\);return;\}/);
-  assert.match(service,/new MediaPlayer\(\)/);assert.doesNotMatch(service,/ExoPlayer|media3/i);
+  assert.match(service,/new SessionCommand\(ACTION_SHUFFLE/);assert.match(service,/new SessionCommand\(ACTION_FAVORITE/);
+  assert.match(service,/onCustomCommand/);assert.match(service,/setMediaButtonPreferences/);
+  assert.match(service,/sleepGain\*equalizer\.volumeScale\(\)/);
+  assert.match(service,/pauseAtEnd\(sleepAfterTrack\)/);
+  assert.match(service,/extends MediaSessionService/);assert.doesNotMatch(service,/new MediaPlayer/);
   for(const icon of ['ic_notify_shuffle','ic_notify_shuffle_on','ic_notify_favorite','ic_notify_favorite_on'])assert.match(read(`app/src/main/res/drawable/${icon}.xml`),/<vector/);
   const activity=java('MainActivity.java');
   assert.match(activity,/public String consumeNativeModes\(\)/);assert.match(activity,/public String pendingSleep\(\)/);

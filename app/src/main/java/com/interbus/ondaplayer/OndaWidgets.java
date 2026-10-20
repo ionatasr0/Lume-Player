@@ -24,7 +24,7 @@ final class OndaWidgets {
   }
   private static PendingIntent transport(Context context,int id,String request,boolean available){
     if(!available)return openApp(context);
-    Intent intent=new Intent(context,PlaybackService.class).setAction(ACTION_PREFIX+request)
+    Intent intent=PlaybackIntents.command(context,ACTION_PREFIX+request)
       .setData(Uri.parse("onda://widget/"+id+"/"+request));
     return PendingIntent.getForegroundService(context,id,intent,PendingIntent.FLAG_UPDATE_CURRENT|PendingIntent.FLAG_IMMUTABLE);
   }

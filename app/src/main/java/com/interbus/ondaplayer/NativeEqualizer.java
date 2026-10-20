@@ -7,7 +7,7 @@ import android.media.audiofx.Equalizer;
 import android.os.Build;
 import org.json.*;
 
-/** A session effect on the existing MediaPlayer. Never creates a player or starts audio. */
+/** A session effect on the Media3 AudioTrack session. Never creates a player or starts audio. */
 final class NativeEqualizer {
   private static final String PREFS="onda_equalizer",KEY="settings";
   private static volatile String live="";
@@ -43,7 +43,7 @@ final class NativeEqualizer {
     for(int i=0;i<10;i++)gains[i]=(float)settings.optJSONArray("gains").optDouble(i,0);
     apply();
   }
-  void attach(int id){detach();sessionId=id;video=false;apply();}
+  void attach(int id){if(id<=0||id==sessionId&&!video)return;detach();sessionId=id;video=false;apply();}
   void selectVideo(){detach();video=true;publish();}
   void detach(){if(processor!=null){processor.release();processor=null;}sessionId=0;bands=0;status="waiting";publish();}
   float volumeScale(){return enabled&&processor!=null&&processor.compatibility()?EqualizerCurve.linear(EqualizerCurve.headroom(gains)):1f;}

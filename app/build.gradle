@@ -2,16 +2,31 @@ plugins { id 'com.android.application' }
 android {
     namespace 'com.interbus.ondaplayer'
     compileSdk 36
+    buildToolsVersion '36.0.0'
     defaultConfig {
         applicationId 'com.interbus.ondaplayer'
         minSdk 26
         targetSdk 36
-        versionCode 23
-        versionName '0.14.2.2-alpha'
+        versionCode 24
+        versionName '0.14.2.3'
     }
     signingConfigs {
         ondaTest { storeFile file('../signing/onda-test.keystore'); storePassword 'android'; keyAlias 'androiddebugkey'; keyPassword 'android' }
     }
     buildTypes { debug { signingConfig signingConfigs.ondaTest } }
     androidResources { noCompress += ['mp3'] }
+    compileOptions { sourceCompatibility JavaVersion.VERSION_1_8; targetCompatibility JavaVersion.VERSION_1_8 }
+    testOptions { unitTests.includeAndroidResources = true }
+    sourceSets { test.resources.srcDirs += ['../tests/fixtures'] }
+}
+
+dependencies {
+    def media3Version = '1.11.1'
+    implementation "androidx.media3:media3-common:$media3Version"
+    implementation "androidx.media3:media3-exoplayer:$media3Version"
+    implementation "androidx.media3:media3-session:$media3Version"
+    testImplementation 'junit:junit:4.13.2'
+    testImplementation 'org.robolectric:robolectric:4.17'
+    testImplementation "androidx.media3:media3-test-utils:$media3Version"
+    testImplementation "androidx.media3:media3-test-utils-robolectric:$media3Version"
 }
