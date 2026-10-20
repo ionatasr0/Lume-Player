@@ -12,6 +12,7 @@ PR #6, branch `feature/media3-0.14.2.3`, a partir do commit do ChatGPT `648c0f5`
 | Retomada | **OK.** Bookmark (`NativeSessionStore`) + `onPlaybackResumption` do Media3 (retomar pelo Bluetooth/sistema com o app fechado). |
 | Foco de áudio / fones | **OK.** `setAudioAttributes(..., true)` e `setHandleAudioBecomingNoisy(true)`: chamadas, outros apps e fone desconectado ficam com o Media3 (ducking incluso). |
 | Liberação de recursos | **OK.** `onDestroy` remove listener, callbacks, EQ, sessão e player; dono estático limpo. 3 ciclos por API nos testes Robolectric. |
+| **Player no painel/notificação (bug grave)** | **Corrigido após teste no aparelho.** O painel mostrava "Reproduzir música" como se nada tocasse. Causa: o `onConnect` montava a conexão a partir do resultado padrão do Media3 1.11, cujos campos de comandos vêm **vazios**; todo controlador (a notificação do próprio Media3, Bluetooth, sistema) ficava sem play/pausa/próxima e o Media3 não publicava a notificação. Agora usa `DEFAULT_PLAYER_COMMANDS`/`DEFAULT_SESSION_COMMANDS` explícitos (ainda sem trocar a biblioteca por URIs externas). Novo teste `Media3NotificationTest` (APIs 28 e 35, partida a frio e serviço aberto) confere a notificação MediaStyle com o título e os comandos de um controlador externo. |
 | Notificação | **Corrigido.** (a) Os botões Aleatório/Favoritar eram reenviados ao Media3 a cada evento do player; agora só quando mudam. (b) Se a faixa falhasse ao abrir, a notificação provisória "Preparando seu som…" podia ficar presa na barra (`DETACH`); agora é removida. (c) Tocar com o serviço já aberto não passa mais pela notificação provisória (sem piscar). |
 | Segundo plano / bateria | **Melhorado.** (a) `onEvents` emitia estado, gravava sessão e atualizava widgets em qualquer evento, inclusive cada parte de carregamento do arquivo; agora só em mudanças que importam (estado, play/pausa, faixa, seek, erro). (b) A posição a cada 0,5 s só é enviada ao WebView com o app na tela; ao voltar, o estado é publicado de novo. |
 | Controladores externos | **Ajustado.** O serviço precisa ser exportado (padrão Media3 para Bluetooth e sistema). Transporte continua aberto a eles; Aleatório/Favoritar ficam para a notificação/tela bloqueada, carro e controladores confiáveis. Comandos JSON internos continuam protegidos pelo token de `PlaybackIntents`. |
@@ -38,7 +39,7 @@ Lidos pelo novo passo "Resumo do lint" do pipeline (anotações).
 ## 3. Testes automáticos
 
 - JavaScript: 187/188 aqui (o teste `music-discovery` File/Blob depende do Node 24 do pipeline) e **188/188 no pipeline**.
-- Robolectric 19/19, assembleDebug, lintDebug e assinatura no pipeline após as correções.
+- Robolectric 23/23 (19 + 4 do novo teste de notificação), assembleDebug, lintDebug e assinatura no pipeline após as correções.
 - Testes no navegador (letras, timer, notificação simulada, layout, movimento) passando.
 
 ## 4. Pendente no aparelho (não dá para fazer daqui)
