@@ -1,7 +1,6 @@
-/* Onda 0.14 — player polido (vale para Onda Original e Onda Glass, nos três temas).
-   No topo, a capa desfocada; abaixo, a cor da capa espalhada pela tela. Controles translúcidos.
-   Desempenho: a capa é desenhada em 1/4 do tamanho e ampliada 4× (o mesmo desfoque na tela custa ~16× menos),
-   e o player continua em camada própria (android-player-layout.css), então arrastar para baixo segue suave. */
+/* Onda 0.14.1: shared bare controls and cached album ambience.
+   The Vinyl artwork/animation implementation is unchanged. Ambient rasters and
+   their gradients are composed at quarter resolution, then scaled as a unit. */
 
 #expanded-player.is-expanded{
   --art: var(--art-rgb, 64 82 56);
@@ -24,17 +23,25 @@ html[data-theme=light] #expanded-player.is-expanded{
 /* Sem cor da capa ainda calculada (ou sem capa real): fundo do próprio tema. */
 #expanded-player.is-expanded:not([data-has-art=true]){--player-tint:var(--bg);--player-tint-deep:var(--bg)}
 
-/* Capa desfocada no topo. A camada já traz o escurecimento (gradiente dentro do próprio desfoque),
-   e o degradê da cor da capa é o fundo do próprio player: nenhuma camada extra de tela cheia,
-   o que mantém o arraste do player tão leve quanto na 0.12.1. */
-#expanded-player.is-expanded{background:linear-gradient(180deg,var(--player-tint) 0%,var(--player-tint) 46%,var(--player-tint-deep) 100%)}
-/* Ampliado 4×, o quadro termina exatamente na borda direita: nada transborda e o player nunca ganha rolagem. */
-#expanded-player.is-expanded::before{content:'';position:fixed;left:-24px;top:-24px;width:calc(25% + 6px);height:calc(14% + 6px);
-  transform-origin:0 0;transform:scale(4);z-index:-1;pointer-events:none;
-  background:linear-gradient(180deg,rgb(0 0 0 / .18) 0%,color-mix(in srgb,var(--player-tint) 55%,transparent) 62%,var(--player-tint) 100%),var(--onda-art,none) center/cover no-repeat,var(--player-tint);
-  filter:blur(14px) saturate(135%);will-change:transform;backface-visibility:hidden;contain:strict}
-html[data-theme=light] #expanded-player.is-expanded::before{background:linear-gradient(180deg,rgb(255 255 255 / .28) 0%,color-mix(in srgb,var(--player-tint) 60%,transparent) 62%,var(--player-tint) 100%),var(--onda-art,none) center/cover no-repeat,var(--player-tint)}
-#expanded-player.is-expanded:not([data-has-art=true])::before{display:none}
+/* Two small, preblurred rasters crossfade only when the artwork changes. */
+#expanded-player.is-expanded{background:var(--bg)}
+#expanded-player.is-expanded::before{display:none;content:none}
+.player-ambient{position:absolute;inset:0;overflow:hidden;pointer-events:none;z-index:-1;contain:strict;background:var(--bg);will-change:transform}
+.ambient-layer{position:absolute;left:0;top:0;width:25%;height:25%;transform:scale(4);transform-origin:0 0;contain:strict;background-position:center;background-size:cover;opacity:0;transition:opacity 650ms ease}
+.ambient-layer.is-visible{opacity:1}
+.ambient-layer::after{content:'';position:absolute;inset:0;background:linear-gradient(165deg,rgb(8 10 9 / .62),rgb(8 10 9 / .72) 52%,rgb(8 10 9 / .94))}
+html[data-theme=amoled] .ambient-layer::after{background:linear-gradient(165deg,rgb(0 0 0 / .72),rgb(0 0 0 / .84) 58%,#000)}
+html[data-theme=light] .ambient-layer::after{background:linear-gradient(165deg,rgb(248 249 244 / .87),rgb(248 249 244 / .92) 58%,rgb(248 249 244 / .98))}
+#expanded-player[data-background=reduced] .player-ambient{opacity:.35}
+#expanded-player[data-background=off] .player-ambient{display:none}
+#expanded-player:not(.is-expanded) .player-ambient{display:none}
+.player-header-actions{display:flex;gap:4px;align-items:center;flex:0 0 auto}
+#expanded-player.is-expanded .player-eq{min-width:44px;min-height:44px;padding:0 8px;background:transparent;border:0;color:var(--player-ink);font-size:13px;font-weight:750;letter-spacing:1px;border-radius:12px;touch-action:manipulation}
+.player-eq:focus-visible{outline:2px solid currentColor;outline-offset:-3px}
+#expanded-player.is-expanded .expanded-brand{flex:1}
+@media(max-width:360px){#expanded-player.is-expanded .expanded-header{padding-inline:16px;gap:4px}#expanded-player.is-expanded .expanded-brand>.player-greeting{font-size:8px}}
+@media(prefers-reduced-motion:reduce){.ambient-layer{transition:none!important}}
+body.reduce-motion .ambient-layer{transition:none!important}
 
 /* Textos */
 #expanded-player.is-expanded :is(.expanded-brand,#expanded-title,.expanded-details h2){color:var(--player-ink)}
@@ -44,20 +51,28 @@ html[data-theme=light] #expanded-player.is-expanded::before{background:linear-gr
 #expanded-player.is-expanded #expanded-grabber span{background:var(--player-faint)}
 
 /* Botões redondos: fundo translúcido, sem borda */
-#expanded-player.is-expanded :is(.expanded-actions>.icon-button,.expanded-like,.back-to-library,.expanded-header .icon-button,.lyrics-more){
+#expanded-player.is-expanded :is(.expanded-like,.back-to-library,.expanded-header .icon-button,.lyrics-more){
   background:var(--player-fill);border:0;color:var(--player-ink);box-shadow:none;-webkit-backdrop-filter:none;backdrop-filter:none}
 #expanded-player.is-expanded #expanded-like{border:0;background:var(--player-fill);color:var(--player-ink)}
 #expanded-player.is-expanded #expanded-like[aria-pressed=true]{color:#ff8f8f}
-#expanded-player.is-expanded .expanded-actions>.mode-button[aria-pressed=true]{background:var(--player-fill-strong);color:var(--player-ink)}
-#expanded-player.is-expanded .expanded-actions #expanded-play{background:color-mix(in srgb,rgb(var(--art)) 28%,rgb(255 255 255 / .2));color:#fff;box-shadow:0 10px 30px rgb(0 0 0 / .18)}
-html[data-theme=light] #expanded-player.is-expanded .expanded-actions #expanded-play{background:color-mix(in srgb,rgb(var(--art)) 55%,#1d2416);color:#fff}
-#expanded-player.is-expanded:not([data-has-art=true]) .expanded-actions #expanded-play{background:var(--accent);color:var(--accent-ink,#25351a)}
+/* Five existing transport controls, bare icons in their original hit targets. */
+#expanded-player.is-expanded .expanded-actions>button,
+#expanded-player.is-expanded .expanded-actions #expanded-play,
+html[data-theme=light] #expanded-player.is-expanded .expanded-actions #expanded-play{
+  background:transparent!important;border:0!important;box-shadow:none!important;filter:none!important;
+  color:var(--player-ink);backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
+#expanded-player.is-expanded .expanded-actions>button::before,
+#expanded-player.is-expanded .expanded-actions>button::after{content:none!important}
+#expanded-player.is-expanded .expanded-actions>.mode-button[aria-pressed=true]{color:color-mix(in srgb,var(--accent) 38%,var(--player-ink))}
+#expanded-player.is-expanded #expanded-play>svg{width:40px;height:40px}
+#expanded-player.is-expanded .expanded-actions>button:focus-visible{outline:2px solid currentColor;outline-offset:-3px}
+#expanded-player.is-expanded .expanded-actions>button:active{opacity:.7}
 
 /* Barra de progresso */
 #expanded-player.is-expanded .onda-progress{background:var(--player-line)}
 #expanded-player.is-expanded .onda-progress-fill{background:color-mix(in srgb,rgb(var(--art)) 18%,var(--player-ink));box-shadow:none}
 
-/* Volume, Equalizador e Letras */
+/* Letras remains in reach; EQ now lives in the header. */
 #expanded-player.is-expanded .expanded-bottom-tools{border-color:var(--player-line);gap:6px}
 #expanded-player.is-expanded .expanded-bottom-tools>button{flex:1 1 0;color:var(--player-soft);background:transparent;border:0;border-radius:999px;-webkit-backdrop-filter:none;backdrop-filter:none}
 #expanded-player.is-expanded .expanded-bottom-tools>button[aria-pressed=true]{background:var(--player-fill-strong);color:var(--player-ink)}
@@ -90,9 +105,9 @@ html[data-theme=light] #expanded-player.is-expanded .expanded-actions #expanded-
 .lyrics-viewport{mask-image:linear-gradient(transparent,#000 5%,#000 84%,transparent)}
 .lyrics-lines{padding:6px 0 55%}
 .lyric-line{min-height:0;padding:6px 2px;font-size:clamp(21px,6.3vw,28px);font-weight:700;line-height:1.24;letter-spacing:-.5px;
-  color:var(--player-ink,var(--text));opacity:.4;transform-origin:left center;transform:scale(.97);
+  color:var(--player-ink,var(--text));opacity:.58;transform-origin:left center;transform:scale(.97);
   transition:opacity .28s ease,transform .28s ease}
-.lyric-line.is-past{opacity:.24}
+.lyric-line.is-past{opacity:.5}
 .lyric-line.is-current{color:var(--player-ink,var(--text));opacity:1;transform:none}
 .lyrics-viewport[data-synced=false] .lyric-line{opacity:.86;transform:none;font-weight:600}
 .lyrics-source{color:var(--player-faint,var(--muted))}
@@ -106,3 +121,21 @@ body.reduce-motion .lyric-line{transition:none;transform:none}
   .lyric-line{font-size:21px;padding-block:5px}
 }
 html[data-glass=true] #expanded-player.is-expanded .expanded-bottom-tools>button[aria-pressed=true]{background:var(--player-fill-strong);color:var(--player-ink);font-weight:650;border-color:transparent}
+
+/* Explicit return to follow, and Share. The player does not scroll. */
+.lyrics-follow-row{display:flex;align-items:center;justify-content:flex-end;gap:6px;min-height:32px;flex:0 0 auto}
+.lyrics-follow-row button{background:transparent;border:0;color:var(--player-soft,var(--muted));font-size:11px;min-height:36px;padding:4px 8px;border-radius:10px;touch-action:manipulation}
+.lyrics-follow-row button:disabled{opacity:.4}
+.lyrics-follow-row #lyrics-follow{color:var(--player-ink,var(--text));margin-right:auto}
+.lyrics-follow-row button:focus-visible{outline:2px solid var(--accent)}
+@media(max-height:540px){
+ #expanded-player.is-expanded[data-player-mode=lyrics] .lyrics-compact-cover{width:52px;height:52px}
+ #expanded-player.is-expanded[data-player-mode=lyrics] .player-track-info{margin-bottom:2px;column-gap:8px;row-gap:0}
+ #expanded-player.is-expanded[data-player-mode=lyrics] .expanded-details h2{font-size:18px;-webkit-line-clamp:1}
+ .lyrics-follow-row{min-height:28px}.lyrics-follow-row button{min-height:28px;font-size:10px}
+ #expanded-player.is-expanded[data-player-mode=lyrics] .lyrics-heading{min-height:30px}
+ #expanded-player.is-expanded[data-player-mode=lyrics] .lyrics-heading .lyrics-more{width:30px;height:30px;min-width:30px;min-height:30px}
+}
+@media(orientation:landscape) and (max-height:600px){
+ #expanded-player.is-expanded[data-player-mode=lyrics] .lyrics-panel{padding-top:0}
+}

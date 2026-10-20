@@ -1,3 +1,15 @@
+# Onda Player — 0.14.1 — Controlador, ambiente e Onda Letras
+
+**versionName 0.14.1 · versionCode 20.** Cinco comandos sem fundo, EQ no cabeçalho,
+Volume fora da interface expandida, ambiente da capa com intensidade configurável,
+botão Acompanhar nas letras e Onda Share com PNG 1080 × 1080 de até quatro versos locais.
+
+[Notas completas, arquivos, testes, referências e limitações](docs/RELEASE-0.14.1.md).
+O Vinyl e o motor MediaPlayer da 0.14 foram preservados. Esta variante mantém Letras;
+a branch paralela que as removeu permanece intacta. O PR é preparado em `onda-0.14.1-letras-share`.
+
+---
+
 # Onda Player — 0.14.0-alpha — Player novo, Letras corrigidas e recepção
 
 Sobre a 0.13.0 (branch `letras-vinyl`), no branch `onda-0.14`. versionCode **18**, mesma chave

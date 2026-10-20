@@ -31,6 +31,7 @@ public final class MainActivity extends Activity {
   private LibraryEngine libraryEngine;
   private OndaVault vault;
   private NativeLyrics lyrics;
+  private NativeShare share;
   private String pendingLyricsRequest,pendingLyricsTrack;
   private String pendingLibraryFolder;
   private String pendingMusicRequest;
@@ -54,6 +55,9 @@ public final class MainActivity extends Activity {
     OndaVault.cleanTemporary(this);
     lyrics=new NativeLyrics(this,message->main.post(()->{
       if(web!=null)web.evaluateJavascript("window.__ondaLyricsEvent && window.__ondaLyricsEvent("+message.toString()+")",null);
+    }));
+    share=new NativeShare(this,message->main.post(()->{
+      if(web!=null)web.evaluateJavascript("window.__ondaShareEvent && window.__ondaShareEvent("+message.toString()+")",null);
     }));
     active = new WeakReference<>(this);
     openPlayerRequested=getIntent().getBooleanExtra(OndaWidgets.EXTRA_OPEN_PLAYER,false);
@@ -265,6 +269,7 @@ public final class MainActivity extends Activity {
   }
   @Override protected void onResume(){super.onResume();if(web!=null)web.onResume();publishState(PlaybackService.snapshot);if(web!=null)web.evaluateJavascript("window.__ondaLibraryResume && window.__ondaLibraryResume()",null);}
   @Override protected void onDestroy(){
+    if(share!=null)share.close();
     if(lyrics!=null)lyrics.close();
     if(libraryEngine!=null)libraryEngine.close();
     if(vault!=null)vault.close();
@@ -276,6 +281,7 @@ public final class MainActivity extends Activity {
   }
 
   private final class Bridge {
+    @JavascriptInterface public void shareLyricsImage(String request,String png){if(validId(request))share.share(request,png);}
     @JavascriptInterface public void readLyrics(String request,String id){if(validId(request)&&validId(id))lyrics.read(request,id);}
     @JavascriptInterface public void saveLyrics(String request,String id,String text){if(validId(request)&&validId(id)&&text!=null&&text.length()<=128000)lyrics.save(request,id,text,"Letra adicionada");}
     @JavascriptInterface public void chooseLyrics(String request,String id){
@@ -309,7 +315,7 @@ public final class MainActivity extends Activity {
       if(!manager.isRequestPinAppWidgetSupported())return false;
       try{return manager.requestPinAppWidget(new ComponentName(MainActivity.this,"compact".equals(kind)?OndaCompactWidgetProvider.class:OndaWidgetProvider.class),null,null);}catch(RuntimeException e){return false;}
     }
-    @JavascriptInterface public String version(){return "0.14.0-alpha";}
+    @JavascriptInterface public String version(){return "0.14.1";}
     @JavascriptInterface public String listeningHistory(){return NativeSessionStore.listeningHistory(MainActivity.this).toString();}
     @JavascriptInterface public void inspectMusicFormats(String requestId,String ids){if(validId(requestId)&&ids!=null&&ids.length()<1000000)musicDiscovery.inspectFormats(requestId,ids);}
     @JavascriptInterface public String equalizerSettings(){return NativeEqualizer.snapshot(MainActivity.this);}

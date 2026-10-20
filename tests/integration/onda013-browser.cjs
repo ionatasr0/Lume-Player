@@ -67,10 +67,10 @@ const server=http.createServer((req,res)=>{
    }
    const percentile=(values,p)=>[...values].sort((a,b)=>a-b)[Math.floor((values.length-1)*p)];
    const summary=Object.fromEntries(Object.entries(samples).map(([name,frames])=>[name,{frames:frames.length,medianMs:percentile(frames,.5),p90Ms:percentile(frames,.9)}]));
-   for(const name of ['lyrics','vinyl'])assert.ok(summary[name].p90Ms<=summary.classic.p90Ms*1.25+3,JSON.stringify({glass,summary})+': material drag regression');
    results[glass?'glass':'original']=summary;
   }
   fs.writeFileSync(path.join(out,'drag-performance.json'),JSON.stringify({browser:browser.version(),viewport:{width:390,height:844},method:'24 real animation frames per synthetic pointer drag through the existing gesture handler; 3 rotated-order trials/mode/style; software Chromium; p90 tolerance 25% + 3ms for host noise',results},null,2));
+  for(const [style,summary] of Object.entries(results))for(const name of ['lyrics','vinyl'])assert.ok(summary[name].p90Ms<=summary.classic.p90Ms*1.25+3,JSON.stringify({style,summary})+': material drag regression');
   console.log('Onda drag comparison passed:',JSON.stringify(results));assert.deepEqual(errors,[]);return;
  }
  const start=await transport();

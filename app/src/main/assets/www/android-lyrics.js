@@ -67,6 +67,7 @@ function webStore(){
   };
 }
 export function setupLyrics({panel,viewport,media,getTrack,seek,motionEnabled,notify}){
+  const follow=document.getElementById('lyrics-follow'),share=document.getElementById('lyrics-share');
   const list=viewport.querySelector('.lyrics-lines'),status=viewport.querySelector('.lyrics-status'),source=panel.querySelector('.lyrics-source');
   const dialog=document.getElementById('lyrics-dialog'),textarea=document.getElementById('lyrics-text'),dialogStatus=document.getElementById('lyrics-dialog-status');
   const bridge=globalThis.OndaAndroid,request=bridge?.readLyrics?nativeClient(bridge):null,store=webStore(),cache=new Map();
@@ -92,7 +93,7 @@ export function setupLyrics({panel,viewport,media,getTrack,seek,motionEnabled,no
     scrollToActive(instant);
   }
   function render(){
-    chosen=chooseLyricsSource(data);active=-1;nodes=[];list.replaceChildren();source.textContent=chosen.label;
+    chosen=chooseLyricsSource(data);share.disabled=!chosen.lines.some(line=>line.text.trim());follow.hidden=true;active=-1;nodes=[];list.replaceChildren();source.textContent=chosen.label;
     viewport.dataset.synced=String(chosen.synced);status.hidden=chosen.lines.length>0;
     status.querySelector('p').textContent='Sem letras por enquanto. A música continua.';
     const fragment=document.createDocumentFragment();
@@ -109,7 +110,10 @@ export function setupLyrics({panel,viewport,media,getTrack,seek,motionEnabled,no
     const elapsed=(performance.now()-anchorWall)/1000;
     // Native state already arrives twice a second. Bound stale interpolation
     // during buffering/disconnection so it cannot run away from the real clock.
-    highlight(anchorTime+Math.min(.65,elapsed)*(Number(media.playbackRate)||1));schedule();
+    highlight(anchorTime+Math.min(.65,elapsed)*(Number(media.playbackRate)||1));
+    // Once this native sample is stale, sleep until the next real media event.
+    // This also avoids an idle animation loop during buffering/disconnection.
+    if(elapsed<.65)schedule();
   }
   function schedule(){
     if(!visible||media.paused||media.ended||!chosen.synced){if(frame!==null)cancelAnimationFrame(frame);frame=null;return;}
@@ -131,15 +135,16 @@ export function setupLyrics({panel,viewport,media,getTrack,seek,motionEnabled,no
     if(visible&&(trackKey!==key(getTrack())||becoming&&!cache.has(trackKey)))load();
     if(becoming){manualUntil=0;sync();scrollToActive(true);}schedule();
   }
-  const manual=()=>{manualUntil=performance.now()+4500;};
+  const manual=()=>{manualUntil=performance.now()+4500;follow.hidden=!chosen.synced;};
+  follow.addEventListener('click',()=>{manualUntil=0;follow.hidden=true;scrollToActive();});
   for(const name of ['touchstart','touchmove','wheel','pointerdown','keydown'])viewport.addEventListener(name,manual,{passive:true});
   // scrollend also accounts for momentum after the user's finger leaves.
   viewport.addEventListener('scrollend',()=>{if(performance.now()<manualUntil)manual();},{passive:true});
-  function resumeFollow(){if(manualUntil&&performance.now()>=manualUntil){manualUntil=0;scrollToActive();}}
+  function resumeFollow(){if(manualUntil&&performance.now()>=manualUntil){manualUntil=0;follow.hidden=true;scrollToActive();}}
   // Reuse native timeupdate; no polling timer for manual-follow recovery.
   media.addEventListener('timeupdate',()=>{sync();if(visible)resumeFollow();});
   for(const event of ['play','pause','ended','seeking','seeked','ratechange'])media.addEventListener(event,sync);
-  list.addEventListener('click',event=>{const button=event.target.closest('[data-lyric-index]');if(!button||!chosen.synced)return;manualUntil=0;seek(chosen.lines[Number(button.dataset.lyricIndex)].time);sync();});
+  list.addEventListener('click',event=>{const button=event.target.closest('[data-lyric-index]');if(!button||!chosen.synced)return;manualUntil=0;follow.hidden=true;seek(chosen.lines[Number(button.dataset.lyricIndex)].time);sync();});
   function openDialog(){
     dialogTrack=getTrack()?.id;if(!dialogTrack)return;
     textarea.value=data.user?.text||'';dialogStatus.textContent=chosen.source&&chosen.source!=='user'?'A letra da pasta ou embutida tem prioridade sobre a letra adicionada.':'Letras adicionadas ficam só no Onda. O arquivo de música permanece intacto.';
@@ -180,6 +185,6 @@ export function setupLyrics({panel,viewport,media,getTrack,seek,motionEnabled,no
     try{await saveUser(decodeLyrics(await file.arrayBuffer()),file.name);}catch{dialogStatus.textContent='Não foi possível ler este arquivo.';}
   });
   return {refresh,trackChanged(){if(visible&&trackKey!==key(getTrack()))load();},
-    // Extension seam for a future sharing feature; no rendering/export side effects.
+    // Immutable local lyric snapshot for Share; it never controls playback.
     snapshot:()=>({trackId,source:chosen.source,synced:chosen.synced,lines:chosen.lines.map(line=>({...line}))})};
 }

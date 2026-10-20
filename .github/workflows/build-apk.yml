@@ -28,7 +28,7 @@ jobs:
 
       - uses: actions/setup-node@v4
         with:
-          node-version: '22'
+          node-version: '24'
 
       # SDK Android baixado pelo build.py (dl.google.com) fica em cache entre execuções.
       - uses: actions/cache@v4
@@ -36,17 +36,16 @@ jobs:
           path: .toolchain
           key: onda-android-sdk-36-${{ runner.os }}
 
-      - name: Testes (JavaScript e regras nativas)
+      - name: Testes obrigatórios (JavaScript e regras nativas)
         run: |
-          npm install --no-audit --no-fund
+          npm install --no-audit --no-fund --package-lock=false
           npm test
-          npm run test:integration
-        # Um teste antigo (music-discovery, nº 77) falha só por diferença File/Blob do Node 22.
-        # Os resultados ficam no log; o APK é gerado mesmo assim.
-        continue-on-error: true
 
-      - name: Validar letras offline (inclui arquivos de áudio reais)
-        run: node --test tests/onda013.test.js
+      # Harness anterior ao Vault: falta MutationObserver também na base 0.14.
+      # Os testes Chromium exercitam essa UI; esta exceção não vale para npm test.
+      - name: Harness JSDOM legado (limitação conhecida)
+        run: npm run test:integration
+        continue-on-error: true
 
       - name: Compilar e assinar o APK
         run: python3 build.py
