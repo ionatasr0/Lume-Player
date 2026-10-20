@@ -36,6 +36,7 @@ public class Media3NotificationTest {
       .append(" session=").append(n.extras.get(Notification.EXTRA_MEDIA_SESSION)).append(" template=").append(n.extras.getString(Notification.EXTRA_TEMPLATE)).append("] ");
     return out.toString();
   }
+  private static String commands(Player.Commands c){StringBuilder b=new StringBuilder();for(int i=0;i<c.size();i++)b.append(c.get(i)).append(',');return b.toString();}
   private static void run(int steps){for(int i=0;i<steps;i++){ShadowLooper.idleMainLooper(100,TimeUnit.MILLISECONDS);}}
   private void check(boolean coldStart)throws Exception{
     Context context=RuntimeEnvironment.getApplication();
@@ -53,7 +54,7 @@ public class Media3NotificationTest {
     String probe;
     try{
       androidx.media3.session.MediaController probeController=new androidx.media3.session.MediaController.Builder(context,session.getToken()).buildAsync().get(0,TimeUnit.SECONDS);
-      probe="probe timelineEmpty="+probeController.getCurrentTimeline().isEmpty()+" state="+probeController.getPlaybackState()+" cmds="+probeController.getAvailableCommands().contains(Player.COMMAND_GET_TIMELINE);probeController.release();
+      probe="probe timelineEmpty="+probeController.getCurrentTimeline().isEmpty()+" state="+probeController.getPlaybackState()+" probeCmds="+commands(probeController.getAvailableCommands())+" sessionPlayerCmds="+commands(session.getPlayer().getAvailableCommands())+" probeSessionCmds="+probeController.getAvailableSessionCommands().commands.size();probeController.release();
     }catch(Exception e){probe="probe falhou: "+e;}
     String state="updates="+PlaybackService.notificationUpdates+" ongoing="+service.isPlaybackOngoing()+" "+probe+" controllers="+controllers+" snapshot="+PlaybackService.snapshot+" notifications="+describe(all)+" foreground="+shadowOf(service).getLastForegroundNotificationId();
     Notification media=null;for(Notification n:all)if(n.extras.get(Notification.EXTRA_MEDIA_SESSION)!=null)media=n;
