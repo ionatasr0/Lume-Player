@@ -1,3 +1,11 @@
+# Onda Player — 0.14.2.2 Alpha — Letras sem "..." e sincronia ajustável
+
+**versionName 0.14.2.2-alpha · versionCode 23.** Pausas e reticências não aparecem mais na letra, o destaque
+não para em pontinhos, `[offset:]` do LRC corrigido e ajuste de sincronia por música no "…" das letras.
+[Notas e o que testar](docs/RELEASE-0.14.2.2.md).
+
+---
+
 # Onda Player — 0.14.2.1 Alpha — Notificação, segurar para pular e temporizador
 
 **versionName 0.14.2.1-alpha · versionCode 22.** Aleatório e Favoritar no player da notificação

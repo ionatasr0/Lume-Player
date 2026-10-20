@@ -81,7 +81,7 @@ key=ROOT/'signing/onda-test.keystore'
 key.parent.mkdir(exist_ok=True)
 if not key.exists():
     run(KEYTOOL,'-genkeypair','-keystore',key,'-storepass','android','-keypass','android','-alias','androiddebugkey','-dname','CN=Onda Player Test, O=InterBus, C=BR','-keyalg','RSA','-keysize','2048','-validity','10000','-storetype','JKS')
-out=ROOT/'Onda-Player-0.14.2.1-alpha.apk'
+out=ROOT/'Onda-Player-0.14.2.2-alpha.apk'
 run(JAVA,'-jar',tools/'lib/apksigner.jar','sign','--ks',key,'--ks-key-alias','androiddebugkey','--ks-pass','pass:android','--key-pass','pass:android','--out',out,build/'aligned.apk')
 run(JAVA,'-jar',tools/'lib/apksigner.jar','verify','--verbose',out)
 run(tools/('zipalign'+suffix),'-c','4',out)

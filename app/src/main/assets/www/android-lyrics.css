@@ -95,3 +95,9 @@ body.reduce-motion .lyric-line{transition:none}
 .lyric-gap{height:14px}
 @media(prefers-reduced-motion:reduce){.lyric-pause.is-current i{animation:none;opacity:1;transform:none}}
 body.reduce-motion .lyric-pause.is-current i{animation:none;opacity:1;transform:none}
+/* 0.14.2.2: verso "descansando" (a pausa dele começou): continua sendo o atual, só mais calmo. */
+.lyrics-viewport[data-synced=true] .lyric-line.is-current.is-resting{opacity:.84;transform:scale(1.02)}
+.lyrics-shift{margin:16px 0 4px;padding:12px 0 0;border-top:1px solid var(--border)}
+.lyrics-shift h3{margin:0;font-size:14px}
+.lyrics-shift p{margin:4px 0 10px}
+.lyrics-shift-actions{display:flex;flex-wrap:wrap;gap:8px}

@@ -12,8 +12,9 @@ import {trackArtwork} from '../app/src/main/assets/www/android-vinyl.js';
 test('LRC: multiple timestamps, offsets, empty cues and UTF-8 accents',()=>{
   const parsed=parseLrc('\uFEFF[ar:Onda]\r\n[offset:500]\r\n\n[00:01.25][00:05.500] Coração\n[00:03.00]\n[00:04] Música');
   assert.equal(parsed.synced,true);
-  assert.deepEqual(parsed.lines,[{time:1.75,text:'Coração',isPause:false},{time:3.5,text:'',isPause:true},{time:4.5,text:'Música',isPause:false},{time:6,text:'Coração',isPause:false}]);
-  assert.equal(parseLrc('[offset:-2500]\n[00:01] A').lines[0].time,0);
+  // [offset:+500] = letra 0,5 s mais cedo (especificação LRC); a 0.13 somava e atrasava (corrigido na 0.14.2.2).
+  assert.deepEqual(parsed.lines,[{time:.75,text:'Coração',isPause:false},{time:2.5,text:'',isPause:true},{time:3.5,text:'Música',isPause:false},{time:5,text:'Coração',isPause:false}]);
+  assert.equal(parseLrc('[offset:2500]\n[00:01] A').lines[0].time,0);assert.equal(parseLrc('[offset:-2500]\n[00:01] A').lines[0].time,3.5);
   assert.equal(decodeLyrics(new Uint8Array([67,111,114,97,231,227,111])),'Coração');
 });
 test('LRC: plain, malformed, excessively large and unordered input stays bounded',()=>{

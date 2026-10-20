@@ -8,6 +8,19 @@ export function decodeLyrics(bytes){
 }
 /** Linha sem letra nem número ("", "...", "…", "—", "-", "♪", "♫", "•"): marca de pausa/instrumental. */
 export const isPauseText=text=>!/[\p{L}\p{N}]/u.test(String(text??''));
+/**
+ * 0.14.2.2 — texto do verso sem "..." e sem marcas de tempo por palavra.
+ * - LRC "enhanced" (<00:12.34> antes de cada palavra) não aparece mais no texto.
+ * - Reticências e pontinhos no começo/fim somem; no meio viram um espaço ("Eu sei... que" → "Eu sei que").
+ */
+export function cleanLyricText(value){
+  return String(value??'')
+    .replace(/<\d{1,3}:\d{2}(?:[.:]\d{1,3})?>/g,' ')
+    .replace(/\s*(?:\.\s*){2,}|\s*…+\s*/g,' ')
+    .replace(/^[\s.·•\-–—~_]+|[\s.·•\-–—~_]+$/g,'')
+    .replace(/\s{2,}/g,' ')
+    .trim();
+}
 export function parseLrc(value){
   const text=typeof value==='string'?value.replace(/^\uFEFF/,'').replace(/\r\n?/g,'\n'):'';
   if(!text.trim()||text.length>MAX_LYRICS_CHARS)return {synced:false,lines:[]};
@@ -19,10 +32,10 @@ export function parseLrc(value){
     for(const match of row.matchAll(/\[(\d{1,3}):(\d{2})(?:[.:](\d{1,3}))?\]/g)){
       // Tags must form a prefix; timestamps in ordinary prose are not cues.
       if(row.slice(end,match.index).trim()||Number(match[2])>=60)break;
-      times.push(Math.max(0,Number(match[1])*60+Number(match[2])+Number(`0.${match[3]||0}`)+offset));end=match.index+match[0].length;
+      times.push(Math.max(0,Number(match[1])*60+Number(match[2])+Number(`0.${match[3]||0}`)-offset));end=match.index+match[0].length;
     }
-    if(times.length){const line=row.slice(end).trim(),isPause=isPauseText(line);for(const time of times)if(timed.length<MAX_LINES)timed.push({time,text:isPause?'':line,isPause});}
-    else{const line=row.trim();plain.push({time:null,text:line,isPause:isPauseText(line)});}
+    if(times.length){const line=cleanLyricText(row.slice(end)),isPause=isPauseText(line);for(const time of times)if(timed.length<MAX_LINES)timed.push({time,text:isPause?'':line,isPause});}
+    else{const line=cleanLyricText(row);plain.push({time:null,text:isPauseText(line)?'':line,isPause:isPauseText(line)});}
   }
   if(timed.length)return {synced:true,lines:timed.sort((a,b)=>a.time-b.time)};
   return {synced:false,lines:plain.some(line=>!line.isPause)?plain:[]};
@@ -32,6 +45,24 @@ export function chooseLyricsSource({sidecar='',synced='',plain='',user={}}={}){
     const parsed=parseLrc(text);if(parsed.lines.length)return {...parsed,source,label,text};
   }
   return {synced:false,lines:[],source:null,label:'',text:''};
+}
+/**
+ * 0.14.2.2 — o que aparece na tela: só versos com texto. As pausas (linhas vazias, "...", ♪) não são
+ * desenhadas nem recebem destaque; marcam só quando o verso anterior "descansa" (rest = início da pausa).
+ * Letra sem tempos: pausas viram um respiro (gap) entre estrofes, sem pontinhos.
+ */
+export function displayLines(parsed){
+  const lines=parsed?.lines||[];
+  if(!parsed?.synced){
+    const out=[];for(const line of lines){if(line.isPause){if(out.length&&!out.at(-1).gap)out.push({time:null,text:'',gap:true});}else out.push({...line});}
+    while(out.at(-1)?.gap)out.pop();return out;
+  }
+  const out=[];
+  for(const line of lines){
+    if(line.isPause){const last=out.at(-1);if(last&&last.rest===null&&line.time>last.time)last.rest=line.time;continue;}
+    out.push({time:line.time,text:line.text,rest:null});
+  }
+  return out;
 }
 export function activeLyricIndex(lines,seconds){
   if(!Number.isFinite(seconds)||!lines.length||lines[0].time===null)return -1;
@@ -63,6 +94,14 @@ export function lyricOpacity(distance,past=false){
 /** Rolagem com easing próprio (ease-out quártico), duração pela distância. */
 export const glideDuration=distance=>Math.round(Math.min(720,380+Math.abs(distance)*.55));
 export const easeOutQuart=p=>1-Math.pow(1-Math.min(1,Math.max(0,p)),4);
+
+/** Ajuste de sincronia por música (s): positivo = a letra estava atrasada e passa a vir antes. */
+export const SHIFT_STEP=.5,SHIFT_LIMIT=10;
+export const clampShift=value=>Math.round(Math.max(-SHIFT_LIMIT,Math.min(SHIFT_LIMIT,Number(value)||0))*10)/10;
+export const formatShift=value=>{const v=clampShift(value);return v===0?'No tempo do arquivo':`Letra ${String(Math.abs(v)).replace('.',',')} s mais ${v>0?'cedo':'tarde'}`;};
+const SHIFT_KEY='onda:lyrics-shift';
+function readShifts(){try{const v=JSON.parse(localStorage.getItem(SHIFT_KEY)||'{}');return v&&typeof v==='object'?v:{};}catch{return {};}}
+function writeShift(id,value){try{const all=readShifts();if(value)all[id]=value;else delete all[id];const keys=Object.keys(all);if(keys.length>500)delete all[keys[0]];localStorage.setItem(SHIFT_KEY,JSON.stringify(all));}catch{}}
 
 let requestSerial=0;
 function nativeClient(bridge){
@@ -98,7 +137,7 @@ export function setupLyrics({panel,viewport,media,getTrack,seek,motionEnabled,no
   const list=viewport.querySelector('.lyrics-lines'),status=viewport.querySelector('.lyrics-status'),source=panel.querySelector('.lyrics-source');
   const dialog=document.getElementById('lyrics-dialog'),textarea=document.getElementById('lyrics-text'),dialogStatus=document.getElementById('lyrics-dialog-status');
   const bridge=globalThis.OndaAndroid,request=bridge?.readLyrics?nativeClient(bridge):null,store=webStore(),cache=new Map();
-  let glideFrame=null,renders=0,shownTime=NaN,resetClock=true,trackKey='',trackId=null,data={},chosen=chooseLyricsSource(),nodes=[],active=-1,visible=false,frame=null,manualUntil=0,anchorTime=0,anchorWall=0,dialogTrack=null,loadSerial=0;
+  let shift=0,resting=null,glideFrame=null,renders=0,shownTime=NaN,resetClock=true,trackKey='',trackId=null,data={},chosen=chooseLyricsSource(),nodes=[],active=-1,visible=false,frame=null,manualUntil=0,anchorTime=0,anchorWall=0,dialogTrack=null,loadSerial=0;
   function key(track){return track?`${track.id}|${track.lastModified||0}|${track.fileSize||0}|${track.nativeSource?.uri||''}`:'';}
   function remember(k,value){cache.delete(k);cache.set(k,value);if(cache.size>20)cache.delete(cache.keys().next().value);}
   // 0.14: a posição do verso é medida em relação à área de rolagem (getBoundingClientRect).
@@ -137,8 +176,13 @@ export function setupLyrics({panel,viewport,media,getTrack,seek,motionEnabled,no
       enter(node,{opacity:0,transform:'translateY(14px)'},{delay:shown++*30});
     }
   }
-  function highlight(seconds,instant=false){
-    const next=chosen.synced?activeLyricIndex(chosen.lines,seconds):-1;if(next===active)return;
+  function highlight(raw,instant=false){
+    const seconds=raw+shift;
+    const next=chosen.synced?activeLyricIndex(chosen.lines,seconds):-1;
+    // Verso "descansando": a pausa dele já começou e o próximo ainda não. Só apaga um pouco (sem pontinhos).
+    const rest=next>=0&&chosen.lines[next].rest!==null&&seconds>=chosen.lines[next].rest?nodes[next]:null;
+    if(rest!==resting){resting?.classList.remove('is-resting');rest?.classList.add('is-resting');resting=rest;}
+    if(next===active)return;
     const from=Math.max(0,Math.min(active,next)),to=Math.max(active,next);
     if(active>=0){nodes[active]?.classList.remove('is-current');nodes[active]?.removeAttribute('aria-current');}
     for(let i=from;i<=to&&i<nodes.length;i++)nodes[i].classList.toggle('is-past',i<next);
@@ -148,18 +192,15 @@ export function setupLyrics({panel,viewport,media,getTrack,seek,motionEnabled,no
     scrollToActive(instant);
   }
   function render(){
-    chosen=chooseLyricsSource(data);share.disabled=!chosen.lines.some(line=>!line.isPause&&line.text.trim());follow.hidden=true;active=-1;nodes=[];list.replaceChildren();source.textContent=chosen.label;
+    const picked=chooseLyricsSource(data);chosen={...picked,lines:displayLines(picked)};
+    share.disabled=!chosen.lines.some(line=>!line.gap&&line.text.trim());follow.hidden=true;active=-1;resting=null;nodes=[];list.replaceChildren();source.textContent=chosen.label;
+    shift=chosen.synced?clampShift(readShifts()[trackId]):0;showShift();
     viewport.dataset.synced=String(chosen.synced);status.hidden=chosen.lines.length>0;
     status.querySelector('p').textContent='Sem letras por enquanto. A música continua.';
     const fragment=document.createDocumentFragment();
     for(const [index,line] of chosen.lines.entries()){
-      // 0.14.2: pausa/instrumental vira um marcador compacto "•••" (não um verso invisível do tamanho de uma linha).
-      // Continua na linha do tempo: tira o destaque do verso anterior na hora certa e recebe a rolagem.
-      if(line.isPause){
-        const node=document.createElement('div');node.className=chosen.synced?'lyric-pause':'lyric-gap';node.setAttribute('aria-hidden','true');
-        if(chosen.synced)node.append(...[0,1,2].map(()=>document.createElement('i')));
-        nodes.push(node);fragment.append(node);continue;
-      }
+      // 0.14.2.2: pausas não aparecem (displayLines); na letra sem tempos, um respiro entre estrofes.
+      if(line.gap){const node=document.createElement('div');node.className='lyric-gap';node.setAttribute('aria-hidden','true');nodes.push(node);fragment.append(node);continue;}
       const node=document.createElement(chosen.synced?'button':'p');node.className='lyric-line';node.textContent=line.text;
       if(chosen.synced){node.type='button';node.dataset.lyricIndex=String(index);node.setAttribute('aria-label',`${line.text} — ${Math.floor(line.time/60)}:${String(Math.floor(line.time%60)).padStart(2,'0')}`);}
       nodes.push(node);fragment.append(node);
@@ -212,12 +253,24 @@ export function setupLyrics({panel,viewport,media,getTrack,seek,motionEnabled,no
   for(const event of ['play','pause','ratechange'])media.addEventListener(event,sync);
   // Seek, fim e troca de faixa liberam o relógio para voltar.
   for(const event of ['seeking','seeked','ended','emptied','loadstart'])media.addEventListener(event,jump);
-  list.addEventListener('click',event=>{const button=event.target.closest('[data-lyric-index]');if(!button||!chosen.synced)return;manualUntil=0;follow.hidden=true;resetClock=true;seek(chosen.lines[Number(button.dataset.lyricIndex)].time);jump();});
+  list.addEventListener('click',event=>{const button=event.target.closest('[data-lyric-index]');if(!button||!chosen.synced)return;manualUntil=0;follow.hidden=true;resetClock=true;seek(Math.max(0,chosen.lines[Number(button.dataset.lyricIndex)].time-shift));jump();});
+  // 0.14.2.2: ajuste de sincronia por música (MP3 VBR ou LRC de outra versão da música).
+  const shiftBox=document.getElementById('lyrics-shift'),shiftStatus=document.getElementById('lyrics-shift-status');
+  function showShift(){
+    if(shiftBox)shiftBox.hidden=!chosen.synced;
+    if(shiftStatus)shiftStatus.textContent=formatShift(shift);
+  }
+  for(const button of document.querySelectorAll('[data-lyrics-shift]'))button.addEventListener('click',()=>{
+    if(!chosen.synced||!trackId)return;
+    const delta=Number(button.dataset.lyricsShift);
+    shift=delta===0?0:clampShift(shift+delta);writeShift(trackId,shift);showShift();
+    manualUntil=0;follow.hidden=true;if(Number.isFinite(shownTime))highlight(shownTime);scrollToActive();
+  });
   function openDialog(){
     dialogTrack=getTrack()?.id;if(!dialogTrack)return;
     textarea.value=data.user?.text||'';dialogStatus.textContent=chosen.source&&chosen.source!=='user'?'A letra da pasta ou embutida tem prioridade sobre a letra adicionada.':'Letras adicionadas ficam só no Onda. O arquivo de música permanece intacto.';
     document.getElementById('lyrics-platform-note').textContent=request?'Para ler um .lrc vizinho, a música precisa vir de uma pasta autorizada em Biblioteca de músicas.':'No navegador, escolha um arquivo de letra ou cole o texto. A busca em pastas e tags embutidas fica disponível no APK.';
-    dialog.showModal();
+    showShift();dialog.showModal();
   }
   for(const button of document.querySelectorAll('[data-add-lyrics]'))button.addEventListener('click',openDialog);
   document.getElementById('lyrics-refresh').addEventListener('click',()=>{dialog.close();load(true);});
