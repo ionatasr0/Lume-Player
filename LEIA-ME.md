@@ -1,3 +1,16 @@
+# Onda Player — 0.14.2 — Letras que não se perdem e movimento polido
+
+**versionName 0.14.2 · versionCode 21.** Pausas da letra viram um marcador •••, o verso
+destacado não volta para trás, a letra cabe melhor na horizontal (inclusive tablet) e o app
+ganhou movimento: verso ativo crescendo de leve, rolagem com easing próprio, cascata ao abrir,
+troca de faixa com slide da capa, botões com toque elástico, diálogos com entrada e saída,
+fundo ambiente com crossfade longo. Tudo respeita Animações desligado e o movimento reduzido do Android.
+
+[Notas completas, testes e o que conferir no aparelho](docs/RELEASE-0.14.2.md).
+Base: `onda-0.14.1-letras-share` (PR #2). Motor MediaPlayer, Vinil e Share preservados.
+
+---
+
 # Onda Player — 0.14.1 — Controlador, ambiente e Onda Letras
 
 **versionName 0.14.1 · versionCode 20.** Cinco comandos sem fundo, EQ no cabeçalho,

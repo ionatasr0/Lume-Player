@@ -1,4 +1,5 @@
 // Local lyrics only. Pure parsing and source selection are shared with the tests.
+import {enter} from './android-motion.js';
 export const MAX_LYRICS_CHARS=128000;
 const MAX_LINES=5000;
 export function decodeLyrics(bytes){
@@ -52,6 +53,17 @@ export function advanceClock(shown,sample,reset=false){
   return Math.max(shown,sample);
 }
 
+/** 0.14.2: opacidade do verso pela distância ao verso ativo (vizinhos mais visíveis, distantes mais apagados; passados um pouco menos). */
+export const LYRIC_FADE=[1,.62,.47,.37,.31];
+export function lyricOpacity(distance,past=false){
+  const d=Math.abs(Math.round(Number(distance)));
+  const base=Number.isFinite(d)?LYRIC_FADE[Math.min(d,LYRIC_FADE.length-1)]:LYRIC_FADE.at(-1);
+  return d===0?1:Math.round(base*(past?.82:1)*100)/100;
+}
+/** Rolagem com easing próprio (ease-out quártico), duração pela distância. */
+export const glideDuration=distance=>Math.round(Math.min(720,380+Math.abs(distance)*.55));
+export const easeOutQuart=p=>1-Math.pow(1-Math.min(1,Math.max(0,p)),4);
+
 let requestSerial=0;
 function nativeClient(bridge){
   const pending=new Map();
@@ -86,7 +98,7 @@ export function setupLyrics({panel,viewport,media,getTrack,seek,motionEnabled,no
   const list=viewport.querySelector('.lyrics-lines'),status=viewport.querySelector('.lyrics-status'),source=panel.querySelector('.lyrics-source');
   const dialog=document.getElementById('lyrics-dialog'),textarea=document.getElementById('lyrics-text'),dialogStatus=document.getElementById('lyrics-dialog-status');
   const bridge=globalThis.OndaAndroid,request=bridge?.readLyrics?nativeClient(bridge):null,store=webStore(),cache=new Map();
-  let shownTime=NaN,resetClock=true,trackKey='',trackId=null,data={},chosen=chooseLyricsSource(),nodes=[],active=-1,visible=false,frame=null,manualUntil=0,anchorTime=0,anchorWall=0,dialogTrack=null,loadSerial=0;
+  let glideFrame=null,renders=0,shownTime=NaN,resetClock=true,trackKey='',trackId=null,data={},chosen=chooseLyricsSource(),nodes=[],active=-1,visible=false,frame=null,manualUntil=0,anchorTime=0,anchorWall=0,dialogTrack=null,loadSerial=0;
   function key(track){return track?`${track.id}|${track.lastModified||0}|${track.fileSize||0}|${track.nativeSource?.uri||''}`:'';}
   function remember(k,value){cache.delete(k);cache.set(k,value);if(cache.size>20)cache.delete(cache.keys().next().value);}
   // 0.14: a posição do verso é medida em relação à área de rolagem (getBoundingClientRect).
@@ -96,15 +108,43 @@ export function setupLyrics({panel,viewport,media,getTrack,seek,motionEnabled,no
     const line=nodes[active];if(!line)return;
     // Layout é lido só quando o verso muda, nunca a cada quadro.
     const top=line.getBoundingClientRect().top-viewport.getBoundingClientRect().top+viewport.scrollTop;
-    viewport.scrollTo({top:Math.max(0,top-viewport.clientHeight*.32),behavior:!instant&&motionEnabled()?'smooth':'instant'});
+    const target=Math.max(0,Math.min(top-viewport.clientHeight*.32,viewport.scrollHeight-viewport.clientHeight));
+    if(instant||!motionEnabled()){stopGlide();viewport.scrollTop=target;}else glide(target);
+  }
+  // 0.14.2: rolagem própria em vez do "smooth" padrão. Só escreve scrollTop por quadro (sem ler layout);
+  // um toque do usuário cancela na hora.
+  function stopGlide(){if(glideFrame!==null)cancelAnimationFrame(glideFrame);glideFrame=null;}
+  function glide(target){
+    stopGlide();
+    const start=viewport.scrollTop,delta=target-start;if(Math.abs(delta)<1)return;
+    const duration=glideDuration(delta),began=performance.now();
+    // Arrastando o player: vai direto ao destino para não disputar quadros com o gesto.
+    const step=now=>{const progress=document.body.classList.contains('is-dragging-player')?1:(now-began)/duration;viewport.scrollTop=start+delta*easeOutQuart(progress);glideFrame=progress<1?requestAnimationFrame(step):null;};
+    glideFrame=requestAnimationFrame(step);
+  }
+  // Opacidade por distância: só os versos perto do anterior e do novo verso ativo são reescritos.
+  function paint(around){
+    for(let i=Math.max(0,around-5);i<=around+5&&i<nodes.length;i++)
+      nodes[i].style.setProperty('--lyric-o',String(active<0?lyricOpacity(i+1):lyricOpacity(i-active,i<active)));
+  }
+  // Entrada da tela de letras: só os versos visíveis aparecem em cascata (fade + subida curta).
+  function cascade(){
+    if(!visible||!nodes.length)return;
+    const box=viewport.getBoundingClientRect();let shown=0;
+    for(const node of nodes){
+      const rect=node.getBoundingClientRect();
+      if(rect.bottom<box.top)continue;if(rect.top>box.bottom||shown>=14)break;
+      enter(node,{opacity:0,transform:'translateY(14px)'},{delay:shown++*30});
+    }
   }
   function highlight(seconds,instant=false){
     const next=chosen.synced?activeLyricIndex(chosen.lines,seconds):-1;if(next===active)return;
     const from=Math.max(0,Math.min(active,next)),to=Math.max(active,next);
     if(active>=0){nodes[active]?.classList.remove('is-current');nodes[active]?.removeAttribute('aria-current');}
     for(let i=from;i<=to&&i<nodes.length;i++)nodes[i].classList.toggle('is-past',i<next);
-    active=next;
+    const previous=active;active=next;
     if(active>=0){nodes[active]?.classList.add('is-current');nodes[active]?.setAttribute('aria-current','true');}
+    paint(previous);paint(active);
     scrollToActive(instant);
   }
   function render(){
@@ -124,7 +164,8 @@ export function setupLyrics({panel,viewport,media,getTrack,seek,motionEnabled,no
       if(chosen.synced){node.type='button';node.dataset.lyricIndex=String(index);node.setAttribute('aria-label',`${line.text} — ${Math.floor(line.time/60)}:${String(Math.floor(line.time%60)).padStart(2,'0')}`);}
       nodes.push(node);fragment.append(node);
     }
-    list.append(fragment);viewport.scrollTop=0;resetClock=true;highlight(clock(Number(media.currentTime)||0),true);
+    stopGlide();list.append(fragment);viewport.scrollTop=0;resetClock=true;renders++;paint(0);highlight(clock(Number(media.currentTime)||0),true);
+    cascade();
   }
   function clock(sample){shownTime=advanceClock(shownTime,sample,resetClock);resetClock=false;return shownTime;}
   function sync(){anchorTime=Number(media.currentTime)||0;anchorWall=performance.now();const time=clock(anchorTime);if(visible)highlight(time);schedule();}
@@ -155,11 +196,12 @@ export function setupLyrics({panel,viewport,media,getTrack,seek,motionEnabled,no
     }catch(error){if(serial===loadSerial){data={};render();source.textContent=error.message;}}
   }
   function refresh(value){
-    const becoming=!!value&&!visible;visible=!!value;
+    const becoming=!!value&&!visible,before=renders;visible=!!value;
+    if(!visible)stopGlide();
     if(visible&&(trackKey!==key(getTrack())||becoming&&!cache.has(trackKey)))load();
-    if(becoming){manualUntil=0;sync();scrollToActive(true);}schedule();
+    if(becoming){manualUntil=0;sync();scrollToActive(true);if(renders===before)cascade();}schedule();
   }
-  const manual=()=>{manualUntil=performance.now()+4500;follow.hidden=!chosen.synced;};
+  const manual=()=>{stopGlide();manualUntil=performance.now()+4500;follow.hidden=!chosen.synced;};
   follow.addEventListener('click',()=>{manualUntil=0;follow.hidden=true;scrollToActive();});
   for(const name of ['touchstart','touchmove','wheel','pointerdown','keydown'])viewport.addEventListener(name,manual,{passive:true});
   // scrollend also accounts for momentum after the user's finger leaves.

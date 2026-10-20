@@ -19,9 +19,12 @@ export function setupAmbient({panel,getTrack,initial,motionEnabled}){
     panel.dataset.hasArt=String(!!value);panel.dataset.background=style;
     if(value)panel.style.setProperty('--art-rgb',value.rgb.join(' '));else panel.style.removeProperty('--art-rgb');
     const next=1-current;
+    // Primeira capa (fundo ainda vazio): aparece rápido. Troca de capa: crossfade longo (--dur-ambient).
+    host.dataset.swap=layers[current].classList.contains('is-visible')?'crossfade':'first';
     layers[next].style.backgroundImage=value?`url("${value.url}")`:'none';
     // The lower-resolution raster already contains the blur and muted saturation.
-    for(const layer of layers)layer.style.transitionDuration=motionEnabled()?'650ms':'0ms';
+    // 0.14.2: duração e easing vêm dos tokens de movimento (--dur-ambient em android-motion.css).
+    for(const layer of layers)layer.style.transition=motionEnabled()?'':'none';
     layers[next].classList.toggle('is-visible',!!value);layers[current].classList.remove('is-visible');current=next;
   }
   function refresh(){

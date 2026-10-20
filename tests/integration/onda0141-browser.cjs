@@ -101,10 +101,10 @@ const server=http.createServer((req,res)=>{
    track={id:'bad',artwork:'missing-cover-test.png'};a.refresh();await new Promise(r=>setTimeout(r,100));const bad=p.dataset.hasArt;
    track={id:'placeholder',artwork:'assets/local-mare.svg'};a.refresh();const neutral=p.dataset.hasArt;
    a.setStyle('off');track={id:'test',artwork:'assets/cover-horizonte.svg'};a.refresh();const off=p.dataset.background;a.setStyle('reduced');await new Promise(r=>setTimeout(r,50));
-   return {stable,first,bad,neutral,off,reduced:p.dataset.background,layers:p.querySelectorAll('.ambient-layer').length,duration:p.querySelector('.ambient-layer').style.transitionDuration};
+   return {stable,first,bad,neutral,off,reduced:p.dataset.background,layers:p.querySelectorAll('.ambient-layer').length,duration:(()=>{const had=document.body.classList.contains('reduce-motion');document.body.classList.remove('reduce-motion');p.querySelector('.player-ambient').dataset.swap='crossfade';const value=getComputedStyle(p.querySelector('.ambient-layer.is-visible')||p.querySelector('.ambient-layer')).transitionDuration;document.body.classList.toggle('reduce-motion',had);return value;})(),inline:p.querySelector('.ambient-layer').style.transition};
   }finally{HTMLCanvasElement.prototype.toDataURL=original;p.remove();}
  });
- assert.equal(ambient.first,1);assert.ok(ambient.stable);assert.equal(ambient.bad,'false');assert.equal(ambient.neutral,'false');assert.equal(ambient.off,'off');assert.equal(ambient.reduced,'reduced');assert.equal(ambient.layers,2);assert.equal(ambient.duration,'650ms');
+ assert.equal(ambient.first,1);assert.ok(ambient.stable);assert.equal(ambient.bad,'false');assert.equal(ambient.neutral,'false');assert.equal(ambient.off,'off');assert.equal(ambient.reduced,'reduced');assert.equal(ambient.layers,2);assert.ok(parseFloat(ambient.duration)>=1,'0.14.2: crossfade do fundo mais longo: '+ambient.duration);assert.equal(ambient.inline,'','duração vem dos tokens de movimento');
  await page.evaluate(()=>{const s=document.getElementById('settings-background');s.value='off';s.dispatchEvent(new Event('change'));});await page.reload();await page.locator('#expanded-title').waitFor({state:'attached'});await page.locator('.now-playing-text').click();assert.equal(await page.locator('#expanded-player').getAttribute('data-background'),'off');
  const cdp=await context.newCDPSession(page);
  await cdp.send('HeapProfiler.collectGarbage');const heapBefore=(await cdp.send('Runtime.getHeapUsage')).usedSize;

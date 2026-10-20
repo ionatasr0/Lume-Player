@@ -53,6 +53,8 @@ const server=http.createServer((req,res)=>{
    // Rotate trial order to spread warm-up/load effects across the three modes.
    for(let round=0;round<3;round++)for(const value of ['classic','lyrics','vinyl'].slice(round).concat(['classic','lyrics','vinyl'].slice(0,round))){
     await mode(value);await state('a',8,true);await page.waitForTimeout(120);
+    // A folha precisa estar parada (o retorno do arraste anterior pode demorar mais no Chromium por software).
+    await page.waitForFunction(()=>!document.getElementById('expanded-player').getAnimations().length,null,{timeout:5000});
     const frames=await page.evaluate(async()=>{
      const panel=document.getElementById('expanded-player'),header=document.getElementById('expanded-header'),rect=header.getBoundingClientRect(),x=rect.left+100,y=rect.top+20;
      const send=(type,dy)=>header.dispatchEvent(new PointerEvent(type,{bubbles:true,pointerId:73,pointerType:'mouse',isPrimary:true,button:0,buttons:type==='pointercancel'?0:1,clientX:x,clientY:y+dy}));

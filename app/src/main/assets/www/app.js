@@ -564,7 +564,7 @@ function setExpanded(expanded,{focus=true,persist=true,animate=true,fromOffset=n
   requestedExpanded=next;
   panel.style.removeProperty('transform');
   panel.style.removeProperty('border-radius');
-  panel.style.removeProperty('--pull-progress');
+  $('expanded-grabber').style.removeProperty('--pull-progress');
   $('expanded-grabber').querySelector('small').textContent='Deslize para recolher';
   $('player-scrim').style.removeProperty('opacity');
   $('player-scrim').classList.toggle('is-closing',!next);
@@ -596,7 +596,8 @@ function setupPlayerGestures() {
       const pull=sheetPull(dy,panel.getBoundingClientRect().height);
       panel.style.transform=`translateY(${pull.offset}px) scale(${pull.scale})`;
       panel.style.borderRadius=`${pull.radius}px ${pull.radius}px 0 0`;
-      panel.style.setProperty('--pull-progress',pull.progress);
+      // 0.14.2: a variável fica só na alça; no painel ela recalculava o estilo do player inteiro a cada quadro do arraste.
+      grabber.style.setProperty('--pull-progress',pull.progress);
       scrim.style.opacity=String(.32*(1-pull.progress));
       grabber.querySelector('small').textContent=dy>=threshold()?'Solte para voltar':'Puxe para voltar';
     }else $('player-bar').style.transform=`translateY(${Math.max(-13,Math.min(0,dy*.15))}px)`;
