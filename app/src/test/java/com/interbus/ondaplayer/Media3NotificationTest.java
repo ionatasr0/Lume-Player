@@ -48,7 +48,9 @@ public class Media3NotificationTest {
     run(40);
     NotificationManager manager=context.getSystemService(NotificationManager.class);
     List<Notification> all=shadowOf(manager).getAllNotifications();
-    String state="snapshot="+PlaybackService.snapshot+" notifications="+describe(all)+" foreground="+shadowOf(service).getLastForegroundNotificationId();
+    androidx.media3.session.MediaSession session=service.getSessions().isEmpty()?null:service.getSessions().get(0);
+    String controllers=session==null?"sem sessão":String.valueOf(session.getConnectedControllers())+" notif="+session.getMediaNotificationControllerInfo()+" playerState="+session.getPlayer().getPlaybackState()+" items="+session.getPlayer().getMediaItemCount()+" pwr="+session.getPlayer().getPlayWhenReady();
+    String state="controllers="+controllers+" snapshot="+PlaybackService.snapshot+" notifications="+describe(all)+" foreground="+shadowOf(service).getLastForegroundNotificationId();
     Notification media=null;for(Notification n:all)if(n.extras.get(Notification.EXTRA_MEDIA_SESSION)!=null)media=n;
     assertNotNull("sem notificação de mídia ("+(coldStart?"partida a frio":"serviço aberto")+"): "+state,media);
     assertEquals(state,"Horizonte",String.valueOf(media.extras.getCharSequence(Notification.EXTRA_TITLE)));
