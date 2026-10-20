@@ -411,14 +411,16 @@ public final class PlaybackService extends MediaSessionService {
   private void applyVolume(){if(player!=null)player.setVolume(muted?0:volume*sleepGain*equalizer.volumeScale());}
   private PendingIntent openApp(){return PendingIntent.getActivity(this,0,new Intent(this,MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),PendingIntent.FLAG_UPDATE_CURRENT|PendingIntent.FLAG_IMMUTABLE);}
   private String buttonsKey="";
+  // Botões extras como ações personalizadas da sessão (SLOT_OVERFLOW): é delas que o painel do Android 13+
+  // e a tela bloqueada tiram os dois botões além de Anterior/Play/Próxima. Os slots "secundários" não viravam ações.
   private void updateButtons(){
     if(session==null)return;
     String key=shuffle+"|"+favorite();if(key.equals(buttonsKey))return;buttonsKey=key;
     session.setMediaButtonPreferences(ImmutableList.of(
       new CommandButton.Builder(shuffle?CommandButton.ICON_SHUFFLE_ON:CommandButton.ICON_SHUFFLE_OFF).setSessionCommand(new SessionCommand(ACTION_SHUFFLE,Bundle.EMPTY))
-        .setDisplayName(shuffle?"Desativar aleatório":"Ativar aleatório").setIconResId(shuffle?R.drawable.ic_notify_shuffle_on:R.drawable.ic_notify_shuffle).setSlots(CommandButton.SLOT_BACK_SECONDARY).build(),
+        .setDisplayName(shuffle?"Desativar aleatório":"Ativar aleatório").setIconResId(shuffle?R.drawable.ic_notify_shuffle_on:R.drawable.ic_notify_shuffle).setSlots(CommandButton.SLOT_OVERFLOW).build(),
       new CommandButton.Builder(favorite()?CommandButton.ICON_HEART_FILLED:CommandButton.ICON_HEART_UNFILLED).setSessionCommand(new SessionCommand(ACTION_FAVORITE,Bundle.EMPTY))
-        .setDisplayName(favorite()?"Remover das favoritas":"Favoritar").setIconResId(favorite()?R.drawable.ic_notify_favorite_on:R.drawable.ic_notify_favorite).setSlots(CommandButton.SLOT_FORWARD_SECONDARY).build()));
+        .setDisplayName(favorite()?"Remover das favoritas":"Favoritar").setIconResId(favorite()?R.drawable.ic_notify_favorite_on:R.drawable.ic_notify_favorite).setSlots(CommandButton.SLOT_OVERFLOW).build()));
   }
   private void emit(boolean notify){
     if(closing||session==null)return;

@@ -62,6 +62,14 @@ public class Media3NotificationTest {
     assertTrue("controladores externos (Bluetooth/sistema) recebem play/pausa/próxima e não trocam a biblioteca: "+probe,probeOk);
     assertNotNull("sem notificação de mídia ("+(coldStart?"partida a frio":"serviço aberto")+"): "+state,media);
     assertEquals(state,"Horizonte",String.valueOf(media.extras.getCharSequence(Notification.EXTRA_TITLE)));
+    // Painel do Android 13+ e tela bloqueada: Aleatório e Favoritar vêm das ações personalizadas da sessão do sistema.
+    android.media.session.MediaController platform=new android.media.session.MediaController(context,(android.media.session.MediaSession.Token)media.extras.getParcelable(Notification.EXTRA_MEDIA_SESSION));
+    List<String> custom=new ArrayList<>();
+    if(platform.getPlaybackState()!=null)for(android.media.session.PlaybackState.CustomAction action:platform.getPlaybackState().getCustomActions())custom.add(action.getAction());
+    assertTrue("ações personalizadas no painel: "+custom+" | "+state,custom.contains(PlaybackService.ACTION_SHUFFLE)&&custom.contains(PlaybackService.ACTION_FAVORITE));
+    // Android 8–12: botões dentro da própria notificação.
+    List<String> labels=new ArrayList<>();if(media.actions!=null)for(Notification.Action action:media.actions)labels.add(String.valueOf(action.title));
+    assertTrue("botões da notificação: "+labels,labels.contains("Ativar aleatório")&&labels.contains("Favoritar"));
     }finally{lifecycle.destroy();}
   }
   @Test public void coldStartFromTheAppPostsTheMediaNotification()throws Exception{check(true);}
