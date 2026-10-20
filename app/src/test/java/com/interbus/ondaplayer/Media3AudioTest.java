@@ -47,6 +47,20 @@ public class Media3AudioTest {
     List<String> formats=new ArrayList<>();for(Format format:renderer.getFormatsRead())formats.add(format.sampleMimeType);
     assertTrue(formats.toString(),formats.contains(MimeTypes.AUDIO_MPEG));assertTrue(formats.toString(),formats.contains(MimeTypes.AUDIO_FLAC));assertTrue(renderer.sampleBufferReadCount>0);
   }
+  @Test public void productionSourcesSniffLegacyExtensionsAndLeaveOriginalsUntouched()throws Exception{
+    controller.close();Context context=RuntimeEnvironment.getApplication();
+    OndaAudioController.NativeSources sources=new OndaAudioController.NativeSources(context);
+    for(String id:Arrays.asList("a","b")){File target=MainActivity.musicFile(context,id);target.getParentFile().mkdirs();Files.copy(files.get(id).toPath(),target.toPath(),java.nio.file.StandardCopyOption.REPLACE_EXISTING);}
+    renderer=new FakeRenderer(C.TRACK_TYPE_AUDIO);
+    player=new ExoPlayer.Builder(context,(handler,video,audio,text,metadata)->new Renderer[]{renderer}).setMediaSourceFactory(sources.factory()).setClock(new FakeClock(true)).build();
+    controller=new OndaAudioController(player,sources);controller.synchronize(queue("a","b"),track("a"));
+    assertTrue("timeline construction must defer source access",sources.opened.isEmpty());
+    controller.select("a",0,true);TestPlayerRunHelper.runUntilPlaybackState(player,Player.STATE_ENDED);
+    assertEquals(Uri.fromFile(MainActivity.musicFile(context,"b")),sources.opened.get("b"));
+    for(String id:Arrays.asList("a","b"))assertArrayEquals(Files.readAllBytes(files.get(id).toPath()),Files.readAllBytes(MainActivity.musicFile(context,id).toPath()));
+    List<String> formats=new ArrayList<>();for(Format format:renderer.getFormatsRead())formats.add(format.sampleMimeType);
+    assertTrue(formats.contains(MimeTypes.AUDIO_MPEG));assertTrue(formats.contains(MimeTypes.AUDIO_FLAC));
+  }
   @Test public void queueReorderAndMetadataUpdateKeepCurrentPositionAndRenderer()throws Exception{
     controller.synchronize(queue("a","b","c"),track("b"));controller.select("b",80,false);
     TestPlayerRunHelper.runUntilPlaybackState(player,Player.STATE_READY);
@@ -54,7 +68,7 @@ public class Media3AudioTest {
     JSONObject current=track("b").put("title","Nome editado");controller.synchronize(queue("c","b","a"),current);
     TestPlayerRunHelper.runUntilPendingCommandsAreFullyHandled(player);
     assertEquals("b",player.getCurrentMediaItem().mediaId);assertEquals(at,player.getCurrentPosition());assertEquals(resets,renderer.positionResetCount);
-    assertEquals("Nome editado",player.getCurrentMediaMetadata().title.toString());assertFalse(player.getPlayWhenReady());assertEquals("c",player.getMediaItemAt(0).mediaId);
+    assertEquals("Nome editado",player.getMediaMetadata().title.toString());assertFalse(player.getPlayWhenReady());assertEquals("c",player.getMediaItemAt(0).mediaId);
   }
   @Test public void seekPauseAndResumeUseTheRealPlayerClock()throws Exception{
     controller.synchronize(queue("b"),track("b"));controller.select("b",50,false);TestPlayerRunHelper.runUntilPlaybackState(player,Player.STATE_READY);

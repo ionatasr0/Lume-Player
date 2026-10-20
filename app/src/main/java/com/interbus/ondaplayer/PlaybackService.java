@@ -123,7 +123,7 @@ public final class PlaybackService extends MediaSessionService {
     if(!PlaybackIntents.trusted(this,intent))return result;
     try{
       JSONObject command=intent.hasExtra("payload")?new JSONObject(intent.getStringExtra("payload")):new JSONObject().put("action",intent.getAction());
-      ensureForeground();
+      if("play".equals(command.optString("action")))ensureForeground();
       if(intent.getAction()!=null&&intent.getAction().startsWith(OndaWidgets.ACTION_PREFIX))handleWidget(intent.getAction().substring(OndaWidgets.ACTION_PREFIX.length()));else handle(command);
     }catch(Exception error){fail("Não foi possível iniciar a reprodução.");}
     return START_NOT_STICKY;
@@ -248,8 +248,9 @@ public final class PlaybackService extends MediaSessionService {
   private void play(){
     if(current==null)restoreBookmark();if(current==null){shutdown();return;}
     if(current.optBoolean("video")){emit(false);return;}
+    ensureForeground();
     if(player.getMediaItemCount()==0){load(current,true);return;}
-    ensureForeground();playWhenReady=true;
+    playWhenReady=true;
     if(player.getPlaybackState()==Player.STATE_ENDED)seek(0);
     if(player.getPlaybackState()==Player.STATE_IDLE)player.prepare();
     applyVolume();player.play();

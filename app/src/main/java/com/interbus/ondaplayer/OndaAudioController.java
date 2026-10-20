@@ -17,17 +17,20 @@ final class OndaAudioController implements AutoCloseable {
   private final Resolver resolver;
   private boolean closed;
 
-  OndaAudioController(Context context){
-    this(new ExoPlayer.Builder(context.getApplicationContext())
+  private NativeSources nativeSources;
+  OndaAudioController(Context context){this(context.getApplicationContext(),new NativeSources(context.getApplicationContext()));}
+  private OndaAudioController(Context context,NativeSources sources){
+    this(new ExoPlayer.Builder(context)
+      .setMediaSourceFactory(sources.factory())
       .setAudioAttributes(new AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MUSIC).build(),true)
-      .setHandleAudioBecomingNoisy(true).setWakeMode(C.WAKE_MODE_LOCAL).build(),track->localItem(context,track));
+      .setHandleAudioBecomingNoisy(true).setWakeMode(C.WAKE_MODE_LOCAL).build(),sources);
     // Native session effects need PCM through AudioTrack rather than offload.
     player.setTrackSelectionParameters(player.getTrackSelectionParameters().buildUpon()
       .setTrackTypeDisabled(C.TRACK_TYPE_VIDEO,true)
       .setAudioOffloadPreferences(new TrackSelectionParameters.AudioOffloadPreferences.Builder()
         .setAudioOffloadMode(TrackSelectionParameters.AudioOffloadPreferences.AUDIO_OFFLOAD_MODE_DISABLED).build()).build());
   }
-  OndaAudioController(Player player,Resolver resolver){this.player=player;this.resolver=resolver;}
+  OndaAudioController(Player player,Resolver resolver){this.player=player;this.resolver=resolver;if(resolver instanceof NativeSources)nativeSources=(NativeSources)resolver;}
   Player player(){return player;}
   private void requireOpen(){if(closed)throw new IllegalStateException("Audio controller released");}
   int indexOf(String id){for(int i=0;i<player.getMediaItemCount();i++)if(id.equals(player.getMediaItemAt(i).mediaId))return i;return C.INDEX_UNSET;}
@@ -60,6 +63,7 @@ final class OndaAudioController implements AutoCloseable {
       }
     }
     if(player.getMediaItemCount()>items.size())player.removeMediaItems(items.size(),player.getMediaItemCount());
+    if(resolver instanceof NativeSources){Set<String> ids=new HashSet<>();for(MediaItem item:items)ids.add(item.mediaId);((NativeSources)resolver).retain(ids);}
   }
   void select(String id,long position,boolean autoplay){
     requireOpen();int index=indexOf(id);if(index==C.INDEX_UNSET)throw new IllegalArgumentException("Track absent from native queue");
@@ -73,19 +77,46 @@ final class OndaAudioController implements AutoCloseable {
     player.setShuffleModeEnabled(enabled);
   }
   void pauseAtEnd(boolean value){if(player instanceof ExoPlayer)((ExoPlayer)player).setPauseAtEndOfMediaItems(value);}
-  void clear(){requireOpen();player.stop();player.clearMediaItems();}
+  void clear(){requireOpen();player.setPlayWhenReady(false);player.stop();player.clearMediaItems();if(nativeSources!=null)nativeSources.clear();}
   boolean referencesLegacy(Context context,String id){
     if(closed)return false;Uri legacy=Uri.fromFile(MainActivity.musicFile(context,id));
+    if(nativeSources!=null)return indexOf(id)!=C.INDEX_UNSET&&legacy.equals(nativeSources.opened.get(id));
     for(int i=0;i<player.getMediaItemCount();i++){MediaItem item=player.getMediaItemAt(i);if(item.mediaId.equals(id)&&item.localConfiguration!=null&&legacy.equals(item.localConfiguration.uri))return true;}
     return false;
   }
-  @Override public void close(){if(closed)return;closed=true;player.release();}
+  @Override public void close(){if(closed)return;closed=true;player.release();if(nativeSources!=null)nativeSources.clear();}
 
   static MediaMetadata metadata(JSONObject track){
     return new MediaMetadata.Builder().setTitle(track.optString("title","Onda Player")).setArtist(track.optString("artist"))
       .setAlbumTitle(track.optString("album")).setIsPlayable(true).setMediaType(MediaMetadata.MEDIA_TYPE_MUSIC).build();
   }
-  static MediaItem localItem(Context context,JSONObject track)throws Exception{
+  /** Resolve permission/identity on ExoPlayer's loader, never query every document on the UI thread. */
+  static final class NativeSources implements Resolver {
+    private final Context context;
+    private final java.util.concurrent.ConcurrentMap<String,JSONObject> tracks=new java.util.concurrent.ConcurrentHashMap<>();
+    final java.util.concurrent.ConcurrentMap<String,Uri> opened=new java.util.concurrent.ConcurrentHashMap<>();
+    NativeSources(Context context){this.context=context.getApplicationContext();}
+    androidx.media3.exoplayer.source.MediaSource.Factory factory(){
+      return new androidx.media3.exoplayer.source.DefaultMediaSourceFactory(new androidx.media3.datasource.ResolvingDataSource.Factory(
+        new androidx.media3.datasource.DefaultDataSource.Factory(context),spec->{
+          if(!"onda-track".equals(spec.uri.getScheme()))throw new IOException("Invalid internal audio source");
+          String id=spec.uri.getLastPathSegment();JSONObject track=id!=null?tracks.get(id):null;
+          if(track==null)throw new FileNotFoundException("Track no longer queued");
+          Uri source=sourceUri(context,track);opened.put(id,source);return spec.withUri(source);
+        }));
+    }
+    @Override public MediaItem resolve(JSONObject track)throws Exception{
+      String id=track.optString("id");if(!MainActivity.validId(id)||track.optBoolean("video"))throw new IOException("Invalid audio track");
+      tracks.put(id,new JSONObject(track.toString()));
+      MediaMetadata.Builder meta=metadata(track).buildUpon();File art=MainActivity.artFile(context,id);
+      if(art.isFile())meta.setArtworkUri(Uri.fromFile(art));
+      return new MediaItem.Builder().setMediaId(id).setUri("onda-track:///"+id).setMediaMetadata(meta.build()).build();
+    }
+    void retain(Set<String> ids){tracks.keySet().retainAll(ids);opened.keySet().retainAll(ids);}
+    void clear(){tracks.clear();opened.clear();}
+  }
+  static Uri sourceUri(Context context,JSONObject track)throws IOException{
+
     String id=track.optString("id");if(!MainActivity.validId(id)||track.optBoolean("video"))throw new IOException("Invalid audio track");
     Uri uri;
     if(track.optBoolean("demo")){
@@ -101,8 +132,6 @@ final class OndaAudioController implements AutoCloseable {
       File file=MainActivity.musicFile(context,id);if(!file.isFile())file=OndaVault.file(context,id);
       if(file==null||!file.isFile())throw new FileNotFoundException("Original unavailable");uri=Uri.fromFile(file);
     }
-    MediaMetadata.Builder meta=metadata(track).buildUpon();File art=MainActivity.artFile(context,id);
-    if(art.isFile())meta.setArtworkUri(Uri.fromFile(art));
-    return new MediaItem.Builder().setMediaId(id).setUri(uri).setMediaMetadata(meta.build()).build();
+    return uri;
   }
 }
