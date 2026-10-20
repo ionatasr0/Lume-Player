@@ -63,7 +63,7 @@ tools=package('build-tools;36.0.0')
 os.environ['ANDROID_HOME']=str(SDK.resolve())
 wrapper=ROOT/('gradlew.bat' if sys.platform=='win32' else 'gradlew')
 if sys.platform!='win32':wrapper.chmod(wrapper.stat().st_mode|0o111)
-run(wrapper,'--no-daemon',':app:assembleDebug',':app:testDebugUnitTest',':app:lintDebug')
+run(wrapper,'--no-daemon','--continue',':app:assembleDebug',':app:testDebugUnitTest',':app:lintDebug')
 built=ROOT/'app/build/outputs/apk/debug/app-debug.apk'
 if not built.is_file():raise RuntimeError('Gradle did not generate the debug APK')
 out=ROOT/'Onda-Player-0.14.2.3.apk'

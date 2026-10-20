@@ -240,7 +240,7 @@ public final class PlaybackService extends MediaSessionService {
   private void finishVideoSelection(){playWhenReady=false;equalizer.selectVideo();dropForeground();emit(false);syncWidgets(true);}
   private void ensureForeground(){
     // Bootstrap only: MediaSessionService owns all subsequent updates, with the same ID.
-    if(isPlaybackOngoing())return;
+    if(isPlaying())return;
     Notification n=new Notification.Builder(this,"onda_playback").setSmallIcon(R.drawable.ic_wave).setContentTitle("Onda Player")
       .setContentText("Preparando seu som…").setContentIntent(openApp()).setCategory(Notification.CATEGORY_TRANSPORT).setOnlyAlertOnce(true).build();
     startForeground(NOTIFICATION,n);
@@ -256,7 +256,7 @@ public final class PlaybackService extends MediaSessionService {
     applyVolume();player.play();
   }
   private void pause(){playWhenReady=false;stopSampling();player.pause();handler.removeCallbacks(ticker);handler.removeCallbacks(historyRecorder);historyScheduled=false;emit(true);}
-  private void dropForeground(){if(!isPlaying())stopForeground(STOP_FOREGROUND_DETACH);}
+  private void dropForeground(){if(!isPlaying()&&player.getMediaItemCount()==0)stopForeground(STOP_FOREGROUND_DETACH);}
   private void seek(long target){
     if(player.getMediaItemCount()==0){resumePosition=Math.max(0,target);return;}
     long bounded=Math.max(0,duration()>0?Math.min(duration(),target):target);sampleListening();
@@ -420,7 +420,7 @@ public final class PlaybackService extends MediaSessionService {
   @Override public void onDestroy(){
     persistSession();stopSampling();closing=true;instance=null;handler.removeCallbacksAndMessages(null);
     if(player!=null)player.removeListener(events);if(equalizer!=null)equalizer.detach();
-    if(session!=null){session.release();session=null;}if(controller!=null){controller.close();controller=null;}
+    if(session!=null){removeSession(session);session.release();session=null;}if(controller!=null){controller.close();controller=null;}
     ListeningStats.get(this).drain();snapshot="{}";queueSnapshot="[]";OndaWidgets.updateAll(this);super.onDestroy();
   }
 }

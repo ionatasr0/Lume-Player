@@ -16,7 +16,7 @@ android {
     buildTypes { debug { signingConfig signingConfigs.ondaTest } }
     androidResources { noCompress += ['mp3'] }
     compileOptions { sourceCompatibility JavaVersion.VERSION_1_8; targetCompatibility JavaVersion.VERSION_1_8 }
-    testOptions { unitTests.includeAndroidResources = true }
+    testOptions { unitTests.includeAndroidResources = true; unitTests.all { testLogging { exceptionFormat = 'full' } } }
     sourceSets { test.resources.srcDirs += ['../tests/fixtures'] }
 }
 

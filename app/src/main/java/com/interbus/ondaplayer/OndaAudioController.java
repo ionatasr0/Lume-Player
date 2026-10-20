@@ -58,7 +58,12 @@ final class OndaAudioController implements AutoCloseable {
       for(int j=i;j<player.getMediaItemCount();j++)if(wanted.mediaId.equals(player.getMediaItemAt(j).mediaId)){at=j;break;}
       if(at==C.INDEX_UNSET)player.addMediaItem(i,wanted);
       else{
-        if(at!=i)player.moveMediaItem(at,i);
+        if(at!=i){
+          MediaItem active=player.getCurrentMediaItem();
+          // Move neighbours around the playing source rather than removing/reinserting it.
+          if(active!=null&&wanted.mediaId.equals(active.mediaId))player.moveMediaItems(i,at,i+1);
+          else player.moveMediaItem(at,i);
+        }
         if(!wanted.equals(player.getMediaItemAt(i)))player.replaceMediaItem(i,wanted);
       }
     }
@@ -80,7 +85,7 @@ final class OndaAudioController implements AutoCloseable {
   void clear(){requireOpen();player.setPlayWhenReady(false);player.stop();player.clearMediaItems();if(nativeSources!=null)nativeSources.clear();}
   boolean referencesLegacy(Context context,String id){
     if(closed)return false;Uri legacy=Uri.fromFile(MainActivity.musicFile(context,id));
-    if(nativeSources!=null)return indexOf(id)!=C.INDEX_UNSET&&legacy.equals(nativeSources.opened.get(id));
+    if(nativeSources!=null){Uri opened=nativeSources.opened.get(id);return indexOf(id)!=C.INDEX_UNSET&&(opened==null||legacy.equals(opened));}
     for(int i=0;i<player.getMediaItemCount();i++){MediaItem item=player.getMediaItemAt(i);if(item.mediaId.equals(id)&&item.localConfiguration!=null&&legacy.equals(item.localConfiguration.uri))return true;}
     return false;
   }

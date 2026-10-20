@@ -64,10 +64,11 @@ public class Media3AudioTest {
   @Test public void queueReorderAndMetadataUpdateKeepCurrentPositionAndRenderer()throws Exception{
     controller.synchronize(queue("a","b","c"),track("b"));controller.select("b",80,false);
     TestPlayerRunHelper.runUntilPlaybackState(player,Player.STATE_READY);
+    TestPlayerRunHelper.runUntilPendingCommandsAreFullyHandled(player);
     long at=player.getCurrentPosition();int resets=renderer.positionResetCount;
     JSONObject current=track("b").put("title","Nome editado");controller.synchronize(queue("c","b","a"),current);
     TestPlayerRunHelper.runUntilPendingCommandsAreFullyHandled(player);
-    assertEquals("b",player.getCurrentMediaItem().mediaId);assertEquals(at,player.getCurrentPosition());assertEquals(resets,renderer.positionResetCount);
+    assertEquals("b",player.getCurrentMediaItem().mediaId);assertEquals("position after reorder",at,player.getCurrentPosition());assertEquals("renderer resets after reorder",resets,renderer.positionResetCount);
     assertEquals("Nome editado",player.getMediaMetadata().title.toString());assertFalse(player.getPlayWhenReady());assertEquals("c",player.getMediaItemAt(0).mediaId);
   }
   @Test public void seekPauseAndResumeUseTheRealPlayerClock()throws Exception{
@@ -86,7 +87,11 @@ public class Media3AudioTest {
   }
   @Test public void unavailableQueuedFileReportsAnErrorAndCanBeReleased()throws Exception{
     controller.synchronize(queue("a","missing"),track("a"));controller.select("a",0,true);
-    PlaybackException error=TestPlayerRunHelper.runUntilError(player);assertNotNull(error);assertEquals("missing",player.getCurrentMediaItem().mediaId);
+    PlaybackException error=TestPlayerRunHelper.runUntilError(player);assertNotNull(error);
+    // ExoPlayer can discover a missing next source while preloading, before the current item ends.
+    assertTrue(error instanceof ExoPlaybackException);ExoPlaybackException nativeError=(ExoPlaybackException)error;assertNotNull(nativeError.mediaPeriodId);
+    Timeline timeline=player.getCurrentTimeline();Timeline.Period failed=timeline.getPeriodByUid(nativeError.mediaPeriodId.periodUid,new Timeline.Period());
+    assertEquals("missing",timeline.getWindow(failed.windowIndex,new Timeline.Window()).mediaItem.mediaId);
     controller.close();controller.close();assertTrue(renderer.isReleased);
   }
   @Test public void shuffleUsesExistingOrderAndCloseRejectsFurtherOperations()throws Exception{
