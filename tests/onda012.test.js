@@ -46,3 +46,11 @@ for(const [policy,check,expected] of [['VaultPolicy','VaultPolicyTest',/Onda Vau
     assert.match(execFileSync('java',['-cp',out,`com.interbus.ondaplayer.${check}`],{encoding:'utf8'}),expected);
   });
 }
+import {readFileSync} from 'node:fs';
+test('APK version in AndroidManifest (used by build.py) matches build.gradle and the bridge',()=>{
+  const manifest=readFileSync(path.join(root,'app/src/main/AndroidManifest.xml'),'utf8'),gradle=readFileSync(path.join(root,'app/build.gradle'),'utf8');
+  const code=manifest.match(/android:versionCode="(\d+)"/)[1],name=manifest.match(/android:versionName="([^"]+)"/)[1];
+  assert.equal(gradle.match(/versionCode (\d+)/)[1],code);assert.equal(gradle.match(/versionName '([^']+)'/)[1],name);
+  assert.ok(readFileSync(path.join(root,'app/src/main/java/com/interbus/ondaplayer/MainActivity.java'),'utf8').includes(`return "${name}";`));
+  assert.ok(readFileSync(path.join(root,'build.py'),'utf8').includes(`Onda-Player-${name}.apk`));
+});
