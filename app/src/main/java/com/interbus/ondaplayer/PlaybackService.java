@@ -91,6 +91,7 @@ public final class PlaybackService extends MediaSessionService {
     session=new MediaSession.Builder(this,transport).setSessionActivity(openApp()).setCallback(new MediaSession.Callback(){
       @Override public MediaSession.ConnectionResult onConnect(MediaSession session,MediaSession.ControllerInfo info){
         MediaSession.ConnectionResult base=MediaSession.Callback.super.onConnect(session,info);
+        lastConnectBase=base.availablePlayerCommands.size()+"/"+base.availableSessionCommands.commands.size()+" accepted="+base.isAccepted;
         if(!base.isAccepted)return base;
         // Serviço exportado (padrão Media3 para Bluetooth/sistema): transporte para todos;
         // Aleatório/Favoritar só para a notificação (que alimenta a tela bloqueada e o Android 13+), carro e controladores confiáveis.
@@ -121,6 +122,7 @@ public final class PlaybackService extends MediaSessionService {
   @Override public MediaSession onGetSession(MediaSession.ControllerInfo info){return session;}
   /** Diagnóstico (testes): quantas vezes o Media3 pediu para atualizar a notificação. */
   static volatile int notificationUpdates;
+  static volatile String lastConnectBase="";
   @Override public void onUpdateNotification(MediaSession session,boolean startInForegroundRequired){notificationUpdates++;super.onUpdateNotification(session,startInForegroundRequired);}
   private void restoreBookmark(){
     NativeSessionStore.State saved=NativeSessionStore.read(this);

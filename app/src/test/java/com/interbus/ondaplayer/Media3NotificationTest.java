@@ -56,7 +56,7 @@ public class Media3NotificationTest {
       androidx.media3.session.MediaController probeController=new androidx.media3.session.MediaController.Builder(context,session.getToken()).buildAsync().get(0,TimeUnit.SECONDS);
       probe="probe timelineEmpty="+probeController.getCurrentTimeline().isEmpty()+" state="+probeController.getPlaybackState()+" probeCmds="+commands(probeController.getAvailableCommands())+" sessionPlayerCmds="+commands(session.getPlayer().getAvailableCommands())+" probeSessionCmds="+probeController.getAvailableSessionCommands().commands.size();probeController.release();
     }catch(Exception e){probe="probe falhou: "+e;}
-    String state="updates="+PlaybackService.notificationUpdates+" ongoing="+service.isPlaybackOngoing()+" "+probe+" controllers="+controllers+" snapshot="+PlaybackService.snapshot+" notifications="+describe(all)+" foreground="+shadowOf(service).getLastForegroundNotificationId();
+    String state="base="+PlaybackService.lastConnectBase+" updates="+PlaybackService.notificationUpdates+" ongoing="+service.isPlaybackOngoing()+" "+probe+" controllers="+controllers+" snapshot="+PlaybackService.snapshot+" notifications="+describe(all)+" foreground="+shadowOf(service).getLastForegroundNotificationId();
     Notification media=null;for(Notification n:all)if(n.extras.get(Notification.EXTRA_MEDIA_SESSION)!=null)media=n;
     assertNotNull("sem notificação de mídia ("+(coldStart?"partida a frio":"serviço aberto")+"): "+state,media);
     assertEquals(state,"Horizonte",String.valueOf(media.extras.getCharSequence(Notification.EXTRA_TITLE)));
