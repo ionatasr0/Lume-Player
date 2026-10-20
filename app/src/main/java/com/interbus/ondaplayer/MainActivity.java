@@ -30,6 +30,8 @@ public final class MainActivity extends Activity {
   private AndroidMusicDiscovery musicDiscovery;
   private LibraryEngine libraryEngine;
   private OndaVault vault;
+  private NativeLyrics lyrics;
+  private String pendingLyricsRequest,pendingLyricsTrack;
   private String pendingLibraryFolder;
   private String pendingMusicRequest;
   private boolean pendingMusicFlac;
@@ -50,6 +52,9 @@ public final class MainActivity extends Activity {
       if(web!=null)web.evaluateJavascript("window.__ondaVaultEvent && window.__ondaVaultEvent("+message.toString()+")",null);
     }));
     OndaVault.cleanTemporary(this);
+    lyrics=new NativeLyrics(this,message->main.post(()->{
+      if(web!=null)web.evaluateJavascript("window.__ondaLyricsEvent && window.__ondaLyricsEvent("+message.toString()+")",null);
+    }));
     active = new WeakReference<>(this);
     openPlayerRequested=getIntent().getBooleanExtra(OndaWidgets.EXTRA_OPEN_PLAYER,false);
     setVolumeControlStream(android.media.AudioManager.STREAM_MUSIC);
@@ -184,6 +189,12 @@ public final class MainActivity extends Activity {
 
   @Override protected void onActivityResult(int request,int result,Intent data) {
     super.onActivityResult(request,result,data);
+    if(request==47){
+      String id=pendingLyricsRequest,track=pendingLyricsTrack;pendingLyricsRequest=null;pendingLyricsTrack=null;
+      if(id==null||track==null)return;
+      if(result==RESULT_OK&&data!=null&&data.getData()!=null)lyrics.selected(id,track,data.getData());else lyrics.cancelled(id,track);
+      return;
+    }
     if(request==46){
       String id=pendingLibraryFolder;pendingLibraryFolder=null;if(id==null)return;
       if(result!=RESULT_OK||data==null||data.getData()==null){libraryEngine.error(id,"Seleção cancelada. As pastas existentes foram mantidas.");return;}
@@ -254,6 +265,7 @@ public final class MainActivity extends Activity {
   }
   @Override protected void onResume(){super.onResume();if(web!=null)web.onResume();publishState(PlaybackService.snapshot);if(web!=null)web.evaluateJavascript("window.__ondaLibraryResume && window.__ondaLibraryResume()",null);}
   @Override protected void onDestroy(){
+    if(lyrics!=null)lyrics.close();
     if(libraryEngine!=null)libraryEngine.close();
     if(vault!=null)vault.close();
     if(musicDiscovery!=null)musicDiscovery.close();
@@ -264,6 +276,18 @@ public final class MainActivity extends Activity {
   }
 
   private final class Bridge {
+    @JavascriptInterface public void readLyrics(String request,String id){if(validId(request)&&validId(id))lyrics.read(request,id);}
+    @JavascriptInterface public void saveLyrics(String request,String id,String text){if(validId(request)&&validId(id)&&text!=null&&text.length()<=128000)lyrics.save(request,id,text,"Letra adicionada");}
+    @JavascriptInterface public void chooseLyrics(String request,String id){
+      if(!validId(request)||!validId(id))return;
+      main.post(()->{
+        if(pendingLyricsRequest!=null){lyrics.cancelled(request,id);return;}
+        pendingLyricsRequest=request;pendingLyricsTrack=id;
+        Intent picker=new Intent(Intent.ACTION_OPEN_DOCUMENT);picker.addCategory(Intent.CATEGORY_OPENABLE);picker.setType("*/*");
+        picker.putExtra(Intent.EXTRA_LOCAL_ONLY,true);picker.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+        try{startActivityForResult(picker,47);}catch(ActivityNotFoundException e){pendingLyricsRequest=null;pendingLyricsTrack=null;lyrics.cancelled(request,id);}
+      });
+    }
     @JavascriptInterface public void setAppearance(String theme){
       main.post(()->{
         boolean light="light".equals(theme);
@@ -285,7 +309,7 @@ public final class MainActivity extends Activity {
       if(!manager.isRequestPinAppWidgetSupported())return false;
       try{return manager.requestPinAppWidget(new ComponentName(MainActivity.this,"compact".equals(kind)?OndaCompactWidgetProvider.class:OndaWidgetProvider.class),null,null);}catch(RuntimeException e){return false;}
     }
-    @JavascriptInterface public String version(){return "0.12.1-alpha";}
+    @JavascriptInterface public String version(){return "0.13.0-alpha";}
     @JavascriptInterface public String listeningHistory(){return NativeSessionStore.listeningHistory(MainActivity.this).toString();}
     @JavascriptInterface public void inspectMusicFormats(String requestId,String ids){if(validId(requestId)&&ids!=null&&ids.length()<1000000)musicDiscovery.inspectFormats(requestId,ids);}
     @JavascriptInterface public String equalizerSettings(){return NativeEqualizer.snapshot(MainActivity.this);}

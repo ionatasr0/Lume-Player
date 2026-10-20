@@ -1,3 +1,138 @@
+# Onda Player — 0.13.0-alpha — Onda Letras + Onda Vinyl
+
+Atualização sobre `etapa-c-sua-onda` em `4443dd8` (0.12.1), no branch `letras-vinyl`.
+Pacote `com.interbus.ondaplayer`, versionCode **17**, mesma chave `signing/onda-test.keystore`.
+O APK deve instalar por cima da 0.12.1, preservando os dados. Não é necessário desinstalar.
+
+## O que mudou
+
+- Seletor **Clássico | Letras | Vinyl** no player expandido. O último modo fica em
+  `onda:settings.playerMode`. Os três usam a mesma sessão `android.media.MediaPlayer`, a mesma
+  faixa, fila, posição e os mesmos controles. Trocar de modo não envia play, pause nem seek.
+- **Onda Letras**: capa e metadados compactos, verso atual destacado, acompanhamento do tempo
+  nativo com interpolação limitada a 650 ms, busca binária e atualização só quando o verso muda.
+  Tocar em um verso sincronizado usa o mesmo `seekTo()` das barras existentes.
+  Só o texto rola; o restante do player continua sem rolagem. A leitura manual suspende o
+  acompanhamento por 4,5 segundos, incluindo o fim da rolagem com inércia.
+- Sem letra: **“Sem letras por enquanto. A música continua.”**, com opção de adicionar.
+  Há seleção nativa de `.lrc`/`.txt`, campo para colar texto e botão para conferir as fontes novamente.
+  Letras manuais ficam em `files/lyrics/<id>.json`; no navegador, em um banco IndexedDB separado
+  `onda-lyrics`. Nenhum arquivo de áudio é editado ou copiado.
+- Prioridade: **LRC vizinho → tag sincronizada → tag sem sincronização → letra adicionada**.
+  A interface explica a prioridade quando há uma letra da pasta ou embutida. Para substituir um
+  LRC da pasta, edite o próprio LRC fora do Onda; guardar um texto no app não sobrescreve essa fonte.
+- O LRC vizinho só é consultado para `nativeSource.provider === "document-tree"`, com leitura
+  persistida da árvore SAF, conferência de pertencimento e `DocumentsContract`. Para IDs opacos,
+  usa o caminho do provedor ou uma busca limitada dentro da árvore autorizada. Não transforma
+  uma referência MediaStore/`document` em autorização para procurar na pasta.
+- Leitores locais de **MP3 ID3v2.3/v2.4 USLT e SYLT em milissegundos**, **FLAC Vorbis Comments**,
+  **Ogg Vorbis** e **OpusTags** (`LYRICS`/`UNSYNCEDLYRICS`). Cabeçalhos e textos têm limites de
+  leitura. Também lê a cópia já existente do Vault se o original estiver indisponível, sem
+  modificar o Vault. Estes são leitores de metadados; não substituem o decodificador do Android.
+- LRC aceita múltiplos tempos por linha, tempos fora de ordem, `[offset:]` (somado em
+  milissegundos aos tempos), versos vazios e acentos. UTF-8 estrito, com alternativa Latin-1.
+  Texto sem tempos continua legível e não oferece seeks falsos.
+- Fundo Original com cor da capa, calculada uma vez por revisão da faixa em canvas 32×32.
+  Sem capa real, fundo neutro. No Glass, reaproveita o fundo existente, sem outro desfoque.
+- **Onda Vinyl**: sulcos e reflexo em gradientes estáticos, capa no rótulo e identidade `onda.`
+  quando não há capa. Rotação e desaceleração de 450 ms são Web Animations de `transform`, sem
+  JavaScript girando o disco por quadro. Pausa e retomada preservam o ângulo; a capa troca com
+  transição entre duas imagens. Letras e disco suspendem o trabalho de animação quando ocultos,
+  ao abrir a fila ou recolher o player. Movimento reduzido e “Animações e gracejos” desligada
+  mantêm o disco parado.
+- Ajustes proporcionais para telas curtas e paisagem, mantendo os botões originais, volume,
+  equalizador e queixo. O seletor ocupa o lado da capa em paisagem para preservar os controles.
+
+## Preservação e decisões para a revisão
+
+`PlaybackService.java`, `ListeningStats.java`, `ListenPolicy.java`, `OndaVault.java` e
+`VaultPolicy.java` estão **idênticos à base**. Não há outro player, serviço, estado de reprodução,
+dependência Android, temporizador nativo ou consulta de letras online.
+A página `#expanded-queue-page`, o queixo, os gestos em `player-motion.js` e a ordem do Voltar
+em `MainActivity.onBackPressed()` foram preservados. O texto das letras usa a exclusão existente
+`data-no-player-swipe`; arrastar a alça/cabeçalho continua recolhendo o player.
+O compositor `will-change: transform` da 0.12.1 e os controles sem backdrop-filter continuam ativos.
+
+O estado de apresentação fica em `android-player-modes.js`; leitura/parsing e UI em
+`android-lyrics.js`; animação em `android-vinyl.js`. `lyricsSnapshot()` é um ponto de extensão
+para uma futura exportação, sem implementar compartilhamento nesta atualização.
+O contrato assíncrono `readLyrics`/`saveLyrics`/`chooseLyrics` retorna por `__ondaLyricsEvent`,
+com ID de requisição e faixa para descartar respostas antigas. A leitura usa uma única thread
+de trabalho. O banco de músicas e o esquema de playlists não foram alterados.
+
+Principais arquivos: novos `LyricsMetadata.java`, `NativeLyrics.java`, os cinco módulos/estilos
+`android-lyrics.*`, `android-vinyl.*`, `android-player-modes.js`, testes `onda013.test.js`,
+`LyricsMetadataTest.java`, `onda013-browser.cjs` e sete fixtures originais de áudio.
+Integrações em `MainActivity.java`, `app.js`, `index.html` e nas variáveis de tamanho já calculadas
+por `android-player-layout.js`. Versões alinhadas em Manifest, Gradle, ponte, build.py, package.json,
+index.html e sync_web.py. O bundle Android em `app/src/main/assets/www` é a fonte desta entrega;
+o sincronizador legado de uma distribuição web externa não refaz as mudanças diretas da 0.12/0.13.
+
+## Validação executada
+
+Ambiente: Node **24.19.0**, Java **17**, Playwright **1.62.1**, Chromium headless **151**.
+O Chromium usa renderização por software neste ambiente; nenhum dispositivo Android foi usado.
+
+| Categoria | Resultado |
+| --- | --- |
+| `npm test` | **161/161 passaram**; a base, antes das mudanças, passou em 155/155 neste Node |
+| Leitor Java | Sete arquivos de áudio reais: MP3 USLT Latin-1/v2.3, USLT UTF-16/v2.4, SYLT, FLAC sincronizado e simples, Ogg Vorbis e Opus; acentos, limites e cabeçalhos truncados/malformados |
+| LRC e fontes | Múltiplos tempos, offset positivo/negativo, vazios, acentos, Latin-1, entrada excessiva/malformada, prioridade e busca em 5 mil versos |
+| `onda012-browser.cjs` | Glass, Vault, Sua Onda e ajustes da 0.12 passaram |
+| `player-layout-browser.cjs` | Nove tamanhos de tela, 203 faixas, rolagem/reordenação/remoção da fila, controles originais, EQ, volume, preferências e referências preservadas |
+| `library-engine-browser.cjs` | Pastas, sincronização incremental, FLAC de visualização, disponibilidade, queixo e navegação passaram |
+| `launch-browser.cjs` | Abertura, logo/frase, redução de movimento e navegação passaram |
+| `npm run test:player-modes` | Troca sem transporte extra, seek exato, sincronização/interpolação, leitura manual, letras locais persistidas, 75 combinações de tema/estilo/tamanho, Vinyl e suspensão de animação |
+| `python3 build.py` | Compilação completa, assinatura e alinhamento passaram; certificado do APK igual ao da base 0.12.1 |
+
+Os testes de navegador usam dublês da ponte Android. Eles não exercitam o seletor SAF, permissões
+reais ou o MediaPlayer. As fixtures Java exercitam o parser de metadados, não a decodificação
+de áudio do aparelho. Textos e áudio senoidal das fixtures são originais de teste.
+
+Comparação de arraste (`npm run test:player-performance`): três ensaios por modo/estilo,
+24 quadros por ensaio, ordem alternada, tela 390×844, arraste sintético pelo mesmo handler
+existente. Valores p90 em milissegundos por quadro:
+
+| Estilo | Clássico | Letras | Vinyl |
+| --- | ---: | ---: | ---: |
+| Original | 16,7 | 16,7 | 16,7 |
+| Glass | 99,9 | 16,8 | 83,4 |
+
+Nenhuma regressão foi detectada nessa comparação. O teste aceita ruído de host de 25% + 3 ms;
+esses números não representam desempenho em um celular. No Glass, o pseudo-elemento de fundo
+excede o retângulo e fica recortado; isso não cria uma área de rolagem utilizável do player.
+
+**Teste legado separado:** `npm run test:integration` (harness JSDOM `alpha9.mjs`) falha em
+`MutationObserver is not defined`, no módulo Vault. A mesma falha foi reproduzida com a base
+0.12.1 intacta. O workflow conserva seu tratamento do passo legado e ganhou um passo obrigatório
+separado para `onda013.test.js`, para que uma falha nova do leitor impeça a compilação.
+O histórico de falha File/Blob em Node 22 também pode aparecer nesse passo legado; não ocorreu
+no `npm test` executado aqui em Node 24. Consulte os logs do Actions para o resultado do Node 22.
+
+## Limites e conferência no aparelho
+
+- Até 512 KB por arquivo de letra e 128 mil caracteres/5 mil versos na apresentação.
+  ID3 e comentários Ogg/FLAC limitados a 4 MB; percurso de metadados FLAC limitado a 8 MB.
+  Provedores SAF com IDs opacos: até 256 diretórios/20 mil entradas por busca de vizinhança.
+  Ao atingir limites ou perder permissões, a alternativa é escolher o LRC diretamente.
+- ID3v2.2, frames comprimidos/criptografados, SYLT com tempo em quadros MPEG e letras embutidas
+  em MP4/M4A/WAV não foram implementados. Ogg multiplexado/encadeado não é percorrido além do
+  primeiro fluxo. Esses arquivos continuam usando a reprodução existente e a adição manual.
+- Letras simples não ganham sincronização inventada. Não há tradução automática, busca online
+  ou exportação em imagem. “Atualizar letras” refaz a leitura local e percebe LRCs alterados.
+- No navegador, a alternativa funcional é selecionar um LRC/TXT ou colar texto. Não há busca
+  persistente de LRC vizinho ou leitura de tags de áudio por JavaScript.
+- Conferir em Android real antes da promoção para beta: MP3/FLAC com tags de diferentes editores,
+  LRC em pasta autorizada do cartão SD, permissão revogada/reautorizada e após reiniciar o aparelho,
+  importação pelo seletor nativo, reprodução em segundo plano, EQ, widgets/Bluetooth e consumo
+  de bateria/fluidez do Glass em aparelhos intermediários.
+
+Para compilar: `python3 build.py`. No GitHub: Actions → execução do branch `letras-vinyl` →
+Artifacts → **Onda-Player-APK**, com `Onda-Player-0.13.0-alpha.apk` e `SHA256SUMS.txt`.
+A PR desta versão deve mirar **`etapa-c-sua-onda`**, nunca `main`.
+
+---
+
 # Onda Player — 0.12.1-alpha — Player desce suave
 
 Correção sobre a 0.12.0-alpha (versionCode 16, mesma assinatura; instale por cima).

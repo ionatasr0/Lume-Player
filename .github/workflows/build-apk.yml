@@ -45,6 +45,9 @@ jobs:
         # Os resultados ficam no log; o APK é gerado mesmo assim.
         continue-on-error: true
 
+      - name: Validar letras offline (inclui arquivos de áudio reais)
+        run: node --test tests/onda013.test.js
+
       - name: Compilar e assinar o APK
         run: python3 build.py
 

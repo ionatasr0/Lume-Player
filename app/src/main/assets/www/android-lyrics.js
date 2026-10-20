@@ -1,0 +1,180 @@
+// Local lyrics only. Pure parsing and source selection are shared with the tests.
+export const MAX_LYRICS_CHARS=128000;
+const MAX_LINES=5000;
+export function decodeLyrics(bytes){
+  try{return new TextDecoder('utf-8',{fatal:true}).decode(bytes);}
+  catch{return new TextDecoder('iso-8859-1').decode(bytes);}
+}
+export function parseLrc(value){
+  const text=typeof value==='string'?value.replace(/^\uFEFF/,'').replace(/\r\n?/g,'\n'):'';
+  if(!text.trim()||text.length>MAX_LYRICS_CHARS)return {synced:false,lines:[]};
+  let offset=0;for(const match of text.matchAll(/^\s*\[offset:\s*([+-]?\d+)\s*\]\s*$/gim))offset=Math.max(-3600000,Math.min(3600000,Number(match[1])))/1000;
+  const timed=[],plain=[];
+  for(const row of text.split('\n').slice(0,MAX_LINES)){
+    if(/^\s*\[(?:ar|al|ti|au|by|re|ve|length|offset):.*\]\s*$/i.test(row))continue;
+    const times=[];let end=0;
+    for(const match of row.matchAll(/\[(\d{1,3}):(\d{2})(?:[.:](\d{1,3}))?\]/g)){
+      // Tags must form a prefix; timestamps in ordinary prose are not cues.
+      if(row.slice(end,match.index).trim()||Number(match[2])>=60)break;
+      times.push(Math.max(0,Number(match[1])*60+Number(match[2])+Number(`0.${match[3]||0}`)+offset));end=match.index+match[0].length;
+    }
+    if(times.length){const line=row.slice(end).trim();for(const time of times)if(timed.length<MAX_LINES)timed.push({time,text:line});}
+    else plain.push({time:null,text:row.trim()});
+  }
+  if(timed.length)return {synced:true,lines:timed.sort((a,b)=>a.time-b.time)};
+  return {synced:false,lines:plain.some(line=>line.text)?plain:[]};
+}
+export function chooseLyricsSource({sidecar='',synced='',plain='',user={}}={}){
+  for(const [text,source,label] of [[sidecar,'sidecar','LRC da pasta'],[synced,'synced','Letra embutida sincronizada'],[plain,'plain','Letra embutida'],[user?.text,'user',user?.name||'Letra adicionada']]){
+    const parsed=parseLrc(text);if(parsed.lines.length)return {...parsed,source,label,text};
+  }
+  return {synced:false,lines:[],source:null,label:'',text:''};
+}
+export function activeLyricIndex(lines,seconds){
+  if(!Number.isFinite(seconds)||!lines.length||lines[0].time===null)return -1;
+  let low=0,high=lines.length;
+  while(low<high){const mid=(low+high)>>>1;if(lines[mid].time<=seconds)low=mid+1;else high=mid;}
+  return low-1;
+}
+
+let requestSerial=0;
+function nativeClient(bridge){
+  const pending=new Map();
+  globalThis.__ondaLyricsEvent=event=>{
+    const request=pending.get(event?.requestId);if(!request||event.id!==request.id)return;
+    pending.delete(event.requestId);clearTimeout(request.timer);
+    if(event.type==='error')request.reject(Error(event.message));else request.resolve(event);
+  };
+  return (method,id,...args)=>new Promise((resolve,reject)=>{
+    const requestId=`lyrics-${++requestSerial}`;
+    const timer=setTimeout(()=>{pending.delete(requestId);reject(Error('A leitura da letra demorou mais que o esperado. Tente novamente.'));},60000);
+    pending.set(requestId,{id,resolve,reject,timer});
+    try{bridge[method](requestId,id,...args);}catch(error){clearTimeout(timer);pending.delete(requestId);reject(error);}
+  });
+}
+function webStore(){
+  let database;
+  async function open(){
+    if(database)return database;
+    database=await new Promise((resolve,reject)=>{const r=indexedDB.open('onda-lyrics',1);r.onupgradeneeded=()=>r.result.createObjectStore('lyrics',{keyPath:'id'});r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error);});return database;
+  }
+  return async(id,user)=>{
+    const db=await open();return new Promise((resolve,reject)=>{
+      const tx=db.transaction('lyrics',user?'readwrite':'readonly'),store=tx.objectStore('lyrics');
+      const request=user?store.put({id,...user}):store.get(id);let result;
+      request.onsuccess=()=>{result=request.result;};tx.oncomplete=()=>resolve(user||result||{});tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error||Error('A letra não foi guardada.'));
+    });
+  };
+}
+export function setupLyrics({panel,viewport,media,getTrack,seek,motionEnabled,notify}){
+  const list=viewport.querySelector('.lyrics-lines'),status=viewport.querySelector('.lyrics-status'),source=panel.querySelector('.lyrics-source');
+  const dialog=document.getElementById('lyrics-dialog'),textarea=document.getElementById('lyrics-text'),dialogStatus=document.getElementById('lyrics-dialog-status');
+  const bridge=globalThis.OndaAndroid,request=bridge?.readLyrics?nativeClient(bridge):null,store=webStore(),cache=new Map();
+  let trackKey='',trackId=null,data={},chosen=chooseLyricsSource(),nodes=[],active=-1,visible=false,frame=null,manualUntil=0,anchorTime=0,anchorWall=0,dialogTrack=null,loadSerial=0;
+  function key(track){return track?`${track.id}|${track.lastModified||0}|${track.fileSize||0}|${track.nativeSource?.uri||''}`:'';}
+  function remember(k,value){cache.delete(k);cache.set(k,value);if(cache.size>20)cache.delete(cache.keys().next().value);}
+  function scrollToActive(){
+    if(!visible||active<0||performance.now()<manualUntil)return;
+    const line=nodes[active];if(!line)return;
+    // Layout is read only on a verse change, never each animation frame.
+    viewport.scrollTo({top:line.offsetTop-viewport.offsetTop-viewport.clientHeight*.38,behavior:motionEnabled()?'smooth':'instant'});
+  }
+  function highlight(seconds){
+    const next=chosen.synced?activeLyricIndex(chosen.lines,seconds):-1;if(next===active)return;
+    if(active>=0){nodes[active]?.classList.remove('is-current');nodes[active]?.removeAttribute('aria-current');}
+    active=next;
+    if(active>=0){nodes[active]?.classList.add('is-current');nodes[active]?.setAttribute('aria-current','true');}
+    scrollToActive();
+  }
+  function render(){
+    chosen=chooseLyricsSource(data);active=-1;nodes=[];list.replaceChildren();source.textContent=chosen.label;
+    viewport.dataset.synced=String(chosen.synced);status.hidden=chosen.lines.length>0;
+    status.querySelector('p').textContent='Sem letras por enquanto. A música continua.';
+    const fragment=document.createDocumentFragment();
+    for(const [index,line] of chosen.lines.entries()){
+      const node=document.createElement(chosen.synced?'button':'p');node.className='lyric-line';node.textContent=line.text||'\u00a0';
+      if(chosen.synced){node.type='button';node.dataset.lyricIndex=String(index);node.setAttribute('aria-label',`${line.text||'Pausa'} — ${Math.floor(line.time/60)}:${String(Math.floor(line.time%60)).padStart(2,'0')}`);}
+      nodes.push(node);fragment.append(node);
+    }
+    list.append(fragment);viewport.scrollTop=0;highlight(Number(media.currentTime)||0);
+  }
+  function sync(){anchorTime=Number(media.currentTime)||0;anchorWall=performance.now();if(visible)highlight(anchorTime);schedule();}
+  function tick(){
+    frame=null;if(!visible||media.paused||media.ended||!chosen.synced)return;
+    const elapsed=(performance.now()-anchorWall)/1000;
+    // Native state already arrives twice a second. Bound stale interpolation
+    // during buffering/disconnection so it cannot run away from the real clock.
+    highlight(anchorTime+Math.min(.65,elapsed)*(Number(media.playbackRate)||1));schedule();
+  }
+  function schedule(){
+    if(!visible||media.paused||media.ended||!chosen.synced){if(frame!==null)cancelAnimationFrame(frame);frame=null;return;}
+    if(frame===null)frame=requestAnimationFrame(tick);
+  }
+  async function load(force=false){
+    const track=getTrack();if(!track)return;const k=key(track),serial=++loadSerial;if(trackKey!==k)manualUntil=0;trackId=track.id;trackKey=k;
+    if(!force&&cache.has(k)){data=cache.get(k);render();return;}
+    data={};render();status.querySelector('p').textContent='Conferindo letras locais…';
+    try{
+      const value=request?await request('readLyrics',track.id):{user:await store(track.id)};
+      if(serial!==loadSerial||k!==key(getTrack()))return;
+      data=value;remember(k,value);render();
+      if(value.warnings?.length)source.textContent=[chosen.label,...value.warnings].filter(Boolean).join(' · ');
+    }catch(error){if(serial===loadSerial){data={};render();source.textContent=error.message;}}
+  }
+  function refresh(value){
+    const becoming=!!value&&!visible;visible=!!value;
+    if(visible&&(trackKey!==key(getTrack())||becoming&&!cache.has(trackKey)))load();
+    if(becoming){manualUntil=0;sync();scrollToActive();}schedule();
+  }
+  const manual=()=>{manualUntil=performance.now()+4500;};
+  for(const name of ['touchstart','touchmove','wheel','pointerdown','keydown'])viewport.addEventListener(name,manual,{passive:true});
+  // scrollend also accounts for momentum after the user's finger leaves.
+  viewport.addEventListener('scrollend',()=>{if(performance.now()<manualUntil)manual();},{passive:true});
+  function resumeFollow(){if(manualUntil&&performance.now()>=manualUntil){manualUntil=0;scrollToActive();}}
+  // Reuse native timeupdate; no polling timer for manual-follow recovery.
+  media.addEventListener('timeupdate',()=>{sync();if(visible)resumeFollow();});
+  for(const event of ['play','pause','ended','seeking','seeked','ratechange'])media.addEventListener(event,sync);
+  list.addEventListener('click',event=>{const button=event.target.closest('[data-lyric-index]');if(!button||!chosen.synced)return;manualUntil=0;seek(chosen.lines[Number(button.dataset.lyricIndex)].time);sync();});
+  function openDialog(){
+    dialogTrack=getTrack()?.id;if(!dialogTrack)return;
+    textarea.value=data.user?.text||'';dialogStatus.textContent=chosen.source&&chosen.source!=='user'?'A letra da pasta ou embutida tem prioridade sobre a letra adicionada.':'Letras adicionadas ficam só no Onda. O arquivo de música permanece intacto.';
+    document.getElementById('lyrics-platform-note').textContent=request?'Para ler um .lrc vizinho, a música precisa vir de uma pasta autorizada em Biblioteca de músicas.':'No navegador, escolha um arquivo de letra ou cole o texto. A busca em pastas e tags embutidas fica disponível no APK.';
+    dialog.showModal();
+  }
+  for(const button of document.querySelectorAll('[data-add-lyrics]'))button.addEventListener('click',openDialog);
+  document.getElementById('lyrics-refresh').addEventListener('click',()=>load(true));
+  function updateUser(id,user){
+    for(const [k,value] of cache)if(k.startsWith(id+'|'))cache.set(k,{...value,user});
+    if(id===getTrack()?.id){data={...data,user};remember(key(getTrack()),data);render();}
+  }
+  async function saveUser(text,name='Letra adicionada'){
+    const id=dialogTrack;if(!id)return;
+    if(text.length>MAX_LYRICS_CHARS||text.includes('\0')){dialogStatus.textContent='Use uma letra de até 128 mil caracteres.';return;}
+    dialog.dataset.busy='true';
+    try{
+      const value=request?await request('saveLyrics',id,text):{user:await store(id,{text,name})};
+      updateUser(id,value.user);
+      dialog.close();notify('Letra guardada no Onda.');
+    }catch(error){dialogStatus.textContent=error.message||'Não foi possível guardar a letra.';}
+    finally{delete dialog.dataset.busy;}
+  }
+  document.getElementById('lyrics-save').addEventListener('click',()=>saveUser(textarea.value));
+  const input=document.getElementById('lyrics-file');
+  document.getElementById('lyrics-choose').addEventListener('click',async()=>{
+    if(!request){input.click();return;}
+    const id=dialogTrack;if(!id)return;dialog.dataset.busy='true';
+    try{
+      const value=await request('chooseLyrics',id);if(value.type==='cancelled')return;
+      updateUser(id,value.user);dialog.close();notify('Letra guardada no Onda.');
+    }catch(error){dialogStatus.textContent=error.message;}
+    finally{delete dialog.dataset.busy;}
+  });
+  input.addEventListener('change',async()=>{
+    const file=input.files?.[0];input.value='';if(!file)return;
+    if(file.size>512*1024){dialogStatus.textContent='Escolha um arquivo de até 512 KB.';return;}
+    try{await saveUser(decodeLyrics(await file.arrayBuffer()),file.name);}catch{dialogStatus.textContent='Não foi possível ler este arquivo.';}
+  });
+  return {refresh,trackChanged(){if(visible&&trackKey!==key(getTrack()))load();},
+    // Extension seam for a future sharing feature; no rendering/export side effects.
+    snapshot:()=>({trackId,source:chosen.source,synced:chosen.synced,lines:chosen.lines.map(line=>({...line}))})};
+}

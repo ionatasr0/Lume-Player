@@ -18,6 +18,8 @@ export function setupPlayerLayout({panel,space,stage,greeting,motionEnabled,view
     const box=space.getBoundingClientRect(),size=fitArtwork(box.width,box.height,panel.dataset.kind==='video');
     stage.style.setProperty('--player-art-width',`${size.width}px`);
     stage.style.setProperty('--player-art-height',`${size.height}px`);
+    space.style.setProperty('--player-art-width',`${size.width}px`);
+    space.style.setProperty('--player-art-height',`${size.height}px`);
   }
   function refresh(){if(frame===null)frame=requestAnimationFrame(fit);}
   function stop(){clearTimeout(timer);timer=null;greeting.parentElement.classList.remove('is-typing');}
