@@ -92,9 +92,14 @@ public final class PlaybackService extends MediaSessionService {
       @Override public MediaSession.ConnectionResult onConnect(MediaSession session,MediaSession.ControllerInfo info){
         MediaSession.ConnectionResult base=MediaSession.Callback.super.onConnect(session,info);
         if(!base.isAccepted)return base;
+        // Serviço exportado (padrão Media3 para Bluetooth/sistema): transporte para todos;
+        // Aleatório/Favoritar só para a notificação (que alimenta a tela bloqueada e o Android 13+), carro e controladores confiáveis.
+        boolean extras=session.isMediaNotificationController(info)||session.isAutomotiveController(info)||session.isAutoCompanionController(info)||info.isTrusted();
+        SessionCommands.Builder commands=base.availableSessionCommands.buildUpon();
+        if(extras)commands.add(new SessionCommand(ACTION_SHUFFLE,Bundle.EMPTY)).add(new SessionCommand(ACTION_FAVORITE,Bundle.EMPTY));
         return new MediaSession.ConnectionResult.AcceptedResultBuilder(session)
           .setAvailablePlayerCommands(base.availablePlayerCommands.buildUpon().remove(Player.COMMAND_CHANGE_MEDIA_ITEMS).remove(Player.COMMAND_SET_MEDIA_ITEM).build())
-          .setAvailableSessionCommands(base.availableSessionCommands.buildUpon().add(new SessionCommand(ACTION_SHUFFLE,Bundle.EMPTY)).add(new SessionCommand(ACTION_FAVORITE,Bundle.EMPTY)).build()).build();
+          .setAvailableSessionCommands(commands.build()).build();
       }
       @Override public ListenableFuture<SessionResult> onCustomCommand(MediaSession session,MediaSession.ControllerInfo info,SessionCommand command,Bundle args){
         if(ACTION_SHUFFLE.equals(command.customAction))toggleShuffle();else if(ACTION_FAVORITE.equals(command.customAction))toggleFavorite();
