@@ -119,6 +119,9 @@ public final class PlaybackService extends MediaSessionService {
     if(pendingSleepDeadline>0||pendingSleepAfterTrack){sleepDeadline=pendingSleepDeadline;sleepAfterTrack=pendingSleepAfterTrack;pendingSleepDeadline=0;pendingSleepAfterTrack=false;controller.pauseAtEnd(sleepAfterTrack);if(sleepDeadline>0)handler.postDelayed(sleeper,1000);}
   }
   @Override public MediaSession onGetSession(MediaSession.ControllerInfo info){return session;}
+  /** Diagnóstico (testes): quantas vezes o Media3 pediu para atualizar a notificação. */
+  static volatile int notificationUpdates;
+  @Override public void onUpdateNotification(MediaSession session,boolean startInForegroundRequired){notificationUpdates++;super.onUpdateNotification(session,startInForegroundRequired);}
   private void restoreBookmark(){
     NativeSessionStore.State saved=NativeSessionStore.read(this);
     if(NativeSessionStore.available(this,saved.track)){

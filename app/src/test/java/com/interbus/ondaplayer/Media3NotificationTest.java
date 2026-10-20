@@ -50,7 +50,12 @@ public class Media3NotificationTest {
     List<Notification> all=shadowOf(manager).getAllNotifications();
     androidx.media3.session.MediaSession session=service.getSessions().isEmpty()?null:service.getSessions().get(0);
     String controllers=session==null?"sem sessão":String.valueOf(session.getConnectedControllers())+" notif="+session.getMediaNotificationControllerInfo()+" playerState="+session.getPlayer().getPlaybackState()+" items="+session.getPlayer().getMediaItemCount()+" pwr="+session.getPlayer().getPlayWhenReady();
-    String state="controllers="+controllers+" snapshot="+PlaybackService.snapshot+" notifications="+describe(all)+" foreground="+shadowOf(service).getLastForegroundNotificationId();
+    String probe;
+    try{
+      androidx.media3.session.MediaController probeController=new androidx.media3.session.MediaController.Builder(context,session.getToken()).buildAsync().get(0,TimeUnit.SECONDS);
+      probe="probe timelineEmpty="+probeController.getCurrentTimeline().isEmpty()+" state="+probeController.getPlaybackState()+" cmds="+probeController.getAvailableCommands().contains(Player.COMMAND_GET_TIMELINE);probeController.release();
+    }catch(Exception e){probe="probe falhou: "+e;}
+    String state="updates="+PlaybackService.notificationUpdates+" ongoing="+service.isPlaybackOngoing()+" "+probe+" controllers="+controllers+" snapshot="+PlaybackService.snapshot+" notifications="+describe(all)+" foreground="+shadowOf(service).getLastForegroundNotificationId();
     Notification media=null;for(Notification n:all)if(n.extras.get(Notification.EXTRA_MEDIA_SESSION)!=null)media=n;
     assertNotNull("sem notificação de mídia ("+(coldStart?"partida a frio":"serviço aberto")+"): "+state,media);
     assertEquals(state,"Horizonte",String.valueOf(media.extras.getCharSequence(Notification.EXTRA_TITLE)));
