@@ -451,6 +451,7 @@ public final class MainActivity extends Activity {
             else startForegroundService(PlaybackIntents.command(MainActivity.this,"play").putExtra("payload",json));
           }else if(PlaybackService.instance!=null)PlaybackService.instance.handle(data);
           else if(action.equals("video")){NativeSessionStore.selectVideo(MainActivity.this,data);OndaWidgets.updateAll(MainActivity.this);}
+          else if(action.equals("normalize"))PlaybackService.setNormalization(MainActivity.this,data.optBoolean("enabled",true));
           else if(action.equals("sleep")){
             // 0.14.2.1: temporizador escolhido antes do primeiro play; o serviço aplica quando nascer.
             String mode=data.optString("mode");

@@ -48,10 +48,17 @@ export function setupAndroidShell({getTracks,getPlaylists,getPreferredPlaylist,s
     $('history-dialog').showModal();
   });
   $('history-list').addEventListener('click',event=>{const button=event.target.closest('[data-history-track]');if(button){play([button.dataset.historyTrack]);$('history-dialog').close();}});
+  /** "primary:Music/Artista/x.mp3" → "Armazenamento interno › Music/Artista" (cartão SD: "Cartão SD › …"). */
+  function sourceFolder(t){
+    const id=t?.nativeSource?.documentId||decodeURIComponent(String(t?.nativeSource?.uri||'').split('/document/')[1]||'');
+    const match=/^([^:]+):(.*)$/.exec(id);if(!match)return '';
+    const parts=match[2].split('/').filter(Boolean);parts.pop();
+    return `${match[1]==='primary'?'Armazenamento interno':'Cartão SD'}${parts.length?' › '+parts.join('/'):''}`;
+  }
   function showInfo(){
     const t=current();if(!t){notify('Escolha uma música primeiro.');return;}
     $('track-info-title').textContent=t.title;
-    const rows=[['Formato',t.format||'Não identificado'],['Qualidade',formatTechnical(t)||'Não informada pelo arquivo'],['Arquivo',t.fileName||'Instrumental ONDA'],['Origem',t.demo?'Sessão ONDA':t.storageLabel||'Arquivo no aparelho'],['Identificação',t.formatVerified?'Cabeçalho do arquivo verificado':t.demo?'Demonstração incluída no app':'Dados disponíveis do arquivo']];
+    const rows=[['Artista',t.artist||'Artista desconhecido'],['Álbum',t.album||'—'],['Duração',t.duration?formatTime(t.duration):'—'],['Formato',t.format||'Não identificado'],['Qualidade',formatTechnical(t)||'Não informada pelo arquivo'],['Arquivo',t.fileName||'Instrumental ONDA'],['Origem',t.demo?'Sessão ONDA':t.storageLabel||'Arquivo no aparelho'],...(sourceFolder(t)?[['Pasta',sourceFolder(t)]]:[]),['Identificação',t.formatVerified?'Cabeçalho do arquivo verificado':t.demo?'Demonstração incluída no app':'Dados disponíveis do arquivo']];
     $('track-info-fields').innerHTML=rows.map(([key,value])=>`<div><dt>${escape(key)}</dt><dd>${escape(value)}</dd></div>`).join('');
     $('track-info-dialog').showModal();
   }

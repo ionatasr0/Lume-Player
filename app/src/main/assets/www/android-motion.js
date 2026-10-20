@@ -38,6 +38,9 @@ export function enter(element,from,{duration,delay=0,easing}={}){
   }catch{return null;}
 }
 
+// Direção da troca de faixa (1 = próxima, −1 = anterior), marcada por botões e gestos.
+let direction=1,directionUntil=0;
+export function markDirection(value){direction=value<0?-1:1;directionUntil=performance.now()+1500;}
 export function setupMotion(){
   const panel=document.getElementById('expanded-player');if(!panel?.animate)return;
   const t=()=>motionTokens();
@@ -66,14 +69,16 @@ export function setupMotion(){
   }
 
   // Troca de faixa: capa antiga sai deslizando por baixo da nova (crossfade + slide curto).
-  let lastArt=document.getElementById('expanded-art')?.getAttribute('src')||'',lastText='',direction=1,directionUntil=0;
+  let lastArt=document.getElementById('expanded-art')?.getAttribute('src')||'',lastText='';
   document.addEventListener('click',event=>{
-    if(event.target.closest?.('[data-previous],#previous')){direction=-1;directionUntil=performance.now()+1500;}
-    else if(event.target.closest?.('[data-next],#next')){direction=1;directionUntil=performance.now()+1500;}
+    if(event.target.closest?.('[data-previous],#previous'))markDirection(-1);
+    else if(event.target.closest?.('[data-next],#next'))markDirection(1);
   },true);
   const dir=()=>performance.now()<directionUntil?direction:1;
   function artChanged(art,previous){
     const stage=document.getElementById('media-stage');
+    // Troca feita deslizando a capa: o próprio gesto anima a capa.
+    if(document.documentElement.dataset.trackSwipe)return;
     if(!expanded()||!previous||panel.dataset.playerMode!=='classic'||panel.dataset.kind!=='audio'||!visible(stage))return;
     const {fast,slow,in:easeIn,out}=t(),d=dir();
     if(reducedMotion()){enter(art,{opacity:0});return;}

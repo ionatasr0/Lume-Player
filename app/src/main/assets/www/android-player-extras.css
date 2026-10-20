@@ -25,3 +25,6 @@
 :is([data-previous],[data-next],#previous,#next){-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
 @media(prefers-reduced-motion:reduce){.hold-seek-pill{animation:none}}
 body.reduce-motion .hold-seek-pill{animation:none}
+/* 0.14.2.3: capa e mini player recebem o deslizar horizontal (o vertical continua abrindo/fechando o player). */
+#expanded-player.is-expanded :is(#media-stage,#vinyl-scene,.lyrics-compact-cover){touch-action:pan-y;cursor:pointer;-webkit-user-select:none;user-select:none}
+#now-playing{touch-action:none}

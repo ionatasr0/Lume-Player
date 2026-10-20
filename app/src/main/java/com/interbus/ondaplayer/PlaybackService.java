@@ -78,6 +78,7 @@ public final class PlaybackService extends MediaSessionService {
     controller=new OndaAudioController(this);player=controller.player();player.addListener(events);
     // O ExoPlayer já nasce com um audioSessionId e só avisa quando ele muda: o EQ liga no id inicial também.
     if(player instanceof ExoPlayer)equalizer.attach(((ExoPlayer)player).getAudioSessionId());
+    controller.loudness.setEnabled(normalizationEnabled(this));
     DefaultMediaNotificationProvider provider=new DefaultMediaNotificationProvider.Builder(this).setNotificationId(NOTIFICATION).setChannelId("onda_playback").build();
     provider.setSmallIcon(R.drawable.ic_wave);setMediaNotificationProvider(provider);
     SessionTransport transport=new SessionTransport(player,new SessionTransport.Commands(){
@@ -101,8 +102,11 @@ public final class PlaybackService extends MediaSessionService {
         boolean extras=session.isMediaNotificationController(info)||session.isAutomotiveController(info)||session.isAutoCompanionController(info)||info.isTrusted();
         SessionCommands.Builder commands=MediaSession.ConnectionResult.DEFAULT_SESSION_COMMANDS.buildUpon();
         if(extras)commands.add(new SessionCommand(ACTION_SHUFFLE,Bundle.EMPTY)).add(new SessionCommand(ACTION_FAVORITE,Bundle.EMPTY));
-        return new MediaSession.ConnectionResult.AcceptedResultBuilder(session)
-          .setAvailablePlayerCommands(playerCommands).setAvailableSessionCommands(commands.build()).build();
+        MediaSession.ConnectionResult.AcceptedResultBuilder result=new MediaSession.ConnectionResult.AcceptedResultBuilder(session)
+          .setAvailablePlayerCommands(playerCommands).setAvailableSessionCommands(commands.build());
+        // A notificação (e por ela o painel/tela bloqueada) recebe os botões já na conexão, como pede o Media3.
+        if(extras)result.setMediaButtonPreferences(buttons());
+        return result.build();
       }
       @Override public ListenableFuture<SessionResult> onCustomCommand(MediaSession session,MediaSession.ControllerInfo info,SessionCommand command,Bundle args){
         if(ACTION_SHUFFLE.equals(command.customAction))toggleShuffle();else if(ACTION_FAVORITE.equals(command.customAction))toggleFavorite();
@@ -172,6 +176,8 @@ public final class PlaybackService extends MediaSessionService {
       // O app avisa quando a favorita muda por lá, para o coração da notificação acompanhar.
       case "favorite":setFavoriteFlag(data.optString("id"),data.optBoolean("favorite"));emit(true);break;
       case "sleep":setSleep(data);break;
+      // 0.14.2.3: Normalização de volume (Configurações > Seu som).
+      case "normalize":setNormalization(this,data.optBoolean("enabled",true));controller.loudness.setEnabled(data.optBoolean("enabled",true));break;
     }
   }
 
@@ -303,6 +309,12 @@ public final class PlaybackService extends MediaSessionService {
         handler.removeCallbacks(historyRecorder);historyScheduled=false;
         current=track;startListening(track);countedListen=false;loadingPosition=0;error="";
       }
+      controller.loudness.reset();
+    }
+    // ReplayGain da faixa (se o arquivo tiver): ganho exato no lugar da medição.
+    @Override public void onTracksChanged(Tracks tracks){
+      if(closing)return;
+      controller.loudness.setFixedGain(replayGain(tracks));
     }
     @Override public void onPlayWhenReadyChanged(boolean ready,int reason){
       if(!closing&&!ready&&reason==Player.PLAY_WHEN_READY_CHANGE_REASON_END_OF_MEDIA_ITEM&&sleepAfterTrack){completeListening(duration());finishTrackForSleep();}
@@ -408,7 +420,22 @@ public final class PlaybackService extends MediaSessionService {
     return current!=null&&resumeTrackId.equals(current.optString("id"))?resumePosition:loadingPosition;
   }
   private long duration(){long value=player!=null?player.getDuration():C.TIME_UNSET;return value!=C.TIME_UNSET?Math.max(0,value):current!=null?(long)(current.optDouble("duration",0)*1000):0;}
-  private void applyVolume(){if(player!=null)player.setVolume(muted?0:volume*sleepGain*equalizer.volumeScale());}
+  // 0.14.2.3: o volume do app foi aposentado; quem manda é o volume do Android. Ficam só o fade do timer e a margem do EQ.
+  private void applyVolume(){if(player!=null)player.setVolume(muted?0:sleepGain*equalizer.volumeScale());}
+  static boolean normalizationEnabled(Context context){return context.getSharedPreferences("onda_audio",MODE_PRIVATE).getBoolean("normalize",true);}
+  static void setNormalization(Context context,boolean enabled){context.getSharedPreferences("onda_audio",MODE_PRIVATE).edit().putBoolean("normalize",enabled).apply();}
+  /** REPLAYGAIN_TRACK_GAIN de tags ID3 (TXXX) ou Vorbis/FLAC, lido dos metadados que o Media3 já extrai. */
+  static Double replayGain(Tracks tracks){
+    java.util.regex.Pattern tag=java.util.regex.Pattern.compile("REPLAYGAIN_TRACK_GAIN[\\s:=]+(?:values=\\[)?\\s*([+-]?\\d+(?:[.,]\\d+)?)",java.util.regex.Pattern.CASE_INSENSITIVE);
+    for(Tracks.Group group:tracks.getGroups()){
+      if(group.getType()!=C.TRACK_TYPE_AUDIO)continue;
+      for(int i=0;i<group.length;i++){
+        Metadata metadata=group.getTrackFormat(i).metadata;if(metadata==null)continue;
+        for(int e=0;e<metadata.length();e++){java.util.regex.Matcher m=tag.matcher(String.valueOf(metadata.get(e)));if(m.find())return OndaLoudness.parseReplayGain(m.group(1));}
+      }
+    }
+    return null;
+  }
   private PendingIntent openApp(){return PendingIntent.getActivity(this,0,new Intent(this,MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),PendingIntent.FLAG_UPDATE_CURRENT|PendingIntent.FLAG_IMMUTABLE);}
   private String buttonsKey="";
   // Botões extras como ações personalizadas da sessão (SLOT_OVERFLOW): é delas que o painel do Android 13+
@@ -416,11 +443,14 @@ public final class PlaybackService extends MediaSessionService {
   private void updateButtons(){
     if(session==null)return;
     String key=shuffle+"|"+favorite();if(key.equals(buttonsKey))return;buttonsKey=key;
-    session.setMediaButtonPreferences(ImmutableList.of(
+    session.setMediaButtonPreferences(buttons());
+  }
+  private ImmutableList<CommandButton> buttons(){
+    return ImmutableList.of(
       new CommandButton.Builder(shuffle?CommandButton.ICON_SHUFFLE_ON:CommandButton.ICON_SHUFFLE_OFF).setSessionCommand(new SessionCommand(ACTION_SHUFFLE,Bundle.EMPTY))
         .setDisplayName(shuffle?"Desativar aleatório":"Ativar aleatório").setIconResId(shuffle?R.drawable.ic_notify_shuffle_on:R.drawable.ic_notify_shuffle).setSlots(CommandButton.SLOT_OVERFLOW).build(),
       new CommandButton.Builder(favorite()?CommandButton.ICON_HEART_FILLED:CommandButton.ICON_HEART_UNFILLED).setSessionCommand(new SessionCommand(ACTION_FAVORITE,Bundle.EMPTY))
-        .setDisplayName(favorite()?"Remover das favoritas":"Favoritar").setIconResId(favorite()?R.drawable.ic_notify_favorite_on:R.drawable.ic_notify_favorite).setSlots(CommandButton.SLOT_OVERFLOW).build()));
+        .setDisplayName(favorite()?"Remover das favoritas":"Favoritar").setIconResId(favorite()?R.drawable.ic_notify_favorite_on:R.drawable.ic_notify_favorite).setSlots(CommandButton.SLOT_OVERFLOW).build());
   }
   private void emit(boolean notify){
     if(closing||session==null)return;

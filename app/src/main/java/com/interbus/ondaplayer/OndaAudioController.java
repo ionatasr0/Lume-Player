@@ -18,19 +18,32 @@ final class OndaAudioController implements AutoCloseable {
   private boolean closed;
 
   private NativeSources nativeSources;
-  OndaAudioController(Context context){this(context.getApplicationContext(),new NativeSources(context.getApplicationContext()));}
-  private OndaAudioController(Context context,NativeSources sources){
-    this(new ExoPlayer.Builder(context)
+  /** Normalização de volume (0.14.2.3): um processador no caminho PCM deste único player. */
+  final OndaLoudness loudness;
+  OndaAudioController(Context context){this(context.getApplicationContext(),new NativeSources(context.getApplicationContext()),new OndaLoudness());}
+  private OndaAudioController(Context context,NativeSources sources,OndaLoudness loudness){
+    this(new ExoPlayer.Builder(context,new LoudnessRenderers(context,loudness))
       .setMediaSourceFactory(sources.factory())
       .setAudioAttributes(new AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MUSIC).build(),true)
-      .setHandleAudioBecomingNoisy(true).setWakeMode(C.WAKE_MODE_LOCAL).build(),sources);
+      .setHandleAudioBecomingNoisy(true).setWakeMode(C.WAKE_MODE_LOCAL).build(),sources,loudness);
     // Native session effects need PCM through AudioTrack rather than offload.
     player.setTrackSelectionParameters(player.getTrackSelectionParameters().buildUpon()
       .setTrackTypeDisabled(C.TRACK_TYPE_VIDEO,true)
       .setAudioOffloadPreferences(new TrackSelectionParameters.AudioOffloadPreferences.Builder()
         .setAudioOffloadMode(TrackSelectionParameters.AudioOffloadPreferences.AUDIO_OFFLOAD_MODE_DISABLED).build()).build());
   }
-  OndaAudioController(Player player,Resolver resolver){this.player=player;this.resolver=resolver;if(resolver instanceof NativeSources)nativeSources=(NativeSources)resolver;}
+  OndaAudioController(Player player,Resolver resolver){this(player,resolver,new OndaLoudness());}
+  OndaAudioController(Player player,Resolver resolver,OndaLoudness loudness){this.player=player;this.resolver=resolver;this.loudness=loudness;if(resolver instanceof NativeSources)nativeSources=(NativeSources)resolver;}
+  /** Renderizadores padrão (sem vídeo) com o processador de normalização no AudioSink. */
+  static final class LoudnessRenderers extends androidx.media3.exoplayer.DefaultRenderersFactory {
+    private final OndaLoudness loudness;
+    LoudnessRenderers(Context context,OndaLoudness loudness){super(context);this.loudness=loudness;}
+    @Override protected androidx.media3.exoplayer.audio.AudioSink buildAudioSink(Context context,boolean enableFloatOutput,boolean enableAudioTrackPlaybackParams){
+      return new androidx.media3.exoplayer.audio.DefaultAudioSink.Builder(context).setEnableFloatOutput(enableFloatOutput)
+        .setEnableAudioTrackPlaybackParams(enableAudioTrackPlaybackParams)
+        .setAudioProcessors(new androidx.media3.common.audio.AudioProcessor[]{new LoudnessAudioProcessor(loudness)}).build();
+    }
+  }
   Player player(){return player;}
   private void requireOpen(){if(closed)throw new IllegalStateException("Audio controller released");}
   int indexOf(String id){for(int i=0;i<player.getMediaItemCount();i++)if(id.equals(player.getMediaItemAt(i).mediaId))return i;return C.INDEX_UNSET;}

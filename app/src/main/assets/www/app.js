@@ -2,6 +2,8 @@ import {cleanBackground} from './android-ambient.js';
 import {setupLaunchIntro} from './android-launch.js';
 import {setupPlayerModes,migratePlayerSettings,cleanCoverStyle} from './android-player-modes.js';
 import {setupHoldSeek,setupSleepTimer} from './android-player-extras.js';
+import {bindTrackSwipe} from './android-track-gestures.js';
+import {markDirection} from './android-motion.js';
 import {setupLibraryEngine,mergeLibraryRecord,visibleLibraryTracks} from './android-library-engine.js';
 import {setupPlayerLayout} from './android-player-layout.js';
 import {setupAndroidShell} from './android-shell.js';
@@ -418,6 +420,12 @@ function next(automatic = false) {
   const id = nextId(state.queue, state.currentId, { automatic, repeat:state.repeat });
   if (!id) { updatePlaying(); updateProgress(); toast('Fim da fila. Mais uma volta? Aperte play.'); return; }
   if (id === state.currentId) { audio.currentTime = 0; playAudio(); } else chooseTrack(id, null, false);
+}
+
+// 0.14.2.3: deslizar para a direita sempre volta para a faixa anterior (sem o "volta ao início" do botão).
+function previousTrack() {
+  const id = nextId(state.queue, state.currentId, {direction:-1});
+  if (id && id!==state.currentId) chooseTrack(id, null, false); else { audio.currentTime = 0; updateProgress(); }
 }
 
 function previous() {
@@ -872,6 +880,13 @@ function setupWorkspace() {
   for(const button of document.querySelectorAll('[data-volume-popup]'))button.addEventListener('click',()=>setVolumePopover($('volume-popover').hidden));
   globalThis.__ondaNavigateBack=()=>{if(state.section==='files'&&state.filter==='playlists'&&playlists.active){playlists.select(null);state.query='';$('search').value='';renderLibrary();window.scrollTo({top:0,behavior:'instant'});return true;}if(state.section!=='home'){navigation.show('home');return true;}return false;};
   playerLayout=setupPlayerLayout({panel:$('expanded-player'),space:$('player-art-space'),stage:$('media-stage'),greeting:$('player-greeting-text'),motionEnabled:motionAllowed});
+  // Gestos de faixa: capa do player (Capa/Vinil/capinha das Letras) e mini player.
+  const swipeNext=()=>{if(!current())return;markDirection(1);next();},swipePrevious=()=>{if(!current())return;markDirection(-1);previousTrack();};
+  const showTrackInfo=()=>document.querySelector('#expanded-player [data-track-info]')?.click();
+  for(const id of ['media-stage','vinyl-scene'])bindTrackSwipe($(id),{changeSignal:$('expanded-art'),onNext:swipeNext,onPrevious:swipePrevious,onTap:showTrackInfo,enabled:()=>state.expanded&&current()?.kind!=='video',motionEnabled:motionAllowed});
+  const compact=document.querySelector('#expanded-player .lyrics-compact-cover');
+  if(compact)bindTrackSwipe(compact,{changeSignal:compact,onNext:swipeNext,onPrevious:swipePrevious,onTap:showTrackInfo,enabled:()=>state.expanded,motionEnabled:motionAllowed});
+  bindTrackSwipe($('now-playing'),{target:document.querySelector('#now-playing .player-art-button'),changeSignal:$('player-title'),onNext:swipeNext,onPrevious:swipePrevious,enabled:()=>!state.expanded&&!!current(),motionEnabled:motionAllowed});
   setupHoldSeek({media:audio,buttons:{back:[...document.querySelectorAll('[data-previous]'),$('previous')],forward:[...document.querySelectorAll('[data-next]'),$('next')]},onSeek:updateProgress});
   setupSleepTimer({media:audio,buttons:[...document.querySelectorAll('[data-sleep-timer]')],dialog:$('sleep-dialog'),hasTrack:()=>!!current(),notify:toast});
   playerModes=setupPlayerModes({panel:$('expanded-player'),media:audio,getTrack:current,initial:playerView,onChange:value=>{playerView=value;saveSettings();},seek:seekTo,motionEnabled:motionAllowed,notify:toast,layout:playerLayout,background:state.dynamicBackground});
