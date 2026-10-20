@@ -1,10 +1,11 @@
 import {setupLaunchIntro} from './android-launch.js';
-import {setupPlayerModes,cleanPlayerMode} from './android-player-modes.js';
+import {setupPlayerModes,migratePlayerSettings,cleanCoverStyle} from './android-player-modes.js';
 import {setupLibraryEngine,mergeLibraryRecord,visibleLibraryTracks} from './android-library-engine.js';
 import {setupPlayerLayout} from './android-player-layout.js';
 import {setupAndroidShell} from './android-shell.js';
 import {setupVault} from './android-vault.js';
 import {setupSuaOnda} from './android-sua-onda.js';
+import {setupWelcome} from './android-welcome.js';
 import {mergeNativeFormat} from './android-format.js';
 import { formatTime, parseFilename, filterTracks, sortTracks, shuffleArray, upcomingIds, nextId, fileSignature, readTags, mediaInfo, formatTechnical } from './core.js';
 import {setupOffline} from './android-offline.js';
@@ -58,7 +59,7 @@ let viewReturnFocus = null;
 let offlineControls = null;
 let musicDiscoveryControls=null;
 let homeShell=null,playerLayout=null,libraryEngine=null,playerModes=null;
-let playerMode=cleanPlayerMode(saved.playerMode);
+let playerView=migratePlayerSettings(saved);
 let libraryFlacOnly=false;
 let playlists=null,logoGreeting=null,navigation=null,queueViews=[],trackEditor=null,playerPages=null,albumSelection=null;
 const systemMotion=matchMedia('(prefers-reduced-motion: reduce)');
@@ -78,7 +79,7 @@ function saveSettings() {
     favorites:[...state.favorites],trackOverrides,currentId:libraryLoaded?state.currentId:saved.currentId,
     queue:libraryLoaded?[...state.queue]:saved.queue,baseQueue:libraryLoaded?[...state.baseQueue]:saved.baseQueue,shuffle:libraryLoaded?state.shuffle:saved.shuffle,
     volume:sound.volume,muted:sound.muted,repeat:state.repeat,layoutMode:'expanded',animations:state.animations,swipeTabs:state.swipeTabs,
-    barCollapsed:state.barCollapsed,homePlaylistId:state.homePlaylistId,theme:state.theme,glass:state.glass,equalizer:state.equalizer,playerMode
+    barCollapsed:state.barCollapsed,homePlaylistId:state.homePlaylistId,theme:state.theme,glass:state.glass,equalizer:state.equalizer,coverStyle:playerView.coverStyle,lyricsOpen:playerView.lyricsOpen
   })); } catch {}
 }
 
@@ -86,7 +87,7 @@ function updateAppearance() {
   applyAppearance(document.documentElement,state);
   globalThis.OndaAndroid?.setAppearance?.(state.theme);
   document.querySelector('meta[name="theme-color"]').content=state.theme==='light'?'#f5f7f1':state.theme==='amoled'?'#000000':'#101210';
-  $('settings-theme').value=state.theme;$('settings-style').value=state.glass?'glass':'original';
+  $('settings-theme').value=state.theme;$('settings-style').value=state.glass?'glass':'original';$('settings-cover-style').value=playerView.coverStyle;
 }
 
 function toast(message, duration = 3600) {
@@ -798,6 +799,7 @@ function setupWorkspace() {
   updateAppearance();
   $('settings-theme').addEventListener('change',event=>{state.theme=event.target.value;updateAppearance();saveSettings();});
   $('settings-style').addEventListener('change',event=>{state.glass=event.target.value==='glass';updateAppearance();saveSettings();});
+  $('settings-cover-style').addEventListener('change',event=>{playerView={...playerView,coverStyle:cleanCoverStyle(event.target.value)};playerModes?playerModes.setCoverStyle(playerView.coverStyle):saveSettings();});
   setupEqualizer({media:audio,initial:state.equalizer,onChange:value=>{state.equalizer=value;saveSettings();}});
   $('settings-equalizer').addEventListener('click',()=>{$('equalizer-dialog').showModal();});
   for(const [id,next] of [['track-queue-add',false],['track-queue-next',true]])$(id).addEventListener('click',()=>{queueTrack(playlists.menuTrack,{next});$('track-menu').close();});
@@ -864,7 +866,7 @@ function setupWorkspace() {
   for(const button of document.querySelectorAll('[data-volume-popup]'))button.addEventListener('click',()=>setVolumePopover($('volume-popover').hidden));
   globalThis.__ondaNavigateBack=()=>{if(state.section==='files'&&state.filter==='playlists'&&playlists.active){playlists.select(null);state.query='';$('search').value='';renderLibrary();window.scrollTo({top:0,behavior:'instant'});return true;}if(state.section!=='home'){navigation.show('home');return true;}return false;};
   playerLayout=setupPlayerLayout({panel:$('expanded-player'),space:$('player-art-space'),stage:$('media-stage'),greeting:$('player-greeting-text'),motionEnabled:motionAllowed});
-  playerModes=setupPlayerModes({panel:$('expanded-player'),media:audio,getTrack:current,initial:playerMode,onChange:value=>{playerMode=value;saveSettings();},seek:seekTo,motionEnabled:motionAllowed,notify:toast,layout:playerLayout});
+  playerModes=setupPlayerModes({panel:$('expanded-player'),media:audio,getTrack:current,initial:playerView,onChange:value=>{playerView=value;saveSettings();},seek:seekTo,motionEnabled:motionAllowed,notify:toast,layout:playerLayout});
   logoGreeting.greet();
   let lastGreeting=Date.now();
   document.addEventListener('visibilitychange',()=>{if(!document.hidden && Date.now()-lastGreeting>5000){lastGreeting=Date.now();logoGreeting.greet();}});
@@ -978,7 +980,7 @@ setExpanded(state.expanded,{focus:false,persist:false,animate:false});
 // loadCurrent increments the interaction version; reset before the async restore.
 loadingVersion=0;
 offlineControls=setupOffline({notify:toast,getLibrarySummary:()=>({loaded:libraryLoaded,saved:savedTrackIds.size,linked:state.tracks.filter(track=>track.nativeSource).length,temporary:state.tracks.filter(track=>!track.demo && !savedTrackIds.has(track.id)).length})});
-setupLaunchIntro({dialog:$('launch-intro'),button:$('launch-enter'),motionEnabled:motionAllowed,systemMotion});
+const launchIntro=setupLaunchIntro({dialog:$('launch-intro'),button:$('launch-enter'),motionEnabled:motionAllowed,systemMotion});
 dbReady=restoreLibrary();
 globalThis.__ondaOpenPlayer=async()=>{await dbReady;if(globalThis.OndaAndroid?.consumeOpenPlayer?.()&&current())setExpanded(true);};
 dbReady.then(()=>{audio.restoreNativeSession?.();globalThis.__ondaOpenPlayer();});
@@ -986,6 +988,7 @@ for(const kind of ['compact','large'])document.getElementById('pin-widget-'+kind
   if(!globalThis.OndaAndroid?.requestWidget?.(kind))toast('Na tela inicial do Android, abra Widgets e procure ONDA Player.',6500);
 });
 musicDiscoveryControls=setupMusicDiscovery({ready:()=>dbReady,getTracks:()=>state.tracks,fingerprint:trackFingerprint,onConfirm:addIdentifiedTracks,notify:toast});
+setupWelcome({getTracks:()=>state.tracks,discovery:musicDiscoveryControls,openFolders:()=>globalThis.__ondaOpenLibraryFolders?.(),notify:toast,launch:launchIntro});
 
 globalThis.__ondaChooseNativeFiles=()=>musicDiscoveryControls?.chooseNativeFiles({allFormats:true});
 document.getElementById('android-link-originals')?.addEventListener('click',()=>{

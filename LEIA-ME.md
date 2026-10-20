@@ -1,3 +1,55 @@
+# Onda Player — 0.14.0-alpha — Player novo, Letras corrigidas e recepção
+
+Sobre a 0.13.0 (branch `letras-vinyl`), no branch `onda-0.14`. versionCode **18**, mesma chave
+`signing/onda-test.keystore`; instala por cima sem perder dados. A versão do APK vem do
+`AndroidManifest.xml` (lido pelo `build.py`); `tests/onda012.test.js` confere que todos os lugares batem.
+
+## Player
+- Visual novo em todos os estilos e temas: capa desfocada no topo, cor da capa espalhada pela tela,
+  botões redondos translúcidos e play tingido pela capa (sem capa real, volta o verde do Onda).
+- Desempenho: a capa é desenhada em 1/4 do tamanho e ampliada 4×; o degradê é o fundo do próprio
+  player (sem camada extra de tela cheia). No Chromium por software, arrastar o player ficou com
+  mediana de ~35–46 ms por quadro (0.12.1: ~52 ms), em Original, Glass, capa e letras.
+- O seletor Clássico | Letras | Vinyl saiu do player.
+  - **Letras** virou um botão ao lado de Volume e Equalizador (liga e desliga, fica lembrado).
+  - **Capa ou Vinil** virou opção em Configurações > Aparência > Capa no player.
+  - Quem estava na 0.13 com Vinyl ou Letras continua igual (`playerMode` migra para `coverStyle`/`lyricsOpen`).
+- Vinil: uma volta a cada 7 s (antes 12 s) e desaceleração proporcional ao parar.
+
+## Letras
+- Corrigido: a letra não acompanhava a música. A 0.13 calculava a posição do verso descontando o
+  `offsetTop` da própria área de rolagem; agora mede com `getBoundingClientRect` e posiciona o verso
+  atual a ~1/3 da altura.
+- Espaçamento compacto (cerca de 40 px por verso), verso atual em destaque, anteriores mais apagados.
+- Topo como a referência: capa maior, título, artista, qualidade e favorito; "LETRAS" com ícone e um
+  botão "…" que abre as opções (escolher .lrc/.txt, colar letra, procurar de novo).
+- A leitura nativa da 0.13 (LRC vizinho, ID3 USLT/SYLT, FLAC/Ogg/Opus) foi mantida sem mudanças.
+
+## Recepção, nome e saudação
+- Recepção na primeira abertura (também para quem atualiza, uma vez): boas-vindas, nome, onde estão as
+  músicas, tema/estilo e "tudo pronto". Voltar fecha e não insiste depois.
+- Saudação no Início por horário: "Bom dia/Boa tarde/Boa noite/Boa madrugada, Jooj!", com frase do
+  período no topo. Nome editável em Configurações > Você. Perfil em `localStorage` `onda:profile`.
+- **Todo o aparelho** (Configurações > Biblioteca de músicas > Onde procurar músicas):
+  - Nativo: `MusicScanPolicy.devicePath` aceita qualquer pasta, mas exclui Android/, toques, alarmes,
+    notificações, gravações, DCIM/Pictures/Movies, WhatsApp/Telegram, ocultos e temporários.
+  - A busca MediaStore deixa de se limitar a Music/Download só nesse modo; referências já cadastradas
+    continuam válidas se o usuário voltar para "Pastas escolhidas".
+  - O app acompanha músicas novas ao abrir e ao voltar (no máximo a cada 5 min), sem revisão, só
+    acrescentando. Nunca pede permissão sozinho (só busca se a permissão já foi dada).
+  - "Pastas que eu escolher" abre o seletor de pastas da Biblioteca de músicas.
+
+## Testes
+- `npm test`: 162 de 163 (a falha é o teste 77 antigo, File/Blob do Node 22). Novos: saudação,
+  migração do modo, cor da capa, `MusicScopeTest` (JVM).
+- Navegador: `onda014-browser.cjs` (recepção, saudação, migração, botão Letras sem comandos de áudio,
+  letra acompanhando, espaçamento, fundo sem rolagem) e os anteriores passaram. `onda013-browser.cjs`
+  tem checagens de tempo sensíveis à renderização por software (às vezes falha uma interpolação aqui).
+- Não testado em aparelho: conferir a busca em todo o aparelho (permissão, cartão SD), a recepção no
+  primeiro uso e o visual com capas reais.
+
+---
+
 # Onda Player — 0.13.0-alpha — Onda Letras + Onda Vinyl
 
 Atualização sobre `etapa-c-sua-onda` em `4443dd8` (0.12.1), no branch `letras-vinyl`.

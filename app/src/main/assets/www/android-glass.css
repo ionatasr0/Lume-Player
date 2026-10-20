@@ -52,12 +52,6 @@ html[data-glass=true] .settings-content .settings-section .settings-row,html[dat
 
 /* Controles do player: pílulas de vidro. O botão de play continua sólido para manter o destaque. */
 html[data-glass=true] #expanded-player.is-expanded{background:var(--bg);isolation:isolate}
-/* Fundo do player: a capa é desenhada em 1/4 do tamanho e ampliada 4×. O desfoque fica igual na tela
-   (20px × 4 = 80px), mas custa ~16× menos para o aparelho, o que deixa o arraste do player suave. */
-html[data-glass=true] #expanded-player.is-expanded::before{content:'';position:fixed;left:-80px;top:-80px;width:calc(25% + 60px);height:calc(25% + 60px);transform-origin:0 0;z-index:-1;pointer-events:none;
-  background:linear-gradient(180deg,rgba(10,14,9,.35),rgba(10,14,9,.78)),var(--onda-art,none) center/cover no-repeat,var(--bg);
-  filter:blur(calc(var(--glass-blur-strong) / 4)) saturate(125%);transform:scale(4);will-change:transform;backface-visibility:hidden;contain:strict}
-html[data-glass=true][data-theme=light] #expanded-player.is-expanded::before{background:linear-gradient(180deg,rgba(245,247,241,.35),rgba(245,247,241,.8)),var(--onda-art,none) center/cover no-repeat,var(--bg)}
 html[data-glass=true] #expanded-player.is-expanded :is(.expanded-actions>.icon-button,.expanded-like,.back-to-library,.expanded-bottom-tools>button,.expanded-header .icon-button){
   background:var(--glass-sheen),var(--glass-fill);border:1px solid var(--glass-edge);box-shadow:inset 0 1px 0 var(--glass-shine);
   -webkit-backdrop-filter:none;backdrop-filter:none}

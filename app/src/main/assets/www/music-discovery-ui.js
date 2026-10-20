@@ -106,5 +106,20 @@ export function setupMusicDiscovery({ready,getTracks,fingerprint,onConfirm,notif
   });
   document.querySelector('[data-identify-dismiss]')?.addEventListener('click',()=>{document.documentElement.dataset.identifyDismissed='true';try{localStorage.setItem('onda:identify-dismissed','1');}catch{}});
   document.querySelectorAll('[data-identify-music]').forEach(button=>button.addEventListener('click',()=>{if(!dialog.open)dialog.showModal();}));
-  selection();return {dialog,inspectFormats:ids=>native.inspect(ids),chooseNativeFiles:({allFormats=false}={})=>{if(!dialog.open)dialog.showModal();if(allFormats)$('flac').checked=false;return scan(null,{nativeScan:true,selectedFiles:true,allowVideos:false});}};
+  // 0.14 — "Todo o aparelho": busca silenciosa que só acrescenta músicas novas (sem revisão),
+  // usada ao abrir o app e ao voltar para ele. Nunca vincula cópias antigas nem remove nada.
+  async function autoScan(){
+    if(!native||busy||dialog.open)return null;
+    try{
+      await ready();
+      const found=await native.scan(false,{});
+      const result=await collectMusic(found.items,{flacOnly:false,directory:true,allowVideos:false,linkLegacy:false,existing:getTracks(),fingerprint});
+      const fresh=result.tracks.filter(track=>!track.legacyIds?.length);
+      if(!fresh.length)return {added:0};
+      const resolved=await native.resolve(fresh,{});
+      return await onConfirm(resolved.items);
+    }catch{return null;}
+  }
+  function openWithDeviceScan(){if(!dialog.open)dialog.showModal();$('flac').checked=false;return scan(null,{nativeScan:true});}
+  selection();return {dialog,autoScan,openWithDeviceScan,inspectFormats:ids=>native.inspect(ids),chooseNativeFiles:({allFormats=false}={})=>{if(!dialog.open)dialog.showModal();if(allFormats)$('flac').checked=false;return scan(null,{nativeScan:true,selectedFiles:true,allowVideos:false});}};
 }

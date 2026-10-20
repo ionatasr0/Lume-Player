@@ -6,7 +6,7 @@ import {tmpdir} from 'node:os';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {parseLrc,decodeLyrics,activeLyricIndex,chooseLyricsSource,MAX_LYRICS_CHARS} from '../app/src/main/assets/www/android-lyrics.js';
-import {cleanPlayerMode} from '../app/src/main/assets/www/android-player-modes.js';
+import {cleanCoverStyle,migratePlayerSettings,presentation,averageColor} from '../app/src/main/assets/www/android-player-modes.js';
 import {trackArtwork} from '../app/src/main/assets/www/android-vinyl.js';
 
 test('LRC: multiple timestamps, offsets, empty cues and UTF-8 accents',()=>{
@@ -39,7 +39,13 @@ test('binary lookup handles seek, duplicated timestamps and 5000 cues',()=>{
   assert.equal(activeLyricIndex(lines,123.1),123);assert.equal(activeLyricIndex(lines,NaN),-1);
   assert.equal(activeLyricIndex([{time:1},{time:1},{time:2}],1),1);
   assert.equal(activeLyricIndex([{time:null,text:'Texto'}],20),-1);
-  assert.equal(cleanPlayerMode('lyrics'),'lyrics');assert.equal(cleanPlayerMode('vinyl'),'vinyl');assert.equal(cleanPlayerMode('unknown'),'classic');
+  // 0.14: Capa/Vinil é escolha das Configurações e Letras é um botão; a 0.13 guardava playerMode.
+  assert.equal(cleanCoverStyle('vinyl'),'vinyl');assert.equal(cleanCoverStyle('unknown'),'cover');
+  assert.deepEqual(migratePlayerSettings({playerMode:'vinyl'}),{coverStyle:'vinyl',lyricsOpen:false});
+  assert.deepEqual(migratePlayerSettings({playerMode:'lyrics'}),{coverStyle:'cover',lyricsOpen:true});
+  assert.deepEqual(migratePlayerSettings({coverStyle:'vinyl',lyricsOpen:false,playerMode:'lyrics'}),{coverStyle:'vinyl',lyricsOpen:false});
+  assert.equal(presentation({coverStyle:'vinyl',lyricsOpen:true}),'lyrics');assert.equal(presentation({coverStyle:'vinyl',lyricsOpen:false}),'vinyl');
+  assert.deepEqual(averageColor(new Uint8ClampedArray([200,40,40,255,200,40,40,255])),[200,40,40]);assert.equal(averageColor(new Uint8ClampedArray([0,0,0,0])),null);
   assert.equal(trackArtwork({artwork:'assets/local-mare.svg'}),'');assert.equal(trackArtwork({artwork:'native-art/a.jpg'}),'native-art/a.jpg');
 });
 test('native lyric headers read real MP3, FLAC, Vorbis and Opus fixtures on the JVM',()=>{
@@ -56,4 +62,19 @@ test('Android lyrics bridge keeps validation, background IO and read-only SAF bo
   assert.match(native,/Executors.newSingleThreadExecutor/);assert.match(native,/"document-tree"\.equals/);
   assert.match(native,/hasTreePermission/);assert.match(native,/belongsToTree/);assert.match(native,/findDocumentPath/);
   assert.doesNotMatch(native,/new MediaPlayer|ContentResolver.*\.update\(|openOutputStream|setDataSource|postDelayed/);
+});
+
+// 0.14 — recepção e saudação
+import {cleanName,cleanProfile,dayPeriod,greeting,greetingEyebrow} from '../app/src/main/assets/www/android-welcome.js';
+test('greeting follows the time of day and the saved name',()=>{
+  const at=h=>new Date(2026,9,19,h,30);
+  assert.equal(greeting('Jooj',at(15)),'Boa tarde, Jooj');
+  assert.equal(greeting('',at(8)),'Bom dia');
+  assert.equal(greeting('  Jooj  ',at(21)),'Boa noite, Jooj');
+  assert.equal(greeting('Jooj',at(2)),'Boa madrugada, Jooj');
+  assert.deepEqual([4,5,11,12,17,18,23].map(h=>dayPeriod(at(h))),['madrugada','manha','manha','tarde','tarde','noite','noite']);
+  assert.equal(greetingEyebrow(at(2)),'O SOM BAIXINHO É TODO SEU');
+  assert.equal(cleanName('<b>Jooj</b>\n'),'bJooj/b');assert.equal(cleanName('a'.repeat(40)).length,24);
+  assert.deepEqual(cleanProfile({name:'Jooj',welcomed:true,scope:'device'}),{name:'Jooj',welcomed:true,scope:'device',lastScan:0});
+  assert.deepEqual(cleanProfile(null),{name:'',welcomed:false,scope:'folders',lastScan:0});
 });

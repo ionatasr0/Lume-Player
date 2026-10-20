@@ -13,7 +13,7 @@ const server=http.createServer((req,res)=>{
  const browser=await chromium.launch({headless:true,...(process.env.ONDA_CHROMIUM?{executablePath:process.env.ONDA_CHROMIUM}:{}),args:['--no-sandbox','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
  try{
  const context=await browser.newContext({viewport:{width:390,height:844},hasTouch:true,isMobile:true,deviceScaleFactor:1});
- await context.addInitScript(()=>{
+ await context.addInitScript(()=>{if(!localStorage.getItem('onda:profile'))localStorage.setItem('onda:profile',JSON.stringify({welcomed:true}));/* 0.14: recepção já vista */
   window.nativeCommands=[];window.lyricReads=[];
   window.nativeState={id:'a',playing:false,position:0,duration:200,volume:.65,queue:[{id:'a'},{id:'b'},{id:'c'}],repeat:'off'};
   const reply=(requestId,id,data)=>setTimeout(()=>window.__ondaLyricsEvent?.({requestId,id,type:'done',...data}),15);
@@ -38,7 +38,12 @@ const server=http.createServer((req,res)=>{
  await page.locator('.now-playing-text').click();
  const transport=()=>page.evaluate(()=>nativeCommands.filter(c=>['play','pause','seek'].includes(c.action)));
  const state=async(id='a',position=0,playing=false)=>page.evaluate(({id,position,playing})=>{nativeState={...nativeState,id,position,playing};window.__ondaNativeState(nativeState);},{id,position,playing});
- const mode=value=>page.locator('.player-mode-selector [data-player-mode='+value+']').click();
+ // 0.14: Letras é um botão do player; Capa/Vinil é escolha das Configurações.
+ const mode=async value=>{
+  const lyricsOpen=await page.locator('[data-lyrics-toggle]').getAttribute('aria-pressed')==='true';
+  if((value==='lyrics')!==lyricsOpen)await page.locator('#expanded-player [data-lyrics-toggle]').click();
+  if(value!=='lyrics')await page.evaluate(v=>{const s=document.getElementById('settings-cover-style');s.value=v==='vinyl'?'vinyl':'cover';s.dispatchEvent(new Event('change'));},value);
+ };
  if(process.argv.includes('--performance')){
   await page.locator('#back-to-library').click();await page.locator('#section-settings').click();await page.locator('#settings-animations').check();await page.locator('#section-home').click();await page.locator('.now-playing-text').click();await page.waitForTimeout(400);
   const results={};
@@ -134,19 +139,19 @@ const server=http.createServer((req,res)=>{
  await page.locator('#back-to-library').click();await page.locator('#section-settings').click();await page.locator('#settings-animations').check();await page.locator('#section-home').click();await page.locator('.now-playing-text').click();await page.waitForTimeout(400);await mode('vinyl');
  const angle=()=>page.locator('#vinyl-disc').evaluate(e=>{const m=new DOMMatrixReadOnly(getComputedStyle(e).transform);return (Math.atan2(m.b,m.a)*180/Math.PI+360)%360;});
  const difference=(a,b)=>Math.abs((a-b+540)%360-180);
- await state('a',1,true);await page.waitForTimeout(230);const turning=await angle();assert.ok(turning>1);
- await state('a',1.3,false);await page.waitForTimeout(550);const paused=await angle();await page.waitForTimeout(120);assert.ok(difference(paused,await angle())<.1,'pause stops at its current angle');
+ await state('a',1,true);await page.waitForFunction(()=>{const m=new DOMMatrixReadOnly(getComputedStyle(document.getElementById('vinyl-disc')).transform);return (Math.atan2(m.b,m.a)*180/Math.PI+360)%360>1;},null,{timeout:3000});const turning=await angle();assert.ok(turning>1);
+ await state('a',1.3,false);await page.waitForTimeout(1000);const paused=await angle();await page.waitForTimeout(120);assert.ok(difference(paused,await angle())<.1,'pause stops at its current angle');
  await state('a',1.3,true);const resumed=await angle();assert.ok(difference(resumed,paused)<3,'resume preserves angle');await page.waitForTimeout(200);assert.ok(difference(await angle(),paused)>3,'rotation continues');
  await page.locator('#player-queixo').click();await page.waitForTimeout(250);assert.equal(await page.locator('#vinyl-disc').evaluate(e=>e.getAnimations().filter(a=>a.playState==='running').length),0,'queue suspends vinyl');await page.locator('#queue-return-player').click();await page.waitForTimeout(250);
  await page.evaluate(()=>{Object.defineProperty(document,'hidden',{configurable:true,value:true});document.dispatchEvent(new Event('visibilitychange'));});assert.equal(await page.locator('#vinyl-disc').evaluate(e=>e.getAnimations().filter(a=>a.playState==='running').length),0,'hidden document suspends vinyl');
  await page.evaluate(()=>{delete document.hidden;document.dispatchEvent(new Event('visibilitychange'));});
- await page.emulateMedia({reducedMotion:'reduce'});assert.equal(await page.locator('#vinyl-disc').evaluate(e=>e.getAnimations().filter(a=>a.playState==='running').length),0,'system reduced motion stops rotation');await page.emulateMedia({reducedMotion:'no-preference'});
- await page.locator('#back-to-library').click();await page.waitForTimeout(400);assert.equal(await page.locator('#vinyl-disc').evaluate(e=>e.getAnimations().filter(a=>a.playState==='running').length),0,'closed sheet suspends vinyl');
+ await page.emulateMedia({reducedMotion:'reduce'});await page.waitForFunction(()=>!document.getElementById('vinyl-disc').getAnimations().some(a=>a.playState==='running'),null,{timeout:3000}).catch(()=>{});assert.equal(await page.locator('#vinyl-disc').evaluate(e=>e.getAnimations().filter(a=>a.playState==='running').length),0,'system reduced motion stops rotation');await page.emulateMedia({reducedMotion:'no-preference'});
+ await page.locator('#back-to-library').click();await page.waitForFunction(()=>!document.getElementById('expanded-player').classList.contains('is-expanded'),null,{timeout:3000});await page.waitForTimeout(100);assert.equal(await page.locator('#vinyl-disc').evaluate(e=>e.getAnimations().filter(a=>a.playState==='running').length),0,'closed sheet suspends vinyl');
  const settings=await page.evaluate(()=>JSON.parse(localStorage.getItem('onda:settings')));assert.deepEqual(settings.favorites,['b']);assert.equal(settings.futurePreference,'preserved');assert.deepEqual(settings.queue,['a','b','c']);
  // Browser fallback uses an ordinary authorized file selection and its own
  // IndexedDB store. No Android bridge, folder probing or network lyric lookup.
  const webContext=await browser.newContext({viewport:{width:390,height:844}});
- await webContext.addInitScript(()=>{if(!localStorage.getItem('qa-web-seeded')){localStorage.setItem('qa-web-seeded','yes');localStorage.setItem('onda:settings',JSON.stringify({currentId:'demo-orbita',queue:['demo-orbita'],baseQueue:['demo-orbita'],animations:false,playerMode:'lyrics'}));}});
+ await webContext.addInitScript(()=>{if(!localStorage.getItem('onda:profile'))localStorage.setItem('onda:profile',JSON.stringify({welcomed:true}));/* 0.14: recepção já vista */if(!localStorage.getItem('qa-web-seeded')){localStorage.setItem('qa-web-seeded','yes');localStorage.setItem('onda:settings',JSON.stringify({currentId:'demo-orbita',queue:['demo-orbita'],baseQueue:['demo-orbita'],animations:false,playerMode:'lyrics'}));}});
  const web=await webContext.newPage(),requests=[];web.on('pageerror',e=>errors.push(e.stack));web.on('request',r=>requests.push(r.url()));
  await web.goto('http://127.0.0.1:'+server.address().port);await web.locator('#expanded-title').filter({hasText:'Órbita'}).waitFor({state:'attached'});await web.locator('.now-playing-text').click();
  await web.locator('.lyrics-status p').filter({hasText:'Sem letras por enquanto. A música continua.'}).waitFor();

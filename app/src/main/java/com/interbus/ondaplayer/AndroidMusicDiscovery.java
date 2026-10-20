@@ -129,9 +129,11 @@ final class AndroidMusicDiscovery {
     List<String> columns=new ArrayList<>(Arrays.asList(MediaStore.Audio.Media._ID,MediaStore.Audio.Media.DISPLAY_NAME,MediaStore.Audio.Media.MIME_TYPE,pathColumn,MediaStore.Audio.Media.TITLE,MediaStore.Audio.Media.ARTIST,MediaStore.Audio.Media.ALBUM,MediaStore.Audio.Media.ALBUM_ID,MediaStore.Audio.Media.DURATION,MediaStore.Audio.Media.SIZE,MediaStore.Audio.Media.DATE_MODIFIED,MediaStore.Audio.Media.TRACK,MediaStore.Audio.Media.IS_RINGTONE,MediaStore.Audio.Media.IS_ALARM,MediaStore.Audio.Media.IS_NOTIFICATION));
     if(Build.VERSION.SDK_INT>=31)columns.add(MediaStore.Audio.Media.IS_RECORDING);
     List<String> roots=modern?Collections.emptyList():MusicStorage.roots(context),args=new ArrayList<>(),pathTests=new ArrayList<>();
-    if(modern){pathTests.add(pathColumn+" LIKE ? OR "+pathColumn+" LIKE ?");args.add("Music/%");args.add("Download/%");}
+    boolean wholeDevice=NativeMusicFiles.wholeDevice(context);
+    if(wholeDevice){/* 0.14: todo o aparelho. As exclusões ficam em MusicScanPolicy.devicePath. */}
+    else if(modern){pathTests.add(pathColumn+" LIKE ? OR "+pathColumn+" LIKE ?");args.add("Music/%");args.add("Download/%");}
     else for(String root:roots){pathTests.add(pathColumn+" LIKE ? OR "+pathColumn+" LIKE ?");args.add(root+"/Music/%");args.add(root+"/Download/%");}
-    String selection="("+String.join(" OR ",pathTests)+") AND "+MediaStore.MediaColumns.SIZE+">0";
+    String selection=(pathTests.isEmpty()?"":"("+String.join(" OR ",pathTests)+") AND ")+MediaStore.MediaColumns.SIZE+">0";
     if(modern)selection+=" AND "+MediaStore.MediaColumns.IS_PENDING+"=0";
     if(Build.VERSION.SDK_INT>=30)selection+=" AND "+MediaStore.MediaColumns.IS_TRASHED+"=0";
     // Probe compatible audio inside these roots before applying FLAC-only. Providers
@@ -142,9 +144,9 @@ final class AndroidMusicDiscovery {
       while(cursor.moveToNext()){
         check(work.cancelled);work.examined++;
         String name=string(cursor,MediaStore.Audio.Media.DISPLAY_NAME),mime=string(cursor,MediaStore.Audio.Media.MIME_TYPE),relative=string(cursor,pathColumn);
-        if(!modern)relative=MusicScanPolicy.relativePath(relative,roots);
+        if(!modern)relative=MusicScanPolicy.relativePath(relative,roots,wholeDevice);
         String path=modern?relative+name:relative;
-        if(!MusicScanPolicy.allowedPath(path)||!MusicScanPolicy.audio(name,mime,false)||number(cursor,MediaStore.Audio.Media.IS_RINGTONE)>0||number(cursor,MediaStore.Audio.Media.IS_ALARM)>0||number(cursor,MediaStore.Audio.Media.IS_NOTIFICATION)>0||(Build.VERSION.SDK_INT>=31&&number(cursor,MediaStore.Audio.Media.IS_RECORDING)>0)){work.excluded++;continue;}
+        if(!MusicScanPolicy.allowed(path,wholeDevice)||!MusicScanPolicy.audio(name,mime,false)||number(cursor,MediaStore.Audio.Media.IS_RINGTONE)>0||number(cursor,MediaStore.Audio.Media.IS_ALARM)>0||number(cursor,MediaStore.Audio.Media.IS_NOTIFICATION)>0||(Build.VERSION.SDK_INT>=31&&number(cursor,MediaStore.Audio.Media.IS_RECORDING)>0)){work.excluded++;continue;}
         Uri uri=ContentUris.withAppendedId(collection,number(cursor,MediaStore.Audio.Media._ID));
         JSONObject source=new JSONObject().put("provider","mediastore").put("uri",uri.toString()).put("volume",volume).put("mediaStoreVersion",NativeMusicFiles.storeVersion(context,volume));
         JSONObject track=new JSONObject().put("nativeSource",source).put("storageLabel",modern&&!MediaStore.VOLUME_EXTERNAL_PRIMARY.equals(volume)?"Cartão SD":"Armazenamento interno").put("fileName",name).put("fileSize",number(cursor,MediaStore.MediaColumns.SIZE)).put("lastModified",number(cursor,MediaStore.MediaColumns.DATE_MODIFIED)*1000).put("path",path).put("mime",mime).put("title",text(string(cursor,MediaStore.Audio.Media.TITLE))).put("artist",text(string(cursor,MediaStore.Audio.Media.ARTIST))).put("album",text(string(cursor,MediaStore.Audio.Media.ALBUM))).put("albumId",number(cursor,MediaStore.Audio.Media.ALBUM_ID)).put("duration",number(cursor,MediaStore.Audio.Media.DURATION)/1000.0).put("trackNumber",number(cursor,MediaStore.Audio.Media.TRACK)%1000);

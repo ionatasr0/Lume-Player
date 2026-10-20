@@ -309,7 +309,7 @@ public final class MainActivity extends Activity {
       if(!manager.isRequestPinAppWidgetSupported())return false;
       try{return manager.requestPinAppWidget(new ComponentName(MainActivity.this,"compact".equals(kind)?OndaCompactWidgetProvider.class:OndaWidgetProvider.class),null,null);}catch(RuntimeException e){return false;}
     }
-    @JavascriptInterface public String version(){return "0.13.0-alpha";}
+    @JavascriptInterface public String version(){return "0.14.0-alpha";}
     @JavascriptInterface public String listeningHistory(){return NativeSessionStore.listeningHistory(MainActivity.this).toString();}
     @JavascriptInterface public void inspectMusicFormats(String requestId,String ids){if(validId(requestId)&&ids!=null&&ids.length()<1000000)musicDiscovery.inspectFormats(requestId,ids);}
     @JavascriptInterface public String equalizerSettings(){return NativeEqualizer.snapshot(MainActivity.this);}
@@ -333,6 +333,9 @@ public final class MainActivity extends Activity {
         try{startActivityForResult(picker,46);}catch(ActivityNotFoundException e){pendingLibraryFolder=null;libraryEngine.error(request,"O seletor nativo de pastas não está disponível neste Android.");}
       });
     }
+    @JavascriptInterface public boolean musicPermitted(){return NativeMusicFiles.permitted(MainActivity.this);}
+    @JavascriptInterface public String libraryScope(){return NativeMusicFiles.wholeDevice(MainActivity.this)?"device":"folders";}
+    @JavascriptInterface public boolean setLibraryScope(String scope){return NativeMusicFiles.setScope(MainActivity.this,scope);}
     @JavascriptInterface public void scanMusic(String requestId,boolean flacOnly){
       if(!validId(requestId))return;
       main.post(()->{

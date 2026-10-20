@@ -13,7 +13,7 @@
     "test:player-modes": "node tests/integration/onda013-browser.cjs",
     "test:player-performance": "node tests/integration/onda013-browser.cjs --performance"
   },
-  "androidVersion": "0.13.0-alpha",
+  "androidVersion": "0.14.0-alpha",
   "devDependencies": {
     "fake-indexeddb": "6.2.6",
     "jsdom": "30.1.3"

@@ -73,18 +73,23 @@ export function setupLyrics({panel,viewport,media,getTrack,seek,motionEnabled,no
   let trackKey='',trackId=null,data={},chosen=chooseLyricsSource(),nodes=[],active=-1,visible=false,frame=null,manualUntil=0,anchorTime=0,anchorWall=0,dialogTrack=null,loadSerial=0;
   function key(track){return track?`${track.id}|${track.lastModified||0}|${track.fileSize||0}|${track.nativeSource?.uri||''}`:'';}
   function remember(k,value){cache.delete(k);cache.set(k,value);if(cache.size>20)cache.delete(cache.keys().next().value);}
-  function scrollToActive(){
+  // 0.14: a posição do verso é medida em relação à área de rolagem (getBoundingClientRect).
+  // A 0.13 subtraía o offsetTop da própria área, e a letra deixava de acompanhar a música.
+  function scrollToActive(instant=false){
     if(!visible||active<0||performance.now()<manualUntil)return;
     const line=nodes[active];if(!line)return;
-    // Layout is read only on a verse change, never each animation frame.
-    viewport.scrollTo({top:line.offsetTop-viewport.offsetTop-viewport.clientHeight*.38,behavior:motionEnabled()?'smooth':'instant'});
+    // Layout é lido só quando o verso muda, nunca a cada quadro.
+    const top=line.getBoundingClientRect().top-viewport.getBoundingClientRect().top+viewport.scrollTop;
+    viewport.scrollTo({top:Math.max(0,top-viewport.clientHeight*.32),behavior:!instant&&motionEnabled()?'smooth':'instant'});
   }
-  function highlight(seconds){
+  function highlight(seconds,instant=false){
     const next=chosen.synced?activeLyricIndex(chosen.lines,seconds):-1;if(next===active)return;
+    const from=Math.max(0,Math.min(active,next)),to=Math.max(active,next);
     if(active>=0){nodes[active]?.classList.remove('is-current');nodes[active]?.removeAttribute('aria-current');}
+    for(let i=from;i<=to&&i<nodes.length;i++)nodes[i].classList.toggle('is-past',i<next);
     active=next;
     if(active>=0){nodes[active]?.classList.add('is-current');nodes[active]?.setAttribute('aria-current','true');}
-    scrollToActive();
+    scrollToActive(instant);
   }
   function render(){
     chosen=chooseLyricsSource(data);active=-1;nodes=[];list.replaceChildren();source.textContent=chosen.label;
@@ -96,7 +101,7 @@ export function setupLyrics({panel,viewport,media,getTrack,seek,motionEnabled,no
       if(chosen.synced){node.type='button';node.dataset.lyricIndex=String(index);node.setAttribute('aria-label',`${line.text||'Pausa'} — ${Math.floor(line.time/60)}:${String(Math.floor(line.time%60)).padStart(2,'0')}`);}
       nodes.push(node);fragment.append(node);
     }
-    list.append(fragment);viewport.scrollTop=0;highlight(Number(media.currentTime)||0);
+    list.append(fragment);viewport.scrollTop=0;highlight(Number(media.currentTime)||0,true);
   }
   function sync(){anchorTime=Number(media.currentTime)||0;anchorWall=performance.now();if(visible)highlight(anchorTime);schedule();}
   function tick(){
@@ -124,7 +129,7 @@ export function setupLyrics({panel,viewport,media,getTrack,seek,motionEnabled,no
   function refresh(value){
     const becoming=!!value&&!visible;visible=!!value;
     if(visible&&(trackKey!==key(getTrack())||becoming&&!cache.has(trackKey)))load();
-    if(becoming){manualUntil=0;sync();scrollToActive();}schedule();
+    if(becoming){manualUntil=0;sync();scrollToActive(true);}schedule();
   }
   const manual=()=>{manualUntil=performance.now()+4500;};
   for(const name of ['touchstart','touchmove','wheel','pointerdown','keydown'])viewport.addEventListener(name,manual,{passive:true});
@@ -142,7 +147,7 @@ export function setupLyrics({panel,viewport,media,getTrack,seek,motionEnabled,no
     dialog.showModal();
   }
   for(const button of document.querySelectorAll('[data-add-lyrics]'))button.addEventListener('click',openDialog);
-  document.getElementById('lyrics-refresh').addEventListener('click',()=>load(true));
+  document.getElementById('lyrics-refresh').addEventListener('click',()=>{dialog.close();load(true);});
   function updateUser(id,user){
     for(const [k,value] of cache)if(k.startsWith(id+'|'))cache.set(k,{...value,user});
     if(id===getTrack()?.id){data={...data,user};remember(key(getTrack()),data);render();}

@@ -38,7 +38,7 @@ import {tmpdir} from 'node:os';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'..');
-for(const [policy,check,expected] of [['VaultPolicy','VaultPolicyTest',/Onda Vault policy checks passed/],['ListenPolicy','ListenPolicyTest',/Sua Onda listening policy checks passed/]]){
+for(const [policy,check,expected] of [['VaultPolicy','VaultPolicyTest',/Onda Vault policy checks passed/],['ListenPolicy','ListenPolicyTest',/Sua Onda listening policy checks passed/],['MusicScanPolicy','MusicScopeTest',/Whole-device scope checks passed/]]){
   test(`${policy} native rules pass on the JVM`,()=>{
     const out=mkdtempSync(path.join(tmpdir(),'onda-'));
     try{execFileSync('java',['-m','jdk.compiler/com.sun.tools.javac.Main','--release','8','-d',out,path.join(root,`app/src/main/java/com/interbus/ondaplayer/${policy}.java`),path.join(root,`tests/java/${check}.java`)],{stdio:'pipe'});}
