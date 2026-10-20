@@ -64,7 +64,7 @@ const server=http.createServer((req,res)=>{const target=path.resolve(base,'.'+de
 
  // Botão Letras junto de Volume e Equalizador; liga e desliga sem comandos de áudio.
  const toggle=page.locator('#expanded-player .expanded-bottom-tools [data-lyrics-toggle]');
- assert.equal(await page.locator('#expanded-player .expanded-bottom-tools>button').count(),1);
+ assert.equal(await page.locator('#expanded-player .expanded-bottom-tools>button').count(),2,'Letras e Timer (0.14.2.1)');
  const before=await page.evaluate(()=>nativeCommands.filter(c=>['play','pause','seek'].includes(c.action)).length);
  await toggle.click();await page.locator('.lyric-line').first().waitFor();
  assert.equal(await page.locator('#expanded-player').getAttribute('data-player-mode'),'lyrics');assert.equal(await toggle.getAttribute('aria-pressed'),'true');

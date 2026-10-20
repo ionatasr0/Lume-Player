@@ -1,6 +1,7 @@
 import {cleanBackground} from './android-ambient.js';
 import {setupLaunchIntro} from './android-launch.js';
 import {setupPlayerModes,migratePlayerSettings,cleanCoverStyle} from './android-player-modes.js';
+import {setupHoldSeek,setupSleepTimer} from './android-player-extras.js';
 import {setupLibraryEngine,mergeLibraryRecord,visibleLibraryTracks} from './android-library-engine.js';
 import {setupPlayerLayout} from './android-player-layout.js';
 import {setupAndroidShell} from './android-shell.js';
@@ -292,7 +293,8 @@ function renderLibrary() {
 }
 
 function renderQueue() {
-  audio.setQueue?.(state.queue.map(id=>state.tracks.find(t=>t.id===id)).filter(Boolean),state.repeat);
+  // 0.14.2.1: aleatório e a ordem original vão junto, para o botão Aleatório da notificação.
+  audio.setQueue?.(state.queue.map(id=>state.tracks.find(t=>t.id===id)).filter(Boolean),state.repeat,{shuffle:state.shuffle,order:state.baseQueue});
   $('expanded-queue-count').textContent=state.queue.length;
   renderQueixo($('player-queixo'),nextQueueTrack(state.queue,state.currentId,state.repeat,state.tracks));
   $('expanded-queue-empty').hidden=state.queue.length>0;
@@ -428,6 +430,7 @@ function toggleFavorite(id) {
   const track = state.tracks.find(t=>t.id===id);
   if (!track) return;
   if (state.favorites.has(id)) state.favorites.delete(id); else state.favorites.add(id);
+  audio.setFavorite?.(id,state.favorites.has(id));
   saveSettings(); updateFavorites(); renderLibrary();
 }
 
@@ -869,6 +872,8 @@ function setupWorkspace() {
   for(const button of document.querySelectorAll('[data-volume-popup]'))button.addEventListener('click',()=>setVolumePopover($('volume-popover').hidden));
   globalThis.__ondaNavigateBack=()=>{if(state.section==='files'&&state.filter==='playlists'&&playlists.active){playlists.select(null);state.query='';$('search').value='';renderLibrary();window.scrollTo({top:0,behavior:'instant'});return true;}if(state.section!=='home'){navigation.show('home');return true;}return false;};
   playerLayout=setupPlayerLayout({panel:$('expanded-player'),space:$('player-art-space'),stage:$('media-stage'),greeting:$('player-greeting-text'),motionEnabled:motionAllowed});
+  setupHoldSeek({media:audio,buttons:{back:[...document.querySelectorAll('[data-previous]'),$('previous')],forward:[...document.querySelectorAll('[data-next]'),$('next')]},onSeek:updateProgress});
+  setupSleepTimer({media:audio,buttons:[...document.querySelectorAll('[data-sleep-timer]')],dialog:$('sleep-dialog'),hasTrack:()=>!!current(),notify:toast});
   playerModes=setupPlayerModes({panel:$('expanded-player'),media:audio,getTrack:current,initial:playerView,onChange:value=>{playerView=value;saveSettings();},seek:seekTo,motionEnabled:motionAllowed,notify:toast,layout:playerLayout,background:state.dynamicBackground});
   logoGreeting.greet();
   let lastGreeting=Date.now();
@@ -963,6 +968,25 @@ if (!audio.nativeBacked && 'mediaSession' in navigator) {
   const handlers={ play:playAudio, pause:()=>audio.pause(), previoustrack:previous, nexttrack:()=>next(), seekbackward:({seekOffset=5})=>{audio.currentTime=Math.max(0,audio.currentTime-seekOffset);}, seekforward:({seekOffset=5})=>{if(Number.isFinite(audio.duration))audio.currentTime=Math.min(audio.duration,audio.currentTime+seekOffset);}, seekto:({seekTime})=>{if(Number.isFinite(seekTime)&&Number.isFinite(audio.duration))audio.currentTime=Math.max(0,Math.min(seekTime,audio.duration));} };
   for(const [action,handler] of Object.entries(handlers)) try { navigator.mediaSession.setActionHandler(action,handler); } catch {}
 }
+// 0.14.2.1: Favoritar e Aleatório tocados na notificação (inclusive com o app fechado).
+audio.favoriteOf=id=>state.favorites.has(id);
+audio.onNativeModes=changes=>{
+  let changed=false;
+  for(const [id,favorite] of Object.entries(changes.favorites||{})){
+    if(typeof favorite!=='boolean'||state.favorites.has(id)===favorite)continue;
+    if(favorite)state.favorites.add(id);else state.favorites.delete(id);changed=true;
+  }
+  if(typeof changes.shuffle==='boolean'&&Array.isArray(changes.queue)){
+    const queue=changes.queue.filter(id=>state.tracks.some(track=>track.id===id));
+    if(queue.length){
+      const order=(changes.order||[]).filter(id=>queue.includes(id));
+      state.shuffle=changes.shuffle;state.queue=queue;
+      state.baseQueue=changes.shuffle?[...order,...queue.filter(id=>!order.includes(id))]:[...queue];
+      changed=true;
+    }
+  }
+  if(changed){updateFavorites();updateModes();renderQueue();renderLibrary();saveSettings();}
+};
 audio.onNativeTrack=(id,nativeState,restored)=>{
   const selected=state.tracks.find(t=>t.id===id);
   if(!selected)return false;

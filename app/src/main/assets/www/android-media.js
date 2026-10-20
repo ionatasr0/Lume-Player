@@ -9,9 +9,11 @@ export function createNativeMedia(element) {
   let track=null,queue=[],repeat='off',src='',video=false,syncing=false;
   let paused=true,ended=false,duration=NaN,position=0,volume=.75,muted=false,error=null;
   let pendingId=null,serial=0,restoring=true;
+  // 0.14.2.1: aleatório (com a ordem original) e favoritas vão junto para a notificação; temporizador nativo.
+  let modes={shuffle:false,order:[]},sleep=null,sleepAt=0;
   let equalizerState=null;
   const emit=type=>media.dispatchEvent(new Event(type));
-  const entry=t=>({id:t.id,title:t.title,artist:t.artist,album:t.album,duration:t.duration||0,demo:!!t.demo,asset:t.demo?t.url:'',video:t.kind==='video'});
+  const entry=t=>({id:t.id,title:t.title,artist:t.artist,album:t.album,duration:t.duration||0,demo:!!t.demo,asset:t.demo?t.url:'',video:t.kind==='video',favorite:!!media.favoriteOf?.(t.id)});
   const command=data=>bridge.command(JSON.stringify(data));
   const relay=['play','pause','ended','timeupdate','durationchange','loadedmetadata','volumechange','error'];
   try{if(bridge.equalizerSettings)equalizerState=JSON.parse(bridge.equalizerSettings());}catch{}
@@ -77,7 +79,26 @@ export function createNativeMedia(element) {
     track=next;queue=queue.map(item=>item.id===next.id?entry(next):item);
     if(!video&&!restoring)command({action:'metadata',track:entry(next)});
   };
-  media.setQueue=(tracks,mode)=>{queue=tracks.map(entry);repeat=mode;if(!restoring)command({action:'queue',queue,repeat});};
+  media.setQueue=(tracks,mode,extra={})=>{
+    queue=tracks.map(entry);repeat=mode;
+    if(typeof extra.shuffle==='boolean')modes={shuffle:extra.shuffle,order:Array.isArray(extra.order)?extra.order.filter(id=>typeof id==='string'):[]};
+    if(!restoring)command({action:'queue',queue,repeat,...modes});
+  };
+  media.setFavorite=(id,favorite)=>{queue=queue.map(item=>item.id===id?{...item,favorite:!!favorite}:item);if(!restoring&&!video)command({action:'favorite',id,favorite:!!favorite});};
+  // Temporizador: minutos ou "track" (fim da música); null desliga. O serviço nativo conta e pausa.
+  media.setSleep=value=>{
+    const data=value?.mode==='track'?{mode:'track'}:value?.mode==='time'?{mode:'time',minutes:Math.round(value.minutes)}:{mode:'off'};
+    command({action:'sleep',...data});
+    sleep=data.mode==='off'?null:data.mode==='track'?{mode:'track'}:{mode:'time',remaining:data.minutes*60};
+    sleepAt=performance.now();emit('sleepchange');
+  };
+  media.sleepState=()=>sleep?.mode==='time'?{mode:'time',remaining:Math.max(0,sleep.remaining-(performance.now()-sleepAt)/1000)}:sleep;
+  function consumeModes(){
+    if(!bridge.consumeNativeModes)return;
+    let changes={};try{changes=JSON.parse(bridge.consumeNativeModes())||{};}catch{}
+    if(typeof changes.shuffle==='boolean')modes={shuffle:changes.shuffle,order:Array.isArray(changes.order)?changes.order:[]};
+    if(Object.keys(changes).length)media.onNativeModes?.(changes);
+  }
   media.play=async()=>{
     restoring=false;
     if(video)return element.play();
@@ -86,7 +107,7 @@ export function createNativeMedia(element) {
     await media.cacheTrack(selected);
     if(version!==serial||track?.id!==selected.id)throw new DOMException('Faixa alterada','AbortError');
     pendingId=selected.id;paused=false;ended=false;error=null;
-    command({action:'play',track:entry(selected),queue,repeat,volume,muted,position:Math.round(position*1000)});emit('play');
+    command({action:'play',track:entry(selected),queue,repeat,...modes,volume,muted,position:Math.round(position*1000)});emit('play');
   };
   media.pause=()=>{serial++;if(video)element.pause();else{command({action:'pause'});paused=true;emit('pause');}};
   function receive(state,{restore=false}={}){
@@ -107,12 +128,21 @@ export function createNativeMedia(element) {
     if(oldDuration!==duration||changed||restore){emit('loadedmetadata');emit('durationchange');}
     if(wasPaused!==paused||changed||restore)emit(paused?'pause':'play');
     if(oldVolume!==volume||oldMuted!==muted)emit('volumechange');
+    if('sleep' in state){
+      const next=state.sleep&&['time','track'].includes(state.sleep.mode)?{mode:state.sleep.mode,remaining:Number(state.sleep.remaining)||0}:null;
+      const changedSleep=JSON.stringify(next&&{mode:next.mode})!==JSON.stringify(sleep&&{mode:sleep.mode});
+      sleep=next;sleepAt=performance.now();if(changedSleep)emit('sleepchange');
+    }
     emit('timeupdate');if(error)emit('error');
+    if(state.modesChanged)consumeModes();
   }
   globalThis.__ondaNativeState=receive;
   media.restoreNativeSession=()=>{
     if(!restoring)return;restoring=false;
-    try{const state=JSON.parse(bridge.snapshot());if(state.id)receive(state,{restore:true});else command({action:'queue',queue,repeat});}catch{}
+    try{const state=JSON.parse(bridge.snapshot());if(state.id)receive(state,{restore:true});else command({action:'queue',queue,repeat,...modes});}catch{}
+    // Mudanças feitas pela notificação com o app fechado; temporizador pedido antes do primeiro play.
+    consumeModes();
+    if(!sleep&&bridge.pendingSleep){try{const pending=JSON.parse(bridge.pendingSleep());if(pending?.mode){sleep=pending;sleepAt=performance.now();emit('sleepchange');}}catch{}}
   };
   return media;
 }

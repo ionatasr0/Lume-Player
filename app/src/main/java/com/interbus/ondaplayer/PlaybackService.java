@@ -8,6 +8,7 @@ import android.media.*;
 import android.media.session.*;
 import android.os.*;
 import java.io.*;
+import java.util.*;
 import org.json.*;
 
 /** Owns playback and queue independently of the Activity/WebView lifecycle. */
@@ -38,6 +39,17 @@ public final class PlaybackService extends Service {
   boolean usesLegacySource(String id){return id.equals(legacySourceId)&&player!=null;}
   private String error="";
   private Bitmap cover;
+  // 0.14.2.1: Aleatório e Favoritar pela notificação; Temporizador.
+  static final String ACTION_SHUFFLE="onda.shuffle",ACTION_FAVORITE="onda.favorite";
+  /** Temporizador pedido antes de o serviço existir (app aberto, nada tocando ainda). */
+  static volatile long pendingSleepDeadline;
+  static volatile boolean pendingSleepAfterTrack;
+  private boolean shuffle;
+  private final ArrayList<String> order=new ArrayList<>();
+  private long sleepDeadline;
+  private boolean sleepAfterTrack;
+  private float sleepGain=1f;
+  private final Runnable sleeper=new Runnable(){@Override public void run(){checkSleep();}};
   private final BroadcastReceiver noisy=new BroadcastReceiver(){@Override public void onReceive(Context c,Intent i){pause();}};
   private final Runnable ticker=new Runnable(){@Override public void run(){sampleListening();emit(false);if(isPlaying())handler.postDelayed(this,500);}};
 
@@ -88,10 +100,18 @@ public final class PlaybackService extends Service {
       @Override public void onSeekTo(long position){seek(position);}
       @Override public void onFastForward(){seek(position()+10000);}
       @Override public void onRewind(){seek(position()-10000);}
+      @Override public void onCustomAction(String action,Bundle extras){
+        if(ACTION_SHUFFLE.equals(action))toggleShuffle();
+        else if(ACTION_FAVORITE.equals(action))toggleFavorite();
+      }
     },handler);
     session.setActive(true);
     if(Build.VERSION.SDK_INT>=33)registerReceiver(noisy,new IntentFilter(AudioManager.ACTION_AUDIO_BECOMING_NOISY),Context.RECEIVER_NOT_EXPORTED);
     else registerReceiver(noisy,new IntentFilter(AudioManager.ACTION_AUDIO_BECOMING_NOISY));
+    if(pendingSleepDeadline>0||pendingSleepAfterTrack){
+      sleepDeadline=pendingSleepDeadline;sleepAfterTrack=pendingSleepAfterTrack;pendingSleepDeadline=0;pendingSleepAfterTrack=false;
+      if(sleepDeadline>0)handler.postDelayed(sleeper,1000);
+    }
   }
 
   @Override public int onStartCommand(Intent intent,int flags,int id){
@@ -132,12 +152,21 @@ public final class PlaybackService extends Service {
       case "volume":volume=(float)Math.max(0,Math.min(1,data.optDouble("volume",volume)));muted=data.optBoolean("muted",muted);applyVolume();NativeSessionStore.saveVolume(this,volume,muted);emit(false);break;
       case "next":advance(1,false);break;
       case "previous":previous();break;
+      // Notificação (Android 8–12 usa as ações da notificação; 13+ usa as ações personalizadas da sessão).
+      case "shuffle_toggle":toggleShuffle();break;
+      case "favorite_toggle":toggleFavorite();break;
+      // O app avisa quando a favorita muda por lá, para o coração da notificação acompanhar.
+      case "favorite":setFavoriteFlag(data.optString("id"),data.optBoolean("favorite"));emit(true);break;
+      case "sleep":setSleep(data);break;
     }
   }
 
   private void setQueue(JSONObject data){
     JSONArray incoming=data.optJSONArray("queue");if(incoming!=null){queue=incoming;queueSnapshot=incoming.toString();}
     if(data.has("repeat"))repeat=data.optString("repeat","off");
+    if(data.has("shuffle"))shuffle=data.optBoolean("shuffle");
+    JSONArray incomingOrder=data.optJSONArray("order");
+    if(incomingOrder!=null){order.clear();for(int i=0;i<incomingOrder.length();i++)order.add(incomingOrder.optString(i));}
     persistSession();
   }
   private void editMetadata(JSONObject edited){
@@ -222,7 +251,9 @@ public final class PlaybackService extends Service {
       });
       player.setOnCompletionListener(p->{if(listenWasPlaying){long end=duration();if(end>listenPosition&&end-listenPosition<=ListenPolicy.MAX_STEP_MS){listenHeard+=end-listenPosition;listenPending+=end-listenPosition;}listenPosition=end;}
         if(!listenCounted&&ListenPolicy.validPlay(listenHeard,duration())){listenCounted=true;flushListening(true);}else flushListening(false);
-        listenWasPlaying=false;advance(1,true);});
+        listenWasPlaying=false;
+        if(sleepAfterTrack){finishTrackForSleep();return;}
+        advance(1,true);});
       player.setOnErrorListener((p,what,extra)->{fail("O Android não conseguiu reproduzir este arquivo. Tente outra faixa.");return true;});
       player.setOnSeekCompleteListener(p->{if(restoreSeekPending){restoreSeekPending=false;loadingPosition=0;if(playWhenReady)play();}emit(true);});
       player.prepareAsync();emit(true);
@@ -279,19 +310,82 @@ public final class PlaybackService extends Service {
   private void advance(int direction,boolean automatic){
     if(current==null||queue.length()==0){pause();return;}
     if(automatic && "one".equals(repeat)){seek(0);play();return;}
+    JSONObject track=neighbor(direction,automatic);
+    if(track==null){pause();return;}
+    load(track,true);
+  }
+  /** Faixa vizinha na fila (null no fim da fila sem repetição). */
+  private JSONObject neighbor(int direction,boolean automatic){
+    if(current==null||queue.length()==0)return null;
     int index=-1;
     for(int i=0;i<queue.length();i++)if(current.optString("id").equals(queue.optJSONObject(i).optString("id"))){index=i;break;}
     int next=index<0?0:index+direction;
     if(next<0||next>=queue.length()){
-      if(automatic&&!"all".equals(repeat)){pause();return;}
+      if(automatic&&!"all".equals(repeat))return null;
       next=(next+queue.length())%queue.length();
     }
-    JSONObject track=queue.optJSONObject(next);if(track!=null)load(track,true);
+    return queue.optJSONObject(next);
+  }
+
+  // ---- 0.14.2.1: Aleatório e Favoritar pela notificação ----
+  private List<String> queueIds(){List<String> ids=new ArrayList<>();for(int i=0;i<queue.length();i++){JSONObject item=queue.optJSONObject(i);if(item!=null)ids.add(item.optString("id"));}return ids;}
+  private void toggleShuffle(){
+    if(queue.length()==0)return;
+    List<String> ids=queueIds(),next;
+    if(!shuffle){order.clear();order.addAll(ids);next=PlayerModesPolicy.shuffle(ids,current!=null?current.optString("id"):"",new Random());shuffle=true;}
+    else{next=PlayerModesPolicy.restore(ids,order);shuffle=false;}
+    Map<String,JSONObject> byId=new HashMap<>();
+    for(int i=0;i<queue.length();i++){JSONObject item=queue.optJSONObject(i);if(item!=null&&!byId.containsKey(item.optString("id")))byId.put(item.optString("id"),item);}
+    JSONArray reordered=new JSONArray();for(String id:next){JSONObject item=byId.remove(id);if(item!=null)reordered.put(item);}
+    queue=reordered;queueSnapshot=queue.toString();
+    NativeModeStore.shuffle(this,shuffle,order);persistSession();emit(true);
+  }
+  private void toggleFavorite(){
+    if(current==null||current.optBoolean("video"))return;
+    String id=current.optString("id");boolean favorite=!current.optBoolean("favorite");
+    setFavoriteFlag(id,favorite);NativeModeStore.favorite(this,id,favorite);emit(true);
+  }
+  private void setFavoriteFlag(String id,boolean favorite){
+    if(id==null||id.isEmpty())return;
+    try{
+      if(current!=null&&id.equals(current.optString("id")))current.put("favorite",favorite);
+      for(int i=0;i<queue.length();i++){JSONObject item=queue.optJSONObject(i);if(item!=null&&id.equals(item.optString("id")))item.put("favorite",favorite);}
+      queueSnapshot=queue.toString();
+    }catch(JSONException ignored){}
+  }
+
+  // ---- 0.14.2.1: Temporizador ----
+  private void setSleep(JSONObject data){
+    handler.removeCallbacks(sleeper);sleepGain=1f;
+    String mode=data.optString("mode");
+    sleepAfterTrack="track".equals(mode);
+    sleepDeadline="time".equals(mode)?PlayerModesPolicy.deadline(SystemClock.elapsedRealtime(),data.optLong("minutes")):0;
+    if(sleepDeadline>0)handler.postDelayed(sleeper,1000);
+    applyVolume();emit(true);
+  }
+  private void clearSleep(){handler.removeCallbacks(sleeper);sleepDeadline=0;sleepAfterTrack=false;sleepGain=1f;applyVolume();}
+  private void checkSleep(){
+    if(sleepDeadline<=0)return;
+    long now=SystemClock.elapsedRealtime();
+    if(PlayerModesPolicy.expired(now,sleepDeadline)){
+      // Pausado quando o prazo acaba: só desliga o temporizador. Tocando: pausa (o volume já desceu no fade).
+      if(isPlaying())pause();
+      clearSleep();emit(true);return;
+    }
+    float gain=isPlaying()?PlayerModesPolicy.sleepGain(now,sleepDeadline):1f;
+    if(gain!=sleepGain){sleepGain=gain;applyVolume();}
+    handler.postDelayed(sleeper,gain<1f?250:1000);
+  }
+  /** "Fim da música": para quando a faixa acaba e deixa a próxima pronta, sem tocar. */
+  private void finishTrackForSleep(){
+    JSONObject next="one".equals(repeat)?current:neighbor(1,true);
+    clearSleep();pause();
+    if(next!=null)load(next,false);else seek(0);
   }
   private boolean isPlaying(){try{return prepared&&player!=null&&player.isPlaying();}catch(IllegalStateException e){return false;}}
   private long position(){try{if(prepared&&player!=null&&!restoreSeekPending)return player.getCurrentPosition();if(loadingPosition>0)return loadingPosition;return player==null&&current!=null&&resumeTrackId.equals(current.optString("id"))?resumePosition:0;}catch(IllegalStateException e){return 0;}}
   private long duration(){try{return prepared&&player!=null?player.getDuration():current!=null?(long)(current.optDouble("duration",0)*1000):0;}catch(IllegalStateException e){return 0;}}
-  private void applyVolume(){if(player!=null){float gain=muted?0:volume*(duck?.2f:1f)*equalizer.volumeScale();try{player.setVolume(gain,gain);}catch(IllegalStateException ignored){}}}
+  private void applyVolume(){if(player!=null){float gain=muted?0:volume*(duck?.2f:1f)*sleepGain*equalizer.volumeScale();try{player.setVolume(gain,gain);}catch(IllegalStateException ignored){}}}
   private void updateMetadata(){
     if(current==null)return;
     MediaMetadata.Builder metadata=new MediaMetadata.Builder()
@@ -313,10 +407,13 @@ public final class PlaybackService extends Service {
       .setContentIntent(openApp()).setVisibility(Notification.VISIBILITY_PUBLIC).setOnlyAlertOnce(true)
       .setCategory(Notification.CATEGORY_TRANSPORT).setShowWhen(false).setOngoing(playing)
       .setDeleteIntent(action("stop",4))
+      // Android 8–12: Aleatório | Anterior | Play | Próxima | Favoritar (compacto: os três do meio).
+      .addAction(new Notification.Action.Builder(shuffle?R.drawable.ic_notify_shuffle_on:R.drawable.ic_notify_shuffle,shuffle?"Desativar aleatório":"Ativar aleatório",action("shuffle_toggle",5)).build())
       .addAction(new Notification.Action.Builder(android.R.drawable.ic_media_previous,"Anterior",action("previous",1)).build())
       .addAction(new Notification.Action.Builder(playing?android.R.drawable.ic_media_pause:android.R.drawable.ic_media_play,playing?"Pausar":"Reproduzir",action(playing?"pause":"play",2)).build())
-      .addAction(new Notification.Action.Builder(android.R.drawable.ic_media_next,"Próxima",action("next",3)).build());
-    if(session!=null)n.setStyle(new Notification.MediaStyle().setMediaSession(session.getSessionToken()).setShowActionsInCompactView(0,1,2));
+      .addAction(new Notification.Action.Builder(android.R.drawable.ic_media_next,"Próxima",action("next",3)).build())
+      .addAction(new Notification.Action.Builder(favorite()?R.drawable.ic_notify_favorite_on:R.drawable.ic_notify_favorite,favorite()?"Remover das favoritas":"Favoritar",action("favorite_toggle",6)).build());
+    if(session!=null)n.setStyle(new Notification.MediaStyle().setMediaSession(session.getSessionToken()).setShowActionsInCompactView(1,2,3));
     if(cover!=null)n.setLargeIcon(cover);
     return n.build();
   }
@@ -326,15 +423,27 @@ public final class PlaybackService extends Service {
     int state=!error.isEmpty()?PlaybackState.STATE_ERROR:playing?PlaybackState.STATE_PLAYING:playWhenReady?PlaybackState.STATE_BUFFERING:PlaybackState.STATE_PAUSED;
     PlaybackState.Builder playback=new PlaybackState.Builder().setActions(PlaybackState.ACTION_PLAY|PlaybackState.ACTION_PAUSE|PlaybackState.ACTION_PLAY_PAUSE|PlaybackState.ACTION_SKIP_TO_NEXT|PlaybackState.ACTION_SKIP_TO_PREVIOUS|PlaybackState.ACTION_SEEK_TO|PlaybackState.ACTION_STOP|PlaybackState.ACTION_FAST_FORWARD|PlaybackState.ACTION_REWIND).setState(state,position(),playing?1f:0f);
     if(!error.isEmpty())playback.setErrorMessage(error);
+    // Android 13+: os dois botões extras do player de mídia do sistema vêm destas ações personalizadas.
+    if(current!=null&&!current.optBoolean("video")){
+      playback.addCustomAction(new PlaybackState.CustomAction.Builder(ACTION_SHUFFLE,shuffle?"Desativar aleatório":"Ativar aleatório",shuffle?R.drawable.ic_notify_shuffle_on:R.drawable.ic_notify_shuffle).build());
+      playback.addCustomAction(new PlaybackState.CustomAction.Builder(ACTION_FAVORITE,favorite()?"Remover das favoritas":"Favoritar",favorite()?R.drawable.ic_notify_favorite_on:R.drawable.ic_notify_favorite).build());
+    }
     session.setPlaybackState(playback.build());
     try{
       snapshot=new JSONObject().put("id",current!=null?current.optString("id"):"").put("playing",playing).put("buffering",playWhenReady&&(!prepared||restoreSeekPending))
         .put("position",position()/1000.0).put("duration",duration()/1000.0).put("volume",volume).put("muted",muted)
-        .put("video",current!=null&&current.optBoolean("video")).put("error",error).put("repeat",repeat).toString();
+        .put("video",current!=null&&current.optBoolean("video")).put("error",error).put("repeat",repeat)
+        .put("shuffle",shuffle).put("favorite",favorite()).put("modesChanged",NativeModeStore.pending(this)).put("sleep",sleepState()).toString();
       MainActivity.publishState(snapshot);
     }catch(JSONException ignored){}
     if(notify&&current!=null)getSystemService(NotificationManager.class).notify(NOTIFICATION,notification());
     syncWidgets(notify);
+  }
+  private boolean favorite(){return current!=null&&current.optBoolean("favorite");}
+  private Object sleepState() throws JSONException{
+    if(sleepDeadline>0)return new JSONObject().put("mode","time").put("remaining",PlayerModesPolicy.remainingSeconds(SystemClock.elapsedRealtime(),sleepDeadline));
+    if(sleepAfterTrack)return new JSONObject().put("mode","track");
+    return JSONObject.NULL;
   }
   private void fail(String message){error=message;playWhenReady=false;releasePlayer();if(hasFocus){audioManager.abandonAudioFocusRequest(focus);hasFocus=false;}dropForeground();emit(true);}
   private void shutdown(){pause();stopForeground(STOP_FOREGROUND_REMOVE);getSystemService(NotificationManager.class).cancel(NOTIFICATION);stopSelf();}

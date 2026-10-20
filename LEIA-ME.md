@@ -1,3 +1,12 @@
+# Onda Player — 0.14.2.1 Alpha — Notificação, segurar para pular e temporizador
+
+**versionName 0.14.2.1-alpha · versionCode 22.** Aleatório e Favoritar no player da notificação
+(também com o app fechado), segurar Anterior/Próxima para voltar/avançar 5 s, e Temporizador ao lado
+de Letras (15 min a 2 h ou fim da música, com o volume descendo antes de pausar).
+[Notas e o que testar no aparelho](docs/RELEASE-0.14.2.1.md).
+
+---
+
 # Onda Player — 0.14.2 — Letras que não se perdem e movimento polido
 
 **versionName 0.14.2 · versionCode 21.** Pausas da letra viram um marcador •••, o verso

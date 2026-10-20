@@ -315,10 +315,25 @@ public final class MainActivity extends Activity {
       if(!manager.isRequestPinAppWidgetSupported())return false;
       try{return manager.requestPinAppWidget(new ComponentName(MainActivity.this,"compact".equals(kind)?OndaCompactWidgetProvider.class:OndaWidgetProvider.class),null,null);}catch(RuntimeException e){return false;}
     }
-    @JavascriptInterface public String version(){return "0.14.2";}
+    @JavascriptInterface public String version(){return "0.14.2.1-alpha";}
     @JavascriptInterface public String listeningHistory(){return NativeSessionStore.listeningHistory(MainActivity.this).toString();}
     @JavascriptInterface public void inspectMusicFormats(String requestId,String ids){if(validId(requestId)&&ids!=null&&ids.length()<1000000)musicDiscovery.inspectFormats(requestId,ids);}
     @JavascriptInterface public String equalizerSettings(){return NativeEqualizer.snapshot(MainActivity.this);}
+    /** 0.14.2.1: Aleatório/Favoritar tocados na notificação desde a última leitura (uma vez só). */
+    @JavascriptInterface public String consumeNativeModes(){
+      String queue=PlaybackService.instance!=null?PlaybackService.queueSnapshot:NativeSessionStore.read(MainActivity.this).queue.toString();
+      return NativeModeStore.consume(MainActivity.this,queue);
+    }
+    /** Temporizador pedido antes do primeiro play (o serviço ainda não existe). */
+    @JavascriptInterface public String pendingSleep(){
+      if(PlaybackService.instance!=null)return "null";
+      long deadline=PlaybackService.pendingSleepDeadline;
+      try{
+        if(deadline>0)return new JSONObject().put("mode","time").put("remaining",PlayerModesPolicy.remainingSeconds(android.os.SystemClock.elapsedRealtime(),deadline)).toString();
+        if(PlaybackService.pendingSleepAfterTrack)return new JSONObject().put("mode","track").toString();
+      }catch(org.json.JSONException ignored){}
+      return "null";
+    }
     @JavascriptInterface public String snapshot(){
       if(PlaybackService.instance==null)return NativeSessionStore.snapshot(MainActivity.this);
       try{return new JSONObject(PlaybackService.snapshot).put("queue",new org.json.JSONArray(PlaybackService.queueSnapshot)).toString();}catch(Exception e){return "{}";}
@@ -429,6 +444,12 @@ public final class MainActivity extends Activity {
             startForegroundService(new Intent(MainActivity.this,PlaybackService.class).setAction("play").putExtra("payload",json));
           }else if(PlaybackService.instance!=null)PlaybackService.instance.handle(data);
           else if(action.equals("video")){NativeSessionStore.selectVideo(MainActivity.this,data);OndaWidgets.updateAll(MainActivity.this);}
+          else if(action.equals("sleep")){
+            // 0.14.2.1: temporizador escolhido antes do primeiro play; o serviço aplica quando nascer.
+            String mode=data.optString("mode");
+            PlaybackService.pendingSleepAfterTrack="track".equals(mode);
+            PlaybackService.pendingSleepDeadline="time".equals(mode)?PlayerModesPolicy.deadline(android.os.SystemClock.elapsedRealtime(),data.optLong("minutes")):0;
+          }
         }catch(Exception ignored){}
       });
     }

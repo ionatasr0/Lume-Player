@@ -29,10 +29,10 @@ test('Share file provider rejects traversal, non-images and escaping symbolic li
 });
 test('release metadata agrees, provider grants read-only images and playback engine stays MediaPlayer',()=>{
  const read=file=>readFileSync(path.join(root,file),'utf8');const manifest=read('app/src/main/AndroidManifest.xml');
- // 0.14.2 instala por cima da 0.14.1 (versionCode 20) com a mesma chave.
- assert.match(manifest,/versionCode="21" android:versionName="0.14.2"/);assert.match(read('app/build.gradle'),/versionCode 21/);assert.match(read('app/build.gradle'),/versionName '0.14.2'/);
- assert.equal(JSON.parse(read('package.json')).androidVersion,'0.14.2');assert.match(read('build.py'),/Onda-Player-0.14.2.apk/);
- assert.match(read('app/src/main/java/com/interbus/ondaplayer/MainActivity.java'),/return "0\.14\.2";/);
+ // 0.14.2.1 Alpha instala por cima da 0.14.2 (versionCode 21) com a mesma chave.
+ assert.match(manifest,/versionCode="22" android:versionName="0.14.2.1-alpha"/);assert.match(read('app/build.gradle'),/versionCode 22/);assert.match(read('app/build.gradle'),/versionName '0.14.2.1-alpha'/);
+ assert.equal(JSON.parse(read('package.json')).androidVersion,'0.14.2.1-alpha');assert.match(read('build.py'),/Onda-Player-0.14.2.1-alpha.apk/);
+ assert.match(read('app/src/main/java/com/interbus/ondaplayer/MainActivity.java'),/return "0\.14\.2\.1-alpha";/);
  assert.match(manifest,/OndaShareFileProvider[^>]+exported="false"[^>]+grantUriPermissions="true"/);
  const native=read('app/src/main/java/com/interbus/ondaplayer/NativeShare.java');assert.match(native,/Intent.ACTION_SEND/);assert.match(native,/FLAG_GRANT_READ_URI_PERMISSION/);assert.doesNotMatch(native,/GRANT_WRITE_URI_PERMISSION|MediaPlayer|PlaybackService/);
  assert.match(read('app/src/main/java/com/interbus/ondaplayer/PlaybackService.java'),/MediaPlayer/);
