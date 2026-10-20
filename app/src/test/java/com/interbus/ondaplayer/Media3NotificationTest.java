@@ -51,13 +51,15 @@ public class Media3NotificationTest {
     List<Notification> all=shadowOf(manager).getAllNotifications();
     androidx.media3.session.MediaSession session=service.getSessions().isEmpty()?null:service.getSessions().get(0);
     String controllers=session==null?"sem sessão":String.valueOf(session.getConnectedControllers())+" notif="+session.getMediaNotificationControllerInfo()+" playerState="+session.getPlayer().getPlaybackState()+" items="+session.getPlayer().getMediaItemCount()+" pwr="+session.getPlayer().getPlayWhenReady();
-    String probe;
+    String probe;boolean probeOk=false;
     try{
       androidx.media3.session.MediaController probeController=new androidx.media3.session.MediaController.Builder(context,session.getToken()).buildAsync().get(0,TimeUnit.SECONDS);
+      probeOk=probeController.getAvailableCommands().contains(Player.COMMAND_PLAY_PAUSE)&&probeController.getAvailableCommands().contains(Player.COMMAND_SEEK_TO_NEXT)&&probeController.getAvailableCommands().contains(Player.COMMAND_GET_TIMELINE)&&!probeController.getAvailableCommands().contains(Player.COMMAND_CHANGE_MEDIA_ITEMS);
       probe="probe timelineEmpty="+probeController.getCurrentTimeline().isEmpty()+" state="+probeController.getPlaybackState()+" probeCmds="+commands(probeController.getAvailableCommands())+" sessionPlayerCmds="+commands(session.getPlayer().getAvailableCommands())+" probeSessionCmds="+probeController.getAvailableSessionCommands().commands.size();probeController.release();
     }catch(Exception e){probe="probe falhou: "+e;}
-    String state="base="+PlaybackService.lastConnectBase+" updates="+PlaybackService.notificationUpdates+" ongoing="+service.isPlaybackOngoing()+" "+probe+" controllers="+controllers+" snapshot="+PlaybackService.snapshot+" notifications="+describe(all)+" foreground="+shadowOf(service).getLastForegroundNotificationId();
+    String state="ongoing="+service.isPlaybackOngoing()+" "+probe+" controllers="+controllers+" snapshot="+PlaybackService.snapshot+" notifications="+describe(all)+" foreground="+shadowOf(service).getLastForegroundNotificationId();
     Notification media=null;for(Notification n:all)if(n.extras.get(Notification.EXTRA_MEDIA_SESSION)!=null)media=n;
+    assertTrue("controladores externos (Bluetooth/sistema) recebem play/pausa/próxima e não trocam a biblioteca: "+probe,probeOk);
     assertNotNull("sem notificação de mídia ("+(coldStart?"partida a frio":"serviço aberto")+"): "+state,media);
     assertEquals(state,"Horizonte",String.valueOf(media.extras.getCharSequence(Notification.EXTRA_TITLE)));
     }finally{lifecycle.destroy();}

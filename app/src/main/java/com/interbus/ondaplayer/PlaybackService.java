@@ -91,16 +91,18 @@ public final class PlaybackService extends MediaSessionService {
     session=new MediaSession.Builder(this,transport).setSessionActivity(openApp()).setCallback(new MediaSession.Callback(){
       @Override public MediaSession.ConnectionResult onConnect(MediaSession session,MediaSession.ControllerInfo info){
         MediaSession.ConnectionResult base=MediaSession.Callback.super.onConnect(session,info);
-        lastConnectBase=base.availablePlayerCommands.size()+"/"+base.availableSessionCommands.commands.size()+" accepted="+base.isAccepted;
         if(!base.isAccepted)return base;
-        // Serviço exportado (padrão Media3 para Bluetooth/sistema): transporte para todos;
-        // Aleatório/Favoritar só para a notificação (que alimenta a tela bloqueada e o Android 13+), carro e controladores confiáveis.
+        // Media3 1.11: o resultado padrão traz os comandos vazios (o "padrão" é resolvido depois). Montar a partir dele
+        // deixava todo controlador — inclusive o da notificação — sem nenhum comando, e o player sumia do painel.
+        // Usa os conjuntos padrão explícitos, sem trocar a biblioteca por URIs externas.
+        Player.Commands playerCommands=MediaSession.ConnectionResult.DEFAULT_PLAYER_COMMANDS.buildUpon()
+          .remove(Player.COMMAND_CHANGE_MEDIA_ITEMS).remove(Player.COMMAND_SET_MEDIA_ITEM).build();
+        // Aleatório/Favoritar: notificação (alimenta painel e tela bloqueada), carro e controladores confiáveis.
         boolean extras=session.isMediaNotificationController(info)||session.isAutomotiveController(info)||session.isAutoCompanionController(info)||info.isTrusted();
-        SessionCommands.Builder commands=base.availableSessionCommands.buildUpon();
+        SessionCommands.Builder commands=MediaSession.ConnectionResult.DEFAULT_SESSION_COMMANDS.buildUpon();
         if(extras)commands.add(new SessionCommand(ACTION_SHUFFLE,Bundle.EMPTY)).add(new SessionCommand(ACTION_FAVORITE,Bundle.EMPTY));
         return new MediaSession.ConnectionResult.AcceptedResultBuilder(session)
-          .setAvailablePlayerCommands(base.availablePlayerCommands.buildUpon().remove(Player.COMMAND_CHANGE_MEDIA_ITEMS).remove(Player.COMMAND_SET_MEDIA_ITEM).build())
-          .setAvailableSessionCommands(commands.build()).build();
+          .setAvailablePlayerCommands(playerCommands).setAvailableSessionCommands(commands.build()).build();
       }
       @Override public ListenableFuture<SessionResult> onCustomCommand(MediaSession session,MediaSession.ControllerInfo info,SessionCommand command,Bundle args){
         if(ACTION_SHUFFLE.equals(command.customAction))toggleShuffle();else if(ACTION_FAVORITE.equals(command.customAction))toggleFavorite();
@@ -120,10 +122,7 @@ public final class PlaybackService extends MediaSessionService {
     if(pendingSleepDeadline>0||pendingSleepAfterTrack){sleepDeadline=pendingSleepDeadline;sleepAfterTrack=pendingSleepAfterTrack;pendingSleepDeadline=0;pendingSleepAfterTrack=false;controller.pauseAtEnd(sleepAfterTrack);if(sleepDeadline>0)handler.postDelayed(sleeper,1000);}
   }
   @Override public MediaSession onGetSession(MediaSession.ControllerInfo info){return session;}
-  /** Diagnóstico (testes): quantas vezes o Media3 pediu para atualizar a notificação. */
-  static volatile int notificationUpdates;
-  static volatile String lastConnectBase="";
-  @Override public void onUpdateNotification(MediaSession session,boolean startInForegroundRequired){notificationUpdates++;super.onUpdateNotification(session,startInForegroundRequired);}
+
   private void restoreBookmark(){
     NativeSessionStore.State saved=NativeSessionStore.read(this);
     if(NativeSessionStore.available(this,saved.track)){
