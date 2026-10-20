@@ -1,16 +1,17 @@
 #!/usr/bin/env python3
 """Publica como anotações do Actions (legíveis pela API): avisos do lint por tipo e falhas dos testes nativos."""
 import collections, glob, os, re, sys, xml.etree.ElementTree as ET
-if os.path.exists('build.log'):
+failures=0
+for report in glob.glob('app/build/test-results/testDebugUnitTest/*.xml'):
+    for case in ET.parse(report).getroot().iter('testcase'):
+        for failure in list(case.findall('failure'))+list(case.findall('error')):
+            failures+=1
+            if failures<=8:print(f"::error title=Teste {case.get('classname','').split('.')[-1]}.{case.get('name')}::"+(failure.get('message') or failure.text or '')[:1800].replace('\n',' '))
+if not failures and os.path.exists('build.log'):
     shown=0
     for line in open('build.log',errors='replace'):
         if re.search(r'(error:|What went wrong|FAILED|Exception:)',line) and shown<15:
             shown+=1;print('::error title=Build::'+line.strip()[:900])
-for report in glob.glob('app/build/test-results/testDebugUnitTest/*.xml'):
-    for case in ET.parse(report).getroot().iter('testcase'):
-        for failure in list(case.findall('failure'))+list(case.findall('error')):
-            text=(failure.get('message') or failure.text or '')[:1800].replace('\n',' ')
-            print(f"::error title=Teste {case.get('classname','').split('.')[-1]}.{case.get('name')}::{text}")
 files=glob.glob('app/build/reports/lint-results-debug.xml')
 if not files:print('Sem relatório de lint.');sys.exit(0)
 issues=collections.OrderedDict()

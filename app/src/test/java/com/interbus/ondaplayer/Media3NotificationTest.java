@@ -41,6 +41,7 @@ public class Media3NotificationTest {
     Context context=RuntimeEnvironment.getApplication();
     ServiceController<PlaybackService> lifecycle=Robolectric.buildService(PlaybackService.class).create();
     PlaybackService service=lifecycle.get();
+    try{
     JSONObject play=new JSONObject().put("action","play").put("track",demo()).put("queue",new JSONArray().put(demo())).put("repeat","off").put("volume",.75);
     if(coldStart)lifecycle.withIntent(PlaybackIntents.command(context,"play").putExtra("payload",play.toString())).startCommand(0,1);
     else{lifecycle.withIntent(PlaybackIntents.command(context,"noop")).startCommand(0,1);service.handle(play);}
@@ -51,7 +52,7 @@ public class Media3NotificationTest {
     Notification media=null;for(Notification n:all)if(n.extras.get(Notification.EXTRA_MEDIA_SESSION)!=null)media=n;
     assertNotNull("sem notificação de mídia ("+(coldStart?"partida a frio":"serviço aberto")+"): "+state,media);
     assertEquals(state,"Horizonte",String.valueOf(media.extras.getCharSequence(Notification.EXTRA_TITLE)));
-    lifecycle.destroy();
+    }finally{lifecycle.destroy();}
   }
   @Test public void coldStartFromTheAppPostsTheMediaNotification()throws Exception{check(true);}
   @Test public void playWithTheServiceAlreadyOpenPostsTheMediaNotification()throws Exception{check(false);}
