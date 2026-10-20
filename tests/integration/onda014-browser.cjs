@@ -1,6 +1,6 @@
-// Onda 0.14 browser QA: recepção, saudação com nome, "Todo o aparelho", botão Letras,
-// rolagem que acompanha o verso, espaçamento compacto, Capa/Vinil nas Configurações.
-// Native playback, lyrics and discovery are bridge doubles; an Android device is not exercised here.
+// Onda 0.14.1 browser QA: recepção, saudação com nome, "Todo o aparelho", Capa/Vinil nas Configurações,
+// controlador sem fundo e sem Volume, EQ no topo, fundo dinâmico liga/desliga e vinil sem regressão.
+// Native playback and discovery are bridge doubles; an Android device is not exercised here.
 const path=require('node:path'),fs=require('node:fs'),http=require('node:http'),assert=require('node:assert/strict');
 let chromium;try{({chromium}=require('playwright'));}catch{({chromium}=require(path.join(process.env.CODEX_PRIMARY_RUNTIME_NODE_MODULES,'playwright')));}
 const base=path.resolve(__dirname,'../../app/src/main/assets/www'),out=process.env.ONDA_QA_OUTPUT||path.resolve(__dirname,'../../build/onda014-qa');fs.mkdirSync(out,{recursive:true});
@@ -13,13 +13,11 @@ const server=http.createServer((req,res)=>{const target=path.resolve(base,'.'+de
  await context.addInitScript(()=>{
   if(!localStorage.getItem('qa-014')){localStorage.setItem('qa-014','1');localStorage.setItem('onda:settings',JSON.stringify({theme:'dark',glass:false,animations:false,playerMode:'vinyl',futurePreference:'preserved'}));}
   let scope=localStorage.getItem('qa-scope')||'folders';window.nativeCommands=[];window.calls=[];
-  const lines=Array.from({length:40},(_,i)=>`[${String(Math.floor((5+i*4)/60)).padStart(2,'0')}:${String((5+i*4)%60).padStart(2,'0')}.00]Verso número ${i+1} da onda`).join('\n');
   window.OndaAndroid={version:()=> '0.14.0-alpha',setAppearance(){},hasTrack:()=>true,consumeOpenPlayer:()=>false,requestWidget:()=>false,storageReport:()=> '{}',snapshot:()=> '{}',listeningHistory:()=> '{}',
    equalizerSettings:()=>JSON.stringify({version:1,enabled:false,gains:Array(10).fill(0),status:'off',saved:true,bands:0}),
    command:json=>{const d=JSON.parse(json);nativeCommands.push(d);if(d.action==='play')setTimeout(()=>window.__ondaNativeState?.({id:d.track?.id,playing:true,position:0,duration:200,volume:.75,muted:false,repeat:'off',queue:[]}),20);},
    scanMusic(id,flac){calls.push(['scan',flac]);setTimeout(()=>window.__ondaMusicDiscovery?.({requestId:id,type:'done',stats:{}}),20);},resolveMusic(){},cancelMusicScan(){},inspectMusicFormats(){},libraryStatus(){},
    libraryScope:()=>scope,setLibraryScope(s){scope=s;localStorage.setItem('qa-scope',s);calls.push(['scope',s]);return true;},musicPermitted:()=>true,
-   readLyrics(requestId,id){setTimeout(()=>window.__ondaLyricsEvent?.({requestId,id,type:'done',sidecar:lines,synced:'',plain:'',user:{},warnings:[]}),15);},saveLyrics(){},chooseLyrics(){}
   };
  });
  const page=await context.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.stack));
@@ -62,31 +60,55 @@ const server=http.createServer((req,res)=>{const target=path.resolve(base,'.'+de
  assert.equal(await page.locator('#expanded-player').getAttribute('data-player-mode'),'classic');
  assert.equal(await page.locator('.player-mode-selector').count(),0,'sem seletor de modos no player');
 
- // Botão Letras junto de Volume e Equalizador; liga e desliga sem comandos de áudio.
- const toggle=page.locator('#expanded-player .expanded-bottom-tools [data-lyrics-toggle]');
- assert.equal(await page.locator('#expanded-player .expanded-bottom-tools>button').count(),3);
+ // 0.14.1: sem Letras, sem Volume; EQ no topo; cinco comandos sem fundo.
+ assert.equal(await page.locator('[data-lyrics-toggle],#lyrics-viewport,.lyric-line').count(),0,'Onda Letras removido');
+ assert.equal(await page.locator('#expanded-player [data-volume-popup],#expanded-player .expanded-volume,#expanded-player .expanded-bottom-tools').count(),0,'sem Volume no player');
+ const controls=await page.evaluate(()=>[...document.querySelectorAll('#expanded-player .expanded-actions>button')].map(b=>{const s=getComputedStyle(b),r=b.getBoundingClientRect();return {id:b.id||b.getAttribute('aria-label'),bg:s.backgroundColor,image:s.backgroundImage,border:s.borderTopWidth,shadow:s.boxShadow,w:r.width,h:r.height};}));
+ assert.equal(controls.length,5);
+ for(const c of controls){assert.ok(/rgba\(0, 0, 0, 0\)|transparent/.test(c.bg)&&c.image==='none'&&c.border==='0px'&&c.shadow==='none',JSON.stringify(c)+': sem fundo');assert.ok(c.w>=48&&c.h>=48,JSON.stringify(c)+': toque de 48 px');}
  const before=await page.evaluate(()=>nativeCommands.filter(c=>['play','pause','seek'].includes(c.action)).length);
- await toggle.click();await page.locator('.lyric-line').first().waitFor();
- assert.equal(await page.locator('#expanded-player').getAttribute('data-player-mode'),'lyrics');assert.equal(await toggle.getAttribute('aria-pressed'),'true');
- // Rolagem acompanha o verso atual (corrigido na 0.14).
- for(const seconds of [5,61,125]){
-  await page.evaluate(t=>window.__ondaNativeState({id:'demo-horizonte',playing:false,position:t,duration:200,volume:.75,muted:false,repeat:'off',queue:[]}),seconds);
-  await page.waitForTimeout(450);
-  const r=await page.evaluate(()=>{const v=document.getElementById('lyrics-viewport').getBoundingClientRect(),c=document.querySelector('.lyric-line.is-current').getBoundingClientRect();return {top:c.top-v.top,height:v.height,text:document.querySelector('.lyric-line.is-current').textContent};});
-  assert.ok(r.top>=-1&&r.top<=r.height*.6,`verso atual visível na parte de cima (${seconds}s → ${JSON.stringify(r)})`);
+ const eq=page.locator('#expanded-header .player-eq-button');assert.equal((await eq.textContent()).trim(),'EQ');
+ const eqBox=await eq.boundingBox(),back=await page.locator('#back-to-library').boundingBox();
+ assert.ok(eqBox.x+eqBox.width<=back.x+1&&Math.abs((eqBox.y+eqBox.height/2)-(back.y+back.height/2))<6,'EQ à esquerda do recolher, na mesma linha');
+ await eq.click();await page.locator('#equalizer-dialog[open]').waitFor();await shot('eq');
+ await page.evaluate(()=>document.getElementById('equalizer-dialog').close());
+ await page.locator('#shuffle').click();
+ assert.equal(await page.evaluate(()=>getComputedStyle(document.getElementById('shuffle'),'::after').content),'""','aleatório ligado mostra o ponto');
+ await page.locator('#shuffle').click();
+ assert.equal(await page.evaluate(()=>nativeCommands.filter(c=>['play','pause','seek'].includes(c.action)).length),before,'EQ e aleatório não mexem no áudio');
+ // Telas pequenas e paisagem: nada sobreposto, sem rolagem.
+ for(const size of [{width:320,height:480},{width:640,height:360},{width:390,height:844}]){
+  await page.setViewportSize(size);await page.waitForTimeout(250);
+  const r=await page.evaluate(()=>{const g=s=>document.querySelector(s).getBoundingClientRect(),m=document.getElementById('expanded-main-page');return {timeline:g('.sheet-timeline').bottom,actionsTop:g('.expanded-actions').top,actionsBottom:g('.expanded-actions').bottom,queixo:g('#player-queixo').top,scroll:m.scrollHeight-m.clientHeight,eq:g('.player-eq-button').right,back:g('#back-to-library').left};});
+  assert.ok(r.timeline<=r.actionsTop+1&&r.actionsBottom<=r.queixo+1&&r.scroll<=1&&r.eq<=r.back+1,JSON.stringify({size,...r}));
  }
- // Espaçamento compacto: um verso de uma linha ocupa menos de 50px.
- const step=await page.evaluate(()=>{const l=[...document.querySelectorAll('.lyric-line')];return l[1].getBoundingClientRect().top-l[0].getBoundingClientRect().top;});
- assert.ok(step<50,'espaçamento entre versos: '+step);
- assert.equal(await page.locator('.lyric-line.is-past').count()>0,true,'versos anteriores suavizados');
- await shot('letras');
- await toggle.click();assert.equal(await page.locator('#expanded-player').getAttribute('data-player-mode'),'classic');
- assert.equal(await page.evaluate(()=>nativeCommands.filter(c=>['play','pause','seek'].includes(c.action)).length),before,'alternar Letras não mexe no áudio');
+ // Fundo dinâmico desligado: fundo liso do tema, sem capa desfocada.
+ await page.evaluate(()=>{document.getElementById('settings-dynamic-bg').checked=false;document.getElementById('settings-dynamic-bg').dispatchEvent(new Event('change'));});
+ assert.equal(await page.evaluate(()=>document.documentElement.dataset.dynamicBg),'off');
+ assert.equal(await page.evaluate(()=>getComputedStyle(document.getElementById('expanded-player'),'::before').display),'none');
+ assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('onda:settings')).dynamicBackground),false);
+ await shot('fundo-liso');
+ await page.evaluate(()=>{document.getElementById('settings-dynamic-bg').checked=true;document.getElementById('settings-dynamic-bg').dispatchEvent(new Event('change'));});
+ // Vinil sem regressão: gira tocando, para no mesmo ângulo, retoma de onde parou, dorme com o player fechado.
+ await page.evaluate(()=>{document.body.classList.remove('reduce-motion');const s=document.getElementById('settings-animations');if(!s.checked){s.checked=true;s.dispatchEvent(new Event('change'));}const c=document.getElementById('settings-cover-style');c.value='vinyl';c.dispatchEvent(new Event('change'));});
+ assert.equal(await page.locator('#expanded-player').getAttribute('data-player-mode'),'vinyl');
+ const angle=()=>page.locator('#vinyl-disc').evaluate(e=>{const m=new DOMMatrixReadOnly(getComputedStyle(e).transform);return (Math.atan2(m.b,m.a)*180/Math.PI+360)%360;});
+ const diff=(a,b)=>Math.abs((a-b+540)%360-180);
+ const nativeState=(playing,position)=>page.evaluate(([p,t])=>window.__ondaNativeState({id:'demo-horizonte',playing:p,position:t,duration:200,volume:.75,muted:false,repeat:'off',queue:[]}),[playing,position]);
+ await nativeState(true,30);await page.waitForFunction(()=>{const m=new DOMMatrixReadOnly(getComputedStyle(document.getElementById('vinyl-disc')).transform);return Math.abs(m.b)>.02;},null,{timeout:4000});
+ await nativeState(false,31);await page.waitForTimeout(1100);const paused=await angle();await page.waitForTimeout(200);
+ assert.ok(diff(paused,await angle())<.2,'vinil para no ângulo atual');
+ await nativeState(true,31);const resumed=await angle();assert.ok(diff(resumed,paused)<3,'retoma do mesmo ângulo');
+ await shot('vinil');
+ await page.locator('#back-to-library').click();await page.waitForFunction(()=>!document.getElementById('expanded-player').classList.contains('is-expanded'),null,{timeout:3000});await page.waitForTimeout(150);
+ assert.equal(await page.locator('#vinyl-disc').evaluate(e=>e.getAnimations().filter(a=>a.playState==='running').length),0,'player fechado: vinil parado');
+ await page.evaluate(()=>{const c=document.getElementById('settings-cover-style');c.value='cover';c.dispatchEvent(new Event('change'));});
+ await page.evaluate(()=>document.querySelector('.bottom-dock .player-art-button').click());await page.waitForTimeout(500);
  // Fundo com a cor da capa (capa real) e sem rolagem no player.
  await page.waitForFunction(()=>document.getElementById('expanded-player').dataset.hasArt==='true',null,{timeout:3000});
  assert.ok(await page.evaluate(()=>{const p=document.getElementById('expanded-player');return p.scrollHeight<=p.clientHeight+1&&p.scrollWidth<=p.clientWidth+1;}),'fundo desfocado não cria rolagem');
  await shot('player');
  assert.deepEqual(errors,[],'sem erros de JavaScript');
- console.log('Onda 0.14 browser QA passed: recepção uma vez (nome e Todo o aparelho), saudação com nome, migração do vinil, botão Letras sem comandos de áudio, letra acompanha o verso, espaçamento compacto, fundo da capa sem rolagem.');
+ console.log('Onda 0.14.1 browser QA passed: recepção uma vez (nome e Todo o aparelho), saudação com nome, migração do vinil, sem Letras e sem Volume, EQ no topo abre o equalizador, cinco comandos sem fundo com 48 px, telas pequenas e paisagem, fundo dinâmico liga/desliga, vinil sem regressão, fundo da capa sem rolagem.');
  await browser.close();server.close();
 })().catch(error=>{console.error(error);process.exit(1);});

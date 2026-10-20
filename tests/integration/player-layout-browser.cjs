@@ -61,8 +61,8 @@ const server=http.createServer((req,res)=>{
    const result=await page.evaluate(()=>{
      const rect=selector=>document.querySelector(selector).getBoundingClientRect().toJSON();
      const main=document.getElementById('expanded-main-page'),panel=document.getElementById('expanded-player');
-     const buttons=[...main.querySelectorAll('.expanded-actions>button,#expanded-like,.expanded-bottom-tools>button')].map(e=>({rect:e.getBoundingClientRect().toJSON(),radius:getComputedStyle(e).borderRadius,border:getComputedStyle(e).borderTopWidth}));
-     return {width:innerWidth,height:innerHeight,scrollWidth:document.documentElement.scrollWidth,main:rect('#expanded-main-page'),art:rect('#media-stage'),title:rect('#expanded-title'),tools:rect('.expanded-bottom-tools'),queixo:rect('#player-queixo'),scroll:main.scrollHeight,client:main.clientHeight,panelScroll:panel.scrollHeight,panelClient:panel.clientHeight,top:main.scrollTop,overflow:getComputedStyle(main).overflowY,logo:getComputedStyle(document.querySelector('.expanded-brand>svg')).display,buttons};
+     const buttons=[...main.querySelectorAll('.expanded-actions>button,#expanded-like')].map(e=>({rect:e.getBoundingClientRect().toJSON(),radius:getComputedStyle(e).borderRadius,border:getComputedStyle(e).borderTopWidth,bg:getComputedStyle(e).backgroundColor}));
+     return {width:innerWidth,height:innerHeight,scrollWidth:document.documentElement.scrollWidth,main:rect('#expanded-main-page'),art:rect('#media-stage'),title:rect('#expanded-title'),queixo:rect('#player-queixo'),scroll:main.scrollHeight,client:main.clientHeight,panelScroll:panel.scrollHeight,panelClient:panel.clientHeight,top:main.scrollTop,overflow:getComputedStyle(main).overflowY,logo:getComputedStyle(document.querySelector('.expanded-brand>svg')).display,buttons};
    });
    assert.ok(result.scroll<=result.client+1,JSON.stringify({label,...result}));
    assert.ok(result.panelScroll<=result.panelClient+1,label+': panel cannot scroll');
@@ -71,7 +71,7 @@ const server=http.createServer((req,res)=>{
    assert.ok(result.art.width>40&&result.art.height>40,label+': artwork remains visible');
    assert.ok(result.art.bottom<=result.title.top+1||result.art.right<=result.title.left,label+': artwork overlaps title');
    for(const b of result.buttons){assert.ok(b.rect.top>=result.main.top-1&&b.rect.bottom<=result.main.bottom+1,label+': clipped control');assert.ok(b.rect.left>=0&&b.rect.right<=result.width+1,label+': horizontal control overflow');}
-   assert.equal(result.buttons[0].radius,'50%');assert.equal(result.buttons[0].border,'0px','0.14: translucent round transport buttons without outline');
+   assert.equal(result.buttons[0].border,'0px','0.14.1: transport buttons without outline');assert.ok(['rgba(0, 0, 0, 0)','transparent'].includes(result.buttons[0].bg),'0.14.1: transport buttons without background');
    if(result.width<=680&&result.height>result.width)assert.ok(result.height-result.queixo.bottom<=14,label+': excessive bottom space');
    geometry[label]=result;await page.screenshot({path:path.join(out,label+'.png')});
  };
@@ -130,7 +130,8 @@ const server=http.createServer((req,res)=>{
  assert.equal(await page.locator('#expanded-queue-list [data-queue-item]').nth(201).getAttribute('data-queue-item'),'q200');
  await page.locator('#expanded-queue-list [data-queue-item=q200] [data-queue-action=remove]').click();assert.equal((await dbRecords()).length,203);
  await page.locator('#queue-return-player').click();await page.waitForTimeout(80);await checkPlayer('player-after-queue');
- const beforeVolume=await nativeTransport();await page.locator('.expanded-bottom-tools [data-volume-popup]').click();await page.locator('#popup-volume').fill('0.5');await page.locator('#close-volume').click();assert.equal(await nativeTransport(),beforeVolume);
+ // 0.14.1: Volume saiu do player; continua em Configurações > Seu som (sem comandos de transporte).
+ const beforeVolume=await nativeTransport();assert.equal(await page.locator('#expanded-player [data-volume-popup]').count(),0);await page.evaluate(()=>{const s=document.querySelector('#settings-screen [data-volume-control]');s.value='0.5';s.dispatchEvent(new Event('input',{bubbles:true}));});assert.equal(await nativeTransport(),beforeVolume);
  await page.locator('#back-to-library').click();
 
  // Keep the dedicated playlist page, search and favorites from Alpha 10.

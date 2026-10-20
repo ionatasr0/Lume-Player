@@ -1,3 +1,39 @@
+# Onda Player — 0.14.1-alpha — Controlador minimalista, sem Letras
+
+Sobre a 0.14.0 (branch `onda-0.14`), no branch `onda-0.14.1`. versionCode **19**, mesma chave;
+instala por cima sem perder dados.
+
+## O que mudou
+- **Onda Letras removido por completo**, a pedido: interface, botão, diálogo, `android-lyrics.*`,
+  `NativeLyrics.java`, `LyricsMetadata.java`, métodos `readLyrics`/`saveLyrics`/`chooseLyrics` da ponte,
+  seletor de arquivo e testes/fixtures de letras. Letras guardadas pela 0.13/0.14 em `files/lyrics`
+  são apagadas ao abrir (arquivos de música nunca são tocados). Configurações antigas com
+  `lyricsOpen`/`playerMode:'lyrics'` voltam para a capa.
+- **Controlador minimalista**: os cinco comandos (aleatório, anterior, play/pausa, próxima, repetição)
+  ficam sem fundo, sem borda e sem sombra, com área de toque de 48 px (play: 72 px). Aleatório e
+  repetição ligados mostram o ícone em destaque e um ponto embaixo. Favorito e recolher também sem fundo.
+- **Volume saiu do player** (botão e painel). Continua pelos botões físicos e em Configurações > Seu som.
+  A lógica interna de volume não mudou.
+- **EQ no topo**, à esquerda do botão de recolher. Abre o equalizador nativo existente e fica verde
+  quando o equalizador está ligado. A linha de Volume/Equalizador foi removida.
+- **Fundo dinâmico**: cor da capa com saturação e brilho limitados (sem neon), transição de cor de 0,7 s
+  ao trocar de faixa (`@property --art-r/g/b`) e a capa desfocada some e volta (0,2 s + 0,38 s).
+  Nova opção em Configurações > Aparência > **Fundo dinâmico** (desligado: fundo liso do tema).
+  Mantidas as técnicas de desempenho da 0.14 (1/4 do tamanho ampliado 4×, sem camada de tela cheia,
+  sem backdrop-filter nos controles). Arraste medido no Chromium por software: mediana ~30–41 ms.
+- Vinil não foi alterado (só a cor do fundo, compartilhada); testado sem regressão.
+
+## Testes
+- `npm test`: 160 de 161 (a falha é o teste 77 antigo, File/Blob do Node 22). Novo `tests/onda014.test.js`
+  (apresentação, migração, cor calma, letras removidas, controlador sem Volume e EQ no topo, saudação).
+- Navegador: `onda014-browser.cjs` (recepção, saudação, sem Letras/Volume, EQ abre o equalizador, cinco
+  comandos sem fundo com 48 px, 320×480 e paisagem, fundo dinâmico liga/desliga, vinil gira/para/retoma
+  e dorme fechado), `onda012-browser.cjs`, `player-layout-browser.cjs`, `library-engine-browser.cjs` e
+  `launch-browser.cjs` passaram. `onda013-browser.cjs` (letras) foi removido.
+- Não testado em aparelho: botões físicos de volume, transição do fundo com capas reais.
+
+---
+
 # Onda Player — 0.14.0-alpha — Player novo, Letras corrigidas e recepção
 
 Sobre a 0.13.0 (branch `letras-vinyl`), no branch `onda-0.14`. versionCode **18**, mesma chave

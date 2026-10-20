@@ -3,8 +3,13 @@
    Desempenho: a capa é desenhada em 1/4 do tamanho e ampliada 4× (o mesmo desfoque na tela custa ~16× menos),
    e o player continua em camada própria (android-player-layout.css), então arrastar para baixo segue suave. */
 
+/* A cor da capa vem em três números para poder transitar suavemente ao trocar de faixa (0.14.1). */
+@property --art-r{syntax:'<number>';inherits:true;initial-value:64}
+@property --art-g{syntax:'<number>';inherits:true;initial-value:82}
+@property --art-b{syntax:'<number>';inherits:true;initial-value:56}
 #expanded-player.is-expanded{
-  --art: var(--art-rgb, 64 82 56);
+  --art: var(--art-r) var(--art-g) var(--art-b);
+  transition:--art-r .7s ease,--art-g .7s ease,--art-b .7s ease;
   --player-ink:#fff;
   --player-soft:rgb(255 255 255 / .62);
   --player-faint:rgb(255 255 255 / .34);
@@ -32,7 +37,10 @@ html[data-theme=light] #expanded-player.is-expanded{
 #expanded-player.is-expanded::before{content:'';position:fixed;left:-24px;top:-24px;width:calc(25% + 6px);height:calc(14% + 6px);
   transform-origin:0 0;transform:scale(4);z-index:-1;pointer-events:none;
   background:linear-gradient(180deg,rgb(0 0 0 / .18) 0%,color-mix(in srgb,var(--player-tint) 55%,transparent) 62%,var(--player-tint) 100%),var(--onda-art,none) center/cover no-repeat,var(--player-tint);
-  filter:blur(14px) saturate(135%);will-change:transform;backface-visibility:hidden;contain:strict}
+  filter:blur(16px) saturate(120%);will-change:transform;backface-visibility:hidden;contain:strict;
+  opacity:.92;transition:opacity .38s ease}
+/* Troca de faixa: a capa desfocada some e volta em vez de trocar de uma vez (android-glass.js). */
+#expanded-player.is-expanded[data-art-fading=true]::before{opacity:0;transition-duration:.2s}
 html[data-theme=light] #expanded-player.is-expanded::before{background:linear-gradient(180deg,rgb(255 255 255 / .28) 0%,color-mix(in srgb,var(--player-tint) 60%,transparent) 62%,var(--player-tint) 100%),var(--onda-art,none) center/cover no-repeat,var(--player-tint)}
 #expanded-player.is-expanded:not([data-has-art=true])::before{display:none}
 
@@ -43,66 +51,55 @@ html[data-theme=light] #expanded-player.is-expanded::before{background:linear-gr
 #expanded-player.is-expanded .quality-summary{background:var(--player-fill);border:0;color:var(--player-ink);border-radius:999px}
 #expanded-player.is-expanded #expanded-grabber span{background:var(--player-faint)}
 
-/* Botões redondos: fundo translúcido, sem borda */
-#expanded-player.is-expanded :is(.expanded-actions>.icon-button,.expanded-like,.back-to-library,.expanded-header .icon-button,.lyrics-more){
-  background:var(--player-fill);border:0;color:var(--player-ink);box-shadow:none;-webkit-backdrop-filter:none;backdrop-filter:none}
-#expanded-player.is-expanded #expanded-like{border:0;background:var(--player-fill);color:var(--player-ink)}
+/* ===== Controlador minimalista (0.14.1) =====
+   Os cinco comandos ficam sem fundo, sem borda e sem brilho, direto sobre o fundo do player.
+   Área de toque de 48 px (play: 72 px). Volume saiu do player (botões físicos e Configurações > Seu som). */
+#expanded-player.is-expanded .expanded-actions{gap:4px;justify-content:space-between}
+#expanded-player.is-expanded .expanded-actions>:is(.icon-button,#expanded-play){position:relative;display:grid;place-items:center;
+  width:48px;height:48px;min-width:48px;min-height:48px;max-width:none;max-height:none;flex:0 0 48px;padding:0;margin:0;
+  background:transparent!important;border:0!important;border-radius:50%;box-shadow:none!important;color:var(--player-ink);
+  -webkit-backdrop-filter:none;backdrop-filter:none;-webkit-tap-highlight-color:transparent;transition:transform .12s ease,opacity .12s ease}
+#expanded-player.is-expanded .expanded-actions>.icon-button>svg{width:26px;height:26px;margin:0}
+#expanded-player.is-expanded .expanded-actions>.mode-button>svg{width:22px;height:22px}
+#expanded-player.is-expanded .expanded-actions>.mode-button{color:var(--player-soft)}
+#expanded-player.is-expanded .expanded-actions #expanded-play{width:72px;height:72px;min-width:72px;min-height:72px;flex-basis:72px;color:var(--player-ink)!important}
+#expanded-player.is-expanded .expanded-actions #expanded-play>svg{width:46px;height:46px;margin:0}
+#expanded-player.is-expanded .expanded-actions #expanded-play>span{display:none}
+#expanded-player.is-expanded .expanded-actions>:is(.icon-button,#expanded-play):active{transform:scale(.9);opacity:.7}
+#expanded-player.is-expanded .expanded-actions>:is(.icon-button,#expanded-play):focus-visible{outline:2px solid var(--player-soft);outline-offset:2px}
+/* Aleatório e repetição ligados: ícone em destaque e um ponto discreto embaixo, sem fundo. */
+#expanded-player.is-expanded .expanded-actions>.mode-button[aria-pressed=true]{color:var(--player-ink)}
+#expanded-player.is-expanded .expanded-actions>.mode-button[aria-pressed=true]::after{content:'';position:absolute;left:50%;bottom:4px;width:4px;height:4px;margin-left:-2px;border-radius:50%;background:currentColor}
+#expanded-player.is-expanded #repeat-one{position:absolute;top:8px;right:6px;min-width:0;padding:0;background:none;color:currentColor;font-size:9px;font-weight:800}
+html[data-glass=true] #expanded-player.is-expanded .expanded-actions>:is(.icon-button,#expanded-play){background:transparent!important;border:0!important;box-shadow:none!important}
+
+/* Favorito e recolher: sem fundo também, para combinar com o controlador. */
+#expanded-player.is-expanded :is(#expanded-like,.back-to-library){background:transparent!important;border:0!important;box-shadow:none!important;color:var(--player-ink);-webkit-backdrop-filter:none;backdrop-filter:none}
 #expanded-player.is-expanded #expanded-like[aria-pressed=true]{color:#ff8f8f}
-#expanded-player.is-expanded .expanded-actions>.mode-button[aria-pressed=true]{background:var(--player-fill-strong);color:var(--player-ink)}
-#expanded-player.is-expanded .expanded-actions #expanded-play{background:color-mix(in srgb,rgb(var(--art)) 28%,rgb(255 255 255 / .2));color:#fff;box-shadow:0 10px 30px rgb(0 0 0 / .18)}
-html[data-theme=light] #expanded-player.is-expanded .expanded-actions #expanded-play{background:color-mix(in srgb,rgb(var(--art)) 55%,#1d2416);color:#fff}
-#expanded-player.is-expanded:not([data-has-art=true]) .expanded-actions #expanded-play{background:var(--accent);color:var(--accent-ink,#25351a)}
+
+/* Topo: logo e saudação à esquerda; EQ e recolher à direita. */
+#expanded-player.is-expanded .expanded-header{display:flex;align-items:center;gap:6px}
+#expanded-player.is-expanded .expanded-header>.expanded-brand{flex:1 1 auto;min-width:0}
+#expanded-player.is-expanded .player-eq-button{flex:0 0 auto;display:grid;place-items:center;min-width:48px;height:34px;padding:0 12px;margin:0;
+  border:1px solid var(--player-line);border-radius:999px;background:transparent;color:var(--player-ink);
+  font:inherit;font-size:12px;font-weight:750;letter-spacing:1.2px;-webkit-tap-highlight-color:transparent}
+#expanded-player.is-expanded .player-eq-button:active{opacity:.7}
+#expanded-player.is-expanded .player-eq-button:focus-visible{outline:2px solid var(--player-soft);outline-offset:2px}
+#expanded-player.is-expanded .player-eq-button[data-eq-on=true]{border-color:color-mix(in srgb,var(--accent) 60%,transparent);color:var(--accent)}
+html[data-theme=light] #expanded-player.is-expanded .player-eq-button[data-eq-on=true]{color:var(--accent);border-color:var(--accent)}
 
 /* Barra de progresso */
 #expanded-player.is-expanded .onda-progress{background:var(--player-line)}
 #expanded-player.is-expanded .onda-progress-fill{background:color-mix(in srgb,rgb(var(--art)) 18%,var(--player-ink));box-shadow:none}
 
-/* Volume, Equalizador e Letras */
-#expanded-player.is-expanded .expanded-bottom-tools{border-color:var(--player-line);gap:6px}
-#expanded-player.is-expanded .expanded-bottom-tools>button{flex:1 1 0;color:var(--player-soft);background:transparent;border:0;border-radius:999px;-webkit-backdrop-filter:none;backdrop-filter:none}
-#expanded-player.is-expanded .expanded-bottom-tools>button[aria-pressed=true]{background:var(--player-fill-strong);color:var(--player-ink)}
-
 /* Queixo */
 #expanded-player.is-expanded .player-queixo{background:var(--player-fill);border-color:var(--player-line);color:var(--player-ink);-webkit-backdrop-filter:none;backdrop-filter:none}
 #expanded-player.is-expanded .player-queixo .queixo-label{color:var(--player-soft)}
 
-/* ===== Letras ===== */
-#expanded-player.is-expanded[data-player-mode=lyrics] .player-track-info{display:grid;grid-template-columns:auto minmax(0,1fr) auto;grid-template-rows:auto auto auto;column-gap:16px;row-gap:4px;align-items:center;min-height:0;padding:4px 0 0;margin-bottom:14px;overflow:visible}
-#expanded-player.is-expanded[data-player-mode=lyrics] .lyrics-compact-cover{position:static;grid-row:1/4;grid-column:1;width:min(30vw,124px);height:min(30vw,124px);border-radius:16px;border:0;box-shadow:0 14px 34px rgb(0 0 0 / .28)}
-#expanded-player.is-expanded[data-player-mode=lyrics] .player-track-info>.eyebrow{display:none}
-#expanded-player.is-expanded[data-player-mode=lyrics] .now-title-row{display:contents}
-#expanded-player.is-expanded[data-player-mode=lyrics] .expanded-details h2{grid-column:2;grid-row:1;align-self:end;font-size:clamp(20px,6vw,27px);line-height:1.15;letter-spacing:-.6px;margin:0;-webkit-line-clamp:2}
-#expanded-player.is-expanded[data-player-mode=lyrics] #expanded-like{grid-column:3;grid-row:1/4;width:44px;height:44px;min-width:44px;min-height:44px;flex-basis:44px}
-#expanded-player.is-expanded[data-player-mode=lyrics] #expanded-like svg{width:21px;height:21px}
-#expanded-player.is-expanded[data-player-mode=lyrics] .expanded-artist{grid-column:2;grid-row:2;font-size:15px;margin:0}
-#expanded-player.is-expanded[data-player-mode=lyrics] .expanded-tags{grid-column:2;grid-row:3;align-self:start;margin:4px 0 0}
-#expanded-player.is-expanded[data-player-mode=lyrics] :is(.expanded-album,.technical-info,.expanded-wave){display:none}
+/* Fundo dinâmico desligado (Configurações > Aparência): fundo do tema, sem capa desfocada. */
+html[data-dynamic-bg=off] #expanded-player.is-expanded{--player-tint:var(--bg);--player-tint-deep:var(--bg)}
+html[data-dynamic-bg=off] #expanded-player.is-expanded::before{display:none}
+html[data-dynamic-bg=off][data-theme=light] #expanded-player.is-expanded{--player-ink:var(--text)}
 
-.lyrics-heading{min-height:40px;margin-bottom:2px}
-.lyrics-heading>.lyrics-title{display:inline-flex;align-items:center;gap:10px;color:var(--player-soft,var(--muted));font-size:12px;font-weight:650;letter-spacing:1.6px}
-.lyrics-bars{display:inline-flex;align-items:center;gap:3px;height:16px}
-.lyrics-bars i{display:block;width:3px;border-radius:2px;background:currentColor}
-.lyrics-bars i:nth-child(1){height:8px}.lyrics-bars i:nth-child(2){height:16px}.lyrics-bars i:nth-child(3){height:11px}
-#expanded-player.is-expanded .lyrics-heading .lyrics-more{display:grid;place-items:center;width:40px;height:40px;min-width:40px;min-height:40px;border-radius:50%}
-#expanded-player.is-expanded .lyrics-heading .lyrics-more svg{width:20px;height:20px}
-
-/* Versos: mais próximos, verso atual em destaque, passados e próximos suaves */
-.lyrics-viewport{mask-image:linear-gradient(transparent,#000 5%,#000 84%,transparent)}
-.lyrics-lines{padding:6px 0 55%}
-.lyric-line{min-height:0;padding:6px 2px;font-size:clamp(21px,6.3vw,28px);font-weight:700;line-height:1.24;letter-spacing:-.5px;
-  color:var(--player-ink,var(--text));opacity:.4;transform-origin:left center;transform:scale(.97);
-  transition:opacity .28s ease,transform .28s ease}
-.lyric-line.is-past{opacity:.24}
-.lyric-line.is-current{color:var(--player-ink,var(--text));opacity:1;transform:none}
-.lyrics-viewport[data-synced=false] .lyric-line{opacity:.86;transform:none;font-weight:600}
-.lyrics-source{color:var(--player-faint,var(--muted))}
-.lyrics-status{color:var(--player-soft,var(--muted))}
-.lyrics-dialog-actions{display:flex;flex-wrap:wrap;gap:8px}
-@media(prefers-reduced-motion:reduce){.lyric-line{transition:none;transform:none}}
-body.reduce-motion .lyric-line{transition:none;transform:none}
-@media(max-height:680px){
-  #expanded-player.is-expanded[data-player-mode=lyrics] .lyrics-compact-cover{width:86px;height:86px;border-radius:12px}
-  #expanded-player.is-expanded[data-player-mode=lyrics] .player-track-info{margin-bottom:6px}
-  .lyric-line{font-size:21px;padding-block:5px}
-}
-html[data-glass=true] #expanded-player.is-expanded .expanded-bottom-tools>button[aria-pressed=true]{background:var(--player-fill-strong);color:var(--player-ink);font-weight:650;border-color:transparent}
+@media(prefers-reduced-motion:reduce){#expanded-player.is-expanded{transition:none}#expanded-player.is-expanded::before{transition:none}}
+body.reduce-motion #expanded-player.is-expanded,body.reduce-motion #expanded-player.is-expanded::before{transition:none}

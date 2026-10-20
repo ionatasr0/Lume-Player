@@ -60,6 +60,7 @@ let offlineControls = null;
 let musicDiscoveryControls=null;
 let homeShell=null,playerLayout=null,libraryEngine=null,playerModes=null;
 let playerView=migratePlayerSettings(saved);
+let dynamicBackground=saved.dynamicBackground!==false;
 let libraryFlacOnly=false;
 let playlists=null,logoGreeting=null,navigation=null,queueViews=[],trackEditor=null,playerPages=null,albumSelection=null;
 const systemMotion=matchMedia('(prefers-reduced-motion: reduce)');
@@ -79,7 +80,7 @@ function saveSettings() {
     favorites:[...state.favorites],trackOverrides,currentId:libraryLoaded?state.currentId:saved.currentId,
     queue:libraryLoaded?[...state.queue]:saved.queue,baseQueue:libraryLoaded?[...state.baseQueue]:saved.baseQueue,shuffle:libraryLoaded?state.shuffle:saved.shuffle,
     volume:sound.volume,muted:sound.muted,repeat:state.repeat,layoutMode:'expanded',animations:state.animations,swipeTabs:state.swipeTabs,
-    barCollapsed:state.barCollapsed,homePlaylistId:state.homePlaylistId,theme:state.theme,glass:state.glass,equalizer:state.equalizer,coverStyle:playerView.coverStyle,lyricsOpen:playerView.lyricsOpen
+    barCollapsed:state.barCollapsed,homePlaylistId:state.homePlaylistId,theme:state.theme,glass:state.glass,equalizer:state.equalizer,coverStyle:playerView.coverStyle,dynamicBackground
   })); } catch {}
 }
 
@@ -87,7 +88,7 @@ function updateAppearance() {
   applyAppearance(document.documentElement,state);
   globalThis.OndaAndroid?.setAppearance?.(state.theme);
   document.querySelector('meta[name="theme-color"]').content=state.theme==='light'?'#f5f7f1':state.theme==='amoled'?'#000000':'#101210';
-  $('settings-theme').value=state.theme;$('settings-style').value=state.glass?'glass':'original';$('settings-cover-style').value=playerView.coverStyle;
+  $('settings-theme').value=state.theme;$('settings-style').value=state.glass?'glass':'original';$('settings-cover-style').value=playerView.coverStyle;document.documentElement.dataset.dynamicBg=dynamicBackground?'on':'off';$('settings-dynamic-bg').checked=dynamicBackground;
 }
 
 function toast(message, duration = 3600) {
@@ -799,6 +800,7 @@ function setupWorkspace() {
   updateAppearance();
   $('settings-theme').addEventListener('change',event=>{state.theme=event.target.value;updateAppearance();saveSettings();});
   $('settings-style').addEventListener('change',event=>{state.glass=event.target.value==='glass';updateAppearance();saveSettings();});
+  $('settings-dynamic-bg').addEventListener('change',event=>{dynamicBackground=event.target.checked;updateAppearance();saveSettings();});
   $('settings-cover-style').addEventListener('change',event=>{playerView={...playerView,coverStyle:cleanCoverStyle(event.target.value)};playerModes?playerModes.setCoverStyle(playerView.coverStyle):saveSettings();});
   setupEqualizer({media:audio,initial:state.equalizer,onChange:value=>{state.equalizer=value;saveSettings();}});
   $('settings-equalizer').addEventListener('click',()=>{$('equalizer-dialog').showModal();});
@@ -866,7 +868,7 @@ function setupWorkspace() {
   for(const button of document.querySelectorAll('[data-volume-popup]'))button.addEventListener('click',()=>setVolumePopover($('volume-popover').hidden));
   globalThis.__ondaNavigateBack=()=>{if(state.section==='files'&&state.filter==='playlists'&&playlists.active){playlists.select(null);state.query='';$('search').value='';renderLibrary();window.scrollTo({top:0,behavior:'instant'});return true;}if(state.section!=='home'){navigation.show('home');return true;}return false;};
   playerLayout=setupPlayerLayout({panel:$('expanded-player'),space:$('player-art-space'),stage:$('media-stage'),greeting:$('player-greeting-text'),motionEnabled:motionAllowed});
-  playerModes=setupPlayerModes({panel:$('expanded-player'),media:audio,getTrack:current,initial:playerView,onChange:value=>{playerView=value;saveSettings();},seek:seekTo,motionEnabled:motionAllowed,notify:toast,layout:playerLayout});
+  playerModes=setupPlayerModes({panel:$('expanded-player'),media:audio,getTrack:current,initial:playerView,onChange:value=>{playerView=value;saveSettings();},motionEnabled:motionAllowed,layout:playerLayout});
   logoGreeting.greet();
   let lastGreeting=Date.now();
   document.addEventListener('visibilitychange',()=>{if(!document.hidden && Date.now()-lastGreeting>5000){lastGreeting=Date.now();logoGreeting.greet();}});
