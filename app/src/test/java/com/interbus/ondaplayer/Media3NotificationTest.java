@@ -22,7 +22,13 @@ import org.robolectric.shadows.ShadowLooper;
 @Config(sdk={28,35})
 @LooperMode(LooperMode.Mode.PAUSED)
 public class Media3NotificationTest {
-  @Rule public ShadowMediaCodecConfig codecs=ShadowMediaCodecConfig.forAllSupportedMimeTypes();
+  @Rule public ShadowMediaCodecConfig codecs=codecRule();
+  /** O nome do construtor do rule mudou entre versões do Media3; usa o que existir. */
+  private static ShadowMediaCodecConfig codecRule(){
+    for(String name:new String[]{"withAllDefaultSupportedCodecs","forAllSupportedMimeTypes"})
+      try{return (ShadowMediaCodecConfig)ShadowMediaCodecConfig.class.getMethod(name).invoke(null);}catch(ReflectiveOperationException ignored){}
+    throw new AssertionError("ShadowMediaCodecConfig sem construtor conhecido");
+  }
   private static JSONObject demo()throws JSONException{return new JSONObject().put("id","demo-horizonte").put("title","Horizonte").put("artist","Estúdio ONDA").put("demo",true).put("asset","audio/horizonte.mp3").put("duration",32);}
   private static String describe(Collection<Notification> all){
     StringBuilder out=new StringBuilder();
