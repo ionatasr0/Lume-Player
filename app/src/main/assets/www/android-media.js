@@ -26,7 +26,7 @@ export function createNativeMedia(element) {
     paused:{get:()=>video?element.paused:paused},
     ended:{get:()=>video?element.ended:ended},
     duration:{get:()=>video?element.duration:duration},
-    currentTime:{get:()=>video?element.currentTime:position,set:value=>{const time=Math.max(0,Number(value)||0);if(video)element.currentTime=time;else{position=time;ended=false;command({action:'seek',position:Math.round(time*1000)});emit('timeupdate');}}},
+    currentTime:{get:()=>video?element.currentTime:position,set:value=>{const time=Math.max(0,Number(value)||0);if(video)element.currentTime=time;else{emit('seeking');position=time;ended=false;command({action:'seek',position:Math.round(time*1000)});emit('timeupdate');emit('seeked');}}},
     volume:{get:()=>volume,set:value=>{volume=Math.max(0,Math.min(1,Number(value)||0));setVolume();}},
     muted:{get:()=>muted,set:value=>{muted=!!value;setVolume();}},
     playbackRate:{get:()=>1},

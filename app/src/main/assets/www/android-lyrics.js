@@ -39,6 +39,19 @@ export function activeLyricIndex(lines,seconds){
   return low-1;
 }
 
+/**
+ * 0.14.2 — relógio das letras que não anda para trás.
+ * O MediaPlayer às vezes informa uma posição um pouco atrás da anterior (MP3 VBR). Enquanto toca sem seek,
+ * o tempo exibido só avança: uma amostra atrasada é "segurada" até o áudio alcançar.
+ * Volta para trás só com reset (seek, troca de faixa, toque num verso) ou queda real maior que 1,5 s.
+ */
+export const BACKWARD_TOLERANCE=1.5;
+export function advanceClock(shown,sample,reset=false){
+  if(!Number.isFinite(sample))return shown;
+  if(reset||!Number.isFinite(shown)||sample<shown-BACKWARD_TOLERANCE)return sample;
+  return Math.max(shown,sample);
+}
+
 let requestSerial=0;
 function nativeClient(bridge){
   const pending=new Map();
@@ -73,7 +86,7 @@ export function setupLyrics({panel,viewport,media,getTrack,seek,motionEnabled,no
   const list=viewport.querySelector('.lyrics-lines'),status=viewport.querySelector('.lyrics-status'),source=panel.querySelector('.lyrics-source');
   const dialog=document.getElementById('lyrics-dialog'),textarea=document.getElementById('lyrics-text'),dialogStatus=document.getElementById('lyrics-dialog-status');
   const bridge=globalThis.OndaAndroid,request=bridge?.readLyrics?nativeClient(bridge):null,store=webStore(),cache=new Map();
-  let trackKey='',trackId=null,data={},chosen=chooseLyricsSource(),nodes=[],active=-1,visible=false,frame=null,manualUntil=0,anchorTime=0,anchorWall=0,dialogTrack=null,loadSerial=0;
+  let shownTime=NaN,resetClock=true,trackKey='',trackId=null,data={},chosen=chooseLyricsSource(),nodes=[],active=-1,visible=false,frame=null,manualUntil=0,anchorTime=0,anchorWall=0,dialogTrack=null,loadSerial=0;
   function key(track){return track?`${track.id}|${track.lastModified||0}|${track.fileSize||0}|${track.nativeSource?.uri||''}`:'';}
   function remember(k,value){cache.delete(k);cache.set(k,value);if(cache.size>20)cache.delete(cache.keys().next().value);}
   // 0.14: a posição do verso é medida em relação à área de rolagem (getBoundingClientRect).
@@ -111,15 +124,17 @@ export function setupLyrics({panel,viewport,media,getTrack,seek,motionEnabled,no
       if(chosen.synced){node.type='button';node.dataset.lyricIndex=String(index);node.setAttribute('aria-label',`${line.text} — ${Math.floor(line.time/60)}:${String(Math.floor(line.time%60)).padStart(2,'0')}`);}
       nodes.push(node);fragment.append(node);
     }
-    list.append(fragment);viewport.scrollTop=0;highlight(Number(media.currentTime)||0,true);
+    list.append(fragment);viewport.scrollTop=0;resetClock=true;highlight(clock(Number(media.currentTime)||0),true);
   }
-  function sync(){anchorTime=Number(media.currentTime)||0;anchorWall=performance.now();if(visible)highlight(anchorTime);schedule();}
+  function clock(sample){shownTime=advanceClock(shownTime,sample,resetClock);resetClock=false;return shownTime;}
+  function sync(){anchorTime=Number(media.currentTime)||0;anchorWall=performance.now();const time=clock(anchorTime);if(visible)highlight(time);schedule();}
+  const jump=()=>{resetClock=true;sync();};
   function tick(){
     frame=null;if(!visible||media.paused||media.ended||!chosen.synced)return;
     const elapsed=(performance.now()-anchorWall)/1000;
     // Native state already arrives twice a second. Bound stale interpolation
     // during buffering/disconnection so it cannot run away from the real clock.
-    highlight(anchorTime+Math.min(.65,elapsed)*(Number(media.playbackRate)||1));
+    highlight(clock(anchorTime+Math.min(.65,elapsed)*(Number(media.playbackRate)||1)));
     // Once this native sample is stale, sleep until the next real media event.
     // This also avoids an idle animation loop during buffering/disconnection.
     if(elapsed<.65)schedule();
@@ -152,8 +167,10 @@ export function setupLyrics({panel,viewport,media,getTrack,seek,motionEnabled,no
   function resumeFollow(){if(manualUntil&&performance.now()>=manualUntil){manualUntil=0;follow.hidden=true;scrollToActive();}}
   // Reuse native timeupdate; no polling timer for manual-follow recovery.
   media.addEventListener('timeupdate',()=>{sync();if(visible)resumeFollow();});
-  for(const event of ['play','pause','ended','seeking','seeked','ratechange'])media.addEventListener(event,sync);
-  list.addEventListener('click',event=>{const button=event.target.closest('[data-lyric-index]');if(!button||!chosen.synced)return;manualUntil=0;follow.hidden=true;seek(chosen.lines[Number(button.dataset.lyricIndex)].time);sync();});
+  for(const event of ['play','pause','ratechange'])media.addEventListener(event,sync);
+  // Seek, fim e troca de faixa liberam o relógio para voltar.
+  for(const event of ['seeking','seeked','ended','emptied','loadstart'])media.addEventListener(event,jump);
+  list.addEventListener('click',event=>{const button=event.target.closest('[data-lyric-index]');if(!button||!chosen.synced)return;manualUntil=0;follow.hidden=true;resetClock=true;seek(chosen.lines[Number(button.dataset.lyricIndex)].time);jump();});
   function openDialog(){
     dialogTrack=getTrack()?.id;if(!dialogTrack)return;
     textarea.value=data.user?.text||'';dialogStatus.textContent=chosen.source&&chosen.source!=='user'?'A letra da pasta ou embutida tem prioridade sobre a letra adicionada.':'Letras adicionadas ficam só no Onda. O arquivo de música permanece intacto.';

@@ -54,3 +54,16 @@ test('Share lists only verses; pauses never count toward the four-line limit',()
   assert.deepEqual(selectExcerpt(verses,0,3),['Um','Dois','Três','Quatro']);assert.deepEqual(selectExcerpt(verses,0,4),[]);
   assert.equal(shareable({source:'sidecar',lines:parseLrc('[00:01]\n[00:02]…').lines}),false);
 });
+
+// 0.14.2 — o verso não volta para trás
+import {advanceClock,BACKWARD_TOLERANCE} from '../app/src/main/assets/www/android-lyrics.js';
+test('lyric clock: late native samples are held; real drops, seeks and track changes reset',()=>{
+  let shown=NaN;const step=(s,reset)=>shown=advanceClock(shown,s,reset);
+  step(10);step(10.5);assert.equal(step(10.3),10.5,'amostra atrasada (VBR) é segurada');assert.equal(step(10.45),10.5);assert.equal(step(10.9),10.9,'alcançou e segue');
+  assert.equal(step(10.9-BACKWARD_TOLERANCE-.01),10.9-BACKWARD_TOLERANCE-.01,'queda real > 1,5 s volta');
+  step(50);assert.equal(step(49,true),49,'seek, troca de faixa ou toque no verso volta na hora');
+  assert.equal(advanceClock(12,NaN),12);
+  // Com o relógio monotônico, o índice ativo nunca diminui enquanto toca.
+  const lines=[0,2,4,6,8].map(time=>({time,text:'v'+time}));let last=-1;shown=NaN;
+  for(const s of [1.9,2.05,1.98,2.4,3.99,3.95,4.01,4.0,6.2,6.1]){const i=activeLyricIndex(lines,step(s));assert.ok(i>=last,`índice voltou em ${s}`);last=i;}
+});
