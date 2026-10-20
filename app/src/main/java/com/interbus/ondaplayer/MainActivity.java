@@ -20,6 +20,8 @@ import org.json.JSONObject;
 public final class MainActivity extends Activity {
   static final String ORIGIN = "https://appassets.androidplatform.net/";
   private static WeakReference<MainActivity> active = new WeakReference<>(null);
+  /** App na tela (entre onResume e onPause): só então o serviço envia a posição a cada 0,5 s. */
+  static volatile boolean visible;
   private final Handler main = new Handler(Looper.getMainLooper());
   private WebView web;
   private ValueCallback<Uri[]> fileCallback;
@@ -269,7 +271,8 @@ public final class MainActivity extends Activity {
       if(web!=null)web.evaluateJavascript("window.__ondaOpenPlayer && window.__ondaOpenPlayer()",null);
     }
   }
-  @Override protected void onResume(){super.onResume();if(web!=null)web.onResume();publishState(PlaybackService.snapshot);if(web!=null)web.evaluateJavascript("window.__ondaLibraryResume && window.__ondaLibraryResume()",null);}
+  @Override protected void onPause(){visible=false;super.onPause();}
+  @Override protected void onResume(){super.onResume();visible=true;if(web!=null)web.onResume();publishState(PlaybackService.snapshot);if(web!=null)web.evaluateJavascript("window.__ondaLibraryResume && window.__ondaLibraryResume()",null);}
   @Override protected void onDestroy(){
     if(share!=null)share.close();
     if(lyrics!=null)lyrics.close();
@@ -443,7 +446,9 @@ public final class MainActivity extends Activity {
             else publishEqualizer(NativeEqualizer.snapshot(MainActivity.this));
           }else if(action.equals("play")) {
             if(Build.VERSION.SDK_INT>=33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)!=PackageManager.PERMISSION_GRANTED)requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS},42);
-            startForegroundService(PlaybackIntents.command(MainActivity.this,"play").putExtra("payload",json));
+            // Serviço já existe: comando direto (o app está na tela; o Media3 entra em primeiro plano ao tocar).
+            if(PlaybackService.instance!=null)PlaybackService.instance.handle(data);
+            else startForegroundService(PlaybackIntents.command(MainActivity.this,"play").putExtra("payload",json));
           }else if(PlaybackService.instance!=null)PlaybackService.instance.handle(data);
           else if(action.equals("video")){NativeSessionStore.selectVideo(MainActivity.this,data);OndaWidgets.updateAll(MainActivity.this);}
           else if(action.equals("sleep")){

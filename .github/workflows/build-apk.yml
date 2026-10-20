@@ -52,6 +52,10 @@ jobs:
       - name: Gradle - compilar, testar, lint e assinar o APK
         run: python3 build.py
 
+      - name: Resumo do lint (anotações)
+        if: always()
+        run: python3 tests/ci_lint_report.py
+
       - name: Guardar dependências do build
         if: always() && steps.deps-cache.outputs.cache-hit != 'true'
         uses: actions/cache/save@v4

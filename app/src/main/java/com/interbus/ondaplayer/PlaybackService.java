@@ -5,6 +5,7 @@ import android.content.*;
 import android.media.AudioManager;
 import android.os.*;
 import androidx.media3.common.*;
+import androidx.media3.exoplayer.ExoPlayer;
 import androidx.media3.session.*;
 import com.google.common.collect.ImmutableList;
 import com.google.common.util.concurrent.Futures;
@@ -75,6 +76,8 @@ public final class PlaybackService extends MediaSessionService {
     NotificationChannel channel=new NotificationChannel("onda_playback","Reprodução do Onda",NotificationManager.IMPORTANCE_LOW);
     channel.setDescription("Controles da música, Bluetooth e tela bloqueada");channel.setShowBadge(false);manager.createNotificationChannel(channel);
     controller=new OndaAudioController(this);player=controller.player();player.addListener(events);
+    // O ExoPlayer já nasce com um audioSessionId e só avisa quando ele muda: o EQ liga no id inicial também.
+    if(player instanceof ExoPlayer)equalizer.attach(((ExoPlayer)player).getAudioSessionId());
     DefaultMediaNotificationProvider provider=new DefaultMediaNotificationProvider.Builder(this).setNotificationId(NOTIFICATION).setChannelId("onda_playback").build();
     provider.setSmallIcon(R.drawable.ic_wave);setMediaNotificationProvider(provider);
     SessionTransport transport=new SessionTransport(player,new SessionTransport.Commands(){
@@ -163,13 +166,17 @@ public final class PlaybackService extends MediaSessionService {
     }
   }
 
+  private String timelineKey="";
   private void setQueue(JSONObject data){
     JSONArray incoming=data.optJSONArray("queue");if(incoming!=null){queue=incoming;queueSnapshot=incoming.toString();}
     if(data.has("repeat"))repeat=data.optString("repeat","off");
     if(data.has("shuffle"))shuffle=data.optBoolean("shuffle");
     JSONArray incomingOrder=data.optJSONArray("order");
     if(incomingOrder!=null){order.clear();for(int i=0;i<incomingOrder.length();i++)order.add(incomingOrder.optString(i));}
-    syncTimeline();persistSession();
+    // O app reenvia a fila a cada redesenho; só refaz a timeline quando algo mudou de verdade.
+    String key=queueSnapshot+"|"+repeat+"|"+shuffle+"|"+(current!=null?current.optString("id"):"");
+    if(!key.equals(timelineKey)){timelineKey=key;syncTimeline();}
+    persistSession();
   }
   private void editMetadata(JSONObject edited){
     if(edited==null||current==null||!edited.optString("id").equals(current.optString("id")))return;
@@ -179,7 +186,7 @@ public final class PlaybackService extends MediaSessionService {
         JSONObject item=queue.optJSONObject(i);
         if(item!=null&&item.optString("id").equals(current.optString("id")))for(String field:new String[]{"title","artist","album"})item.put(field,current.optString(field));
       }
-      queueSnapshot=queue.toString();syncTimeline();emit(true);
+      queueSnapshot=queue.toString();timelineKey="";syncTimeline();emit(true);
     }catch(JSONException ignored){}
   }
   private void handleWidget(String request){
@@ -248,7 +255,7 @@ public final class PlaybackService extends MediaSessionService {
   private void play(){
     if(current==null)restoreBookmark();if(current==null){shutdown();return;}
     if(current.optBoolean("video")){emit(false);return;}
-    ensureForeground();
+    // Primeiro plano: o Media3 cuida ao tocar; o aviso provisório fica só para partidas a frio (onStartCommand/widget).
     if(player.getMediaItemCount()==0){load(current,true);return;}
     playWhenReady=true;
     if(player.getPlaybackState()==Player.STATE_ENDED)seek(0);
@@ -256,7 +263,8 @@ public final class PlaybackService extends MediaSessionService {
     applyVolume();player.play();
   }
   private void pause(){playWhenReady=false;stopSampling();player.pause();handler.removeCallbacks(ticker);handler.removeCallbacks(historyRecorder);historyScheduled=false;emit(true);}
-  private void dropForeground(){if(!isPlaying()&&player.getMediaItemCount()==0)stopForeground(STOP_FOREGROUND_DETACH);}
+  // Sem faixa carregada (falha ou widget sem música) não sobra o aviso "Preparando seu som…" na barra.
+  private void dropForeground(){if(!isPlaying()&&player.getMediaItemCount()==0)stopForeground(STOP_FOREGROUND_REMOVE);}
   private void seek(long target){
     if(player.getMediaItemCount()==0){resumePosition=Math.max(0,target);return;}
     long bounded=Math.max(0,duration()>0?Math.min(duration(),target):target);sampleListening();
@@ -294,7 +302,10 @@ public final class PlaybackService extends MediaSessionService {
       if(closing)return;fail("O motor de áudio não conseguiu reproduzir este arquivo ("+exception.getErrorCodeName()+"). Confira o arquivo e a permissão.");
     }
     @Override public void onEvents(Player source,Player.Events changes){
-      if(closing||loading)return;prepared=source.getPlaybackState()==Player.STATE_READY;playWhenReady=source.getPlayWhenReady();
+      if(closing||loading)return;
+      // Carregamento em partes, volume e timeline não mudam o estado do Onda: sem emitir, sem widget, sem notificação.
+      if(!changes.containsAny(Player.EVENT_PLAYBACK_STATE_CHANGED,Player.EVENT_PLAY_WHEN_READY_CHANGED,Player.EVENT_IS_PLAYING_CHANGED,
+        Player.EVENT_MEDIA_ITEM_TRANSITION,Player.EVENT_POSITION_DISCONTINUITY,Player.EVENT_PLAYER_ERROR))return;prepared=source.getPlaybackState()==Player.STATE_READY;playWhenReady=source.getPlayWhenReady();
       if(prepared){loadingPosition=0;lastDuration=duration();}
       if(isPlaying()){
         if(!listenWasPlaying){listenPosition=position();listenWasPlaying=true;}
@@ -390,8 +401,10 @@ public final class PlaybackService extends MediaSessionService {
   private long duration(){long value=player!=null?player.getDuration():C.TIME_UNSET;return value!=C.TIME_UNSET?Math.max(0,value):current!=null?(long)(current.optDouble("duration",0)*1000):0;}
   private void applyVolume(){if(player!=null)player.setVolume(muted?0:volume*sleepGain*equalizer.volumeScale());}
   private PendingIntent openApp(){return PendingIntent.getActivity(this,0,new Intent(this,MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),PendingIntent.FLAG_UPDATE_CURRENT|PendingIntent.FLAG_IMMUTABLE);}
+  private String buttonsKey="";
   private void updateButtons(){
     if(session==null)return;
+    String key=shuffle+"|"+favorite();if(key.equals(buttonsKey))return;buttonsKey=key;
     session.setMediaButtonPreferences(ImmutableList.of(
       new CommandButton.Builder(shuffle?CommandButton.ICON_SHUFFLE_ON:CommandButton.ICON_SHUFFLE_OFF).setSessionCommand(new SessionCommand(ACTION_SHUFFLE,Bundle.EMPTY))
         .setDisplayName(shuffle?"Desativar aleatório":"Ativar aleatório").setIconResId(shuffle?R.drawable.ic_notify_shuffle_on:R.drawable.ic_notify_shuffle).setSlots(CommandButton.SLOT_BACK_SECONDARY).build(),
@@ -406,7 +419,8 @@ public final class PlaybackService extends MediaSessionService {
         .put("position",position()/1000.0).put("duration",duration()/1000.0).put("volume",volume).put("muted",muted)
         .put("video",current!=null&&current.optBoolean("video")).put("error",error).put("repeat",repeat)
         .put("shuffle",shuffle).put("favorite",favorite()).put("modesChanged",NativeModeStore.pending(this)).put("sleep",sleepState()).toString();
-      MainActivity.publishState(snapshot);
+      // Atualizações periódicas (posição) só vão ao WebView com o app na tela; ao voltar, onResume publica o estado.
+      if(notify||MainActivity.visible)MainActivity.publishState(snapshot);
     }catch(JSONException ignored){}
     if(notify)updateButtons();syncWidgets(notify);
   }

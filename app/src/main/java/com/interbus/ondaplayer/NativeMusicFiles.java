@@ -56,7 +56,11 @@ final class NativeMusicFiles {
       if(root.equals(id))return true;
       if("com.android.externalstorage.documents".equals(tree.getAuthority()))return id.startsWith(root.endsWith("/")||root.endsWith(":")?root:root+"/");
       Uri rootUri=DocumentsContract.buildDocumentUriUsingTree(tree,root);
-      return Build.VERSION.SDK_INT>=29&&DocumentsContract.isChildDocument(c.getContentResolver(),rootUri,uri);
+      if(Build.VERSION.SDK_INT>=29)return DocumentsContract.isChildDocument(c.getContentResolver(),rootUri,uri);
+      // Android 8–9: isChildDocument não é pública; findDocumentPath (API 26) dá o caminho desde a raiz da árvore.
+      DocumentsContract.Path path=DocumentsContract.findDocumentPath(c.getContentResolver(),uri);
+      List<String> ids=path!=null?path.getPath():null;
+      return ids!=null&&!ids.isEmpty()&&ids.contains(root)&&id.equals(ids.get(ids.size()-1));
     }catch(Exception e){return false;}
   }
   static boolean rememberTree(Context c,Uri tree){
