@@ -1,6 +1,11 @@
 #!/usr/bin/env python3
 """Publica como anotações do Actions (legíveis pela API): avisos do lint por tipo e falhas dos testes nativos."""
-import collections, glob, sys, xml.etree.ElementTree as ET
+import collections, glob, os, re, sys, xml.etree.ElementTree as ET
+if os.path.exists('build.log'):
+    shown=0
+    for line in open('build.log',errors='replace'):
+        if re.search(r'(error:|What went wrong|FAILED|Exception:)',line) and shown<15:
+            shown+=1;print('::error title=Build::'+line.strip()[:900])
 for report in glob.glob('app/build/test-results/testDebugUnitTest/*.xml'):
     for case in ET.parse(report).getroot().iter('testcase'):
         for failure in list(case.findall('failure'))+list(case.findall('error')):

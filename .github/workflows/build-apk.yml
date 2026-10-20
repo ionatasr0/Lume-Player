@@ -50,7 +50,8 @@ jobs:
         run: npm run test:integration
 
       - name: Gradle - compilar, testar, lint e assinar o APK
-        run: python3 build.py
+        shell: bash
+        run: set -o pipefail; python3 build.py 2>&1 | tee build.log
 
       - name: Resumo do lint (anotações)
         if: always()
