@@ -5,6 +5,8 @@ export function decodeLyrics(bytes){
   try{return new TextDecoder('utf-8',{fatal:true}).decode(bytes);}
   catch{return new TextDecoder('iso-8859-1').decode(bytes);}
 }
+/** Linha sem letra nem número ("", "...", "…", "—", "-", "♪", "♫", "•"): marca de pausa/instrumental. */
+export const isPauseText=text=>!/[\p{L}\p{N}]/u.test(String(text??''));
 export function parseLrc(value){
   const text=typeof value==='string'?value.replace(/^\uFEFF/,'').replace(/\r\n?/g,'\n'):'';
   if(!text.trim()||text.length>MAX_LYRICS_CHARS)return {synced:false,lines:[]};
@@ -18,11 +20,11 @@ export function parseLrc(value){
       if(row.slice(end,match.index).trim()||Number(match[2])>=60)break;
       times.push(Math.max(0,Number(match[1])*60+Number(match[2])+Number(`0.${match[3]||0}`)+offset));end=match.index+match[0].length;
     }
-    if(times.length){const line=row.slice(end).trim();for(const time of times)if(timed.length<MAX_LINES)timed.push({time,text:line});}
-    else plain.push({time:null,text:row.trim()});
+    if(times.length){const line=row.slice(end).trim(),isPause=isPauseText(line);for(const time of times)if(timed.length<MAX_LINES)timed.push({time,text:isPause?'':line,isPause});}
+    else{const line=row.trim();plain.push({time:null,text:line,isPause:isPauseText(line)});}
   }
   if(timed.length)return {synced:true,lines:timed.sort((a,b)=>a.time-b.time)};
-  return {synced:false,lines:plain.some(line=>line.text)?plain:[]};
+  return {synced:false,lines:plain.some(line=>!line.isPause)?plain:[]};
 }
 export function chooseLyricsSource({sidecar='',synced='',plain='',user={}}={}){
   for(const [text,source,label] of [[sidecar,'sidecar','LRC da pasta'],[synced,'synced','Letra embutida sincronizada'],[plain,'plain','Letra embutida'],[user?.text,'user',user?.name||'Letra adicionada']]){
@@ -93,13 +95,20 @@ export function setupLyrics({panel,viewport,media,getTrack,seek,motionEnabled,no
     scrollToActive(instant);
   }
   function render(){
-    chosen=chooseLyricsSource(data);share.disabled=!chosen.lines.some(line=>line.text.trim());follow.hidden=true;active=-1;nodes=[];list.replaceChildren();source.textContent=chosen.label;
+    chosen=chooseLyricsSource(data);share.disabled=!chosen.lines.some(line=>!line.isPause&&line.text.trim());follow.hidden=true;active=-1;nodes=[];list.replaceChildren();source.textContent=chosen.label;
     viewport.dataset.synced=String(chosen.synced);status.hidden=chosen.lines.length>0;
     status.querySelector('p').textContent='Sem letras por enquanto. A música continua.';
     const fragment=document.createDocumentFragment();
     for(const [index,line] of chosen.lines.entries()){
-      const node=document.createElement(chosen.synced?'button':'p');node.className='lyric-line';node.textContent=line.text||'\u00a0';
-      if(chosen.synced){node.type='button';node.dataset.lyricIndex=String(index);node.setAttribute('aria-label',`${line.text||'Pausa'} — ${Math.floor(line.time/60)}:${String(Math.floor(line.time%60)).padStart(2,'0')}`);}
+      // 0.14.2: pausa/instrumental vira um marcador compacto "•••" (não um verso invisível do tamanho de uma linha).
+      // Continua na linha do tempo: tira o destaque do verso anterior na hora certa e recebe a rolagem.
+      if(line.isPause){
+        const node=document.createElement('div');node.className=chosen.synced?'lyric-pause':'lyric-gap';node.setAttribute('aria-hidden','true');
+        if(chosen.synced)node.append(...[0,1,2].map(()=>document.createElement('i')));
+        nodes.push(node);fragment.append(node);continue;
+      }
+      const node=document.createElement(chosen.synced?'button':'p');node.className='lyric-line';node.textContent=line.text;
+      if(chosen.synced){node.type='button';node.dataset.lyricIndex=String(index);node.setAttribute('aria-label',`${line.text} — ${Math.floor(line.time/60)}:${String(Math.floor(line.time%60)).padStart(2,'0')}`);}
       nodes.push(node);fragment.append(node);
     }
     list.append(fragment);viewport.scrollTop=0;highlight(Number(media.currentTime)||0,true);

@@ -83,3 +83,15 @@ html[data-theme=light]:not([data-glass=true]) #expanded-player.is-expanded[data-
 }
 @media(prefers-reduced-motion:reduce){.lyric-line{transition:none}}
 body.reduce-motion .lyric-line{transition:none}
+
+/* 0.14.2 — pausa/instrumental: marcador compacto "•••" (≈20 px), pulsa só enquanto está ativo. */
+.lyric-pause{display:flex;align-items:center;gap:7px;height:20px;margin:6px 0;padding:0 6px;color:var(--player-ink,var(--text));opacity:.3;transition:opacity var(--dur-med,.35s) var(--ease-out,ease)}
+.lyric-pause i{display:block;width:6px;height:6px;border-radius:50%;background:currentColor;transform:scale(.85)}
+.lyric-pause.is-current{opacity:.9}
+.lyric-pause.is-current i{animation:onda-pause-pulse 1.5s ease-in-out infinite}
+.lyric-pause.is-current i:nth-child(2){animation-delay:.18s}
+.lyric-pause.is-current i:nth-child(3){animation-delay:.36s}
+@keyframes onda-pause-pulse{0%,100%{opacity:.35;transform:scale(.8)}50%{opacity:1;transform:scale(1.15)}}
+.lyric-gap{height:14px}
+@media(prefers-reduced-motion:reduce){.lyric-pause.is-current i{animation:none;opacity:1;transform:none}}
+body.reduce-motion .lyric-pause.is-current i{animation:none;opacity:1;transform:none}

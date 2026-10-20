@@ -7,7 +7,9 @@ export function selectExcerpt(lines,start,end=start){
   if(a<0||b>=lines.length||b-a>=4)return [];
   return lines.slice(a,b+1).map(line=>String(line.text||''));
 }
-export function shareable(snapshot){return ['sidecar','synced','plain','user'].includes(snapshot?.source)&&snapshot?.lines?.some(line=>line.text.trim());}
+/** 0.14.2: só versos com texto entram no Share; pausas (••• / linhas vazias) ficam de fora e não contam no limite de 4. */
+export const shareVerses=lines=>(lines||[]).filter(line=>!line.isPause&&String(line.text||'').trim());
+export function shareable(snapshot){return ['sidecar','synced','plain','user'].includes(snapshot?.source)&&shareVerses(snapshot?.lines).length>0;}
 function wrap(ctx,text,width){
   const rows=[];
   for(const paragraph of text.split('\n')){
@@ -71,9 +73,9 @@ export function setupShare({getTrack,snapshot,notify}){
   document.getElementById('lyrics-share').addEventListener('click',()=>{
     lyrics=snapshot();const current=getTrack();
     if(!shareable(lyrics)||!current||lyrics.trackId!==current.id)return;
-    track={...current};anchor=end=Math.max(0,lyrics.lines.findIndex(line=>line.text.trim()));list.replaceChildren();lineButtons.length=0;
+    track={...current};lyrics={...lyrics,lines:shareVerses(lyrics.lines)};anchor=end=0;list.replaceChildren();lineButtons.length=0;
     for(const [i,line] of lyrics.lines.entries()){
-      const button=document.createElement('button');button.type='button';button.textContent=line.text||'—';button.setAttribute('aria-pressed','false');
+      const button=document.createElement('button');button.type='button';button.textContent=line.text;button.setAttribute('aria-pressed','false');
       button.addEventListener('click',()=>{if(busy)return;if(anchor===end&&Math.abs(i-anchor)<4)end=i;else anchor=end=i;preview();});
       list.append(button);lineButtons.push(button);
     }

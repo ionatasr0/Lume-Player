@@ -5,7 +5,8 @@ import {execFileSync} from 'node:child_process';
 import {tmpdir} from 'node:os';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
-import {selectExcerpt,shareable,SHARE_SIZE} from '../app/src/main/assets/www/android-share.js';
+import {selectExcerpt,shareable,shareVerses,SHARE_SIZE} from '../app/src/main/assets/www/android-share.js';
+import {parseLrc,isPauseText,activeLyricIndex} from '../app/src/main/assets/www/android-lyrics.js';
 import {cleanBackground} from '../app/src/main/assets/www/android-ambient.js';
 const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'..');
 test('Share preserves a consecutive range, order and blank lines, limited to four',()=>{
@@ -33,4 +34,23 @@ test('release metadata agrees, provider grants read-only images and playback eng
  assert.match(manifest,/OndaShareFileProvider[^>]+exported="false"[^>]+grantUriPermissions="true"/);
  const native=read('app/src/main/java/com/interbus/ondaplayer/NativeShare.java');assert.match(native,/Intent.ACTION_SEND/);assert.match(native,/FLAG_GRANT_READ_URI_PERMISSION/);assert.doesNotMatch(native,/GRANT_WRITE_URI_PERMISSION|MediaPlayer|PlaybackService/);
  assert.match(read('app/src/main/java/com/interbus/ondaplayer/PlaybackService.java'),/MediaPlayer/);
+});
+
+// 0.14.2 — pausas da letra
+test('pauses: empty or punctuation-only cues stay on the timeline as compact pauses',()=>{
+  for(const t of ['','...','…','—','-','♪','♫','•',' ♪ ♪ ','( ... )'])assert.equal(isPauseText(t),true,JSON.stringify(t));
+  for(const t of ['Oi','3','Ação…','♪ Lá lá','É'])assert.equal(isPauseText(t),false,t);
+  const parsed=parseLrc('[00:01]Primeiro\n[02:05.30]\n[00:03]♪\n[00:04]…\n[00:05]Segundo');
+  assert.deepEqual(parsed.lines.map(l=>[l.time,l.text,l.isPause]),[[1,'Primeiro',false],[3,'',true],[4,'',true],[5,'Segundo',false],[125.3,'',true]]);
+  // A pausa tira o destaque do verso anterior na hora certa (o índice ativo cai nela).
+  assert.equal(parsed.lines[activeLyricIndex(parsed.lines,3.5)].isPause,true);
+  assert.equal(parsed.lines[activeLyricIndex(parsed.lines,200)].isPause,true);
+  assert.deepEqual(parseLrc('[00:01]•\n[00:02]...').lines.length,2,'só pausas: continua sincronizada');
+});
+test('Share lists only verses; pauses never count toward the four-line limit',()=>{
+  const lines=parseLrc('[00:01]Um\n[00:02]\n[00:03]Dois\n[00:04]♪\n[00:05]Três\n[00:06]Quatro\n[00:07]Cinco').lines;
+  const verses=shareVerses(lines);
+  assert.deepEqual(verses.map(v=>v.text),['Um','Dois','Três','Quatro','Cinco']);
+  assert.deepEqual(selectExcerpt(verses,0,3),['Um','Dois','Três','Quatro']);assert.deepEqual(selectExcerpt(verses,0,4),[]);
+  assert.equal(shareable({source:'sidecar',lines:parseLrc('[00:01]\n[00:02]…').lines}),false);
 });
