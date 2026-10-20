@@ -50,13 +50,14 @@ const server=http.createServer((req,res)=>{
   for(const value of ['classic','lyrics','vinyl']){
    await mode(value);
    for(const size of [{width:390,height:844},{width:320,height:480},{width:568,height:320}]){
-    await page.setViewportSize(size);await page.waitForTimeout(70);
+    await page.setViewportSize(size);await page.waitForFunction(h=>document.documentElement.style.getPropertyValue('--app-height')===h+'px',size.height,{timeout:3000});await page.waitForTimeout(70);
     const r=await page.evaluate(()=>{
      const panel=document.getElementById('expanded-player'),eq=document.querySelector('.player-eq').getBoundingClientRect(),back=document.getElementById('back-to-library').getBoundingClientRect(),viewport=document.getElementById('lyrics-viewport');
-     return {scroll:panel.scrollHeight-panel.clientHeight,eq:JSON.parse(JSON.stringify(eq)),back:JSON.parse(JSON.stringify(back)),lyricHeight:viewport.clientHeight,buttons:[...document.querySelectorAll('.expanded-actions>button')].map(b=>{const s=getComputedStyle(b),r=b.getBoundingClientRect();return {width:r.width,height:r.height,bg:s.backgroundColor,image:s.backgroundImage,border:s.borderWidth,shadow:s.boxShadow};})};
+     return {scroll:panel.scrollHeight-panel.clientHeight,eq:JSON.parse(JSON.stringify(eq)),back:JSON.parse(JSON.stringify(back)),lyricHeight:viewport.clientHeight,lyricFont:parseFloat(getComputedStyle(document.querySelector('.lyric-line')||document.body).fontSize),hasLine:!!document.querySelector('.lyric-line'),buttons:[...document.querySelectorAll('.expanded-actions>button')].map(b=>{const s=getComputedStyle(b),r=b.getBoundingClientRect();return {width:r.width,height:r.height,bg:s.backgroundColor,image:s.backgroundImage,border:s.borderWidth,shadow:s.boxShadow};})};
     });
     assert.equal(r.buttons.length,5);for(const button of r.buttons){assert.equal(button.bg,'rgba(0, 0, 0, 0)');assert.equal(button.image,'none');assert.equal(button.border,'0px');assert.equal(button.shadow,'none');assert.ok(button.width>=44&&button.height>=44);}
     assert.ok(r.scroll<=1);assert.ok(r.eq.right<=r.back.left+1&&r.eq.top>=0&&r.back.right<=size.width);assert.ok(r.eq.width>=44&&r.eq.height>=44);
+    if(value==='lyrics'&&r.hasLine&&size.width>size.height)assert.ok(r.lyricFont<=22,'0.14.2: fonte da letra na horizontal segue a altura: '+r.lyricFont);
     if(value==='lyrics')assert.ok(r.lyricHeight>=50,'space to read lyrics: '+JSON.stringify({theme,glass,size,r}));
    }
   }
