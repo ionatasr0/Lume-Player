@@ -43,7 +43,9 @@ let direction=1,directionUntil=0;
 export function markDirection(value){direction=value<0?-1:1;directionUntil=performance.now()+1500;}
 export function setupMotion(){
   const panel=document.getElementById('expanded-player');if(!panel?.animate)return;
-  const t=()=>motionTokens();
+  // 0.200 b2: os tokens do CSS são lidos uma vez a cada poucos segundos (getComputedStyle por troca de música custava caro).
+  let tokens=null,tokensAt=0;
+  const t=()=>{const now=performance.now();if(!tokens||now-tokensAt>3000){tokens=motionTokens();tokensAt=now;}return tokens;};
   const expanded=()=>panel.classList.contains('is-expanded');
   const visible=element=>element&&element.offsetParent!==null;
 

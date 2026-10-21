@@ -33,8 +33,8 @@ public final class PlaybackService extends MediaSessionService {
   private String repeat="off",error="",resumeTrackId="";
   private boolean prepared,playWhenReady,countedListen,closing,loading;
   private float volume=.75f,sleepGain=1f,fadeGain=1f;
-  // 0.200 (Onda Labs): fade in/out.
-  private boolean fadeEnabled;private int fadeMs=FadePolicy.DEFAULT_MS;private long fadeStartedAt=-1;
+  // Onda Labs: fade de saída (0.200 b2: só na saída).
+  private boolean fadeEnabled;private int fadeMs=FadePolicy.DEFAULT_MS;
   private final Runnable fader=new Runnable(){@Override public void run(){if(closing)return;updateFade();if(fadeEnabled&&isPlaying())handler.postDelayed(this,40);}};
   private boolean muted,shuffle,sleepAfterTrack;
   private boolean historyScheduled;
@@ -320,10 +320,10 @@ public final class PlaybackService extends MediaSessionService {
         current=track;startListening(track);countedListen=false;loadingPosition=0;error="";
       }
       controller.loudness.reset();
-      // Música nova tocando: entra com fade in.
+      // Música nova: volume normal de novo (o fade da anterior acabou).
       if(isPlaying()||player.getPlayWhenReady())startFade();
     }
-    // Começou a tocar (play ou volta da pausa): fade in. Pausou: para de calcular.
+    // Tocando: acompanha o fim da música. Pausou: para de calcular.
     @Override public void onIsPlayingChanged(boolean playing){
       if(closing)return;
       if(playing)startFade();else handler.removeCallbacks(fader);
@@ -439,14 +439,14 @@ public final class PlaybackService extends MediaSessionService {
   private long duration(){long value=player!=null?player.getDuration():C.TIME_UNSET;return value!=C.TIME_UNSET?Math.max(0,value):current!=null?(long)(current.optDouble("duration",0)*1000):0;}
   // 0.14.2.3: o volume do app foi aposentado; quem manda é o volume do Android. Ficam só o fade do timer e a margem do EQ.
   private void applyVolume(){if(player!=null)player.setVolume(muted?0:sleepGain*fadeGain*equalizer.volumeScale());}
-  /** Começa (ou recomeça) o fade in: a música entra subindo. */
+  /** Acompanha a posição para descer o volume no fim. A música sempre começa no volume normal (sem fade de entrada). */
   private void startFade(){
     handler.removeCallbacks(fader);
     if(!fadeEnabled){if(fadeGain!=1f){fadeGain=1f;applyVolume();}return;}
-    fadeStartedAt=SystemClock.elapsedRealtime();fadeGain=0f;applyVolume();handler.post(fader);
+    handler.post(fader);
   }
   private void updateFade(){
-    float gain=fadeEnabled?FadePolicy.gain(fadeStartedAt<0?-1:SystemClock.elapsedRealtime()-fadeStartedAt,position(),"one".equals(repeat)?0:duration(),fadeMs):1f;
+    float gain=fadeEnabled?FadePolicy.gain(position(),"one".equals(repeat)?0:duration(),fadeMs):1f;
     if(Math.abs(gain-fadeGain)>.002f||(gain==1f&&fadeGain!=1f)){fadeGain=gain;applyVolume();}
   }
   static float boost(Context context){return OndaLoudness.clampBoost(context.getSharedPreferences("onda_audio",MODE_PRIVATE).getFloat("boost",1f));}

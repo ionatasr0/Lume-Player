@@ -1,7 +1,7 @@
 import {formatTime} from './core.js';
 
-export function setupQueueView(surface,{getIds,getTracks,getCurrentId,isPlaying,onPlay,onRemove,onMove,escape,icon,motion=()=>true,announce=()=>{}}){
-  let drag=null,suppressUntil=0,lastMarkup='',pendingPositions=null,scrollFrame=0;
+export function setupQueueView(surface,{getIds,getTracks,getCurrentId,isPlaying,onPlay,onRemove,onMove,escape,icon,motion=()=>true,announce=()=>{},visible=()=>true}){
+  let drag=null,suppressUntil=0,lastMarkup='',pendingPositions=null,scrollFrame=0,dirty=false;
   const rows=()=>[...surface.querySelectorAll('[data-queue-item]')];
   const positions=()=>new Map(rows().map(row=>[row.dataset.queueItem,row.getBoundingClientRect()]));
   function animatePositions(before,lifted=null){
@@ -13,8 +13,11 @@ export function setupQueueView(surface,{getIds,getTracks,getCurrentId,isPlaying,
       row.animate([{transform:`translateY(${dy}px) scale(${row.dataset.queueItem===lifted?1.025:1})`},{transform:'translateY(0px) scale(1)'}],{duration:row.dataset.queueItem===lifted?420:340,easing:'cubic-bezier(.2,1.15,.3,1)'});
     }
   }
-  function render(){
+  function render(force=false){
     if(drag)return;
+    // 0.200 b2: fila escondida não é redesenhada (nem medida) a cada troca de música; desenha ao abrir.
+    if(!force&&!visible()){dirty=true;pendingPositions=null;return;}
+    dirty=false;
     const byId=new Map(getTracks().map(track=>[track.id,track])),ids=getIds().filter(id=>byId.has(id)),currentIndex=ids.indexOf(getCurrentId());
     const markup=ids.map((id,index)=>{
       const track=byId.get(id),active=id===getCurrentId();
@@ -128,5 +131,5 @@ export function setupQueueView(surface,{getIds,getTracks,getCurrentId,isPlaying,
     const top=row.getBoundingClientRect().top-scroll.getBoundingClientRect().top+scroll.scrollTop-12;
     scroll.scrollTo?.({top:Math.max(0,top),behavior:smooth&&motion()?'smooth':'instant'});
   }
-  return {render,revealCurrent};
+  return {render,revealCurrent,flush(){if(dirty)render(true);}};
 }

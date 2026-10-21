@@ -180,3 +180,40 @@ html[data-theme=light] .player-boost.is-forced [data-boost-status]{color:#9a5a00
 .folder-detail>span{font-size:12px;color:var(--muted)}
 .folder-detail-actions{display:flex;gap:8px;width:100%}
 .folder-detail-actions>button{flex:1;justify-content:center;min-height:44px}
+
+/* 0.200 b2 · Pastas mais à vista: aba logo depois de "Todas", atalho no topo da biblioteca, ordem e Início. */
+.library-folder-strip{margin:4px 0 16px}
+.folder-strip-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px}
+.folder-strip-head strong{font-size:15px;font-weight:700}
+.folder-strip-head .subtle-button{padding:6px 10px;font-size:12px}
+.folder-strip{display:flex;gap:10px;margin:0 -20px;padding:0 20px 4px;overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:none;scroll-snap-type:x proximity}
+.folder-strip::-webkit-scrollbar{display:none}
+.folder-chip{flex:0 0 auto;display:flex;align-items:center;gap:10px;max-width:230px;padding:8px 14px 8px 8px;border:1px solid var(--border);border-radius:16px;background:var(--panel);color:var(--text);text-align:left;scroll-snap-align:start}
+.folder-chip:active{transform:scale(.98)}
+.folder-chip-art{position:relative;flex:0 0 40px;width:40px;height:40px}
+.folder-chip-art>img{width:40px;height:40px;border-radius:10px;object-fit:cover}
+.folder-chip>span:last-child{min-width:0}
+.folder-chip strong,.folder-chip small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.folder-chip strong{font-size:13.5px;font-weight:650}
+.folder-chip small{font-size:11px;color:var(--muted);margin-top:1px}
+.library-tabs .tab-folders:not(.active){color:var(--text)}
+.folder-browser-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px}
+.folder-browser-head .album-note{margin:0}
+.folder-browser-head .subtle-button{flex:0 0 auto;padding:7px 11px;font-size:12px}
+.folder-browser-head .subtle-button[aria-pressed=true]{background:var(--accent);color:#1d2915;border-color:transparent}
+.folder-item{display:flex;align-items:center;gap:8px;min-width:0}
+.folder-item>.folder-card{flex:1;min-width:0}
+.folder-move{display:flex;flex-direction:column;gap:4px}
+.folder-move>button{display:grid;place-items:center;width:44px;height:36px;border:1px solid var(--border);border-radius:12px;color:var(--text)}
+.folder-move>button:disabled{opacity:.3}
+.folder-move>button>svg{width:18px;height:18px}
+.folder-grid.is-organizing .folder-card>svg{display:none}
+.folder-pinned svg{width:13px;height:13px;color:var(--accent);vertical-align:-1px}
+#folder-pin[aria-pressed=true]{background:var(--accent);color:#1d2915;border-color:transparent}
+.folder-detail-actions{flex-wrap:wrap}
+.folder-detail-actions>#folder-pin{flex-basis:100%}
+.home-folders{margin:0 0 30px}
+.home-folders .home-section-heading{margin-bottom:14px}
+.home-folder-tile .home-playlist-cover{position:relative}
+.home-folder-badge{position:absolute;right:8px;bottom:8px;display:grid;place-items:center;width:30px;height:30px;border-radius:10px;background:var(--accent);color:#1d2915}
+.home-folder-badge>svg{width:17px;height:17px}

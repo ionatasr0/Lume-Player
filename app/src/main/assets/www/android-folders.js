@@ -67,3 +67,25 @@ export function resolveFolders(ids,{bridge=globalThis.OndaAndroid,timeout=8000}=
     try{bridge.resolveFolders(request,JSON.stringify(ids.slice(0,5000)));}catch{done({});}
   });
 }
+
+/** Ordem escolhida e pastas fixadas no Início. */
+const PREFS='onda:folder-prefs';
+export function loadFolderPrefs(storage=globalThis.localStorage){
+  try{const v=JSON.parse(storage?.getItem(PREFS)||'{}');return {order:Array.isArray(v.order)?v.order.filter(k=>typeof k==='string'):[],pinned:Array.isArray(v.pinned)?v.pinned.filter(k=>typeof k==='string'):[]};}catch{return {order:[],pinned:[]};}
+}
+export function saveFolderPrefs(prefs,storage=globalThis.localStorage){try{storage?.setItem(PREFS,JSON.stringify({order:prefs.order.slice(0,2000),pinned:prefs.pinned.slice(0,50)}));}catch{}}
+/** As que você ordenou vêm primeiro (na sua ordem); as novas entram depois, em ordem alfabética. */
+export function orderFolders(list,order=[]){
+  const rank=new Map(order.map((key,index)=>[key,index]));
+  return [...list].sort((a,b)=>(rank.has(a.id)?rank.get(a.id):Infinity)-(rank.has(b.id)?rank.get(b.id):Infinity)||0);
+}
+/** Move uma pasta uma posição para cima (-1) ou para baixo (+1). Devolve a ordem nova (todas as pastas). */
+export function moveFolder(list,id,direction){
+  const ids=list.map(f=>f.id),from=ids.indexOf(id),to=from+direction;
+  if(from<0||to<0||to>=ids.length)return ids;
+  ids.splice(to,0,ids.splice(from,1)[0]);return ids;
+}
+export function togglePin(prefs,id){
+  const pinned=prefs.pinned.includes(id)?prefs.pinned.filter(k=>k!==id):[...prefs.pinned,id];
+  return {...prefs,pinned};
+}

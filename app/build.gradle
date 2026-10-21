@@ -7,8 +7,8 @@ android {
         applicationId 'com.interbus.ondaplayer'
         minSdk 26
         targetSdk 36
-        versionCode 26
-        versionName '0.200.21.10b1'
+        versionCode 27
+        versionName '0.200.21.10b2'
     }
     signingConfigs {
         ondaTest { storeFile file('../signing/onda-test.keystore'); storePassword 'android'; keyAlias 'androiddebugkey'; keyPassword 'android' }

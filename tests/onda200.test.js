@@ -42,7 +42,7 @@ test('pastas: caminho do arquivo vira pasta (aparelho, cartão SD, MediaStore an
   assert.equal(groups[1].tracks.length,2);assert.equal(groups[1].duration,120);
   assert.deepEqual(groupFolders([t('1','primary:Music/Rock/1.mp3'),t('2','primary:Music/Pop/2.mp3')],{},'rock').map(g=>g.name),['Rock']);
   assert.deepEqual(missingFolderIds([{id:'m',nativeSource:{provider:'mediastore'}},{id:'n',nativeSource:{provider:'mediastore',relativePath:'Music/'}},{id:'o',demo:true}]),['m']);
-  assert.match(www('app.js'),/const libraryFilters=\['all','favorites','imports','albums','folders','playlists'\];/);
+  assert.match(www('app.js'),/const libraryFilters=\['all','folders','favorites','imports','albums','playlists'\];/,'Pastas logo depois de Todas');
   assert.match(www('index.html'),/id="tab-folders"[^>]*>Pastas <span id="folder-count">/);
   assert.match(java('AndroidMusicDiscovery.java'),/put\("relativePath"/,'músicas novas já guardam a pasta');
   assert.match(java('NativeFolders.java'),/RELATIVE_PATH/);assert.doesNotMatch(java('NativeFolders.java'),/\.(delete|update|insert)\(/,'só leitura');
@@ -61,11 +61,46 @@ test('Forçar volume (até 300%) e Fade in/out: limites, rótulos e nativo',()=>
   assert.deepEqual(cleanExtras({boost:9,fade:'sim',fadeMs:50}),{boost:3,fade:false,fadeMs:500});
   assert.deepEqual(cleanExtras({boost:.5,fade:true,fadeMs:60000}),{boost:1,fade:true,fadeMs:12000});
   assert.equal(fadeLabel(2.5),'2,5 s');assert.equal(FADE_MIN,.5);assert.equal(FADE_MAX,12);
-  assert.match(fadeCurve(3,true),/Volume sobe em 3 s/);assert.match(fadeCurve(3,false),/sem fade/);
+  assert.match(fadeCurve(3,true),/nos últimos 3 s, descendo/);assert.match(fadeCurve(3,false),/sem fade/);
   const service=java('PlaybackService.java'),loud=java('OndaLoudness.java');
   assert.match(service,/case "boost":/);assert.match(service,/case "fade":/);assert.match(service,/sleepGain\*fadeGain\*equalizer\.volumeScale\(\)/);
   assert.match(service,/onIsPlayingChanged/);assert.match(loud,/MAX_BOOST=3f/);assert.match(loud,/Math\.pow\(10,gainDb\/20\)\*boost/);
   assert.match(java('LoudnessAudioProcessor.java'),/softLimit/,'picos limitados: distorce, mas não estoura');
   assert.match(www('index.html'),/data-boost="3"[^>]*>300%/);
   assert.match(www('app.js'),/registerFade\(\{labs,media:audio,notify:toast\}\)/);
+});
+
+test('b2 — pastas: ordem escolhida, mover e fixar no Início',async()=>{
+  const {orderFolders,moveFolder,togglePin,loadFolderPrefs,saveFolderPrefs}=await import('../app/src/main/assets/www/android-folders.js');
+  const list=[{id:'a'},{id:'b'},{id:'c'}];
+  assert.deepEqual(orderFolders(list,['c','a']).map(f=>f.id),['c','a','b'],'as ordenadas primeiro; novas no fim');
+  assert.deepEqual(moveFolder(list,'c',-1),['a','c','b']);assert.deepEqual(moveFolder(list,'a',-1),['a','b','c'],'não passa do topo');
+  let prefs={order:[],pinned:[]};prefs=togglePin(prefs,'b');assert.deepEqual(prefs.pinned,['b']);prefs=togglePin(prefs,'b');assert.deepEqual(prefs.pinned,[]);
+  const data=new Map(),storage={getItem:k=>data.get(k)??null,setItem:(k,v)=>data.set(k,v)};
+  saveFolderPrefs({order:['x'],pinned:['y']},storage);assert.deepEqual(loadFolderPrefs(storage),{order:['x'],pinned:['y']});
+  data.set('onda:folder-prefs','{ruim');assert.deepEqual(loadFolderPrefs(storage),{order:[],pinned:[]});
+  const html=www('index.html');
+  assert.ok(html.indexOf('id="tab-folders"')<html.indexOf('id="tab-favorites"'),'aba Pastas logo depois de Todas');
+  assert.match(html,/id="library-folder-strip"/);assert.match(html,/id="folder-organize"/);assert.match(html,/id="folder-pin"/);assert.match(html,/id="home-folders-section"/);
+});
+
+test('b2 — fade só na saída',()=>{
+  const fade=java('FadePolicy.java');
+  assert.match(fade,/static float gain\(long position,long duration,int fadeMs\)/);assert.doesNotMatch(fade,/sinceStart/);
+  assert.doesNotMatch(java('PlaybackService.java'),/fadeGain=0f/,'nunca começa a música em silêncio');
+  assert.match(www('android-labs-fade.js'),/title:'Fade de saída'/);
+});
+
+test('b2 — desempenho: trocar de música e abrir/fechar o player não refazem a página inteira',()=>{
+  const app=www('app.js');
+  const playing=app.slice(app.indexOf('function updatePlaying()'),app.indexOf('function patchLibraryPlayback()'));
+  assert.doesNotMatch(playing,/renderLibrary\(\)/,'play/pausa/troca só corrige as linhas que mudaram');assert.match(playing,/patchLibraryPlayback\(\)/);
+  assert.match(app,/if\(state\.expanded&&libraryLoaded\)\{libraryDirty=true;return;\}/,'biblioteca escondida atrás do player não é redesenhada');
+  assert.match(app,/function renderHome\(\) \{if\(state\.expanded\)\{homeDirty=true;return;\}/);
+  const expanded=app.slice(app.indexOf('function applyExpanded('),app.indexOf('function setExpanded('));
+  assert.doesNotMatch(expanded,/el\.inert=true/,'sem inert no fundo (recalculava o estilo de tudo)');
+  assert.match(app,/document\.body\.classList\.toggle\('bar-hidden',!miniPlayerVisible\(\{section:state\.section,expanded:false/,'abrir o player não mexe na variável herdada da página');
+  assert.match(www('queue-ui.js'),/if\(!force&&!visible\(\)\)\{dirty=true;/,'fila escondida não é redesenhada');
+  assert.match(www('track-metadata.js'),/const albumKeys=new WeakMap\(\);/);
+  assert.match(www('android-motion.js'),/tokensAt>3000/);
 });

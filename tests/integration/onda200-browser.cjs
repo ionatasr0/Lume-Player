@@ -1,5 +1,5 @@
 // Onda 0.200.21.10b1 browser QA: tema automático do celular, Pastas na Biblioteca, deslizar a capa sem
-// arrastar a imagem (mesma animação dos botões), Forçar volume (até 300%) e o Fade in/out do Onda Labs.
+// arrastar a imagem (mesma animação dos botões), Forçar volume (até 300%) e o Fade de saída do Onda Labs.
 // Serviço nativo, pastas e tema do sistema são dublês.
 const path=require('node:path'),fs=require('node:fs'),http=require('node:http'),assert=require('node:assert/strict');
 let chromium;try{({chromium}=require('playwright'));}catch{({chromium}=require(path.join(process.env.CODEX_PRIMARY_RUNTIME_NODE_MODULES,'playwright')));}
@@ -54,20 +54,43 @@ const init=({settings,system='dark'})=>{
  if(!(await page.locator('[data-track="r1"]').count())){await page.evaluate(()=>document.getElementById('library-engine-sync').click());await page.waitForTimeout(500);}
  await page.waitForFunction(()=>folderAsks.length>0,null,{timeout:6000});assert.deepEqual(await page.evaluate(()=>folderAsks[0]),['m1'],'só pergunta as que não têm pasta');await page.waitForTimeout(200);
  await page.locator('#tab-folders').click();await page.waitForTimeout(250);
- const folders=await page.evaluate(()=>[...document.querySelectorAll('[data-open-folder]')].map(e=>e.querySelector('strong').textContent+' | '+e.querySelector('small').textContent+' | '+e.querySelector('em').textContent));
+ const folders=await page.evaluate(()=>[...document.querySelectorAll('#folder-grid [data-open-folder]')].map(e=>e.querySelector('strong').textContent+' | '+e.querySelector('small').textContent+' | '+e.querySelector('em').textContent));
  assert.deepEqual(folders.map(f=>f.split(' | ')[0]),['Antigas','Forro','Rock','WhatsApp Audio']);
  assert.match(folders[2],/Armazenamento interno › Music\/Rock \| 2 músicas/);assert.match(folders[1],/Cartão SD › Musicas\/Forro/);
  assert.equal(await page.locator('#tab-folders span').innerText(),'4');assert.equal(await page.locator('#track-table').isHidden(),true);
  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),360);await shot(page,'01-pastas');
- await page.locator('[data-open-folder*="Music/Rock"]').click();await page.waitForTimeout(250);
+ await page.locator('#folder-grid [data-open-folder*="Music/Rock"]').click();await page.waitForTimeout(250);
  assert.deepEqual(await page.evaluate(()=>[...new Set([...document.querySelectorAll('#track-list [data-track]')].map(e=>e.dataset.track))]),['r1','r2'],'só as músicas da pasta');
  assert.equal(await page.locator('#library-title').innerText(),'Rock');await shot(page,'02-pasta-rock');
  await page.locator('#folder-play').click();await page.waitForTimeout(250);
  const play=await page.evaluate(()=>nativeCommands.filter(c=>c.action==='play').at(-1));
  assert.equal(play.track.id,'r1');assert.deepEqual(play.queue.map(t=>t.id),['r1','r2'],'a fila é só a pasta');
  await page.locator('#folder-back').click();assert.equal(await page.locator('#folder-browser').isVisible(),true);
+ // b2: Pastas em destaque — aba logo depois de Todas e atalho no topo de "Todas".
+ assert.deepEqual(await page.evaluate(()=>[...document.querySelectorAll('#library-tabs [data-filter]')].slice(0,2).map(e=>e.dataset.filter)),['all','folders']);
+ await page.locator('#tab-all').click();await page.waitForTimeout(200);
+ assert.equal(await page.locator('#library-folder-strip').isVisible(),true,'atalho Suas pastas em Todas');
+ assert.equal(await page.locator('#folder-strip .folder-chip').count(),4);await shot(page,'05-atalho-pastas');
+ await page.locator('#folder-strip .folder-chip',{hasText:'Rock'}).click();await page.waitForTimeout(200);
+ assert.equal(await page.locator('#library-title').innerText(),'Rock','o atalho abre a pasta');
+ // Fixar no Início.
+ await page.locator('#folder-pin').click();assert.equal(await page.locator('#folder-pin').getAttribute('aria-pressed'),'true');
+ await page.locator('#folder-back').click();await page.waitForTimeout(150);
+ // Organizar: Rock sobe para o topo e a ordem fica salva.
+ await page.locator('#folder-organize').click();
+ await page.locator('[data-move-folder="-1"][data-id*="Music/Rock"]').click();await page.locator('[data-move-folder="-1"][data-id*="Music/Rock"]').click();
+ assert.equal(await page.evaluate(()=>document.querySelector('#folder-grid .folder-card strong').textContent.trim()),'Rock');
+ await shot(page,'06-organizar');await page.locator('#folder-organize').click();
+ assert.deepEqual(await page.evaluate(()=>JSON.parse(localStorage.getItem('onda:folder-prefs')).order.slice(0,1)),['Armazenamento interno|Music/Rock']);
+ await page.locator('#section-home').click();await page.waitForTimeout(250);
+ assert.equal(await page.locator('#home-folders-section').isVisible(),true,'cartão da pasta no Início');
+ assert.match(await page.locator('#home-folders').innerText(),/Rock[^]*2 músicas/);
+ await page.evaluate(()=>document.getElementById('home-folders-section').scrollIntoView({block:'center'}));await shot(page,'07-inicio-pasta');
+ await page.locator('[data-home-folder]').first().click();await page.waitForTimeout(250);
+ assert.equal(await page.locator('#library-title').innerText(),'Rock','o cartão do Início abre a pasta');
+ await page.locator('#folder-back').click();
  // Voltar do Android dentro de uma pasta volta para a lista de pastas.
- await page.locator('[data-open-folder*="WhatsApp"]').click();assert.equal(await page.evaluate(()=>globalThis.__ondaNavigateBack()),true);assert.equal(await page.locator('#folder-browser').isVisible(),true);
+ await page.locator('#folder-grid [data-open-folder*="WhatsApp"]').click();assert.equal(await page.evaluate(()=>globalThis.__ondaNavigateBack()),true);assert.equal(await page.locator('#folder-browser').isVisible(),true);
 
  // 3) Deslizar a capa: a imagem não segue o dedo; troca de faixa como o botão.
  await page.evaluate(()=>document.querySelector('.bottom-dock .player-art-button').click());await page.waitForTimeout(500);await page.evaluate(()=>document.querySelectorAll('dialog[open]').forEach(d=>d.close()));
@@ -91,20 +114,20 @@ const init=({settings,system='dark'})=>{
  assert.equal(await page.locator('[data-player-more]').innerText(),'Mais','serviço confirmou 100%');
  await page.evaluate(()=>document.getElementById('back-to-library').click());await page.waitForTimeout(300);
 
- // 5) Onda Labs: Fade in e fade out (primeiro experimento).
+ // 5) Onda Labs: Fade de saída (primeiro experimento).
  await page.locator('#section-home').click();await page.waitForTimeout(250);
- assert.match(await page.locator('#home-labs .labs-card-chips').innerText(),/Fade in e fade out · beta/);
+ assert.match(await page.locator('#home-labs .labs-card-chips').innerText(),/Fade de saída · beta/);
  await page.locator('#labs-open').click();await page.waitForTimeout(200);
- assert.match(await page.locator('[data-lab-open="fade"]').innerText(),/Fade in e fade out[^]*Beta/);
+ assert.match(await page.locator('[data-lab-open="fade"]').innerText(),/Fade de saída[^]*Beta/);
  await page.locator('[data-lab-open="fade"]').click();await page.waitForTimeout(200);
  assert.equal(await page.locator('[data-fade-ms]').isDisabled(),true,'duração só com o fade ligado');
  await page.locator('[data-fade-enabled]').check();
  assert.deepEqual(await page.evaluate(()=>nativeCommands.filter(c=>c.action==='fade').at(-1)),{action:'fade',enabled:true,ms:3000});
  await page.locator('[data-fade-ms]').fill('6');await page.locator('[data-fade-ms]').dispatchEvent('change');
  assert.deepEqual(await page.evaluate(()=>nativeCommands.filter(c=>c.action==='fade').at(-1)),{action:'fade',enabled:true,ms:6000});
- assert.match(await page.locator('[data-fade-summary]').innerText(),/Ligado · 6 s/);assert.equal(await page.locator('.labs-fade-curve').count(),1);
+ assert.match(await page.locator('[data-fade-summary]').innerText(),/Ligado · desce nos últimos 6 s/);assert.equal(await page.locator('.labs-fade-curve').count(),1);
  await shot(page,'04-labs-fade');
  assert.deepEqual(errors,[],'sem erros na página');
  await context.close();await browser.close();server.close();
- console.log('Onda 0.200.21.10b1 browser QA passed: tema automático (segue e troca com o celular; escolha fixa mantida), Pastas (lista, pasta antiga perguntada ao Android, ouvir só a pasta, voltar), deslizar sem arrastar a capa, Forçar volume 300% com aviso, Fade in/out no Labs.');
+ console.log('Onda 0.200.21.10b1 browser QA passed: tema automático (segue e troca com o celular; escolha fixa mantida), Pastas (lista, pasta antiga perguntada ao Android, ouvir só a pasta, voltar), deslizar sem arrastar a capa, Forçar volume 300% com aviso, Fade de saída no Labs; b2: pastas em destaque, organizar, fixar no Início.');
 })().catch(error=>{console.error(error);process.exit(1);});

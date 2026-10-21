@@ -1,3 +1,14 @@
+# Onda Player — 0.200.21.10b2 — Mais leve, Fade de saída e Pastas em destaque
+
+**versionName 0.200.21.10b2 · versionCode 27.**
+- Trocar de música (botão e gesto) e abrir/fechar o player ficaram bem mais leves.
+- O fade agora é só na saída.
+- Pastas aparecem logo depois de "Todas" e no topo da biblioteca; dá para organizar a ordem e fixar no Início.
+
+[Notas e o que testar](docs/RELEASE-0.200.21.10b2.md).
+
+---
+
 # Onda Player — 0.200.21.10b1 — Tema automático, Pastas, Fade e Forçar volume
 
 **versionName 0.200.21.10b1 · versionCode 26** (0.200 · dia 21 · mês 10 · build 1).

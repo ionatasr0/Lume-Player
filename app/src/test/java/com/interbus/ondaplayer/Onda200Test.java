@@ -9,18 +9,18 @@ import org.robolectric.RobolectricTestRunner;
 import org.robolectric.RuntimeEnvironment;
 import org.robolectric.annotation.Config;
 
-/** 0.200.21.10b1: fade in/out (Onda Labs), Forçar volume até 300% e pastas das músicas antigas. */
+/** 0.200.21.10b2: fade de saída (Onda Labs), Forçar volume até 300% e pastas das músicas antigas. */
 @RunWith(RobolectricTestRunner.class)
 @Config(sdk={28,35})
 public class Onda200Test {
-  @Test public void fadeRisesAtTheStartAndFallsBeforeTheEnd(){
-    assertEquals(0f,FadePolicy.gain(0,0,200_000,3000),1e-4);
-    assertEquals("meio da entrada",Math.sin(Math.PI/4),FadePolicy.gain(1500,1500,200_000,3000),1e-3);
-    assertEquals(1f,FadePolicy.gain(5000,60_000,200_000,3000),0);
-    assertEquals("meio da saída",Math.sin(Math.PI/4),FadePolicy.gain(99_000,198_500,200_000,3000),1e-3);
-    assertEquals(0f,FadePolicy.gain(99_000,200_000,200_000,3000),1e-4);
-    assertEquals("duração desconhecida: sem fade out",1f,FadePolicy.gain(9000,500_000,0,3000),0);
-    assertEquals("vinheta curta: sem fade out",1f,FadePolicy.gain(9000,4000,5000,3000),0);
+  @Test public void fadeOnlyAtTheEnd(){
+    assertEquals("começo no volume normal (sem fade de entrada)",1f,FadePolicy.gain(0,200_000,3000),0);
+    assertEquals(1f,FadePolicy.gain(60_000,200_000,3000),0);
+    assertEquals(1f,FadePolicy.gain(197_000,200_000,3000),0);
+    assertEquals("meio da saída",Math.sin(Math.PI/4),FadePolicy.gain(198_500,200_000,3000),1e-3);
+    assertEquals(0f,FadePolicy.gain(200_000,200_000,3000),1e-4);
+    assertEquals("duração desconhecida: sem fade",1f,FadePolicy.gain(500_000,0,3000),0);
+    assertEquals("vinheta curta: sem fade",1f,FadePolicy.gain(4000,5000,3000),0);
     assertEquals(FadePolicy.MIN_MS,FadePolicy.clamp(10));assertEquals(FadePolicy.MAX_MS,FadePolicy.clamp(99_000));
   }
   @Test public void fadeSettingsAreRemembered(){

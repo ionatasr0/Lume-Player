@@ -1,11 +1,18 @@
 import {normalize} from './core.js';
 
 const text=value=>String(value??'').replace(/\0/g,'').trim();
-const key=value=>normalize(text(value)).replace(/\s+/g,' ');
+// 0.200 b2: a mesma palavra é normalizada uma vez só (trocar de música redesenhava tudo do zero).
+const keyCache=new Map();
+const key=value=>{const raw=text(value);let result=keyCache.get(raw);if(result===undefined){result=normalize(raw).replace(/\s+/g,' ');if(keyCache.size>50000)keyCache.clear();keyCache.set(raw,result);}return result;};
 const placeholders=new Set(['','seus arquivos','seus videos','album desconhecido','unknown album','sem album']);
 export const hasAlbum=track=>!placeholders.has(key(track.album));
+const albumKeys=new WeakMap();
 export function albumKey(track){
-  return hasAlbum(track)?JSON.stringify([key(track.album),key(track.albumArtist||track.artist)]):null;
+  const cached=albumKeys.get(track);
+  if(cached&&cached.album===track.album&&cached.artist===(track.albumArtist||track.artist))return cached.value;
+  const value=hasAlbum(track)?JSON.stringify([key(track.album),key(track.albumArtist||track.artist)]):null;
+  if(track&&typeof track==='object')albumKeys.set(track,{album:track.album,artist:track.albumArtist||track.artist,value});
+  return value;
 }
 export function groupAlbums(tracks,query=''){
   const groups=new Map(),search=key(query);
