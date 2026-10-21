@@ -48,7 +48,7 @@ for(const track of demos)Object.assign(track,{format:'MP3',mime:'audio/mpeg',kin
 const trackOverrides={};
 for(const track of demos){const edit=saved.trackOverrides?.[track.id];if(edit&&typeof edit==='object'){const clean=cleanTrackEdit(edit,track);if(clean){trackOverrides[track.id]=clean;Object.assign(track,clean);}}}
 const storedFavorites = Array.isArray(saved.favorites) ? saved.favorites.filter(id => typeof id === 'string') : [];
-const state = { dynamicBackground:cleanBackground(saved.dynamicBackground), section:'home', homePlaylistId:typeof saved.homePlaylistId==='string' ? saved.homePlaylistId : null, tracks:[...demos], favorites:new Set(storedFavorites), filter:'all', query:'', sort:'recent', currentId:null, queue:[], baseQueue:[], shuffle:false, ...cleanAppearance(saved), equalizer:cleanEqualizer(saved.equalizer), repeat:['off','all','one'].includes(saved.repeat) ? saved.repeat : 'off', importing:false, expanded:false, layoutMode:'expanded', animations:saved.animations!==false, swipeTabs:saved.swipeTabs!==false, barCollapsed:saved.barCollapsed===true };
+const state = { normalize:saved.normalize!==false, dynamicBackground:cleanBackground(saved.dynamicBackground), section:'home', homePlaylistId:typeof saved.homePlaylistId==='string' ? saved.homePlaylistId : null, tracks:[...demos], favorites:new Set(storedFavorites), filter:'all', query:'', sort:'recent', currentId:null, queue:[], baseQueue:[], shuffle:false, ...cleanAppearance(saved), equalizer:cleanEqualizer(saved.equalizer), repeat:['off','all','one'].includes(saved.repeat) ? saved.repeat : 'off', importing:false, expanded:false, layoutMode:'expanded', animations:saved.animations!==false, swipeTabs:saved.swipeTabs!==false, barCollapsed:saved.barCollapsed===true };
 let requestedExpanded=state.expanded;
 let modeAnimation=null,modeSerial=0,waveVisualizer=null;
 let volumeReturnFocus=null,volumeLimitNotified=false;
@@ -82,7 +82,7 @@ function saveSettings() {
   try { localStorage.setItem('onda:settings',JSON.stringify({...saved,
     favorites:[...state.favorites],trackOverrides,currentId:libraryLoaded?state.currentId:saved.currentId,
     queue:libraryLoaded?[...state.queue]:saved.queue,baseQueue:libraryLoaded?[...state.baseQueue]:saved.baseQueue,shuffle:libraryLoaded?state.shuffle:saved.shuffle,
-    volume:sound.volume,muted:sound.muted,repeat:state.repeat,layoutMode:'expanded',animations:state.animations,swipeTabs:state.swipeTabs,
+    volume:sound.volume,muted:sound.muted,repeat:state.repeat,layoutMode:'expanded',animations:state.animations,normalize:state.normalize!==false,swipeTabs:state.swipeTabs,
     barCollapsed:state.barCollapsed,homePlaylistId:state.homePlaylistId,theme:state.theme,glass:state.glass,equalizer:state.equalizer,coverStyle:playerView.coverStyle,lyricsOpen:playerView.lyricsOpen,dynamicBackground:state.dynamicBackground
   })); } catch {}
 }
@@ -765,6 +765,7 @@ function updateSettingsPanel() {
   if(summary)summary.textContent=`${linked} arquivos vinculados · ${legacyCount} faixas ainda têm cópias antigas${legacyBytes?' · '+(legacyBytes/1048576).toFixed(1)+' MB em cópias antigas':''}. Localize os originais para liberar espaço. Se uma cópia estiver tocando, a liberação termina ao trocar de faixa.`;
 
   $('settings-animations').checked=state.animations;
+  $('settings-normalize').checked=state.normalize!==false;
   $('settings-swipe').checked=state.swipeTabs;
   $('settings-bar').checked=true;
   $('settings-system-note').hidden=!systemMotion.matches;
@@ -843,6 +844,8 @@ function setupWorkspace() {
   $('hide-player').addEventListener('click',()=>{state.barCollapsed=true;setVolumePopover(false,{focus:false});updatePlayerBar();saveSettings();});
   $('restore-player').addEventListener('click',()=>{state.barCollapsed=false;updatePlayerBar();saveSettings();$('play').focus({preventScroll:true});});
   document.querySelectorAll('[data-close-dialog]').forEach(button=>button.addEventListener('click',()=>{const dialog=$(button.dataset.closeDialog);if(!dialog.hasAttribute('data-busy'))dialog.close();}));
+  // 0.14.2.3: Normalização de volume (o volume do app foi aposentado; vale o do Android).
+  $('settings-normalize').addEventListener('change',event=>{state.normalize=event.target.checked;saveSettings();globalThis.OndaAndroid?.command?.(JSON.stringify({action:'normalize',enabled:state.normalize}));toast(state.normalize?'Normalização de volume ligada.':'Normalização de volume desligada.');});
   $('settings-animations').addEventListener('change',event=>{
     state.animations=event.target.checked;document.body.classList.toggle('reduce-motion',!state.animations);
     if(modeAnimation){modeAnimation.cancel();modeAnimation=null;modeSerial++;applyExpanded(requestedExpanded,{focus:false});}

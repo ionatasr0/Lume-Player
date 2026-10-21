@@ -66,9 +66,11 @@ public class Media3NotificationTest {
     android.media.session.MediaController platform=new android.media.session.MediaController(context,(android.media.session.MediaSession.Token)media.extras.getParcelable(Notification.EXTRA_MEDIA_SESSION));
     List<String> custom=new ArrayList<>();
     if(platform.getPlaybackState()!=null)for(android.media.session.PlaybackState.CustomAction action:platform.getPlaybackState().getCustomActions())custom.add(action.getAction());
-    assertTrue("ações personalizadas no painel: "+custom+" | "+state,custom.contains(PlaybackService.ACTION_SHUFFLE)&&custom.contains(PlaybackService.ACTION_FAVORITE));
     // Android 8–12: botões dentro da própria notificação.
     List<String> labels=new ArrayList<>();if(media.actions!=null)for(Notification.Action action:media.actions)labels.add(String.valueOf(action.title));
+    android.media.session.PlaybackState ps=platform.getPlaybackState();
+    String platformInfo="platformState="+(ps==null?"null":ps.getState()+" actions="+ps.getActions()+" custom="+ps.getCustomActions().size())+" notifActions="+labels;
+    assertTrue("ações personalizadas no painel: "+custom+" | "+platformInfo+" | "+state,custom.contains(PlaybackService.ACTION_SHUFFLE)&&custom.contains(PlaybackService.ACTION_FAVORITE));
     assertTrue("botões da notificação: "+labels,labels.contains("Ativar aleatório")&&labels.contains("Favoritar"));
     }finally{lifecycle.destroy();}
   }
