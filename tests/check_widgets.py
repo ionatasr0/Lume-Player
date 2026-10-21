@@ -27,5 +27,5 @@ service=manifest.find('application/service')
 assert service.get(a+'name')=='.PlaybackService' and service.get(a+'exported')=='true'
 assert service.find("intent-filter/action[@"+a+"name='androidx.media3.session.MediaSessionService']") is not None
 assert service.get(a+'foregroundServiceType')=='mediaPlayback'
-assert manifest.find("uses-permission[@"+a+"name='android.permission.INTERNET']") is None
+assert manifest.find("uses-permission[@"+a+"name='android.permission.INTERNET']") is not None
 print('Two private providers, supported RemoteViews, shared controls, circular play and event-driven updates verified.')

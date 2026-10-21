@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android" android:versionCode="24" android:versionName="0.14.2.3">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" android:versionCode="1" android:versionName="0.1.0-alpha">
+  <uses-permission android:name="android.permission.INTERNET" />
   <uses-sdk android:minSdkVersion="26" android:targetSdkVersion="36" />
   <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
   <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
@@ -8,7 +9,7 @@
   <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
   <uses-permission android:name="android.permission.READ_MEDIA_AUDIO" />
   <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32" />
-  <application android:label="Onda Player" android:icon="@drawable/ic_launcher" android:theme="@style/AppTheme" android:allowBackup="false" android:usesCleartextTraffic="false" android:supportsRtl="true">
+  <application android:label="Onda API" android:icon="@drawable/ic_launcher_api" android:theme="@style/AppTheme" android:allowBackup="false" android:usesCleartextTraffic="false" android:supportsRtl="true">
     <activity android:name=".MainActivity" android:exported="true" android:screenOrientation="user" android:resizeableActivity="true" android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|uiMode" android:windowSoftInputMode="adjustResize" android:enableOnBackInvokedCallback="false">
       <intent-filter>
         <action android:name="android.intent.action.MAIN" />
@@ -23,7 +24,7 @@
       <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE"/></intent-filter>
       <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_onda_compact"/>
     </receiver>
-    <provider android:name=".OndaShareFileProvider" android:authorities="com.interbus.ondaplayer.share" android:exported="false" android:grantUriPermissions="true" />
+    <provider android:name=".OndaShareFileProvider" android:authorities="${applicationId}.share" android:exported="false" android:grantUriPermissions="true" />
     <service android:name=".PlaybackService" android:exported="true" android:foregroundServiceType="mediaPlayback" android:stopWithTask="false"><intent-filter><action android:name="androidx.media3.session.MediaSessionService" /></intent-filter></service>
   </application>
 </manifest>

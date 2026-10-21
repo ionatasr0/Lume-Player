@@ -74,3 +74,11 @@ test('visible navigation works with keyboard and section swipes stop at the boun
   nav.step(-1);assert.equal(nav.active,'settings');nav.step(-1);assert.equal(nav.active,'settings');buttons[0].send('keydown',{key:'ArrowRight'});assert.equal(nav.active,'home');assert.equal(buttons[1].focused,true);
   nav.step(1);assert.equal(nav.active,'files');nav.step(1);assert.equal(nav.active,'files');buttons[2].send('keydown',{key:'Home'});assert.equal(nav.active,'settings');
 });
+
+test('experimental catalog is an optional fourth screen reachable by swipe and keyboard',()=>{
+ const order=['settings','home','files','online'];
+ const panels=Object.fromEntries(order.map(id=>[id,element()])),buttons=order.map(id=>element(id,'tab'));
+ const nav=setupSectionNavigation({panels,buttons,order,motionEnabled:()=>false,onChange(){},readScroll:()=>0,writeScroll(){}});
+ nav.show('files');nav.step(1);assert.equal(nav.active,'online');assert.equal(panels.online.hidden,false);assert.equal(panels.files.hidden,true);
+ buttons[3].send('keydown',{key:'Home'});assert.equal(nav.active,'settings');buttons[0].send('keydown',{key:'End'});assert.equal(nav.active,'online');
+});

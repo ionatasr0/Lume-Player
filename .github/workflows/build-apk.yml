@@ -1,6 +1,5 @@
-# Compila o APK do Onda Player a cada envio (push) e quando você aperta "Run workflow".
-# O APK sai assinado com a mesma chave de teste (signing/onda-test.keystore), então instala por cima.
-# Para baixar: aba Actions > execução mais recente > Artifacts > Onda-Player-APK.
+# APK experimental independente; não substitui o Onda Player oficial.
+# Para baixar: Actions > execução > Artifacts > Onda-API-APK.
 name: Compilar APK
 
 on:
@@ -79,9 +78,9 @@ jobs:
       - name: Publicar o APK
         uses: actions/upload-artifact@v4
         with:
-          name: Onda-Player-APK
+          name: Onda-API-APK
           path: |
-            Onda-Player-*.apk
+            Onda-API-*.apk
             SHA256SUMS.txt
           if-no-files-found: error
           retention-days: 30

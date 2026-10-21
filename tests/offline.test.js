@@ -123,11 +123,11 @@ test('the base web shell stays consistent and Android-specific modules are bundl
   assert.equal(pkg.version,h.api.VERSION);
   assert.ok(html.includes(`<meta name="onda-version" content="${pkg.version}">`));
   for(const [,asset] of html.matchAll(/(?:src|href)="([^"#]+)"/g)) {
-    if(asset.startsWith('android-'))assert.ok((await readFile(path.join(root,asset))).length>0,asset);
+    if((asset.startsWith('android-')||asset.startsWith('online-')))assert.ok((await readFile(path.join(root,asset))).length>0,asset);
     else assert.ok(urls.has(new URL(asset,origin).href),asset);
   }
   for(const [,module] of app.matchAll(/from\s+['"]([^'"]+)['"]/g)) {
-    if(module.startsWith('./android-'))assert.ok((await readFile(path.join(root,module))).length>0,module);
+    if((module.startsWith('./android-')||module.startsWith('./online-')))assert.ok((await readFile(path.join(root,module))).length>0,module);
     else assert.ok(urls.has(new URL(module,origin).href),module);
   }
   for(const asset of ['local-orbita.svg','local-horizonte.svg','local-mare.svg','local-video.svg']) assert.ok(urls.has(origin+'assets/'+asset));

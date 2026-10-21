@@ -23,6 +23,7 @@ public final class MainActivity extends Activity {
   /** App na tela (entre onResume e onPause): só então o serviço envia a posição a cada 0,5 s. */
   static volatile boolean visible;
   private final Handler main = new Handler(Looper.getMainLooper());
+  private static final OnlineCatalog onlineCatalog=new OnlineCatalog();
   private WebView web;
   private ValueCallback<Uri[]> fileCallback;
   private View fullscreen;
@@ -108,6 +109,10 @@ public final class MainActivity extends Activity {
             String id=name.substring("www/native-art/".length()).replaceFirst("\\.jpg$","");
             if(!validId(id)||!artFile(MainActivity.this,id).isFile())return blocked();
             return new WebResourceResponse("image/jpeg",null,200,"OK",Collections.singletonMap("Cache-Control","no-store"),new FileInputStream(artFile(MainActivity.this,id)));
+          }
+          if(name.equals("www/online-catalog")){
+            if(!"GET".equals(request.getMethod()))return blocked();
+            return onlineCatalog.handle(uri);
           }
           String mime=mime(name);
           Map<String,String> headers=new HashMap<>();
@@ -286,6 +291,12 @@ public final class MainActivity extends Activity {
   }
 
   private final class Bridge {
+    @JavascriptInterface public void openCatalogSource(String value){
+      if(value==null||value.length()>1000)return;
+      Uri uri=Uri.parse(value);
+      if(!"https".equals(uri.getScheme())||!"commons.wikimedia.org".equals(uri.getHost())||uri.getUserInfo()!=null||uri.getPort()!=-1||uri.getPath()==null||!uri.getPath().startsWith("/wiki/File:"))return;
+      main.post(()->{try{startActivity(new Intent(Intent.ACTION_VIEW,uri));}catch(android.content.ActivityNotFoundException ignored){}});
+    }
     @JavascriptInterface public void shareLyricsImage(String request,String png){if(validId(request))share.share(request,png);}
     @JavascriptInterface public void readLyrics(String request,String id){if(validId(request)&&validId(id))lyrics.read(request,id);}
     @JavascriptInterface public void saveLyrics(String request,String id,String text){if(validId(request)&&validId(id)&&text!=null&&text.length()<=128000)lyrics.save(request,id,text,"Letra adicionada");}
@@ -320,7 +331,7 @@ public final class MainActivity extends Activity {
       if(!manager.isRequestPinAppWidgetSupported())return false;
       try{return manager.requestPinAppWidget(new ComponentName(MainActivity.this,"compact".equals(kind)?OndaCompactWidgetProvider.class:OndaWidgetProvider.class),null,null);}catch(RuntimeException e){return false;}
     }
-    @JavascriptInterface public String version(){return "0.14.2.3";}
+    @JavascriptInterface public String version(){return "0.1.0-alpha";}
     @JavascriptInterface public String listeningHistory(){return NativeSessionStore.listeningHistory(MainActivity.this).toString();}
     @JavascriptInterface public void inspectMusicFormats(String requestId,String ids){if(validId(requestId)&&ids!=null&&ids.length()<1000000)musicDiscovery.inspectFormats(requestId,ids);}
     @JavascriptInterface public String equalizerSettings(){return NativeEqualizer.snapshot(MainActivity.this);}

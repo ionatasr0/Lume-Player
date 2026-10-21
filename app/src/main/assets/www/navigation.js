@@ -42,14 +42,14 @@ export function bindSectionSwipe(surface,{enabled,onSwipe,viewportWidth=()=>glob
   surface.addEventListener('click',event=>{if(performance.now()<suppressUntil){event.preventDefault();event.stopImmediatePropagation();}},true);
 }
 
-export function setupSectionNavigation({panels,buttons,initial='home',motionEnabled,onChange,readScroll=()=>window.scrollY,writeScroll=top=>{
+export function setupSectionNavigation({panels,buttons,initial='home',order=sectionOrder,motionEnabled,onChange,readScroll=()=>window.scrollY,writeScroll=top=>{
   const root=document.documentElement,previous=root.style.scrollBehavior;
   root.style.scrollBehavior='auto';window.scrollTo({top,left:0,behavior:'instant'});root.style.scrollBehavior=previous;
 }}) {
-  let active=sectionOrder.includes(initial)?initial:'home',animation=null;
-  const scroll=new Map(sectionOrder.map(id=>[id,0]));
+  let active=order.includes(initial)?initial:'home',animation=null;
+  const scroll=new Map(order.map(id=>[id,0]));
   function render(){
-    for(const id of sectionOrder){
+    for(const id of order){
       panels[id].hidden=id!==active;panels[id].inert=id!==active;
       panels[id].setAttribute('aria-hidden',String(id!==active));
     }
@@ -63,10 +63,10 @@ export function setupSectionNavigation({panels,buttons,initial='home',motionEnab
     onChange(active);
   }
   function show(section,{focus=false,resetScroll=false}={}){
-    if(!sectionOrder.includes(section))return false;
+    if(!order.includes(section))return false;
     if(active===section){if(resetScroll)writeScroll(0);return false;}
     const hiddenFocus=panels[active].contains?.(globalThis.document?.activeElement);
-    const direction=sectionOrder.indexOf(section)>sectionOrder.indexOf(active)?1:-1;
+    const direction=order.indexOf(section)>order.indexOf(active)?1:-1;
     scroll.set(active,readScroll());
     if(animation){animation.cancel();animation=null;}
     active=section;render();writeScroll(resetScroll?0:scroll.get(active)||0);
@@ -84,10 +84,10 @@ export function setupSectionNavigation({panels,buttons,initial='home',motionEnab
       const offset=event.key==='ArrowRight'?1:event.key==='ArrowLeft'?-1:0;
       if(!offset && !['Home','End'].includes(event.key))return;
       event.preventDefault();
-      const index=event.key==='Home'?0:event.key==='End'?sectionOrder.length-1:Math.max(0,Math.min(sectionOrder.length-1,sectionOrder.indexOf(active)+offset));
-      show(sectionOrder[index]);buttons.find(item=>item.dataset.section===sectionOrder[index] && item.getAttribute('role')==='tab')?.focus({preventScroll:true});
+      const index=event.key==='Home'?0:event.key==='End'?order.length-1:Math.max(0,Math.min(order.length-1,order.indexOf(active)+offset));
+      show(order[index]);buttons.find(item=>item.dataset.section===order[index] && item.getAttribute('role')==='tab')?.focus({preventScroll:true});
     });
   }
   render();
-  return {get active(){return active;},show,step:direction=>show(sectionOrder[Math.max(0,Math.min(sectionOrder.length-1,sectionOrder.indexOf(active)+direction))])};
+  return {get active(){return active;},show,step:direction=>show(order[Math.max(0,Math.min(order.length-1,order.indexOf(active)+direction))])};
 }

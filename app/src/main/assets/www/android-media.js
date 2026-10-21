@@ -13,7 +13,7 @@ export function createNativeMedia(element) {
   let modes={shuffle:false,order:[]},sleep=null,sleepAt=0;
   let equalizerState=null;
   const emit=type=>media.dispatchEvent(new Event(type));
-  const entry=t=>({id:t.id,title:t.title,artist:t.artist,album:t.album,duration:t.duration||0,demo:!!t.demo,asset:t.demo?t.url:'',video:t.kind==='video',favorite:!!media.favoriteOf?.(t.id)});
+  const entry=t=>({id:t.id,title:t.title,artist:t.artist,album:t.album,duration:t.duration||0,online:!!t.online,demo:!!t.demo,asset:t.demo?t.url:'',video:t.kind==='video',favorite:!!media.favoriteOf?.(t.id)});
   const command=data=>bridge.command(JSON.stringify(data));
   const relay=['play','pause','ended','timeupdate','durationchange','loadedmetadata','volumechange','error'];
   try{if(bridge.equalizerSettings)equalizerState=JSON.parse(bridge.equalizerSettings());}catch{}
@@ -58,6 +58,7 @@ export function createNativeMedia(element) {
     emit('durationchange');emit('pause');
   };
   media.cacheTrack=async t=>{
+    if(t.online){if(!['online-moonlight-adagio','online-moonlight-presto'].includes(t.id))throw Error('Fonte online não autorizada.');return;}
     if(t.demo||t.kind==='video')return;
     if(['mediastore','document-tree','document'].includes(t.nativeSource?.provider)){
       if(!bridge.hasTrack(t.id))throw Error('O arquivo original está sem acesso. Reconecte o cartão ou localize a música novamente.');

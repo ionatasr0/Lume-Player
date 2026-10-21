@@ -12,7 +12,7 @@ import java.io.File;
 
 /** RemoteViews for the launcher; transport goes directly to PlaybackService. */
 final class OndaWidgets {
-  static final String ACTION_PREFIX="com.interbus.ondaplayer.widget.";
+  static final String ACTION_PREFIX=BuildConfig.APPLICATION_ID+".widget.";
   static final String EXTRA_OPEN_PLAYER="onda_open_player";
   private static String artworkKey="";
   private static Bitmap artwork;

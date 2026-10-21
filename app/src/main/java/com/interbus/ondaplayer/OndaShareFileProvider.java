@@ -14,7 +14,7 @@ import java.io.FileNotFoundException;
 /** FileProvider specialized for generated PNGs only. No general filesystem mapping,
  * AndroidX dependency, write mode, public provider or audio access. */
 public final class OndaShareFileProvider extends ContentProvider {
-  static final String AUTHORITY="com.interbus.ondaplayer.share";
+  static final String AUTHORITY=BuildConfig.APPLICATION_ID+".share";
   static File directory(Context context){return new File(context.getCacheDir(),"lyric-shares");}
   static Uri uriFor(File file){return new Uri.Builder().scheme("content").authority(AUTHORITY).appendPath(file.getName()).build();}
   private File resolve(Uri uri)throws FileNotFoundException{
