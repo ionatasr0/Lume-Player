@@ -11,7 +11,7 @@ export function setupOffline({getLibrarySummary}) {
     $('offline-temporary').hidden=!library.temporary;
     $('offline-temporary').textContent='Alguns arquivos estão só nesta sessão. Verifique o espaço disponível e importe novamente.';
     $('offline-demo-summary').textContent='Os 3 instrumentais da Sessão ONDA estão disponíveis offline.';
-    $('install-onda').textContent='Onda instalado';$('install-onda').disabled=true;
+    $('install-onda').textContent='Onda API instalado';$('install-onda').disabled=true;
     $('prepare-offline').hidden=true;$('offline-update').hidden=true;$('install-instructions').hidden=true;
     $('protect-storage').textContent='Leitura direta dos originais';$('protect-storage').disabled=true;
     $('storage-description').textContent='Somente vínculos, informações e miniaturas ficam no Onda. As músicas permanecem onde você as salvou. Se remover o cartão ou mover um arquivo, será preciso recuperar o acesso. Para liberar cópias de versões anteriores, localize e vincule os originais. Desinstalar ou limpar dados remove vínculos e cópias antigas ainda não migradas; os originais ficam intactos.';

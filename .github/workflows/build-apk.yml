@@ -102,6 +102,10 @@ jobs:
         run: |
           npm run test:gestures
           node tests/integration/onda-api-browser.cjs
+      - name: Disponibilidade pública do catálogo (independente dos testes simulados)
+        if: always()
+        continue-on-error: true
+        run: python3 tests/online-live-smoke.py
       - name: Capturas da interface
         if: always()
         uses: actions/upload-artifact@v4
@@ -110,4 +114,5 @@ jobs:
           path: |
             build/onda-api-qa/
             build/onda01423-qa/
+            build/online-live-smoke.json
           if-no-files-found: ignore
