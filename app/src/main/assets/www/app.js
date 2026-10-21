@@ -408,7 +408,7 @@ function patchLibraryPlayback(){
   const list=$('track-list');if(!list)return;
   const playing=isPlaying(),id=state.currentId;
   for(const row of list.querySelectorAll('.track-row.selected,.track-row[aria-current]'))if(row.dataset.track!==id){row.classList.remove('selected');row.removeAttribute('aria-current');paintIndex(row,false,playing);}
-  for(const row of list.querySelectorAll(`[data-track="${CSS.escape(id||'')}"]`)){row.classList.add('selected');row.setAttribute('aria-current','true');paintIndex(row,true,playing);}
+  if(id)for(const row of list.querySelectorAll('.track-row'))if(row.dataset.track===id){row.classList.add('selected');row.setAttribute('aria-current','true');paintIndex(row,true,playing);}
 }
 function paintIndex(row,selected,playing){
   const button=row.querySelector('.track-index'),track=state.tracks.find(t=>t.id===row.dataset.track);if(!button||!track)return;
@@ -915,7 +915,7 @@ function setupWorkspace() {
   $('album-back').addEventListener('click',()=>{albumSelection=null;renderLibrary();$('tab-albums').focus({preventScroll:true});});
   $('folder-grid').addEventListener('click',event=>{
     const move=event.target.closest('[data-move-folder]');
-    if(move){folderPrefs={...folderPrefs,order:moveFolder(libraryFolders(),move.dataset.id,Number(move.dataset.moveFolder))};saveFolderPrefs(folderPrefs);renderLibrary();renderHome();document.querySelector(`[data-move-folder="${move.dataset.moveFolder}"][data-id="${CSS.escape(move.dataset.id)}"]`)?.focus({preventScroll:true});return;}
+    if(move){folderPrefs={...folderPrefs,order:moveFolder(libraryFolders(),move.dataset.id,Number(move.dataset.moveFolder))};saveFolderPrefs(folderPrefs);renderLibrary();renderHome();[...document.querySelectorAll(`[data-move-folder="${move.dataset.moveFolder}"]`)].find(b=>b.dataset.id===move.dataset.id)?.focus({preventScroll:true});return;}
     const card=event.target.closest('[data-open-folder]');if(card&&!organizingFolders){folderSelection=card.dataset.openFolder;state.query='';$('search').value='';renderLibrary();window.scrollTo({top:0,behavior:'instant'});$('folder-back').focus({preventScroll:true});}
   });
   $('folder-organize').addEventListener('click',()=>{organizingFolders=!organizingFolders;renderLibrary();});

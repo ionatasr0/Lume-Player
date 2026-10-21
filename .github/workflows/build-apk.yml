@@ -47,7 +47,10 @@ jobs:
           npm test
 
       - name: Integração JSDOM
-        run: npm run test:integration
+        # Falha vira anotação (os logs do Actions não são lidos daqui).
+        run: |
+          set -o pipefail
+          npm run test:integration 2>&1 | tee jsdom.log || { msg=$(tail -c 1800 jsdom.log | tr '\n' ' ' | sed 's/%/%25/g'); echo "::error title=Integração JSDOM::$msg"; exit 1; }
 
       - name: Gradle - compilar, testar, lint e assinar o APK
         shell: bash
