@@ -84,3 +84,30 @@ jobs:
             SHA256SUMS.txt
           if-no-files-found: error
           retention-days: 30
+
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Instalar ambiente de testes de interface
+        run: |
+          npm install --no-audit --no-fund --package-lock=false
+          npm install --no-save --no-audit --no-fund --package-lock=false playwright@1.56.1
+          npx playwright install --with-deps chromium
+      - name: Regressão do player e catálogo experimental
+        run: |
+          npm run test:gestures
+          node tests/integration/onda-api-browser.cjs
+      - name: Capturas da interface
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: Onda-API-UI-QA
+          path: |
+            build/onda-api-qa/
+            build/onda01423-qa/
+          if-no-files-found: ignore

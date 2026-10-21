@@ -516,7 +516,7 @@ function updatePresentation() {
   $('expanded-album').textContent=track.album;
   $('expanded-format').textContent=track.format==='FLAC' ? 'FLAC · LOSSLESS' : video ? `VÍDEO · ${track.format || 'LOCAL'}` : track.format || 'Áudio';
   $('expanded-format').classList.toggle('lossless',track.format==='FLAC');
-  $('expanded-source').textContent=track.online ? 'ONLINE · PAUL PITMAN / MUSOPEN · DOMÍNIO PÚBLICO' : track.demo ? 'SESSÃO ONDA' : 'SEU ARQUIVO ORIGINAL';
+  $('expanded-source').textContent=track.online ? 'ONLINE · MUSOPEN' : track.demo ? 'SESSÃO ONDA' : 'SEU ARQUIVO ORIGINAL';
   $('technical-info').textContent=formatTechnical(track);
   $('technical-info').hidden=!$('technical-info').textContent;
   $('expanded-hint').textContent=video ? 'Imagem e som, no seu ritmo.' : 'O mundo pode esperar um pouquinho.';

@@ -20,9 +20,9 @@ final class OnlineCatalog {
   private static final int MAX_BYTES=2*1024*1024;
   private static final long TTL=5*60*1000L;
   private long nextRequest,backoff;
-  private static final class Entry { final byte[] data; final long at; Entry(byte[] data){this.data=data;at=SystemClock.elapsedRealtime();} }
-  private final LinkedHashMap<String,Entry> cache=new LinkedHashMap<String,Entry>(32,.75f,true){
-    @Override protected boolean removeEldestEntry(Map.Entry<String,Entry> entry){return size()>24;}
+  private static final class CachedResponse { final byte[] data; final long at; CachedResponse(byte[] data){this.data=data;at=SystemClock.elapsedRealtime();} }
+  private final LinkedHashMap<String,CachedResponse> cache=new LinkedHashMap<String,CachedResponse>(32,.75f,true){
+    @Override protected boolean removeEldestEntry(Map.Entry<String,CachedResponse> entry){return size()>24;}
   };
   static String endpoint(Uri uri) throws IOException {
     String op=uri.getQueryParameter("op"),kind=uri.getQueryParameter("kind"),id=uri.getQueryParameter("id");
@@ -57,7 +57,7 @@ final class OnlineCatalog {
     return new WebResourceResponse("application/json","UTF-8",status,status==200?"OK":"Service Unavailable",headers,new ByteArrayInputStream(data));
   }
   private synchronized byte[] read(String url) throws IOException {
-    long now=SystemClock.elapsedRealtime();Entry hit=cache.get(url);
+    long now=SystemClock.elapsedRealtime();CachedResponse hit=cache.get(url);
     if(hit!=null&&now-hit.at<TTL)return hit.data;
     if(now<backoff)throw new IOException("Catálogo ocupado. Aguarde um minuto e tente novamente.");
     long wait=nextRequest-now;
@@ -74,7 +74,7 @@ final class OnlineCatalog {
       try(InputStream input=connection.getInputStream();ByteArrayOutputStream out=new ByteArrayOutputStream()){
         byte[] buffer=new byte[8192];int size;
         while((size=input.read(buffer))!=-1){if(out.size()+size>MAX_BYTES)throw new IOException("Resposta muito grande.");out.write(buffer,0,size);}
-        byte[] data=out.toByteArray();cache.put(url,new Entry(data));return data;
+        byte[] data=out.toByteArray();cache.put(url,new CachedResponse(data));return data;
       }
     }catch(SocketTimeoutException e){throw new IOException("A conexão demorou demais. Tente novamente.");}
     catch(UnknownHostException e){throw new IOException("Sem conexão com o catálogo. Confira a internet.");}
