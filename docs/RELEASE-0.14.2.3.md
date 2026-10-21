@@ -56,3 +56,12 @@ Nenhuma mixagem implementada nesta atualização. A separação entre proprietá
 - https://developer.android.com/media/media3/exoplayer/listening-to-player-events
 
 Media3 é distribuído sob Apache-2.0, com avisos de suas dependências. Os artefatos AAR e seus avisos META-INF são processados pelo AGP; não houve cópia de implementação externa. Dependências de teste não entram no APK.
+
+## Revisão do Claude (pedidos após o teste no aparelho)
+
+- **Player no painel:** corrigido (os controladores recebiam zero comandos; ver `docs/VALIDACAO-0.14.2.3.md`).
+- **Curtir e Aleatório no painel/notificação:** os botões vão na conexão do controlador da notificação (`setMediaButtonPreferences` no `onConnect`), que é de onde o Media3 tira as ações do painel do Android 13+ e da tela bloqueada; slot `SLOT_OVERFLOW`. O teste confere os botões "Ativar aleatório" e "Favoritar" na notificação.
+- **Gestos de faixa:** deslizar a capa (Capa, Vinil e a capinha das Letras) para a esquerda = próxima, para a direita = anterior; a capa acompanha o dedo, sai para o lado e a nova entra pelo outro. No mini player, deslizar faz o mesmo sem abrir o player. Arrasto curto ou vertical não troca de faixa (vertical continua abrindo/fechando o player).
+- **Tocar na capa:** abre as informações da música, agora com artista, álbum, duração, formato, qualidade, arquivo, origem e pasta (armazenamento interno/cartão SD).
+- **Normalização de volume** (Configurações > Seu som, ligada por padrão): processador no caminho de áudio do único ExoPlayer, antes do EQ. Usa o ReplayGain do arquivo (ID3 TXXX ou Vorbis/FLAC) quando existe; sem tag, mede o nível da música e aproxima de −16 dBFS RMS (no máximo +8 dB / −12 dB), descendo rápido e subindo devagar, sem medir silêncio, com limitador suave para não estourar. Testes: `LoudnessTest` (nível de músicas altas/baixas, limites, ReplayGain, limitador e o processador com PCM real).
+- **Volume do app aposentado:** saiu das Configurações; o volume é o do Android (botões do aparelho). Ficam só o fade do temporizador e a margem do EQ.

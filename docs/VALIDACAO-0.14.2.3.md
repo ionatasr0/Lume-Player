@@ -39,7 +39,7 @@ Lidos pelo novo passo "Resumo do lint" do pipeline (anotações).
 ## 3. Testes automáticos
 
 - JavaScript: 187/188 aqui (o teste `music-discovery` File/Blob depende do Node 24 do pipeline) e **188/188 no pipeline**.
-- Robolectric 23/23 (19 + 4 do novo teste de notificação), assembleDebug, lintDebug e assinatura no pipeline após as correções.
+- Robolectric 28/28 (19 + 4 do teste de notificação + 5 de normalização), assembleDebug, lintDebug e assinatura no pipeline após as correções.
 - Testes no navegador (letras, timer, notificação simulada, layout, movimento) passando.
 
 ## 4. Pendente no aparelho (não dá para fazer daqui)
@@ -55,3 +55,9 @@ Lidos pelo novo passo "Resumo do lint" do pipeline (anotações).
 7. **Segundo plano:** tela apagada por 30 min tocando; notificação e tela bloqueada com Aleatório/Favoritar; widgets.
 8. **Letras e temporizador:** letra acompanhando, seek pela letra, timer de 15 min com fade e "Fim desta música".
 9. **Bateria/memória:** 1 h tocando com a tela apagada. Em Configurações > Bateria, o uso do Onda deve ser parecido com o da 0.14.2.2. (Para heap, Android Studio > Profiler, se quiser ir além.)
+
+## 5. Rodada 2 (pedidos do aparelho)
+
+Curtir/Aleatório de volta no painel, gestos de faixa na capa e no mini player, informações ao tocar na capa, normalização de volume e volume do app aposentado. Detalhes em `docs/RELEASE-0.14.2.3.md`. Testes: `Media3NotificationTest`, `LoudnessTest` e `tests/integration/onda01423-browser.cjs` (`npm run test:gestures`).
+
+Conferir no aparelho: os dois botões no painel e na tela bloqueada; deslizar a capa e o mini player; tocar na capa; alternar entre uma música muito alta e uma muito baixa com a normalização ligada e desligada.
