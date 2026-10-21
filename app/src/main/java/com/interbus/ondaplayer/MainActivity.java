@@ -34,6 +34,7 @@ public final class MainActivity extends Activity {
   private OndaVault vault;
   private NativeLyrics lyrics;
   private NativeShare share;
+  private NativeTrimmer trimmer;
   private String pendingLyricsRequest,pendingLyricsTrack;
   private String pendingLibraryFolder;
   private String pendingMusicRequest;
@@ -58,6 +59,8 @@ public final class MainActivity extends Activity {
     lyrics=new NativeLyrics(this,message->main.post(()->{
       if(web!=null)web.evaluateJavascript("window.__ondaLyricsEvent && window.__ondaLyricsEvent("+message.toString()+")",null);
     }));
+    // 0.14.2.4: Cortar áudio (Media3 Transformer) — eventos para window.__ondaTrimEvent.
+    trimmer=new NativeTrimmer(this,message->main.post(()->{if(web!=null)web.evaluateJavascript("window.__ondaTrimEvent && window.__ondaTrimEvent("+message.toString()+")",null);}));
     share=new NativeShare(this,message->main.post(()->{
       if(web!=null)web.evaluateJavascript("window.__ondaShareEvent && window.__ondaShareEvent("+message.toString()+")",null);
     }));
@@ -275,6 +278,7 @@ public final class MainActivity extends Activity {
   @Override protected void onResume(){super.onResume();visible=true;if(web!=null)web.onResume();publishState(PlaybackService.snapshot);if(web!=null)web.evaluateJavascript("window.__ondaLibraryResume && window.__ondaLibraryResume()",null);}
   @Override protected void onDestroy(){
     if(share!=null)share.close();
+    if(trimmer!=null)trimmer.cancel();
     if(lyrics!=null)lyrics.close();
     if(libraryEngine!=null)libraryEngine.close();
     if(vault!=null)vault.close();
@@ -287,6 +291,14 @@ public final class MainActivity extends Activity {
 
   private final class Bridge {
     @JavascriptInterface public void shareLyricsImage(String request,String png){if(validId(request))share.share(request,png);}
+    // 0.14.2.4: cartão story do que está tocando (compartilhar ou salvar em Imagens/Onda).
+    @JavascriptInterface public void shareStory(String request,String jpeg,boolean save,String title){if(validId(request))share.story(request,jpeg,save,title);}
+    // 0.14.2.4: cortar áudio da faixa atual/escolhida (a faixa vem como JSON da fila; o arquivo é resolvido no nativo).
+    @JavascriptInterface public void trimAudio(String request,String trackJson,double start,double end,boolean ringtone,String name){
+      if(!validId(request)||trackJson==null||trackJson.length()>20000)return;
+      main.post(()->{try{trimmer.start(request,new JSONObject(trackJson),Math.round(start*1000),Math.round(end*1000),ringtone,name);}catch(Exception ignored){}});
+    }
+    @JavascriptInterface public void trimRingtone(String request){if(validId(request))main.post(()->trimmer.applyPendingRingtone(request));}
     @JavascriptInterface public void readLyrics(String request,String id){if(validId(request)&&validId(id))lyrics.read(request,id);}
     @JavascriptInterface public void saveLyrics(String request,String id,String text){if(validId(request)&&validId(id)&&text!=null&&text.length()<=128000)lyrics.save(request,id,text,"Letra adicionada");}
     @JavascriptInterface public void chooseLyrics(String request,String id){
@@ -320,7 +332,7 @@ public final class MainActivity extends Activity {
       if(!manager.isRequestPinAppWidgetSupported())return false;
       try{return manager.requestPinAppWidget(new ComponentName(MainActivity.this,"compact".equals(kind)?OndaCompactWidgetProvider.class:OndaWidgetProvider.class),null,null);}catch(RuntimeException e){return false;}
     }
-    @JavascriptInterface public String version(){return "0.14.2.3";}
+    @JavascriptInterface public String version(){return "0.14.2.4";}
     @JavascriptInterface public String listeningHistory(){return NativeSessionStore.listeningHistory(MainActivity.this).toString();}
     @JavascriptInterface public void inspectMusicFormats(String requestId,String ids){if(validId(requestId)&&ids!=null&&ids.length()<1000000)musicDiscovery.inspectFormats(requestId,ids);}
     @JavascriptInterface public String equalizerSettings(){return NativeEqualizer.snapshot(MainActivity.this);}
@@ -452,6 +464,7 @@ public final class MainActivity extends Activity {
           }else if(PlaybackService.instance!=null)PlaybackService.instance.handle(data);
           else if(action.equals("video")){NativeSessionStore.selectVideo(MainActivity.this,data);OndaWidgets.updateAll(MainActivity.this);}
           else if(action.equals("normalize"))PlaybackService.setNormalization(MainActivity.this,data.optBoolean("enabled",true));
+          else if(action.equals("speed"))PlaybackService.setSpeed(MainActivity.this,(float)data.optDouble("value",1));
           else if(action.equals("sleep")){
             // 0.14.2.1: temporizador escolhido antes do primeiro play; o serviço aplica quando nascer.
             String mode=data.optString("mode");

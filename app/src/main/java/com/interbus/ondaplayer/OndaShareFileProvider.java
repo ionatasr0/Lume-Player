@@ -25,7 +25,7 @@ public final class OndaShareFileProvider extends ContentProvider {
     }catch(Exception error){throw new FileNotFoundException("Imagem indisponível");}
   }
   @Override public boolean onCreate(){return true;}
-  @Override public String getType(Uri uri){try{resolve(uri);return "image/png";}catch(FileNotFoundException e){return null;}}
+  @Override public String getType(Uri uri){try{return ShareImagePolicy.mime(resolve(uri).getName());}catch(FileNotFoundException e){return null;}}
   @Override public ParcelFileDescriptor openFile(Uri uri,String mode)throws FileNotFoundException{
     if(!"r".equals(mode))throw new FileNotFoundException("Read only");
     return ParcelFileDescriptor.open(resolve(uri),ParcelFileDescriptor.MODE_READ_ONLY);
@@ -34,7 +34,7 @@ public final class OndaShareFileProvider extends ContentProvider {
     try{
       File file=resolve(uri);String[] columns=projection==null?new String[]{OpenableColumns.DISPLAY_NAME,OpenableColumns.SIZE}:projection;
       MatrixCursor cursor=new MatrixCursor(columns,1);Object[] values=new Object[columns.length];
-      for(int i=0;i<columns.length;i++){if(OpenableColumns.DISPLAY_NAME.equals(columns[i]))values[i]="Onda-trecho.png";else if(OpenableColumns.SIZE.equals(columns[i]))values[i]=file.length();}
+      for(int i=0;i<columns.length;i++){if(OpenableColumns.DISPLAY_NAME.equals(columns[i]))values[i]=file.getName().endsWith(".jpg")?"Onda-tocando.jpg":"Onda-trecho.png";else if(OpenableColumns.SIZE.equals(columns[i]))values[i]=file.length();}
       cursor.addRow(values);return cursor;
     }catch(FileNotFoundException error){return null;}
   }

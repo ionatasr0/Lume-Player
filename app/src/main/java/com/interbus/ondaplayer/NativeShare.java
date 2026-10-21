@@ -60,6 +60,45 @@ final class NativeShare {
       finally{if(bitmap!=null)bitmap.recycle();if(temporary!=null)temporary.delete();}
     });
   }
+  /** 0.14.2.4: cartão story (JPEG 1080×1920) do que está tocando — compartilhar ou salvar em Imagens/Onda. */
+  void story(String id,String data,boolean save,String title){
+    if(closed)return;
+    if(data==null||!data.startsWith("data:image/jpeg;base64,")||data.length()>ShareImagePolicy.MAX_BASE64+23){emit(id,"error","Imagem inválida ou muito grande.");return;}
+    if(save&&MediaSaver.needsLegacyPermission(activity)){
+      activity.requestPermissions(new String[]{android.Manifest.permission.WRITE_EXTERNAL_STORAGE},43);
+      emit(id,"error","Permita salvar imagens e toque em Salvar de novo.");return;
+    }
+    if(!busy.compareAndSet(false,true)){emit(id,"error","Aguarde a imagem anterior.");return;}
+    io.execute(()->{
+      File temporary=null;
+      try{
+        byte[] bytes=Base64.decode(data.substring(23),Base64.DEFAULT);
+        if(bytes.length>ShareImagePolicy.MAX_BYTES)throw new Exception();
+        BitmapFactory.Options bounds=new BitmapFactory.Options();bounds.inJustDecodeBounds=true;BitmapFactory.decodeByteArray(bytes,0,bytes.length,bounds);
+        if(bounds.outWidth!=ShareImagePolicy.STORY_WIDTH||bounds.outHeight!=ShareImagePolicy.STORY_HEIGHT||!"image/jpeg".equals(bounds.outMimeType))throw new Exception();
+        if(save){
+          MediaSaver.saveImage(activity,bytes,"Onda - "+MediaSaver.safeName(title,"tocando agora")+".jpg");
+          busy.set(false);emit(id,"saved","");return;
+        }
+        File directory=OndaShareFileProvider.directory(activity);if(!directory.isDirectory()&&!directory.mkdirs())throw new Exception();
+        clean(directory);
+        File file=ShareImagePolicy.resolve(directory,UUID.randomUUID()+".jpg");temporary=new File(directory,file.getName()+".tmp");
+        try(FileOutputStream out=new FileOutputStream(temporary)){out.write(bytes);}
+        if(!temporary.renameTo(file))throw new Exception();temporary=null;
+        Uri uri=OndaShareFileProvider.uriFor(file);
+        activity.runOnUiThread(()->{
+          try{
+            if(closed||activity.isFinishing()||activity.isDestroyed())return;
+            Intent send=new Intent(Intent.ACTION_SEND).setType("image/jpeg").putExtra(Intent.EXTRA_STREAM,uri).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            send.setClipData(ClipData.newUri(activity.getContentResolver(),"Onda",uri));
+            activity.startActivity(Intent.createChooser(send,"Compartilhar o que está tocando").addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION));emit(id,"ready","");
+          }catch(Exception error){emit(id,"error","Nenhum aplicativo disponível para compartilhar a imagem.");}
+          finally{busy.set(false);}
+        });
+      }catch(Exception error){busy.set(false);emit(id,"error",save?"Não foi possível salvar a imagem na galeria.":"Não foi possível preparar a imagem.");}
+      finally{if(temporary!=null)temporary.delete();}
+    });
+  }
   private void clean(File directory){
     File[] files=directory.listFiles();if(files==null)return;
     Arrays.sort(files,Comparator.comparingLong(File::lastModified));long limit=System.currentTimeMillis()-24*60*60*1000L;

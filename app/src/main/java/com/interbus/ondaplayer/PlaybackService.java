@@ -79,6 +79,7 @@ public final class PlaybackService extends MediaSessionService {
     // O ExoPlayer já nasce com um audioSessionId e só avisa quando ele muda: o EQ liga no id inicial também.
     if(player instanceof ExoPlayer)equalizer.attach(((ExoPlayer)player).getAudioSessionId());
     controller.loudness.setEnabled(normalizationEnabled(this));
+    player.setPlaybackSpeed(speed(this));
     DefaultMediaNotificationProvider provider=new DefaultMediaNotificationProvider.Builder(this).setNotificationId(NOTIFICATION).setChannelId("onda_playback").build();
     provider.setSmallIcon(R.drawable.ic_wave);setMediaNotificationProvider(provider);
     SessionTransport transport=new SessionTransport(player,new SessionTransport.Commands(){
@@ -177,6 +178,8 @@ public final class PlaybackService extends MediaSessionService {
       case "favorite":setFavoriteFlag(data.optString("id"),data.optBoolean("favorite"));emit(true);break;
       case "sleep":setSleep(data);break;
       // 0.14.2.3: Normalização de volume (Configurações > Seu som).
+      // 0.14.2.4: velocidade da reprodução (0,5× a 2×, mantendo o tom).
+      case "speed":setSpeed(this,(float)data.optDouble("value",1));player.setPlaybackSpeed(speed(this));emit(true);break;
       case "normalize":setNormalization(this,data.optBoolean("enabled",true));controller.loudness.setEnabled(data.optBoolean("enabled",true));break;
     }
   }
@@ -422,6 +425,9 @@ public final class PlaybackService extends MediaSessionService {
   private long duration(){long value=player!=null?player.getDuration():C.TIME_UNSET;return value!=C.TIME_UNSET?Math.max(0,value):current!=null?(long)(current.optDouble("duration",0)*1000):0;}
   // 0.14.2.3: o volume do app foi aposentado; quem manda é o volume do Android. Ficam só o fade do timer e a margem do EQ.
   private void applyVolume(){if(player!=null)player.setVolume(muted?0:sleepGain*equalizer.volumeScale());}
+  static float clampSpeed(float value){return Float.isNaN(value)?1f:Math.max(.5f,Math.min(2f,Math.round(value*100)/100f));}
+  static float speed(Context context){return clampSpeed(context.getSharedPreferences("onda_audio",MODE_PRIVATE).getFloat("speed",1f));}
+  static void setSpeed(Context context,float value){context.getSharedPreferences("onda_audio",MODE_PRIVATE).edit().putFloat("speed",clampSpeed(value)).apply();}
   static boolean normalizationEnabled(Context context){return context.getSharedPreferences("onda_audio",MODE_PRIVATE).getBoolean("normalize",true);}
   static void setNormalization(Context context,boolean enabled){context.getSharedPreferences("onda_audio",MODE_PRIVATE).edit().putBoolean("normalize",enabled).apply();}
   /** REPLAYGAIN_TRACK_GAIN de tags ID3 (TXXX) ou Vorbis/FLAC, lido dos metadados que o Media3 já extrai. */
@@ -459,7 +465,7 @@ public final class PlaybackService extends MediaSessionService {
         .put("buffering",playWhenReady&&player.getPlaybackState()==Player.STATE_BUFFERING)
         .put("position",position()/1000.0).put("duration",duration()/1000.0).put("volume",volume).put("muted",muted)
         .put("video",current!=null&&current.optBoolean("video")).put("error",error).put("repeat",repeat)
-        .put("shuffle",shuffle).put("favorite",favorite()).put("modesChanged",NativeModeStore.pending(this)).put("sleep",sleepState()).toString();
+        .put("shuffle",shuffle).put("favorite",favorite()).put("modesChanged",NativeModeStore.pending(this)).put("sleep",sleepState()).put("speed",speed(this)).toString();
       // Atualizações periódicas (posição) só vão ao WebView com o app na tela; ao voltar, onResume publica o estado.
       if(notify||MainActivity.visible)MainActivity.publishState(snapshot);
     }catch(JSONException ignored){}
