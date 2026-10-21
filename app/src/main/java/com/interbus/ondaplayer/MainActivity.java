@@ -351,6 +351,8 @@ public final class MainActivity extends Activity {
       }catch(org.json.JSONException ignored){}
       return "null";
     }
+    /** 0.14.2.4: velocidade guardada (vale também antes de o serviço nascer). */
+    @JavascriptInterface public double playbackSpeed(){return PlaybackService.speed(MainActivity.this);}
     @JavascriptInterface public String snapshot(){
       if(PlaybackService.instance==null)return NativeSessionStore.snapshot(MainActivity.this);
       try{return new JSONObject(PlaybackService.snapshot).put("queue",new org.json.JSONArray(PlaybackService.queueSnapshot)).toString();}catch(Exception e){return "{}";}

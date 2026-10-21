@@ -1,3 +1,13 @@
+# Onda Player — 0.14.2.4 — Compartilhar, cortar, velocidade e Onda Labs
+
+**versionName 0.14.2.4 · versionCode 25.** Cartão "ouvindo agora" (story) para compartilhar ou salvar
+na galeria, cortar áudio (música nova em Música/Onda ou toque do celular), botão Playlist e velocidade
+(0,5× a 2×) no player, Próximas músicas mais legível, segurar uma faixa para ver as opções e o terreno
+do Onda Labs no Início. [Notas e o que testar](docs/RELEASE-0.14.2.4.md) ·
+[Como criar um experimento no Labs](docs/ONDA-LABS.md).
+
+---
+
 # Onda Player — 0.14.2.2 Alpha — Letras sem "..." e sincronia ajustável
 
 **versionName 0.14.2.2-alpha · versionCode 23.** Pausas e reticências não aparecem mais na letra, o destaque

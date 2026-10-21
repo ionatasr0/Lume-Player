@@ -1,0 +1,67 @@
+// Onda 0.14.2.4 — ferramentas do player: "Playlist" (adicionar a uma playlist) e "Mais"
+// (compartilhar, velocidade, cortar áudio, informações). Também o resumo da fila (faixas e tempo).
+
+export const SPEEDS=[.5,.75,1,1.25,1.5,2];
+export const cleanSpeed=value=>{const v=Number(value);return Number.isFinite(v)?Math.max(.5,Math.min(2,Math.round(v*100)/100)):1;};
+/** 1× · 1,25× · 0,5× */
+export const speedLabel=value=>`${String(cleanSpeed(value)).replace('.',',')}×`;
+
+/** 48 min · 1 h 05 min · menos de 1 min */
+export function formatLength(seconds){
+  const minutes=Math.round(Math.max(0,Number(seconds)||0)/60);
+  if(minutes<1)return (Number(seconds)||0)>0?'menos de 1 min':'0 min';
+  const h=Math.floor(minutes/60),m=minutes%60;
+  return h?`${h} h ${String(m).padStart(2,'0')} min`:`${m} min`;
+}
+/** Quantas faixas, tempo total e o que falta depois da atual. */
+export function queueSummary(tracks,currentId){
+  const list=(tracks||[]).filter(Boolean),index=list.findIndex(t=>t.id===currentId);
+  const total=list.reduce((sum,t)=>sum+(Number(t.duration)||0),0);
+  const after=index>=0?list.slice(index+1):list;
+  const remaining=after.reduce((sum,t)=>sum+(Number(t.duration)||0),0);
+  const count=list.length,plural=n=>`${n} ${n===1?'faixa':'faixas'}`;
+  const label=count?`${plural(count)} · ${formatLength(total)}`:'Fila vazia';
+  const detail=count&&index>=0?(after.length?`Depois desta: ${plural(after.length)} · ${formatLength(remaining)}`:'Esta é a última da fila'):'';
+  return {count,total,remaining,upcoming:after.length,label,detail};
+}
+
+const SPEED_KEY='onda-speed';
+const readSpeed=()=>{try{return cleanSpeed(localStorage.getItem(SPEED_KEY)||1);}catch{return 1;}};
+const writeSpeed=value=>{try{localStorage.setItem(SPEED_KEY,String(value));}catch{}};
+
+export function setupPlayerTools({sheet,more,playlist,getTrack,media,actions={},notify=()=>{}}){
+  if(!sheet||!more)return null;
+  const $=s=>sheet.querySelector(s);
+  // Navegador: guarda a escolha aqui. Android: o serviço guarda e devolve pelo estado.
+  // (defaultPlaybackRate faz a velocidade valer também para as próximas músicas.)
+  if(!media.setSpeed){const saved=readSpeed();if(saved!==1){media.defaultPlaybackRate=saved;media.playbackRate=saved;}}
+  const current=()=>cleanSpeed(media.playbackRate||1);
+  function setSpeed(value){
+    const next=cleanSpeed(value);
+    if(media.setSpeed)media.setSpeed(next);else{media.defaultPlaybackRate=next;media.playbackRate=next;writeSpeed(next);}
+    render();
+  }
+  function render(){
+    const speed=current(),label=more.querySelector('span');
+    more.setAttribute('aria-pressed',String(speed!==1));
+    if(label)label.textContent=speed!==1?speedLabel(speed):'Mais';
+    more.setAttribute('aria-label',speed!==1?`Mais opções. Velocidade ${speedLabel(speed)}`:'Mais opções');
+    for(const chip of sheet.querySelectorAll('[data-speed]')){const on=cleanSpeed(chip.dataset.speed)===speed;chip.setAttribute('aria-pressed',String(on));}
+    const track=getTrack(),local=track&&track.kind!=='video'&&!track.online;
+    $('[data-player-tools-title]').textContent=track?.title||'Nada tocando';
+    $('[data-player-tools-artist]').textContent=track?track.artist||'':'Escolha uma música';
+    const art=$('[data-player-tools-art]');if(art){art.hidden=!track?.artwork;if(track?.artwork)art.src=track.artwork;}
+    for(const button of sheet.querySelectorAll('[data-player-option]'))button.disabled=!track||(button.dataset.playerOption==='trim'&&!local);
+    $('[data-speed-status]').textContent=speed===1?'Velocidade normal':`Tocando em ${speedLabel(speed)}${speed<1?' (mais devagar)':' (mais rápido)'}`;
+  }
+  more.addEventListener('click',()=>{render();sheet.showModal();});
+  playlist?.addEventListener('click',()=>{const track=getTrack();if(!track){notify('Escolha uma música primeiro.');return;}actions.playlist?.(track);});
+  for(const chip of sheet.querySelectorAll('[data-speed]'))chip.addEventListener('click',()=>setSpeed(chip.dataset.speed));
+  for(const button of sheet.querySelectorAll('[data-player-option]'))button.addEventListener('click',()=>{
+    const action=actions[button.dataset.playerOption];if(!action)return;
+    sheet.close();action(getTrack());
+  });
+  media.addEventListener?.('ratechange',render);
+  render();
+  return {render,setSpeed,get speed(){return current();}};
+}

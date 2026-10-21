@@ -125,8 +125,10 @@ const server=http.createServer((req,res)=>{
  await page.locator('#next-music-scroll').focus();await page.keyboard.press('End');
  await page.waitForFunction(()=>{const e=document.getElementById('next-music-scroll');return e.scrollTop>=e.scrollHeight-e.clientHeight-2;});
  assert.ok(await page.locator('#expanded-queue-list [data-queue-item=q200]').evaluate(e=>{const a=e.getBoundingClientRect(),p=document.getElementById('next-music-scroll').getBoundingClientRect();return a.top>=p.top&&a.bottom<=p.bottom;}));
- // Arrow actions still reorder, remove only a queue entry, and preserve the library.
- await page.locator('#expanded-queue-list [data-queue-item=q200] [data-queue-action=up]').click();
+ // Arrow keys still reorder, remove only a queue entry, and preserve the library.
+ // 0.14.2.4: no toque, as setas saem da linha (fica a alça maior); o teclado continua movendo pela alça.
+ assert.equal(await page.locator('#expanded-queue-list [data-queue-item=q200] [data-queue-action=up]').evaluate(e=>getComputedStyle(e).display),'none');
+ await page.locator('#expanded-queue-list [data-queue-item=q200] [data-queue-drag]').focus();await page.keyboard.press('ArrowUp');
  assert.equal(await page.locator('#expanded-queue-list [data-queue-item]').nth(201).getAttribute('data-queue-item'),'q200');
  await page.locator('#expanded-queue-list [data-queue-item=q200] [data-queue-action=remove]').click();assert.equal((await dbRecords()).length,203);
  await page.locator('#queue-return-player').click();await page.waitForTimeout(80);await checkPlayer('player-after-queue');

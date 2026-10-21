@@ -15,10 +15,12 @@ export function setupQueueView(surface,{getIds,getTracks,getCurrentId,isPlaying,
   }
   function render(){
     if(drag)return;
-    const byId=new Map(getTracks().map(track=>[track.id,track])),ids=getIds().filter(id=>byId.has(id));
+    const byId=new Map(getTracks().map(track=>[track.id,track])),ids=getIds().filter(id=>byId.has(id)),currentIndex=ids.indexOf(getCurrentId());
     const markup=ids.map((id,index)=>{
       const track=byId.get(id),active=id===getCurrentId();
-      return `<div class="queue-edit-row${active?' is-current':''}" data-queue-item="${escape(id)}"${active?' aria-current="true"':''}><button class="queue-drag" data-queue-drag data-no-section-swipe data-queue-action="drag" data-id="${escape(id)}" aria-label="Mover ${escape(track.title)}. Arraste ou use as setas do teclado.">${icon('grip')}</button><button class="queue-edit-main" data-queue-action="play" data-id="${escape(id)}" aria-label="Reproduzir ${escape(track.title)}"><img src="${escape(track.artwork)}" alt="" loading="lazy"><span><strong>${escape(track.title)}</strong><small>${active?(isPlaying()?'Tocando agora · ':'Selecionada · '):''}${escape(track.artist)}</small></span></button><span class="queue-edit-duration">${formatTime(track.duration)}</span><div class="queue-edit-actions" data-no-section-swipe><button data-queue-action="up" data-id="${escape(id)}" aria-label="Mover ${escape(track.title)} para cima"${index===0?' disabled':''}>${icon('up')}</button><button data-queue-action="down" data-id="${escape(id)}" aria-label="Mover ${escape(track.title)} para baixo"${index===ids.length-1?' disabled':''}>${icon('down')}</button><button data-queue-action="remove" data-id="${escape(id)}" aria-label="Remover ${escape(track.title)} da fila">${icon('close')}</button></div></div>`;
+      // 0.14.2.4: as que já tocaram ficam mais apagadas; a atual vira um cartão em destaque.
+      const played=currentIndex>=0&&index<currentIndex;
+      return `<div class="queue-edit-row${active?' is-current':''}${played?' is-played':''}" data-queue-item="${escape(id)}"${active?' aria-current="true"':''}><button class="queue-drag" data-queue-drag data-no-section-swipe data-queue-action="drag" data-id="${escape(id)}" aria-label="Mover ${escape(track.title)}. Arraste ou use as setas do teclado.">${icon('grip')}</button><button class="queue-edit-main" data-queue-action="play" data-id="${escape(id)}" aria-label="Reproduzir ${escape(track.title)}"><img src="${escape(track.artwork)}" alt="" loading="lazy"><span><strong>${escape(track.title)}</strong><small>${active?(isPlaying()?'Tocando agora · ':'Selecionada · '):''}${escape(track.artist)}</small></span></button><span class="queue-edit-duration">${formatTime(track.duration)}</span><div class="queue-edit-actions" data-no-section-swipe><button data-queue-action="up" data-id="${escape(id)}" aria-label="Mover ${escape(track.title)} para cima"${index===0?' disabled':''}>${icon('up')}</button><button data-queue-action="down" data-id="${escape(id)}" aria-label="Mover ${escape(track.title)} para baixo"${index===ids.length-1?' disabled':''}>${icon('down')}</button><button data-queue-action="remove" data-id="${escape(id)}" aria-label="Remover ${escape(track.title)} da fila">${icon('close')}</button></div></div>`;
     }).join('');
     if(markup===lastMarkup){pendingPositions=null;return;}
     const before=pendingPositions?.boxes||positions(),lifted=pendingPositions?.lifted;
@@ -119,5 +121,12 @@ export function setupQueueView(surface,{getIds,getTracks,getCurrentId,isPlaying,
   surface.addEventListener('pointerup',event=>finish(event));
   surface.addEventListener('pointercancel',event=>finish(event,true));
   surface.addEventListener('lostpointercapture',event=>finish(event,true));
-  return {render};
+  /** Leva a música atual para perto do topo (ao abrir a fila). */
+  function revealCurrent({smooth=false}={}){
+    const row=surface.querySelector('.queue-edit-row.is-current');if(!row)return;
+    const scroll=scrollParent();if(!scroll||scroll===document.scrollingElement)return;
+    const top=row.getBoundingClientRect().top-scroll.getBoundingClientRect().top+scroll.scrollTop-12;
+    scroll.scrollTo?.({top:Math.max(0,top),behavior:smooth&&motion()?'smooth':'instant'});
+  }
+  return {render,revealCurrent};
 }

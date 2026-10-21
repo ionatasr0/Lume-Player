@@ -12,10 +12,13 @@ export function createNativeMedia(element) {
   // 0.14.2.1: aleatório (com a ordem original) e favoritas vão junto para a notificação; temporizador nativo.
   let modes={shuffle:false,order:[]},sleep=null,sleepAt=0;
   let equalizerState=null;
+  // 0.14.2.4: velocidade da reprodução (0,5×–2×), guardada pelo serviço nativo.
+  let speed=1;
   const emit=type=>media.dispatchEvent(new Event(type));
   const entry=t=>({id:t.id,title:t.title,artist:t.artist,album:t.album,duration:t.duration||0,demo:!!t.demo,asset:t.demo?t.url:'',video:t.kind==='video',favorite:!!media.favoriteOf?.(t.id)});
   const command=data=>bridge.command(JSON.stringify(data));
   const relay=['play','pause','ended','timeupdate','durationchange','loadedmetadata','volumechange','error'];
+  try{const saved=Number(bridge.playbackSpeed?.());if(saved>=.5&&saved<=2){speed=saved;element.defaultPlaybackRate=saved;element.playbackRate=saved;}}catch{}
   try{if(bridge.equalizerSettings)equalizerState=JSON.parse(bridge.equalizerSettings());}catch{}
   globalThis.__ondaEqualizerState=value=>{equalizerState=value;emit('equalizerchange');};
   media.equalizerState=()=>equalizerState;
@@ -31,7 +34,7 @@ export function createNativeMedia(element) {
     currentTime:{get:()=>video?element.currentTime:position,set:value=>{const time=Math.max(0,Number(value)||0);if(video)element.currentTime=time;else{emit('seeking');position=time;ended=false;command({action:'seek',position:Math.round(time*1000)});emit('timeupdate');emit('seeked');}}},
     volume:{get:()=>volume,set:value=>{volume=Math.max(0,Math.min(1,Number(value)||0));setVolume();}},
     muted:{get:()=>muted,set:value=>{muted=!!value;setVolume();}},
-    playbackRate:{get:()=>1},
+    playbackRate:{get:()=>video?element.playbackRate:speed,set:value=>media.setSpeed(value)},
     error:{get:()=>video?element.error:error},
     videoWidth:{get:()=>video?element.videoWidth:0},
     videoHeight:{get:()=>video?element.videoHeight:0},
@@ -39,6 +42,11 @@ export function createNativeMedia(element) {
     poster:{get:()=>element.poster,set:value=>{element.poster=value;}},
     webkitDisplayingFullscreen:{get:()=>element.webkitDisplayingFullscreen}
   });
+  media.entry=entry;
+  media.setSpeed=value=>{
+    const next=Math.max(.5,Math.min(2,Number(value)||1));speed=next;element.defaultPlaybackRate=next;element.playbackRate=next;
+    command({action:'speed',value:next});emit('ratechange');
+  };
   media.getAttribute=name=>name==='src'?src:element.getAttribute(name);
   media.removeAttribute=name=>element.removeAttribute(name);
   media.canPlayType=type=>video?element.canPlayType(type):type.startsWith('audio/')?'probably':'';
@@ -123,7 +131,8 @@ export function createNativeMedia(element) {
     const wasPaused=paused,oldDuration=duration,oldVolume=volume,oldMuted=muted;
     position=Number(state.position)||0;duration=Number(state.duration)||track?.duration||NaN;
     paused=!state.playing&&!state.buffering;ended=paused&&duration>0&&position>=duration-.1;
-    if(Number.isFinite(state.volume))volume=state.volume;if(typeof state.muted==='boolean')muted=state.muted;
+    if(Number.isFinite(state.volume))volume=state.volume;
+    if(Number.isFinite(state.speed)&&state.speed!==speed){speed=state.speed;element.defaultPlaybackRate=speed;element.playbackRate=speed;emit('ratechange');}if(typeof state.muted==='boolean')muted=state.muted;
     error=state.error?{code:4,message:state.error}:null;
     if(oldDuration!==duration||changed||restore){emit('loadedmetadata');emit('durationchange');}
     if(wasPaused!==paused||changed||restore)emit(paused?'pause':'play');

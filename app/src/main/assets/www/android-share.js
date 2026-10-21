@@ -82,11 +82,12 @@ export function setupShare({getTrack,snapshot,notify}){
     dialog.showModal();preview();
   });
   dialog.addEventListener('close',()=>{generation++;ready=false;busy=false;clearTimeout(timeout);requestId='';list.replaceChildren();lineButtons.length=0;canvas.width=canvas.height=1;enable();});
-  globalThis.__ondaShareEvent=event=>{
-    if(event?.requestId!==requestId)return;clearTimeout(timeout);busy=false;enable();
+  // 0.14.2.4: o cartão story usa o mesmo canal; cada um responde só ao próprio pedido e repassa o resto.
+  globalThis.__ondaShareEvent=(previous=>event=>{
+    if(!requestId||event?.requestId!==requestId){previous?.(event);return;}clearTimeout(timeout);busy=false;enable();
     if(event.type==='ready'){status.textContent='Imagem enviada ao compartilhamento do Android.';notify('Escolha onde compartilhar a imagem.');}
     else status.textContent=event.message||'Não foi possível compartilhar a imagem.';
-  };
+  })(globalThis.__ondaShareEvent);
   send.addEventListener('click',async()=>{
     if(!ready||busy)return;busy=true;enable();
     try{
