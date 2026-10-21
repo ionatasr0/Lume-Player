@@ -96,7 +96,7 @@ test('tela e estilos: Playlist e Mais no player, diálogos novos, Labs no Iníci
   assert.match(html,/<div class="expanded-bottom-tools"><button type="button" data-lyrics-toggle[^]*?data-sleep-timer[^]*?data-player-playlist[^]*?data-player-more/);
   for(const id of ['player-tools','story-dialog','trim-dialog'])assert.match(html,new RegExp(`<dialog id="${id}"`));
   for(const v of ['0.5','0.75','1','1.25','1.5','2'])assert.match(html,new RegExp(`data-speed="${v}"`));
-  assert.match(html,/<div id="home-sua-onda"[^>]*><\/div>\s*<div id="home-labs" class="home-labs" hidden><\/div>/);
+  assert.match(html,/<div class="home-cards" id="home-cards" data-no-section-swipe><div id="home-labs" class="home-labs" hidden><\/div><div id="home-sua-onda" class="home-sua-onda" hidden><\/div><\/div>/);
   for(const icon of ['share','scissors','speed','flask'])assert.match(html,new RegExp(`<symbol id="i-${icon}"`));
   const links=[...html.matchAll(/<link rel="stylesheet" href="([^"]+)">/g)].map(m=>m[1]);
   assert.ok(links.indexOf('android-player-tools.css')>links.indexOf('android-player-extras.css'));assert.equal(links.at(-1),'android-motion.css');

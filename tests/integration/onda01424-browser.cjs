@@ -29,8 +29,16 @@ const server=http.createServer((req,res)=>{const target=path.resolve(base,'.'+de
 
  // Onda Labs: atalho no Início, página e registro de experimentos.
  assert.equal(await page.locator('#home-labs .labs-card').isVisible(),true,'atalho do Onda Labs no Início');
- const homeOrder=await page.evaluate(()=>{const a=document.getElementById('home-sua-onda'),b=document.getElementById('home-labs');return !!(a.compareDocumentPosition(b)&Node.DOCUMENT_POSITION_FOLLOWING);});
- assert.ok(homeOrder,'Labs logo depois de Sua Onda');
+ // Labs e Sua Onda lado a lado (carrossel), cada um com o seu desenho animado.
+ assert.deepEqual(await page.evaluate(()=>[...document.querySelectorAll('#home-cards>div')].map(e=>e.id)),['home-labs','home-sua-onda']);
+ assert.equal(await page.locator('#home-labs .card-art.labs-art .card-note').count()>=3,true,'notas borbulhando no Labs');
+ assert.ok(await page.locator('#home-labs .lab-bubble').count()>=4);
+ const art=await page.evaluate(()=>{const c=document.querySelector('#home-labs .labs-card').getBoundingClientRect(),a=document.querySelector('#home-labs .card-art').getBoundingClientRect();return {card:c.height,inside:a.right<=c.right+8&&a.bottom<=c.bottom+8,width:document.documentElement.scrollWidth};});
+ assert.ok(art.card>=250&&art.card<=360,'cartão com altura contida');assert.ok(art.inside);assert.equal(art.width,360,'carrossel sem rolagem lateral da página');
+ // Sua Onda (com o serviço de estatísticas) ganha o fone na onda.
+ await page.evaluate(async()=>{const m=await import('./android-card-art.js');const d=document.createElement('div');d.id='onda-art-probe';d.innerHTML=m.ondaArt();document.body.append(d);});
+ assert.equal(await page.locator('#onda-art-probe .onda-phones .onda-cup').count(),2);assert.equal(await page.locator('#onda-art-probe .onda-wave').count(),2);
+ await page.evaluate(()=>document.getElementById('onda-art-probe').remove());
  await shot('01-home-labs');
  await page.locator('#labs-open').click();await page.waitForTimeout(250);
  assert.equal(await page.locator('#onda-labs[open]').count(),1,'página do Labs abre');

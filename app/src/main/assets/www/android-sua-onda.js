@@ -1,6 +1,8 @@
 // Sua Onda — "Cada minuto tem uma trilha sonora."
 // Estatísticas pessoais calculadas e guardadas pelo app Android (SQLite local). Esta camada só mostra.
 
+import {ondaArt} from './android-card-art.js';
+
 export const PERIODS=[['today','Hoje'],['week','Semana'],['month','Mês'],['year','Ano'],['all','Tudo']];
 const PHRASE={today:'hoje',week:'nesta semana',month:'neste mês',year:'neste ano',all:'desde o começo'};
 export const periodPhrase=period=>PHRASE[period]||PHRASE.month;
@@ -75,7 +77,7 @@ export function setupSuaOnda({getTracks,play,escape=v=>String(v),icon=()=>'',not
       <span class="sua-onda-card-title">Sua Onda neste mês</span>
       <strong class="sua-onda-card-time">${month.totalMs?escape(formatListening(month.totalMs)):'Cada minuto tem uma trilha sonora.'}</strong>
       <span class="sua-onda-card-detail">${top?`${top.id&&tracks.get(top.id)?`<img src="${artFor(tracks,top.id)}" alt="">`:''}<span>Mais ouvida: <b>${escape(top.title||'Música')}</b>${artist?` · Artista: <b>${escape(artist.name)}</b>`:''}</span>`:'<span>Dê play: suas estatísticas aparecem aqui.</span>'}</span>
-      <span class="sua-onda-card-more">Ver Sua Onda ${icon('arrow')}</span></button>`;
+      <span class="sua-onda-card-more">Ver Sua Onda ${icon('arrow')}</span>${ondaArt()}</button>`;
     $('sua-onda-open').addEventListener('click',open);
   }
 

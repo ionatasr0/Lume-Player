@@ -3,6 +3,8 @@
 // palco vazio (stage) dentro da página para montar a própria interface. Tudo offline, no aparelho.
 // Como criar um experimento: docs/ONDA-LABS.md.
 
+import {labsArt,watchCardArt} from './android-card-art.js';
+
 export const LAB_STATUS={ready:'Pronto',beta:'Beta',soon:'Em breve'};
 const ID=/^[a-z0-9][a-z0-9-]{1,39}$/;
 
@@ -34,12 +36,13 @@ export function setupLabs({escape=v=>String(v),icon=()=>'',notify=()=>{},doc=doc
   const card=$('home-labs');
   function renderCard(){
     if(!card)return;card.hidden=false;
-    const list=sortExperiments([...registry.values()]),ready=list.filter(x=>x.status!=='soon').length;
+    const list=sortExperiments([...registry.values()]);
     card.innerHTML=`<button class="labs-card" type="button" id="labs-open" aria-haspopup="dialog">
-      <span class="labs-eyebrow">${icon('flask')}ONDA LABS</span>
-      <strong class="labs-card-title">Brinque com o seu som</strong>
-      <span class="labs-card-detail">${escape(list.slice(0,3).map(x=>x.title).join(' · ')||'Experimentos novos chegam aqui')}${ready?'':' · em breve'}</span>
-      <span class="labs-card-more">Abrir o Labs ${icon('arrow')}</span></button>`;
+      <span class="labs-eyebrow">${icon('flask')}EXPERIMENTOS</span>
+      <strong class="labs-card-title">Onda Labs</strong>
+      <span class="labs-card-detail">Laboratório do Onda. Mixagens, cortes, EQ, loops e muito mais.</span>
+      <span class="labs-card-chips">${list.slice(0,2).map(x=>`<span>${escape(x.title)}${x.status==='soon'?' · em breve':''}</span>`).join('')}</span>
+      <span class="labs-card-more">Abrir o Labs ${icon('arrow')}</span>${labsArt()}</button>`;
     $('labs-open').addEventListener('click',()=>open());
   }
 
@@ -97,6 +100,6 @@ export function setupLabs({escape=v=>String(v),icon=()=>'',notify=()=>{},doc=doc
 
   // Primeiro morador: o Onda Mix (a página dele vem depois).
   register({id:'onda-mix',title:'Onda Mix',description:'Misture duas músicas com transição suave, como um DJ.',icon:'shuffle',status:'soon',order:1});
-  renderCard();
+  renderCard();watchCardArt(doc.getElementById('home-cards'),doc);
   return api;
 }

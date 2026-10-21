@@ -38,6 +38,7 @@
 <link rel="stylesheet" href="android-welcome.css">
 <link rel="stylesheet" href="android-player-extras.css">
 <link rel="stylesheet" href="android-player-tools.css">
+<link rel="stylesheet" href="android-card-art.css">
 <link rel="stylesheet" href="android-motion.css">
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="apple-touch-icon" href="assets/icon-192.png">
@@ -128,8 +129,7 @@
           <header class="home-heading"><div><p class="eyebrow">SUA FREQUÊNCIA</p><h1>Início<span>.</span></h1></div></header>
           <div class="home-personal-heading"><p id="home-personal-summary">Seu som tem um lugar aqui.</p><button id="home-preferences" class="subtle-button">Personalizar <svg><use href="#i-settings"/></svg></button></div>
           <div class="home-highlights"><div id="home-favorite-playlist"></div><div id="home-favorite-artist"></div></div>
-          <div id="home-sua-onda" class="home-sua-onda" hidden></div>
-          <div id="home-labs" class="home-labs" hidden></div>
+          <div class="home-cards" id="home-cards" data-no-section-swipe><div id="home-labs" class="home-labs" hidden></div><div id="home-sua-onda" class="home-sua-onda" hidden></div></div>
           <section class="recent-section" aria-labelledby="home-recent-title"><div class="home-section-heading"><div><h2 id="home-recent-title">Últimas tocadas</h2><p id="home-history-summary"></p></div><button class="subtle-button" id="home-history-more" hidden>Ver todas <svg><use href="#i-arrow"/></svg></button></div><div class="recent-grid" id="home-recent"></div><div class="home-history-empty" id="home-history-empty"><span class="history-wave"><svg><use href="#i-wave-notes"/></svg></span><h3>O próximo play é seu.</h3><p>As músicas que você ouvir aparecem aqui.</p><button class="subtle-button" data-section="files">Explorar Minha Biblioteca <svg><use href="#i-arrow"/></svg></button></div></section>
         </section>
         <section id="files-screen" class="app-screen" role="tabpanel" aria-labelledby="section-files" aria-hidden="true" tabindex="-1" hidden inert>
