@@ -19,7 +19,8 @@ test('native integration requests read-only audio access and retains scoped refe
   assert.match(scan,/"Music\/%"/);assert.match(scan,/"Download\/%"/);assert.match(scan,/RELATIVE_PATH/);assert.match(scan,/MediaStore\.Audio\.Media\.getContentUri/);assert.match(scan,/newSingleThreadExecutor/);
   assert.doesNotMatch(scan+registry,/getContentResolver\(\)\.(delete|update|insert)\(/);
   assert.match(registry,/getSharedPreferences/);assert.match(registry,/mediaStoreVersion/);assert.match(registry,/MusicScanPolicy.allowedPath/);
-  assert.match(player,/player\.setDataSource\(this,source\)/);
+  const source=await readFile(path.join(root,'app/src/main/java/com/interbus/ondaplayer/OndaAudioController.java'),'utf8');
+  assert.match(source,/NativeMusicFiles.uri\(context,id\)/);assert.match(source,/spec\.withUri\(source\)/);assert.doesNotMatch(source,/copyFile|openOutputStream/);
 });
 test('mounted volume plan includes every SD card and never fabricates primary-only storage',async()=>{
   const target=await mkdtemp(path.join(tmpdir(),'onda-sd-plan-'));
@@ -33,7 +34,7 @@ test('unindexed SD folders use a persistent read-only tree grant and retain acce
   const [storage,activity,scanner,registry]=await Promise.all(['MusicStorage.java','MainActivity.java','AndroidMusicDiscovery.java','NativeMusicFiles.java'].map(read));
   assert.match(storage,/getExternalVolumeNames/);assert.match(scanner,/for\(String volume:MusicStorage\.volumes/);
   assert.match(scanner,/getContentUri\(volume\)/);assert.match(activity,/ACTION_OPEN_DOCUMENT_TREE/);
-  assert.match(activity,/takePersistableUriPermission\(tree,read\)/);assert.match(registry,/getPersistedUriPermissions/);
+  assert.match(activity,/takePersistableUriPermission\(tree,Intent.FLAG_GRANT_READ_URI_PERMISSION\)/);assert.match(registry,/getPersistedUriPermissions/);
   assert.match(scanner,/buildChildDocumentsUriUsingTree/);assert.match(scanner,/MusicScanPolicy.withinTree/);
   assert.ok(registry.indexOf('return checkedDocument')<registry.indexOf('||!permitted(c)'), 'tree references cannot depend on READ_MEDIA_AUDIO');
   assert.doesNotMatch(activity.slice(activity.indexOf('public void scanMusicFolder'),activity.indexOf('public void cancelMusicScan')),/FLAG_GRANT_WRITE_URI_PERMISSION/);

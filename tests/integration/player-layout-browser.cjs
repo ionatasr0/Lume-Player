@@ -13,7 +13,7 @@ const server=http.createServer((req,res)=>{
  await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
  const browser=await chromium.launch({headless:true,...(process.env.ONDA_CHROMIUM?{executablePath:process.env.ONDA_CHROMIUM}:{}),args:['--no-sandbox']});
  const context=await browser.newContext({viewport:{width:390,height:844},hasTouch:true,isMobile:true,deviceScaleFactor:1});
- await context.addInitScript(()=>{
+ await context.addInitScript(()=>{if(!localStorage.getItem('onda:profile'))localStorage.setItem('onda:profile',JSON.stringify({welcomed:true}));/* 0.14: recepção já vista */
    window.nativeCommands=[];window.nativeEq=JSON.parse(sessionStorage.getItem('qa-native-eq')||'null')||{version:1,enabled:false,gains:Array(10).fill(0),status:'off',saved:true,bands:0};
    window.nativeState={id:'a',playing:false,position:0,duration:223,volume:.65,muted:false,repeat:'off',queue:(JSON.parse(localStorage.getItem('onda:settings')||'{}').queue||['a','b','c']).map(id=>({id}))};
    const deliver=(requestId,items)=>setTimeout(()=>{window.__ondaMusicDiscovery?.({requestId,type:'batch',items});window.__ondaMusicDiscovery?.({requestId,type:'done'});},0);
@@ -71,7 +71,7 @@ const server=http.createServer((req,res)=>{
    assert.ok(result.art.width>40&&result.art.height>40,label+': artwork remains visible');
    assert.ok(result.art.bottom<=result.title.top+1||result.art.right<=result.title.left,label+': artwork overlaps title');
    for(const b of result.buttons){assert.ok(b.rect.top>=result.main.top-1&&b.rect.bottom<=result.main.bottom+1,label+': clipped control');assert.ok(b.rect.left>=0&&b.rect.right<=result.width+1,label+': horizontal control overflow');}
-   assert.equal(result.buttons[0].radius,'50%');assert.equal(result.buttons[0].border,'1px','the old outlined circular transport buttons');
+   assert.equal(result.buttons[0].radius,'50%');assert.equal(result.buttons[0].border,'0px','0.14.1: bare transport controls');
    if(result.width<=680&&result.height>result.width)assert.ok(result.height-result.queixo.bottom<=14,label+': excessive bottom space');
    geometry[label]=result;await page.screenshot({path:path.join(out,label+'.png')});
  };
@@ -82,9 +82,9 @@ const server=http.createServer((req,res)=>{
  await page.locator('#settings-equalizer').click();await page.locator('#equalizer-preset').selectOption('warm');await page.waitForTimeout(50);
  assert.equal(await page.locator('#equalizer-enabled').isChecked(),true);assert.equal(await page.locator('#equalizer-bands input:not([disabled])').count(),10);await page.locator('[data-close-dialog=equalizer-dialog]').click();
  await page.locator('#section-home').click();await page.locator('#section-settings').click();assert.equal(await page.locator('#settings-screen').isVisible(),true);
- await page.locator('#settings-theme').selectOption('light');await page.locator('#settings-glass').check();
+ await page.locator('#settings-theme').selectOption('light');await page.locator('#settings-style').selectOption('glass');
  await page.locator('#section-home').click();await checkDock('home-light-glass');
- await page.locator('#section-settings').click();await page.locator('#settings-theme').selectOption('amoled');await page.locator('#settings-glass').uncheck();await page.locator('#section-home').click();
+ await page.locator('#section-settings').click();await page.locator('#settings-theme').selectOption('amoled');await page.locator('#settings-style').selectOption('original');await page.locator('#section-home').click();
  assert.equal(await nativeTransport(),baseline,'settings and navigation cannot restart playback');
 
  // Genuine touch scrolling in the one shared queue page.
@@ -130,7 +130,7 @@ const server=http.createServer((req,res)=>{
  assert.equal(await page.locator('#expanded-queue-list [data-queue-item]').nth(201).getAttribute('data-queue-item'),'q200');
  await page.locator('#expanded-queue-list [data-queue-item=q200] [data-queue-action=remove]').click();assert.equal((await dbRecords()).length,203);
  await page.locator('#queue-return-player').click();await page.waitForTimeout(80);await checkPlayer('player-after-queue');
- const beforeVolume=await nativeTransport();await page.locator('.expanded-bottom-tools [data-volume-popup]').click();await page.locator('#popup-volume').fill('0.5');await page.locator('#close-volume').click();assert.equal(await nativeTransport(),beforeVolume);
+ const beforeEq=await nativeTransport();assert.equal(await page.locator('#expanded-player [data-volume-popup]').count(),0);await page.locator('.player-header-actions [data-open-equalizer]').click();await page.locator('#equalizer-dialog[open]').waitFor();await page.locator('[data-close-dialog=equalizer-dialog]').click();assert.equal(await nativeTransport(),beforeEq);
  await page.locator('#back-to-library').click();
 
  // Keep the dedicated playlist page, search and favorites from Alpha 10.
@@ -150,6 +150,6 @@ const server=http.createServer((req,res)=>{
  assert.deepEqual(settings.favorites,['b']);assert.equal(settings.futurePreference,'preserved');assert.equal(settings.equalizer.enabled,true);assert.equal(settings.queue.includes('q200'),false);
  assert.deepEqual((await dbRecords('playlists'))[0].trackIds,['a','b','c']);assert.ok((await dbRecords()).every(t=>!t.file));assert.equal((await dbRecords()).length,203);
  assert.deepEqual(errors,[]);fs.writeFileSync(path.join(out,'geometry.json'),JSON.stringify({geometry,queueStats,errors},null,2));
- console.log('Alpha 11 player layout browser QA passed: one full player and permanent media element, settings page, 203-entry queues with repeated touch scrolling and keyboard access to the final track, rotation, reorder/removal without file deletion, no player scrolling/overlap at nine viewport sizes, bounded dock, old circular buttons, typing/reduced motion, native EQ/volume, truthful FLAC, playlist search and preserved original references/preferences.');
+ console.log('Alpha 11 player layout browser QA passed: one full player and permanent media element, settings page, 203-entry queues with repeated touch scrolling and keyboard access to the final track, rotation, reorder/removal without file deletion, no player scrolling/overlap at nine viewport sizes, bounded dock, bare transport controls, typing/reduced motion, native EQ; no expanded volume option, truthful FLAC, playlist search and preserved original references/preferences.');
  await browser.close();server.close();
 })().catch(error=>{console.error(error);process.exit(1);});

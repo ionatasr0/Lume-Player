@@ -20,6 +20,8 @@ import org.json.JSONObject;
 public final class MainActivity extends Activity {
   static final String ORIGIN = "https://appassets.androidplatform.net/";
   private static WeakReference<MainActivity> active = new WeakReference<>(null);
+  /** App na tela (entre onResume e onPause): só então o serviço envia a posição a cada 0,5 s. */
+  static volatile boolean visible;
   private final Handler main = new Handler(Looper.getMainLooper());
   private WebView web;
   private ValueCallback<Uri[]> fileCallback;
@@ -29,6 +31,10 @@ public final class MainActivity extends Activity {
   private volatile boolean openPlayerRequested;
   private AndroidMusicDiscovery musicDiscovery;
   private LibraryEngine libraryEngine;
+  private OndaVault vault;
+  private NativeLyrics lyrics;
+  private NativeShare share;
+  private String pendingLyricsRequest,pendingLyricsTrack;
   private String pendingLibraryFolder;
   private String pendingMusicRequest;
   private boolean pendingMusicFlac;
@@ -44,6 +50,16 @@ public final class MainActivity extends Activity {
     }));
     libraryEngine=new LibraryEngine(this,musicDiscovery,message->main.post(()->{
       if(web!=null)web.evaluateJavascript("window.__ondaLibraryEvent && window.__ondaLibraryEvent("+message.toString()+")",null);
+    }));
+    vault=new OndaVault(this,message->main.post(()->{
+      if(web!=null)web.evaluateJavascript("window.__ondaVaultEvent && window.__ondaVaultEvent("+message.toString()+")",null);
+    }));
+    OndaVault.cleanTemporary(this);
+    lyrics=new NativeLyrics(this,message->main.post(()->{
+      if(web!=null)web.evaluateJavascript("window.__ondaLyricsEvent && window.__ondaLyricsEvent("+message.toString()+")",null);
+    }));
+    share=new NativeShare(this,message->main.post(()->{
+      if(web!=null)web.evaluateJavascript("window.__ondaShareEvent && window.__ondaShareEvent("+message.toString()+")",null);
     }));
     active = new WeakReference<>(this);
     openPlayerRequested=getIntent().getBooleanExtra(OndaWidgets.EXTRA_OPEN_PLAYER,false);
@@ -120,7 +136,7 @@ public final class MainActivity extends Activity {
         picker.setType("*/*");
         String[] types=params.getAcceptTypes();
         if (types.length>0 && types[0]!=null && types[0].startsWith("image/")) picker.putExtra(Intent.EXTRA_MIME_TYPES,new String[]{"image/*"});
-        else picker.putExtra(Intent.EXTRA_MIME_TYPES,new String[]{"audio/*","video/*","application/ogg","application/octet-stream"});
+        else picker.putExtra(Intent.EXTRA_MIME_TYPES,new String[]{"audio/*","application/ogg","application/octet-stream"});
         picker.putExtra(Intent.EXTRA_ALLOW_MULTIPLE,params.getMode()==FileChooserParams.MODE_OPEN_MULTIPLE);
         picker.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION|Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);
         try {startActivityForResult(picker,41);} catch (ActivityNotFoundException e) {callback.onReceiveValue(null);fileCallback=null;}
@@ -179,6 +195,12 @@ public final class MainActivity extends Activity {
 
   @Override protected void onActivityResult(int request,int result,Intent data) {
     super.onActivityResult(request,result,data);
+    if(request==47){
+      String id=pendingLyricsRequest,track=pendingLyricsTrack;pendingLyricsRequest=null;pendingLyricsTrack=null;
+      if(id==null||track==null)return;
+      if(result==RESULT_OK&&data!=null&&data.getData()!=null)lyrics.selected(id,track,data.getData());else lyrics.cancelled(id,track);
+      return;
+    }
     if(request==46){
       String id=pendingLibraryFolder;pendingLibraryFolder=null;if(id==null)return;
       if(result!=RESULT_OK||data==null||data.getData()==null){libraryEngine.error(id,"Seleção cancelada. As pastas existentes foram mantidas.");return;}
@@ -187,7 +209,7 @@ public final class MainActivity extends Activity {
         if(!NativeMusicFiles.validTree(tree))throw new SecurityException();
         int read=data.getFlags()&Intent.FLAG_GRANT_READ_URI_PERMISSION;
         if(read==0)throw new SecurityException();
-        getContentResolver().takePersistableUriPermission(tree,read);
+        getContentResolver().takePersistableUriPermission(tree,Intent.FLAG_GRANT_READ_URI_PERMISSION);
         if(!NativeMusicFiles.hasTreePermission(this,tree)||!NativeMusicFiles.rememberTree(this,tree))throw new IOException();
         libraryEngine.addFolder(id,tree);
       }catch(Exception e){libraryEngine.error(id,"Não foi possível manter a leitura desta pasta. Selecione uma pasta permitida pelo Android e autorize o acesso.");}
@@ -200,7 +222,7 @@ public final class MainActivity extends Activity {
       List<Uri> readable=new ArrayList<>();int unavailable=0;
       for(Uri uri:selected)try{
         int read=data.getFlags()&Intent.FLAG_GRANT_READ_URI_PERMISSION;if(read==0||!"content".equals(uri.getScheme()))throw new SecurityException();
-        getContentResolver().takePersistableUriPermission(uri,read);
+        getContentResolver().takePersistableUriPermission(uri,Intent.FLAG_GRANT_READ_URI_PERMISSION);
         if(!NativeMusicFiles.rememberDocument(this,uri))throw new IOException();readable.add(uri);
       }catch(Exception e){unavailable++;}
       if(readable.isEmpty()){musicDiscovery.error(id,"document_permission","Não foi possível manter acesso aos originais. Escolha arquivos locais no seletor do Android e permita a leitura.");return;}
@@ -214,7 +236,7 @@ public final class MainActivity extends Activity {
       try{
         int read=data.getFlags()&Intent.FLAG_GRANT_READ_URI_PERMISSION;
         if(read==0)throw new SecurityException();
-        getContentResolver().takePersistableUriPermission(tree,read);
+        getContentResolver().takePersistableUriPermission(tree,Intent.FLAG_GRANT_READ_URI_PERMISSION);
         if(!NativeMusicFiles.rememberTree(this,tree))throw new IOException();
         musicDiscovery.scanFolder(id,flac,tree);
       }catch(Exception e){musicDiscovery.error(id,"folder_permission","Não foi possível manter o acesso à pasta. Escolha a pasta novamente e toque em Usar esta pasta.");}
@@ -236,6 +258,8 @@ public final class MainActivity extends Activity {
     if(NativeMusicFiles.permitted(this)||!NativeMusicFiles.readableTrees(this).isEmpty())musicDiscovery.scan(id,flac);
     else musicDiscovery.error(id,"permission","Permita o acesso a músicas e áudios para buscar em Music e Download, ou escolha os arquivos manualmente.");
   }
+  // Existing per-activity manifest opt-out keeps the WebView back bridge in use.
+  @android.annotation.SuppressLint("GestureBackNavigation")
   @Override public void onBackPressed() {
     if(fullscreen!=null){hideFullscreen();return;}
     web.evaluateJavascript("(()=>{const d=document.querySelector('dialog[open]');if(d){d.close();return true;}if(window.__ondaQueueBack?.())return true;if(document.querySelector('#expanded-player.is-expanded')){document.querySelector('#back-to-library').click();return true;}return window.__ondaNavigateBack?.()||false;})()",value->{if(!"true".equals(value))moveTaskToBack(true);});
@@ -247,9 +271,13 @@ public final class MainActivity extends Activity {
       if(web!=null)web.evaluateJavascript("window.__ondaOpenPlayer && window.__ondaOpenPlayer()",null);
     }
   }
-  @Override protected void onResume(){super.onResume();if(web!=null)web.onResume();publishState(PlaybackService.snapshot);if(web!=null)web.evaluateJavascript("window.__ondaLibraryResume && window.__ondaLibraryResume()",null);}
+  @Override protected void onPause(){visible=false;super.onPause();}
+  @Override protected void onResume(){super.onResume();visible=true;if(web!=null)web.onResume();publishState(PlaybackService.snapshot);if(web!=null)web.evaluateJavascript("window.__ondaLibraryResume && window.__ondaLibraryResume()",null);}
   @Override protected void onDestroy(){
+    if(share!=null)share.close();
+    if(lyrics!=null)lyrics.close();
     if(libraryEngine!=null)libraryEngine.close();
+    if(vault!=null)vault.close();
     if(musicDiscovery!=null)musicDiscovery.close();
     if(active.get()==this)active.clear();
     if(fileCallback!=null)fileCallback.onReceiveValue(null);
@@ -258,6 +286,19 @@ public final class MainActivity extends Activity {
   }
 
   private final class Bridge {
+    @JavascriptInterface public void shareLyricsImage(String request,String png){if(validId(request))share.share(request,png);}
+    @JavascriptInterface public void readLyrics(String request,String id){if(validId(request)&&validId(id))lyrics.read(request,id);}
+    @JavascriptInterface public void saveLyrics(String request,String id,String text){if(validId(request)&&validId(id)&&text!=null&&text.length()<=128000)lyrics.save(request,id,text,"Letra adicionada");}
+    @JavascriptInterface public void chooseLyrics(String request,String id){
+      if(!validId(request)||!validId(id))return;
+      main.post(()->{
+        if(pendingLyricsRequest!=null){lyrics.cancelled(request,id);return;}
+        pendingLyricsRequest=request;pendingLyricsTrack=id;
+        Intent picker=new Intent(Intent.ACTION_OPEN_DOCUMENT);picker.addCategory(Intent.CATEGORY_OPENABLE);picker.setType("*/*");
+        picker.putExtra(Intent.EXTRA_LOCAL_ONLY,true);picker.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+        try{startActivityForResult(picker,47);}catch(ActivityNotFoundException e){pendingLyricsRequest=null;pendingLyricsTrack=null;lyrics.cancelled(request,id);}
+      });
+    }
     @JavascriptInterface public void setAppearance(String theme){
       main.post(()->{
         boolean light="light".equals(theme);
@@ -279,10 +320,25 @@ public final class MainActivity extends Activity {
       if(!manager.isRequestPinAppWidgetSupported())return false;
       try{return manager.requestPinAppWidget(new ComponentName(MainActivity.this,"compact".equals(kind)?OndaCompactWidgetProvider.class:OndaWidgetProvider.class),null,null);}catch(RuntimeException e){return false;}
     }
-    @JavascriptInterface public String version(){return "0.11.1-alpha";}
+    @JavascriptInterface public String version(){return "0.14.2.3";}
     @JavascriptInterface public String listeningHistory(){return NativeSessionStore.listeningHistory(MainActivity.this).toString();}
     @JavascriptInterface public void inspectMusicFormats(String requestId,String ids){if(validId(requestId)&&ids!=null&&ids.length()<1000000)musicDiscovery.inspectFormats(requestId,ids);}
     @JavascriptInterface public String equalizerSettings(){return NativeEqualizer.snapshot(MainActivity.this);}
+    /** 0.14.2.1: Aleatório/Favoritar tocados na notificação desde a última leitura (uma vez só). */
+    @JavascriptInterface public String consumeNativeModes(){
+      String queue=PlaybackService.instance!=null?PlaybackService.queueSnapshot:NativeSessionStore.read(MainActivity.this).queue.toString();
+      return NativeModeStore.consume(MainActivity.this,queue);
+    }
+    /** Temporizador pedido antes do primeiro play (o serviço ainda não existe). */
+    @JavascriptInterface public String pendingSleep(){
+      if(PlaybackService.instance!=null)return "null";
+      long deadline=PlaybackService.pendingSleepDeadline;
+      try{
+        if(deadline>0)return new JSONObject().put("mode","time").put("remaining",PlayerModesPolicy.remainingSeconds(android.os.SystemClock.elapsedRealtime(),deadline)).toString();
+        if(PlaybackService.pendingSleepAfterTrack)return new JSONObject().put("mode","track").toString();
+      }catch(org.json.JSONException ignored){}
+      return "null";
+    }
     @JavascriptInterface public String snapshot(){
       if(PlaybackService.instance==null)return NativeSessionStore.snapshot(MainActivity.this);
       try{return new JSONObject(PlaybackService.snapshot).put("queue",new org.json.JSONArray(PlaybackService.queueSnapshot)).toString();}catch(Exception e){return "{}";}
@@ -303,6 +359,9 @@ public final class MainActivity extends Activity {
         try{startActivityForResult(picker,46);}catch(ActivityNotFoundException e){pendingLibraryFolder=null;libraryEngine.error(request,"O seletor nativo de pastas não está disponível neste Android.");}
       });
     }
+    @JavascriptInterface public boolean musicPermitted(){return NativeMusicFiles.permitted(MainActivity.this);}
+    @JavascriptInterface public String libraryScope(){return NativeMusicFiles.wholeDevice(MainActivity.this)?"device":"folders";}
+    @JavascriptInterface public boolean setLibraryScope(String scope){return NativeMusicFiles.setScope(MainActivity.this,scope);}
     @JavascriptInterface public void scanMusic(String requestId,boolean flacOnly){
       if(!validId(requestId))return;
       main.post(()->{
@@ -328,11 +387,12 @@ public final class MainActivity extends Activity {
       if(!validId(requestId))return;
       main.post(()->{
         if(pendingDocumentsRequest!=null){musicDiscovery.error(requestId,"busy","Conclua a seleção anterior.");return;}
-        pendingDocumentsRequest=requestId;pendingDocumentsFlac=flacOnly;pendingDocumentsVideos=videos;
+        // Vídeo foi removido do Onda (0.12): o seletor aceita apenas áudio.
+        pendingDocumentsRequest=requestId;pendingDocumentsFlac=flacOnly;pendingDocumentsVideos=false;
         Intent picker=new Intent(Intent.ACTION_OPEN_DOCUMENT);picker.addCategory(Intent.CATEGORY_OPENABLE);picker.setType("*/*");
         // File providers can report FLAC as audio/mpeg. The signature probe applies
         // the user's FLAC filter after selection, before the review or any addition.
-        picker.putExtra(Intent.EXTRA_MIME_TYPES,videos&&!flacOnly?new String[]{"audio/*","video/*","application/ogg","application/octet-stream"}:new String[]{"audio/*","application/ogg","application/octet-stream"});
+        picker.putExtra(Intent.EXTRA_MIME_TYPES,new String[]{"audio/*","application/ogg","application/octet-stream"});
         picker.putExtra(Intent.EXTRA_ALLOW_MULTIPLE,true);picker.putExtra(Intent.EXTRA_LOCAL_ONLY,true);
         picker.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION|Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);
         try{startActivityForResult(picker,45);}catch(ActivityNotFoundException e){pendingDocumentsRequest=null;musicDiscovery.error(requestId,"picker_unavailable","O seletor de arquivos do Android não está disponível.");}
@@ -345,7 +405,7 @@ public final class MainActivity extends Activity {
     @JavascriptInterface public void resolveMusic(String requestId,String tokens){
       if(validId(requestId)&&tokens!=null&&tokens.length()<2000000)musicDiscovery.resolve(requestId,tokens);
     }
-    @JavascriptInterface public boolean hasTrack(String id){return validId(id)&&(NativeMusicFiles.uri(MainActivity.this,id)!=null||(!NativeMusicFiles.referenced(MainActivity.this,id)||NativeMusicFiles.legacyFallback(MainActivity.this,id))&&musicFile(MainActivity.this,id).isFile());}
+    @JavascriptInterface public boolean hasTrack(String id){return validId(id)&&(NativeMusicFiles.uri(MainActivity.this,id)!=null||(!NativeMusicFiles.referenced(MainActivity.this,id)||NativeMusicFiles.legacyFallback(MainActivity.this,id))&&musicFile(MainActivity.this,id).isFile()||OndaVault.has(MainActivity.this,id));}
     @JavascriptInterface public boolean commitLinkedTrack(String id){
       if(!validId(id)||!NativeMusicFiles.commitLink(MainActivity.this,id))return false;
       main.post(()->{PlaybackService service=PlaybackService.instance;if(service==null||!service.usesLegacySource(id))NativeMusicFiles.cleanupCommitted(MainActivity.this,id);});return true;
@@ -357,6 +417,20 @@ public final class MainActivity extends Activity {
     }
     @JavascriptInterface public void removeTrack(String id) {
       if(!validId(id))return;NativeMusicFiles.forget(MainActivity.this,id);musicFile(MainActivity.this,id).delete();artFile(MainActivity.this,id).delete();
+      OndaVault.forget(MainActivity.this,id); // A música saiu da biblioteca: a cópia do Vault não fica órfã.
+    }
+    // Sua Onda: estatísticas locais. Nada sai do aparelho.
+    @JavascriptInterface public String listeningStats(String period){return ListeningStats.get(MainActivity.this).report(period==null?"month":period).toString();}
+    @JavascriptInterface public boolean clearListeningStats(){ListeningStats.get(MainActivity.this).clear(MainActivity.this);return true;}
+    // Onda Vault. Cópias iniciadas somente pelo usuário; o original nunca é alterado.
+    @JavascriptInterface public String vaultReport(){return OndaVault.report(MainActivity.this).toString();}
+    @JavascriptInterface public void vaultSave(String request,String tracks){
+      if(!validId(request)||tracks==null||tracks.length()>4000000)return;
+      try{vault.save(request,new org.json.JSONArray(tracks));}catch(org.json.JSONException e){}
+    }
+    @JavascriptInterface public void vaultCancel(){vault.cancel();}
+    @JavascriptInterface public String vaultRemove(String ids){
+      try{return OndaVault.remove(MainActivity.this,new org.json.JSONArray(ids==null?"[]":ids)).toString();}catch(org.json.JSONException e){return OndaVault.report(MainActivity.this).toString();}
     }
     @JavascriptInterface public void saveArtwork(String id,String encoded) {
       if(!validId(id)||encoded==null||encoded.length()>1000000)return;
@@ -372,9 +446,18 @@ public final class MainActivity extends Activity {
             else publishEqualizer(NativeEqualizer.snapshot(MainActivity.this));
           }else if(action.equals("play")) {
             if(Build.VERSION.SDK_INT>=33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)!=PackageManager.PERMISSION_GRANTED)requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS},42);
-            startForegroundService(new Intent(MainActivity.this,PlaybackService.class).setAction("play").putExtra("payload",json));
+            // Serviço já existe: comando direto (o app está na tela; o Media3 entra em primeiro plano ao tocar).
+            if(PlaybackService.instance!=null)PlaybackService.instance.handle(data);
+            else startForegroundService(PlaybackIntents.command(MainActivity.this,"play").putExtra("payload",json));
           }else if(PlaybackService.instance!=null)PlaybackService.instance.handle(data);
           else if(action.equals("video")){NativeSessionStore.selectVideo(MainActivity.this,data);OndaWidgets.updateAll(MainActivity.this);}
+          else if(action.equals("normalize"))PlaybackService.setNormalization(MainActivity.this,data.optBoolean("enabled",true));
+          else if(action.equals("sleep")){
+            // 0.14.2.1: temporizador escolhido antes do primeiro play; o serviço aplica quando nascer.
+            String mode=data.optString("mode");
+            PlaybackService.pendingSleepAfterTrack="track".equals(mode);
+            PlaybackService.pendingSleepDeadline="time".equals(mode)?PlayerModesPolicy.deadline(android.os.SystemClock.elapsedRealtime(),data.optLong("minutes")):0;
+          }
         }catch(Exception ignored){}
       });
     }

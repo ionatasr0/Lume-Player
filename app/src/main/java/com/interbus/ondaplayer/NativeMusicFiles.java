@@ -21,6 +21,9 @@ final class NativeMusicFiles {
   static String permission(){return Build.VERSION.SDK_INT>=33?Manifest.permission.READ_MEDIA_AUDIO:Manifest.permission.READ_EXTERNAL_STORAGE;}
   static boolean permitted(Context c){return c.checkSelfPermission(permission())==PackageManager.PERMISSION_GRANTED;}
   private static SharedPreferences folders(Context c){return c.getSharedPreferences("onda_music_folders",Context.MODE_PRIVATE);}
+  /** Escopo da busca automática: "folders" (Music + Download e pastas escolhidas) ou "device" (todo o aparelho). */
+  static boolean wholeDevice(Context c){return "device".equals(folders(c).getString("scope","folders"));}
+  static boolean setScope(Context c,String scope){return folders(c).edit().putString("scope","device".equals(scope)?"device":"folders").commit();}
   static boolean validTree(Uri tree){
     try{
       if(!"content".equals(tree.getScheme())||tree.getAuthority()==null||!DocumentsContract.isTreeUri(tree))return false;
@@ -53,7 +56,11 @@ final class NativeMusicFiles {
       if(root.equals(id))return true;
       if("com.android.externalstorage.documents".equals(tree.getAuthority()))return id.startsWith(root.endsWith("/")||root.endsWith(":")?root:root+"/");
       Uri rootUri=DocumentsContract.buildDocumentUriUsingTree(tree,root);
-      return DocumentsContract.isChildDocument(c.getContentResolver(),rootUri,uri);
+      if(Build.VERSION.SDK_INT>=29)return DocumentsContract.isChildDocument(c.getContentResolver(),rootUri,uri);
+      // Android 8–9: isChildDocument não é pública; findDocumentPath (API 26) dá o caminho desde a raiz da árvore.
+      DocumentsContract.Path path=DocumentsContract.findDocumentPath(c.getContentResolver(),uri);
+      List<String> ids=path!=null?path.getPath():null;
+      return ids!=null&&!ids.isEmpty()&&ids.contains(root)&&id.equals(ids.get(ids.size()-1));
     }catch(Exception e){return false;}
   }
   static boolean rememberTree(Context c,Uri tree){
@@ -154,8 +161,9 @@ final class NativeMusicFiles {
     try(Cursor cursor=c.getContentResolver().query(uri,new String[]{pathColumn,MediaStore.MediaColumns.SIZE,MediaStore.MediaColumns.DATE_MODIFIED},null,null,null)){
       if(cursor==null||!cursor.moveToFirst())return null;
       String path=cursor.getString(0);
-      if(Build.VERSION.SDK_INT<29){path=MusicScanPolicy.relativePath(path,MusicStorage.roots(c));if(path==null)return null;}
-      if(!MusicScanPolicy.allowedPath(path))return null;
+      if(Build.VERSION.SDK_INT<29){path=MusicScanPolicy.relativePath(path,MusicStorage.roots(c),true);if(path==null)return null;}
+      // Referências já cadastradas continuam válidas se o usuário voltar a usar só pastas escolhidas.
+      if(!MusicScanPolicy.allowedPath(path)&&!MusicScanPolicy.devicePath(path))return null;
       if(cursor.getLong(1)!=record.optLong("fileSize"))return null;
       if(cursor.getLong(2)*1000!=record.optLong("lastModified"))return null;
       return uri;

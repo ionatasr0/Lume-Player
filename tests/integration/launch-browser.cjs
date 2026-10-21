@@ -8,7 +8,7 @@ const server=http.createServer((req,res)=>{const target=path.resolve(base,'.'+de
  await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
  const browser=await chromium.launch({headless:true,...(process.env.ONDA_CHROMIUM?{executablePath:process.env.ONDA_CHROMIUM}:{}),args:['--no-sandbox']});
  const context=await browser.newContext({viewport:{width:390,height:844},hasTouch:true,isMobile:true,deviceScaleFactor:1});
- await context.addInitScript(()=>{
+ await context.addInitScript(()=>{if(!localStorage.getItem('onda:profile'))localStorage.setItem('onda:profile',JSON.stringify({welcomed:true}));/* 0.14: recepção já vista */
   window.nativeCommands=[];window.introOpenCount=0;
   const modal=HTMLDialogElement.prototype.showModal;HTMLDialogElement.prototype.showModal=function(){if(this.id==='launch-intro')window.introOpenCount++;return modal.call(this);};
   if(!localStorage.getItem('qa-launch-initialized')){localStorage.setItem('qa-launch-initialized','true');localStorage.setItem('onda:settings',JSON.stringify({theme:'amoled',glass:false,animations:true,favorites:['a'],currentId:'a',queue:['a'],baseQueue:['a'],futurePreference:'preserved'}));}

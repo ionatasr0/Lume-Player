@@ -28,25 +28,53 @@ jobs:
 
       - uses: actions/setup-node@v4
         with:
-          node-version: '22'
+          node-version: '24'
 
       # SDK Android baixado pelo build.py (dl.google.com) fica em cache entre execuções.
-      - uses: actions/cache@v4
+      - uses: actions/cache/restore@v4
+        id: deps-cache
         with:
-          path: .toolchain
-          key: onda-android-sdk-36-${{ runner.os }}
+          path: |
+            .toolchain
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+            ~/.m2/repository/org/robolectric
+          key: onda-media3-1.11.1-gradle-8.13-sdk36-${{ runner.os }}
 
-      - name: Testes (JavaScript e regras nativas)
+      - name: Testes obrigatórios (JavaScript e regras nativas)
         run: |
-          npm install --no-audit --no-fund
+          npm install --no-audit --no-fund --package-lock=false
           npm test
-          npm run test:integration
-        # Um teste antigo (music-discovery, nº 77) falha só por diferença File/Blob do Node 22.
-        # Os resultados ficam no log; o APK é gerado mesmo assim.
-        continue-on-error: true
 
-      - name: Compilar e assinar o APK
-        run: python3 build.py
+      - name: Integração JSDOM
+        run: npm run test:integration
+
+      - name: Gradle - compilar, testar, lint e assinar o APK
+        shell: bash
+        run: set -o pipefail; python3 build.py 2>&1 | tee build.log
+
+      - name: Resumo do lint (anotações)
+        if: always()
+        run: python3 tests/ci_lint_report.py
+
+      - name: Guardar dependências do build
+        if: always() && steps.deps-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            .toolchain
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+            ~/.m2/repository/org/robolectric
+          key: ${{ steps.deps-cache.outputs.cache-primary-key }}
+
+      - name: Relatórios Gradle
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: Onda-Gradle-Reports
+          path: app/build/reports/
+          if-no-files-found: ignore
 
       - name: Publicar o APK
         uses: actions/upload-artifact@v4

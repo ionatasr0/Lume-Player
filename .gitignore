@@ -4,3 +4,5 @@ app/build/
 .gradle/
 local.properties
 *.apk
+*.apk.idsig
+node_modules/

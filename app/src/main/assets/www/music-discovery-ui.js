@@ -18,7 +18,7 @@ export function setupMusicDiscovery({ready,getTracks,fingerprint,onConfirm,notif
   document.body.append(dialog);
   const $=id=>dialog.querySelector('#discovery-'+id);
   $('file-input').accept='.flac,audio/flac,audio/x-flac';
-  $('environment').textContent=native?'Músicas e vídeos ficam no armazenamento interno ou no cartão SD. O Onda salva somente os vínculos, informações e miniaturas. Cópias antigas serão substituídas apenas ao reconhecer e vincular os originais.':'No navegador, escolha Music ou Download para procurar músicas. O acesso automático do Android está disponível somente no APK.';
+  $('environment').textContent=native?'Músicas ficam no armazenamento interno ou no cartão SD. O Onda salva somente os vínculos, informações e miniaturas. Cópias antigas serão substituídas apenas ao reconhecer e vincular os originais.':'No navegador, escolha Music ou Download para procurar músicas. O acesso automático do Android está disponível somente no APK.';
   $('hint').textContent=nativeFolders?'O SD não apareceu? Toque em Escolher pasta do SD, abra Music no cartão e confirme Usar esta pasta. O Android pode bloquear a seleção da raiz de Download: escolha uma subpasta dela ou use Escolher arquivos. Pastas autorizadas entram nas próximas buscas.':native?'Se o Android não listar algum download, use Escolher arquivos e selecione-o em Music ou Download. A seleção manual usa a importação do Onda.':'Escolha a pasta Music ou Download. Na seleção de arquivos avulsos, o navegador não informa a pasta de origem: selecione músicas dessas pastas. Os arquivos confirmados ficam salvos neste navegador, conforme o espaço disponível.';
   $('native').hidden=!native;
   $('folder').hidden=!!native;
@@ -104,6 +104,22 @@ export function setupMusicDiscovery({ready,getTracks,fingerprint,onConfirm,notif
     }catch(error){$('status').textContent=error.message||'Não foi possível salvar. Sua biblioteca anterior continua preservada.';}
     finally{setBusy(false);selection();}
   });
+  document.querySelector('[data-identify-dismiss]')?.addEventListener('click',()=>{document.documentElement.dataset.identifyDismissed='true';try{localStorage.setItem('onda:identify-dismissed','1');}catch{}});
   document.querySelectorAll('[data-identify-music]').forEach(button=>button.addEventListener('click',()=>{if(!dialog.open)dialog.showModal();}));
-  selection();return {dialog,inspectFormats:ids=>native.inspect(ids),chooseNativeFiles:({allFormats=false}={})=>{if(!dialog.open)dialog.showModal();if(allFormats)$('flac').checked=false;return scan(null,{nativeScan:true,selectedFiles:true,allowVideos:allFormats});}};
+  // 0.14 — "Todo o aparelho": busca silenciosa que só acrescenta músicas novas (sem revisão),
+  // usada ao abrir o app e ao voltar para ele. Nunca vincula cópias antigas nem remove nada.
+  async function autoScan(){
+    if(!native||busy||dialog.open)return null;
+    try{
+      await ready();
+      const found=await native.scan(false,{});
+      const result=await collectMusic(found.items,{flacOnly:false,directory:true,allowVideos:false,linkLegacy:false,existing:getTracks(),fingerprint});
+      const fresh=result.tracks.filter(track=>!track.legacyIds?.length);
+      if(!fresh.length)return {added:0};
+      const resolved=await native.resolve(fresh,{});
+      return await onConfirm(resolved.items);
+    }catch{return null;}
+  }
+  function openWithDeviceScan(){if(!dialog.open)dialog.showModal();$('flac').checked=false;return scan(null,{nativeScan:true});}
+  selection();return {dialog,autoScan,openWithDeviceScan,inspectFormats:ids=>native.inspect(ids),chooseNativeFiles:({allFormats=false}={})=>{if(!dialog.open)dialog.showModal();if(allFormats)$('flac').checked=false;return scan(null,{nativeScan:true,selectedFiles:true,allowVideos:false});}};
 }

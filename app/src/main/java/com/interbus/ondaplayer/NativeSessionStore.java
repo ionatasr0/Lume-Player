@@ -32,7 +32,7 @@ final class NativeSessionStore {
   }
   static boolean available(Context context,JSONObject track){
     if(track==null||track.optBoolean("video")||!MainActivity.validId(track.optString("id")))return false;
-    return track.optBoolean("demo")?track.optString("asset").matches("audio/(orbita|horizonte|mare)\\.mp3"):(MainActivity.musicFile(context,track.optString("id")).isFile()||NativeMusicFiles.uri(context,track.optString("id"))!=null);
+    return track.optBoolean("demo")?track.optString("asset").matches("audio/(orbita|horizonte|mare)\\.mp3"):(MainActivity.musicFile(context,track.optString("id")).isFile()||NativeMusicFiles.uri(context,track.optString("id"))!=null||OndaVault.has(context,track.optString("id")));
   }
   static void save(Context context,JSONObject track,JSONArray queue,String repeat,long position,long duration,float volume,boolean muted){
     if(track==null)return;
@@ -56,6 +56,8 @@ final class NativeSessionStore {
   static JSONObject listeningHistory(Context context){
     try{return new JSONObject(prefs(context).getString("listening_history","{\"version\":1,\"entries\":{}}"));}catch(JSONException e){return new JSONObject();}
   }
+  /** Apagar histórico (Sua Onda): também esquece as "Últimas tocadas" deste aparelho. */
+  static void clearListeningHistory(Context context){prefs(context).edit().remove("listening_history").commit();}
   static void recordListening(Context context,String id){
     if(!MainActivity.validId(id))return;
     try{
