@@ -17,7 +17,8 @@
     "test:extras": "node tests/integration/onda01421-browser.cjs",
     "test:lyrics-sync": "node tests/integration/onda01422-browser.cjs",
     "test:gestures": "node tests/integration/onda01423-browser.cjs",
-    "test:player-tools": "node tests/integration/onda01424-browser.cjs"
+    "test:player-tools": "node tests/integration/onda01424-browser.cjs",
+    "test:home": "node tests/integration/onda01424-home-browser.cjs"
   },
   "androidVersion": "0.14.2.4",
   "devDependencies": {

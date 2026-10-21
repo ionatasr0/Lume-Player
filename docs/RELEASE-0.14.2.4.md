@@ -15,6 +15,14 @@ Base: `main` com a 0.14.2.3 aprovada (commit `9b65864`). `versionName` **0.14.2.
 | 7. Onda Labs | Atalho **Onda Labs** no Início, logo depois de Sua Onda, e uma página própria com a grade de experimentos. O primeiro é o **Onda Mix**, marcado como "Em breve". Ao abrir um experimento, a página mostra um palco vazio onde ele monta a própria tela. Como criar um experimento: [ONDA-LABS.md](ONDA-LABS.md). |
 | Cartões animados no Início | Onda Labs e Sua Onda ficam lado a lado num carrossel (dois por linha no tablet). No Labs, um frasco com o líquido balançando, bolhas e notas musicais saindo pela boca. Na Sua Onda, uma onda correndo de ponta a ponta do cartão, um fone boiando nela e notas subindo. Só SVG e CSS, que param fora da tela e com Animações desligado. |
 
+## Rodada 2 (pedidos do aparelho)
+
+- **Início:** os cartões grandes "Playlist preferida" e "Artista preferido" saíram. No lugar, depois de Onda Labs/Sua Onda, vem **Suas playlists favoritas**, uma fileira de capas que desliza para o lado. A preferida (Personalizar) aparece primeiro, e o último quadrado cria uma playlist nova.
+- **Últimas tocadas** em duas colunas: capa e nome em cartões compactos. Tocar no cartão toca a música; segurar abre as opções.
+- **Correção: música removida voltava (sem capa).** Ao remover, o Onda apagava a música e a capa guardada, mas a próxima atualização das pastas ou do "Todo o aparelho" achava o arquivo de novo e o trazia de volta com a capa quebrada. Agora o Onda lembra o que você removeu (pelo id, pelo conteúdo e pelo endereço do arquivo) e as buscas automáticas pulam essas músicas. Para trazer de volta: **Configurações → Músicas removidas**, ou escolher a música de novo na revisão de "Procurar músicas". O arquivo original nunca é apagado.
+- **Capa que não carrega** vira uma capa neutra, em vez do ícone de imagem quebrada.
+- Testes: `tests/integration/onda01424-home-browser.cjs` (`npm run test:home`) reproduz o bug: remove, atualiza a pasta, reabre o app e confere que a música não volta; depois restaura pelas Configurações. Também confere a ordem e o layout do Início.
+
 ## Nativo
 
 - `NativeShare.story` recebe o JPEG 1080×1920 (validado: prefixo, tamanho e dimensões) e compartilha pelo FileProvider (`Onda-tocando.jpg`) ou salva com `MediaSaver`.

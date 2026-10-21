@@ -7,6 +7,7 @@ import {setupTrim} from './android-trim.js';
 import {setupPlayerTools,queueSummary} from './android-player-tools.js';
 import {bindLongPress} from './android-long-press.js';
 import {setupLabs} from './android-labs.js';
+import {loadRemoved,rememberRemoved,withoutRemoved,clearRemoved} from './android-removed.js';
 import {bindTrackSwipe} from './android-track-gestures.js';
 import {markDirection} from './android-motion.js';
 import {setupLibraryEngine,mergeLibraryRecord,visibleLibraryTracks} from './android-library-engine.js';
@@ -684,7 +685,12 @@ async function trackFingerprint(track,{signal}={}){
   return contentHash;
 }
 
-async function addIdentifiedTracks(entries){
+async function addIdentifiedTracks(entries,{automatic=false}={}){
+  // 0.14.2.4: a busca automática não traz de volta o que você removeu; escolher de novo na revisão traz.
+  const removed=loadRemoved();
+  if(automatic)entries=withoutRemoved(entries,removed);
+  else if(removed.length){const chosen=new Set(entries.map(e=>e.id)),hashes=new Set(entries.map(e=>e.contentHash).filter(Boolean));try{localStorage.setItem('onda:removed',JSON.stringify(removed.filter(x=>!chosen.has(x.id)&&!hashes.has(x.contentHash))));}catch{}}
+  if(!entries.length)return {added:0,linked:0,duplicates:0,failed:0};
   await dbReady;
   if(state.importing)throw Error('Aguarde a operação atual terminar.');
   if(!db)throw Error('O armazenamento dos vínculos está indisponível. Tente novamente.');
@@ -743,6 +749,7 @@ async function removeTrack() {
   audio.removeCachedTrack?.(track.id);
   URL.revokeObjectURL(track.url);
   if (track.artwork.startsWith('blob:')) URL.revokeObjectURL(track.artwork);
+  rememberRemoved(track);updateRemovedSetting();
   saveSettings(); renderLibrary(); renderQueue(); updateFavorites();
   $('remove-dialog').close(); $('confirm-remove').disabled = false; deletionId=null;
   toast('Arquivo removido da biblioteca.');
@@ -763,6 +770,16 @@ function updatePlayerBar() {
   }
 }
 
+// Músicas removidas: ficam fora das buscas até você trazer de volta.
+function updateRemovedSetting(){
+  const count=loadRemoved().length,button=$('settings-removed');if(!button)return;
+  button.hidden=!count;$('settings-removed-summary').textContent=`${count} ${count===1?'música não volta':'músicas não voltam'} nas buscas. Toque para trazer de volta.`;
+}
+function restoreRemoved(){
+  const count=loadRemoved().length;if(!count)return;clearRemoved();updateRemovedSetting();
+  toast(`${count} ${count===1?'música volta':'músicas voltam'} na próxima busca. Procurando agora…`,5000);
+  libraryEngine?.sync(true,false);musicDiscoveryControls?.autoScan?.();
+}
 function updateSettingsPanel() {
   const legacy=state.tracks.filter(t=>!t.demo&&!isDirectTrack(t));
   const linked=state.tracks.filter(t=>!t.demo&&isDirectTrack(t)).length;
@@ -916,6 +933,8 @@ function setupWorkspace() {
   window.addEventListener('pageshow',event=>{if(event.persisted)logoGreeting.greet();});
 }
 
+// 0.14.2.4: capa que não carrega (arquivo de capa apagado, cartão SD fora) vira uma capa neutra em vez do ícone quebrado.
+document.addEventListener('error',event=>{const img=event.target;if(img instanceof HTMLImageElement&&!img.dataset.ondaFallback&&!img.closest('#story-dialog')){img.dataset.ondaFallback='1';img.src='assets/local-orbita.svg';}},true);
 // Bind the UI once. Track lists use event delegation when their content changes.
 document.querySelectorAll('[data-import]').forEach(button=>button.addEventListener('click',()=>{ if(!state.importing) importFiles([]); }));
 $('file-input').addEventListener('change',event=>importFiles(event.target.files));
@@ -1075,6 +1094,7 @@ async function refreshOriginalFormats(){
 dbReady.then(refreshOriginalFormats);
 
 async function applyLibraryBatch(entries){
+  entries=withoutRemoved(entries,loadRemoved()); // removidas não voltam pela atualização das pastas
   await dbReady;if(!db)throw Error('O armazenamento da biblioteca está indisponível.');
   const updates=[],seen=new Set();
   for(const entry of entries){
@@ -1101,4 +1121,5 @@ function finishLibrarySync(){
   saveSettings();renderLibrary();renderQueue();updateSettingsPanel();offlineControls?.refreshLibrary();
 }
 globalThis.__ondaOpenLibraryFolders=()=>{navigation.show('settings');$('library-engine-title').scrollIntoView({block:'start',behavior:'instant'});$('library-engine-add').click();};
+$('settings-removed')?.addEventListener('click',restoreRemoved);updateRemovedSetting();
 libraryEngine=setupLibraryEngine({ready:()=>dbReady,onBatch:applyLibraryBatch,onComplete:finishLibrarySync,onFilter:value=>{libraryFlacOnly=value;renderLibrary();},notify:toast});

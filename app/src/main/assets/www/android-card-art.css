@@ -71,3 +71,33 @@ body.reduce-motion .lab-bubble{opacity:.7}
 .labs-card-chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
 .labs-card-chips>span{padding:4px 10px;border-radius:999px;background:rgba(150,205,235,.14);color:#cfe8f5;font-size:11px;font-weight:600}
 html[data-theme=light] .labs-card-chips>span{color:#2b5a73}
+
+/* Suas playlists favoritas: fileira de capas quadradas que desliza para o lado. */
+.home-playlists{margin:0 0 30px}
+.home-playlists .home-section-heading{margin-bottom:14px}
+.home-playlist-row{display:flex;gap:14px;margin:0 -20px;padding:0 20px 4px;overflow-x:auto;overscroll-behavior-x:contain;scroll-snap-type:x proximity;scroll-padding-inline:20px;scrollbar-width:none}
+.home-playlist-row::-webkit-scrollbar{display:none}
+.home-playlist-tile{flex:0 0 118px;display:grid;gap:4px;min-width:0;padding:0;text-align:center;color:var(--text);scroll-snap-align:start}
+.home-playlist-cover{display:grid;place-items:center;width:118px;height:118px;overflow:hidden;border-radius:22px;border:1px solid var(--border);background:var(--panel);color:var(--accent)}
+.home-playlist-cover>img,.home-playlist-cover .playlist-mosaic{width:100%;height:100%;object-fit:cover}
+.home-playlist-cover .playlist-mosaic{display:grid;grid-template-columns:1fr 1fr}
+.home-playlist-cover .playlist-mosaic>img{width:100%;height:100%;object-fit:cover}
+.home-playlist-cover>svg{width:44px;height:44px}
+.home-playlist-tile strong{margin-top:6px;font-size:14px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.home-playlist-tile small{font-size:11.5px;color:var(--muted)}
+.home-playlist-new .home-playlist-cover{border-style:dashed;background:transparent}
+.home-playlist-tile:active .home-playlist-cover{transform:scale(.97)}
+@media(min-width:760px){.home-playlist-row{margin-inline:0;padding-inline:0}}
+
+/* Últimas tocadas em duas colunas (capa + nome), como cartões compactos. */
+#home-recent.recent-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+#home-recent .recent-card{gap:10px;min-height:68px;padding:8px;border-radius:16px}
+#home-recent .recent-card>img{width:50px;height:50px;border-radius:11px}
+#home-recent .recent-card strong{font-size:13.5px}
+#home-recent .recent-card small{font-size:11.5px;margin-top:2px}
+#home-recent .recent-card>svg{display:none}
+@media(min-width:760px){#home-recent.recent-grid{grid-template-columns:repeat(auto-fill,minmax(230px,1fr))}#home-recent .recent-card>svg{display:block}}
+@media(max-width:340px){#home-recent .recent-card>img{width:42px;height:42px}}
+/* Só um cartão (Sua Onda precisa do Android): ele ocupa a largura toda. */
+.home-cards:not(:has(#home-sua-onda:not([hidden])))>#home-labs{flex-basis:100%}
+.home-playlists h2{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}

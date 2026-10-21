@@ -119,3 +119,32 @@ test('nativo: story vira JPEG 1080×1920, corte pelo Media3 Transformer, nada do
   assert.match(manifest,/WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="28"/);assert.match(manifest,/WRITE_SETTINGS/);
   assert.match(read('app/build.gradle'),/media3-transformer:\$media3Version/);
 });
+
+test('música removida não volta sozinha (id, conteúdo ou endereço), e dá para trazer de volta',async()=>{
+  const {loadRemoved,rememberRemoved,isRemoved,withoutRemoved,clearRemoved}=await import('../app/src/main/assets/www/android-removed.js');
+  const data=new Map(),storage={getItem:k=>data.get(k)??null,setItem:(k,v)=>data.set(k,String(v)),removeItem:k=>data.delete(k)};
+  assert.deepEqual(loadRemoved(storage),[]);
+  rememberRemoved({id:'demo-x',demo:true},storage);assert.deepEqual(loadRemoved(storage),[],'demonstrações não entram');
+  const list=rememberRemoved({id:'a',title:'Life Goes On',artist:'BTS',contentHash:'h1',nativeSource:{uri:'content://x/a'}},storage);
+  assert.equal(list.length,1);assert.equal(isRemoved(list,{id:'a'}),true);
+  assert.equal(isRemoved(list,{id:'novo-id',contentHash:'h1'}),true,'mesmo conteúdo com outro id');
+  assert.equal(isRemoved(list,{id:'b',nativeSource:{uri:'content://x/a'}}),true,'mesmo arquivo');
+  assert.equal(isRemoved(list,{id:'b',contentHash:'h2'}),false);
+  assert.deepEqual(withoutRemoved([{id:'a'},{id:'b'}],list).map(e=>e.id),['b']);
+  rememberRemoved({id:'a',contentHash:'h1'},storage);assert.equal(loadRemoved(storage).length,1,'sem duplicar');
+  clearRemoved(storage);assert.deepEqual(loadRemoved(storage),[]);
+  data.set('onda:removed','{quebrado');assert.deepEqual(loadRemoved(storage),[],'dado ruim não quebra');
+  const app=www('app.js');
+  assert.match(app,/async function applyLibraryBatch\(entries\)\{\n  entries=withoutRemoved\(entries,loadRemoved\(\)\);/,'atualização das pastas pula as removidas');
+  assert.match(app,/if\(automatic\)entries=withoutRemoved\(entries,removed\);/,'"Todo o aparelho" automático pula as removidas');
+  assert.match(www('music-discovery-ui.js'),/onConfirm\(resolved\.items,\{automatic:true\}\)/);
+  assert.match(app,/rememberRemoved\(track\);updateRemovedSetting\(\);/);
+});
+
+test('Início: playlists em fileira no lugar dos cartões grandes; Últimas tocadas em duas colunas',()=>{
+  const html=www('index.html'),shell=www('android-shell.js'),css=www('android-card-art.css');
+  assert.doesNotMatch(html,/home-favorite-playlist|home-favorite-artist/);assert.doesNotMatch(shell,/highlight-card/);
+  assert.ok(html.indexOf('id="home-cards"')<html.indexOf('id="home-playlists"')&&html.indexOf('id="home-playlists"')<html.indexOf('id="home-recent"'));
+  assert.match(html,/<h2 id="home-playlists-title">Suas playlists favoritas<\/h2>/);
+  assert.match(css,/#home-recent\.recent-grid\{grid-template-columns:repeat\(2,minmax\(0,1fr\)\)/);
+});

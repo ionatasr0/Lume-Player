@@ -117,7 +117,7 @@ export function setupMusicDiscovery({ready,getTracks,fingerprint,onConfirm,notif
       const fresh=result.tracks.filter(track=>!track.legacyIds?.length);
       if(!fresh.length)return {added:0};
       const resolved=await native.resolve(fresh,{});
-      return await onConfirm(resolved.items);
+      return await onConfirm(resolved.items,{automatic:true});
     }catch{return null;}
   }
   function openWithDeviceScan(){if(!dialog.open)dialog.showModal();$('flac').checked=false;return scan(null,{nativeScan:true});}
