@@ -93,7 +93,7 @@ test('notificação: Aleatório e Favoritar preservados pela MediaSession3; temp
   const service=java('PlaybackService.java');
   assert.match(service,/new SessionCommand\(ACTION_SHUFFLE/);assert.match(service,/new SessionCommand\(ACTION_FAVORITE/);
   assert.match(service,/onCustomCommand/);assert.match(service,/setMediaButtonPreferences/);
-  assert.match(service,/sleepGain\*equalizer\.volumeScale\(\)/);
+  assert.match(service,/sleepGain\*fadeGain\*equalizer\.volumeScale\(\)/,"timer, fade (0.200) e margem do EQ no mesmo volume");
   assert.match(service,/pauseAtEnd\(sleepAfterTrack\)/);
   assert.match(service,/extends MediaSessionService/);assert.doesNotMatch(service,/new MediaPlayer/);
   for(const icon of ['ic_notify_shuffle','ic_notify_shuffle_on','ic_notify_favorite','ic_notify_favorite_on'])assert.match(read(`app/src/main/res/drawable/${icon}.xml`),/<vector/);

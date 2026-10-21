@@ -25,6 +25,10 @@ export function queueSummary(tracks,currentId){
   return {count,total,remaining,upcoming:after.length,label,detail};
 }
 
+// 0.200: Forçar volume — 100% a 300% da faixa original.
+export const BOOSTS=[1,1.5,2,2.5,3];
+export const boostLabel=value=>`${Math.round((Number(value)||1)*100)}%`;
+
 const SPEED_KEY='onda-speed';
 const readSpeed=()=>{try{return cleanSpeed(localStorage.getItem(SPEED_KEY)||1);}catch{return 1;}};
 const writeSpeed=value=>{try{localStorage.setItem(SPEED_KEY,String(value));}catch{}};
@@ -41,11 +45,19 @@ export function setupPlayerTools({sheet,more,playlist,getTrack,media,actions={},
     if(media.setSpeed)media.setSpeed(next);else{media.defaultPlaybackRate=next;media.playbackRate=next;writeSpeed(next);}
     render();
   }
+  const boost=()=>media.audioExtras?.().boost||1;
   function render(){
-    const speed=current(),label=more.querySelector('span');
-    more.setAttribute('aria-pressed',String(speed!==1));
-    if(label)label.textContent=speed!==1?speedLabel(speed):'Mais';
-    more.setAttribute('aria-label',speed!==1?`Mais opções. Velocidade ${speedLabel(speed)}`:'Mais opções');
+    const speed=current(),label=more.querySelector('span'),extra=boost();
+    // O botão Mais mostra o que está fora do normal: velocidade primeiro, depois o volume forçado.
+    more.setAttribute('aria-pressed',String(speed!==1||extra>1));
+    if(label)label.textContent=speed!==1?speedLabel(speed):extra>1?boostLabel(extra):'Mais';
+    more.setAttribute('aria-label',`Mais opções${speed!==1?`. Velocidade ${speedLabel(speed)}`:''}${extra>1?`. Volume ${boostLabel(extra)}`:''}`);
+    const boostBox=sheet.querySelector('.player-boost');
+    if(boostBox){
+      for(const chip of boostBox.querySelectorAll('[data-boost]')){chip.setAttribute('aria-pressed',String(Number(chip.dataset.boost)===extra));chip.disabled=!media.setBoost;}
+      const status=boostBox.querySelector('[data-boost-status]');boostBox.classList.toggle('is-forced',extra>1);
+      status.textContent=!media.setBoost?'Forçar volume funciona no app Android.':extra>1?`Volume em ${boostLabel(extra)}. Acima de 100% o som distorce: o Onda não garante a qualidade. Cuidado com fones no volume alto.`:'Volume original da faixa (100%).';
+    }
     for(const chip of sheet.querySelectorAll('[data-speed]')){const on=cleanSpeed(chip.dataset.speed)===speed;chip.setAttribute('aria-pressed',String(on));}
     const track=getTrack(),local=track&&track.kind!=='video'&&!track.online;
     $('[data-player-tools-title]').textContent=track?.title||'Nada tocando';
@@ -57,6 +69,8 @@ export function setupPlayerTools({sheet,more,playlist,getTrack,media,actions={},
   more.addEventListener('click',()=>{render();sheet.showModal();});
   playlist?.addEventListener('click',()=>{const track=getTrack();if(!track){notify('Escolha uma música primeiro.');return;}actions.playlist?.(track);});
   for(const chip of sheet.querySelectorAll('[data-speed]'))chip.addEventListener('click',()=>setSpeed(chip.dataset.speed));
+  for(const chip of sheet.querySelectorAll('[data-boost]'))chip.addEventListener('click',()=>{media.setBoost?.(Number(chip.dataset.boost));render();});
+  media.addEventListener?.('audioextraschange',render);
   for(const button of sheet.querySelectorAll('[data-player-option]'))button.addEventListener('click',()=>{
     const action=actions[button.dataset.playerOption];if(!action)return;
     sheet.close();action(getTrack());

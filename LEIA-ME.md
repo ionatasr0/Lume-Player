@@ -1,3 +1,16 @@
+# Onda Player — 0.200.21.10b1 — Tema automático, Pastas, Fade e Forçar volume
+
+**versionName 0.200.21.10b1 · versionCode 26** (0.200 · dia 21 · mês 10 · build 1).
+- O tema segue o claro/escuro do celular.
+- Aba **Pastas** na Biblioteca, para ouvir uma pasta só.
+- Deslizar a capa sem travadas, com a mesma animação dos botões.
+- Primeiro experimento do Onda Labs: **Fade in e fade out**.
+- **Forçar volume** até 300%.
+
+[Notas e o que testar](docs/RELEASE-0.200.21.10b1.md).
+
+---
+
 # Onda Player — 0.14.2.4 — Compartilhar, cortar, velocidade e Onda Labs
 
 **versionName 0.14.2.4 · versionCode 25.** Cartão "ouvindo agora" (story) para compartilhar ou salvar

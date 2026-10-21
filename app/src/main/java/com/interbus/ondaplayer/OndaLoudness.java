@@ -16,6 +16,12 @@ final class OndaLoudness {
   private boolean enabled=true;
   private double ema=-1,voiced,gainDb;
   private Double fixedDb;
+  // 0.200: "Forçar volume" — ganho extra de 1× a 3× (100% a 300%). Acima de 100% pode distorcer.
+  static final float MAX_BOOST=3f;
+  private float boost=1f;
+  synchronized void setBoost(float value){boost=clampBoost(value);}
+  synchronized float boost(){return boost;}
+  static float clampBoost(float value){return Float.isNaN(value)?1f:Math.max(1f,Math.min(MAX_BOOST,Math.round(value*100)/100f));}
 
   synchronized void setEnabled(boolean value){enabled=value;}
   synchronized boolean enabled(){return enabled;}
@@ -41,7 +47,7 @@ final class OndaLoudness {
     }
     double step=(desired>gainDb?RISE_DB_PER_S:FALL_DB_PER_S)*seconds;
     gainDb=desired>gainDb?Math.min(desired,gainDb+step):Math.max(desired,gainDb-step);
-    return (float)Math.pow(10,gainDb/20);
+    return (float)Math.pow(10,gainDb/20)*boost;
   }
 
   /** Limitador suave: transparente até 0,89 (−1 dBFS), depois curva até no máximo 1,0. */

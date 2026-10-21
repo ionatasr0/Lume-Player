@@ -41,7 +41,7 @@ export function setupLabs({escape=v=>String(v),icon=()=>'',notify=()=>{},doc=doc
       <span class="labs-eyebrow">${icon('flask')}EXPERIMENTOS</span>
       <strong class="labs-card-title">Onda Labs</strong>
       <span class="labs-card-detail">Laboratório do Onda. Mixagens, cortes, EQ, loops e muito mais.</span>
-      <span class="labs-card-chips">${list.slice(0,2).map(x=>`<span>${escape(x.title)}${x.status==='soon'?' · em breve':''}</span>`).join('')}</span>
+      <span class="labs-card-chips">${list.slice(0,2).map(x=>`<span>${escape(x.title)}${x.status==='soon'?' · em breve':x.status==='beta'?' · beta':''}</span>`).join('')}</span>
       <span class="labs-card-more">Abrir o Labs ${icon('arrow')}</span>${labsArt()}</button>`;
     $('labs-open').addEventListener('click',()=>open());
   }
@@ -68,7 +68,7 @@ export function setupLabs({escape=v=>String(v),icon=()=>'',notify=()=>{},doc=doc
   function showGrid(){
     if(active){try{active.close?.(stage);}catch{}}
     active=null;stage.hidden=true;stage.replaceChildren();grid.hidden=false;
-    $('labs-title').firstChild.nodeValue='Onda Labs';
+    $('labs-title').firstChild.nodeValue='Onda Labs';$('labs-subtitle').hidden=false;
   }
   /** Abre o experimento no palco. `open(stage,{back,notify})` monta a interface dele. */
   function openExperiment(id){
@@ -78,7 +78,7 @@ export function setupLabs({escape=v=>String(v),icon=()=>'',notify=()=>{},doc=doc
     const bar=doc.createElement('div');bar.className='labs-stage-bar';
     bar.innerHTML=`<button type="button" class="subtle-button" data-lab-back>${icon('arrow')} Todos os experimentos</button><span class="labs-badge">${LAB_STATUS[x.status]}</span>`;
     const body=doc.createElement('div');body.className='labs-stage-body';body.dataset.labStage=x.id;
-    stage.append(bar,body);$('labs-title').firstChild.nodeValue=x.title;
+    stage.append(bar,body);$('labs-title').firstChild.nodeValue=x.title;$('labs-subtitle').hidden=true;
     try{x.open(body,{back:showGrid,notify,close:()=>page.close()});}catch(error){showGrid();notify('Este experimento não abriu. Tente de novo.');console.error(error);}
     page.querySelector('.labs-scroll').scrollTop=0;return true;
   }

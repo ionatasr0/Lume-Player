@@ -1,4 +1,9 @@
 // Preserve the existing interface while Android owns audio and its queue.
+/** Forçar volume: 1× a 3×. Fade: 0,5 s a 12 s. */
+export function cleanExtras(value={}){
+  const boost=Number(value.boost),ms=Number(value.fadeMs);
+  return {boost:Number.isFinite(boost)?Math.max(1,Math.min(3,Math.round(boost*100)/100)):1,fade:value.fade===true,fadeMs:Number.isFinite(ms)?Math.max(500,Math.min(12000,Math.round(ms))):3000};
+}
 export function createNativeMedia(element) {
   const bridge=globalThis.OndaAndroid;
   if(!bridge)return element;
@@ -14,11 +19,14 @@ export function createNativeMedia(element) {
   let equalizerState=null;
   // 0.14.2.4: velocidade da reprodução (0,5×–2×), guardada pelo serviço nativo.
   let speed=1;
+  // 0.200: Forçar volume (1×–3×) e fade in/out (Onda Labs), guardados pelo serviço.
+  let extras={boost:1,fade:false,fadeMs:3000};
   const emit=type=>media.dispatchEvent(new Event(type));
   const entry=t=>({id:t.id,title:t.title,artist:t.artist,album:t.album,duration:t.duration||0,demo:!!t.demo,asset:t.demo?t.url:'',video:t.kind==='video',favorite:!!media.favoriteOf?.(t.id)});
   const command=data=>bridge.command(JSON.stringify(data));
   const relay=['play','pause','ended','timeupdate','durationchange','loadedmetadata','volumechange','error'];
   try{const saved=Number(bridge.playbackSpeed?.());if(saved>=.5&&saved<=2){speed=saved;element.defaultPlaybackRate=saved;element.playbackRate=saved;}}catch{}
+  try{const saved=JSON.parse(bridge.audioExtras?.()||'{}');extras=cleanExtras({...extras,...saved});}catch{}
   try{if(bridge.equalizerSettings)equalizerState=JSON.parse(bridge.equalizerSettings());}catch{}
   globalThis.__ondaEqualizerState=value=>{equalizerState=value;emit('equalizerchange');};
   media.equalizerState=()=>equalizerState;
@@ -43,6 +51,9 @@ export function createNativeMedia(element) {
     webkitDisplayingFullscreen:{get:()=>element.webkitDisplayingFullscreen}
   });
   media.entry=entry;
+  media.audioExtras=()=>({...extras});
+  media.setBoost=value=>{extras=cleanExtras({...extras,boost:value});command({action:'boost',value:extras.boost});emit('audioextraschange');};
+  media.setFade=(enabled,ms=extras.fadeMs)=>{extras=cleanExtras({...extras,fade:!!enabled,fadeMs:ms});command({action:'fade',enabled:extras.fade,ms:extras.fadeMs});emit('audioextraschange');};
   media.setSpeed=value=>{
     const next=Math.max(.5,Math.min(2,Number(value)||1));speed=next;element.defaultPlaybackRate=next;element.playbackRate=next;
     command({action:'speed',value:next});emit('ratechange');
@@ -132,6 +143,7 @@ export function createNativeMedia(element) {
     position=Number(state.position)||0;duration=Number(state.duration)||track?.duration||NaN;
     paused=!state.playing&&!state.buffering;ended=paused&&duration>0&&position>=duration-.1;
     if(Number.isFinite(state.volume))volume=state.volume;
+    if('boost' in state||'fade' in state){const next=cleanExtras({boost:state.boost??extras.boost,fade:state.fade??extras.fade,fadeMs:state.fadeMs??extras.fadeMs});if(JSON.stringify(next)!==JSON.stringify(extras)){extras=next;emit('audioextraschange');}}
     if(Number.isFinite(state.speed)&&state.speed!==speed){speed=state.speed;element.defaultPlaybackRate=speed;element.playbackRate=speed;emit('ratechange');}if(typeof state.muted==='boolean')muted=state.muted;
     error=state.error?{code:4,message:state.error}:null;
     if(oldDuration!==duration||changed||restore){emit('loadedmetadata');emit('durationchange');}

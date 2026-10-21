@@ -135,3 +135,48 @@ dialog.labs-page::backdrop{background:var(--bg)}
 .labs-stage-bar .subtle-button svg{transform:rotate(180deg)}
 .labs-stage-body{min-height:240px}
 .labs-empty{margin-top:30px;text-align:center;color:var(--muted)}
+
+/* 0.200: Forçar volume (100% a 300%). Acima de 100% o aviso fica em destaque. */
+.player-boost{padding-top:12px;margin-top:12px;border-top:1px solid var(--border)}
+.player-boost h3{display:flex;align-items:center;gap:8px;margin:0 0 10px;font-size:13px;font-weight:650}
+.player-boost h3>svg{width:19px;height:19px;color:var(--accent)}
+.boost-chips{grid-template-columns:repeat(5,minmax(0,1fr))}
+.player-boost [data-boost-status]{margin:9px 0 0;font-size:12px;line-height:1.45;color:var(--muted)}
+.player-boost.is-forced [data-boost-status]{color:#e9a23b;font-weight:600}
+.player-boost.is-forced .speed-chip[aria-pressed=true]{background:#e9a23b;color:#2a1a00}
+html[data-theme=light] .player-boost.is-forced [data-boost-status]{color:#9a5a00}
+
+/* Onda Labs · Fade in e fade out */
+.labs-fade{display:grid;gap:16px}
+.labs-fade-intro{margin:0;font-size:13.5px;line-height:1.6;color:var(--muted)}
+.labs-fade-switch{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:16px 18px;border:1px solid var(--border);border-radius:20px;background:var(--panel)}
+.labs-fade-switch strong{display:block;font-size:15px}
+.labs-fade-switch small{display:block;margin-top:3px;font-size:12px;color:var(--muted)}
+.labs-fade-switch input{width:22px;height:22px;accent-color:var(--accent)}
+.labs-fade-graph{padding:12px 14px 6px;border:1px solid var(--border);border-radius:20px;background:var(--panel)}
+.labs-fade-curve{display:block;width:100%;height:auto;overflow:visible}
+.labs-fade-area{fill:var(--accent);opacity:.14}
+.labs-fade-line{fill:none;stroke:var(--accent);stroke-width:3;stroke-linecap:round;stroke-linejoin:round}
+.labs-fade-curve text{fill:var(--muted);font-size:10px;font-family:inherit}
+.labs-fade-length{display:grid;gap:10px;font-size:13px}
+.labs-fade-length b{color:var(--accent);font-variant-numeric:tabular-nums}
+.labs-fade-length input{width:100%;accent-color:var(--accent)}
+.labs-fade-note{margin:0;font-size:11.5px;color:var(--muted)}
+
+/* 0.200 · Pastas na Biblioteca */
+.folder-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:12px}
+.folder-card{display:flex;align-items:center;gap:14px;min-width:0;padding:12px 14px;text-align:left;border:1px solid var(--border);border-radius:18px;background:var(--onda-surface,var(--panel));color:var(--text)}
+.folder-card:active{transform:scale(.99)}
+.folder-art{position:relative;flex:0 0 60px;width:60px;height:60px}
+.folder-art>img{width:60px;height:60px;border-radius:12px;object-fit:cover}
+.folder-art>svg{position:absolute;right:-6px;bottom:-6px;width:24px;height:24px;padding:4px;border-radius:9px;background:var(--accent);color:#1d2915}
+.folder-card>span:not(.folder-art){min-width:0;flex:1}
+.folder-card strong,.folder-card small,.folder-card em{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.folder-card strong{font-size:15px;font-weight:650}
+.folder-card small{margin-top:3px;font-size:11.5px;color:var(--muted)}
+.folder-card em{margin-top:4px;font-size:11.5px;font-style:normal;color:var(--accent)}
+.folder-card>svg{width:16px;height:16px;color:var(--muted)}
+.folder-detail{display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px;margin:6px 0 14px}
+.folder-detail>span{font-size:12px;color:var(--muted)}
+.folder-detail-actions{display:flex;gap:8px;width:100%}
+.folder-detail-actions>button{flex:1;justify-content:center;min-height:44px}

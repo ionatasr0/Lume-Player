@@ -187,8 +187,11 @@ public final class MainActivity extends Activity {
     super.onConfigurationChanged(config);
     // Resize the same document, preserving its open page, scroll, dialogs and playback.
     if(root!=null)root.requestApplyInsets();
-    if(web!=null){web.requestLayout();web.invalidate();}
+    if(web!=null){web.requestLayout();web.invalidate();
+      // 0.200: o celular trocou entre claro e escuro: o app em Automático acompanha na hora.
+      web.evaluateJavascript("window.__ondaSystemTheme && window.__ondaSystemTheme('"+systemTheme(config)+"')",null);}
   }
+  static String systemTheme(Configuration config){return (config.uiMode&Configuration.UI_MODE_NIGHT_MASK)==Configuration.UI_MODE_NIGHT_YES?"dark":"light";}
 
   private void hideFullscreen() {
     if(fullscreen==null)return;
@@ -311,6 +314,8 @@ public final class MainActivity extends Activity {
         try{startActivityForResult(picker,47);}catch(ActivityNotFoundException e){pendingLyricsRequest=null;pendingLyricsTrack=null;lyrics.cancelled(request,id);}
       });
     }
+    /** 0.200: tema do celular agora ("dark" ou "light"), para o modo Automático. */
+    @JavascriptInterface public String systemTheme(){return MainActivity.systemTheme(getResources().getConfiguration());}
     @JavascriptInterface public void setAppearance(String theme){
       main.post(()->{
         boolean light="light".equals(theme);
@@ -332,7 +337,7 @@ public final class MainActivity extends Activity {
       if(!manager.isRequestPinAppWidgetSupported())return false;
       try{return manager.requestPinAppWidget(new ComponentName(MainActivity.this,"compact".equals(kind)?OndaCompactWidgetProvider.class:OndaWidgetProvider.class),null,null);}catch(RuntimeException e){return false;}
     }
-    @JavascriptInterface public String version(){return "0.14.2.4";}
+    @JavascriptInterface public String version(){return "0.200.21.10b1";}
     @JavascriptInterface public String listeningHistory(){return NativeSessionStore.listeningHistory(MainActivity.this).toString();}
     @JavascriptInterface public void inspectMusicFormats(String requestId,String ids){if(validId(requestId)&&ids!=null&&ids.length()<1000000)musicDiscovery.inspectFormats(requestId,ids);}
     @JavascriptInterface public String equalizerSettings(){return NativeEqualizer.snapshot(MainActivity.this);}
@@ -352,7 +357,18 @@ public final class MainActivity extends Activity {
       return "null";
     }
     /** 0.14.2.4: velocidade guardada (vale também antes de o serviço nascer). */
+    /** 0.200: pasta de cada música (só leitura), em segundo plano; responde em window.__ondaFolders. */
+    @JavascriptInterface public void resolveFolders(String request,String idsJson){
+      if(!validId(request)||idsJson==null||idsJson.length()>400_000)return;
+      new Thread(()->{
+        JSONObject folders;try{folders=NativeFolders.resolve(MainActivity.this,new org.json.JSONArray(idsJson));}catch(Exception e){folders=new JSONObject();}
+        String message;try{message=new JSONObject().put("requestId",request).put("folders",folders).toString();}catch(Exception e){return;}
+        main.post(()->{if(web!=null)web.evaluateJavascript("window.__ondaFolders && window.__ondaFolders("+message+")",null);});
+      },"onda-folders").start();
+    }
     @JavascriptInterface public double playbackSpeed(){return PlaybackService.speed(MainActivity.this);}
+    /** 0.200: Forçar volume e fade (valem antes de o serviço nascer). */
+    @JavascriptInterface public String audioExtras(){try{return new JSONObject().put("boost",PlaybackService.boost(MainActivity.this)).put("fade",PlaybackService.fadeEnabled(MainActivity.this)).put("fadeMs",PlaybackService.fadeMs(MainActivity.this)).toString();}catch(Exception e){return "{}";}}
     @JavascriptInterface public String snapshot(){
       if(PlaybackService.instance==null)return NativeSessionStore.snapshot(MainActivity.this);
       try{return new JSONObject(PlaybackService.snapshot).put("queue",new org.json.JSONArray(PlaybackService.queueSnapshot)).toString();}catch(Exception e){return "{}";}
@@ -467,6 +483,8 @@ public final class MainActivity extends Activity {
           else if(action.equals("video")){NativeSessionStore.selectVideo(MainActivity.this,data);OndaWidgets.updateAll(MainActivity.this);}
           else if(action.equals("normalize"))PlaybackService.setNormalization(MainActivity.this,data.optBoolean("enabled",true));
           else if(action.equals("speed"))PlaybackService.setSpeed(MainActivity.this,(float)data.optDouble("value",1));
+          else if(action.equals("boost"))PlaybackService.setBoost(MainActivity.this,(float)data.optDouble("value",1));
+          else if(action.equals("fade"))PlaybackService.setFade(MainActivity.this,data.optBoolean("enabled",false),data.optLong("ms",FadePolicy.DEFAULT_MS));
           else if(action.equals("sleep")){
             // 0.14.2.1: temporizador escolhido antes do primeiro play; o serviço aplica quando nascer.
             String mode=data.optString("mode");

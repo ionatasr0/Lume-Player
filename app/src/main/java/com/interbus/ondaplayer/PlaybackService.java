@@ -32,7 +32,10 @@ public final class PlaybackService extends MediaSessionService {
   private JSONObject current;
   private String repeat="off",error="",resumeTrackId="";
   private boolean prepared,playWhenReady,countedListen,closing,loading;
-  private float volume=.75f,sleepGain=1f;
+  private float volume=.75f,sleepGain=1f,fadeGain=1f;
+  // 0.200 (Onda Labs): fade in/out.
+  private boolean fadeEnabled;private int fadeMs=FadePolicy.DEFAULT_MS;private long fadeStartedAt=-1;
+  private final Runnable fader=new Runnable(){@Override public void run(){if(closing)return;updateFade();if(fadeEnabled&&isPlaying())handler.postDelayed(this,40);}};
   private boolean muted,shuffle,sleepAfterTrack;
   private boolean historyScheduled;
   private long lastWidgetSync=-1,resumePosition,loadingPosition,sleepDeadline,lastDuration;
@@ -80,6 +83,7 @@ public final class PlaybackService extends MediaSessionService {
     if(player instanceof ExoPlayer)equalizer.attach(((ExoPlayer)player).getAudioSessionId());
     controller.loudness.setEnabled(normalizationEnabled(this));
     player.setPlaybackSpeed(speed(this));
+    controller.loudness.setBoost(boost(this));fadeEnabled=fadeEnabled(this);fadeMs=fadeMs(this);
     DefaultMediaNotificationProvider provider=new DefaultMediaNotificationProvider.Builder(this).setNotificationId(NOTIFICATION).setChannelId("onda_playback").build();
     provider.setSmallIcon(R.drawable.ic_wave);setMediaNotificationProvider(provider);
     SessionTransport transport=new SessionTransport(player,new SessionTransport.Commands(){
@@ -181,6 +185,9 @@ public final class PlaybackService extends MediaSessionService {
       // 0.14.2.4: velocidade da reprodução (0,5× a 2×, mantendo o tom).
       case "speed":setSpeed(this,(float)data.optDouble("value",1));player.setPlaybackSpeed(speed(this));emit(true);break;
       case "normalize":setNormalization(this,data.optBoolean("enabled",true));controller.loudness.setEnabled(data.optBoolean("enabled",true));break;
+      // 0.200: Forçar volume (100% a 300%) e fade in/out do Onda Labs.
+      case "boost":setBoost(this,(float)data.optDouble("value",1));controller.loudness.setBoost(boost(this));emit(true);break;
+      case "fade":setFade(this,data.optBoolean("enabled",false),data.optLong("ms",FadePolicy.DEFAULT_MS));fadeEnabled=fadeEnabled(this);fadeMs=fadeMs(this);if(!fadeEnabled){fadeGain=1f;applyVolume();}else startFade();emit(true);break;
     }
   }
 
@@ -313,6 +320,13 @@ public final class PlaybackService extends MediaSessionService {
         current=track;startListening(track);countedListen=false;loadingPosition=0;error="";
       }
       controller.loudness.reset();
+      // Música nova tocando: entra com fade in.
+      if(isPlaying()||player.getPlayWhenReady())startFade();
+    }
+    // Começou a tocar (play ou volta da pausa): fade in. Pausou: para de calcular.
+    @Override public void onIsPlayingChanged(boolean playing){
+      if(closing)return;
+      if(playing)startFade();else handler.removeCallbacks(fader);
     }
     // ReplayGain da faixa (se o arquivo tiver): ganho exato no lugar da medição.
     @Override public void onTracksChanged(Tracks tracks){
@@ -424,7 +438,22 @@ public final class PlaybackService extends MediaSessionService {
   }
   private long duration(){long value=player!=null?player.getDuration():C.TIME_UNSET;return value!=C.TIME_UNSET?Math.max(0,value):current!=null?(long)(current.optDouble("duration",0)*1000):0;}
   // 0.14.2.3: o volume do app foi aposentado; quem manda é o volume do Android. Ficam só o fade do timer e a margem do EQ.
-  private void applyVolume(){if(player!=null)player.setVolume(muted?0:sleepGain*equalizer.volumeScale());}
+  private void applyVolume(){if(player!=null)player.setVolume(muted?0:sleepGain*fadeGain*equalizer.volumeScale());}
+  /** Começa (ou recomeça) o fade in: a música entra subindo. */
+  private void startFade(){
+    handler.removeCallbacks(fader);
+    if(!fadeEnabled){if(fadeGain!=1f){fadeGain=1f;applyVolume();}return;}
+    fadeStartedAt=SystemClock.elapsedRealtime();fadeGain=0f;applyVolume();handler.post(fader);
+  }
+  private void updateFade(){
+    float gain=fadeEnabled?FadePolicy.gain(fadeStartedAt<0?-1:SystemClock.elapsedRealtime()-fadeStartedAt,position(),"one".equals(repeat)?0:duration(),fadeMs):1f;
+    if(Math.abs(gain-fadeGain)>.002f||(gain==1f&&fadeGain!=1f)){fadeGain=gain;applyVolume();}
+  }
+  static float boost(Context context){return OndaLoudness.clampBoost(context.getSharedPreferences("onda_audio",MODE_PRIVATE).getFloat("boost",1f));}
+  static void setBoost(Context context,float value){context.getSharedPreferences("onda_audio",MODE_PRIVATE).edit().putFloat("boost",OndaLoudness.clampBoost(value)).apply();}
+  static boolean fadeEnabled(Context context){return context.getSharedPreferences("onda_audio",MODE_PRIVATE).getBoolean("fade",false);}
+  static int fadeMs(Context context){return FadePolicy.clamp(context.getSharedPreferences("onda_audio",MODE_PRIVATE).getInt("fadeMs",FadePolicy.DEFAULT_MS));}
+  static void setFade(Context context,boolean enabled,long ms){context.getSharedPreferences("onda_audio",MODE_PRIVATE).edit().putBoolean("fade",enabled).putInt("fadeMs",FadePolicy.clamp(ms)).apply();}
   static float clampSpeed(float value){return Float.isNaN(value)?1f:Math.max(.5f,Math.min(2f,Math.round(value*100)/100f));}
   static float speed(Context context){return clampSpeed(context.getSharedPreferences("onda_audio",MODE_PRIVATE).getFloat("speed",1f));}
   static void setSpeed(Context context,float value){context.getSharedPreferences("onda_audio",MODE_PRIVATE).edit().putFloat("speed",clampSpeed(value)).apply();}
@@ -465,7 +494,7 @@ public final class PlaybackService extends MediaSessionService {
         .put("buffering",playWhenReady&&player.getPlaybackState()==Player.STATE_BUFFERING)
         .put("position",position()/1000.0).put("duration",duration()/1000.0).put("volume",volume).put("muted",muted)
         .put("video",current!=null&&current.optBoolean("video")).put("error",error).put("repeat",repeat)
-        .put("shuffle",shuffle).put("favorite",favorite()).put("modesChanged",NativeModeStore.pending(this)).put("sleep",sleepState()).put("speed",speed(this)).toString();
+        .put("shuffle",shuffle).put("favorite",favorite()).put("modesChanged",NativeModeStore.pending(this)).put("sleep",sleepState()).put("speed",speed(this)).put("boost",boost(this)).put("fade",fadeEnabled).put("fadeMs",fadeMs).toString();
       // Atualizações periódicas (posição) só vão ao WebView com o app na tela; ao voltar, onResume publica o estado.
       if(notify||MainActivity.visible)MainActivity.publishState(snapshot);
     }catch(JSONException ignored){}

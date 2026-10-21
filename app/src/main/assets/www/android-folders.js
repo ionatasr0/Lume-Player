@@ -1,0 +1,69 @@
+// Onda 0.200 — Pastas: a Biblioteca reconhece as pastas de onde as músicas vieram
+// (Music/Rock, Download/WhatsApp Audio, cartão SD…) e você escolhe qual quer ouvir, sem misturar tudo.
+// Só lê o caminho do arquivo; nada é movido nem renomeado.
+
+const STORAGE={primary:'Armazenamento interno'};
+const storageName=volume=>!volume||volume==='primary'||volume==='external_primary'||/^emulated/.test(volume)?STORAGE.primary:'Cartão SD';
+const clean=path=>String(path||'').replace(/\\/g,'/').split('/').map(p=>p.trim()).filter(Boolean);
+
+/** "primary:Music/Rock/x.mp3" → {storage:'Armazenamento interno', parts:['Music','Rock']} */
+function fromDocumentId(id){
+  const match=/^([^:]+):(.*)$/.exec(String(id||''));if(!match)return null;
+  const parts=clean(match[2]);if(parts.length&&/\.[a-z0-9]{2,5}$/i.test(parts.at(-1)))parts.pop();
+  if(/^(msf|raw|audio|document|media)$/i.test(match[1]))return null; // ids sem caminho (seletor de arquivos)
+  return {storage:storageName(match[1]),parts};
+}
+/** Caminho completo do Android ("/storage/emulated/0/Music/Rock/x.mp3") → partes relativas. */
+export function fromAbsolutePath(path){
+  const match=/^\/storage\/(emulated\/\d+|[^/]+)\/(.*)$/.exec(String(path||''));if(!match)return null;
+  const parts=clean(match[2]);if(parts.length&&/\.[a-z0-9]{2,5}$/i.test(parts.at(-1)))parts.pop();
+  return {storage:match[1].startsWith('emulated')?STORAGE.primary:'Cartão SD',parts};
+}
+
+/** Pasta da faixa: {key,name,path,storage} ou null (demonstrações, vídeos e arquivos sem caminho). */
+export function folderOf(track,known={}){
+  if(!track||track.demo)return null;
+  const source=track.nativeSource||{};let found=null;
+  if(typeof source.relativePath==='string'&&source.relativePath)found={storage:storageName(source.volume),parts:clean(source.relativePath)};
+  else if(source.documentId)found=fromDocumentId(source.documentId);
+  if(!found&&known[track.id])found=typeof known[track.id]==='string'?fromAbsolutePath(known[track.id])||{storage:STORAGE.primary,parts:clean(known[track.id])}:known[track.id];
+  if(!found&&typeof track.path==='string'&&track.path.includes('/')){const parts=clean(track.path);parts.pop();found={storage:storageName(source.volume),parts};}
+  if(!found)return null;
+  const parts=found.parts||[],path=parts.join('/');
+  return {key:`${found.storage}|${path}`,name:parts.at(-1)||(found.storage===STORAGE.primary?'Raiz do aparelho':'Raiz do cartão'),path:path||'/',storage:found.storage};
+}
+
+/** Agrupa as faixas por pasta. Ordem: nome da pasta (A–Z); faixas pela ordem do arquivo. */
+export function groupFolders(tracks,known={},query=''){
+  const groups=new Map(),q=String(query||'').trim().toLocaleLowerCase('pt-BR');
+  for(const track of tracks||[]){
+    if(track.kind==='video')continue;
+    const folder=folderOf(track,known);if(!folder)continue;
+    const group=groups.get(folder.key)||{...folder,id:folder.key,tracks:[]};group.tracks.push(track);groups.set(folder.key,group);
+  }
+  // Nomes repetidos ("CD1" em dois álbuns): mostra a pasta de cima junto.
+  const names=new Map();for(const g of groups.values())names.set(g.name,(names.get(g.name)||0)+1);
+  const list=[...groups.values()].map(g=>{
+    const parts=g.path.split('/'),label=names.get(g.name)>1&&parts.length>1?`${parts.at(-2)}/${g.name}`:g.name;
+    const tracks=[...g.tracks].sort((a,b)=>String(a.fileName||a.title).localeCompare(String(b.fileName||b.title),'pt-BR',{numeric:true}));
+    return {...g,label,tracks,artwork:tracks.find(t=>t.artwork)?.artwork||'assets/local-orbita.svg',duration:tracks.reduce((n,t)=>n+(Number(t.duration)||0),0)};
+  }).sort((a,b)=>a.label.localeCompare(b.label,'pt-BR',{sensitivity:'base',numeric:true}));
+  return q?list.filter(g=>`${g.label} ${g.path} ${g.storage}`.toLocaleLowerCase('pt-BR').includes(q)):list;
+}
+
+/** Faixas MediaStore antigas não guardavam a pasta: o Android responde uma vez e o Onda lembra. */
+const CACHE='onda:folders';
+export function loadKnownFolders(storage=globalThis.localStorage){try{const v=JSON.parse(storage?.getItem(CACHE)||'{}');return v&&typeof v==='object'?v:{};}catch{return {};}}
+export function saveKnownFolders(map,storage=globalThis.localStorage){try{storage?.setItem(CACHE,JSON.stringify(map));}catch{}}
+export function missingFolderIds(tracks,known={}){return (tracks||[]).filter(t=>!t.demo&&t.kind!=='video'&&t.nativeSource?.provider==='mediastore'&&!folderOf(t,known)).map(t=>t.id);}
+/** Pergunta ao Android os caminhos que faltam. Devolve o mapa atualizado. */
+export function resolveFolders(ids,{bridge=globalThis.OndaAndroid,timeout=8000}={}){
+  if(!ids.length||typeof bridge?.resolveFolders!=='function')return Promise.resolve({});
+  return new Promise(resolve=>{
+    const request=`folders-${Date.now().toString(36)}`;const previous=globalThis.__ondaFolders;
+    const done=value=>{clearTimeout(timer);globalThis.__ondaFolders=previous;resolve(value||{});};
+    const timer=setTimeout(()=>done({}),timeout);
+    globalThis.__ondaFolders=message=>{if(message?.requestId===request)done(message.folders);else previous?.(message);};
+    try{bridge.resolveFolders(request,JSON.stringify(ids.slice(0,5000)));}catch{done({});}
+  });
+}

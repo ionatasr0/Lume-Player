@@ -7,6 +7,8 @@ import {setupTrim} from './android-trim.js';
 import {setupPlayerTools,queueSummary} from './android-player-tools.js';
 import {bindLongPress} from './android-long-press.js';
 import {setupLabs} from './android-labs.js';
+import {registerFade} from './android-labs-fade.js';
+import {groupFolders,loadKnownFolders,saveKnownFolders,missingFolderIds,resolveFolders} from './android-folders.js';
 import {loadRemoved,rememberRemoved,withoutRemoved,clearRemoved} from './android-removed.js';
 import {bindTrackSwipe} from './android-track-gestures.js';
 import {markDirection} from './android-motion.js';
@@ -33,7 +35,7 @@ import {commitDirectTracks,isDirectTrack} from './android-library.js';
 import {setupMusicDiscovery} from './music-discovery-ui.js';
 import {collectMusic} from './music-discovery.js';
 import {hashBlob} from './content-hash.js';
-import {applyAppearance,cleanAppearance} from './appearance.js';
+import {applyAppearance,cleanAppearance,systemTheme,resolveTheme} from './appearance.js';
 import {EQ_FREQUENCIES,cleanEqualizer,frequencyLabel} from './equalizer.js';
 import {setupEqualizer} from './android-equalizer.js';
 import {setupSectionNavigation,bindSectionSwipe,miniPlayerVisible,mainPlaylist} from './navigation.js';
@@ -55,6 +57,12 @@ const trackOverrides={};
 for(const track of demos){const edit=saved.trackOverrides?.[track.id];if(edit&&typeof edit==='object'){const clean=cleanTrackEdit(edit,track);if(clean){trackOverrides[track.id]=clean;Object.assign(track,clean);}}}
 const storedFavorites = Array.isArray(saved.favorites) ? saved.favorites.filter(id => typeof id === 'string') : [];
 const state = { normalize:saved.normalize!==false, dynamicBackground:cleanBackground(saved.dynamicBackground), section:'home', homePlaylistId:typeof saved.homePlaylistId==='string' ? saved.homePlaylistId : null, tracks:[...demos], favorites:new Set(storedFavorites), filter:'all', query:'', sort:'recent', currentId:null, queue:[], baseQueue:[], shuffle:false, ...cleanAppearance(saved), equalizer:cleanEqualizer(saved.equalizer), repeat:['off','all','one'].includes(saved.repeat) ? saved.repeat : 'off', importing:false, expanded:false, layoutMode:'expanded', animations:saved.animations!==false, swipeTabs:saved.swipeTabs!==false, barCollapsed:saved.barCollapsed===true };
+// 0.200: quem estava no Escuro padrão passa a seguir o celular (Automático). Branco e AMOLED escolhidos ficam.
+if(saved.themeVersion!==2&&(!saved.theme||saved.theme==='dark'))state.theme='auto';
+// O celular trocou de claro/escuro (ou o app voltou para a tela): reaplica se estiver em Automático.
+globalThis.__ondaSystemTheme=()=>{if(state.theme==='auto')updateAppearance();};
+matchMedia?.('(prefers-color-scheme: light)')?.addEventListener?.('change',()=>globalThis.__ondaSystemTheme());
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)globalThis.__ondaSystemTheme();});
 let requestedExpanded=state.expanded;
 let modeAnimation=null,modeSerial=0,waveVisualizer=null;
 let volumeReturnFocus=null,volumeLimitNotified=false;
@@ -74,11 +82,14 @@ let libraryFlacOnly=false;
 let playlists=null,logoGreeting=null,navigation=null,queueViews=[],trackEditor=null,playerPages=null,albumSelection=null;
 const systemMotion=matchMedia('(prefers-reduced-motion: reduce)');
 const motionAllowed=()=>state.animations && !systemMotion.matches;
-const libraryFilters=['all','favorites','imports','albums','playlists'];
+const libraryFilters=['all','favorites','imports','albums','folders','playlists'];
+// 0.200: Pastas da Biblioteca (a pasta escolhida e o que o Android já informou).
+let folderSelection=null,knownFolders=loadKnownFolders();
+const libraryFolders=(query='')=>groupFolders(libraryVisible(),knownFolders,query);
 let libraryLoaded = false;
 const savedTrackIds = new Set();
 const current = () => state.tracks.find(t => t.id === state.currentId);
-const viewTracksUnfiltered = () => state.filter==='albums' ? sortAlbumTracks(filterTracks(state.tracks.filter(track=>track.kind!=='video'&&albumKey(track)===albumSelection),'all',state.query,state.favorites)) : state.filter==='playlists' ? playlists?.tracks(state.query) || [] : sortTracks(filterTracks(state.tracks, state.filter, state.query, state.favorites), state.sort);
+const viewTracksUnfiltered = () => state.filter==='folders' ? filterTracks(libraryFolders().find(folder=>folder.id===folderSelection)?.tracks||[],'all',state.query,state.favorites) : state.filter==='albums' ? sortAlbumTracks(filterTracks(state.tracks.filter(track=>track.kind!=='video'&&albumKey(track)===albumSelection),'all',state.query,state.favorites)) : state.filter==='playlists' ? playlists?.tracks(state.query) || [] : sortTracks(filterTracks(state.tracks, state.filter, state.query, state.favorites), state.sort);
 const libraryVisible=()=>visibleLibraryTracks(state.tracks,libraryFlacOnly);
 const viewTracks=()=>visibleLibraryTracks(viewTracksUnfiltered(),libraryFlacOnly);
 const isPlaying = () => !audio.paused && !audio.ended;
@@ -89,14 +100,15 @@ function saveSettings() {
     favorites:[...state.favorites],trackOverrides,currentId:libraryLoaded?state.currentId:saved.currentId,
     queue:libraryLoaded?[...state.queue]:saved.queue,baseQueue:libraryLoaded?[...state.baseQueue]:saved.baseQueue,shuffle:libraryLoaded?state.shuffle:saved.shuffle,
     volume:sound.volume,muted:sound.muted,repeat:state.repeat,layoutMode:'expanded',animations:state.animations,normalize:state.normalize!==false,swipeTabs:state.swipeTabs,
-    barCollapsed:state.barCollapsed,homePlaylistId:state.homePlaylistId,theme:state.theme,glass:state.glass,equalizer:state.equalizer,coverStyle:playerView.coverStyle,lyricsOpen:playerView.lyricsOpen,dynamicBackground:state.dynamicBackground
+    barCollapsed:state.barCollapsed,homePlaylistId:state.homePlaylistId,theme:state.theme,themeVersion:2,glass:state.glass,equalizer:state.equalizer,coverStyle:playerView.coverStyle,lyricsOpen:playerView.lyricsOpen,dynamicBackground:state.dynamicBackground
   })); } catch {}
 }
 
 function updateAppearance() {
   applyAppearance(document.documentElement,state);
-  globalThis.OndaAndroid?.setAppearance?.(state.theme);
-  document.querySelector('meta[name="theme-color"]').content=state.theme==='light'?'#f5f7f1':state.theme==='amoled'?'#000000':'#101210';
+  const shown=resolveTheme(state.theme,systemTheme()); // Automático: o tema que o celular está usando agora
+  globalThis.OndaAndroid?.setAppearance?.(shown);
+  document.querySelector('meta[name="theme-color"]').content=shown==='light'?'#f5f7f1':shown==='amoled'?'#000000':'#101210';
   $('settings-theme').value=state.theme;$('settings-style').value=state.glass?'glass':'original';$('settings-cover-style').value=playerView.coverStyle;$('settings-background').value=state.dynamicBackground;
 }
 
@@ -231,8 +243,28 @@ function renderAlbums(){
   return {overview,selected};
 }
 
+function renderFolders(){
+  const folders=libraryFolders(),selected=folders.find(folder=>folder.id===folderSelection);
+  if(!selected)folderSelection=null;
+  const mode=state.filter==='folders',overview=mode&&!selected,visible=overview?libraryFolders(state.query):[];
+  $('folder-count').textContent=folders.length;
+  $('folder-browser').hidden=!overview;$('folder-detail').hidden=!mode||!selected;
+  if(overview){
+    $('folder-note').textContent=state.query&&!visible.length?'Nenhuma pasta com esse nome.':folders.length?`${folders.length} ${folders.length===1?'pasta':'pastas'} com música. Escolha uma para ouvir só ela.`:'As pastas aparecem quando o Onda encontra músicas no aparelho ou nas pastas autorizadas.';
+    $('folder-grid').innerHTML=visible.map(folder=>`<button class="folder-card" data-open-folder="${escape(folder.id)}" aria-label="Abrir a pasta ${escape(folder.label)}, ${folder.tracks.length} músicas"><span class="folder-art"><img src="${escape(folder.artwork)}" alt="" loading="lazy">${icon('library')}</span><span><strong>${escape(folder.label)}</strong><small>${escape(folder.storage)} › ${escape(folder.path)}</small><em>${folder.tracks.length} ${folder.tracks.length===1?'música':'músicas'} · ${formatTime(folder.duration)}</em></span>${icon('arrow')}</button>`).join('');
+  }
+  if(selected)$('folder-detail-info').textContent=`${selected.storage} › ${selected.path} · ${selected.tracks.length} ${selected.tracks.length===1?'música':'músicas'}`;
+  return {overview,selected};
+}
+async function learnFolders(){
+  const ids=missingFolderIds(state.tracks,knownFolders);if(!ids.length)return;
+  const found=await resolveFolders(ids);if(!Object.keys(found).length)return;
+  knownFolders={...knownFolders,...found};saveKnownFolders(knownFolders);renderLibrary();
+}
+
 function renderLibrary() {
   const albumView=renderAlbums(),albumMode=state.filter==='albums';
+  const folderView=renderFolders(),folderMode=state.filter==='folders';
   const tracks = viewTracks();
   const albumCounts=new Map(groupAlbums(libraryVisible()).map(album=>[album.id,album.tracks.length]));
   const playlistMode=state.filter==='playlists';
@@ -248,8 +280,8 @@ function renderLibrary() {
     $('playlist-shuffle').disabled=!record.trackIds.length;
     const pinned=state.homePlaylistId===record.id;$('playlist-pin').setAttribute('aria-pressed',String(pinned));$('playlist-pin').classList.toggle('liked',pinned);$('playlist-pin').querySelector('span').textContent=pinned?'Fixada no início':'Fixar no início';
   }
-  $('track-table').hidden=playlistOverview||albumView.overview;
-  $('sort').closest('label').hidden=playlistMode||albumMode;
+  $('track-table').hidden=playlistOverview||albumView.overview||folderView.overview;
+  $('sort').closest('label').hidden=playlistMode||albumMode||folderMode;
   $('library-content').setAttribute('aria-labelledby',`tab-${state.filter==='demos' ? 'all' : state.filter}`);
   $('search').placeholder=playlistOverview ? 'Buscar suas playlists…' : 'Buscar faixas, artistas, álbuns…';
   $('search').setAttribute('aria-label',playlistOverview ? 'Buscar playlists por nome' : 'Buscar faixas por título, artista ou álbum');
@@ -258,11 +290,11 @@ function renderLibrary() {
   $('favorite-count').textContent = favoriteCount;
   $('tab-favorite-count').textContent = favoriteCount;
   $('import-count').textContent = state.tracks.filter(t=>!t.demo).length;
-  $('library-title').textContent = { all:'Minha Biblioteca', favorites:'Suas favoritas', imports:'Minha Biblioteca', demos:'Sessão ONDA', videos:'Seus vídeos', albums:albumView.selected?.title||'Seus álbuns', playlists:playlistView?.selected?.name || 'Suas playlists' }[state.filter];
+  $('library-title').textContent = { all:'Minha Biblioteca', favorites:'Suas favoritas', imports:'Minha Biblioteca', demos:'Sessão ONDA', videos:'Seus vídeos', albums:albumView.selected?.title||'Seus álbuns', folders:folderView.selected?.label||'Suas pastas', playlists:playlistView?.selected?.name || 'Suas playlists' }[state.filter];
   const videos=tracks.filter(t=>t.kind==='video').length;
   const songs=tracks.length-videos;
   const summary=[songs ? `${songs} ${songs===1 ? 'música' : 'músicas'}` : '', videos ? `${videos} ${videos===1 ? 'vídeo' : 'vídeos'}` : ''].filter(Boolean).join(' · ');
-  $('library-summary').textContent = albumView.overview ? 'Suas músicas reunidas por álbum e artista' : playlistOverview ? `${playlists?.records.length || 0} playlists · Um lugar para cada momento` : summary || 'Nenhuma faixa nesta seleção';
+  $('library-summary').textContent = folderView.overview ? 'Suas músicas pelas pastas do aparelho' : albumView.overview ? 'Suas músicas reunidas por álbum e artista' : playlistOverview ? `${playlists?.records.length || 0} playlists · Um lugar para cada momento` : summary || 'Nenhuma faixa nesta seleção';
   const focusButton = document.activeElement?.closest?.('[data-track-action]');
   const focusedId = focusButton?.dataset.id;
   const focusedAction = focusButton?.dataset.trackAction;
@@ -279,7 +311,7 @@ function renderLibrary() {
     const buttons = $('track-list').querySelectorAll('[data-track-action]');
     [...buttons].find(b=>b.dataset.id===focusedId && b.dataset.trackAction===focusedAction)?.focus({preventScroll:true});
   }
-  const empty=albumView.overview ? false : playlistOverview ? playlistView?.empty!==false : !tracks.length;
+  const empty=albumView.overview||folderView.overview ? false : playlistOverview ? playlistView?.empty!==false : !tracks.length;
   $('empty-state').hidden=!empty;
   if(empty) {
     const values=state.query ? ['Nada por aqui… ainda.',playlistOverview ? 'Tente outro nome de playlist.' : 'Tente outro título, artista ou álbum.'] : playlistMode ? [playlistOverview ? 'Cada momento, uma playlist.' : 'Essa seleção está só começando.',playlistOverview ? 'Junte seu forró, suas descobertas e seus bons momentos.' : 'Edite a playlist para escolher as faixas da biblioteca.'] : state.filter==='favorites' ? ['Guarde suas boas descobertas.','Toque no coração de uma música para encontrá-la aqui.'] : ['Sua trilha começa aqui.','Importe os arquivos do seu aparelho e dê play.'];
@@ -294,7 +326,7 @@ function renderLibrary() {
   });
   if (state.filter === 'demos') document.querySelector('[data-filter="all"]').tabIndex = 0;
   document.querySelectorAll('[data-view]').forEach(button=>{
-    const active = state.section==='files' && (button.dataset.view === state.filter || (button.dataset.view === 'all' && ['imports','demos','videos','albums'].includes(state.filter)));
+    const active = state.section==='files' && (button.dataset.view === state.filter || (button.dataset.view === 'all' && ['imports','demos','videos','albums','folders'].includes(state.filter)));
     button.classList.toggle('active', active); if (active) button.setAttribute('aria-current','page'); else button.removeAttribute('aria-current');
   });
   renderHome();
@@ -832,6 +864,11 @@ function setupWorkspace() {
   $('track-edit').addEventListener('click',()=>{const id=playlists.menuTrack;$('track-menu').close();trackEditor.open(id);});
   $('album-grid').addEventListener('click',event=>{const card=event.target.closest('[data-open-album]');if(card){albumSelection=card.dataset.openAlbum;renderLibrary();$('album-back').focus({preventScroll:true});}});
   $('album-back').addEventListener('click',()=>{albumSelection=null;renderLibrary();$('tab-albums').focus({preventScroll:true});});
+  $('folder-grid').addEventListener('click',event=>{const card=event.target.closest('[data-open-folder]');if(card){folderSelection=card.dataset.openFolder;state.query='';$('search').value='';renderLibrary();window.scrollTo({top:0,behavior:'instant'});$('folder-back').focus({preventScroll:true});}});
+  $('folder-back').addEventListener('click',()=>{folderSelection=null;renderLibrary();$('tab-folders').focus({preventScroll:true});});
+  // Ouvir só a pasta: a fila passa a ser as músicas dela (na ordem ou aleatória).
+  const playFolder=shuffled=>{const folder=libraryFolders().find(f=>f.id===folderSelection);if(!folder?.tracks.length)return;const ids=folder.tracks.map(t=>t.id),order=shuffled?shuffleArray(ids):ids;state.shuffle=!!shuffled;state.baseQueue=[...ids];state.queue=order;updateModes();chooseTrack(order[0],null,false);toast(`Tocando a pasta ${folder.label}.`);};
+  $('folder-play').addEventListener('click',()=>playFolder(false));$('folder-shuffle').addEventListener('click',()=>playFolder(true));
   playerPages=setupQueuePages({viewport:$('expanded-pages'),pages:{player:$('expanded-main-page'),queue:$('expanded-queue-page')},buttons:[...document.querySelectorAll('[data-player-page]')],motionEnabled:motionAllowed,onChange:page=>{if(page==='queue'&&$('expanded-player').dataset.page!=='queue')requestAnimationFrame(()=>queueViews.forEach(view=>view.revealCurrent?.()));$('expanded-player').dataset.page=page;$('player-queixo').setAttribute('aria-expanded',String(page==='queue'));playerModes?.refresh();}});
   const queueOptions={getTracks:()=>state.tracks,getCurrentId:()=>state.currentId,isPlaying,onPlay:id=>chooseTrack(id,null,false),onRemove:removeQueuedTrack,onMove:moveQueuedTrack,motion:motionAllowed,announce:message=>{$('queue-announcement').textContent=message;},escape,icon};
   queueViews=[setupQueueView($('expanded-queue-list'),{...queueOptions,getIds:()=>state.queue})];
@@ -906,7 +943,7 @@ function setupWorkspace() {
   for(const button of document.querySelectorAll('[data-shuffle-toggle]'))button.addEventListener('click',()=>$('shuffle').click());
   for(const button of document.querySelectorAll('[data-repeat-toggle]'))button.addEventListener('click',()=>$('repeat').click());
   for(const button of document.querySelectorAll('[data-volume-popup]'))button.addEventListener('click',()=>setVolumePopover($('volume-popover').hidden));
-  globalThis.__ondaNavigateBack=()=>{if(state.section==='files'&&state.filter==='playlists'&&playlists.active){playlists.select(null);state.query='';$('search').value='';renderLibrary();window.scrollTo({top:0,behavior:'instant'});return true;}if(state.section!=='home'){navigation.show('home');return true;}return false;};
+  globalThis.__ondaNavigateBack=()=>{if(state.section==='files'&&state.filter==='folders'&&folderSelection){folderSelection=null;renderLibrary();return true;}if(state.section==='files'&&state.filter==='playlists'&&playlists.active){playlists.select(null);state.query='';$('search').value='';renderLibrary();window.scrollTo({top:0,behavior:'instant'});return true;}if(state.section!=='home'){navigation.show('home');return true;}return false;};
   playerLayout=setupPlayerLayout({panel:$('expanded-player'),space:$('player-art-space'),stage:$('media-stage'),greeting:$('player-greeting-text'),motionEnabled:motionAllowed});
   // Gestos de faixa: capa do player (Capa/Vinil/capinha das Letras) e mini player.
   const swipeNext=()=>{if(!current())return;markDirection(1);next();},swipePrevious=()=>{if(!current())return;markDirection(-1);previousTrack();};
@@ -925,7 +962,8 @@ function setupWorkspace() {
     share:()=>story?.open(),trim:()=>trim?.open(),info:showTrackInfo,playlist:track=>playlists.openTrackMenu(track.id)
   }});
   bindLongPress(document.body,{onHold:id=>{if(state.tracks.some(t=>t.id===id))playlists.openTrackMenu(id);}});
-  setupLabs({escape,icon,notify:toast});
+  const labs=setupLabs({escape,icon,notify:toast});
+  registerFade({labs,media:audio,notify:toast}); // Onda Labs: primeiro experimento
   playerModes=setupPlayerModes({panel:$('expanded-player'),media:audio,getTrack:current,initial:playerView,onChange:value=>{playerView=value;saveSettings();},seek:seekTo,motionEnabled:motionAllowed,notify:toast,layout:playerLayout,background:state.dynamicBackground});
   logoGreeting.greet();
   let lastGreeting=Date.now();
@@ -1092,6 +1130,7 @@ async function refreshOriginalFormats(){
   }catch{ /* An unavailable SD can be inspected after the next authorized scan. */ }
 }
 dbReady.then(refreshOriginalFormats);
+dbReady.then(()=>setTimeout(learnFolders,1500)); // Pastas: completa as músicas antigas sem pasta
 
 async function applyLibraryBatch(entries){
   entries=withoutRemoved(entries,loadRemoved()); // removidas não voltam pela atualização das pastas
@@ -1117,6 +1156,7 @@ async function applyLibraryBatch(entries){
   }
 }
 function finishLibrarySync(){
+  setTimeout(learnFolders,500);
   if(!state.currentId&&state.queue.length){state.currentId=state.queue[0];loadCurrent();}
   saveSettings();renderLibrary();renderQueue();updateSettingsPanel();offlineControls?.refreshLibrary();
 }
