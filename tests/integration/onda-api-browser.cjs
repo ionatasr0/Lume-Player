@@ -38,7 +38,7 @@ const server=http.createServer((req,res)=>{const target=path.resolve(base,'.'+de
   await new Promise((resolve,reject)=>{const r=indexedDB.open('onda-music',2);r.onsuccess=()=>{const db=r.result,tx=db.transaction('tracks','readwrite');tx.objectStore('tracks').put({id:'test-flac',title:'Meu FLAC',artist:'Artista local',album:'Meu álbum',kind:'audio',format:'FLAC',mime:'audio/flac',nativeSource:{provider:'document',uri:'content://example/music'},addedAt:1,duration:120});tx.oncomplete=()=>{db.close();resolve();};tx.onerror=reject;};r.onerror=reject;});
  });
  await page.reload();await page.waitForTimeout(700);await page.evaluate(()=>document.querySelector('dialog[open]')?.close());
- await page.locator('#section-files').click();await page.locator('[data-track="test-flac"] [data-track-action="play"]').first().click();await page.waitForTimeout(100);
+ await page.locator('#section-files').click();await page.locator('[data-track="test-flac"] .track-main[data-track-action="play"]').click();await page.waitForTimeout(100);
  assert.equal(await page.evaluate(()=>nativeCommands.filter(c=>c.action==='play').at(-1).track.id),'test-flac');
  const plays=await page.evaluate(()=>nativeCommands.filter(c=>c.action==='play').length);
  await page.locator('#section-online').click();assert.equal(await page.locator('#online-screen').isVisible(),true);
@@ -52,7 +52,7 @@ const server=http.createServer((req,res)=>{const target=path.resolve(base,'.'+de
  assert.equal(await page.locator('[data-track="test-flac"]').count(),1);
  await page.locator('#section-online').click();await page.getByLabel('Pesquisar catálogo online').fill('Belchior');await page.locator('#online-screen form').evaluate(e=>e.requestSubmit());
  await page.locator('[data-online-detail="0"]').first().waitFor();assert.equal(await page.locator('[data-online-results] [data-online-play]').count(),0);
- await page.getByLabel('Tipo de pesquisa').selectOption('artist');await page.waitForTimeout(100);await page.locator('[data-online-detail="0"]').first().click();
+ await page.getByLabel('Tipo de pesquisa').selectOption('artist');await page.waitForFunction(()=>document.querySelector('[data-online-results] .online-title')?.textContent==='Belchior');await page.locator('[data-online-detail="0"]').first().click();
  await page.waitForFunction(()=>document.querySelector('[data-online-results]').textContent.includes('Alucinação'));
  await page.locator('[data-online-detail="0"]').first().click();await page.waitForFunction(()=>document.querySelector('[data-online-results]').textContent.includes('edição 1976'));
  await page.locator('[data-online-detail="0"]').first().click();await page.waitForFunction(()=>document.querySelector('[data-online-results]').textContent.includes('Apenas um rapaz'));
@@ -68,7 +68,7 @@ const server=http.createServer((req,res)=>{const target=path.resolve(base,'.'+de
    await page.screenshot({path:path.join(out,`online-${width}-${theme}.png`),fullPage:true});
   }
  }
- await page.locator('#section-files').click();await page.locator('[data-track="test-flac"] [data-track-action="play"]').first().click();await page.waitForTimeout(100);
+ await page.locator('#section-files').click();await page.locator('[data-track="test-flac"] .track-main[data-track-action="play"]').click();await page.waitForTimeout(100);
  assert.equal(await page.evaluate(()=>nativeCommands.filter(c=>c.action==='play').at(-1).track.id),'test-flac','return to local playback');
  assert.deepEqual(errors,[]);console.log('Onda API browser passed: catalog search/detail/pagination/errors, mixed queue, restart, local FLAC isolation and 12 theme/viewport layouts. Native audio is a double.');
  await browser.close();server.close();
