@@ -43,11 +43,25 @@ O MusicBrainz não é um serviço de streaming. Seus resultados NÃO são conect
 - Serviço MusicBrainz gratuito para uso não comercial; antes de monetizar ou distribuir em escala, revisar plano e limites com MetaBrainz. Dados centrais CC0 não significam direitos sobre gravações ou capas.
 - Wikimedia e MusicBrainz podem ficar indisponíveis, mudar conteúdo ou limitar tráfego; URLs de novas gravações só entram após revisão da licença e da fonte. Sem extração alternativa em caso de erro.
 - APK assinado com chave pública de testes do projeto. Usar somente para testar; preparar chave de distribuição separada antes de lançamento público.
-- Instalação simultânea, reprodução audível, EQ real, chamadas/Bluetooth, tela bloqueada, bateria, retorno após morte de processo e rede móvel requerem validação em aparelho físico. Testes com renderer/ponte simulados não substituem isso.
+- Instalação paralela e isolamento foram testados em emulador Android 15 (API 35). Reprodução audível, EQ real, chamadas/Bluetooth, tela bloqueada, bateria, retomada da reprodução após morte do processo e rede móvel ainda requerem validação em aparelho físico. Testes com renderer/ponte simulados não substituem isso.
 
 ## Validação
 
-Resultados finais de CI e inspeção do APK serão registrados após a execução. Comandos reproduzíveis:
+Código e APK verificados no [pipeline 39537529840](https://github.com/ionatasr0/Onda-Player/actions/runs/39537529840), commit `d9a4ceb08c548c94cf07dc2bb6acc3f48d0b39f9`:
+
+- **194/194 testes JavaScript**, sem ignorados.
+- **37/37 testes Android Robolectric**, sem falhas ou ignorados: 9 do catálogo/isolamento e 28 de reprodução, serviço, sessão, notificação e normalização herdados.
+- Integração JSDOM e teste nativo do LibraryEngine aprovados. SQLite real, 3.000 arquivos inalterados sem reler mídia; SAF e decodificadores do harness são dublês.
+- `assembleDebug`, `testDebugUnitTest` e `lintDebug` aprovados: **0 erros e 46 avisos de lint**.
+- Chromium: regressão do player aprovada; catálogo, detalhes/paginação, erro/retry, fila mista, reinício, isolamento do FLAC local e **12 combinações de tela/tema** aprovados. Ponte nativa simulada. Capturas de 320, 360, 800 e 1280 px nos temas escuro, claro e AMOLED revisadas.
+- Consulta real MusicBrainz: no [pipeline 39537074095](https://github.com/ionatasr0/Onda-Player/actions/runs/39537074095), as três pesquisas por Belchior responderam com 916 gravações (20 na página), 3 artistas e 55 álbuns (20 na página). Na execução seguinte, músicas e artistas responderam, mas a busca de álbuns ficou indisponível. A disponibilidade do serviço é intermitente; a checagem pública é separada dos testes simulados e não bloqueia o build por falha transitória do provedor.
+- Streaming Wikimedia respondeu HTTP 206 ao pedido parcial; Presto completo foi obtido e decodificado sem erro pelo FFmpeg: Ogg/Vorbis estéreo, 44.100 Hz, 493,714 s. Isso não testa saída audível ou codec físico Android.
+- APK **7.050.314 bytes**, assinatura v2 e alinhamento verificados; pacote `com.interbus.ondaapi`, nome Onda API, versão 0.1.0-alpha, mínimo Android 8 (API 26), alvo API 36. Classe da Activity/serviço mantém namespace original, provider é exclusivo e não existe sharedUserId.
+- SHA-256: `63aa3f74b1a071c23add899b3560cae332f3378f552a3f6dbd85663966e377f9`. O arquivo entregue tem o mesmo digest do APK gerado nesse pipeline.
+- A main permaneceu em `996a14633ae608923ddd519db23bc90ce2ebff5f` e a branch Media3 oficial em `aa9b67b8525dd95f4f91c58082570cc385caf0aa`.
+- **Instalação paralela aprovada no emulador Android 15/API 35**: APK oficial da base e Onda API coexistem e abrem; cada app lê seu próprio marcador privado, leitura cruzada é negada; reabrir e reinstalar o laboratório preserva ambos; desinstalar e instalar novamente o Onda API preserva o marcador e a instalação do oficial. `tests/parallel-install-smoke.py` executa essas ações somente no emulador descartável do CI. Esse teste não mede saída de áudio nem bateria.
+
+Comandos reproduzíveis:
 
 ```sh
 npm install --no-audit --no-fund --package-lock=false

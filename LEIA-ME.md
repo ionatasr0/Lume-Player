@@ -1,3 +1,5 @@
+> **Branch experimental Onda API 0.1.0-alpha.** Pacote independente `com.interbus.ondaapi`. Leia [a entrega, testes e limitações](docs/ONDA-API-0.1.0-alpha.md) e [a investigação](docs/ONDA-API-INVESTIGACAO.md). O histórico do Onda Player abaixo descreve a base preservada.
+
 # Onda Player — 0.14.2.2 Alpha — Letras sem "..." e sincronia ajustável
 
 **versionName 0.14.2.2-alpha · versionCode 23.** Pausas e reticências não aparecem mais na letra, o destaque
