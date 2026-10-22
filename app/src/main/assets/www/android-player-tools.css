@@ -217,3 +217,44 @@ html[data-theme=light] .player-boost.is-forced [data-boost-status]{color:#9a5a00
 .home-folder-tile .home-playlist-cover{position:relative}
 .home-folder-badge{position:absolute;right:8px;bottom:8px;display:grid;place-items:center;width:30px;height:30px;border-radius:10px;background:var(--accent);color:#1f1f1f}
 .home-folder-badge>svg{width:17px;height:17px}
+
+/* Audio Lab (Etapa 2) — painel no tema neutro: chave com status, curva real, dez barras, graves e perfis. */
+.audiolab{display:grid;gap:12px}
+.audiolab-switch{display:flex;align-items:center;justify-content:space-between;gap:16px;min-height:44px;padding:12px 14px 12px 18px;border:1px solid var(--border);border-radius:20px;background:var(--panel);cursor:pointer}
+.audiolab-switch strong{display:block;font-size:15px}
+.audiolab-switch small{display:flex;align-items:center;gap:6px;margin-top:3px;font-size:12px;color:var(--muted)}
+.audiolab-switch small i{flex:none;width:7px;height:7px;border-radius:50%;background:var(--faint)}
+.audiolab[data-status=active] .audiolab-switch small i{background:var(--accent)}
+.audiolab[data-status=pending] .audiolab-switch small i{background:var(--muted);animation:audiolab-wait 1.2s ease-in-out infinite}
+.audiolab-switch input{appearance:none;-webkit-appearance:none;flex:none;position:relative;width:48px;height:28px;margin:0;border-radius:14px;background:var(--border);cursor:pointer;transition:background .18s}
+.audiolab-switch input::before{content:"";position:absolute;top:3px;left:3px;width:22px;height:22px;border-radius:50%;background:var(--muted);transition:transform .18s,background .18s}
+.audiolab-switch input:checked{background:var(--accent)}
+.audiolab-switch input:checked::before{transform:translateX(20px);background:var(--bg)}
+.audiolab-switch input:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+.audiolab-graph{padding:12px 14px 8px;border:1px solid var(--border);border-radius:20px;background:var(--panel)}
+.audiolab-curve{display:block;width:100%;height:84px;overflow:visible}
+.audiolab-curve line{stroke:var(--border);stroke-dasharray:3 5;vector-effect:non-scaling-stroke}
+.audiolab-area{fill:var(--accent);opacity:.1}
+.audiolab-line{fill:none;stroke:var(--accent);stroke-width:2.2;stroke-linejoin:round;vector-effect:non-scaling-stroke}
+.audiolab-axis{position:relative;height:14px;margin-top:4px;font-size:10.5px;color:var(--muted)}
+.audiolab-axis span{position:absolute;top:0;transform:translateX(-50%)}
+.audiolab-axis span:first-child{transform:none}
+.audiolab-bands{display:grid;grid-template-columns:repeat(10,minmax(0,1fr));padding:12px 4px 10px;border:1px solid var(--border);border-radius:20px;background:var(--panel)}
+.audiolab-bands label{display:flex;flex-direction:column;align-items:center;gap:8px;min-width:0}
+.audiolab-bands output{min-height:14px;font-size:10px;font-weight:600;font-variant-numeric:tabular-nums;color:var(--text);white-space:nowrap}
+.audiolab-bands input{writing-mode:vertical-lr;direction:rtl;appearance:auto;width:28px;height:168px;margin:0;accent-color:var(--accent);touch-action:none;cursor:ns-resize}
+.audiolab-bands input:disabled{opacity:.3;cursor:not-allowed}
+.audiolab-bands small{font-size:10px;color:var(--muted)}
+.audiolab-bass{display:grid;gap:8px;padding:14px 16px;border:1px solid var(--border);border-radius:20px;background:var(--panel);font-size:15px;font-weight:600}
+.audiolab-bass>span{display:flex;justify-content:space-between;align-items:baseline}
+.audiolab-bass b{font-size:13px;font-variant-numeric:tabular-nums}
+.audiolab-bass input{width:100%;margin:0;accent-color:var(--accent)}
+.audiolab-bass small{font-size:11.5px;font-weight:400;color:var(--muted)}
+.audiolab-presets{display:flex;gap:8px;overflow-x:auto;margin:0 -20px;padding:0 20px;scrollbar-width:none}
+.audiolab-presets button{flex:none;min-height:40px;padding:0 15px;border:1px solid var(--border);border-radius:20px;background:var(--panel);color:var(--text);font:inherit;font-size:13px;cursor:pointer}
+.audiolab-presets button[aria-pressed=true]{border-color:transparent;background:var(--accent);color:var(--bg);font-weight:650}
+.audiolab-presets [data-lab-reset]{border-style:dashed;background:transparent;color:var(--muted)}
+.audiolab-note{margin:2px 0 0;padding-top:12px;border-top:1px solid var(--border);font-size:11.5px;line-height:1.5;color:var(--muted)}
+.audiolab[data-enabled=false] .audiolab-graph,.audiolab[data-enabled=false] .audiolab-bands,.audiolab[data-enabled=false] .audiolab-bass{opacity:.55}
+@keyframes audiolab-wait{50%{opacity:.35}}
+@media(prefers-reduced-motion:reduce){.audiolab *{animation:none!important;transition:none!important}}
