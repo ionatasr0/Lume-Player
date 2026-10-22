@@ -15,3 +15,29 @@ export function proConfig(value={}){
 export function asParametric(config){
   return {...config,mode:'parametric',filters:config.gains.map((gain,i)=>({type:'peak',frequency:graphicFrequency(config.bandCount,i),gain,q:graphicQ(config.bandCount),enabled:true}))};
 }
+/** Magnitude (dB) of the same sections the native Pro cascade builds, for drawing only. Preamp excluded. */
+export function proResponse(config,rate=48000,points=96){
+  const sections=[],top=Math.min(20000,.45*rate);
+  const peak=(f,g,q)=>{const w=2*Math.PI*f/rate,a=10**(g/40),c=Math.cos(w),al=Math.sin(w)/(2*q);return [1+al*a,-2*c,1-al*a,1+al/a,-2*c,1-al/a];};
+  const shelf=(f,g,q,high)=>{const a=10**(g/40),w=2*Math.PI*f/rate,c=Math.cos(w),r=Math.sqrt(a)*Math.sin(w)/q;
+    return high?[a*((a+1)+(a-1)*c+r),-2*a*((a-1)+(a+1)*c),a*((a+1)+(a-1)*c-r),(a+1)-(a-1)*c+r,2*((a-1)-(a+1)*c),(a+1)-(a-1)*c-r]
+      :[a*((a+1)-(a-1)*c+r),2*a*((a-1)-(a+1)*c),a*((a+1)-(a-1)*c-r),(a+1)+(a-1)*c+r,-2*((a-1)+(a+1)*c),(a+1)+(a-1)*c-r];};
+  const bands=config.mode==='parametric'?config.filters:config.gains.map((gain,i)=>({type:'peak',frequency:graphicFrequency(config.bandCount,i),gain,q:graphicQ(config.bandCount),enabled:true}));
+  for(const b of bands){if(!b.enabled||!b.gain||b.frequency>.45*rate)continue;sections.push(b.type==='peak'?peak(b.frequency,b.gain,b.q):shelf(b.frequency,b.gain,b.q,b.type==='highShelf'));}
+  if(config.bassDb>0){const a=10**(config.bassDb/40),w=2*Math.PI*Math.min(100,.2*rate)/rate,c=Math.cos(w),al=Math.sin(w)/2*Math.sqrt((a+1/a)*(1/.7-1)+2),r=2*Math.sqrt(a)*al;
+    sections.push([a*((a+1)-(a-1)*c+r),2*a*((a-1)-(a+1)*c),a*((a+1)-(a-1)*c-r),(a+1)+(a-1)*c+r,-2*((a-1)+(a+1)*c),(a+1)+(a-1)*c-r]);}
+  const out=[];
+  for(let k=0;k<points;k++){
+    const f=20*(top/20)**(k/(points-1)),w=2*Math.PI*f/rate,c1=Math.cos(w),s1=Math.sin(w),c2=Math.cos(2*w),s2=Math.sin(2*w);let db=0;
+    for(const [b0,b1,b2,a0,a1,a2] of sections){const nr=b0+b1*c1+b2*c2,ni=b1*s1+b2*s2,dr=a0+a1*c1+a2*c2,di=a1*s1+a2*s2;db+=10*Math.log10((nr*nr+ni*ni)/(dr*dr+di*di));}
+    out.push(db);
+  }
+  return out;
+}
+/** Short axis label that never wraps: 32, 126, 1,3k, 12,5k. */
+export const shortHz=f=>f<1000?String(Math.round(f)):`${(Math.round(f/100)/10).toLocaleString('pt-BR')}k`;
+/** SVG path pair (line, area) for a dB curve in a 320×84 box, ±12 dB visible. */
+export function curvePaths(db){
+  const n=db.length-1,pts=db.map((v,k)=>`${(k/n*320).toFixed(1)},${(42-Math.max(-12,Math.min(12,v))*3.4).toFixed(1)}`);
+  return ['M'+pts.join('L'),'M0,42L'+pts.join('L')+'L320,42Z'];
+}

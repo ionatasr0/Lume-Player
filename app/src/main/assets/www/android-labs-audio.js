@@ -39,10 +39,10 @@ export function registerAudioLab({labs,media,notify=()=>{}}){
   return labs.register({
     id:'audio-lab',title:'Audio Lab',description:'Dez bandas reais e reforço de graves no som do Onda.',status:'beta',icon:'volume',order:1,
     open(stage){
-      dispose();let timer=0,closed=false;
+      dispose();let timer=0,closed=false,confirmed='OFF';
       const initial=media.audioLabState?.()||{};
       if(initial.pro){
-        stage.innerHTML='<div class="audiolab"><p>O Audio Lab Pro está selecionado. Abra o Pro para editar seus filtros ou voltar ao equalizador de dez bandas.</p><button type="button" class="subtle-button" data-open-pro>Abrir Audio Lab Pro</button></div>';
+        stage.innerHTML='<div class="audiolab"><div class="audiolab-handoff"><strong>O Audio Lab Pro está no comando</strong><p>Suas dez bandas ficam guardadas. Para editar a curva atual, abra o Pro; para voltar às dez bandas, use o botão no fim do Pro.</p><button type="button" class="pro-basic is-primary" data-open-pro>Abrir Audio Lab Pro</button></div></div>';
         stage.querySelector('[data-open-pro]').addEventListener('click',()=>labs.openExperiment('audio-lab-pro'));return;
       }
 
@@ -54,6 +54,7 @@ export function registerAudioLab({labs,media,notify=()=>{}}){
         <div class="audiolab-bands">${EQ_FREQUENCIES.map((hz,i)=>`<label><output data-db="${i}"></output><input type="range" data-band="${i}" min="-12" max="12" step="0.5" aria-label="${hz} hertz"><small>${frequencyLabel(hz)}</small></label>`).join('')}</div>
         <label class="audiolab-bass"><span>Graves <b data-bass-value></b></span><input data-lab-bass type="range" min="0" max="6" step="0.5" aria-label="Reforço de graves em decibéis"><small>Reforço abaixo de 100 Hz, fora das 10 bandas.</small></label>
         <div class="audiolab-presets" role="group" aria-label="Perfis">${LAB_PRESETS.map(id=>`<button type="button" data-lab-preset-id="${id}" aria-pressed="false">${PRESET_NAMES[id]}</button>`).join('')}<button type="button" data-lab-reset>Zerar</button></div>
+        ${typeof labs.openExperiment==='function'?'<button type="button" class="pro-basic" data-open-pro>Mais bandas, filtros paramétricos e A/B · Audio Lab Pro</button>':''}
         <p class="audiolab-note">Continua ligado com a tela fechada e nas músicas em segundo plano. Ao ligar, o equalizador anterior fica guardado e volta quando você desligar. Caminho PCM de 16 bits; vídeos usam o som original.</p></div>`;
       const root=stage.querySelector('.audiolab'),$=selector=>stage.querySelector(selector);
       let rate=48000;
@@ -66,7 +67,7 @@ export function registerAudioLab({labs,media,notify=()=>{}}){
           if(unavailable)$(`[data-db="${input.dataset.band}"]`).textContent='—';
         }
         const margin=Number(state.headroomDb)<0?` · margem ${signed(Math.round(state.headroomDb*10)/10)} dB`:'';
-        root.dataset.status=video?'video':String(state.status||'OFF').toLowerCase();
+        confirmed=state.status||'OFF';root.dataset.status=video?'video':String(confirmed).toLowerCase();
         $('[data-lab-status]').textContent=video?'Vídeos usam o som original.':state.status==='ACTIVE'?`Ativo · ${state.bands} bandas${margin}`:state.status==='BYPASSED_UNSUPPORTED'?'Formato não suportado pelo Lab. Reprodução sem seus filtros.':state.status==='OFF'?'Desligado. Seus ajustes ficam salvos.':'Aguardando aplicação na reprodução.';
         drawCurve();
       };
@@ -83,12 +84,14 @@ export function registerAudioLab({labs,media,notify=()=>{}}){
         $('[data-lab-bass]').value=value.bassDb;$('[data-bass-value]').textContent=`${signed(value.bassDb)} dB`;
         drawCurve();
       }
-      function send(){clearTimeout(timer);timer=0;if(!closed){media.setAudioLab({...value,gains:[...value.gains]});$('[data-lab-status]').textContent='Aguardando aplicação na reprodução.';root.dataset.status='pending';}}
+      // While active, an edit only pulses the dot: swapping the status text on every response made the panel jump.
+      function send(){clearTimeout(timer);timer=0;if(!closed){media.setAudioLab({...value,gains:[...value.gains]});if(confirmed!=='ACTIVE'||!value.enabled)$('[data-lab-status]').textContent='Aguardando aplicação na reprodução.';root.dataset.status='pending';}}
       function edited(immediate=false){render();clearTimeout(timer);if(immediate)send();else timer=setTimeout(send,48);}
       $('[data-lab-enabled]').addEventListener('change',e=>{value.enabled=e.target.checked;edited(true);});
       for(const button of stage.querySelectorAll('[data-lab-preset-id]'))button.addEventListener('click',()=>{const preset=EQ_PRESETS.find(p=>p.id===button.dataset.labPresetId);if(!preset)return;value={...value,enabled:true,gains:[...preset.gains],bassDb:0,preset:preset.id};edited(true);});
       for(const input of stage.querySelectorAll('[data-band]'))input.addEventListener('input',e=>{value.gains[Number(e.target.dataset.band)]=Number(e.target.value);value.preset='custom';edited();});
       $('[data-lab-bass]').addEventListener('input',e=>{value.bassDb=Number(e.target.value);value.preset='custom';edited();});
+      $('[data-open-pro]')?.addEventListener('click',()=>labs.openExperiment('audio-lab-pro'));
       $('[data-lab-reset]').addEventListener('click',()=>{value={...value,gains:Array(10).fill(0),bassDb:0,preset:'flat'};edited(true);});
       stage.addEventListener('change',event=>{if(event.target.matches('[data-band],[data-lab-bass]'))send();});
       const onState=()=>{if(!closed)status();};
