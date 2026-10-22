@@ -53,3 +53,11 @@ test('analyzer keeps one in-flight job, stops on hide/close, and terminates stal
   Object.defineProperty(document,'hidden',{configurable:true,value:false});document.dispatchEvent(new dom.window.Event('visibilitychange'));assert.equal(workers.length,2);media.nativeBacked=false;handler();assert.equal(workers[1].stopped,true);
   analyzer.dispose();assert.equal(calls.at(-1),false);assert.equal(handler,null);
 }));
+
+test('worker failure unchecks analyzer instead of leaving a fictitious active control',()=>domTest(()=>{
+  let worker;const states=[];class FailedWorker{constructor(){worker=this;}postMessage(){}terminate(){this.stopped=true;}}
+  const canvas=document.createElement('canvas');canvas.getContext=()=>null;const status=document.createElement('p');
+  const media={nativeBacked:true,audioLabSpectrum:()=>({frame:1,rate:48000,samples:Array(2048).fill(0)}),addEventListener(){},removeEventListener(){}};
+  const analyzer=createAnalyzer({media,canvas,status,onEnabled:x=>states.push(x),WorkerClass:FailedWorker});
+  analyzer.setEnabled(true);worker.onerror();assert.deepEqual(states,[true,false]);assert.equal(worker.stopped,true);assert.match(status.textContent,/indisponível/);analyzer.dispose();
+}));

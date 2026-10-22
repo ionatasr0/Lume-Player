@@ -133,7 +133,7 @@ export function registerAudioLabPro({labs,media,notify=()=>{}}){
         }
         mountPresets({host:$('[data-pro-presets]'),media,getConfig:()=>config,flush:()=>{if(timer)send();},notify,apply(value){if(timer)send();config=value;render();status();send();}});
         if(typeof media.audioLabSpectrum==='function'&&globalThis.Worker){
-          analyzer=createAnalyzer({media,canvas:$('[data-pro-spectrum]'),status:$('[data-spectrum-status]'),notify});
+          analyzer=createAnalyzer({media,canvas:$('[data-pro-spectrum]'),status:$('[data-spectrum-status]'),notify,onEnabled(value){analyzerOn=value;if($('[data-pro-analyzer]'))$('[data-pro-analyzer]').checked=value;}});
           $('[data-pro-analyzer]').checked=analyzerOn;analyzer.setEnabled(analyzerOn);
           event($('[data-pro-analyzer]'),'change',e=>{analyzerOn=analyzer.setEnabled(e.target.checked);e.target.checked=analyzerOn;});
         }else{$('[data-pro-analyzer]').disabled=true;$('[data-spectrum-status]').textContent='Analisador disponível no Android com worker.';}
