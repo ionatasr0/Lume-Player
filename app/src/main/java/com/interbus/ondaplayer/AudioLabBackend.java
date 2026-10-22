@@ -20,7 +20,7 @@ final class AudioLabBackend {
   synchronized void prepare(int rate,int channels){this.rate=rate;this.channels=channels;sampleRate=rate;publish();}
   private void publish(){
     revision++;status=config.enabled||processing?"PENDING":"OFF";
-    if(rate>0)requested=new BiquadCascade(config,revision,rate,channels);
+    if(rate>0)requested=new BiquadCascade(config,revision,rate,channels,requested);
     changed.run();
   }
   void applied(BiquadCascade bank,boolean supported){

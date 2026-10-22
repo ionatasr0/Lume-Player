@@ -6,13 +6,21 @@ import java.util.Arrays;
 final class BiquadCascade {
   final DspConfig config;
   final long revision;
-  final int bands,activeFilters,rate;
+  final int bands,activeFilters,rate,channels;
   final double headroomDb;
   private final double[][] coefficients;
   private final double[][] z1,z2;
   private final double scale;
-  BiquadCascade(DspConfig config,long revision,int rate,int channels){
-    this.config=config;this.revision=revision;this.rate=rate;
+  BiquadCascade(DspConfig config,long revision,int rate,int channels){this(config,revision,rate,channels,null);}
+  BiquadCascade(DspConfig config,long revision,int rate,int channels,BiquadCascade previous){
+    this.config=config;this.revision=revision;this.rate=rate;this.channels=channels;
+    // FX/preamp edits do not change the transfer function. Reuse only immutable design data;
+    // mutable filter state remains bank-local and is handed over on the audio thread.
+    if(previous!=null&&previous.sameEq(config,rate,channels)){
+      coefficients=previous.coefficients;bands=previous.bands;activeFilters=previous.activeFilters;headroomDb=previous.headroomDb;
+      scale=Math.pow(10,((config.enabled?config.preampDb:0)+headroomDb)/20);
+      z1=new double[previous.z1.length][activeFilters];z2=new double[z1.length][activeFilters];return;
+    }
     double[][] designed=new double[config.size()+1][];int available=0,active=0;double cut=0;
     if(config.enabled&&channels>=1&&channels<=2&&rate>=8000){
       for(int i=0;i<config.size();i++){
@@ -34,6 +42,18 @@ final class BiquadCascade {
     double margin=peak>1e-5?peak+HEADROOM_MARGIN_DB:0; // Ignore numerical noise around unity.
     bands=available;activeFilters=active;headroomDb=-margin;scale=Math.pow(10,((config.enabled?config.preampDb:0)-margin)/20);
     z1=new double[Math.max(1,Math.min(2,channels))][active];z2=new double[z1.length][active];
+  }
+  private boolean sameEq(DspConfig other,int rate,int channels){
+    if(this.rate!=rate||this.channels!=channels||config.enabled!=other.enabled||config.pro!=other.pro||config.bassDb!=other.bassDb||config.size()!=other.size())return false;
+    for(int i=0;i<config.size();i++){DspConfig.Band a=config.band(i),b=other.band(i);
+      if(a.enabled!=b.enabled||!a.type.equals(b.type)||a.frequency!=b.frequency||a.gain!=b.gain||a.q!=b.q)return false;
+    }return true;
+  }
+  /** Audio thread only, before this bank receives its first sample. No sharing of mutable state. */
+  void inheritState(BiquadCascade previous){
+    if(previous==null||coefficients!=previous.coefficients||z1.length!=previous.z1.length)return;
+    double ratio=scale/previous.scale;
+    for(int c=0;c<z1.length;c++)for(int i=0;i<coefficients.length;i++){z1[c][i]=previous.z1[c][i]*ratio;z2[c][i]=previous.z2[c][i]*ratio;}
   }
   static final double HEADROOM_MARGIN_DB=.5;
   private static final int GRID=1536;

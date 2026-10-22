@@ -38,7 +38,7 @@ final class OndaDspAudioProcessor extends BaseAudioProcessor {
     int frames=bytes/frameBytes,start=input.position();input.order(ByteOrder.nativeOrder());
     BiquadCascade requested=backend.requested();
     if(current==null){current=requested;if(current!=null)backend.applied(current,supported);}
-    else if(next==null&&requested!=current){next=requested;transition=0;}
+    else if(next==null&&requested!=current){next=requested;if(next!=null)next.inheritState(current);transition=0;}
     if(effects!=null&&current!=null)effects.target(next!=null&&next.config.enabled&&next.config.pro?next.config:current.config);
     double energy=0;
     for(int i=0;i<bytes;i+=2){double value=input.getShort(start+i)/32768.0;energy+=value*value;}
@@ -73,7 +73,7 @@ final class OndaDspAudioProcessor extends BaseAudioProcessor {
         if(!lab&&unityGain)output.putShort(raw);
         else output.putShort(pcm(Double.isFinite(value)?OndaLoudness.softLimit((float)value):0));
       }
-      if(next!=null&&++transition>=transitionFrames){current=next;next=null;transition=0;if(!current.config.enabled||!current.config.pro)effects.reset();backend.applied(current,supported);}
+      if(next!=null&&++transition>=transitionFrames){current=next;next=null;transition=0;if(!current.config.enabled||!current.config.pro){effects.reset();limiter.reset();}backend.applied(current,supported);}
     }
     backend.processedFrames+=frames;output.flip();
     if(supported)backend.spectrum.capture(output,channels);

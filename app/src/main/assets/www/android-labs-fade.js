@@ -16,10 +16,12 @@ export function fadeCurve(seconds,enabled=true){
 
 export function registerFade({labs,media,notify=()=>{}}){
   if(!labs)return false;
+  let dispose=()=>{};
   return labs.register({
     id:'fade',title:'Fade de saída',status:'beta',icon:'volume',order:0,
     description:'A música termina descendo o volume, sem corte seco.',
     open(stage){
+      dispose();
       const native=typeof media?.setFade==='function';
       const state=()=>media?.audioExtras?.()||{fade:false,fadeMs:3000};
       stage.innerHTML=`<div class="labs-fade">
@@ -41,7 +43,9 @@ export function registerFade({labs,media,notify=()=>{}}){
       range.addEventListener('input',()=>{$('[data-fade-value]').textContent=fadeLabel(Number(range.value));$('[data-fade-graph]').innerHTML=fadeCurve(Number(range.value),true);});
       range.addEventListener('change',()=>{media.setFade(true,Number(range.value)*1000);render();});
       media?.addEventListener?.('audioextraschange',render);
+      dispose=()=>media?.removeEventListener?.('audioextraschange',render);
       render();
-    }
+    },
+    close(){dispose();dispose=()=>{};}
   });
 }

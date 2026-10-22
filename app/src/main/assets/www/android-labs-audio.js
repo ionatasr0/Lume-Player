@@ -64,7 +64,8 @@ export function registerAudioLab({labs,media,notify=()=>{}}){
         for(const input of stage.querySelectorAll('[data-band]')){
           const unavailable=state.sampleRate>0&&EQ_FREQUENCIES[Number(input.dataset.band)]>.45*state.sampleRate;
           input.disabled=unavailable;input.title=unavailable?'Indisponível nesta taxa de amostragem':'';
-          if(unavailable)$(`[data-db="${input.dataset.band}"]`).textContent='—';
+          const gain=value.gains[Number(input.dataset.band)];
+          $(`[data-db="${input.dataset.band}"]`).textContent=unavailable?'—':gain?signed(gain):'0';
         }
         const margin=Number(state.headroomDb)<0?` · margem ${signed(Math.round(state.headroomDb*10)/10)} dB`:'';
         confirmed=state.status||'OFF';root.dataset.status=video?'video':String(confirmed).toLowerCase();
@@ -93,11 +94,12 @@ export function registerAudioLab({labs,media,notify=()=>{}}){
       $('[data-lab-bass]').addEventListener('input',e=>{value.bassDb=Number(e.target.value);value.preset='custom';edited();});
       $('[data-open-pro]')?.addEventListener('click',()=>labs.openExperiment('audio-lab-pro'));
       $('[data-lab-reset]').addEventListener('click',()=>{value={...value,gains:Array(10).fill(0),bassDb:0,preset:'flat'};edited(true);});
-      stage.addEventListener('change',event=>{if(event.target.matches('[data-band],[data-lab-bass]'))send();});
+      const onStageChange=event=>{if(event.target.matches('[data-band],[data-lab-bass]'))send();};
+      stage.addEventListener('change',onStageChange);
       const onState=()=>{if(!closed)status();};
       const onVisibility=()=>{if(document.hidden&&timer)send();};
       media.addEventListener('audiolabchange',onState);media.addEventListener('loadedmetadata',onState);document.addEventListener('visibilitychange',onVisibility);
-      dispose=()=>{if(timer)send();closed=true;clearTimeout(timer);media.removeEventListener('audiolabchange',onState);media.removeEventListener('loadedmetadata',onState);document.removeEventListener('visibilitychange',onVisibility);};
+      dispose=()=>{if(timer)send();closed=true;clearTimeout(timer);stage.removeEventListener('change',onStageChange);media.removeEventListener('audiolabchange',onState);media.removeEventListener('loadedmetadata',onState);document.removeEventListener('visibilitychange',onVisibility);};
       render();status();
     },
     close(){dispose();dispose=()=>{};}
