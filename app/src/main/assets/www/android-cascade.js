@@ -2,7 +2,7 @@
 // aparecem em cascata. Só transform/opacity pela Web Animations API; nada muda de layout.
 
 const EASE='cubic-bezier(.2,.8,.2,1)';
-const visible=el=>{if(!el||el.hidden)return false;const r=el.getBoundingClientRect();return r.width>0&&r.height>0&&r.top<innerHeight&&r.bottom>0;};
+const visible=el=>{if(!el||el.hidden)return false;const r=el.getBoundingClientRect();return r.width>0&&r.height>0&&r.top<(globalThis.innerHeight||800)&&r.bottom>0;};
 
 /** Anima em sequência o que está na tela: blocos do Início e os ícones da barra. Devolve quantos animou. */
 export function cascadeIn({doc=document,step=45,limit=10}={}){

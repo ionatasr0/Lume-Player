@@ -89,3 +89,29 @@ export function togglePin(prefs,id){
   const pinned=prefs.pinned.includes(id)?prefs.pinned.filter(k=>k!==id):[...prefs.pinned,id];
   return {...prefs,pinned};
 }
+
+/** 2026 — Pastas em árvore (estilo gerenciador de arquivos): armazenamento › pastas › subpastas.
+ *  Cada nó sabe quantas músicas tem abaixo dele e, se a pasta tiver músicas próprias, aponta o grupo. */
+export function folderTree(groups){
+  const roots=new Map();
+  const make=(name,storage,parts)=>({name,storage,parts,children:new Map(),group:null,count:0});
+  for(const g of groups||[]){
+    const parts=g.path&&g.path!=='/'?g.path.split('/'):[];
+    let node=roots.get(g.storage);if(!node){node=make(g.storage,g.storage,[]);roots.set(g.storage,node);}
+    node.count+=g.tracks.length;
+    parts.forEach((part,i)=>{let child=node.children.get(part);if(!child){child=make(part,g.storage,parts.slice(0,i+1));node.children.set(part,child);}child.count+=g.tracks.length;node=child;});
+    node.group=g;
+  }
+  return [...roots.values()].sort((a,b)=>(a.storage===STORAGE.primary?-1:0)-(b.storage===STORAGE.primary?-1:0)||a.storage.localeCompare(b.storage,'pt-BR'));
+}
+/** Nó pelo caminho [armazenamento, ...pastas]; null se não existir mais. */
+export function treeNode(roots,path){
+  if(!path?.length)return null;
+  let node=roots.find(r=>r.storage===path[0])||null;
+  for(const part of path.slice(1)){node=node?.children.get(part)||null;if(!node)break;}
+  return node;
+}
+/** Filhos em ordem alfabética natural. */
+export function treeChildren(node){return [...(node?.children.values()||[])].sort((a,b)=>a.name.localeCompare(b.name,'pt-BR',{sensitivity:'base',numeric:true}));}
+/** Caminho da árvore até a pasta-mãe de um grupo (para "voltar" cair no lugar certo). */
+export function parentPath(group){const parts=group.path&&group.path!=='/'?group.path.split('/'):[];return [group.storage,...parts.slice(0,-1)];}

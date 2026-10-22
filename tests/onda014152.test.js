@@ -36,14 +36,16 @@ test('player de vídeo: tempo, velocidade, toque duplo e continuar de onde parou
 
 test('deslizar entre telas: a tela segue o dedo, resiste na borda e volta ao lugar',()=>{
   const panel=()=>({hidden:false,inert:false,style:{},classList:{set:new Set(),add(c){this.set.add(c);},remove(c){this.set.delete(c);},toggle(){}},setAttribute(){},focus(){},animate:()=>({finished:Promise.resolve(),cancel(){}})});
-  const panels={settings:panel(),home:panel(),files:panel()};
+  // 2026: Início · Pastas · Biblioteca · Configurações · Pesquisar (as três da biblioteca dividem uma tela).
+  const library=panel(),panels={home:panel(),folders:library,files:library,settings:panel(),search:library};
   const nav=setupSectionNavigation({panels,buttons:[],motionEnabled:()=>false,onChange(){},readScroll:()=>0,writeScroll(){}});
   globalThis.innerWidth=400;
   nav.drag(-100);assert.equal(panels.home.style.transform,'translateX(-55.0px)');assert.ok(Number(panels.home.style.opacity)<1);assert.ok(panels.home.classList.set.has('is-dragging'));
   nav.release();assert.equal(panels.home.style.transform,'');assert.equal(panels.home.style.opacity,'');assert.equal(panels.home.classList.set.has('is-dragging'),false);
-  nav.drag(-120);assert.equal(nav.step(1,{dragged:-120}),true);assert.equal(nav.active,'files');assert.equal(panels.home.style.transform,'','a tela antiga não fica deslocada');
-  nav.drag(-100);assert.equal(panels.files.style.transform,'translateX(-16.0px)','sem vizinha: resiste');
-  nav.step(1,{dragged:-100});assert.equal(nav.active,'files');assert.equal(panels.files.style.transform,'');
+  nav.drag(-120);assert.equal(nav.step(1,{dragged:-120}),true);assert.equal(nav.active,'folders');assert.equal(panels.home.style.transform,'','a tela antiga não fica deslocada');
+  nav.drag(100);assert.equal(nav.step(-1,{dragged:100}),true);assert.equal(nav.active,'home');
+  nav.drag(80);assert.equal(panels.home.style.transform,'translateX(12.8px)','sem vizinha à esquerda: resiste');
+  nav.step(-1,{dragged:80});assert.equal(nav.active,'home');assert.equal(panels.home.style.transform,'');
   const js=www('navigation.js');assert.match(js,/addEventListener\('lostpointercapture',event=>\{if\(event\.target!==surface\)return;/,'captura do filho não cancela o deslize');
   assert.match(www('interface-motion.js'),/lostpointercapture',event=>\{if\(event\.target===surface\)gesture=null;\}/);
   assert.match(www('android-fluid.css'),/#navigation-swipe\{touch-action:pan-y pinch-zoom\}/);

@@ -128,6 +128,7 @@ final class AndroidMusicDiscovery {
     String pathColumn=modern?MediaStore.MediaColumns.RELATIVE_PATH:MediaStore.MediaColumns.DATA;
     List<String> columns=new ArrayList<>(Arrays.asList(MediaStore.Audio.Media._ID,MediaStore.Audio.Media.DISPLAY_NAME,MediaStore.Audio.Media.MIME_TYPE,pathColumn,MediaStore.Audio.Media.TITLE,MediaStore.Audio.Media.ARTIST,MediaStore.Audio.Media.ALBUM,MediaStore.Audio.Media.ALBUM_ID,MediaStore.Audio.Media.DURATION,MediaStore.Audio.Media.SIZE,MediaStore.Audio.Media.DATE_MODIFIED,MediaStore.Audio.Media.TRACK,MediaStore.Audio.Media.IS_RINGTONE,MediaStore.Audio.Media.IS_ALARM,MediaStore.Audio.Media.IS_NOTIFICATION));
     if(Build.VERSION.SDK_INT>=31)columns.add(MediaStore.Audio.Media.IS_RECORDING);
+    if(Build.VERSION.SDK_INT>=30)columns.add(MediaStore.Audio.AudioColumns.GENRE); // 2026: Biblioteca por gênero
     List<String> roots=modern?Collections.emptyList():MusicStorage.roots(context),args=new ArrayList<>(),pathTests=new ArrayList<>();
     boolean wholeDevice=NativeMusicFiles.wholeDevice(context);
     if(wholeDevice){/* 0.14: todo o aparelho. As exclusões ficam em MusicScanPolicy.devicePath. */}
@@ -150,6 +151,7 @@ final class AndroidMusicDiscovery {
         Uri uri=ContentUris.withAppendedId(collection,number(cursor,MediaStore.Audio.Media._ID));
         JSONObject source=new JSONObject().put("provider","mediastore").put("uri",uri.toString()).put("volume",volume).put("relativePath",relative==null?"":relative).put("mediaStoreVersion",NativeMusicFiles.storeVersion(context,volume));
         JSONObject track=new JSONObject().put("nativeSource",source).put("storageLabel",modern&&!MediaStore.VOLUME_EXTERNAL_PRIMARY.equals(volume)?"Cartão SD":"Armazenamento interno").put("fileName",name).put("fileSize",number(cursor,MediaStore.MediaColumns.SIZE)).put("lastModified",number(cursor,MediaStore.MediaColumns.DATE_MODIFIED)*1000).put("path",path).put("mime",mime).put("title",text(string(cursor,MediaStore.Audio.Media.TITLE))).put("artist",text(string(cursor,MediaStore.Audio.Media.ARTIST))).put("album",text(string(cursor,MediaStore.Audio.Media.ALBUM))).put("albumId",number(cursor,MediaStore.Audio.Media.ALBUM_ID)).put("duration",number(cursor,MediaStore.Audio.Media.DURATION)/1000.0).put("trackNumber",number(cursor,MediaStore.Audio.Media.TRACK)%1000);
+        if(Build.VERSION.SDK_INT>=30){String genre=text(string(cursor,MediaStore.Audio.AudioColumns.GENRE));if(!genre.isEmpty())track.put("genre",genre);}
         work.accept(track);
       }
     }
@@ -284,7 +286,7 @@ final class AndroidMusicDiscovery {
     MediaMetadataRetriever reader=new MediaMetadataRetriever();
     try{
       reader.setDataSource(context,uri);
-      String[][] fields={{"title",String.valueOf(MediaMetadataRetriever.METADATA_KEY_TITLE)},{"artist",String.valueOf(MediaMetadataRetriever.METADATA_KEY_ARTIST)},{"album",String.valueOf(MediaMetadataRetriever.METADATA_KEY_ALBUM)},{"albumArtist",String.valueOf(MediaMetadataRetriever.METADATA_KEY_ALBUMARTIST)}};
+      String[][] fields={{"title",String.valueOf(MediaMetadataRetriever.METADATA_KEY_TITLE)},{"artist",String.valueOf(MediaMetadataRetriever.METADATA_KEY_ARTIST)},{"album",String.valueOf(MediaMetadataRetriever.METADATA_KEY_ALBUM)},{"albumArtist",String.valueOf(MediaMetadataRetriever.METADATA_KEY_ALBUMARTIST)},{"genre",String.valueOf(MediaMetadataRetriever.METADATA_KEY_GENRE)}};
       for(String[] field:fields){String value=text(reader.extractMetadata(Integer.parseInt(field[1])));if(!value.isEmpty())record.put(field[0],value);}
       String duration=reader.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION);if(duration!=null)record.put("duration",Long.parseLong(duration)/1000.0);
       byte[] bytes=includeArtwork?reader.getEmbeddedPicture():null;

@@ -1,6 +1,6 @@
 import {isDirectTrack} from './android-library.js';
 
-const tagFields=['title','artist','album','albumArtist','trackNumber','discNumber'];
+const tagFields=['title','artist','album','albumArtist','trackNumber','discNumber','genre'];
 export function mergeLibraryRecord(entry,old=null){
   if(!isDirectTrack(entry)||old&&!isDirectTrack(old))return null;
   const {file,url,artwork,token,...incoming}=entry;

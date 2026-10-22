@@ -129,7 +129,7 @@ export async function readTags(file) {
         if (length <= 0 || pos + 10 + length > limit) break;
         if (!(flags & (version === 4 ? 79 : 224))) {
           const content = bytes.slice(pos + 10, pos + 10 + length);
-          const field = { TIT2:'title', TPE1:'artist', TALB:'album', TPE2:'albumArtist', TRCK:'trackNumber', TPOS:'discNumber' }[id];
+          const field = { TIT2:'title', TPE1:'artist', TALB:'album', TPE2:'albumArtist', TRCK:'trackNumber', TPOS:'discNumber', TCON:'genre' }[id];
           if (field) {const value=tagText(content);result[field]=['trackNumber','discNumber'].includes(field)?parseInt(value,10)||undefined:value;}
           if (id === 'APIC') result.cover = picture(content);
         }
@@ -190,7 +190,7 @@ export async function readFlacTags(file) {
               if (equal<1) continue;
               const key=text.slice(0,equal).toUpperCase();
               const value=text.slice(equal+1).replace(/\0/g,'').trim();
-              const field={TITLE:'title',ARTIST:'artist',ALBUM:'album',ALBUMARTIST:'albumArtist','ALBUM ARTIST':'albumArtist',TRACKNUMBER:'trackNumber',DISCNUMBER:'discNumber'}[key];
+              const field={TITLE:'title',ARTIST:'artist',ALBUM:'album',ALBUMARTIST:'albumArtist','ALBUM ARTIST':'albumArtist',TRACKNUMBER:'trackNumber',DISCNUMBER:'discNumber',GENRE:'genre'}[key];
               if(field&&value){if(['trackNumber','discNumber'].includes(field))result[field]=parseInt(value,10)||undefined;else result[field]=result[field]?`${result[field]} / ${value}`:value;}
             }
           }

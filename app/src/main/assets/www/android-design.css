@@ -1,0 +1,31 @@
+/* Onda 2026 — design: barra de 5 abas só com ícones, Pastas em árvore, Biblioteca por artista/gênero e miniplayer.
+   Carregado por último. Cores só por variáveis do tema; tudo que anima usa transform/opacity. */
+
+/* Barra de baixo: Início · Pastas · Biblioteca · Configurações · Pesquisar. Os nomes ficam para leitores de tela. */
+.section-navigation.is-icon-bar{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:2px;min-height:0;padding:6px 8px}
+.section-navigation.is-icon-bar>button{flex-direction:column;justify-content:center;align-items:center;gap:0;min-width:0;min-height:44px;height:44px;padding:0;border-radius:14px;font-size:0;color:var(--muted)}
+.section-navigation.is-icon-bar>button>svg,.section-navigation.is-icon-bar>button:first-child>svg{width:24px;height:24px;margin:0}
+.section-navigation.is-icon-bar>button.active{background:var(--accent-dark);color:var(--text)}
+.section-navigation.is-icon-bar .nav-label{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
+.section-navigation.is-icon-bar>button:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+
+/* Pastas em árvore: uma linha por pasta, com contagem acumulada. */
+.folder-grid.is-tree{display:grid;grid-template-columns:minmax(0,1fr);gap:6px}
+.folder-row,.group-row{display:flex;align-items:center;gap:14px;width:100%;min-height:60px;padding:8px 12px 8px 10px;border:1px solid var(--border);border-radius:16px;background:var(--onda-surface,var(--panel));color:var(--text);font:inherit;text-align:left;cursor:pointer}
+.folder-row>span:nth-child(2),.group-row>span{display:grid;gap:2px;flex:1;min-width:0}
+.folder-row strong,.group-row strong{overflow:hidden;font-size:14.5px;font-weight:600;white-space:nowrap;text-overflow:ellipsis}
+.folder-row small,.group-row small{overflow:hidden;font-size:12px;color:var(--muted);white-space:nowrap;text-overflow:ellipsis;font-variant-numeric:tabular-nums}
+.folder-row>svg:last-child,.group-row>svg:last-child{flex:none;width:16px;height:16px;color:var(--muted)}
+.folder-row-icon{display:grid;place-items:center;flex:none;width:42px;height:42px;border-radius:12px;background:var(--accent-dark);color:var(--text)}
+.folder-row-icon>svg{width:21px;height:21px}
+.folder-row.is-own{border-style:dashed}
+.folder-up{margin-bottom:6px}
+.folder-row:focus-visible,.group-row:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+
+/* Biblioteca por artista e por gênero. */
+.group-browser{display:grid;gap:10px}
+.group-list{display:grid;grid-template-columns:minmax(0,1fr);gap:6px}
+.group-row img{flex:none;width:44px;height:44px;border-radius:12px;object-fit:cover;background:var(--accent-dark)}
+.group-detail .folder-detail-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+
+@media(prefers-reduced-motion:reduce){.folder-row,.group-row{transition:none}}

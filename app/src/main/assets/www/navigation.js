@@ -1,6 +1,7 @@
 import {horizontalDirection} from './interface-motion.js';
 
-export const sectionOrder=['settings','home','files'];
+// 2026: barra de 5 abas. Pastas, Biblioteca e Pesquisar usam a mesma tela (files-screen) com filtros próprios.
+export const sectionOrder=['home','folders','files','settings','search'];
 export function miniPlayerVisible({section='home',expanded=false,hasTrack=false}={}) {
   return !expanded && hasTrack;
 }
@@ -52,9 +53,10 @@ export function setupSectionNavigation({panels,buttons,initial='home',motionEnab
   let active=sectionOrder.includes(initial)?initial:'home',animation=null;
   const scroll=new Map(sectionOrder.map(id=>[id,0]));
   function render(){
-    for(const id of sectionOrder){
-      panels[id].hidden=id!==active;panels[id].inert=id!==active;
-      panels[id].setAttribute('aria-hidden',String(id!==active));
+    // Uma tela pode servir a mais de uma aba: some só quando nenhuma aba ativa a usa.
+    for(const panel of new Set(sectionOrder.map(id=>panels[id]).filter(Boolean))){
+      const shown=panel===panels[active];
+      panel.hidden=!shown;panel.inert=!shown;panel.setAttribute('aria-hidden',String(!shown));
     }
     for(const button of buttons){
       const selected=button.dataset.section===active;

@@ -69,8 +69,15 @@ test('switching screens restores independent scroll and keeps hidden panels iner
 });
 
 test('visible navigation works with keyboard and section swipes stop at the boundaries',()=>{
-  const panels={settings:element(),home:element(),files:element()},buttons=[element('settings','tab'),element('home','tab'),element('files','tab')];
+  // 2026: Início · Pastas · Biblioteca · Configurações · Pesquisar; Pastas, Biblioteca e Pesquisar dividem a mesma tela.
+  const library=element(),panels={home:element(),folders:library,files:library,settings:element(),search:library};
+  const buttons=['home','folders','files','settings','search'].map(id=>element(id,'tab'));
   const nav=setupSectionNavigation({panels,buttons,motionEnabled:()=>false,onChange(){},readScroll:()=>0,writeScroll(){}});
-  nav.step(-1);assert.equal(nav.active,'settings');nav.step(-1);assert.equal(nav.active,'settings');buttons[0].send('keydown',{key:'ArrowRight'});assert.equal(nav.active,'home');assert.equal(buttons[1].focused,true);
-  nav.step(1);assert.equal(nav.active,'files');nav.step(1);assert.equal(nav.active,'files');buttons[2].send('keydown',{key:'Home'});assert.equal(nav.active,'settings');
+  nav.step(-1);assert.equal(nav.active,'home');assert.equal(panels.home.hidden,false);assert.equal(library.hidden,true);
+  buttons[0].send('keydown',{key:'ArrowRight'});assert.equal(nav.active,'folders');assert.equal(buttons[1].focused,true);
+  assert.equal(library.hidden,false,'a tela da biblioteca aparece para Pastas');assert.equal(panels.home.hidden,true);
+  nav.step(1);assert.equal(nav.active,'files');assert.equal(library.hidden,false,'continua visível ao ir para Biblioteca');
+  nav.step(1);assert.equal(nav.active,'settings');assert.equal(library.hidden,true);
+  nav.step(1);assert.equal(nav.active,'search');assert.equal(library.hidden,false);nav.step(1);assert.equal(nav.active,'search');
+  buttons[4].send('keydown',{key:'Home'});assert.equal(nav.active,'home');
 });
