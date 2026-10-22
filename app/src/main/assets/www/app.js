@@ -1,4 +1,4 @@
-import {cleanBackground} from './android-ambient.js';
+import {cleanBackground,averageColor} from './android-ambient.js';
 import {setupLaunchIntro} from './android-launch.js';
 import {cascadeIn} from './android-cascade.js';
 import {setupPlayerModes,migratePlayerSettings,cleanCoverStyle} from './android-player-modes.js';
@@ -1205,6 +1205,11 @@ document.addEventListener('focusin',event=>{
 {const panel=document.getElementById('expanded-player'),glow=document.getElementById('glass-ambient');let last='';
  if(panel&&glow)new MutationObserver(()=>{if(document.documentElement.dataset.glass!=='true')return;const rgb=panel.style.getPropertyValue('--art-rgb').trim();if(!rgb||rgb===last)return;last=rgb;const c=rgb.split(/\s+/).join(',');
    glow.style.background=`radial-gradient(70% 45% at 10% 0%,rgba(${c},.55),transparent 70%),radial-gradient(60% 50% at 100% 45%,rgba(${c},.35),transparent 72%),radial-gradient(80% 45% at 30% 100%,rgba(${c},.28),transparent 70%)`;}).observe(panel,{attributes:true,attributeFilter:['style']});}
+// 2026: o miniplayer ganha um toque da cor da capa: média de 8×8 pixels, uma vez por capa carregada.
+{const art=document.getElementById('player-art'),bar=document.getElementById('player-bar');
+ if(art&&bar)art.addEventListener('load',()=>{try{const c=document.createElement('canvas');c.width=c.height=8;const g=c.getContext('2d',{willReadFrequently:true});g.drawImage(art,0,0,8,8);
+   const rgb=averageColor(g.getImageData(0,0,8,8).data);if(rgb)bar.style.setProperty('--mini-art',rgb.join(' '));else bar.style.removeProperty('--mini-art');}catch{bar.style.removeProperty('--mini-art');}});
+ if(art?.complete&&art.naturalWidth)art.dispatchEvent(new Event('load'));}
 // Bind the UI once. Track lists use event delegation when their content changes.
 document.querySelectorAll('[data-import]').forEach(button=>button.addEventListener('click',()=>{ if(!state.importing) importFiles([]); }));
 $('file-input').addEventListener('change',event=>importFiles(event.target.files));
