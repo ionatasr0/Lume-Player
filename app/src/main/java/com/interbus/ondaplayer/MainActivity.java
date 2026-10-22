@@ -29,6 +29,9 @@ public final class MainActivity extends Activity {
   private WebChromeClient.CustomViewCallback fullscreenCallback;
   private FrameLayout root;
   private volatile boolean openPlayerRequested;
+  // 0.14.15.2: "Abrir com Onda" — o registro do arquivo recebido fica aqui até o app buscar.
+  private volatile String pendingExternal;
+  private final java.util.concurrent.ExecutorService externalReader=java.util.concurrent.Executors.newSingleThreadExecutor();
   private AndroidMusicDiscovery musicDiscovery;
   private LibraryEngine libraryEngine;
   private OndaVault vault;
@@ -66,6 +69,7 @@ public final class MainActivity extends Activity {
     }));
     active = new WeakReference<>(this);
     openPlayerRequested=getIntent().getBooleanExtra(OndaWidgets.EXTRA_OPEN_PLAYER,false);
+    ExternalOpen.cleanOldArt(this);handleExternal(getIntent());
     setVolumeControlStream(android.media.AudioManager.STREAM_MUSIC);
     root = new FrameLayout(this);
     String launchTheme=NativeSessionStore.theme(this);
@@ -107,6 +111,10 @@ public final class MainActivity extends Activity {
           if(name.startsWith("www/native-media/")){
             String id=name.substring("www/native-media/".length());if(!validId(id))return blocked();
             return NativeMediaStream.open(MainActivity.this,id,request.getRequestHeaders());
+          }
+          if(name.startsWith("www/native-thumb/")){
+            String id=name.substring("www/native-thumb/".length()).replaceFirst("\\.jpg$","");if(!validId(id))return blocked();
+            return NativeThumbs.open(MainActivity.this,id);
           }
           if(name.startsWith("www/native-art/")){
             String id=name.substring("www/native-art/".length()).replaceFirst("\\.jpg$","");
@@ -271,16 +279,45 @@ public final class MainActivity extends Activity {
     if(fullscreen!=null){hideFullscreen();return;}
     web.evaluateJavascript("(()=>{const d=document.querySelector('dialog[open]');if(d){d.close();return true;}if(window.__ondaQueueBack?.())return true;if(document.querySelector('#expanded-player.is-expanded')){document.querySelector('#back-to-library').click();return true;}return window.__ondaNavigateBack?.()||false;})()",value->{if(!"true".equals(value))moveTaskToBack(true);});
   }
+  /** Arquivo de áudio/vídeo aberto por outro app: lê as etiquetas fora da tela principal e avisa o app. */
+  private void handleExternal(Intent intent){
+    if(!ExternalOpen.viewable(intent)||intent.getBooleanExtra("onda_external_handled",false))return;
+    intent.putExtra("onda_external_handled",true);
+    final Uri uri=intent.getData();final String type=intent.getType();
+    externalReader.execute(()->{
+      String json;
+      try{json=ExternalOpen.open(getApplicationContext(),uri,type).toString();}
+      catch(Exception e){json="{\"error\":\"Não foi possível abrir este arquivo. Ele pode não ser de áudio ou vídeo, ou o outro app não deu acesso.\"}";}
+      pendingExternal=json;
+      main.post(()->{if(web!=null)web.evaluateJavascript("window.__ondaExternalOpen && window.__ondaExternalOpen()",null);});
+    });
+  }
   @Override protected void onNewIntent(Intent intent){
-    super.onNewIntent(intent);setIntent(intent);
+    super.onNewIntent(intent);setIntent(intent);handleExternal(intent);
     if(intent.getBooleanExtra(OndaWidgets.EXTRA_OPEN_PLAYER,false)){
       openPlayerRequested=true;
       if(web!=null)web.evaluateJavascript("window.__ondaOpenPlayer && window.__ondaOpenPlayer()",null);
     }
   }
+  private void applyVideoMode(boolean on){
+    Window window=getWindow();
+    if(on)window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);else window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+    if(Build.VERSION.SDK_INT>=30){
+      WindowInsetsController controller=window.getInsetsController();
+      if(controller!=null){
+        if(on){controller.setSystemBarsBehavior(WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);controller.hide(WindowInsets.Type.systemBars());}
+        else controller.show(WindowInsets.Type.systemBars());
+      }
+    }else{
+      @SuppressWarnings("deprecation") int flags=on?View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY|View.SYSTEM_UI_FLAG_FULLSCREEN|View.SYSTEM_UI_FLAG_HIDE_NAVIGATION:0;
+      window.getDecorView().setSystemUiVisibility(flags);
+    }
+    if(!on)setRequestedOrientation(android.content.pm.ActivityInfo.SCREEN_ORIENTATION_USER);
+  }
   @Override protected void onPause(){visible=false;super.onPause();}
   @Override protected void onResume(){super.onResume();visible=true;if(web!=null)web.onResume();publishState(PlaybackService.snapshot);if(web!=null)web.evaluateJavascript("window.__ondaLibraryResume && window.__ondaLibraryResume()",null);}
   @Override protected void onDestroy(){
+    externalReader.shutdownNow();
     if(share!=null)share.close();
     if(trimmer!=null)trimmer.cancel();
     if(lyrics!=null)lyrics.close();
@@ -331,6 +368,10 @@ public final class MainActivity extends Activity {
         }
       });
     }
+    @JavascriptInterface public synchronized String consumeExternalOpen(){String value=pendingExternal;pendingExternal=null;return value==null?"":value;}
+    // 0.14.15.2: player de vídeo — tela cheia (sem barras), tela acesa e girar.
+    @JavascriptInterface public void videoMode(boolean on){main.post(()->applyVideoMode(on));}
+    @JavascriptInterface public void videoOrientation(String mode){main.post(()->setRequestedOrientation("landscape".equals(mode)?android.content.pm.ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE:"portrait".equals(mode)?android.content.pm.ActivityInfo.SCREEN_ORIENTATION_SENSOR_PORTRAIT:android.content.pm.ActivityInfo.SCREEN_ORIENTATION_USER));}
     @JavascriptInterface public synchronized boolean consumeOpenPlayer(){boolean requested=openPlayerRequested;openPlayerRequested=false;return requested;}
     @JavascriptInterface public boolean requestWidget(String kind){
       if(!"compact".equals(kind)&&!"large".equals(kind))return false;
@@ -338,7 +379,7 @@ public final class MainActivity extends Activity {
       if(!manager.isRequestPinAppWidgetSupported())return false;
       try{return manager.requestPinAppWidget(new ComponentName(MainActivity.this,"compact".equals(kind)?OndaCompactWidgetProvider.class:OndaWidgetProvider.class),null,null);}catch(RuntimeException e){return false;}
     }
-    @JavascriptInterface public String version(){return "0.14.15.1";}
+    @JavascriptInterface public String version(){return "0.14.15.2";}
     @JavascriptInterface public String listeningHistory(){return NativeSessionStore.listeningHistory(MainActivity.this).toString();}
     @JavascriptInterface public void inspectMusicFormats(String requestId,String ids){if(validId(requestId)&&ids!=null&&ids.length()<1000000)musicDiscovery.inspectFormats(requestId,ids);}
     @JavascriptInterface public String equalizerSettings(){return NativeEqualizer.snapshot(MainActivity.this);}
@@ -418,12 +459,13 @@ public final class MainActivity extends Activity {
       if(!validId(requestId))return;
       main.post(()->{
         if(pendingDocumentsRequest!=null){musicDiscovery.error(requestId,"busy","Conclua a seleção anterior.");return;}
-        // Vídeo foi removido do Onda (0.12): o seletor aceita apenas áudio.
-        pendingDocumentsRequest=requestId;pendingDocumentsFlac=flacOnly;pendingDocumentsVideos=false;
+        // 0.14.15.2: "Escolher vídeos" (Biblioteca → Vídeos) pede só vídeo; o resto do app continua só com áudio.
+        boolean onlyVideos=videos&&!flacOnly;
+        pendingDocumentsRequest=requestId;pendingDocumentsFlac=flacOnly;pendingDocumentsVideos=onlyVideos;
         Intent picker=new Intent(Intent.ACTION_OPEN_DOCUMENT);picker.addCategory(Intent.CATEGORY_OPENABLE);picker.setType("*/*");
         // File providers can report FLAC as audio/mpeg. The signature probe applies
         // the user's FLAC filter after selection, before the review or any addition.
-        picker.putExtra(Intent.EXTRA_MIME_TYPES,new String[]{"audio/*","application/ogg","application/octet-stream"});
+        picker.putExtra(Intent.EXTRA_MIME_TYPES,onlyVideos?new String[]{"video/*"}:new String[]{"audio/*","application/ogg","application/octet-stream"});
         picker.putExtra(Intent.EXTRA_ALLOW_MULTIPLE,true);picker.putExtra(Intent.EXTRA_LOCAL_ONLY,true);
         picker.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION|Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);
         try{startActivityForResult(picker,45);}catch(ActivityNotFoundException e){pendingDocumentsRequest=null;musicDiscovery.error(requestId,"picker_unavailable","O seletor de arquivos do Android não está disponível.");}

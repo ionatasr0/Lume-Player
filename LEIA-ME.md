@@ -1,3 +1,17 @@
+# Onda Player — 0.14.15.2 — Mais leve, vídeo e "Abrir com Onda"
+
+**versionName 0.14.15.2 · versionCode 31.**
+- Abertura nova, começando no primeiro quadro: a onda se desenha e o app aparece por baixo.
+- Deslizar no Início para ir à Biblioteca ou às Configurações: a tela acompanha o dedo. Antes o gesto morria no meio no celular; foi corrigido.
+- Capa um pouco menor; nome da música numa linha só, que rola quando não cabe e espera 6,5 s no começo.
+- Vídeos de volta: Biblioteca → Vídeos, com um player próprio para MP4.
+- "Abrir com Onda": áudio e vídeo de outros apps (WhatsApp, Arquivos, Drive…).
+- Mais rápido: troca de música e abrir/fechar o player com menos trabalho.
+
+[Notas](docs/RELEASE-0.14.15.2.md).
+
+---
+
 # Onda Player — 0.14.15.1 — Mais tocadas e Seus fixados
 
 **versionName 0.14.15.1 · versionCode 30.** A numeração volta para 0.14.x (a 0.200 foi uma série de testes); o versionCode continua subindo, então instala por cima.

@@ -136,7 +136,8 @@ final class OndaAudioController implements AutoCloseable {
   static Uri sourceUri(Context context,JSONObject track)throws IOException{
 
     String id=track.optString("id");if(!MainActivity.validId(id)||track.optBoolean("video"))throw new IOException("Invalid audio track");
-    Uri uri;
+    Uri uri=ExternalOpen.uri(id); // 0.14.15.2: "Abrir com Onda"
+    if(uri!=null)return uri;
     if(track.optBoolean("demo")){
       String asset=track.optString("asset");if(!asset.matches("audio/(orbita|horizonte|mare)\\.mp3"))throw new IOException("Invalid asset");
       uri=Uri.parse("asset:///www/"+asset);

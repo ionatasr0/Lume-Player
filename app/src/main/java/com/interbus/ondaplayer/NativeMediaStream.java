@@ -10,8 +10,12 @@ import org.json.JSONObject;
 /** Same-origin streaming for video; only original read descriptors, never a disk cache. */
 final class NativeMediaStream {
   static WebResourceResponse open(Context c,String id,Map<String,String> request)throws IOException {
-    Uri uri=NativeMusicFiles.uri(c,id);if(uri==null)throw new FileNotFoundException();
-    JSONObject record=NativeMusicFiles.record(c,id);if(record==null)throw new FileNotFoundException();
+    // 0.14.15.2: vídeo/áudio aberto de outro app ("Abrir com Onda") usa a autorização recebida.
+    ExternalOpen.Entry external=ExternalOpen.entry(id);
+    Uri uri=external!=null?external.uri:NativeMusicFiles.uri(c,id);if(uri==null)throw new FileNotFoundException();
+    JSONObject record;
+    try{record=external!=null?new JSONObject().put("mime",external.mime).put("fileSize",external.size):NativeMusicFiles.record(c,id);}catch(org.json.JSONException e){throw new IOException(e);}
+    if(record==null)throw new FileNotFoundException();
     AssetFileDescriptor descriptor=c.getContentResolver().openAssetFileDescriptor(uri,"r");if(descriptor==null)throw new FileNotFoundException();
     InputStream stream=null;
     try{

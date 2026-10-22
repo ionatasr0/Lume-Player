@@ -11,7 +11,8 @@ export function mainPlaylist(records,preferredId) {
 }
 
 // One gesture owns the page switch; sliders, tab strips and vertical scrolling keep theirs.
-export function bindSectionSwipe(surface,{enabled,onSwipe,viewportWidth=()=>globalThis.innerWidth||Infinity}) {
+// 0.14.15.2: onDrag(dx) deixa a tela acompanhar o dedo; onCancel() devolve ao lugar quando não troca.
+export function bindSectionSwipe(surface,{enabled,onSwipe,onDrag=null,onCancel=null,viewportWidth=()=>globalThis.innerWidth||Infinity}) {
   let gesture=null,suppressUntil=0;
   surface.addEventListener('pointerdown',event=>{
     if(!enabled() || event.isPrimary===false || event.button>0 || event.pointerType==='mouse')return;
@@ -26,7 +27,7 @@ export function bindSectionSwipe(surface,{enabled,onSwipe,viewportWidth=()=>glob
     if(!gesture.locked && Math.abs(dx)>14 && Math.abs(dx)>Math.abs(dy)*1.5){
       gesture.locked=true;try{surface.setPointerCapture(event.pointerId);}catch{}
     }
-    if(gesture.locked && event.cancelable)event.preventDefault();
+    if(gesture.locked){if(event.cancelable)event.preventDefault();onDrag?.(dx);}
   },{passive:false});
   function finish(event,cancelled=false){
     if(!gesture || gesture.id!==event.pointerId)return;
@@ -34,11 +35,13 @@ export function bindSectionSwipe(surface,{enabled,onSwipe,viewportWidth=()=>glob
     const direction=cancelled || !enabled() ? 0 : horizontalDirection({dx:event.clientX-previous.x,dy:event.clientY-previous.y,elapsed:event.timeStamp-previous.time});
     if(previous.locked || direction)suppressUntil=performance.now()+450;
     try{surface.releasePointerCapture(event.pointerId);}catch{}
-    if(direction)onSwipe(direction);
+    if(direction)onSwipe(direction,{dx:event.clientX-previous.x});else if(previous.locked)onCancel?.();
   }
   surface.addEventListener('pointerup',event=>finish(event));
   surface.addEventListener('pointercancel',event=>finish(event,true));
-  surface.addEventListener('lostpointercapture',()=>{gesture=null;});
+  // Só a captura da própria superfície conta: ao capturar, o Chrome tira a captura implícita do toque do
+  // elemento tocado (um filho), e esse evento sobe até aqui — antes ele cancelava todo deslize (0.14.15.2).
+  surface.addEventListener('lostpointercapture',event=>{if(event.target!==surface)return;if(gesture?.locked)onCancel?.();gesture=null;});
   surface.addEventListener('click',event=>{if(performance.now()<suppressUntil){event.preventDefault();event.stopImmediatePropagation();}},true);
 }
 
@@ -62,7 +65,7 @@ export function setupSectionNavigation({panels,buttons,initial='home',motionEnab
     }
     onChange(active);
   }
-  function show(section,{focus=false,resetScroll=false}={}){
+  function show(section,{focus=false,resetScroll=false,dragged=0}={}){
     if(!sectionOrder.includes(section))return false;
     if(active===section){if(resetScroll)writeScroll(0);return false;}
     const hiddenFocus=panels[active].contains?.(globalThis.document?.activeElement);
@@ -72,7 +75,9 @@ export function setupSectionNavigation({panels,buttons,initial='home',motionEnab
     active=section;render();writeScroll(resetScroll?0:scroll.get(active)||0);
     const panel=panels[active];
     if(motionEnabled() && typeof panel.animate==='function'){
-      const current=panel.animate([{opacity:.45,transform:`translateX(${direction*34}px)`},{opacity:1,transform:'translateX(0)'}],{duration:320,easing:'cubic-bezier(.16,1,.3,1)'});
+      // Vindo de um arrasto, a tela nova entra do lado do dedo, mais rápida (continua o movimento).
+      const from=dragged?Math.max(56,Math.min(120,Math.abs(dragged)*.6)):34;
+      const current=panel.animate([{opacity:dragged?.25:.45,transform:`translateX(${direction*from}px)`},{opacity:1,transform:'translateX(0)'}],{duration:dragged?260:320,easing:'cubic-bezier(.16,1,.3,1)'});
       animation=current;current.finished.then(()=>{if(animation===current)animation=null;}).catch(()=>{});
     }
     if(focus || hiddenFocus)panel.focus({preventScroll:true});
@@ -89,5 +94,23 @@ export function setupSectionNavigation({panels,buttons,initial='home',motionEnab
     });
   }
   render();
-  return {get active(){return active;},show,step:direction=>show(sectionOrder[Math.max(0,Math.min(sectionOrder.length-1,sectionOrder.indexOf(active)+direction))])};
+  // A tela atual segue o dedo; sem vizinha naquele lado, resiste (efeito de borda).
+  function drag(dx){
+    const panel=panels[active];if(!panel?.style)return;
+    const target=sectionOrder.indexOf(active)+(dx<0?1:-1),edge=target<0||target>=sectionOrder.length;
+    const width=globalThis.innerWidth||390,move=edge?dx*.16:dx*.55;
+    panel.classList?.add('is-dragging');panel.style.transform=`translateX(${move.toFixed(1)}px)`;panel.style.opacity=String(edge?1:Math.max(.55,1-Math.abs(dx)/width*.45));
+  }
+  function release(animateBack=true){
+    const panel=panels[active];if(!panel?.style)return;
+    const transform=panel.style.transform,opacity=panel.style.opacity;
+    panel.classList?.remove('is-dragging');panel.style.transform='';panel.style.opacity='';
+    if(animateBack&&transform&&typeof panel.animate==='function'&&motionEnabled())panel.animate([{transform,opacity:opacity||1},{transform:'translateX(0)',opacity:1}],{duration:240,easing:'cubic-bezier(.16,1,.3,1)'});
+  }
+  function step(direction,{dragged=0}={}){
+    const target=sectionOrder[Math.max(0,Math.min(sectionOrder.length-1,sectionOrder.indexOf(active)+direction))];
+    if(dragged)release(target===active);
+    return show(target,{dragged});
+  }
+  return {get active(){return active;},show,step,drag,release};
 }

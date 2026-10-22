@@ -121,5 +121,12 @@ export function setupMusicDiscovery({ready,getTracks,fingerprint,onConfirm,notif
     }catch{return null;}
   }
   function openWithDeviceScan(){if(!dialog.open)dialog.showModal();$('flac').checked=false;return scan(null,{nativeScan:true});}
-  selection();return {dialog,autoScan,openWithDeviceScan,inspectFormats:ids=>native.inspect(ids),chooseNativeFiles:({allFormats=false}={})=>{if(!dialog.open)dialog.showModal();if(allFormats)$('flac').checked=false;return scan(null,{nativeScan:true,selectedFiles:true,allowVideos:false});}};
+  selection();return {dialog,autoScan,openWithDeviceScan,inspectFormats:ids=>native.inspect(ids),// 0.14.15.2: vídeos voltam pelo seletor do Android (só quando a pessoa escolhe; a busca automática é só de áudio).
+    chooseVideos:async()=>{
+      if(!nativeFiles)throw Error('Escolher vídeos funciona no app Android.');
+      await ready();const picked=await native.pickFiles(false,true,{});
+      const videos=(picked.items||[]).filter(t=>t.kind==='video');if(!videos.length)return [];
+      const resolved=await native.resolve(videos,{});return (resolved.items||[]).filter(t=>t.kind==='video');
+    },
+    chooseNativeFiles:({allFormats=false}={})=>{if(!dialog.open)dialog.showModal();if(allFormats)$('flac').checked=false;return scan(null,{nativeScan:true,selectedFiles:true,allowVideos:false});}};
 }

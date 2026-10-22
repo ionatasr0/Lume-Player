@@ -27,7 +27,7 @@ export function bindTabSwipe(surface,{enabled,onSwipe}) {
   }
   surface.addEventListener('pointerup',event=>finish(event));
   surface.addEventListener('pointercancel',event=>finish(event,true));
-  surface.addEventListener('lostpointercapture',()=>{gesture=null;});
+  surface.addEventListener('lostpointercapture',event=>{if(event.target===surface)gesture=null;});
   surface.addEventListener('click',event=>{if(performance.now()<suppressUntil){event.preventDefault();event.stopImmediatePropagation();}},true);
 }
 
