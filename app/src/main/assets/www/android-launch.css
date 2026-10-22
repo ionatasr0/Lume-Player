@@ -1,20 +1,39 @@
-#launch-intro{position:fixed;inset:0;width:100%;max-width:100%;height:var(--app-height,100dvh);max-height:var(--app-height,100dvh);min-height:0;margin:0;padding:0;border:0;border-radius:0;background:var(--bg,#111111);color:var(--text);overflow:hidden;overscroll-behavior:none;opacity:1;transition:opacity 180ms ease;box-shadow:none}
-#launch-intro::backdrop{background:var(--bg,#111111)}
+/* Abertura 2026 — logo fone + onda. Tudo que se move usa só transform/opacity em elementos HTML,
+   então a GPU anima mesmo enquanto o app.js inicializa por trás (a onda antiga, dentro do SVG, dependia do processador principal). */
+#launch-intro{position:fixed;inset:0;width:100%;max-width:100%;height:var(--app-height,100dvh);max-height:var(--app-height,100dvh);min-height:0;margin:0;padding:0;border:0;border-radius:0;background:var(--bg,#000);color:var(--text);overflow:hidden;overscroll-behavior:none;opacity:1;transition:opacity 300ms ease 100ms;box-shadow:none}
+#launch-intro::backdrop{background:var(--bg,#000)}
 #launch-intro[hidden]{display:none}
 #launch-intro.is-leaving{opacity:0}
-#launch-enter{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:25px;width:100%;height:100%;margin:0;padding:24px;border:0;border-radius:0;color:var(--text);background:transparent;cursor:pointer;touch-action:manipulation;overflow:hidden}
+#launch-enter{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:22px;width:100%;height:100%;margin:0;padding:24px;border:0;border-radius:0;color:var(--text);background:transparent;cursor:pointer;touch-action:manipulation;overflow:hidden}
 #launch-enter:focus-visible{outline:none}
-.launch-brand{display:flex;align-items:center;gap:8px;font-size:44px;line-height:1;font-weight:750;letter-spacing:-2.5px;animation:onda-launch-brand 550ms cubic-bezier(.2,.7,.2,1) both}
-.launch-brand svg{width:42px;height:42px;color:var(--accent);fill:none;stroke:currentColor;stroke-width:3.8;stroke-linecap:round}
-.launch-waves{width:min(300px,76vw);height:48px;flex:0 0 48px;overflow:hidden;color:var(--accent);opacity:.85}
-.launch-waves g{animation:onda-launch-wave 1s linear infinite;transform-origin:center}
-.launch-waves g:nth-child(2){animation-duration:1.3s;animation-direction:reverse;opacity:.35}
-.launch-waves g:nth-child(3){animation-duration:1.6s;opacity:.2}
-.launch-waves path{fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}
-#launch-message{display:block;max-width:280px;font-size:23px;font-weight:550;line-height:1.4;letter-spacing:-.5px;text-align:center;white-space:normal;animation:onda-launch-copy 650ms 140ms cubic-bezier(.2,.7,.2,1) both}
-@keyframes onda-launch-wave{to{transform:translateX(-100px)}}
-@keyframes onda-launch-brand{from{opacity:0;transform:translateY(9px) scale(.97)}to{opacity:1;transform:none}}
-@keyframes onda-launch-copy{from{opacity:0;transform:translateY(7px)}to{opacity:1;transform:none}}
-@media(orientation:landscape) and (max-height:450px){#launch-enter{gap:13px}.launch-brand{font-size:36px}.launch-brand svg{width:34px;height:34px}.launch-waves{height:34px;flex-basis:34px}#launch-message{font-size:20px;max-width:440px}}
-@media(prefers-reduced-motion:reduce){#launch-intro,.launch-brand,#launch-message,.launch-waves g{animation:none;transition:none}}
-body.reduce-motion #launch-intro,body.reduce-motion .launch-brand,body.reduce-motion #launch-message,body.reduce-motion .launch-waves g{animation:none;transition:none}
+.launch-mark{position:relative;display:block;width:min(150px,38vw);aspect-ratio:1}
+.launch-mark>span{position:absolute;inset:0;display:block;will-change:transform,opacity}
+.launch-mark svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.launch-mark path,.launch-mark rect{fill:none;stroke:var(--brand);stroke-width:26;stroke-linecap:round;stroke-linejoin:round}
+.launch-wave-window{position:absolute;left:31.25%;width:37.5%;top:44.14%;height:32.03%;overflow:hidden;-webkit-mask-image:linear-gradient(90deg,transparent,#000 24%,#000 76%,transparent);mask-image:linear-gradient(90deg,transparent,#000 24%,#000 76%,transparent)}
+.launch-wave-strip{position:absolute;top:0;bottom:0;left:0;display:block;width:200%;will-change:transform}
+.launch-wave-strip svg{position:static;display:block;width:100%;height:100%}
+.launch-word{display:block;font-size:44px;line-height:1;font-weight:750;letter-spacing:-2.5px;will-change:transform,opacity}
+.launch-dot{color:var(--brand)}
+#launch-message{display:block;max-width:280px;font-size:22px;font-weight:550;line-height:1.4;letter-spacing:-.5px;text-align:center;white-space:normal;text-wrap:balance;will-change:transform,opacity}
+/* Linha do tempo (1,7 s com android-launch.js): arco, conchas, onda correndo, nome e frase. */
+.launch-arc{transform-origin:50% 62%;animation:onda-launch-arc 520ms cubic-bezier(.2,.8,.2,1) both}
+.launch-cup-l{animation:onda-launch-cup-l 520ms 70ms cubic-bezier(.2,.8,.2,1) both}
+.launch-cup-r{animation:onda-launch-cup-r 520ms 70ms cubic-bezier(.2,.8,.2,1) both}
+.launch-wave{transform-origin:50% 60%;animation:onda-launch-wave-in 480ms 220ms cubic-bezier(.2,.8,.2,1) both}
+.launch-wave-strip{animation:onda-launch-run 900ms linear infinite}
+.launch-word{animation:onda-launch-up 560ms 380ms cubic-bezier(.2,.8,.2,1) both}
+#launch-message{animation:onda-launch-up 560ms 500ms cubic-bezier(.2,.8,.2,1) both}
+#launch-intro.is-leaving .launch-mark,#launch-intro.is-leaving .launch-word,#launch-intro.is-leaving #launch-message{transform:scale(1.04);opacity:0;transition:transform 340ms cubic-bezier(.4,0,.2,1),opacity 340ms ease}
+@keyframes onda-launch-arc{from{opacity:0;transform:translateY(10px) scale(.86)}to{opacity:1;transform:none}}
+@keyframes onda-launch-cup-l{from{opacity:0;transform:translateX(-16px)}to{opacity:1;transform:none}}
+@keyframes onda-launch-cup-r{from{opacity:0;transform:translateX(16px)}to{opacity:1;transform:none}}
+@keyframes onda-launch-wave-in{from{opacity:0;transform:scaleX(.4)}to{opacity:1;transform:none}}
+@keyframes onda-launch-run{to{transform:translateX(-50%)}}
+@keyframes onda-launch-up{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+@media(orientation:landscape) and (max-height:450px){#launch-enter{gap:12px}.launch-mark{width:96px}.launch-word{font-size:34px}#launch-message{font-size:19px;max-width:440px}}
+@media(prefers-reduced-motion:reduce){#launch-intro,#launch-intro *{animation:none!important;transition:none!important}}
+body.reduce-motion #launch-intro,body.reduce-motion #launch-intro *{animation:none!important;transition:none!important}
+/* Ajustes: opções que dependem de "Animações e gracejos". */
+.settings-row.settings-sub{padding-left:18px}
+.settings-row.settings-sub:has(input:disabled){opacity:.5}

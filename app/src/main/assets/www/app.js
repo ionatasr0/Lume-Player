@@ -1,5 +1,6 @@
 import {cleanBackground} from './android-ambient.js';
 import {setupLaunchIntro} from './android-launch.js';
+import {cascadeIn} from './android-cascade.js';
 import {setupPlayerModes,migratePlayerSettings,cleanCoverStyle} from './android-player-modes.js';
 import {setupHoldSeek,setupSleepTimer} from './android-player-extras.js';
 import {setupStory} from './android-story.js';
@@ -61,7 +62,7 @@ for(const track of demos)Object.assign(track,{format:'MP3',mime:'audio/mpeg',kin
 const trackOverrides={};
 for(const track of demos){const edit=saved.trackOverrides?.[track.id];if(edit&&typeof edit==='object'){const clean=cleanTrackEdit(edit,track);if(clean){trackOverrides[track.id]=clean;Object.assign(track,clean);}}}
 const storedFavorites = Array.isArray(saved.favorites) ? saved.favorites.filter(id => typeof id === 'string') : [];
-const state = { normalize:saved.normalize!==false, dynamicBackground:cleanBackground(saved.dynamicBackground), section:'home', homePlaylistId:typeof saved.homePlaylistId==='string' ? saved.homePlaylistId : null, tracks:[...demos], favorites:new Set(storedFavorites), filter:'collection', query:'', sort:'recent', currentId:null, queue:[], baseQueue:[], shuffle:false, ...cleanAppearance(saved), equalizer:cleanEqualizer(saved.equalizer), repeat:['off','all','one'].includes(saved.repeat) ? saved.repeat : 'off', importing:false, expanded:false, layoutMode:'expanded', animations:saved.animations!==false, swipeTabs:saved.swipeTabs!==false, barCollapsed:saved.barCollapsed===true };
+const state = { normalize:saved.normalize!==false, dynamicBackground:cleanBackground(saved.dynamicBackground), section:'home', homePlaylistId:typeof saved.homePlaylistId==='string' ? saved.homePlaylistId : null, tracks:[...demos], favorites:new Set(storedFavorites), filter:'collection', query:'', sort:'recent', currentId:null, queue:[], baseQueue:[], shuffle:false, ...cleanAppearance(saved), equalizer:cleanEqualizer(saved.equalizer), repeat:['off','all','one'].includes(saved.repeat) ? saved.repeat : 'off', importing:false, expanded:false, layoutMode:'expanded', animations:saved.animations!==false,launchAnimation:saved.launchAnimation!==false,iconCascade:saved.iconCascade!==false, swipeTabs:saved.swipeTabs!==false, barCollapsed:saved.barCollapsed===true };
 // 0.200: quem estava no Escuro padrão passa a seguir o celular (Automático). Branco e AMOLED escolhidos ficam.
 if(saved.themeVersion!==2&&(!saved.theme||saved.theme==='dark'))state.theme='auto';
 // 0.200 b3: o Escuro virou preto profundo; quem usava AMOLED passa para o Escuro (são iguais agora).
@@ -114,7 +115,7 @@ function saveSettings() {
   try { localStorage.setItem('onda:settings',JSON.stringify({...saved,
     favorites:[...state.favorites],trackOverrides,currentId:libraryLoaded?state.currentId:saved.currentId,
     queue:libraryLoaded?[...state.queue]:saved.queue,baseQueue:libraryLoaded?[...state.baseQueue]:saved.baseQueue,shuffle:libraryLoaded?state.shuffle:saved.shuffle,
-    volume:sound.volume,muted:sound.muted,repeat:state.repeat,layoutMode:'expanded',animations:state.animations,normalize:state.normalize!==false,swipeTabs:state.swipeTabs,
+    volume:sound.volume,muted:sound.muted,repeat:state.repeat,layoutMode:'expanded',animations:state.animations,launchAnimation:state.launchAnimation,iconCascade:state.iconCascade,normalize:state.normalize!==false,swipeTabs:state.swipeTabs,
     barCollapsed:state.barCollapsed,homePlaylistId:state.homePlaylistId,theme:state.theme,themeVersion:2,glass:state.glass,equalizer:state.equalizer,coverStyle:playerView.coverStyle,lyricsOpen:playerView.lyricsOpen,dynamicBackground:state.dynamicBackground
   })); } catch {}
 }
@@ -940,6 +941,8 @@ function updateSettingsPanel() {
   if(summary)summary.textContent=`${linked} arquivos vinculados · ${legacyCount} faixas ainda têm cópias antigas${legacyBytes?' · '+(legacyBytes/1048576).toFixed(1)+' MB em cópias antigas':''}. Localize os originais para liberar espaço. Se uma cópia estiver tocando, a liberação termina ao trocar de faixa.`;
 
   $('settings-animations').checked=state.animations;
+  $('settings-launch').checked=state.launchAnimation;$('settings-cascade').checked=state.iconCascade;
+  $('settings-launch').disabled=$('settings-cascade').disabled=!state.animations;
   $('settings-normalize').checked=state.normalize!==false;
   $('settings-swipe').checked=state.swipeTabs;
   $('settings-bar').checked=true;
@@ -1046,8 +1049,12 @@ function setupWorkspace() {
   $('settings-animations').addEventListener('change',event=>{
     state.animations=event.target.checked;document.body.classList.toggle('reduce-motion',!state.animations);
     if(modeAnimation){modeAnimation.cancel();modeAnimation=null;modeSerial++;applyExpanded(requestedExpanded,{focus:false});}
-    playerLayout?.refreshMotion();waveVisualizer?.refresh();playerModes?.refresh();if(state.animations)logoGreeting.greet();else logoGreeting.reset();saveSettings();
+    playerLayout?.refreshMotion();waveVisualizer?.refresh();playerModes?.refresh();if(state.animations)logoGreeting.greet();else logoGreeting.reset();
+    $('settings-launch').disabled=$('settings-cascade').disabled=!state.animations;saveSettings();
   });
+  // 2026: abertura e entrada dos ícones, cada uma desligável (dependem de Animações e gracejos).
+  $('settings-launch').addEventListener('change',event=>{state.launchAnimation=event.target.checked;saveSettings();});
+  $('settings-cascade').addEventListener('change',event=>{state.iconCascade=event.target.checked;saveSettings();});
   $('settings-swipe').addEventListener('change',event=>{state.swipeTabs=event.target.checked;saveSettings();});
   $('settings-bar').addEventListener('change',event=>{state.barCollapsed=event.target.checked;updatePlayerBar();saveSettings();});
   $('settings-offline').addEventListener('click',()=>{$('offline-button').click();});
@@ -1264,9 +1271,12 @@ loadingVersion=0;
 offlineControls=setupOffline({notify:toast,getLibrarySummary:()=>({loaded:libraryLoaded,saved:savedTrackIds.size,linked:state.tracks.filter(track=>track.nativeSource).length,temporary:state.tracks.filter(track=>!track.demo && !savedTrackIds.has(track.id)).length})});
 // 0.14.15.2: nome da música numa linha; se for longo, rola e espera 6,5 s no começo.
 bindMarquee($('expanded-title'),{active:()=>state.expanded,motion:motionAllowed,watch:$('expanded-player')});
-const launchIntro=setupLaunchIntro({dialog:$('launch-intro'),button:$('launch-enter'),motionEnabled:motionAllowed,systemMotion,
-  // O app aparece por baixo enquanto a abertura sai (só transform/opacity).
-  reveal:()=>$('navigation-swipe').animate?.([{opacity:0,transform:'translateY(18px) scale(.985)'},{opacity:1,transform:'none'}],{duration:520,easing:'cubic-bezier(.16,1,.3,1)'})});
+const cascadeAllowed=()=>motionAllowed()&&state.iconCascade;
+const launchIntro=setupLaunchIntro({dialog:$('launch-intro'),button:$('launch-enter'),motionEnabled:()=>motionAllowed()&&state.launchAnimation,systemMotion,
+  // O app aparece por baixo enquanto a abertura sai (só transform/opacity): em cascata, ou num único movimento.
+  reveal:()=>{if(!cascadeAllowed()||!cascadeIn())$('navigation-swipe').animate?.([{opacity:0,transform:'translateY(18px) scale(.985)'},{opacity:1,transform:'none'}],{duration:520,easing:'cubic-bezier(.16,1,.3,1)'});}});
+// Sem abertura, a entrada dos ícones acontece sozinha no primeiro quadro.
+if(!launchIntro.active&&cascadeAllowed()&&!document.hidden)requestAnimationFrame(()=>cascadeIn());
 dbReady=restoreLibrary();
 // 0.14.15.2: "Abrir com Onda" — o Android entrega o arquivo; áudio toca no player, vídeo no player de vídeo.
 async function handleExternalOpen(){

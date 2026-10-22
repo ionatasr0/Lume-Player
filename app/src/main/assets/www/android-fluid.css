@@ -17,20 +17,7 @@
 #navigation-swipe{touch-action:pan-y pinch-zoom}
 #navigation-swipe>.is-dragging{will-change:transform;transition:none!important}
 
-/* Abertura 0.14.15.2: a onda se desenha, o nome entra, as ondas sobem e o app aparece por baixo. */
-.launch-brand svg path{stroke-dasharray:64;stroke-dashoffset:64;animation:onda-launch-draw 760ms 80ms cubic-bezier(.65,0,.35,1) forwards}
-.launch-brand>span{display:inline-block;animation:onda-launch-word 620ms 300ms cubic-bezier(.16,1,.3,1) both}
-.launch-brand{animation:onda-launch-brand 520ms cubic-bezier(.16,1,.3,1) both}
-.launch-waves{animation:onda-launch-rise 900ms 260ms cubic-bezier(.16,1,.3,1) both}
-#launch-message{animation:onda-launch-copy 640ms 520ms cubic-bezier(.16,1,.3,1) both}
-#launch-intro{transition:opacity 340ms ease}
-#launch-intro.is-leaving #launch-enter{transform:scale(1.035);opacity:0;transition:transform 340ms cubic-bezier(.4,0,.2,1),opacity 300ms ease}
-@keyframes onda-launch-draw{to{stroke-dashoffset:0}}
-@keyframes onda-launch-word{from{opacity:0;transform:translateX(-10px);filter:blur(4px)}to{opacity:1;transform:none;filter:none}}
-@keyframes onda-launch-rise{from{opacity:0;transform:translateY(16px) scaleY(.4)}to{opacity:.85;transform:none}}
-@media(prefers-reduced-motion:reduce){.launch-brand svg path{stroke-dashoffset:0;animation:none}.launch-brand>span,.launch-waves{animation:none}}
-body.reduce-motion .launch-brand svg path{stroke-dashoffset:0;animation:none}
-body.reduce-motion :is(.launch-brand>span,.launch-waves){animation:none}
+/* Abertura: ver android-launch.css (2026, só transform/opacity). */
 
 /* Toque mais rápido: sem atraso de toque duplo e com resposta visual imediata. */
 button,a,[role=button]{touch-action:manipulation}
