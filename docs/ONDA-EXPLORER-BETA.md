@@ -68,7 +68,7 @@ Metadados: reutiliza `readLibraryMetadata`, AudioFileProbe, MediaExtractor e Med
 - Gradle local: solicitado assembleDebug + testDebugUnitTest + lintDebug; bloqueado antes da configuração pelo download de Gradle (rede indisponível). Chromium não está instalado neste ambiente; o teste visual real não foi executado.
 - GitHub Actions da branch executa a suíte Node, integração, build.py (assembleDebug, testes Robolectric, lint), assinatura e alinhamento. O resultado e o APK devem ser consultados na execução vinculada ao commit da entrega. O teste NativeExplorerTest usa ContentResolver, cursores e arquivos locais reais em Robolectric; a extração de metadados é injetada. Não constitui validação física de MP3/FLAC.
 
-- Runner nativo opcional (`tests/run-native-library.py`, dependências cacheadas): falhou na asserção `persisted metadata reused across engine restart; corrupt file retried`. `LibraryEngine.java`, `LibraryScanPolicy.java` e o teste são idênticos à base auditada; não foi uma regressão em arquivos modificados. Falha de desempenho/reuso no teste legado permanece documentada; não foi declarada aprovada nem contornada removendo a asserção.
+- Runner nativo opcional (`tests/run-native-library.py`, dependências cacheadas): falhou na asserção `persisted metadata reused across engine restart; corrupt file retried`. `LibraryEngine.java`, `LibraryScanPolicy.java` e o teste são idênticos à base auditada; não foi uma regressão em arquivos modificados. Na repetição integral, o runner passou, incluindo 3.000 arquivos sem releitura. A primeira falha foi intermitente; permanece registrada e a asserção não foi removida.
 
 ### Checklist em dispositivo físico — ainda pendente
 

@@ -148,14 +148,14 @@ final class NativeExplorer {
   }
   void importNodes(String request,String json,boolean recursive,boolean flac){
     if(!importing.compareAndSet(false,true)){error(request,"Aguarde a importação atual terminar.");return;}cancelled.set(false);
-    worker.execute(()->{int processed=0,errors=0,skipped=0;JSONArray batch=new JSONArray();try{
+    worker.execute(()->{int processed=0,errors=0,skipped=0;String lastError="";JSONArray batch=new JSONArray();try{
       JSONArray nodes=new JSONArray(json);Deque<JSONObject> pending=new ArrayDeque<>();for(int i=0;i<nodes.length();i++)pending.add(nodes.getJSONObject(i));
       Set<String> visited=new HashSet<>(),hashes=new HashSet<>();Map<String,JSONObject> knownHash=new HashMap<>(),knownUri=new HashMap<>(),knownDocument=new HashMap<>();
       for(List<JSONObject> records:NativeMusicFiles.knownByHash(context).values())for(JSONObject r:records){knownHash.putIfAbsent(r.optString("contentHash"),r);JSONObject s=r.optJSONObject("nativeSource");if(s!=null){knownUri.put(s.optString("uri"),r);String identity=NativeMusicFiles.documentIdentity(s);if(identity!=null)knownDocument.put(identity,r);}}
       while(!pending.isEmpty()){
         check();JSONObject node=pending.removeFirst(),loc=node.getJSONObject("location");String key=loc.toString();if(!visited.add(key))continue;
         if(node.optBoolean("directory")){
-          try{JSONArray entries=children(loc);for(int i=0;i<entries.length();i++){check();JSONObject e=entries.getJSONObject(i);if(e.optBoolean("directory")){if(recursive)pending.addLast(e);}else if(e.optBoolean("audio"))pending.addLast(e);}}catch(InterruptedIOException e){throw e;}catch(Exception e){errors++;}
+          try{JSONArray entries=children(loc);for(int i=0;i<entries.length();i++){check();JSONObject e=entries.getJSONObject(i);if(e.optBoolean("directory")){if(recursive)pending.addLast(e);}else if(e.optBoolean("audio"))pending.addLast(e);}}catch(InterruptedIOException e){throw e;}catch(Exception e){errors++;lastError=e.getClass().getSimpleName()+": "+String.valueOf(e.getMessage());}
         }else{
           processed++;emit(request,"progress","processed",processed,"errors",errors,"file",node.optString("name"));
           try{
@@ -170,14 +170,14 @@ final class NativeExplorer {
             if(record.optString("title").isEmpty())record.put("title",record.optString("fileName").replaceFirst("\\.[^.]+$",""));
             if(record.optString("artist").isEmpty())record.put("artist","Artista desconhecido");
             record.put("availability","available").put("storageVersion",3);
-            check();if(NativeMusicFiles.checkedUri(context,record)==null||!NativeMusicFiles.register(context,record))throw new IOException();batch.put(record);
+            check();if(NativeMusicFiles.checkedUri(context,record)==null)throw new IOException("Source validation failed");if(!NativeMusicFiles.register(context,record))throw new IOException("Reference persistence failed");batch.put(record);
             // Batches are committed independently. Cancel keeps finished batches and all originals intact.
             if(batch.length()>=20){emit(request,"batch","items",batch);batch=new JSONArray();}
-          }catch(InterruptedIOException e){throw e;}catch(Exception e){errors++;}
+          }catch(InterruptedIOException e){throw e;}catch(Exception e){errors++;lastError=e.getClass().getSimpleName()+": "+String.valueOf(e.getMessage());}
         }
       }
-      check();if(batch.length()>0)emit(request,"batch","items",batch);emit(request,"done","processed",processed,"errors",errors,"skipped",skipped,"cancelled",false);
-    }catch(InterruptedIOException|OperationCanceledException e){emit(request,"done","processed",processed,"errors",errors,"skipped",skipped,"cancelled",true);}catch(Exception e){error(request,"Importação interrompida. Os lotes já adicionados foram mantidos; nenhum original foi alterado.");}finally{importing.set(false);}});
+      check();if(batch.length()>0)emit(request,"batch","items",batch);emit(request,"done","processed",processed,"errors",errors,"skipped",skipped,"cancelled",false,"lastError",lastError);
+    }catch(InterruptedIOException|OperationCanceledException e){emit(request,"done","processed",processed,"errors",errors,"skipped",skipped,"cancelled",true,"lastError",lastError);}catch(Exception e){error(request,"Importação interrompida. Os lotes já adicionados foram mantidos; nenhum original foi alterado.");}finally{importing.set(false);}});
   }
   static String hex(byte[] bytes){StringBuilder s=new StringBuilder();for(byte b:bytes)s.append(String.format(Locale.ROOT,"%02x",b&255));return s.toString();}
   void validate(String request,String json){worker.execute(()->{try{JSONArray ids=new JSONArray(json),result=new JSONArray();for(int i=0;i<ids.length();i++){String id=ids.optString(i);if(!MainActivity.validId(id))continue;JSONObject r=NativeMusicFiles.record(context,id);if(r==null||!r.has("nativeSource"))continue;result.put(new JSONObject().put("id",id).put("uri",r.getJSONObject("nativeSource").optString("uri")).put("contentHash",r.optString("contentHash")).put("availability",(NativeMusicFiles.checkedUri(context,r)!=null||OndaVault.has(context,id)||NativeMusicFiles.legacyFallback(context,id))?"available":"unavailable"));}emit(request,"done","items",result);}catch(Exception e){error(request,"Não foi possível conferir os arquivos. Tente atualizar novamente.");}});}

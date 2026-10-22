@@ -37,7 +37,7 @@ public class NativeExplorerTest {
     explorer.list("root",NativeExplorer.mediaLocation("external","").toString());JSONArray top=finish("root").getJSONArray("items");assertEquals("Music",top.getJSONObject(0).getString("name"));
     JSONObject loc=NativeExplorer.mediaLocation("external","Music/");explorer.list("folder",loc.toString());JSONArray rows=finish("folder").getJSONArray("items");assertEquals(2,rows.length());assertTrue(rows.getJSONObject(0).getBoolean("directory"));
     explorer.importNodes("flat",new JSONArray().put(new JSONObject().put("directory",true).put("location",loc)).toString(),false,false);
-    JSONObject done=finish("flat");assertFalse(done.optBoolean("cancelled"));assertEquals(1,done.getInt("processed"));assertEquals(0,done.getInt("errors"));
+    JSONObject done=finish("flat");assertFalse(done.optBoolean("cancelled"));assertEquals(1,done.getInt("processed"));assertEquals(done.toString(),0,done.getInt("errors"));
     // All native references retain the original content URI and contain no copied media bytes.
     Map<String,List<JSONObject>> known=NativeMusicFiles.knownByHash(context);assertEquals(1,known.size());JSONObject record=known.values().iterator().next().get(0);
     assertEquals("content://media/external/audio/media/1",record.getJSONObject("nativeSource").getString("uri"));assertEquals("Tag original",record.getString("title"));assertFalse(record.has("file"));assertEquals(0,new File(context.getFilesDir(),"music").listFiles()==null?0:new File(context.getFilesDir(),"music").listFiles().length);
