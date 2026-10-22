@@ -21,7 +21,7 @@ const EYEBROW={madrugada:'O SOM BAIXINHO É TODO SEU',manha:'O DIA COMEÇA NO SE
 export function greeting(name,date=new Date()){const base=SALUTE[dayPeriod(date)],n=cleanName(name);return n?`${base}, ${n}`:base;}
 export const greetingEyebrow=(date=new Date())=>EYEBROW[dayPeriod(date)];
 
-export function setupWelcome({getTracks,discovery,openFolders,notify=()=>{},launch,doc=document,bridge=globalThis.OndaAndroid,storage=globalThis.localStorage}){
+export function setupWelcome({getTracks,discovery,explorer={},notify=()=>{},launch,doc=document,bridge=globalThis.OndaAndroid,storage=globalThis.localStorage}){
   const $=id=>doc.getElementById(id);
   let profile;try{profile=cleanProfile(JSON.parse(storage.getItem(PROFILE_KEY)||'{}'));}catch{profile=cleanProfile();}
   const save=()=>{try{storage.setItem(PROFILE_KEY,JSON.stringify(profile));}catch{}};
@@ -51,7 +51,7 @@ export function setupWelcome({getTracks,discovery,openFolders,notify=()=>{},laun
     if(nativeScope){try{bridge.setLibraryScope(profile.scope);}catch{}}
     if(scopeSelect)scopeSelect.value=profile.scope;
     const label=doc.querySelector('#music-discovery-dialog .discovery-scope strong');if(label)label.textContent=profile.scope==='device'?'Todo o aparelho':'Music + Download';
-    if(scanNow&&profile.scope==='device')discovery?.openWithDeviceScan?.();
+    if(scanNow&&profile.scope==='device')explorer.device?.();
   }
   if(scopeSelect){
     scopeSelect.closest('.settings-row').hidden=!nativeScope;
@@ -160,7 +160,8 @@ export function setupWelcome({getTracks,discovery,openFolders,notify=()=>{},laun
     if(skipped||!nativeScope||keepLibrary)return;
     setScope(choice);
     // A ação só começa depois de fechar a recepção: o Android pode pedir permissão.
-    setTimeout(()=>{if(choice==='device')discovery?.openWithDeviceScan?.();else openFolders?.();},250);
+    // 2026: as duas escolhas abrem o Onda Explorer (Pastas › Adicionar músicas), não o diálogo antigo.
+    setTimeout(()=>{if(choice==='device')explorer.device?.();else explorer.folders?.();},250);
   }
   dialog.querySelector('[data-finish]').addEventListener('click',()=>finish());
   // O Voltar do Android fecha o diálogo direto: conta como "pular" para não insistir a cada abertura.

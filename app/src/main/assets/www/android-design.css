@@ -43,3 +43,48 @@ html[data-glass=true] .bottom-dock:has(.section-navigation.is-icon-bar) :is(#pla
 .bottom-dock:has(.section-navigation.is-icon-bar) .seek-row>input::-webkit-slider-thumb{opacity:0}
 .bottom-dock:has(.section-navigation.is-icon-bar) .seek-row:is(.is-scrubbing,:has(input:active))>input::-webkit-slider-thumb{opacity:1}
 
+
+/* Polimento 2026 — Pastas no estilo Musicolet: cabeçalho com voltar, caminho e "⋯"; subpastas e músicas numa lista só. */
+.folder-browser-head{display:flex;align-items:center;gap:6px;min-height:44px;flex-wrap:nowrap}
+.folder-browser-head>.folder-up{flex:none;width:44px;height:44px;margin:0}
+.folder-browser-head>.folder-up svg{width:20px;height:20px}
+.folder-browser-head>.album-note{flex:1;min-width:0;margin:0}
+.folder-browser-head>.album-note:empty{display:block}
+.folder-browser-head>#folder-search-toggle{flex:none;width:44px;height:44px;margin-left:auto}
+.folder-browser-head>.folder-path:not([hidden])+.album-note:empty{display:none}
+.folder-path{display:flex;flex:1;align-items:center;gap:2px;min-width:0;overflow:hidden;white-space:nowrap}
+.folder-path::-webkit-scrollbar{display:none}
+.folder-path>button,.folder-path>span{flex:0 1 auto;min-width:24px;min-height:36px;padding:0 6px;overflow:hidden;border:0;border-radius:10px;background:none;color:var(--muted);font:inherit;font-size:13px;line-height:36px;text-overflow:ellipsis;cursor:pointer}
+.folder-path>span{color:var(--text);font-weight:600;cursor:default}
+.folder-path>i{flex:none;font-style:normal;font-size:13px;color:var(--muted)}
+.folder-search{position:relative;display:block;margin:6px 0 4px}
+.folder-search>svg{position:absolute;top:50%;left:13px;width:17px;height:17px;color:var(--muted);transform:translateY(-50%);pointer-events:none}
+.folder-search>input{box-sizing:border-box;width:100%;height:44px;padding:0 12px 0 38px;border:1px solid var(--border);border-radius:14px;background:var(--panel);color:var(--text);font:inherit;font-size:14px}
+.folder-search>input::placeholder{color:var(--muted);opacity:1}
+.folder-actions{display:flex;gap:8px;margin:8px 0 12px}
+.folder-actions>button{display:inline-flex;align-items:center;gap:8px}
+.folder-shelf{margin:4px 0 14px}
+.folder-shelf .folder-strip{margin:0;padding:0 0 2px}
+.folder-row-wrap{display:flex;align-items:center;gap:2px;min-width:0;border:1px solid var(--border);border-radius:16px;background:var(--onda-surface,var(--panel))}
+.folder-row-wrap>.folder-row{flex:1;min-width:0;border:0;background:none}
+.folder-row-wrap>.onda-menu>summary{width:42px;height:44px;color:var(--muted)}
+.folder-grid.is-tree+*{margin-top:0}
+/* As músicas da pasta seguem logo abaixo das subpastas, sem o cabeçalho da tabela. */
+#library[data-filter=folders] #folder-browser:not([hidden])~.track-table .track-table-head{display:none}
+#library[data-filter=folders] #folder-browser:not([hidden])~.track-table{margin-top:8px}
+
+/* Biblioteca: o topo fica só com título, abas e ordem. Busca mora em Pesquisar; "+ Playlist" vira "Criar…" em Playlists;
+   "Somente FLAC" entra no menu "⋯". Em Pastas, a barra de busca e as abas da Biblioteca somem. */
+body[data-section=files] #library .library-toolbar,
+body[data-section=folders] #library :is(.library-toolbar,.library-tabs,.sort-control,.library-filter-menu,.drop-zone),
+body[data-section=search] #library .new-playlist-button{display:none!important}
+.library-filter-menu{margin-left:2px}
+#library:is(.is-collection,[data-filter=playlists],[data-filter=videos],[data-filter=albums],[data-filter=artists],[data-filter=genres]) .library-filter-menu{display:none}
+.library-filter-menu .library-flac-filter{display:flex;align-items:center;gap:10px;min-height:44px;margin:0;padding:0 12px;border-radius:11px;font-size:14px;cursor:pointer}
+.library-filter-menu .library-flac-filter input{width:18px;height:18px;margin:0}
+
+/* Início: "Ver pastas" ao lado de Suas pastas. */
+.home-folders .home-section-heading{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.home-see-all{min-height:40px;padding:0 4px;border:0;background:none;color:var(--muted);font:inherit;font-size:13px;font-weight:600;cursor:pointer}
+.folder-up>svg,.icon-button>svg.is-back{transform:rotate(180deg)}
+.folder-path>button:first-child:not(:last-child){flex-shrink:4}

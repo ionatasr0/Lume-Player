@@ -1,2 +1,97 @@
-/* Explorer owns its screen; playback and the five-icon hotbar keep their styles. */
-.explorer-screen{padding:24px 20px 150px;color:#f4f4f4;background:#000;min-height:75vh;border-radius:24px;max-width:1000px;margin:auto}.explorer-heading h1{font-size:clamp(28px,7vw,44px);letter-spacing:-1.5px;margin:8px 0}.explorer-heading h1 span,.explorer-screen .eyebrow{color:#d0e89d}.explorer-heading p,.explorer-note{color:#aaa;line-height:1.6}.explorer-screen h2{font-size:17px;margin:25px 0 12px}.explorer-actions{display:flex;flex-wrap:wrap;gap:8px;margin:15px 0}.explorer-screen button,.explorer-hint button{min-height:44px}.explorer-screen .primary-button,.explorer-confirm .primary-button{background:#d0e89d;color:#101010}.explorer-screen .subtle-button{background:#252525;color:#e4e4e4;border:1px solid #363636;border-radius:14px;padding:10px 14px}.explorer-list{display:grid;gap:8px}.explorer-row{display:flex;align-items:center;gap:8px;background:#171717;border:1px solid #292929;border-radius:18px;padding:10px;min-width:0}.explorer-row .explorer-open{flex:1;min-width:0;text-align:left;display:flex;align-items:center;gap:12px;padding:10px;background:none;border:0;color:inherit;font:inherit;overflow-wrap:anywhere}.explorer-row button.explorer-open{display:block}.explorer-open strong{font-size:14px;display:block}.explorer-open small{display:block;color:#a6a6a6;font-size:12px;line-height:1.5;margin-top:4px}.explorer-row input{flex-shrink:0;width:22px;height:22px;accent-color:#d0e89d}.explorer-filters{display:flex;flex-wrap:wrap;gap:12px;margin:18px 0}.explorer-filters label{flex:1;min-width:140px;font-size:12px;color:#bbb}.explorer-filters input,.explorer-filters select{display:block;width:100%;box-sizing:border-box;margin-top:7px;background:#202020;color:#eee;border:1px solid #3a3a3a;border-radius:14px;padding:12px;font:inherit;min-height:44px}#explorer-path{display:flex;flex-wrap:wrap;gap:6px;padding-top:20px}#explorer-path button{font-size:12px;overflow-wrap:anywhere;max-width:100%}.explorer-progress{margin-top:18px;line-height:1.6;font-size:14px}.explorer-progress progress{width:100%;accent-color:#d0e89d}.explorer-screen .is-error{color:#ffb6ab}.explorer-hint{border-radius:18px;padding:16px;background:var(--surface,#202020);margin-bottom:16px}.explorer-hint p{font-size:13px;line-height:1.5}.explorer-confirm{max-width:440px;width:calc(100% - 40px);box-sizing:border-box;padding:24px;background:#181818;color:#eee;border:1px solid #444;border-radius:24px}.explorer-confirm::backdrop{background:#000a}.explorer-confirm label{display:flex;align-items:center;gap:10px;min-height:44px}.explorer-confirm input{accent-color:#d0e89d}.explorer-screen button:focus-visible{outline:2px solid #d0e89d;outline-offset:3px}.explorer-screen [hidden],.explorer-hint[hidden]{display:none!important}@media(max-width:420px){.explorer-screen{padding:20px 12px 145px}.explorer-row{flex-wrap:wrap}.explorer-row .explorer-open{flex-basis:60%}.explorer-row>.subtle-button{padding:8px 10px;font-size:12px}}
+/* Onda Explorer (Pastas › Adicionar músicas). Só variáveis do tema: funciona no escuro, no claro e no Glass.
+   Uma ação principal por tela; o resto fica no menu "⋯". */
+.explorer-screen{display:grid;gap:14px;max-width:1000px;margin:0 auto;padding:4px 0 150px;color:var(--text)}
+.explorer-screen [hidden],.explorer-hint[hidden]{display:none!important}
+.explorer-top,.explorer-browser-top{display:flex;align-items:center;gap:10px;min-height:48px}
+.explorer-title{flex:1;min-width:0}
+.explorer-title h2{margin:0;overflow:hidden;font-size:22px;font-weight:700;letter-spacing:-.4px;white-space:nowrap;text-overflow:ellipsis}
+.explorer-title p{margin:2px 0 0;font-size:12.5px;color:var(--muted)}
+.explorer-label{margin:18px 2px 8px;font-size:12px;font-weight:600;letter-spacing:.4px;text-transform:uppercase;color:var(--muted)}
+#explorer-roots,#explorer-browser{display:grid;gap:0}
+.explorer-list{display:grid;gap:6px}
+.explorer-empty{margin:0;padding:6px 4px;font-size:13px;color:var(--muted)}
+.explorer-actions{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0 0}
+.explorer-actions>button{display:inline-flex;align-items:center;gap:8px}
+.explorer-actions svg{width:18px;height:18px}
+
+/* Linhas no mesmo desenho das Pastas: ícone, nome, uma linha de detalhe. */
+.explorer-row{display:flex;align-items:center;gap:4px;min-width:0;padding:0 4px 0 0;border:1px solid var(--border);border-radius:16px;background:var(--onda-surface,var(--panel))}
+.explorer-row.is-error{border-style:dashed}
+.explorer-open{display:flex;flex:1;align-items:center;gap:14px;min-width:0;min-height:60px;padding:8px 10px;border:0;border-radius:16px;background:none;color:inherit;font:inherit;text-align:left;cursor:pointer}
+.explorer-open>span:not(.folder-row-icon){display:grid;flex:1;gap:2px;min-width:0}
+.explorer-open strong{overflow:hidden;font-size:14.5px;font-weight:600;white-space:nowrap;text-overflow:ellipsis}
+.explorer-open small{overflow:hidden;font-size:12px;color:var(--muted);white-space:nowrap;text-overflow:ellipsis;font-variant-numeric:tabular-nums}
+.explorer-chevron{flex:none;width:16px;height:16px;color:var(--muted)}
+.explorer-file input{flex:none;width:20px;height:20px;margin:0 11px;accent-color:var(--accent)}
+.explorer-row.is-imported .explorer-open small{color:var(--text)}
+.explorer-row>.icon-button{flex:none;width:40px;height:40px;color:var(--muted)}
+.explorer-row>.icon-button.liked{color:var(--text)}
+.explorer-row>.icon-button svg{width:19px;height:19px}
+
+.explorer-banner{display:flex;align-items:center;gap:14px;width:100%;min-height:64px;margin:4px 0 2px;padding:10px 12px 10px 10px;border:1px solid var(--border);border-radius:18px;background:var(--accent-dark);color:var(--text);font:inherit;text-align:left;cursor:pointer}
+.explorer-banner>span:nth-child(2){display:grid;flex:1;gap:2px;min-width:0}
+.explorer-banner small{font-size:12px;color:var(--muted)}
+.explorer-banner>svg:last-child{width:16px;height:16px;color:var(--muted)}
+.explorer-more-info{margin-top:18px;font-size:13px;color:var(--muted)}
+.explorer-more-info summary{width:max-content;min-height:44px;padding:12px 2px;cursor:pointer;color:var(--text);font-weight:600}
+.explorer-more-info p{margin:0 2px;line-height:1.55}
+
+/* Caminho curto: Fontes › … › pasta-mãe › pasta. Uma linha, sem quebrar o layout. */
+#explorer-path{display:flex;flex:1;align-items:center;gap:2px;min-width:0;overflow:hidden;white-space:nowrap}
+.explorer-crumb{flex:0 1 auto;min-width:0;max-width:40vw;min-height:36px;padding:0 6px;overflow:hidden;border:0;border-radius:10px;background:none;color:var(--muted);font:inherit;font-size:13px;text-overflow:ellipsis;cursor:pointer}
+.explorer-crumb[aria-current]{color:var(--text);font-weight:600}
+.explorer-sep{flex:none;color:var(--muted);font-size:13px}
+.explorer-summary{min-height:18px;margin:2px 2px 0;font-size:12.5px;color:var(--muted);font-variant-numeric:tabular-nums}
+
+/* Busca e filtros legíveis: campos com o fundo do tema, setas visíveis. */
+.explorer-filters{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:8px;margin:12px 0}
+.explorer-search{position:relative;display:block}
+.explorer-search>svg{position:absolute;top:50%;left:13px;width:17px;height:17px;color:var(--muted);transform:translateY(-50%);pointer-events:none}
+.explorer-filters input,.explorer-filters select{box-sizing:border-box;width:100%;height:44px;border:1px solid var(--border);border-radius:14px;background:var(--panel);color:var(--text);font:inherit;font-size:14px}
+.explorer-filters input{padding:0 12px 0 38px}
+.explorer-filters input::placeholder{color:var(--muted);opacity:1}
+.explorer-filters select{padding:0 30px 0 12px;-webkit-appearance:none;appearance:none;cursor:pointer;
+  background-image:linear-gradient(45deg,transparent 50%,var(--muted) 50%),linear-gradient(135deg,var(--muted) 50%,transparent 50%);background-position:calc(100% - 17px) 19px,calc(100% - 12px) 19px;background-size:5px 5px;background-repeat:no-repeat}
+.explorer-more{justify-self:center;margin-top:10px}
+
+.explorer-progress{display:grid;gap:8px}
+.explorer-progress progress{width:100%;height:4px;accent-color:var(--accent)}
+.explorer-progress p{min-height:18px;margin:0;font-size:13px;line-height:1.5;color:var(--muted)}
+.explorer-screen .is-error{color:var(--danger,#e5484d)}
+
+/* Menu "⋯" (Explorer, Pastas e Biblioteca): abre como folha na base da tela, acima do player e da barra —
+   nunca cortado por uma lista com overflow. Tocar fora (no véu) fecha. */
+.onda-menu{position:relative;flex:none}
+.onda-menu>summary{display:grid;place-items:center;width:44px;height:44px;list-style:none;cursor:pointer;color:var(--text);border-radius:50%}
+.onda-menu>summary::-webkit-details-marker{display:none}
+.onda-menu>summary svg{width:20px;height:20px}
+.onda-menu[open]>summary{background:var(--accent-dark)}
+.onda-menu[open]>summary::before{content:"";position:fixed;inset:0;z-index:1190;background:#0008;cursor:default}
+.onda-menu-list{position:fixed;left:12px;right:12px;bottom:calc(12px + env(safe-area-inset-bottom,0px));z-index:1200;display:grid;max-width:520px;max-height:70vh;margin:0 auto;padding:8px;overflow-y:auto;border:1px solid var(--border);border-radius:24px;background:var(--dock-surface,var(--panel));box-shadow:0 -10px 40px #0006;animation:onda-menu-in .2s cubic-bezier(.16,1,.3,1)}
+.onda-menu-list>button{min-height:50px;padding:0 16px;border:0;border-radius:14px;background:none;color:var(--text);font:inherit;font-size:15px;text-align:left;cursor:pointer}
+.onda-menu-list>button:hover,.onda-menu-list>button:focus-visible{background:var(--accent-dark)}
+.onda-menu-list>button:disabled{opacity:.45}
+.onda-menu-list>button[aria-checked=true]{font-weight:600}
+.onda-menu-list>hr{width:calc(100% - 24px);height:1px;margin:6px auto;border:0;background:var(--border)}
+@keyframes onda-menu-in{from{opacity:0;transform:translateY(24px)}}
+@media(prefers-reduced-motion:reduce){.onda-menu-list{animation:none}}
+
+/* Sugestão para biblioteca pequena (Biblioteca). */
+.explorer-hint{display:flex;align-items:center;gap:12px;margin:0 0 14px;padding:10px 6px 10px 10px;border:1px solid var(--border);border-radius:18px;background:var(--onda-surface,var(--panel))}
+.explorer-hint>div{flex:1;min-width:0}
+.explorer-hint strong{display:block;font-size:14px}
+.explorer-hint p{margin:2px 0 0;font-size:12px;line-height:1.4;color:var(--muted)}
+.explorer-hint .primary-button{min-height:40px;padding:0 14px}
+.explorer-hint .icon-button{width:40px;height:40px;color:var(--muted)}
+
+.explorer-confirm{box-sizing:border-box;width:calc(100% - 40px);max-width:420px;padding:22px;border:1px solid var(--border);border-radius:24px;background:var(--panel);color:var(--text)}
+.explorer-confirm::backdrop{background:#000a}
+.explorer-confirm h2{margin:0 0 6px;font-size:19px}
+.explorer-confirm p{margin:0 0 10px;color:var(--muted);font-size:13.5px}
+.explorer-confirm label{display:flex;align-items:center;gap:10px;min-height:44px}
+.explorer-confirm input{width:20px;height:20px;accent-color:var(--accent)}
+.explorer-confirm .explorer-actions{justify-content:flex-end}
+.explorer-screen button:focus-visible,.explorer-confirm button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+@media(max-width:380px){.explorer-filters{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.explorer-search{grid-column:1/-1}}
+.explorer-hint strong,.explorer-hint p{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+@media(max-width:420px){.explorer-hint>.folder-row-icon{display:none}.explorer-hint{padding-left:14px}}

@@ -90,7 +90,7 @@ const put=IDBObjectStore.prototype.put;IDBObjectStore.prototype.put=function(rec
 click('discovery-confirm');await until(()=>!$('music-discovery-dialog').open);IDBObjectStore.prototype.put=put;
 rows=await readStore();assert.equal(await rows.find(t=>t.id==='a').file.text(),'song-a');assert.deepEqual(cleanup,[]);assert.ok(legacyPrivate.has('a'));untouched();
 // Retry preserves the old ID and edits, commits without audio bytes, then requests cleanup.
-document.querySelector('[data-identify-music]').click();click('discovery-native');await until(()=>$('discovery-review').hidden===false);click('discovery-confirm');await until(()=>!$('music-discovery-dialog').open);
+click('android-link-originals');click('discovery-native');await until(()=>$('discovery-review').hidden===false);click('discovery-confirm');await until(()=>!$('music-discovery-dialog').open);
 rows=await readStore();const linked=rows.find(t=>t.id==='a');assert.equal(linked.file,undefined);assert.equal(linked.title,'Minha faixa');assert.equal(linked.album,'Águas claras');assert.equal(linked.metadataEditedAt,123);assert.equal(linked.storageVersion,3);assert.equal(linked.nativeSource.uri,sourceA.nativeSource.uri);assert.deepEqual(cleanup,['a']);assert.ok(legacyPrivate.has('a'),'active legacy file is retained until release');
 assert.equal(await rows.find(t=>t.id==='b').file.text(),'song-b');assert.equal(await rows.find(t=>t.id==='c').file.text(),'song-c');assert.deepEqual(settings().queue,['a','b','c','new-song']);untouched();
 let playlists=await readStore('playlists');assert.deepEqual(playlists[0].trackIds,['c','a','b']);

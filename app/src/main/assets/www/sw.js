@@ -1,5 +1,5 @@
 /* ONDA offline shell. Bump VERSION whenever a cached application asset changes. */
-const VERSION = '1.9.2';
+const VERSION = '1.9.3';
 const CACHE_PREFIX = 'onda-offline-';
 const CACHE_NAME = CACHE_PREFIX + VERSION;
 const BASE = self.registration.scope;

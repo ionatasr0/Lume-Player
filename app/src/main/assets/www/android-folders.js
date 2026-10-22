@@ -115,3 +115,27 @@ export function treeNode(roots,path){
 export function treeChildren(node){return [...(node?.children.values()||[])].sort((a,b)=>a.name.localeCompare(b.name,'pt-BR',{sensitivity:'base',numeric:true}));}
 /** Caminho da árvore até a pasta-mãe de um grupo (para "voltar" cair no lugar certo). */
 export function parentPath(group){const parts=group.path&&group.path!=='/'?group.path.split('/'):[];return [group.storage,...parts.slice(0,-1)];}
+/** Todas as músicas de um nó, com as das subpastas (para "Tocar com subpastas"). */
+export function subtreeTracks(node){const out=[];const walk=n=>{if(!n)return;if(n.group)out.push(...n.group.tracks);for(const c of treeChildren(n))walk(c);};walk(node);return out;}
+/** Ordem das músicas dentro de uma pasta: nome do arquivo, número da faixa ou mais recentes. */
+export const FOLDER_SORTS={name:'Nome do arquivo',track:'Número da faixa',recent:'Mais recentes'};
+export function sortFolderTracks(tracks,mode='name'){
+  const name=t=>String(t.fileName||t.title||''),cmp=(a,b)=>name(a).localeCompare(name(b),'pt-BR',{sensitivity:'base',numeric:true});
+  const list=[...(tracks||[])];
+  if(mode==='track')return list.sort((a,b)=>(Number(a.discNumber)||0)-(Number(b.discNumber)||0)||(Number(a.trackNumber)||1e6)-(Number(b.trackNumber)||1e6)||cmp(a,b));
+  if(mode==='recent')return list.sort((a,b)=>(Number(b.addedAt)||0)-(Number(a.addedAt)||0)||cmp(a,b));
+  return list.sort(cmp);
+}
+/** "1 h 12 min", "48 min" ou "" (sem duração conhecida). */
+export function totalDuration(tracks){const s=(tracks||[]).reduce((n,t)=>n+(Number(t.duration)||0),0),m=Math.round(s/60);return !s?'':m>=60?`${Math.floor(m/60)} h ${m%60} min`:`${Math.max(1,m)} min`;}
+const RECENT='onda:recent-folders';
+export function loadRecentFolders(storage=globalThis.localStorage){try{const v=JSON.parse(storage?.getItem(RECENT)||'[]');return Array.isArray(v)?v.filter(x=>typeof x==='string').slice(0,12):[];}catch{return [];}}
+export function rememberFolder(id,storage=globalThis.localStorage){const next=[id,...loadRecentFolders(storage).filter(x=>x!==id)].slice(0,12);try{storage?.setItem(RECENT,JSON.stringify(next));}catch{}return next;}
+/** Estante "Suas pastas": fixadas primeiro, depois as tocadas há pouco; sem nenhuma, as que têm mais músicas. */
+export function folderShelf(folders,{pinned=[],recent=[],limit=8}={}){
+  const byId=new Map((folders||[]).map(f=>[f.id,f])),seen=new Set(),out=[];
+  const add=f=>{if(f&&!seen.has(f.id)&&out.length<limit){seen.add(f.id);out.push(f);}};
+  pinned.forEach(id=>add(byId.get(id)));recent.forEach(id=>add(byId.get(id)));
+  if(!out.length)[...(folders||[])].sort((a,b)=>b.tracks.length-a.tracks.length).slice(0,Math.min(limit,6)).forEach(add);
+  return out;
+}

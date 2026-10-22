@@ -52,19 +52,17 @@ const stage=process.argv[2]||'all';
   await page.locator('#section-files').click();await page.evaluate(()=>document.getElementById('tab-all').click());await page.waitForTimeout(300);
   assert.equal(await page.locator('#tab-videos,#video-count').count(),0,'aba Vídeos removida');
   assert.ok(!(await page.locator('#drop-zone').textContent()).toLowerCase().includes('vídeo'),'importação sem vídeo');
-  const card=page.locator('#files-screen .identify-music');
-  assert.ok(await card.isVisible(),'sugestão aparece antes de dispensar');
-  await shot('etapa0-sugestao');
-  await page.locator('[data-identify-dismiss]').click();
-  assert.ok(!(await card.isVisible()),'X esconde a sugestão');
-  assert.equal(await page.evaluate(()=>localStorage.getItem('onda:identify-dismissed')),'1');
-  await page.reload();await page.waitForTimeout(400);await page.locator('#section-files').click();await page.evaluate(()=>document.getElementById('tab-all').click());await page.waitForTimeout(200);
-  assert.ok(!(await page.locator('#files-screen .identify-music').isVisible()),'continua escondida depois de reabrir');
+  // 2026: o antigo "Identificar músicas" saiu da interface; a sugestão agora leva ao Explorer (Pastas › Adicionar músicas).
+  assert.equal(await page.locator('#files-screen .identify-music,[data-identify-music]').count(),0,'sem o explorador antigo');
+  const card=page.locator('#files-screen .explorer-hint');
+  if(await card.isVisible()){await shot('etapa0-sugestao');await card.locator('[data-dismiss]').click();assert.ok(!(await card.isVisible()),'X esconde a sugestão');
+    assert.equal(await page.evaluate(()=>localStorage.getItem('onda:explorer-hint-dismissed')),'true');}
+  await page.reload();await page.waitForTimeout(400);await page.locator('#section-files').click();await page.waitForTimeout(200);
+  assert.ok(!(await page.locator('#files-screen .explorer-hint').isVisible()),'continua escondida depois de reabrir');
   await shot('etapa0-sem-sugestao');
-  // A identificação continua disponível nas Configurações e o seletor nativo pede só áudio.
+  // Vincular originais de versões anteriores continua nas Configurações (usa a revisão em lote).
   await page.locator('#section-settings').click();await page.waitForTimeout(300);
-  const link=page.locator('#settings-screen .settings-link[data-identify-music]');assert.equal(await link.count(),1);
-  await link.click();assert.ok(await page.locator('#music-discovery-dialog[open]').count(),'diálogo abre pelas Configurações');
+  await page.locator('#android-link-originals').click();assert.ok(await page.locator('#music-discovery-dialog[open]').count(),'revisão abre pelas Configurações');
   await page.keyboard.press('Escape');
   await page.locator('#section-files').click();await page.evaluate(()=>document.getElementById('tab-all').click());await page.waitForTimeout(200);await page.locator('#drop-zone').click();await page.waitForTimeout(300);
   await page.evaluate(()=>document.querySelector('#discovery-files')?.click());await page.waitForTimeout(200);
