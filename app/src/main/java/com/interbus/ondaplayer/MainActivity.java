@@ -69,7 +69,8 @@ public final class MainActivity extends Activity {
     setVolumeControlStream(android.media.AudioManager.STREAM_MUSIC);
     root = new FrameLayout(this);
     String launchTheme=NativeSessionStore.theme(this);
-    int launchColor="amoled".equals(launchTheme)?Color.BLACK:"light".equals(launchTheme)?Color.rgb(245,247,241):Color.rgb(16,18,16);
+    // 0.200 b3: escuro = preto profundo; claro levemente azulado.
+    int launchColor="light".equals(launchTheme)?Color.rgb(245,247,252):Color.BLACK;
     root.setBackgroundColor(launchColor);
     root.setOnApplyWindowInsetsListener((v,insets) -> {
       if (Build.VERSION.SDK_INT >= 30) {
@@ -320,7 +321,7 @@ public final class MainActivity extends Activity {
       main.post(()->{
         boolean light="light".equals(theme);
         if(NativeSessionStore.setTheme(MainActivity.this,theme))OndaWidgets.updateAll(MainActivity.this);
-        int color=light?Color.rgb(245,247,241):"amoled".equals(theme)?Color.BLACK:Color.rgb(16,18,16);
+        int color=light?Color.rgb(245,247,252):Color.BLACK;
         root.setBackgroundColor(color);web.setBackgroundColor(color);getWindow().setStatusBarColor(color);getWindow().setNavigationBarColor(color);
         int flags=View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR|View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR;
         View decor=getWindow().getDecorView();decor.setSystemUiVisibility(light?decor.getSystemUiVisibility()|flags:decor.getSystemUiVisibility()&~flags);
@@ -337,7 +338,7 @@ public final class MainActivity extends Activity {
       if(!manager.isRequestPinAppWidgetSupported())return false;
       try{return manager.requestPinAppWidget(new ComponentName(MainActivity.this,"compact".equals(kind)?OndaCompactWidgetProvider.class:OndaWidgetProvider.class),null,null);}catch(RuntimeException e){return false;}
     }
-    @JavascriptInterface public String version(){return "0.200.21.10b2";}
+    @JavascriptInterface public String version(){return "0.200.21.10b3";}
     @JavascriptInterface public String listeningHistory(){return NativeSessionStore.listeningHistory(MainActivity.this).toString();}
     @JavascriptInterface public void inspectMusicFormats(String requestId,String ids){if(validId(requestId)&&ids!=null&&ids.length()<1000000)musicDiscovery.inspectFormats(requestId,ids);}
     @JavascriptInterface public String equalizerSettings(){return NativeEqualizer.snapshot(MainActivity.this);}

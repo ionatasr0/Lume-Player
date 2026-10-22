@@ -84,7 +84,8 @@ const server=http.createServer((req,res)=>{
  await page.locator('#section-home').click();await page.locator('#section-settings').click();assert.equal(await page.locator('#settings-screen').isVisible(),true);
  await page.locator('#settings-theme').selectOption('light');await page.locator('#settings-style').selectOption('glass');
  await page.locator('#section-home').click();await checkDock('home-light-glass');
- await page.locator('#section-settings').click();await page.locator('#settings-theme').selectOption('amoled');await page.locator('#settings-style').selectOption('original');await page.locator('#section-home').click();
+ // 0.200 b3: o Escuro é o preto profundo (AMOLED saiu da lista).
+ await page.locator('#section-settings').click();await page.locator('#settings-theme').selectOption('dark');await page.locator('#settings-style').selectOption('original');await page.locator('#section-home').click();
  assert.equal(await nativeTransport(),baseline,'settings and navigation cannot restart playback');
 
  // Genuine touch scrolling in the one shared queue page.

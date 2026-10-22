@@ -10,15 +10,15 @@
   --player-fill:rgb(255 255 255 / .09);
   --player-fill-strong:rgb(255 255 255 / .17);
   --player-line:rgb(255 255 255 / .1);
-  --player-tint:color-mix(in srgb, rgb(var(--art)) 30%, #0d0f0c);
-  --player-tint-deep:color-mix(in srgb, rgb(var(--art)) 16%, #0b0c0a);
+  --player-tint:color-mix(in srgb, rgb(var(--art)) 30%, #0c0d0f);
+  --player-tint-deep:color-mix(in srgb, rgb(var(--art)) 16%, #0a0a0c);
   color:var(--player-ink);isolation:isolate;
 }
 html[data-theme=amoled] #expanded-player.is-expanded{--player-tint:color-mix(in srgb, rgb(var(--art)) 22%, #000);--player-tint-deep:color-mix(in srgb, rgb(var(--art)) 9%, #000)}
 html[data-theme=light] #expanded-player.is-expanded{
-  --player-ink:#1d2416;--player-soft:rgb(29 36 22 / .66);--player-faint:rgb(29 36 22 / .36);
-  --player-fill:rgb(29 36 22 / .06);--player-fill-strong:rgb(29 36 22 / .1);--player-line:rgb(29 36 22 / .1);
-  --player-tint:color-mix(in srgb, rgb(var(--art)) 24%, #f7f8f3);--player-tint-deep:color-mix(in srgb, rgb(var(--art)) 10%, #f7f8f3);
+  --player-ink:#151925;--player-soft:rgb(21 25 37 / .66);--player-faint:rgb(21 25 37 / .36);
+  --player-fill:rgb(21 25 37 / .06);--player-fill-strong:rgb(21 25 37 / .1);--player-line:rgb(21 25 37 / .1);
+  --player-tint:color-mix(in srgb, rgb(var(--art)) 24%, #f2f5f9);--player-tint-deep:color-mix(in srgb, rgb(var(--art)) 10%, #f2f5f9);
 }
 /* Sem cor da capa ainda calculada (ou sem capa real): fundo do próprio tema. */
 #expanded-player.is-expanded:not([data-has-art=true]){--player-tint:var(--bg);--player-tint-deep:var(--bg)}
@@ -29,9 +29,9 @@ html[data-theme=light] #expanded-player.is-expanded{
 .player-ambient{position:absolute;inset:0;overflow:hidden;pointer-events:none;z-index:-1;contain:strict;background:var(--bg);will-change:transform}
 .ambient-layer{position:absolute;left:0;top:0;width:25%;height:25%;transform:scale(4);transform-origin:0 0;contain:strict;background-position:center;background-size:cover;opacity:0;transition:opacity 650ms ease}
 .ambient-layer.is-visible{opacity:1}
-.ambient-layer::after{content:'';position:absolute;inset:0;background:linear-gradient(165deg,rgb(8 10 9 / .62),rgb(8 10 9 / .72) 52%,rgb(8 10 9 / .94))}
+.ambient-layer::after{content:'';position:absolute;inset:0;background:linear-gradient(165deg,rgb(8 8 10 / .62),rgb(8 8 10 / .72) 52%,rgb(8 8 10 / .94))}
 html[data-theme=amoled] .ambient-layer::after{background:linear-gradient(165deg,rgb(0 0 0 / .72),rgb(0 0 0 / .84) 58%,#000)}
-html[data-theme=light] .ambient-layer::after{background:linear-gradient(165deg,rgb(248 249 244 / .87),rgb(248 249 244 / .92) 58%,rgb(248 249 244 / .98))}
+html[data-theme=light] .ambient-layer::after{background:linear-gradient(165deg,rgb(243 246 250 / .87),rgb(243 246 250 / .92) 58%,rgb(243 246 250 / .98))}
 #expanded-player[data-background=reduced] .player-ambient{opacity:.35}
 #expanded-player[data-background=off] .player-ambient{display:none}
 #expanded-player:not(.is-expanded) .player-ambient{display:none}

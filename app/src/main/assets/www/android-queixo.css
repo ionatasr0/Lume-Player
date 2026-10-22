@@ -2,7 +2,7 @@
 #expanded-player.is-expanded #expanded-pages{display:block;position:relative;overflow:hidden;scroll-snap-type:none;touch-action:pan-y pinch-zoom}
 #expanded-player.is-expanded #expanded-main-page,#expanded-player.is-expanded #expanded-queue-page{position:absolute;inset:0;max-height:100%;width:100%;height:100%;overflow:hidden;min-width:0}
 #expanded-player.is-expanded #expanded-main-page{touch-action:pan-y pinch-zoom}
-#expanded-player.is-expanded #expanded-queue-page{z-index:2;background:var(--bg,#101210);visibility:hidden;pointer-events:none}
+#expanded-player.is-expanded #expanded-queue-page{z-index:2;background:var(--bg,#101012);visibility:hidden;pointer-events:none}
 #expanded-player.is-expanded #expanded-queue-page[aria-hidden=false],#expanded-player.is-expanded #expanded-queue-page[data-transitioning]{visibility:visible;pointer-events:auto}
 #expanded-player.is-expanded[data-page=queue]>.expanded-header,#expanded-player.is-expanded[data-page=queue]>#expanded-grabber{display:none}
 #expanded-player.is-expanded .expanded-queue-section{display:flex;flex-direction:column;max-width:900px;height:100%;padding:0;min-height:0;overflow:hidden}

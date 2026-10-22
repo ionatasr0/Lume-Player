@@ -50,7 +50,7 @@ p=web/'equalizer.js';s=p.read_text().replace('future web/native ten-band process
 p=web/'audio-engine.js';s=p.read_text().replace('  function activate() {','  function activate() {\n    if(media.nativeBacked) return Promise.resolve(false);')
 s=s.replace('context.createMediaElementSource(media)','context.createMediaElementSource(media.element || media)');p.write_text(s)
 p=web/'index.html';s=p.read_text().replace('neste navegador','neste aplicativo').replace('deste navegador','deste aplicativo')
-s=s.replace('Versão 1.9.1 · Como funciona e atalhos.','Android 0.200.21.10b2 · Base web 1.9.1.')
+s=s.replace('Versão 1.9.1 · Como funciona e atalhos.','Android 0.200.21.10b3 · Base web 1.9.1.')
 s=s.replace('  <link rel="stylesheet" href="player-pages.css">','  <link rel="stylesheet" href="player-pages.css">\n  <link rel="stylesheet" href="android-enhancements.css">')
 s=s.replace('Transparência estática e leve, sem desfoque ou reflexos em movimento.','Transparência, bordas e reflexos estáticos. Sem movimento ou desfoque contínuo.')
 s=s.replace('Em preparação · ainda não altera o áudio.','<span id="equalizer-summary">Desligado · toque para ajustar</span>')

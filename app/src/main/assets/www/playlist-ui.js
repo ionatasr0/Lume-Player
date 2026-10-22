@@ -1,5 +1,6 @@
 import {normalize} from './core.js';
 import {cleanPlaylist,selectPlaylistTracks,editPlaylistTracks,preparePlaylistCover} from './playlists.js';
+import {coverSvg,COVER_TEMPLATES,validCoverTemplate} from './android-covers.js';
 
 export function setupPlaylists({getTracks,getFilter,persist,erase,notify,onChange,onSelect,onPlay,onRemoveTrack,escape,icon}) {
   const $=id=>document.getElementById(id);
@@ -20,6 +21,8 @@ export function setupPlaylists({getTracks,getFilter,persist,erase,notify,onChang
   function coverMarkup(record) {
     const url=artwork(record);
     if(url)return `<img src="${escape(url)}" alt="">`;
+    // Capa do Onda: a arte escolhida com o nome atual da playlist.
+    if(validCoverTemplate(record.coverTemplate))return coverSvg(record.coverTemplate,record.name);
     const art=record.trackIds.map(id=>getTracks().find(t=>t.id===id)?.artwork).filter(Boolean).filter((value,index,all)=>all.indexOf(value)===index).slice(0,4);
     return art.length>1?`<span class="playlist-mosaic">${Array.from({length:4},(_,i)=>`<img src="${escape(art[i%art.length])}" alt="" loading="lazy">`).join('')}</span>`:art.length?`<img src="${escape(art[0])}" alt="">`:icon('logo');
   }
@@ -48,9 +51,14 @@ export function setupPlaylists({getTracks,getFilter,persist,erase,notify,onChang
   function setBusy(value) {busy=value;$('save-playlist').disabled=value;$('pick-playlist-cover').disabled=value;$('playlist-editor').toggleAttribute('data-busy',value);}
   function renderCover() {
     if(coverPreview)URL.revokeObjectURL(coverPreview);coverPreview=null;
+    const name=$('playlist-name').value.trim()||'Sua playlist';
     if(draft?.cover) {coverPreview=URL.createObjectURL(draft.cover);$('playlist-cover-preview').innerHTML=`<img src="${escape(coverPreview)}" alt="Prévia da capa">`;}
+    else if(validCoverTemplate(draft?.coverTemplate))$('playlist-cover-preview').innerHTML=coverSvg(draft.coverTemplate,'',{label:'Prévia da capa'}); // o nome aparece nas miniaturas e na capa salva
     else $('playlist-cover-preview').innerHTML=icon('image');
-    $('clear-playlist-cover').hidden=!draft?.cover;
+    $('clear-playlist-cover').hidden=!draft?.cover&&!draft?.coverTemplate;
+    // Capas do Onda: cada miniatura já mostra o nome que você está digitando.
+    const list=$('cover-templates');
+    if(list)list.innerHTML=COVER_TEMPLATES.map(t=>`<button type="button" class="cover-template" role="radio" data-cover-template="${t.id}" aria-checked="${!draft?.cover&&draft?.coverTemplate===t.id}" aria-label="Capa ${escape(t.name)}">${coverSvg(t.id,name)}</button>`).join('');
   }
   function renderEditorTracks() {
     if(!draft)return;
@@ -121,11 +129,13 @@ export function setupPlaylists({getTracks,getFilter,persist,erase,notify,onChang
     (target || [...$('playlist-editor-tracks').querySelectorAll('[data-pick-track]')].find(input=>input.dataset.pickTrack===id))?.focus({preventScroll:true});
   });
   $('pick-playlist-cover').addEventListener('click',()=>$('playlist-cover-input').click());
-  $('clear-playlist-cover').addEventListener('click',()=>{if(draft && !busy){draft.cover=null;renderCover();}});
+  $('clear-playlist-cover').addEventListener('click',()=>{if(draft && !busy){draft.cover=null;delete draft.coverTemplate;renderCover();}});
+  $('cover-templates')?.addEventListener('click',event=>{const button=event.target.closest('[data-cover-template]');if(!button||!draft||busy)return;draft.cover=null;draft.coverTemplate=button.dataset.coverTemplate;renderCover();$('cover-templates').querySelector(`[data-cover-template="${button.dataset.coverTemplate}"]`)?.focus({preventScroll:true});});
+  let coverNameTimer=0;$('playlist-name').addEventListener('input',()=>{clearTimeout(coverNameTimer);coverNameTimer=setTimeout(()=>{if(draft)renderCover();},120);});
   $('playlist-cover-input').addEventListener('change',async event=>{
     const file=event.target.files[0];if(!file || !draft || busy)return;
     const thisSession=session;setBusy(true);setEditorMessage('Preparando sua capa…');
-    try{const cover=await preparePlaylistCover(file);if(thisSession===session && draft){draft.cover=cover;renderCover();setEditorMessage();}}
+    try{const cover=await preparePlaylistCover(file);if(thisSession===session && draft){draft.cover=cover;delete draft.coverTemplate;renderCover();setEditorMessage();}}
     catch(error){if(thisSession===session)setEditorMessage(error.message);}
     finally{setBusy(false);event.target.value='';}
   });

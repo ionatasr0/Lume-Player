@@ -4,7 +4,9 @@ export function cleanPlaylist(record, availableIds = null) {
   const name=String(record?.name || '').trim().slice(0,80);
   if(!record || typeof record.id!=='string' || !name)return null;
   const trackIds=[...new Set(Array.isArray(record.trackIds) ? record.trackIds.filter(id=>typeof id==='string' && (!availableIds || availableIds.has(id))) : [])];
-  return {id:record.id,name,trackIds,cover:record.cover instanceof Blob ? record.cover : null,createdAt:Number(record.createdAt)||Date.now(),updatedAt:Number(record.updatedAt)||Date.now()};
+  // 0.200 b3: capa do Onda (arte azul com o nome da playlist). Só entra quando foi escolhida.
+  const template=typeof record.coverTemplate==='string'&&/^[a-z][a-z-]{1,29}$/.test(record.coverTemplate)?record.coverTemplate:null;
+  return {id:record.id,name,trackIds,cover:record.cover instanceof Blob ? record.cover : null,...(template?{coverTemplate:template}:{}),createdAt:Number(record.createdAt)||Date.now(),updatedAt:Number(record.updatedAt)||Date.now()};
 }
 
 export function selectPlaylistTracks(playlist,tracks,query='') {

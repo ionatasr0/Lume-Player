@@ -32,7 +32,7 @@ export async function drawStory(canvas,{title,artist,album,artwork,position=0,du
   ctx.fillStyle=`rgb(${r},${g},${b})`;ctx.fillRect(0,0,STORY_WIDTH,STORY_HEIGHT);
   if(img){ctx.save();ctx.filter='blur(70px) saturate(120%)';cover(ctx,img,-200,-200,STORY_WIDTH+400,STORY_HEIGHT+400);ctx.restore();}
   const veil=ctx.createLinearGradient(0,0,0,STORY_HEIGHT);
-  veil.addColorStop(0,'rgba(8,10,9,.35)');veil.addColorStop(.55,'rgba(8,10,9,.55)');veil.addColorStop(1,'rgba(8,10,9,.88)');
+  veil.addColorStop(0,'rgba(8,8,10,.35)');veil.addColorStop(.55,'rgba(8,8,10,.55)');veil.addColorStop(1,'rgba(8,8,10,.88)');
   ctx.fillStyle=veil;ctx.fillRect(0,0,STORY_WIDTH,STORY_HEIGHT);
   // Marca.
   ctx.fillStyle='#fff';ctx.font='700 64px Inter, system-ui, sans-serif';ctx.textBaseline='alphabetic';ctx.fillText('onda.',96,190);

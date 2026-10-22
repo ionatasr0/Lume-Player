@@ -1,6 +1,6 @@
 /* Android Alpha 7. Fixed optical layers: no blur, animation, JS or pointer tracking. */
-html[data-glass=true]{--home-glass-fill:rgba(24,33,27,.78);--home-glass-edge:rgba(231,250,246,.28);--home-glass-shine:rgba(255,255,255,.18);--home-glass-tint:rgba(151,210,193,.09)}
-html[data-glass=true][data-theme=light]{--home-glass-fill:rgba(255,255,255,.72);--home-glass-edge:rgba(170,191,180,.65);--home-glass-shine:rgba(255,255,255,.85);--home-glass-tint:rgba(127,175,157,.1)}
+html[data-glass=true]{--home-glass-fill:rgba(24,24,33,.78);--home-glass-edge:rgba(229,230,252,.28);--home-glass-shine:rgba(255,255,255,.18);--home-glass-tint:rgba(144,149,217,.09)}
+html[data-glass=true][data-theme=light]{--home-glass-fill:rgba(255,255,255,.72);--home-glass-edge:rgba(167,169,194,.65);--home-glass-shine:rgba(255,255,255,.85);--home-glass-tint:rgba(121,125,181,.1)}
 html[data-glass=true] #home-screen{background:radial-gradient(ellipse at 5% 0%,var(--home-glass-tint),transparent 55%),radial-gradient(ellipse at 100% 55%,var(--home-glass-tint),transparent 60%);border-radius:28px}
 html[data-glass=true] #home-screen :is(.hero,.home-playlist){background:linear-gradient(118deg,var(--home-glass-shine) 0%,transparent 29%,transparent 69%,var(--home-glass-tint) 100%),linear-gradient(170deg,rgba(255,255,255,.035),transparent 50%),var(--home-glass-fill);border:1px solid var(--home-glass-edge);box-shadow:inset 0 1px 0 var(--home-glass-shine),inset 0 -1px 0 rgba(0,0,0,.08),0 8px 22px rgba(0,0,0,.07);-webkit-backdrop-filter:none;backdrop-filter:none;filter:none}
 html[data-glass=true] #home-screen .hero-art-button{border:1px solid var(--home-glass-edge);box-shadow:inset 0 1px 0 var(--home-glass-shine)}

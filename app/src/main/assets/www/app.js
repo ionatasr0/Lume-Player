@@ -59,6 +59,8 @@ const storedFavorites = Array.isArray(saved.favorites) ? saved.favorites.filter(
 const state = { normalize:saved.normalize!==false, dynamicBackground:cleanBackground(saved.dynamicBackground), section:'home', homePlaylistId:typeof saved.homePlaylistId==='string' ? saved.homePlaylistId : null, tracks:[...demos], favorites:new Set(storedFavorites), filter:'all', query:'', sort:'recent', currentId:null, queue:[], baseQueue:[], shuffle:false, ...cleanAppearance(saved), equalizer:cleanEqualizer(saved.equalizer), repeat:['off','all','one'].includes(saved.repeat) ? saved.repeat : 'off', importing:false, expanded:false, layoutMode:'expanded', animations:saved.animations!==false, swipeTabs:saved.swipeTabs!==false, barCollapsed:saved.barCollapsed===true };
 // 0.200: quem estava no Escuro padrão passa a seguir o celular (Automático). Branco e AMOLED escolhidos ficam.
 if(saved.themeVersion!==2&&(!saved.theme||saved.theme==='dark'))state.theme='auto';
+// 0.200 b3: o Escuro virou preto profundo; quem usava AMOLED passa para o Escuro (são iguais agora).
+if(state.theme==='amoled')state.theme='dark';
 // O celular trocou de claro/escuro (ou o app voltou para a tela): reaplica se estiver em Automático.
 globalThis.__ondaSystemTheme=()=>{if(state.theme==='auto')updateAppearance();};
 matchMedia?.('(prefers-color-scheme: light)')?.addEventListener?.('change',()=>globalThis.__ondaSystemTheme());
@@ -108,7 +110,7 @@ function updateAppearance() {
   applyAppearance(document.documentElement,state);
   const shown=resolveTheme(state.theme,systemTheme()); // Automático: o tema que o celular está usando agora
   globalThis.OndaAndroid?.setAppearance?.(shown);
-  document.querySelector('meta[name="theme-color"]').content=shown==='light'?'#f5f7f1':shown==='amoled'?'#000000':'#101210';
+  document.querySelector('meta[name="theme-color"]').content=shown==='light'?'#f5f7fc':'#000000';
   $('settings-theme').value=state.theme;$('settings-style').value=state.glass?'glass':'original';$('settings-cover-style').value=playerView.coverStyle;$('settings-background').value=state.dynamicBackground;
 }
 

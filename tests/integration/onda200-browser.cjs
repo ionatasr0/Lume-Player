@@ -46,7 +46,9 @@ const init=({settings,system='dark'})=>{
   await page.reload();await page.waitForTimeout(700);assert.equal(await page.evaluate(()=>document.documentElement.dataset.theme),'light','escolha fixa continua');
   assert.deepEqual(errors,[]);await context.close();}
  {const {context,page}=await open({settings:{theme:'amoled',animations:false},system:'light'});
-  assert.equal(await page.evaluate(()=>document.documentElement.dataset.theme),'amoled','AMOLED escolhido antes continua');await context.close();}
+  assert.equal(await page.evaluate(()=>document.documentElement.dataset.theme),'dark','b3: AMOLED vira o Escuro (preto profundo)');
+  assert.equal(await page.evaluate(()=>getComputedStyle(document.body).backgroundColor),'rgb(0, 0, 0)','Escuro = preto profundo');
+  assert.equal(await page.locator('#settings-theme option[value=amoled]').count(),0);await context.close();}
 
  const {context,page,errors}=await open({settings:{theme:'dark',animations:false},system:'dark'});
  // 2) Pastas na Biblioteca.
@@ -127,6 +129,21 @@ const init=({settings,system='dark'})=>{
  assert.deepEqual(await page.evaluate(()=>nativeCommands.filter(c=>c.action==='fade').at(-1)),{action:'fade',enabled:true,ms:6000});
  assert.match(await page.locator('[data-fade-summary]').innerText(),/Ligado · desce nos últimos 6 s/);assert.equal(await page.locator('.labs-fade-curve').count(),1);
  await shot(page,'04-labs-fade');
+ // 6) b3: Capas do Onda — escolher a arte e o nome da playlist vai na capa.
+ await page.evaluate(()=>document.querySelectorAll('dialog[open]').forEach(d=>d.close()));
+ await page.locator('#section-files').click();await page.waitForTimeout(200);await page.locator('#tab-playlists').click();await page.waitForTimeout(200);
+ await page.evaluate(()=>document.getElementById('new-playlist').click());await page.waitForTimeout(300);
+ assert.equal(await page.locator('#cover-templates [data-cover-template]').count(),8);
+ await page.locator('#playlist-name').fill('Rock da Madrugada');await page.waitForTimeout(250);
+ assert.match(await page.locator('#cover-templates [data-cover-template="madrugada"]').innerHTML(),/>Rock da<\/text>[^]*>Madrugada<\/text>/,'miniatura já mostra o nome');
+ await page.locator('[data-cover-template="madrugada"]').click();assert.equal(await page.locator('[data-cover-template="madrugada"]').getAttribute('aria-checked'),'true');
+ await page.evaluate(()=>document.querySelector('[data-pick-track]').click());await page.locator('#save-playlist').click();await page.waitForTimeout(500);
+ assert.match(await page.locator('#playlist-detail-cover').innerHTML(),/class="onda-cover"[^]*>Rock da<\/text>/,'capa da playlist com o nome');
+ const stored=await page.evaluate(()=>new Promise(r=>{const q=indexedDB.open('onda-music',2);q.onsuccess=()=>{const t=q.result.transaction('playlists').objectStore('playlists').getAll();t.onsuccess=()=>r(t.result.map(p=>[p.name,p.coverTemplate]));};}));
+ assert.deepEqual(stored,[['Rock da Madrugada','madrugada']]);
+ await shot(page,'08-capa-playlist');
+ await page.locator('#section-home').click();await page.waitForTimeout(300);
+ assert.match(await page.locator('#home-playlists').innerHTML(),/onda-cover[^]*Rock da/,'capa também no Início');
  assert.deepEqual(errors,[],'sem erros na página');
  await context.close();await browser.close();server.close();
  console.log('Onda 0.200.21.10b1 browser QA passed: tema automático (segue e troca com o celular; escolha fixa mantida), Pastas (lista, pasta antiga perguntada ao Android, ouvir só a pasta, voltar), deslizar sem arrastar a capa, Forçar volume 300% com aviso, Fade de saída no Labs; b2: pastas em destaque, organizar, fixar no Início.');

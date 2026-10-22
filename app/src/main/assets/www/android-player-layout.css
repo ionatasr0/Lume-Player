@@ -66,7 +66,7 @@ body.bar-hidden{--player-clearance:92px}
 #expanded-player.is-expanded .expanded-actions>button{display:grid;place-items:center;flex:0 0 44px;width:44px;height:44px;min-width:44px;min-height:44px;max-width:44px;max-height:44px;border:1px solid var(--border);border-radius:50%;padding:0;margin:0;background:var(--panel);color:var(--muted)}
 #expanded-player.is-expanded .expanded-actions>button.active{color:var(--accent);border-color:var(--accent);background:var(--accent-dark)}
 #expanded-player.is-expanded .expanded-actions>button>svg{width:23px;height:23px;margin:0;padding:0}
-#expanded-player.is-expanded .expanded-actions #expanded-play{flex:0 0 68px;width:68px;height:68px;min-width:68px;min-height:68px;max-width:68px;max-height:68px;border:0;border-radius:50%;padding:0;margin:0;gap:0;background:var(--accent);color:var(--accent-ink,#25351a)}
+#expanded-player.is-expanded .expanded-actions #expanded-play{flex:0 0 68px;width:68px;height:68px;min-width:68px;min-height:68px;max-width:68px;max-height:68px;border:0;border-radius:50%;padding:0;margin:0;gap:0;background:var(--accent);color:var(--accent-ink,#192036)}
 #expanded-player.is-expanded #expanded-play>svg{width:31px;height:31px;margin:0}
 #expanded-player.is-expanded #expanded-play>span{display:none}
 #expanded-player.is-expanded .expanded-bottom-tools{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:52px;width:100%;margin:15px 0 0;padding:8px 0 0;border-top:1px solid var(--border)}

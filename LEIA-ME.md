@@ -1,3 +1,15 @@
+# Onda Player — 0.200.21.10b3 — Onda azul
+
+**versionName 0.200.21.10b3 · versionCode 28.**
+- Identidade azul no lugar do verde.
+- O Escuro virou preto profundo, com superfícies azul-naval.
+- Ícone novo.
+- **Capas do Onda**: 8 artes azuis para playlists, com o nome da playlist escrito na capa.
+
+[Notas](docs/RELEASE-0.200.21.10b3.md).
+
+---
+
 # Onda Player — 0.200.21.10b2 — Mais leve, Fade de saída e Pastas em destaque
 
 **versionName 0.200.21.10b2 · versionCode 27.**
