@@ -73,3 +73,21 @@ Reprodução: compilar os quatro arquivos puros (`DspConfig`, `BiquadDesigner`, 
 Usar a branch da Etapa 3 e preservar os commits do painel básico/headroom. Conferir o CI do commit final. Não substituir o painel básico do Claude por uma tela simulada. A Etapa 4 poderá reutilizar os contratos v2 para editor/curva interativa, FFT em worker e presets; efeitos de reverb/espacialização exigem algoritmos próprios e testes de cauda.
 
 Pendente de aparelho: codecs MP3/FLAC físicos, tela apagada, Bluetooth/USB, interrupção de foco, fade/temporizador/boost, continuidade A/B e bypass, consumo e p99 com o app sob carga. A suíte JVM/CI não substitui esses testes nem conclui a Etapa 5. O rollback funcional é voltar ao básico/desligar Pro; o EQ nativo anterior continua separado e mutuamente exclusivo.
+
+## Revisão de interface (Claude) — antes da Etapa 4
+
+Commit `cb0ce4e`. Só interface: DSP, contratos, comandos e ganchos `data-*` dos testes não mudaram.
+
+**Tremor ao arrastar (corrigido).** Cada resposta do nativo (cerca de 20 por segundo durante o arraste) trocava o status entre "Aguardando aplicação" (1 linha) e o texto ativo longo (2 linhas), empurrando a página inteira; as colunas das bandas também mudavam de largura com valores e rótulos. Medido no Chromium com um backend que responde como o nativo: um arraste de 40 passos movia 28–43 elementos 6.800–11.600 vezes; agora 0 no básico e no Pro com 10, 16 e 31 bandas.
+
+**Regras para as telas da Etapa 4** (editor de curva, FFT, presets, efeitos):
+- Texto que muda durante um gesto fica em linha de altura fixa, `white-space:nowrap` + reticências, algarismos `tabular-nums`.
+- Enquanto o Lab está ativo, uma edição não troca o texto de status: o ponto pulsante (`data-status=pending`) indica a confirmação pendente. Só mostrar "Aguardando aplicação" quando nada está confirmado. Continua valendo: nunca anunciar ACTIVE sem `audiolabchange`.
+- Colunas, rótulos e valores com largura fixa; rótulos curtos (`shortHz`: 126, 1,3k) que não quebram linha.
+- A curva desenhada vem de `proResponse` / `labResponse`, que reproduzem as mesmas seções RBJ do nativo; não desenhar curva interpolada que o áudio não executa.
+- A FFT deve desenhar num `<canvas>` de tamanho fixo, sem alterar layout por quadro.
+- Cores só por variáveis do tema (`--bg`, `--panel`, `--border`, `--text`, `--muted`, `--accent`): o neutro escuro e o claro funcionam sem regra extra.
+
+**Como medir de novo:** abrir o painel com um `media` falso que responde a `setAudioLab` com PENDING e depois ACTIVE (margem variando), arrastar uma banda e registrar por `requestAnimationFrame` o `getBoundingClientRect` dos controles. Critério: zero deslocamentos acima de 0,5 px.
+
+**Pendente de aparelho:** sensação do arraste vertical no WebView real (as barras usam `writing-mode: vertical-lr`, já usado pelo EQ antigo) e rolagem horizontal das 31/64 bandas com o dedo.
