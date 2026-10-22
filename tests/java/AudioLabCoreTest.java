@@ -27,7 +27,14 @@ public final class AudioLabCoreTest {
       }
       double[] gains=new double[10];java.util.Arrays.fill(gains,12);
       BiquadCascade extreme=new BiquadCascade(new DspConfig(true,gains,6,"custom"),1,rate,2);
-      near(-126,extreme.headroomDb,1e-10,"headroom includes every positive section");
+      check(extreme.headroomDb<-12&&extreme.headroomDb>-40,"headroom follows the combined curve, not a 126 dB sum");
+      for(double hz:new double[]{31,63,100,1000,16000}){
+        if(hz>.45*rate)continue;extreme.reset();double max=0;int settle=rate/2,total=rate;
+        for(int n=0;n<total;n++){double y=extreme.process(Math.sin(2*Math.PI*hz*n/rate),0);if(n>settle)max=Math.max(max,Math.abs(y));}
+        check(max<=1.005,"steady sine stays under full scale after headroom at "+hz+" Hz ("+max+")");
+      }
+      BiquadCascade warm=new BiquadCascade(DspConfig.preset("warm",true),1,rate,2);
+      check(warm.headroomDb<-4.5&&warm.headroomDb>-6,"Graves suaves keeps about 5 dB of margin, not 12 ("+warm.headroomDb+")");
       for(int n=0;n<10000;n++)check(Double.isFinite(extreme.process(n==0?1:0,0)),"finite impulse");
     }
     BiquadCascade lowRate=new BiquadCascade(DspConfig.preset("flat",true),1,8000,1);
