@@ -26,7 +26,7 @@ public class NativeExplorerTest {
   @Before public void prepare()throws Exception{
     context=RuntimeEnvironment.getApplication();
     Shadows.shadowOf((Application)context).grantPermissions(android.Manifest.permission.READ_EXTERNAL_STORAGE);
-    provider=new Provider();provider.attachInfo(context,new android.content.pm.ProviderInfo());
+    provider=new Provider();android.content.pm.ProviderInfo info=new android.content.pm.ProviderInfo();info.authority="media";provider.attachInfo(context,info);
     ShadowContentResolver.registerProviderInternal("media",provider);
     explorer=new NativeExplorer(context,(NativeExplorer.MetadataReader)(record,uri)->{try{record.put("format",record.optString("fileName").endsWith(".flac")?"FLAC":"MP3").put("title","Tag original").put("artist","Artista").put("duration",30);return true;}catch(Exception e){return false;}},events::add);
   }
@@ -64,7 +64,7 @@ public class NativeExplorerTest {
   }
   @Test public void authorizedTreeShowsEmptyFoldersAndPersistsUntilGrantRevoked()throws Exception{
     Uri tree=DocumentsContract.buildTreeDocumentUri("com.android.externalstorage.documents","primary:Music");
-    TreeProvider provider=new TreeProvider();provider.attachInfo(context,new android.content.pm.ProviderInfo());ShadowContentResolver.registerProviderInternal("com.android.externalstorage.documents",provider);
+    TreeProvider provider=new TreeProvider();android.content.pm.ProviderInfo info=new android.content.pm.ProviderInfo();info.authority="com.android.externalstorage.documents";provider.attachInfo(context,info);ShadowContentResolver.registerProviderInternal("com.android.externalstorage.documents",provider);
     context.getContentResolver().takePersistableUriPermission(tree,Intent.FLAG_GRANT_READ_URI_PERMISSION);
     assertTrue(NativeMusicFiles.rememberTree(context,tree));assertTrue(NativeMusicFiles.hasTreePermission(context,tree));
     explorer.selectedTree("chosen",tree);assertEquals("Music",finish("chosen").getString("name"));
