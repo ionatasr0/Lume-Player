@@ -6,3 +6,9 @@ local.properties
 *.apk
 *.apk.idsig
 node_modules/
+app/src/account/res/values/onda-account.xml
+app/google-services.json
+backend/.env*
+*service-account*.json
+firebase-debug.log
+firestore-debug.log

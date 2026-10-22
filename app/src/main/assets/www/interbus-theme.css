@@ -1,0 +1,60 @@
+/* Collectible visual layer. No audio, artwork processing, blur or frame loop. */
+html:root[data-edition=interbus_onda_limited_2026] {
+  color-scheme:dark; --bg:#0A1725; --panel:#10283d; --text:#D7E7F1;
+  --muted:#b2c9da; --faint:#9bb6ca; --border:#486980;
+  --accent:#79D8EF; --accent-dark:#193A56; --onda-surface:#10283d;
+  --onda-floating-surface:#193A56; --onda-surface-border:#486980;
+  --glass-fill:rgba(16,40,61,.96); --glass-border:#486980;
+  --glass-fill-strong:#10283d; --glass-solid:#10283d; --glass-edge:#486980;
+  --glass-ambient-1:#193A56; --glass-ambient-2:#10283d; --glass-ambient-3:#0A1725;
+  --glass-blur:0px; --glass-blur-strong:0px;
+}
+html:root[data-edition=interbus_onda_limited_2026] :is(body,.sidebar,.topbar,.expanded-player.is-expanded) {background:#0A1725;color:var(--text)}
+html:root[data-edition=interbus_onda_limited_2026] :is(.hero,.player,.home-playlist,.album-card,.playlist-card,.queue-panel.open,dialog,.expanded-volume,.volume-popover) {
+  background:linear-gradient(135deg,#193A56,#10283d);color:var(--text);border-color:#486980;
+  -webkit-backdrop-filter:none;backdrop-filter:none;
+}
+html:root[data-edition=interbus_onda_limited_2026] :is(.expanded-play,.play-button,.primary-button) {background:linear-gradient(145deg,#D7E7F1,#79D8EF);color:#0A1725;border:1px solid #d7e7f1;box-shadow:0 0 16px #79d8ef22}
+html:root[data-edition=interbus_onda_limited_2026] :is(.range,.expanded-seek input) {accent-color:#79D8EF;background:linear-gradient(to right,#79D8EF 0 var(--progress,0%),#486980 var(--progress,0%) 100%)}
+html:root[data-edition=interbus_onda_limited_2026] :is(.track-row.selected,.nav-item.active,.section-navigation>button.active) {background:#193A56;color:#79D8EF}
+html:root[data-edition=interbus_onda_limited_2026] :is(.settings-row strong,.settings-link strong,.expanded-details h2,.expanded-artist,.expanded-header,.back-to-library) {color:#D7E7F1}
+html:root[data-edition=interbus_onda_limited_2026] :is(input,select,.settings-row select) {background:#10283d;color:#D7E7F1;border-color:#486980}
+html:root[data-edition=interbus_onda_limited_2026] :is(.hero,.home-playlist) {border-top:2px solid #79D8EF}
+.onda-account-actions,.interbus-actions {display:flex;flex-wrap:wrap;gap:10px;margin-top:16px}
+:is(.onda-account-actions,.interbus-actions) button,.onda-account-dialog button {font:inherit;min-height:44px;padding:10px 16px;border:1px solid var(--border);border-radius:16px;background:var(--panel);color:var(--text);cursor:pointer}
+:is(.onda-account-actions,.interbus-actions) button:disabled {opacity:.6;cursor:default}
+:is(.onda-account-actions,.interbus-actions) button:focus-visible,.onda-account-dialog button:focus-visible {outline:3px solid var(--accent);outline-offset:3px}
+.interbus-card {margin-top:16px;border:1px solid #486980;border-radius:24px;background:linear-gradient(140deg,#193A56,#0A1725);padding:22px;color:#D7E7F1;overflow:hidden}
+.interbus-card h4 {font-size:1.3rem;margin:16px 0 8px;color:#D7E7F1}
+.interbus-card p {color:#b2c9da;line-height:1.55}
+.interbus-card .interbus-art {display:block;width:100%;height:116px;object-fit:contain;object-position:left}
+.interbus-card button {background:#193A56;color:#D7E7F1;border-color:#486980}
+.interbus-card #interbus-redeem,.interbus-card #interbus-activate {background:#79D8EF;color:#0A1725;border-color:#79D8EF;font-weight:700}
+.interbus-status {display:inline-block;border:1px solid #486980;padding:6px 10px;border-radius:99px;color:#D7E7F1;font-size:.85rem}
+.interbus-badge {display:block;color:#79D8EF;margin:16px 0;font-size:.85rem}
+.onda-account-dialog {max-width:420px;width:calc(100% - 32px);border:1px solid var(--border);border-radius:24px;padding:24px;background:var(--panel);color:var(--text)}
+.onda-account-dialog p {line-height:1.6}
+.onda-account-dialog::backdrop {background:#0009}
+.interbus-card [hidden],.onda-account-actions [hidden] {display:none!important}
+@media(prefers-reduced-motion:reduce) {.interbus-card *,.onda-account-dialog * {animation:none!important;transition:none!important}}
+@media(prefers-reduced-transparency:reduce) {html:root[data-edition=interbus_onda_limited_2026] :is(.hero,.player,.album-card,.playlist-card) {background:#10283d}}
+
+.interbus-brand-window {width:min(100%,320px);aspect-ratio:3.5;overflow:hidden;margin-bottom:12px}
+.interbus-brand-window img {display:block;width:100%;height:auto}
+html:root[data-edition=interbus_onda_limited_2026] :is(.settings-row small,.settings-link small,.settings-intro,.settings-section>p,.eyebrow,.source-label,.format-badge,.hero-description,.hero-artist) {color:#b2c9da}
+html:root[data-edition=interbus_onda_limited_2026] :is(.section-navigation,.bottom-dock .player,.collapsed-player) {background:#10283d;border-color:#486980;color:#D7E7F1}
+html:root[data-edition=interbus_onda_limited_2026] :is(.section-navigation>button,.icon-button,.mode-button) {color:#b2c9da}
+html:root[data-edition=interbus_onda_limited_2026] :is(.section-navigation>button.active,.mode-button.active,.liked) {color:#79D8EF}
+html:root[data-edition=interbus_onda_limited_2026] #expanded-player.is-expanded {
+  --player-ink:#D7E7F1; --player-soft:#b2c9da; --player-faint:#9bb6ca;
+  --player-fill:#193A56; --player-fill-strong:#244d6b; --player-line:#486980;
+  --player-tint:#193A56; --player-tint-deep:#0A1725;
+  background:#0A1725;color:#D7E7F1;
+}
+html:root[data-edition=interbus_onda_limited_2026] #expanded-player .ambient-layer::after {background:linear-gradient(165deg,#0A1725e6,#0A1725f5)}
+html:root[data-edition=interbus_onda_limited_2026] #expanded-player.is-expanded .expanded-actions #expanded-play {
+  background:linear-gradient(145deg,#D7E7F1,#79D8EF)!important;border:1px solid #D7E7F1!important;
+  box-shadow:0 0 16px #79D8EF22!important;color:#0A1725;
+}
+html:root[data-edition=interbus_onda_limited_2026] #expanded-player.is-expanded .onda-progress {background:#486980}
+html:root[data-edition=interbus_onda_limited_2026] #expanded-player.is-expanded .onda-progress-fill {background:#79D8EF}

@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="480" height="116" viewBox="0 0 480 116" role="img" aria-label="InterBus × Onda: sua próxima parada é a música">
+  <path d="M12 85H180Q204 85 204 61T228 37H468" fill="none" stroke="#79D8EF" stroke-width="3"/>
+  <g fill="#0A1725" stroke="#D7E7F1" stroke-width="3"><circle cx="12" cy="85" r="7"/><circle cx="132" cy="85" r="7"/><circle cx="276" cy="37" r="7"/><circle cx="468" cy="37" r="7"/></g>
+  <text x="12" y="38" font-family="sans-serif" font-size="25" font-weight="700" fill="#D7E7F1">InterBus × ONDA</text>
+  <text x="290" y="85" font-family="sans-serif" font-size="12" fill="#79D8EF">LIMITED EDITION 2026</text>
+</svg>

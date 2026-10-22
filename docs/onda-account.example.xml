@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Copy to app/src/account/res/values/onda-account.xml and fill with the
+     owner's real Firebase Android public configuration. Existing files with
+     empty values fail validation. Without this file the SDK can be compiled,
+     but the account stays unavailable. Never put service-account JSON here. -->
+<resources>
+  <string name="onda_firebase_app_id" translatable="false"></string>
+  <string name="onda_firebase_api_key" translatable="false"></string>
+  <string name="onda_firebase_project_id" translatable="false"></string>
+  <string name="onda_google_web_client_id" translatable="false"></string>
+</resources>

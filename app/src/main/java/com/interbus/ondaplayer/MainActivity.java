@@ -34,6 +34,7 @@ public final class MainActivity extends Activity {
   private OndaVault vault;
   private NativeLyrics lyrics;
   private NativeShare share;
+  private OndaAccount account;
   private String pendingLyricsRequest,pendingLyricsTrack;
   private String pendingLibraryFolder;
   private String pendingMusicRequest;
@@ -60,6 +61,9 @@ public final class MainActivity extends Activity {
     }));
     share=new NativeShare(this,message->main.post(()->{
       if(web!=null)web.evaluateJavascript("window.__ondaShareEvent && window.__ondaShareEvent("+message.toString()+")",null);
+    }));
+    account=new OndaAccount(this,message->main.post(()->{
+      if(web!=null)web.evaluateJavascript("window.__ondaAccountState && window.__ondaAccountState("+message.toString()+")",null);
     }));
     active = new WeakReference<>(this);
     openPlayerRequested=getIntent().getBooleanExtra(OndaWidgets.EXTRA_OPEN_PLAYER,false);
@@ -274,6 +278,7 @@ public final class MainActivity extends Activity {
   @Override protected void onPause(){visible=false;super.onPause();}
   @Override protected void onResume(){super.onResume();visible=true;if(web!=null)web.onResume();publishState(PlaybackService.snapshot);if(web!=null)web.evaluateJavascript("window.__ondaLibraryResume && window.__ondaLibraryResume()",null);}
   @Override protected void onDestroy(){
+    if(account!=null)account.close();
     if(share!=null)share.close();
     if(lyrics!=null)lyrics.close();
     if(libraryEngine!=null)libraryEngine.close();
@@ -286,6 +291,9 @@ public final class MainActivity extends Activity {
   }
 
   private final class Bridge {
+    @JavascriptInterface public void account(String action){
+      if(action!=null && Arrays.asList("snapshot","refresh","login","logout","redeem","delete").contains(action))main.post(()->{if(account!=null)account.command(action);});
+    }
     @JavascriptInterface public void shareLyricsImage(String request,String png){if(validId(request))share.share(request,png);}
     @JavascriptInterface public void readLyrics(String request,String id){if(validId(request)&&validId(id))lyrics.read(request,id);}
     @JavascriptInterface public void saveLyrics(String request,String id,String text){if(validId(request)&&validId(id)&&text!=null&&text.length()<=128000)lyrics.save(request,id,text,"Letra adicionada");}

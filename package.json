@@ -16,7 +16,9 @@
     "test:motion": "node tests/integration/onda0142-browser.cjs",
     "test:extras": "node tests/integration/onda01421-browser.cjs",
     "test:lyrics-sync": "node tests/integration/onda01422-browser.cjs",
-    "test:gestures": "node tests/integration/onda01423-browser.cjs"
+    "test:gestures": "node tests/integration/onda01423-browser.cjs",
+    "test:account": "node tests/integration/interbus.mjs && node --test backend/test/policy.test.js",
+    "test:account-ui": "node tests/integration/interbus-browser.cjs"
   },
   "androidVersion": "0.14.2.3",
   "devDependencies": {
