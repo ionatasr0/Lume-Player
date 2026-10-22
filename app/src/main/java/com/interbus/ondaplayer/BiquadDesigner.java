@@ -14,6 +14,13 @@ final class BiquadDesigner {
     return normalized(a*((a+1)-(a-1)*c+r),2*a*((a-1)-(a+1)*c),a*((a+1)-(a-1)*c-r),
       (a+1)+(a-1)*c+r,-2*((a-1)+(a+1)*c),(a+1)+(a-1)*c-r);
   }
+  static double[] shelf(int rate,double frequency,double gain,double q,boolean high){
+    double a=Math.pow(10,gain/40),w=2*Math.PI*frequency/rate,c=Math.cos(w),r=Math.sqrt(a)*Math.sin(w)/q;
+    if(high)return normalized(a*((a+1)+(a-1)*c+r),-2*a*((a-1)+(a+1)*c),a*((a+1)+(a-1)*c-r),
+      (a+1)-(a-1)*c+r,2*((a-1)-(a+1)*c),(a+1)-(a-1)*c-r);
+    return normalized(a*((a+1)-(a-1)*c+r),2*a*((a-1)-(a+1)*c),a*((a+1)-(a-1)*c-r),
+      (a+1)+(a-1)*c+r,-2*((a-1)+(a+1)*c),(a+1)+(a-1)*c-r);
+  }
   private static double[] normalized(double b0,double b1,double b2,double a0,double a1,double a2){
     double[] result={b0/a0,b1/a0,b2/a0,a1/a0,a2/a0};
     for(double v:result)if(!Double.isFinite(v))throw new IllegalArgumentException("Invalid filter coefficients");

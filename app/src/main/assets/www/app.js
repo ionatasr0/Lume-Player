@@ -9,6 +9,7 @@ import {bindLongPress} from './android-long-press.js';
 import {setupLabs} from './android-labs.js';
 import {registerFade} from './android-labs-fade.js';
 import {registerAudioLab} from './android-labs-audio.js';
+import {registerAudioLabPro} from './android-labs-audio-pro.js';
 import {groupFolders,loadKnownFolders,saveKnownFolders,missingFolderIds,resolveFolders,loadFolderPrefs,saveFolderPrefs,orderFolders,moveFolder,togglePin} from './android-folders.js';
 import {loadRemoved,rememberRemoved,withoutRemoved,clearRemoved} from './android-removed.js';
 import {bindTrackSwipe} from './android-track-gestures.js';
@@ -1114,6 +1115,7 @@ function setupWorkspace() {
   }});
   bindLongPress(document.body,{onHold:id=>{if(state.tracks.some(t=>t.id===id))playlists.openTrackMenu(id);}});
   const labs=setupLabs({escape,icon,notify:toast});
+  registerAudioLabPro({labs,media:audio,notify:toast});
   registerAudioLab({labs,media:audio,notify:toast});
   registerFade({labs,media:audio,notify:toast}); // Onda Labs: primeiro experimento
   playerModes=setupPlayerModes({panel:$('expanded-player'),media:audio,getTrack:current,initial:playerView,onChange:value=>{playerView=value;saveSettings();},seek:seekTo,motionEnabled:motionAllowed,notify:toast,layout:playerLayout,background:state.dynamicBackground});

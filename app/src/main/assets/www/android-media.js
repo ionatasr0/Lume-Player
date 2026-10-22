@@ -35,6 +35,7 @@ export function createNativeMedia(element) {
   globalThis.__ondaAudioLabState=value=>{audioLabState=value;emit('audiolabchange');};
   media.audioLabState=()=>audioLabState?JSON.parse(JSON.stringify(audioLabState)):null;
   media.setAudioLab=settings=>command({action:'audioLab',settings});
+  media.audioLabAB=(operation,slot)=>command({action:'audioLab',operation,slot});
   for(const name of relay)element.addEventListener(name,()=>{if(video)emit(name);});
   function setVolume(){if(video){element.volume=volume;element.muted=muted;}else if(!restoring)command({action:'volume',volume,muted});emit('volumechange');}
   Object.defineProperties(media,{

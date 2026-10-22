@@ -50,6 +50,10 @@ s=s.replace("import {EQ_FREQUENCIES,cleanEqualizer,frequencyLabel} from './equal
 start=s.index("  $('equalizer-bands').innerHTML=")
 end=s.index("  $('settings-equalizer').addEventListener",start)
 s=s[:start]+"  setupEqualizer({media:audio,initial:state.equalizer,onChange:value=>{state.equalizer=value;saveSettings();}});\n"+s[end:]
+# Preserve Pro registration when syncing a source that already contains the Lab integration.
+if "from './android-labs-audio-pro.js'" not in s:
+    s=s.replace("import {registerAudioLab} from './android-labs-audio.js';", "import {registerAudioLab} from './android-labs-audio.js';\nimport {registerAudioLabPro} from './android-labs-audio-pro.js';")
+    s=s.replace('  registerAudioLab({labs,media:audio,notify:toast});','  registerAudioLabPro({labs,media:audio,notify:toast});\n  registerAudioLab({labs,media:audio,notify:toast});')
 p.write_text(s)
 p=web/'equalizer.js';s=p.read_text().replace('future web/native ten-band processors','web/native ten-band processors').replace('enabled:false','enabled:value.enabled===true');p.write_text(s)
 p=web/'audio-engine.js';s=p.read_text().replace('  function activate() {','  function activate() {\n    if(media.nativeBacked) return Promise.resolve(false);')

@@ -521,9 +521,9 @@ public final class MainActivity extends Activity {
           JSONObject data=new JSONObject(json);String action=data.optString("action");
           if("audioLab".equals(action)&&json.length()>16384)return;
           if(action.equals("audioLab")){
-            DspConfigStore.save(MainActivity.this,DspConfigStore.clean(data.optJSONObject("settings")));
             if(PlaybackService.instance!=null)PlaybackService.instance.handle(data);
-            else publishAudioLab(PlaybackService.audioLabSnapshot(MainActivity.this));
+            else try{DspConfigStore.command(MainActivity.this,data);publishAudioLab(PlaybackService.audioLabSnapshot(MainActivity.this));}
+            catch(IllegalArgumentException e){publishAudioLab(DspConfigStore.errorSnapshot(MainActivity.this,null,e.getMessage()));}
           }else if(action.equals("equalizer")){
             NativeEqualizer.save(MainActivity.this,data.optJSONObject("settings"));
             if(PlaybackService.instance!=null)PlaybackService.instance.handle(data);

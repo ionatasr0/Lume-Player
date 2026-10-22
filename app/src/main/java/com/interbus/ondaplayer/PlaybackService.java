@@ -170,10 +170,13 @@ public final class PlaybackService extends MediaSessionService {
         break;
       case "metadata": editMetadata(data.optJSONObject("track"));break;
       case "audioLab":{
-        DspConfig value=DspConfigStore.clean(data.optJSONObject("settings"));
-        DspConfigStore.save(this,value);
-        equalizer.suspend(value.enabled||controller.audioLab.processing);
-        controller.audioLab.configure(value);labPublisher.run();break;
+        try{
+          DspConfig value=DspConfigStore.command(this,data);
+          equalizer.suspend(value.enabled||controller.audioLab.processing);
+          if(!"copy".equals(data.optString("operation")))controller.audioLab.configure(value);
+          labPublisher.run();
+        }catch(IllegalArgumentException e){MainActivity.publishAudioLab(DspConfigStore.errorSnapshot(this,controller.audioLab,e.getMessage()));}
+        break;
       }
       case "equalizer":equalizer.configure(data.optJSONObject("settings"));applyVolume();break;
       case "play":

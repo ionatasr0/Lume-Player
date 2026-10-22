@@ -41,6 +41,11 @@ export function registerAudioLab({labs,media,notify=()=>{}}){
     open(stage){
       dispose();let timer=0,closed=false;
       const initial=media.audioLabState?.()||{};
+      if(initial.pro){
+        stage.innerHTML='<div class="audiolab"><p>O Audio Lab Pro está selecionado. Abra o Pro para editar seus filtros ou voltar ao equalizador de dez bandas.</p><button type="button" class="subtle-button" data-open-pro>Abrir Audio Lab Pro</button></div>';
+        stage.querySelector('[data-open-pro]').addEventListener('click',()=>labs.openExperiment('audio-lab-pro'));return;
+      }
+
       let value={...cleanEqualizer(initial),bassDb:Number(initial.bassDb)||0,preset:initial.preset||'custom'};
       stage.innerHTML=`<div class="audiolab">
         <label class="audiolab-switch"><span><strong>Audio Lab</strong><small><i aria-hidden="true"></i><span data-lab-status role="status" aria-live="polite"></span></small></span><input data-lab-enabled type="checkbox" role="switch"></label>
