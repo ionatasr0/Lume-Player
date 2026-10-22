@@ -27,6 +27,7 @@ test('canonical imports avoid duplicates and restore missing originals without b
  assert.deepEqual(await commitExplorerRecords([repaired],hooks),{added:0,updated:1,duplicates:0,failed:0});
  assert.equal(tracks[0].id,playlist[0]);assert.equal(tracks[0].title,'Meu título');assert.equal(tracks[0].addedAt,4);assert.equal(tracks[0].nativeSource.uri,'content://files/new-location');
  assert.deepEqual(await commitExplorerRecords([repaired],hooks),{added:0,updated:0,duplicates:1,failed:0});assert.equal(saved.length,1);
+ tracks[0].availability='unreadable';assert.equal((await commitExplorerRecords([repaired],hooks)).updated,1,'a previously unreadable file can be repaired');
  rememberRemoved(ref('new'),s);assert.equal(loadRemoved(s).length,1);
  const result=await commitExplorerRecords([ref('new')],{...hooks,persist:async()=>{throw Error('disk full');}});
  assert.equal(result.failed,1);assert.equal(loadRemoved(s).length,1);assert.equal(tracks.length,1);

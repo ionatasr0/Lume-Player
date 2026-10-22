@@ -28,7 +28,7 @@ export async function commitExplorerRecords(entries,{getTracks,persist,apply,lin
   const result={added:0,updated:0,duplicates:0,failed:0};
   for(const entry of entries){try{
     const old=getTracks().find(t=>!t.demo&&(t.id===entry.id||t.nativeSource?.uri===entry.nativeSource?.uri||t.contentHash&&t.contentHash===entry.contentHash));
-    if(old&&old.contentHash===entry.contentHash&&old.nativeSource?.uri===entry.nativeSource?.uri&&old.availability!=='unavailable'&&old.availability!=='missing'&&old.availability!=='permission'){result.duplicates++;continue;}
+    if(old&&old.contentHash===entry.contentHash&&old.nativeSource?.uri===entry.nativeSource?.uri&&(!old.availability||old.availability==='available')){result.duplicates++;continue;}
     const record=mergeLibraryRecord(entry,old);if(!record)throw Error('Referência incompatível');
     if(!link(record.id,entry.id,entry.contentHash))throw Error('Não foi possível manter o vínculo do original');
     await persist(record);await apply(record,old);result[old?'updated':'added']++;
