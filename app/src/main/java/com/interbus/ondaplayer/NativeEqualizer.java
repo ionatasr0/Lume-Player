@@ -14,7 +14,7 @@ final class NativeEqualizer {
   private final Context context;
   private JSONObject settings;
   private final float[] gains=new float[10];
-  private boolean enabled,video;
+  private boolean enabled,video,suspended;
   private int sessionId,bands;
   private Processor processor;
   private String status="waiting";
@@ -47,7 +47,9 @@ final class NativeEqualizer {
   void selectVideo(){detach();video=true;publish();}
   void detach(){if(processor!=null){processor.release();processor=null;}sessionId=0;bands=0;status="waiting";publish();}
   float volumeScale(){return enabled&&processor!=null&&processor.compatibility()?EqualizerCurve.linear(EqualizerCurve.headroom(gains)):1f;}
+  void suspend(boolean value){if(suspended==value)return;suspended=value;apply();}
   private void apply(){
+    if(suspended){if(processor!=null){processor.release();processor=null;}bands=0;status="audiolab";publish();return;}
     if(!enabled){if(processor!=null){processor.release();processor=null;}bands=0;status="off";publish();return;}
     if(sessionId<=0){status="waiting";publish();return;}
     try{
@@ -68,7 +70,7 @@ final class NativeEqualizer {
   private void publish(){
     try{
       JSONObject result=new JSONObject(settings.toString()).put("saved",context.getSharedPreferences(PREFS,0).contains(KEY))
-        .put("status",video?"video":enabled?status:"off").put("bands",bands).put("headroom",enabled?EqualizerCurve.headroom(gains):0);
+        .put("status",video?"video":suspended?"audiolab":enabled?status:"off").put("bands",bands).put("headroom",enabled?EqualizerCurve.headroom(gains):0);
       live=result.toString();MainActivity.publishEqualizer(live);
     }catch(JSONException ignored){}
   }

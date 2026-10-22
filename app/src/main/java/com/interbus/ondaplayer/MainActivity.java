@@ -187,6 +187,10 @@ public final class MainActivity extends Activity {
     a.main.post(()->{if(a.web!=null)a.web.evaluateJavascript("window.__ondaNativeState && window.__ondaNativeState("+json+")",null);});
   }
 
+  public static void publishAudioLab(String json){
+    MainActivity a=active.get();if(a==null||json==null)return;
+    a.main.post(()->{if(a.web!=null)a.web.evaluateJavascript("window.__ondaAudioLabState && window.__ondaAudioLabState("+json+")",null);});
+  }
   public static void publishEqualizer(String json) {
     MainActivity a=active.get();if(a==null||json==null)return;
     a.main.post(()->{if(a.web!=null)a.web.evaluateJavascript("window.__ondaEqualizerState && window.__ondaEqualizerState("+json+")",null);});
@@ -382,6 +386,7 @@ public final class MainActivity extends Activity {
     @JavascriptInterface public String version(){return "0.14.15.2";}
     @JavascriptInterface public String listeningHistory(){return NativeSessionStore.listeningHistory(MainActivity.this).toString();}
     @JavascriptInterface public void inspectMusicFormats(String requestId,String ids){if(validId(requestId)&&ids!=null&&ids.length()<1000000)musicDiscovery.inspectFormats(requestId,ids);}
+    @JavascriptInterface public String audioLabSettings(){return PlaybackService.audioLabSnapshot(MainActivity.this);}
     @JavascriptInterface public String equalizerSettings(){return NativeEqualizer.snapshot(MainActivity.this);}
     /** 0.14.2.1: Aleatório/Favoritar tocados na notificação desde a última leitura (uma vez só). */
     @JavascriptInterface public String consumeNativeModes(){
@@ -510,10 +515,15 @@ public final class MainActivity extends Activity {
       try {File file=artFile(MainActivity.this,id);file.getParentFile().mkdirs();try(FileOutputStream out=new FileOutputStream(file)){out.write(Base64.decode(encoded,Base64.DEFAULT));}}catch(Exception ignored){}
     }
     @JavascriptInterface public void command(String json) {
+      if(json==null||json.length()>16384)return;
       main.post(()->{
         try {
           JSONObject data=new JSONObject(json);String action=data.optString("action");
-          if(action.equals("equalizer")){
+          if(action.equals("audioLab")){
+            DspConfigStore.save(MainActivity.this,DspConfigStore.clean(data.optJSONObject("settings")));
+            if(PlaybackService.instance!=null)PlaybackService.instance.handle(data);
+            else publishAudioLab(PlaybackService.audioLabSnapshot(MainActivity.this));
+          }else if(action.equals("equalizer")){
             NativeEqualizer.save(MainActivity.this,data.optJSONObject("settings"));
             if(PlaybackService.instance!=null)PlaybackService.instance.handle(data);
             else publishEqualizer(NativeEqualizer.snapshot(MainActivity.this));

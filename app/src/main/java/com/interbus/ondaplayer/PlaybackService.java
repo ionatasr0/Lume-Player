@@ -27,6 +27,15 @@ public final class PlaybackService extends MediaSessionService {
   private OndaAudioController controller;
   private Player player;
   private NativeEqualizer equalizer;
+  private final Runnable labPublisher=()->{
+    if(this.closing||controller==null||equalizer==null)return;
+    AudioLabBackend lab=controller.audioLab;
+    equalizer.suspend(lab.config().enabled||lab.processing);
+    applyVolume();MainActivity.publishAudioLab(DspConfigStore.snapshot(this,lab));
+  };
+  static void audioLabChanged(){PlaybackService service=instance;if(service!=null&&!service.closing){service.handler.removeCallbacks(service.labPublisher);service.handler.post(service.labPublisher);}}
+  static String audioLabSnapshot(android.content.Context context){PlaybackService service=instance;return DspConfigStore.snapshot(context,service!=null&&service.controller!=null?service.controller.audioLab:null);}
+
   private MediaSession session;
   private JSONArray queue=new JSONArray();
   private JSONObject current;
@@ -80,6 +89,7 @@ public final class PlaybackService extends MediaSessionService {
     channel.setDescription("Controles da música, Bluetooth e tela bloqueada");channel.setShowBadge(false);manager.createNotificationChannel(channel);
     controller=new OndaAudioController(this);player=controller.player();player.addListener(events);
     // O ExoPlayer já nasce com um audioSessionId e só avisa quando ele muda: o EQ liga no id inicial também.
+    equalizer.suspend(controller.audioLab.config().enabled);
     if(player instanceof ExoPlayer)equalizer.attach(((ExoPlayer)player).getAudioSessionId());
     controller.loudness.setEnabled(normalizationEnabled(this));
     player.setPlaybackSpeed(speed(this));
@@ -159,6 +169,12 @@ public final class PlaybackService extends MediaSessionService {
         if(video!=null&&video.optBoolean("video")){pause();releasePlayer();current=video;setQueue(data);finishVideoSelection();}
         break;
       case "metadata": editMetadata(data.optJSONObject("track"));break;
+      case "audioLab":{
+        DspConfig value=DspConfigStore.clean(data.optJSONObject("settings"));
+        DspConfigStore.save(this,value);
+        equalizer.suspend(value.enabled||controller.audioLab.processing);
+        controller.audioLab.configure(value);labPublisher.run();break;
+      }
       case "equalizer":equalizer.configure(data.optJSONObject("settings"));applyVolume();break;
       case "play":
         setQueue(data);

@@ -20,12 +20,16 @@ final class OndaAudioController implements AutoCloseable {
   private NativeSources nativeSources;
   /** Normalização de volume (0.14.2.3): um processador no caminho PCM deste único player. */
   final OndaLoudness loudness;
+  final AudioLabBackend audioLab;
   OndaAudioController(Context context){this(context.getApplicationContext(),new NativeSources(context.getApplicationContext()),new OndaLoudness());}
   private OndaAudioController(Context context,NativeSources sources,OndaLoudness loudness){
-    this(new ExoPlayer.Builder(context,new LoudnessRenderers(context,loudness))
+    this(context,sources,loudness,new AudioLabBackend(DspConfigStore.read(context),()->PlaybackService.audioLabChanged()));
+  }
+  private OndaAudioController(Context context,NativeSources sources,OndaLoudness loudness,AudioLabBackend audioLab){
+    this(new ExoPlayer.Builder(context,new LoudnessRenderers(context,loudness,audioLab))
       .setMediaSourceFactory(sources.factory())
       .setAudioAttributes(new AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MUSIC).build(),true)
-      .setHandleAudioBecomingNoisy(true).setWakeMode(C.WAKE_MODE_LOCAL).build(),sources,loudness);
+      .setHandleAudioBecomingNoisy(true).setWakeMode(C.WAKE_MODE_LOCAL).build(),sources,loudness,audioLab);
     // Native session effects need PCM through AudioTrack rather than offload.
     player.setTrackSelectionParameters(player.getTrackSelectionParameters().buildUpon()
       .setTrackTypeDisabled(C.TRACK_TYPE_VIDEO,true)
@@ -33,15 +37,17 @@ final class OndaAudioController implements AutoCloseable {
         .setAudioOffloadMode(TrackSelectionParameters.AudioOffloadPreferences.AUDIO_OFFLOAD_MODE_DISABLED).build()).build());
   }
   OndaAudioController(Player player,Resolver resolver){this(player,resolver,new OndaLoudness());}
-  OndaAudioController(Player player,Resolver resolver,OndaLoudness loudness){this.player=player;this.resolver=resolver;this.loudness=loudness;if(resolver instanceof NativeSources)nativeSources=(NativeSources)resolver;}
+  OndaAudioController(Player player,Resolver resolver,OndaLoudness loudness){this(player,resolver,loudness,new AudioLabBackend(DspConfig.preset("flat",false),()->{}));}
+  OndaAudioController(Player player,Resolver resolver,OndaLoudness loudness,AudioLabBackend audioLab){this.audioLab=audioLab;this.player=player;this.resolver=resolver;this.loudness=loudness;if(resolver instanceof NativeSources)nativeSources=(NativeSources)resolver;}
   /** Renderizadores padrão (sem vídeo) com o processador de normalização no AudioSink. */
   static final class LoudnessRenderers extends androidx.media3.exoplayer.DefaultRenderersFactory {
     private final OndaLoudness loudness;
-    LoudnessRenderers(Context context,OndaLoudness loudness){super(context);this.loudness=loudness;}
+    private final AudioLabBackend audioLab;
+    LoudnessRenderers(Context context,OndaLoudness loudness,AudioLabBackend audioLab){super(context);this.loudness=loudness;this.audioLab=audioLab;}
     @Override protected androidx.media3.exoplayer.audio.AudioSink buildAudioSink(Context context,boolean enableFloatOutput,boolean enableAudioTrackPlaybackParams){
-      return new androidx.media3.exoplayer.audio.DefaultAudioSink.Builder(context).setEnableFloatOutput(enableFloatOutput)
+      return new androidx.media3.exoplayer.audio.DefaultAudioSink.Builder(context).setEnableFloatOutput(false) // Custom chain is on Media3 PCM16; internal DSP uses double.
         .setEnableAudioTrackPlaybackParams(enableAudioTrackPlaybackParams)
-        .setAudioProcessors(new androidx.media3.common.audio.AudioProcessor[]{new LoudnessAudioProcessor(loudness)}).build();
+        .setAudioProcessors(new androidx.media3.common.audio.AudioProcessor[]{new OndaDspAudioProcessor(loudness,audioLab)}).build();
     }
   }
   Player player(){return player;}

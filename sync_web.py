@@ -15,6 +15,11 @@ shutil.copytree(source,web,dirs_exist_ok=True)
 legacy_glass=web/'liquid-glass.js'
 if legacy_glass.exists() and not (source/'liquid-glass.js').exists():legacy_glass.unlink()
 p=web/'app.js';s=p.read_text()
+# Stage 2 additions must survive regeneration from the web source.
+if "from './android-labs-audio.js'" not in s:
+    s=s.replace("import {registerFade} from './android-labs-fade.js';", "import {registerFade} from './android-labs-fade.js';\nimport {registerAudioLab} from './android-labs-audio.js';")
+    s=s.replace('  registerFade({labs,media:audio,notify:toast});','  registerAudioLab({labs,media:audio,notify:toast});\n  registerFade({labs,media:audio,notify:toast});')
+
 s=s.replace("import {setupOffline} from './offline.js';","import {setupOffline} from './android-offline.js';\nimport {createNativeMedia} from './android-media.js';")
 s=s.replace("const audio = $('audio');","const audio = createNativeMedia($('audio'));")
 s=s.replace('function renderQueue() {','function renderQueue() {\n  audio.setQueue?.(state.queue.map(id=>state.tracks.find(t=>t.id===id)).filter(Boolean),state.repeat);')

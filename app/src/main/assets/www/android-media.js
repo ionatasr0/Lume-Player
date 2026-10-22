@@ -16,7 +16,7 @@ export function createNativeMedia(element) {
   let pendingId=null,serial=0,restoring=true;
   // 0.14.2.1: aleatório (com a ordem original) e favoritas vão junto para a notificação; temporizador nativo.
   let modes={shuffle:false,order:[]},sleep=null,sleepAt=0;
-  let equalizerState=null;
+  let equalizerState=null,audioLabState=null;
   // 0.14.2.4: velocidade da reprodução (0,5×–2×), guardada pelo serviço nativo.
   let speed=1;
   // 0.200: Forçar volume (1×–3×) e fade in/out (Onda Labs), guardados pelo serviço.
@@ -31,6 +31,10 @@ export function createNativeMedia(element) {
   globalThis.__ondaEqualizerState=value=>{equalizerState=value;emit('equalizerchange');};
   media.equalizerState=()=>equalizerState;
   media.setEqualizer=settings=>command({action:'equalizer',settings});
+  try{audioLabState=JSON.parse(bridge.audioLabSettings?.()||'null');}catch{}
+  globalThis.__ondaAudioLabState=value=>{audioLabState=value;emit('audiolabchange');};
+  media.audioLabState=()=>audioLabState?JSON.parse(JSON.stringify(audioLabState)):null;
+  media.setAudioLab=settings=>command({action:'audioLab',settings});
   for(const name of relay)element.addEventListener(name,()=>{if(video)emit(name);});
   function setVolume(){if(video){element.volume=volume;element.muted=muted;}else if(!restoring)command({action:'volume',volume,muted});emit('volumechange');}
   Object.defineProperties(media,{

@@ -17,7 +17,7 @@ export function setupEqualizer({media,initial,onChange=()=>{}}){
   $('equalizer-preset').innerHTML=EQ_PRESETS.map(p=>`<option value="${p.id}">${p.name}</option>`).join('')+'<option value="custom">Personalizado</option>';
   function status(){
     const native=media.equalizerState?.(),video=media.nativeBacked===false;
-    let message=!value.enabled?'Desligado. Seus ajustes ficam guardados.':video?'O equalizador atua nas músicas. Vídeos usam o som original.':native?.status==='unavailable'?'O aparelho não disponibilizou o efeito. O som continua sem EQ.':native?.status==='compatibility'?`Ativo em modo compatível · ${native.bands} bandas do aparelho.`:native?.status==='active'?'Ativo · 10 bandas na reprodução atual.':'Pronto. Os ajustes serão aplicados ao reproduzir uma música.';
+    let message=native?.status==='audiolab'?'O Audio Lab está usando o DSP. Este equalizador fica guardado.':!value.enabled?'Desligado. Seus ajustes ficam guardados.':video?'O equalizador atua nas músicas. Vídeos usam o som original.':native?.status==='unavailable'?'O aparelho não disponibilizou o efeito. O som continua sem EQ.':native?.status==='compatibility'?`Ativo em modo compatível · ${native.bands} bandas do aparelho.`:native?.status==='active'?'Ativo · 10 bandas na reprodução atual.':'Pronto. Os ajustes serão aplicados ao reproduzir uma música.';
     $('equalizer-status').textContent=message;
     $('equalizer-status').dataset.state=value.enabled&&!video?native?.status||'waiting':'off';
     $('equalizer-summary').textContent=value.enabled&&native?.status==='unavailable'?'Indisponível neste aparelho':value.enabled?'Ligado · seus ajustes salvos':'Desligado · toque para ajustar';
