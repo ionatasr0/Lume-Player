@@ -1,4 +1,4 @@
-import {createExplorerPanel,setupExplorer,commitExplorerRecords} from './android-explorer.js';
+import {createExplorerPanel,setupExplorer,commitExplorerRecords,createLibraryMutationQueue} from './android-explorer.js';
 import {cleanBackground,averageColor} from './android-ambient.js';
 import {setupLaunchIntro} from './android-launch.js';
 import {cascadeIn} from './android-cascade.js';
@@ -90,6 +90,7 @@ let progressNodes=null,homeShell=null,libraryPins=null,videoPlayer=null,libraryV
 let playerView=migratePlayerSettings(saved);
 const explorerPanel=createExplorerPanel();
 let explorerControls=null;
+const serializeLibraryMutation=createLibraryMutationQueue();
 let libraryFlacOnly=false;
 let playlists=null,logoGreeting=null,navigation=null,queueViews=[],trackEditor=null,playerPages=null,albumSelection=null;
 const systemMotion=matchMedia('(prefers-reduced-motion: reduce)');
@@ -884,6 +885,9 @@ async function trackFingerprint(track,{signal}={}){
 }
 
 async function addIdentifiedTracks(entries,{automatic=false}={}){
+  return serializeLibraryMutation(()=>addIdentifiedTracksNow(entries,{automatic}));
+}
+async function addIdentifiedTracksNow(entries,{automatic=false}={}){
   // 0.14.2.4: a busca automática não traz de volta o que você removeu; escolher de novo na revisão traz.
   const removed=loadRemoved();
   if(automatic)entries=withoutRemoved(entries,removed);
@@ -922,6 +926,7 @@ async function addIdentifiedTracks(entries,{automatic=false}={}){
 }
 
 async function removeTrack() {
+  if(explorerControls?.busy){toast('Conclua ou cancele a importação antes de remover músicas.');return;}
   const track = state.tracks.find(t=>t.id===deletionId);
   if (!track || track.demo) return;
   $('confirm-remove').disabled = true;
@@ -1401,6 +1406,10 @@ dbReady.then(()=>setTimeout(learnFolders,1500)); // Pastas: completa as músicas
 
 async function applyLibraryBatch(entries){
   entries=withoutRemoved(entries,loadRemoved()); // removidas não voltam pela atualização das pastas
+  return serializeLibraryMutation(()=>commitLibraryBatch(entries));
+}
+async function commitLibraryBatch(entries){
+  entries=withoutRemoved(entries,loadRemoved());
   await dbReady;if(!db)throw Error('O armazenamento da biblioteca está indisponível.');
   const updates=[],seen=new Set();
   for(const entry of entries){
@@ -1435,19 +1444,19 @@ libraryEngine=setupLibraryEngine({ready:()=>dbReady,onBatch:applyLibraryBatch,on
 globalThis.__ondaOpenExplorer=()=>{navigation.show('folders',{resetScroll:true});};
 explorerControls=setupExplorer({panel:explorerPanel,ready:()=>dbReady,getTracks:()=>state.tracks,
   chooseFiles:()=>musicDiscoveryControls?.chooseNativeFiles({allFormats:true}),notify:toast,
-  onBatch:entries=>commitExplorerRecords(entries,{getTracks:()=>state.tracks,link:(target,candidate,hash)=>globalThis.OndaAndroid?.explorerLink?.(target,candidate,hash)===true,
+  onBatch:entries=>serializeLibraryMutation(()=>commitExplorerRecords(entries,{getTracks:()=>state.tracks,link:(target,candidate,hash)=>globalThis.OndaAndroid?.explorerLink?.(target,candidate,hash)===true,
     persist:record=>dbRequest('readwrite',store=>store.put(record)),
     apply:(record,old)=>{
       const next=materialize(record);savedTrackIds.add(next.id);
       if(old){state.tracks[state.tracks.indexOf(old)]=next;if(old.id===state.currentId){audio.relinkTrack?.(next);updateCurrentMetadata(next);}}
       else{state.tracks.push(next);state.queue.push(next.id);state.baseQueue.push(next.id);}
-    }}),onComplete:()=>{finishLibrarySync();updateRemovedSetting();},
-  onAvailability:async results=>{
-    const changes=results.map(r=>({old:state.tracks.find(t=>t.id===r.id),availability:r.availability})).filter(x=>x.old&&x.old.availability!==x.availability);
+    }})),onComplete:()=>{finishLibrarySync();updateRemovedSetting();},
+  onAvailability:results=>serializeLibraryMutation(async()=>{
+    const changes=results.map(r=>({old:state.tracks.find(t=>t.id===r.id),availability:r.availability,uri:r.uri,hash:r.contentHash})).filter(x=>x.old&&x.old.availability!==x.availability&&(!x.uri||x.uri===x.old.nativeSource?.uri)&&(!x.hash||x.hash===x.old.contentHash));
     if(!changes.length)return;
     await dbReady;if(!db)return;
     await new Promise((resolve,reject)=>{const tx=db.transaction('tracks','readwrite'),store=tx.objectStore('tracks');for(const x of changes)store.put({...toRecord(x.old),availability:x.availability});tx.oncomplete=resolve;tx.onerror=tx.onabort=()=>reject(tx.error);});
     for(const x of changes)x.old.availability=x.availability;
     renderLibrary();
-  }
+  })
 });

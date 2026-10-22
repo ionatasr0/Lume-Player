@@ -449,7 +449,7 @@ public final class MainActivity extends Activity {
     }
     @JavascriptInterface public void explorerRoots(String request){if(validId(request))explorer.roots(request);}
     @JavascriptInterface public void explorerList(String request,String location){if(validId(request)&&location!=null&&location.length()<16384)explorer.list(request,location);}
-    @JavascriptInterface public void explorerImport(String request,String nodes,boolean recursive,boolean flac){if(validId(request)&&nodes!=null&&nodes.length()<2000000)explorer.importNodes(request,nodes,recursive,flac);}
+    @JavascriptInterface public void explorerImport(String request,String nodes,boolean recursive,boolean flac){if(!validId(request))return;if(nodes==null||nodes.length()>=2000000){explorer.error(request,"Seleção muito grande. Importe a pasta ou divida os arquivos em lotes menores.");return;}explorer.importNodes(request,nodes,recursive,flac);}
     @JavascriptInterface public void explorerValidate(String request,String ids){if(validId(request)&&ids!=null&&ids.length()<1000000)explorer.validate(request,ids);}
     @JavascriptInterface public boolean explorerLink(String target,String candidate,String hash){
       if(!validId(target)||!validId(candidate)||hash==null)return false;

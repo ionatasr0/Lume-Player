@@ -3,6 +3,7 @@ import {mergeLibraryRecord} from './android-library-engine.js';
 import {isRemoved,loadRemoved} from './android-removed.js';
 const FAVORITES='onda:explorer-favorites',HINT='onda:explorer-hint-dismissed';
 export const locationKey=location=>JSON.stringify(Object.fromEntries(Object.entries(location||{}).sort(([a],[b])=>a.localeCompare(b))));
+export function createLibraryMutationQueue(){let tail=Promise.resolve();return action=>{const run=tail.then(action);tail=run.catch(()=>{});return run;};}
 export function extension(name){return String(name||'').split('.').slice(1).pop()?.toUpperCase()||'';}
 export function explorerEntries(entries,{query='',filter='audio',sort='name'}={}){
   const q=String(query).toLocaleLowerCase('pt-BR');
@@ -27,7 +28,7 @@ export async function commitExplorerRecords(entries,{getTracks,persist,apply,lin
   const result={added:0,updated:0,duplicates:0,failed:0};
   for(const entry of entries){try{
     const old=getTracks().find(t=>!t.demo&&(t.id===entry.id||t.nativeSource?.uri===entry.nativeSource?.uri||t.contentHash&&t.contentHash===entry.contentHash));
-    if(old&&old.contentHash===entry.contentHash&&old.availability!=='unavailable'&&old.availability!=='missing'&&old.availability!=='permission'){result.duplicates++;continue;}
+    if(old&&old.contentHash===entry.contentHash&&old.nativeSource?.uri===entry.nativeSource?.uri&&old.availability!=='unavailable'&&old.availability!=='missing'&&old.availability!=='permission'){result.duplicates++;continue;}
     const record=mergeLibraryRecord(entry,old);if(!record)throw Error('Referência incompatível');
     if(!link(record.id,entry.id,entry.contentHash))throw Error('Não foi possível manter o vínculo do original');
     await persist(record);await apply(record,old);result[old?'updated':'added']++;

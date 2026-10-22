@@ -33,7 +33,7 @@ Metadados: reutiliza `readLibraryMetadata`, AudioFileProbe, MediaExtractor e Med
 - Todos os arquivos acessíveis / áudio / FLAC. Pastas continuam visíveis nos filtros. O filtro visual FLAC usa nome/MIME como indicação; a importação confere o formato real, inclusive arquivos com extensão enganosa.
 - Adição individual, múltipla, pasta com recursão desligada inicialmente ou subpastas mediante escolha explícita. Lotes com confirmação, progresso indeterminado e cancelamento cooperativo. A UI pagina a exibição a cada 100 itens; seleção pode abranger os áudios filtrados.
 - SHA-256 e identidade do documento/URI evitam duplicatas entre fontes. Recuperação mantém ID canônico e metadados editados, portanto preserva os vínculos das playlists. O arquivo original não é escrito, renomeado, copiado ou removido.
-- Cancelar conserva lotes já persistidos. O lote ainda não publicado é descartado. Referências nativas preparadas podem permanecer, mas não criam uma faixa visível por si só. Importações explícitas só removem tombstones **depois** de persistência bem-sucedida; varreduras automáticas continuam respeitando as remoções.
+- Cancelar conserva lotes já persistidos. O lote ainda não publicado é descartado. As gravações de importação manual, Explorer e atualização automática compartilham uma fila para evitar duplicações por corrida. Referências nativas preparadas podem permanecer, mas não criam uma faixa visível por si só. Importações explícitas só removem tombstones **depois** de persistência bem-sucedida; varreduras automáticas continuam respeitando as remoções.
 - Verificação de disponibilidade ao abrir/retornar e em Atualizar (lotes de 200 IDs; limite mínimo de 30 s). Links indisponíveis saem das listas visíveis, mantendo metadados e IDs para recuperação. Cópias do Vault e fallback legado continuam válidos. Retirar a permissão não apaga playlists nem favoritos.
 - Orientação “Não encontrou suas músicas?” com botão Explorar e dispensa persistente.
 
@@ -63,10 +63,12 @@ Metadados: reutiliza `readLibraryMetadata`, AudioFileProbe, MediaExtractor e Med
 
 ## Validação
 
-- Local: **240 testes Node passaram**. Incluem 6 testes do Explorer (filtros/busca/ordem, favoritos, recuperação, persistência falha, bridge ordenada e UI funcional com importação/recursão/cancelamento duas vezes/permissão revogada). Integração JSDOM `npm run test:integration` passou, cobrindo importação nativa, falha de gravação, playlists/favoritos/IDs, reprodução simulada e reinício.
+- Local: **241 testes Node passaram**. Incluem 7 testes do Explorer (filtros/busca/ordem, favoritos, recuperação, persistência falha, bridge ordenada e UI funcional com importação/recursão/cancelamento duas vezes/permissão revogada e serialização das gravações concorrentes). Integração JSDOM `npm run test:integration` passou, cobrindo importação nativa, falha de gravação, playlists/favoritos/IDs, reprodução simulada e reinício.
 - Compilação Java isolada de NativeExplorer contra SDK 36 passou, com colaboradores substituídos somente para conferir tipos/API. **Não equivale à compilação do aplicativo.**
 - Gradle local: solicitado assembleDebug + testDebugUnitTest + lintDebug; bloqueado antes da configuração pelo download de Gradle (rede indisponível). Chromium não está instalado neste ambiente; o teste visual real não foi executado.
 - GitHub Actions da branch executa a suíte Node, integração, build.py (assembleDebug, testes Robolectric, lint), assinatura e alinhamento. O resultado e o APK devem ser consultados na execução vinculada ao commit da entrega. O teste NativeExplorerTest usa ContentResolver, cursores e arquivos locais reais em Robolectric; a extração de metadados é injetada. Não constitui validação física de MP3/FLAC.
+
+- Runner nativo opcional (`tests/run-native-library.py`, dependências cacheadas): falhou na asserção `persisted metadata reused across engine restart; corrupt file retried`. `LibraryEngine.java`, `LibraryScanPolicy.java` e o teste são idênticos à base auditada; não foi uma regressão em arquivos modificados. Falha de desempenho/reuso no teste legado permanece documentada; não foi declarada aprovada nem contornada removendo a asserção.
 
 ### Checklist em dispositivo físico — ainda pendente
 

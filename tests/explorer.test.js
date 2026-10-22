@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {explorerEntries,locationKey,loadExplorerFavorites,toggleExplorerFavorite,createExplorerBridge,commitExplorerRecords,createExplorerPanel,setupExplorer} from '../app/src/main/assets/www/android-explorer.js';
+import {explorerEntries,locationKey,loadExplorerFavorites,toggleExplorerFavorite,createExplorerBridge,commitExplorerRecords,createExplorerPanel,setupExplorer,createLibraryMutationQueue} from '../app/src/main/assets/www/android-explorer.js';
 import {visibleLibraryTracks} from '../app/src/main/assets/www/android-library-engine.js';
 import {rememberRemoved,loadRemoved} from '../app/src/main/assets/www/android-removed.js';
 import {JSDOM} from 'jsdom';
@@ -66,4 +66,12 @@ test('functional UI: real bridge rows, search, filters, selection, recursive imp
    assert.equal(ui.back(),true);assert.equal(doc.getElementById('explorer-roots').hidden,false);revoke=true;doc.querySelector('#explorer-favorites button').click();await tick();assert.match(doc.getElementById('explorer-status').textContent,/Permissão revogada.*Autorizar pasta/);
    doc.querySelector('[data-dismiss]').click();assert.equal(globalThis.localStorage.getItem('onda:explorer-hint-dismissed'),'true');
  }finally{globalThis.localStorage=beforeStorage;dom.window.close();}
+});
+
+test('automatic scan, Explorer and explicit imports share a serial mutation queue, even after a failure',async()=>{
+ const run=createLibraryMutationQueue(),order=[];
+ const first=run(async()=>{order.push('scan-start');await tick();order.push('scan-end');});
+ const second=run(()=>{order.push('explorer');throw Error('full disk');});
+ const third=run(()=>order.push('manual'));
+ await first;await assert.rejects(second,/full disk/);await third;assert.deepEqual(order,['scan-start','scan-end','explorer','manual']);
 });

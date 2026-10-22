@@ -33,7 +33,7 @@ public class NativeExplorerTest {
   @After public void close(){explorer.close();}
   JSONObject finish(String request)throws Exception{JSONObject event;long deadline=System.nanoTime()+TimeUnit.SECONDS.toNanos(10);while(System.nanoTime()<deadline){event=events.poll(1,TimeUnit.SECONDS);if(event!=null&&request.equals(event.optString("requestId"))&&("done".equals(event.optString("type"))||"error".equals(event.optString("type"))))return event;}throw new AssertionError("worker timeout");}
   @Test public void browseIndexedFoldersAndImportOnlyRequestedDepth()throws Exception{
-    explorer.roots("roots");JSONObject roots=finish("roots");assertEquals(1,roots.getJSONArray("roots").length());
+    explorer.roots("roots");JSONObject roots=finish("roots");JSONArray sources=roots.getJSONArray("roots");assertTrue(sources.length()>=1);assertEquals("Armazenamento interno",sources.getJSONObject(0).getString("name"));Set<String> rootIds=new HashSet<>();for(int i=0;i<sources.length();i++)assertTrue(rootIds.add(sources.getJSONObject(i).getJSONObject("location").toString()));
     explorer.list("root",NativeExplorer.mediaLocation("external","").toString());JSONArray top=finish("root").getJSONArray("items");assertEquals("Music",top.getJSONObject(0).getString("name"));
     JSONObject loc=NativeExplorer.mediaLocation("external","Music/");explorer.list("folder",loc.toString());JSONArray rows=finish("folder").getJSONArray("items");assertEquals(2,rows.length());assertTrue(rows.getJSONObject(0).getBoolean("directory"));
     explorer.importNodes("flat",new JSONArray().put(new JSONObject().put("directory",true).put("location",loc)).toString(),false,false);

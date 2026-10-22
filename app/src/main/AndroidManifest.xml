@@ -18,7 +18,7 @@
         <action android:name="android.intent.action.MAIN" />
         <category android:name="android.intent.category.LAUNCHER" />
       </intent-filter>
-      <!-- 0.200.22.10b2: "Abrir com Onda" — áudio e vídeo vindos de outros apps (WhatsApp, Arquivos, Drive…). -->
+      <!-- 0.14.15.2: "Abrir com Onda" — áudio e vídeo vindos de outros apps (WhatsApp, Arquivos, Drive…). -->
       <intent-filter android:label="Onda Player">
         <action android:name="android.intent.action.VIEW" />
         <category android:name="android.intent.category.DEFAULT" />
