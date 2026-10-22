@@ -42,7 +42,7 @@ public class NativeExplorerTest {
     Map<String,List<JSONObject>> known=NativeMusicFiles.knownByHash(context);assertEquals(1,known.size());JSONObject record=known.values().iterator().next().get(0);
     assertEquals("content://media/external/audio/media/1",record.getJSONObject("nativeSource").getString("uri"));assertEquals("Tag original",record.getString("title"));assertFalse(record.has("file"));assertEquals(0,new File(context.getFilesDir(),"music").listFiles()==null?0:new File(context.getFilesDir(),"music").listFiles().length);
     explorer.importNodes("deep",new JSONArray().put(new JSONObject().put("directory",true).put("location",loc)).toString(),true,true);
-    done=finish("deep");assertEquals(2,done.getInt("processed"));assertEquals(1,done.getInt("skipped"));assertEquals(2,NativeMusicFiles.knownByHash(context).size());
+    done=finish("deep");assertEquals(done.toString(),"done",done.optString("type"));assertEquals(2,done.getInt("processed"));assertEquals(1,done.getInt("skipped"));assertEquals(2,NativeMusicFiles.knownByHash(context).size());
   }
   @Test public void cancellationAndRevocationKeepOriginalsAndReferencesRecoverable()throws Exception{
     byte[] original=provider.files.get(1L).toPath().toFile().isFile()?java.nio.file.Files.readAllBytes(provider.files.get(1L).toPath()):new byte[0];
