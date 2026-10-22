@@ -1,6 +1,10 @@
-// Audio Lab Pro (Etapa 3) — controles funcionais no tema neutro do Labs. Editor avançado, FFT e efeitos seguem na Etapa 4.
+// Audio Lab Pro (Etapa 4) — controles funcionais no tema neutro do Labs. Editor, FFT e efeitos usam o mesmo PCM nativo.
 // Layout estável durante o arraste: status curto numa linha, detalhes em linha de altura fixa, colunas de largura fixa.
 import {proConfig,asParametric,graphicFrequency,clamp,proResponse,shortHz,curvePaths} from './audio-lab-pro-config.js';
+
+import {createAnalyzer} from './audio-lab-analyzer.js';
+import {mountPresets} from './audio-lab-presets.js';
+import {bindCurveEditor} from './audio-lab-curve-editor.js';
 
 const signed=v=>`${v>0?'+':v<0?'−':''}${Math.abs(Math.round(v*10)/10).toLocaleString('pt-BR')}`;
 const fmt=f=>f<1000?`${Math.round(f*10)/10} hertz`:`${Math.round(f/100)/10} quilohertz`;
@@ -12,7 +16,7 @@ export function registerAudioLabPro({labs,media,notify=()=>{}}){
   let dispose=()=>{};
   return labs.register({id:'audio-lab-pro',title:'Audio Lab Pro',description:'16/31 bandas, filtros paramétricos e comparação A/B. 64 bandas experimentais.',status:'beta',icon:'volume',order:2,
     open(stage){
-      dispose();let config=proConfig(media.audioLabState?.()),timer=0,closed=false,waitingLayout=false,waitingBasic=false,confirmed='OFF',rate=48000;
+      dispose();let config=proConfig(media.audioLabState?.()),timer=0,closed=false,waitingLayout=false,waitingBasic=false,confirmed='OFF',rate=48000,analyzer=null,analyzerOn=false,editor=null;
       const $=s=>stage.querySelector(s),event=(el,name,fn)=>el.addEventListener(name,fn);
       const root=()=>$('.audiolab-pro');
       function pending(){const r=root();if(!r)return;r.dataset.status='pending';
@@ -22,6 +26,7 @@ export function registerAudioLabPro({labs,media,notify=()=>{}}){
       function schedule(){clearTimeout(timer);timer=setTimeout(send,48);}
       function ab(operation,slot){if(timer||operation==='copy'&&!media.audioLabState?.()?.pro)send();waitingLayout=operation==='select';media.audioLabAB(operation,slot);}
       function drawCurve(){const [line,area]=curvePaths(proResponse(config,rate));$('.audiolab-line').setAttribute('d',line);$('.audiolab-area').setAttribute('d',area);
+        editor?.update();
         const top=Math.min(20000,.45*rate);for(const label of stage.querySelectorAll('[data-axis]'))label.style.left=`${Math.log(label.dataset.axis/20)/Math.log(top/20)*100}%`;}
       function status(){
         const s=media.audioLabState?.()||{};
@@ -29,10 +34,11 @@ export function registerAudioLabPro({labs,media,notify=()=>{}}){
         if(s.requestError){notify(s.requestError);$('[data-pro-status]').textContent=s.requestError;return;}
         if(waitingLayout&&s.pro){config=proConfig(s);waitingLayout=false;render();}
         if(s.sampleRate>0)rate=s.sampleRate;
-        confirmed=s.status||'OFF';
+        const held=confirmed==='ACTIVE'&&s.status==='PENDING'&&s.pro&&config.enabled;
+        confirmed=held?'ACTIVE':s.status||'OFF';
         for(const button of stage.querySelectorAll('[data-pro-slot]'))button.setAttribute('aria-pressed',String(s.activeSlot===button.dataset.proSlot));
         const video=media.nativeBacked===false;
-        root().dataset.status=video?'video':!s.pro?'off':String(confirmed).toLowerCase();
+        root().dataset.status=video?'video':!s.pro?'off':String(s.status||'OFF').toLowerCase();
         $('[data-pro-status]').textContent=video?'Vídeos usam o som original.':!s.pro?'Pro pronto. Ative para aplicar seus ajustes.':confirmed==='ACTIVE'?`Ativo · ${s.bands} bandas`:confirmed==='OFF'?'Desligado. Ajustes preservados.':confirmed==='BYPASSED_UNSUPPORTED'?'Formato não suportado pelo Pro.':'Aguardando aplicação na reprodução.';
         const used=Number(s.activeFilters)||0;
         $('[data-pro-meta]').textContent=s.pro&&confirmed==='ACTIVE'?`${used} ${used===1?'filtro':'filtros'} em uso · margem ${signed(Number(s.headroomDb)||0)} dB · ${(rate/1000).toLocaleString('pt-BR')} kHz`:' ';
@@ -62,6 +68,7 @@ export function registerAudioLabPro({labs,media,notify=()=>{}}){
           <button class="pro-add" data-pro-add type="button">${icon.plus}Adicionar filtro</button></div>`;
       }
       function render(){
+        analyzer?.dispose();analyzer=null;editor=null;
         stage.innerHTML=`<div class="audiolab audiolab-pro" data-enabled="${config.enabled}">
           <label class="audiolab-switch"><span><strong>Audio Lab Pro</strong><small><i aria-hidden="true"></i><span data-pro-status role="status" aria-live="polite"></span></small></span><input data-pro-enabled type="checkbox" role="switch"></label>
           <div class="pro-toolbar">
@@ -71,11 +78,18 @@ export function registerAudioLabPro({labs,media,notify=()=>{}}){
           <div class="audiolab-graph"><svg class="audiolab-curve" viewBox="0 0 320 84" preserveAspectRatio="none" aria-hidden="true"><line x1="0" y1="42" x2="320" y2="42"/><path class="audiolab-area"/><path class="audiolab-line"/></svg>
             <div class="audiolab-axis" aria-hidden="true">${[20,100,1000,10000].map(hz=>`<span data-axis="${hz}">${shortHz(hz)}</span>`).join('')}</div>
             <p class="pro-meta" data-pro-meta> </p></div>
+          <p class="pro-meta">Pontos: ganho ±12 dB no gráfico; frequência arrastável no paramétrico. Curva de EQ sem pré/efeitos.</p>
+          <section class="pro-analyzer"><label class="pro-experimental"><span><strong>Analisador FFT</strong><small>PCM real · apenas com o painel visível</small></span><input data-pro-analyzer type="checkbox" role="switch"></label><canvas data-pro-spectrum width="640" height="160" aria-label="Espectro de saída em dBFS"></canvas><p class="pro-meta" data-spectrum-status>Analisador desligado</p></section>
           ${config.mode==='graphic'?bandsMarkup():filtersMarkup()}
           <div class="pro-gains">
             <label class="pro-range"><span>Pré-amplificador <b data-pro-preamp-value>${signed(config.preampDb)} dB</b></span><input data-pro-preamp type="range" min="-24" max="12" step="0.5" value="${config.preampDb}"></label>
             <label class="pro-range"><span>Graves <b data-pro-bass-value>${signed(config.bassDb)} dB</b></span><input data-pro-bass type="range" min="0" max="6" step="0.5" value="${config.bassDb}"></label>
           </div>
+          <section class="pro-gains"><strong>Ambiência e fones</strong>
+            <label class="pro-range"><span>Reverb <b data-fx-value="reverb">${Math.round(config.effects.reverb*100)}%</b></span><input data-fx="reverb" type="range" min="0" max="0.5" step="0.01" value="${config.effects.reverb}"></label>
+            <label class="pro-range"><span>Crossfeed <b data-fx-value="crossfeed">${Math.round(config.effects.crossfeed*100)}%</b></span><input data-fx="crossfeed" type="range" min="0" max="0.6" step="0.01" value="${config.effects.crossfeed}"></label>
+            <small>Reverb de sala (cauda nominal 0,8 s). Crossfeed mistura graves entre canais para fones; não simula HRTF. Em mono, crossfeed não se aplica.</small>
+          </section><section class="pro-presets" data-pro-presets></section>
           <div class="pro-ab">
             <div class="pro-ab-top"><span><strong>Comparar A e B</strong><small>Duas versões completas da curva, guardadas no aparelho.</small></span>
               <div class="pro-segmented" role="group" aria-label="Ouvir memória"><button data-pro-slot="A" type="button" aria-label="Ouvir A">A</button><button data-pro-slot="B" type="button" aria-label="Ouvir B">B</button></div></div>
@@ -108,11 +122,26 @@ export function registerAudioLabPro({labs,media,notify=()=>{}}){
           event($(selector),'change',e=>{config[key]=clamp(e.target.value,min,max);e.target.value=config[key];out.textContent=`${signed(config[key])} dB`;drawCurve();send();});
         }
         event($('[data-pro-basic]'),'click',()=>{if(timer)send();waitingBasic=true;media.audioLabAB('basic');});
+        editor=bindCurveEditor({svg:$('.audiolab-curve'),getConfig:()=>config,getRate:()=>rate,commit:send,edited(index){
+          if(config.mode==='graphic'){const input=$(`[data-pro-band="${index}"]`);input.value=config.gains[index];input.setAttribute('aria-valuetext',`${config.gains[index]} dB`);$(`[data-pro-db="${index}"]`).textContent=signed(config.gains[index]);}
+          else for(const field of ['frequency','gain'])$(`[data-filter="${field}"][data-i="${index}"]`).value=shown(config.filters[index][field],1);
+          drawCurve();schedule();
+        }});
+        for(const input of stage.querySelectorAll('[data-fx]')){
+          const edit=()=>{const key=input.dataset.fx;config.effects[key]=clamp(input.value,0,key==='reverb'?.5:.6);$(`[data-fx-value="${key}"]`).textContent=`${Math.round(config.effects[key]*100)}%`;};
+          event(input,'input',()=>{edit();schedule();});event(input,'change',()=>{edit();send();});
+        }
+        mountPresets({host:$('[data-pro-presets]'),media,getConfig:()=>config,flush:()=>{if(timer)send();},notify,apply(value){if(timer)send();config=value;render();status();send();}});
+        if(typeof media.audioLabSpectrum==='function'&&globalThis.Worker){
+          analyzer=createAnalyzer({media,canvas:$('[data-pro-spectrum]'),status:$('[data-spectrum-status]'),notify});
+          $('[data-pro-analyzer]').checked=analyzerOn;analyzer.setEnabled(analyzerOn);
+          event($('[data-pro-analyzer]'),'change',e=>{analyzerOn=analyzer.setEnabled(e.target.checked);e.target.checked=analyzerOn;});
+        }else{$('[data-pro-analyzer]').disabled=true;$('[data-spectrum-status]').textContent='Analisador disponível no Android com worker.';}
         drawCurve();
       }
       const onState=()=>{if(!closed)status();},onVisibility=()=>{if(document.hidden&&timer)send();};
       media.addEventListener('audiolabchange',onState);media.addEventListener('loadedmetadata',onState);document.addEventListener('visibilitychange',onVisibility);
-      dispose=()=>{if(timer)send();closed=true;clearTimeout(timer);media.removeEventListener('audiolabchange',onState);media.removeEventListener('loadedmetadata',onState);document.removeEventListener('visibilitychange',onVisibility);};
+      dispose=()=>{if(timer)send();closed=true;clearTimeout(timer);analyzer?.dispose();media.removeEventListener('audiolabchange',onState);media.removeEventListener('loadedmetadata',onState);document.removeEventListener('visibilitychange',onVisibility);};
       render();status();
     },close(){dispose();dispose=()=>{};}
   });

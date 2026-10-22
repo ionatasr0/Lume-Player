@@ -34,6 +34,7 @@ public final class PlaybackService extends MediaSessionService {
     applyVolume();MainActivity.publishAudioLab(DspConfigStore.snapshot(this,lab));
   };
   static void audioLabChanged(){PlaybackService service=instance;if(service!=null&&!service.closing){service.handler.removeCallbacks(service.labPublisher);service.handler.post(service.labPublisher);}}
+  static SpectrumTap audioLabSpectrumTap(){PlaybackService service=instance;return service!=null&&service.controller!=null?service.controller.audioLab.spectrum:null;}
   static String audioLabSnapshot(android.content.Context context){PlaybackService service=instance;return DspConfigStore.snapshot(context,service!=null&&service.controller!=null?service.controller.audioLab:null);}
 
   private MediaSession session;

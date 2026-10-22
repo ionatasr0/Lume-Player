@@ -318,7 +318,7 @@ public final class MainActivity extends Activity {
     }
     if(!on)setRequestedOrientation(android.content.pm.ActivityInfo.SCREEN_ORIENTATION_USER);
   }
-  @Override protected void onPause(){visible=false;super.onPause();}
+  @Override protected void onPause(){visible=false;SpectrumTap tap=PlaybackService.audioLabSpectrumTap();if(tap!=null)tap.lease(false);super.onPause();}
   @Override protected void onResume(){super.onResume();visible=true;if(web!=null)web.onResume();publishState(PlaybackService.snapshot);if(web!=null)web.evaluateJavascript("window.__ondaLibraryResume && window.__ondaLibraryResume()",null);}
   @Override protected void onDestroy(){
     externalReader.shutdownNow();
@@ -387,6 +387,16 @@ public final class MainActivity extends Activity {
     @JavascriptInterface public String listeningHistory(){return NativeSessionStore.listeningHistory(MainActivity.this).toString();}
     @JavascriptInterface public void inspectMusicFormats(String requestId,String ids){if(validId(requestId)&&ids!=null&&ids.length()<1000000)musicDiscovery.inspectFormats(requestId,ids);}
     @JavascriptInterface public String audioLabSettings(){return PlaybackService.audioLabSnapshot(MainActivity.this);}
+    @JavascriptInterface public String audioLabPresets(String operation,String payload){return DspPresetStore.command(MainActivity.this,operation,payload);}
+    @JavascriptInterface public String audioLabSpectrum(boolean enabled){
+      SpectrumTap tap=PlaybackService.audioLabSpectrumTap();if(tap==null)return "null";tap.lease(enabled&&visible);
+      if(!enabled||!visible)return "null";
+      SpectrumTap.Window window=tap.latest();if(window==null)return "null";
+      try{
+        org.json.JSONArray samples=new org.json.JSONArray();for(short sample:window.samples)samples.put((int)sample);
+        return new JSONObject().put("rate",window.rate).put("frame",window.frame).put("samples",samples).toString();
+      }catch(org.json.JSONException ignored){return "null";}
+    }
     @JavascriptInterface public String equalizerSettings(){return NativeEqualizer.snapshot(MainActivity.this);}
     /** 0.14.2.1: Aleatório/Favoritar tocados na notificação desde a última leitura (uma vez só). */
     @JavascriptInterface public String consumeNativeModes(){

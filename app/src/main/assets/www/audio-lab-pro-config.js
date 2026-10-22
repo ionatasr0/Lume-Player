@@ -9,7 +9,7 @@ export function proConfig(value={}){
   const pro=value.pro===true;
   const count=pro&&GRAPHIC_COUNTS.includes(value.bandCount)?value.bandCount:16;
   const filters=pro&&Array.isArray(value.filters)?value.filters.slice(0,64).map(b=>({type:['peak','lowShelf','highShelf'].includes(b.type)?b.type:'peak',frequency:clamp(b.frequency,20,20000,1000),gain:clamp(b.gain,-24,24),q:clamp(b.q,.2,10,1),enabled:b.enabled!==false})):[];
-  return {version:2,pro:true,mode:pro&&value.mode==='parametric'?'parametric':'graphic',enabled:pro&&value.enabled===true,bandCount:count,
+  return {version:3,pro:true,effects:{reverb:clamp(pro?value.effects?.reverb:0,0,.5),crossfeed:clamp(pro?value.effects?.crossfeed:0,0,.6)},mode:pro&&value.mode==='parametric'?'parametric':'graphic',enabled:pro&&value.enabled===true,bandCount:count,
     gains:Array.from({length:count},(_,i)=>clamp(pro?value.gains?.[i]:0,-12,12)),filters,bassDb:clamp(pro?value.bassDb:0,0,6),preampDb:clamp(pro?value.preampDb:0,-24,12),experimental64:pro&&value.experimental64===true,preset:'custom'};
 }
 export function asParametric(config){

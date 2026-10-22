@@ -13,6 +13,7 @@ final class OndaDspAudioProcessor extends BaseAudioProcessor {
   private BiquadCascade current,next;
   private int transition,transitionFrames;
   private boolean supported;
+  private RoomEffects effects;
   private float lastGain=1;
   private final SamplePeakLimiter limiter=new SamplePeakLimiter();
   OndaDspAudioProcessor(OndaLoudness loudness,AudioLabBackend backend){this.loudness=loudness;this.backend=backend;}
@@ -24,6 +25,8 @@ final class OndaDspAudioProcessor extends BaseAudioProcessor {
     current=null;next=null;transition=0;
     supported=inputAudioFormat.channelCount<=2&&inputAudioFormat.sampleRate>=8000;
     limiter.prepare(inputAudioFormat.sampleRate);
+    effects=new RoomEffects(Math.max(8000,inputAudioFormat.sampleRate));
+    backend.spectrum.reset(inputAudioFormat.sampleRate);
     transitionFrames=Math.max(1,inputAudioFormat.sampleRate/200); // 5 ms, including channel-linked gain.
     if(inputAudioFormat.sampleRate>0)backend.prepare(inputAudioFormat.sampleRate,inputAudioFormat.channelCount);
     backend.flushed();
@@ -36,6 +39,7 @@ final class OndaDspAudioProcessor extends BaseAudioProcessor {
     BiquadCascade requested=backend.requested();
     if(current==null){current=requested;if(current!=null)backend.applied(current,supported);}
     else if(next==null&&requested!=current){next=requested;transition=0;}
+    if(effects!=null&&current!=null)effects.target(next!=null&&next.config.enabled&&next.config.pro?next.config:current.config);
     double energy=0;
     for(int i=0;i<bytes;i+=2){double value=input.getShort(start+i)/32768.0;energy+=value*value;}
     float from=lastGain,target=loudness.update(energy/(frames*channels),frames/(double)inputAudioFormat.sampleRate);lastGain=target;
@@ -52,12 +56,14 @@ final class OndaDspAudioProcessor extends BaseAudioProcessor {
         if(next!=null&&(!next.config.enabled||!next.config.pro)){
           // Fade the protected old branch into the legacy/bypass branch, not a stale limiter gain.
           double a=current.process(x,0),b=channels==2?current.process(y,1):a;
+          effects.process(a,b,channels==2);a=effects.left;b=effects.right;
           double safety=limiter.gainFor(Math.max(Math.abs(a),Math.abs(b)));
           double u=next.process(x,0),v=channels==2?next.process(y,1):u;
           if(next.config.enabled||!unityGain){u=OndaLoudness.softLimit((float)u);v=OndaLoudness.softLimit((float)v);}
           l=a*safety*(1-mix)+u*mix;r=b*safety*(1-mix)+v*mix;
         }else{
           l=filtered(x,0,mix);r=channels==2?filtered(y,1,mix):l;
+          effects.process(l,r,channels==2);l=effects.left;r=effects.right;
           double safety=limiter.gainFor(Math.max(Math.abs(l),Math.abs(r)));l*=safety;r*=safety;
         }
         output.putShort(pcm(l));if(channels==2)output.putShort(pcm(r));
@@ -67,14 +73,15 @@ final class OndaDspAudioProcessor extends BaseAudioProcessor {
         if(!lab&&unityGain)output.putShort(raw);
         else output.putShort(pcm(Double.isFinite(value)?OndaLoudness.softLimit((float)value):0));
       }
-      if(next!=null&&++transition>=transitionFrames){current=next;next=null;transition=0;backend.applied(current,supported);}
+      if(next!=null&&++transition>=transitionFrames){current=next;next=null;transition=0;if(!current.config.enabled||!current.config.pro)effects.reset();backend.applied(current,supported);}
     }
     backend.processedFrames+=frames;output.flip();
+    if(supported)backend.spectrum.capture(output,channels);
   }
   private double filtered(double value,int channel,double mix){
     double a=current!=null?current.process(value,channel):value;
     double b=next!=null?next.process(value,channel):a;return a+(b-a)*mix;
   }
   private static short pcm(double value){return (short)Math.max(-32768,Math.min(32767,Math.round(Double.isFinite(value)?value*32767:0)));}
-  @Override protected void onReset(){current=null;next=null;lastGain=1;backend.flushed();}
+  @Override protected void onReset(){current=null;next=null;lastGain=1;if(effects!=null)effects.reset();backend.spectrum.reset(0);backend.flushed();}
 }

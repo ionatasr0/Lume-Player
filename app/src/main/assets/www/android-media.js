@@ -36,6 +36,8 @@ export function createNativeMedia(element) {
   media.audioLabState=()=>audioLabState?JSON.parse(JSON.stringify(audioLabState)):null;
   media.setAudioLab=settings=>command({action:'audioLab',settings});
   media.audioLabAB=(operation,slot)=>command({action:'audioLab',operation,slot});
+  if(bridge.audioLabPresets)media.audioLabPresets=(operation='list',payload={})=>JSON.parse(bridge.audioLabPresets(operation,JSON.stringify(payload))||'{}');
+  if(bridge.audioLabSpectrum)media.audioLabSpectrum=enabled=>JSON.parse(bridge.audioLabSpectrum(!!enabled)||'null');
   for(const name of relay)element.addEventListener(name,()=>{if(video)emit(name);});
   function setVolume(){if(video){element.volume=volume;element.muted=muted;}else if(!restoring)command({action:'volume',volume,muted});emit('volumechange');}
   Object.defineProperties(media,{
