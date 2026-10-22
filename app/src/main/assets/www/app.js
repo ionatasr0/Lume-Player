@@ -39,6 +39,7 @@ import {applyAppearance,cleanAppearance,systemTheme,resolveTheme} from './appear
 import {EQ_FREQUENCIES,cleanEqualizer,frequencyLabel} from './equalizer.js';
 import {setupEqualizer} from './android-equalizer.js';
 import {setupSectionNavigation,bindSectionSwipe,miniPlayerVisible,mainPlaylist} from './navigation.js';
+import {setupLibraryPins} from './android-library-pins.js';
 
 const $ = id => document.getElementById(id);
 const audio = createNativeMedia($('audio'));
@@ -78,7 +79,7 @@ let loadingVersion = 0;
 let viewReturnFocus = null;
 let offlineControls = null;
 let musicDiscoveryControls=null;
-let homeShell=null,playerLayout=null,libraryEngine=null,playerModes=null;
+let homeShell=null,libraryPins=null,playerLayout=null,libraryEngine=null,playerModes=null;
 let playerView=migratePlayerSettings(saved);
 let libraryFlacOnly=false;
 let playlists=null,logoGreeting=null,navigation=null,queueViews=[],trackEditor=null,playerPages=null,albumSelection=null;
@@ -295,15 +296,13 @@ function renderLibrary() {
   if(state.expanded&&libraryLoaded){libraryDirty=true;return;}
   libraryDirty=false;renderLibraryNow();
 }
-// 0.200.22: Minha Biblioteca no estilo coleção — lista de categorias e Atividade recente; cada categoria abre com "voltar".
+// Minha Biblioteca: lista de categorias e, embaixo, Seus fixados (0.14.15); cada categoria abre com "voltar".
 function renderCollection(){
   const show=state.filter==='collection';$('library-collection').hidden=!show;if(!show)return;
   const set=(id,n)=>{$(id).textContent=n?String(n):'';};
   set('collection-playlists',playlists?.records.length||0);set('collection-albums',groupAlbums(libraryVisible()).length);set('collection-all',state.tracks.length);
   set('collection-folders',libraryFolders().length);set('collection-favorites',state.tracks.filter(t=>state.favorites.has(t.id)).length);
-  const recent=(homeShell?.recent?.()||[]).slice(0,12);
-  $('collection-recent').innerHTML=recent.map(t=>`<button type="button" class="collection-recent-card" data-recent-track="${escape(t.id)}"><img src="${escape(t.artwork)}" alt="" loading="lazy"><strong>${escape(t.title)}</strong><small>${escape(t.artist)}</small></button>`).join('');
-  $('collection-recent-empty').hidden=recent.length>0;
+  libraryPins?.render(); // 0.14.15: Seus fixados (artista, álbum, música e playlist preferidos)
 }
 function renderLibraryNow() {
   renderCollection();
@@ -935,10 +934,9 @@ function setupWorkspace() {
     const card=event.target.closest('[data-open-folder]');if(card&&!organizingFolders){folderSelection=card.dataset.openFolder;state.query='';$('search').value='';renderLibrary();window.scrollTo({top:0,behavior:'instant'});$('folder-back').focus({preventScroll:true});}
   });
   $('folder-organize').addEventListener('click',()=>{organizingFolders=!organizingFolders;renderLibrary();});
-  // Coleção: categorias, voltar, Criar playlist e Atividade recente.
+  // Coleção: categorias, voltar e Criar playlist.
   $('library-collection').addEventListener('click',event=>{
-    const row=event.target.closest('[data-collection]');if(row){state.query='';$('search').value='';if(row.dataset.collection==='playlists')playlists.select(null);folderSelection=null;albumSelection=null;setFilter(row.dataset.collection,true);window.scrollTo({top:0,behavior:'instant'});return;}
-    const card=event.target.closest('[data-recent-track]');if(card)chooseTrack(card.dataset.recentTrack,(homeShell?.recent?.()||[]).map(t=>t.id),false);
+    const row=event.target.closest('[data-collection]');if(row){state.query='';$('search').value='';if(row.dataset.collection==='playlists')playlists.select(null);folderSelection=null;albumSelection=null;setFilter(row.dataset.collection,true);window.scrollTo({top:0,behavior:'instant'});}
   });
   $('library-back').addEventListener('click',()=>{state.query='';$('search').value='';setFilter('collection');window.scrollTo({top:0,behavior:'instant'});});
   $('playlist-create').addEventListener('click',()=>$('new-playlist').click());
@@ -1014,6 +1012,8 @@ function setupWorkspace() {
     openPlaylist:id=>{playlists.select(id);state.query='';$('search').value='';$('playlist-search').value='';setFilter('playlists',true);},
     openArtist:name=>{state.query=name;$('search').value=name;setFilter('all',true);}
   });
+  libraryPins=setupLibraryPins({getTracks:()=>state.tracks,getPlaylists:()=>playlists.records,cover:record=>playlists.cover(record),escape,icon,notify:toast,
+    play:ids=>chooseTrack(ids[0],ids,false,{allowDemos:true})});
   setupVault({getTracks:()=>state.tracks,notify:toast,escape,icon});
   setupSuaOnda({getTracks:()=>state.tracks,play:ids=>{if(ids.length)chooseTrack(ids[0],ids,false);},escape,icon,notify:toast});
   document.addEventListener('onda:vault-changed',()=>{if(libraryLoaded)renderLibrary();});

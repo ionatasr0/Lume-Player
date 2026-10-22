@@ -1,3 +1,15 @@
+# Onda Player — 0.14.15.1 — Mais tocadas e Seus fixados
+
+**versionName 0.14.15.1 · versionCode 30.** A numeração volta para 0.14.x (a 0.200 foi uma série de testes); o versionCode continua subindo, então instala por cima.
+- Início: "Últimas tocadas" virou **Mais tocadas** (as que você mais repete), no máximo 3 linhas.
+- Minha Biblioteca sem "Atividade recente"; no lugar, **Seus fixados**: artista, álbum, música e playlist preferidos, com play em um toque.
+- Álbuns em capas quadradas, dois por linha.
+- Correção: com o Onda Glass, a capa da playlist saía do cartão em "Suas playlists".
+
+[Notas](docs/RELEASE-0.14.15.1.md).
+
+---
+
 # Onda Player — 0.200.22.10b1 — Neutro, logo verde e biblioteca estilo coleção
 
 **versionName 0.200.22.10b1 · versionCode 29.**

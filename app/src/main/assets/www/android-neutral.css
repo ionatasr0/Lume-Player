@@ -38,11 +38,11 @@ html[data-theme=light] .home-cards :is(.sua-onda-card,.labs-card){background:lin
 /* Minha Biblioteca no estilo coleção. */
 .library-tabs{display:none!important}
 #library.is-collection :is(.library-toolbar,.library-flac-filter,#sort,.sort-control,.identify-music){display:none!important}
-.library-section>.section-heading{align-items:center;justify-content:flex-start}
+.library-section>.section-heading{align-items:flex-start;justify-content:flex-start}
 .library-section>.section-heading>div:not(.library-flac-filter){margin-right:auto;min-width:0}
 #library:is([data-filter=collection],[data-filter=playlists]) ~ .drop-zone,#library:is([data-filter=collection],[data-filter=playlists]) .drop-zone,#library[data-filter=collection]+.drop-zone{display:none}
 #library[data-filter=playlists] :is(.new-playlist-button,.library-flac-filter){display:none!important}
-.library-back{flex:0 0 auto;width:44px;height:44px;margin-right:4px;border-radius:50%}
+.library-back{flex:0 0 auto;width:44px;height:44px;margin:-2px 4px 0 -8px;border-radius:50%}
 .library-back>svg{transform:rotate(180deg);width:22px;height:22px}
 #library.is-collection #library-title{font-size:34px;letter-spacing:-1px;font-weight:800}
 .collection-list{display:grid;margin:6px 0 26px}
@@ -51,14 +51,64 @@ html[data-theme=light] .home-cards :is(.sua-onda-card,.labs-card){background:lin
 .collection-row>svg{width:28px;height:28px;color:var(--muted);flex:0 0 auto;stroke-width:1.5}
 .collection-row>span{flex:1}
 .collection-row>small{font-size:13px;font-weight:500;color:var(--faint);font-variant-numeric:tabular-nums}
-.collection-recent h3{margin:0 0 14px;font-size:24px;font-weight:800;letter-spacing:-.5px}
-.collection-recent-row{display:flex;gap:16px;margin:0 -20px;padding:0 20px 6px;overflow-x:auto;scrollbar-width:none;scroll-snap-type:x proximity}
-.collection-recent-row::-webkit-scrollbar{display:none}
-.collection-recent-card{flex:0 0 156px;display:grid;gap:4px;text-align:left;color:var(--text);scroll-snap-align:start}
-.collection-recent-card>img{width:156px;height:156px;border-radius:6px;object-fit:cover}
-.collection-recent-card strong{margin-top:6px;font-size:15px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.collection-recent-card small{font-size:13px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .collection-empty{color:var(--muted);font-size:13px}
+
+/* 0.14.15 — Seus fixados: artista, álbum, música e playlist preferidos em 2×2, play com um toque. */
+.library-pins-head{display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin:0 0 14px}
+.library-pins-head h3{margin:0;font-size:24px;font-weight:800;letter-spacing:-.5px}
+.library-pins-head p{margin:0;font-size:13px;color:var(--muted)}
+.pin-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;padding-bottom:8px}
+.pin-tile{position:relative;min-width:0;display:grid;border-radius:18px;background:var(--panel);border:1px solid var(--border);overflow:hidden;text-align:left;color:var(--text)}
+.pin-play{display:grid;gap:0;width:100%;padding:0;text-align:left;color:inherit;background:transparent;border:0}
+.pin-art{position:relative;display:grid;place-items:center;width:100%;aspect-ratio:1;overflow:hidden;background:var(--accent-dark);color:var(--muted)}
+.pin-art>img,.pin-art>.playlist-mosaic,.pin-art>svg.onda-cover{width:100%;height:100%;object-fit:cover;display:block}
+.pin-art>.playlist-mosaic{display:grid;grid-template-columns:1fr 1fr}.pin-art>.playlist-mosaic>img{width:100%;height:100%;object-fit:cover}
+.pin-art>svg:not(.onda-cover){width:34%;height:34%}
+.pin-play-badge{position:absolute;right:10px;bottom:10px;display:grid;place-items:center;width:40px;height:40px;border-radius:50%;background:var(--accent);color:var(--on-accent);box-shadow:0 6px 16px rgba(0,0,0,.35)}
+.pin-play-badge>svg{width:18px;height:18px;margin-left:2px}
+.pin-text{display:grid;gap:2px;min-width:0;padding:10px 40px 12px 12px}
+.pin-text strong{font-size:15px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pin-text small{font-size:12.5px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pin-text .pin-kind{font-size:10.5px;font-weight:700;letter-spacing:1.4px;text-transform:uppercase;color:var(--faint,var(--muted))}
+.pin-edit{position:absolute;right:2px;bottom:6px;width:38px;height:38px;display:grid;place-items:center;border-radius:50%;color:var(--muted);background:transparent;border:0}
+.pin-edit>svg{width:20px;height:20px;transform:rotate(90deg)}
+.pin-tile.is-empty{grid-template-columns:40px minmax(0,1fr);align-items:center;gap:10px;padding:14px 12px;border-style:dashed;background:transparent;align-self:start}
+.pin-tile.is-empty .pin-art{width:40px;height:40px;aspect-ratio:auto;border-radius:50%;background:var(--accent-dark);color:var(--text)}
+.pin-tile.is-empty .pin-art>svg{width:20px;height:20px}
+.pin-tile.is-empty .pin-text{padding:0}
+.pin-tile.is-empty .pin-text>small:last-child{display:none}
+.pin-play:active .pin-art,.pin-tile.is-empty:active{transform:scale(.98)}
+.pin-search{display:flex;align-items:center;gap:10px;margin:4px 0 10px;padding:0 14px;min-height:46px;border-radius:999px;background:var(--accent-dark);border:1px solid var(--border)}
+.pin-search>svg{flex:0 0 18px;width:18px;height:18px;color:var(--muted)}
+.pin-search>input{flex:1;min-width:0;background:transparent;border:0;outline:0;color:var(--text);font:inherit;font-size:15px}
+.pin-search>input::placeholder{color:var(--muted);opacity:1}
+.pin-options{display:grid;gap:2px;max-height:min(56vh,460px);overflow-y:auto;overscroll-behavior:contain;margin:0 -6px;padding:0 6px}
+.pin-option{display:flex;align-items:center;gap:12px;width:100%;min-height:58px;padding:6px;border-radius:12px;text-align:left;color:var(--text)}
+.pin-option:active,.pin-option.is-current{background:var(--accent-dark)}
+.pin-option-art{flex:0 0 46px;width:46px;height:46px;border-radius:8px;overflow:hidden;display:grid;place-items:center;background:var(--accent-dark)}
+.pin-option-art>img,.pin-option-art>.playlist-mosaic,.pin-option-art>svg.onda-cover{width:100%;height:100%;object-fit:cover}
+.pin-option-art>.playlist-mosaic{display:grid;grid-template-columns:1fr 1fr}.pin-option-art>.playlist-mosaic>img{width:100%;height:100%;object-fit:cover}
+.pin-option-art>svg:not(.onda-cover){width:22px;height:22px}
+.pin-option>span:not(.pin-option-art){display:grid;gap:2px;min-width:0;flex:1}
+.pin-option strong{font-size:14.5px;font-weight:650;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pin-option small{font-size:12.5px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pin-current{font-style:normal;font-size:11px;font-weight:700;color:var(--muted)}
+.pin-none{color:var(--muted);font-size:13px;padding:14px 4px}
+.pin-remove{margin-top:10px;width:100%;justify-content:center}
+html[data-glass=true] .pin-tile:not(.is-empty){background:var(--glass-sheen),var(--glass-fill);border-color:var(--glass-edge);box-shadow:inset 0 1px 0 var(--glass-shine)}
+
+/* Álbuns em capas quadradas (2 por linha), cada um separado. */
+#album-grid.album-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px 14px}
+@media(min-width:620px){#album-grid.album-grid{grid-template-columns:repeat(auto-fill,minmax(170px,1fr))}}
+#album-grid .album-card{display:grid;align-content:start;gap:8px;min-width:0;padding:0;border:0;background:transparent;box-shadow:none;border-radius:0;text-align:left}
+#album-grid .album-card>img{width:100%;height:auto;aspect-ratio:1;object-fit:cover;border-radius:14px;border:1px solid var(--border)}
+#album-grid .album-card>span{display:grid;gap:2px;min-width:0}
+#album-grid .album-card strong{font-size:14.5px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#album-grid .album-card small{font-size:12.5px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#album-grid .album-card em{font-style:normal;font-size:11px;letter-spacing:1.2px;text-transform:uppercase;color:var(--faint,var(--muted));font-weight:600}
+#album-grid .album-card>svg{display:none}
+#album-grid .album-card:active>img{transform:scale(.98)}
+html[data-glass=true] #album-grid .album-card{background:transparent;border:0;box-shadow:none}
 
 /* Playlists em lista, com "Criar…" no topo. */
 .collection-create{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;min-height:52px;margin:4px 0 18px;border-radius:14px;background:var(--accent-dark);color:var(--text);font-size:16px;font-weight:700}
@@ -73,6 +123,9 @@ html[data-theme=light] .home-cards :is(.sua-onda-card,.labs-card){background:lin
 #playlist-grid .playlist-card-count{font-size:11px;letter-spacing:1.6px;text-transform:uppercase;color:var(--muted);font-weight:600}
 #playlist-grid .playlist-card-edit{position:static;flex:0 0 44px;width:44px;height:44px;background:transparent;border:0;color:var(--muted);opacity:1}
 #playlist-grid .playlist-card-edit>svg{transform:rotate(90deg)}
+/* Com o Onda Glass a linha vira um cartão de vidro: a capa fica por dentro das bordas arredondadas. */
+html[data-glass=true] #playlist-grid .playlist-card{padding:8px 4px 8px 8px;border-radius:18px;overflow:hidden}
+html[data-glass=true] #playlist-grid .playlist-cover{border-radius:10px}
 
 /* Onda Glass mais transparente: menos preenchimento, mais desfoque e brilho de borda. */
 html[data-glass=true]{--glass-fill:rgba(40,40,40,.16);--glass-fill-strong:rgba(28,28,28,.38);--glass-blur:26px;--glass-edge:rgba(255,255,255,.18);--glass-shine:rgba(255,255,255,.24);

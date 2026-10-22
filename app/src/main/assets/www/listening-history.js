@@ -25,7 +25,14 @@ export function homeHighlights(tracks,records,history,preferredPlaylistId){
   }
   const artists=[...groups.values()].sort((a,b)=>b.count-a.count||a.name.localeCompare(b.name,'pt-BR'));
   const artist=groups.get(history.preferredArtist)||artists.find(item=>item.count>0)||null;
-  return {recent,playlist,artist,artists};
+  return {recent,playlist,artist,artists,top:mostPlayed(tracks,history)};
+}
+/** 0.14.15: Mais tocadas — o que o usuário mais repete (empate: a mais recente primeiro). */
+export function mostPlayed(tracks,history,limit=6){
+  const byId=new Map(tracks.map(t=>[t.id,t]));
+  return Object.entries(history?.entries||{}).filter(([id])=>byId.has(id))
+    .sort((a,b)=>b[1].count-a[1].count||b[1].lastPlayed-a[1].lastPlayed).slice(0,Math.max(0,limit))
+    .map(([id,item])=>({...byId.get(id),plays:item.count}));
 }
 // Accumulate forward playback before counting a listen. Failed opens and scrubbing
 // don't become fake recent plays; pause/resume of one listen counts just once.

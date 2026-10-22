@@ -48,10 +48,10 @@ test('identidade neutra: cinzas no app, verde só na marca, preto profundo no es
   assert.match(readFileSync(path.join(root,'app/src/main/res/values/styles.xml'),'utf8'),/windowBackground">#000000/);
 });
 
-test('Minha Biblioteca no estilo coleção: categorias, Atividade recente, voltar e playlists em lista',()=>{
+test('Minha Biblioteca no estilo coleção: categorias, voltar e playlists em lista',()=>{
   const html=www('index.html'),app=www('app.js');
   for(const f of ['playlists','albums','all','folders','favorites'])assert.match(html,new RegExp(`data-collection="${f}"`));
-  assert.match(html,/id="collection-recent"/);assert.match(html,/id="library-back"/);assert.match(html,/id="playlist-create"[^>]*hidden>.*Criar…/);
+  assert.doesNotMatch(html,/collection-recent|Atividade recente/,'0.14.15: sem Atividade recente');assert.match(html,/id="library-back"/);assert.match(html,/id="playlist-create"[^>]*hidden>.*Criar…/);
   assert.match(app,/filter:'collection'/,'abre na coleção');assert.match(app,/collection:'Minha Biblioteca', all:'Músicas'/);
   assert.match(app,/const tracks = collectionMode \? \[\] : viewTracks\(\);/,'coleção não monta a lista inteira');
   assert.match(www('playlist-ui.js'),/<small class="playlist-card-by">por você<\/small>/);

@@ -96,6 +96,10 @@ html[data-theme=light] .labs-card-chips>span{color:#2b5a73}
 #home-recent .recent-card strong{font-size:13.5px}
 #home-recent .recent-card small{font-size:11.5px;margin-top:2px}
 #home-recent .recent-card>svg{display:none}
+/* 0.14.15: Mais tocadas — quantas vezes tocou, num selo pequeno no canto. */
+#home-recent .recent-card{position:relative}
+#home-recent .recent-plays{position:absolute;top:6px;right:8px;padding:1px 7px;border-radius:999px;background:var(--accent-dark);color:var(--muted);font-size:10.5px;font-weight:700;font-variant-numeric:tabular-nums}
+#home-recent .recent-card>span:not(.recent-plays){padding-right:18px}
 @media(min-width:760px){#home-recent.recent-grid{grid-template-columns:repeat(auto-fill,minmax(230px,1fr))}#home-recent .recent-card>svg{display:block}}
 @media(max-width:340px){#home-recent .recent-card>img{width:42px;height:42px}}
 /* Só um cartão (Sua Onda precisa do Android): ele ocupa a largura toda. */

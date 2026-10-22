@@ -1,5 +1,5 @@
 import {formatTime,formatTechnical} from './core.js';
-import {cleanHistory,recordListen,homeHighlights,createListeningObserver,mergeListeningHistory} from './listening-history.js';
+import {cleanHistory,recordListen,homeHighlights,mostPlayed,createListeningObserver,mergeListeningHistory} from './listening-history.js';
 
 export function setupAndroidShell({getTracks,getPlaylists,getPreferredPlaylist,setPreferredPlaylist,cover,play,openPlaylist,openArtist,current,media,escape,icon,notify}){
   const $=id=>document.getElementById(id);
@@ -17,12 +17,14 @@ export function setupAndroidShell({getTracks,getPlaylists,getPreferredPlaylist,s
   media.addEventListener('timeupdate',()=>observe({trackId:current()?.id,time:media.currentTime,playing:!media.paused&&!media.ended}));
   const art=(track,classes='')=>`<img class="${classes}" src="${escape(track?.artwork||'assets/icon-512.png')}" alt="" loading="lazy">`;
   const countLabel=n=>`${n} ${n===1?'faixa':'faixas'}`;
+  const playsLabel=n=>`${n} ${n===1?'vez':'vezes'}`;
   function render(){
-    const tracks=getTracks(),records=getPlaylists(),{recent,playlist,artist}=homeHighlights(tracks,records,history,getPreferredPlaylist());
-    $('home-recent').innerHTML=recent.map(t=>`<button class="recent-card" data-recent-track="${escape(t.id)}">${art(t)}<span><strong>${escape(t.title)}</strong><small>${escape(t.artist)}</small></span>${icon('play')}</button>`).join('');
-    $('home-history-empty').hidden=recent.length>0;
-    $('home-history-more').hidden=!recent.length;
-    $('home-history-summary').textContent=recent.length?'Dê play de onde a saudade bateu.':'Seus próximos favoritos começam com um play.';
+    const tracks=getTracks(),records=getPlaylists(),top=mostPlayed(tracks,history,6);
+    // 0.14.15: Mais tocadas (as que você mais repete), no máximo 3 linhas de 2.
+    $('home-recent').innerHTML=top.map(t=>`<button class="recent-card" data-recent-track="${escape(t.id)}">${art(t)}<span><strong>${escape(t.title)}</strong><small>${escape(t.artist)}</small></span><span class="recent-plays" aria-label="Tocou ${playsLabel(t.plays)}">${t.plays}×</span>${icon('play')}</button>`).join('');
+    $('home-history-empty').hidden=top.length>0;
+    $('home-history-more').hidden=Object.keys(history.entries).length<=top.length;
+    $('home-history-summary').textContent=top.length?'As que você mais repete.':'Seus próximos favoritos começam com um play.';
     // 0.14.2.4: "Suas playlists favoritas" — fileira de capas (a preferida primeiro), no lugar dos cartões grandes.
     const preferred=getPreferredPlaylist(),ordered=[...records].sort((a,b)=>(b.id===preferred)-(a.id===preferred)||(b.updatedAt||0)-(a.updatedAt||0));
     $('home-playlists').innerHTML=ordered.map(p=>`<button class="home-playlist-tile" type="button" data-home-playlist="${escape(p.id)}"><span class="home-playlist-cover playlist-cover">${cover(p)}</span><strong>${escape(p.name)}</strong><small>${countLabel(p.trackIds.length)}</small></button>`).join('')
@@ -38,15 +40,15 @@ export function setupAndroidShell({getTracks,getPlaylists,getPreferredPlaylist,s
   $('home-preferences-save').addEventListener('click',()=>{setPreferredPlaylist($('home-playlist-select').value);history.preferredArtist=$('home-artist-select').value;save();$('home-preferences-dialog').close();render();});
   $('home-screen').addEventListener('click',event=>{
     const button=event.target.closest('button');if(!button)return;
-    if(button.dataset.recentTrack)play([button.dataset.recentTrack]);
+    if(button.dataset.recentTrack){const ids=mostPlayed(getTracks(),history,50).map(t=>t.id),i=ids.indexOf(button.dataset.recentTrack);play(i<0?[button.dataset.recentTrack]:[...ids.slice(i),...ids.slice(0,i)]);}
     if(button.dataset.homePlaylist)openPlaylist(button.dataset.homePlaylist);
     if(button.dataset.homeArtist)openArtist(button.dataset.homeArtist);
     if(button.id==='home-pick-artist')preferences();
     if(button.dataset.homeLibrary)openPlaylist(null);
   });
   $('home-history-more').addEventListener('click',()=>{
-    const {recent}=homeHighlights(getTracks(),getPlaylists(),history,getPreferredPlaylist());
-    $('history-list').innerHTML=recent.map(t=>`<button data-history-track="${escape(t.id)}">${art(t)}<span><strong>${escape(t.title)}</strong><small>${escape(t.artist)}</small></span><span>${formatTime(t.duration)}</span></button>`).join('');
+    const top=mostPlayed(getTracks(),history,50);
+    $('history-list').innerHTML=top.map(t=>`<button data-history-track="${escape(t.id)}">${art(t)}<span><strong>${escape(t.title)}</strong><small>${escape(t.artist)}</small></span><span>${playsLabel(t.plays)}</span></button>`).join('');
     $('history-dialog').showModal();
   });
   $('history-list').addEventListener('click',event=>{const button=event.target.closest('[data-history-track]');if(button){play([button.dataset.historyTrack]);$('history-dialog').close();}});
@@ -65,6 +67,5 @@ export function setupAndroidShell({getTracks,getPlaylists,getPreferredPlaylist,s
     $('track-info-dialog').showModal();
   }
   document.querySelectorAll('[data-track-info]').forEach(button=>button.addEventListener('click',showInfo));
-  // 0.200.22: "Atividade recente" da Minha Biblioteca usa a mesma lista das Últimas tocadas.
   render();return {render,preferences,recent:()=>homeHighlights(getTracks(),getPlaylists(),history,getPreferredPlaylist()).recent};
 }

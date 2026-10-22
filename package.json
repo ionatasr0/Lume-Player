@@ -21,7 +21,7 @@
     "test:home": "node tests/integration/onda01424-home-browser.cjs",
     "test:200": "node tests/integration/onda200-browser.cjs"
   },
-  "androidVersion": "0.200.22.10b1",
+  "androidVersion": "0.14.15.1",
   "devDependencies": {
     "fake-indexeddb": "6.2.6",
     "jsdom": "30.1.3"
