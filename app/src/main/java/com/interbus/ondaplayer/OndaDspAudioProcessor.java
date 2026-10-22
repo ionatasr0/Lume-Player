@@ -20,7 +20,7 @@ final class OndaDspAudioProcessor extends BaseAudioProcessor {
     return format;
   }
   @Override protected void onFlush(){
-    current=null;next=null;transition=0;lastGain=1;
+    current=null;next=null;transition=0;
     supported=inputAudioFormat.channelCount<=2&&inputAudioFormat.sampleRate>=8000;
     transitionFrames=Math.max(1,inputAudioFormat.sampleRate/200); // 5 ms, including channel-linked gain.
     if(inputAudioFormat.sampleRate>0)backend.prepare(inputAudioFormat.sampleRate,inputAudioFormat.channelCount);

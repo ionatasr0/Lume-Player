@@ -30,7 +30,7 @@ Sem FFT, A/B, 16/31/64 bandas, reverb ou virtualização nesta etapa. Não inici
 
 `media.setAudioLab({enabled, gains:[10 números], bassDb, preset})` envia configuração completa. `media.audioLabState()` retorna cópia do snapshot nativo. O evento `audiolabchange` atualiza confirmação; não marcar ACTIVE com base apenas no gesto da interface.
 
-Ponte nativa: `OndaAndroid.audioLabSettings()`; comando JSON `{action:"audioLab",settings:{...}}`. Limite do comando: 16 KiB. `status`: OFF, PENDING, ACTIVE ou BYPASSED_UNSUPPORTED. Snapshot inclui bands, activeFilters, headroomDb, sampleRate, revision e processedFrames.
+Ponte nativa: `OndaAndroid.audioLabSettings()`; comando JSON `{action:"audioLab",settings:{...}}`. Limite do comando Audio Lab: 16 KiB; filas/comandos de reprodução mantêm o contrato anterior. `status`: OFF, PENDING, ACTIVE ou BYPASSED_UNSUPPORTED. Snapshot inclui bands, activeFilters, headroomDb, sampleRate, revision e processedFrames.
 
 Revisões são locais ao backend e não são versões persistentes do aplicativo. `processedFrames` é diagnóstico, não um analisador.
 
@@ -40,6 +40,10 @@ Revisões são locais ao backend e não são versões persistentes do aplicativo
 - `AudioLabTest` (Robolectric): processador Media3 real, PCM alterado em −6 dB na banda solicitada, bypass byte a byte, atualização/disable, mudanças rápidas, flush/formato, multicanal sem falsa ativação, boost/proteção, persistência e suspensão do EQ legado.
 - Rodar regressões existentes, `:app:testDebugUnitTest`, `:app:assembleDebug` e `:app:lintDebug`.
 - Validação em aparelho e medição de tempo p99/underruns/bateria continuam pendentes. JVM/CI não homologam codecs físicos, Bluetooth ou DAC. Não declarar a Etapa 5 concluída.
+
+## Resultado observado em CI
+
+Workflow inicial 39819074024, commit e8f1ca8: suíte completa Node/regras nativas, integração JSDOM, Gradle (compilação + Robolectric + lint), assinatura de teste e publicação do APK concluídos com sucesso. Os refinamentos posteriores de limite do comando e continuidade do ganho requerem conferir o workflow do commit final da branch.
 
 ## Instruções ao Claude
 

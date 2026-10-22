@@ -515,10 +515,11 @@ public final class MainActivity extends Activity {
       try {File file=artFile(MainActivity.this,id);file.getParentFile().mkdirs();try(FileOutputStream out=new FileOutputStream(file)){out.write(Base64.decode(encoded,Base64.DEFAULT));}}catch(Exception ignored){}
     }
     @JavascriptInterface public void command(String json) {
-      if(json==null||json.length()>16384)return;
+      if(json==null)return;
       main.post(()->{
         try {
           JSONObject data=new JSONObject(json);String action=data.optString("action");
+          if("audioLab".equals(action)&&json.length()>16384)return;
           if(action.equals("audioLab")){
             DspConfigStore.save(MainActivity.this,DspConfigStore.clean(data.optJSONObject("settings")));
             if(PlaybackService.instance!=null)PlaybackService.instance.handle(data);
