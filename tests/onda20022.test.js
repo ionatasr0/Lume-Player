@@ -38,7 +38,7 @@ test('identidade neutra: cinzas no app, verde só na marca, preto profundo no es
   const files=readdirSync(path.join(root,'app/src/main/assets/www')).filter(f=>f.endsWith('.css')&&f!=='android-neutral.css');
   const colored=[];
   for(const f of files)for(const m of www(f).matchAll(/#([0-9a-fA-F]{6})\b/g)){const {h,s}=hue('#'+m[1]);if(((h>=50&&h<=170)||(h>=200&&h<=250))&&s>.12&&!/^#(5c8dff|7cc6e8|e9f7ff|bfe3f5|e6f3fa|2b6f93|4aa3d0|2b5a73|cfe8f5)$/i.test(m[0]))colored.push(`${f}:${m[0]}`);}
-  assert.deepEqual(colored.filter(c=>!/android-card-art\.css|android-labs|android-player-tools\.css/.test(c)),[],'sem verde nem azul de identidade sobrando');
+  assert.deepEqual(colored.filter(c=>!/android-card-art\.css|android-labs|android-player-tools\.css|android-explorer\.css:#d0e89d$/.test(c)),[],'sem verde nem azul de identidade sobrando');
   const neutral=www('android-neutral.css');
   assert.match(neutral,/--bg:#000;/);assert.match(neutral,/--accent:#ffffff;/);assert.match(neutral,/--accent:#111;/);
   assert.match(neutral,/--brand:#d0e89d;/,'logo verde no escuro');assert.match(neutral,/--brand:#436525;/,'logo verde no claro');

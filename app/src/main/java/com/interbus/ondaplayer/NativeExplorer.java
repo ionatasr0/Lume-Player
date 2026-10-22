@@ -1,0 +1,186 @@
+package com.interbus.ondaplayer;
+
+import android.content.*;
+import android.database.Cursor;
+import android.net.Uri;
+import android.os.*;
+import android.provider.*;
+import org.json.*;
+import java.io.*;
+import java.security.MessageDigest;
+import java.util.*;
+import java.util.concurrent.*;
+import java.util.concurrent.atomic.AtomicBoolean;
+
+/** Read-only browser. MediaStore is an audio index, SAF is the authorized real directory tree. */
+final class NativeExplorer {
+  interface Listener { void send(JSONObject message); }
+  private final Context context;
+  interface MetadataReader {boolean read(JSONObject record,Uri uri);}
+  private final MetadataReader metadata;
+  private final Listener listener;
+  private final ExecutorService worker=Executors.newSingleThreadExecutor();
+  private final AtomicBoolean importing=new AtomicBoolean(),cancelled=new AtomicBoolean();
+  private volatile CancellationSignal activeQuery;
+  private static final String[] DOCUMENT_COLUMNS={DocumentsContract.Document.COLUMN_DOCUMENT_ID,DocumentsContract.Document.COLUMN_DISPLAY_NAME,DocumentsContract.Document.COLUMN_MIME_TYPE,DocumentsContract.Document.COLUMN_SIZE,DocumentsContract.Document.COLUMN_LAST_MODIFIED,DocumentsContract.Document.COLUMN_FLAGS};
+  NativeExplorer(Context c,AndroidMusicDiscovery m,Listener l){this(c,m::readLibraryMetadata,l);}
+  NativeExplorer(Context c,MetadataReader m,Listener l){context=c.getApplicationContext();metadata=m;listener=l;}
+  private void emit(String request,String type,Object... fields){try{JSONObject o=new JSONObject().put("requestId",request).put("type",type);for(int i=0;i<fields.length;i+=2)o.put((String)fields[i],fields[i+1]);listener.send(o);}catch(JSONException ignored){}}
+  void error(String request,String message){emit(request,"error","message",message);}
+  void selectedTree(String request,Uri tree){worker.execute(()->{try{emit(request,"done","location",treeLocation(tree,DocumentsContract.getTreeDocumentId(tree)),"name",documentName(tree));}catch(Exception e){error(request,"Pasta indisponível. Selecione-a novamente.");}});}
+  static JSONObject treeLocation(Uri tree,String id)throws JSONException{return new JSONObject().put("kind","tree").put("treeUri",tree.toString()).put("documentId",id);}
+  static JSONObject mediaLocation(String volume,String path)throws JSONException{return new JSONObject().put("kind","media").put("volume",volume).put("path",path);}
+  private static String str(Cursor c,String name){int i=c.getColumnIndex(name);return i<0||c.isNull(i)?"":c.getString(i);}
+  private static long num(Cursor c,String name){int i=c.getColumnIndex(name);return i<0||c.isNull(i)?-1:c.getLong(i);}
+  private void check()throws InterruptedIOException{if(cancelled.get()||Thread.currentThread().isInterrupted())throw new InterruptedIOException();}
+  private Uri treeUri(JSONObject location){
+    Uri tree=Uri.parse(location.optString("treeUri"));
+    if(!NativeMusicFiles.validTree(tree)||!NativeMusicFiles.readableTrees(context).contains(tree))throw new SecurityException();
+    Uri uri=DocumentsContract.buildDocumentUriUsingTree(tree,location.optString("documentId"));
+    if(!NativeMusicFiles.belongsToTree(context,tree,uri))throw new SecurityException();return uri;
+  }
+  private String volume(JSONObject location){String volume=location.optString("volume");if(!NativeMusicFiles.permitted(context)||!MusicStorage.volumes(context).contains(volume))throw new SecurityException();return volume;}
+  static boolean safePath(String path){return path!=null&&!path.startsWith("/")&&!path.contains("\0")&&!Arrays.asList(path.split("/")).contains("..")&&!Arrays.asList(path.split("/")).contains(".");}
+  private String legacyRoot(JSONObject location){
+    String root=location.optString("legacyRoot",MusicStorage.roots(context).get(0));
+    if(!MusicStorage.roots(context).contains(root))throw new SecurityException();return root;
+  }
+  private static JSONObject mediaChild(JSONObject parent,String path)throws JSONException{
+    JSONObject child=mediaLocation(parent.getString("volume"),path);
+    if(parent.has("legacyRoot"))child.put("legacyRoot",parent.getString("legacyRoot"));return child;
+  }
+  private String documentName(Uri tree)throws Exception{
+    Uri root=DocumentsContract.buildDocumentUriUsingTree(tree,DocumentsContract.getTreeDocumentId(tree));
+    try(Cursor c=context.getContentResolver().query(root,DOCUMENT_COLUMNS,null,null,null)){if(c==null||!c.moveToFirst())throw new FileNotFoundException();return str(c,DocumentsContract.Document.COLUMN_DISPLAY_NAME);}
+  }
+  void roots(String request){worker.execute(()->{try{
+    JSONArray roots=new JSONArray(),folders=new JSONArray();
+    if(NativeMusicFiles.permitted(context))for(String v:MusicStorage.volumes(context)){
+      // A concrete collection must be queryable; absent/inaccessible volumes are not advertised.
+      Uri collection=Build.VERSION.SDK_INT>=29?MediaStore.Audio.Media.getContentUri(v):MediaStore.Audio.Media.EXTERNAL_CONTENT_URI;
+      try(Cursor c=context.getContentResolver().query(collection,new String[]{MediaStore.MediaColumns._ID},null,null,null)){
+        if(c!=null){
+          if(Build.VERSION.SDK_INT<29){
+            for(String root:MusicStorage.roots(context)){
+              roots.put(new JSONObject().put("name",root.equals(MusicStorage.roots(context).get(0))?"Armazenamento interno":"Cartão SD · "+new File(root).getName()).put("location",mediaLocation(v,"").put("legacyRoot",root)));
+            }
+          }else roots.put(new JSONObject().put("name",MediaStore.VOLUME_EXTERNAL_PRIMARY.equals(v)?"Armazenamento interno":"Cartão SD · "+v).put("location",mediaLocation(v,"")));
+        }
+      }catch(RuntimeException ignored){}
+    }
+    for(Uri tree:NativeMusicFiles.knownTrees(context)){
+      String name=tree.getLastPathSegment(),problem="";
+      try{if(!NativeMusicFiles.hasTreePermission(context,tree))throw new SecurityException();name=documentName(tree);}catch(Exception e){problem="Pasta indisponível ou permissão revogada. Selecione novamente.";}
+      folders.put(new JSONObject().put("name",name).put("location",treeLocation(tree,DocumentsContract.getTreeDocumentId(tree))).put("error",problem));
+    }
+    emit(request,"done","roots",roots,"folders",folders,"permitted",NativeMusicFiles.permitted(context));
+  }catch(Exception e){error(request,"Não foi possível consultar o armazenamento. Escolha uma pasta pelo Android.");}});}
+  void list(String request,String json){worker.execute(()->{try{JSONObject location=new JSONObject(json);emit(request,"done","items",children(location),"location",location);}catch(SecurityException e){error(request,"Acesso perdido. Autorize a leitura de áudio ou selecione a pasta novamente.");}catch(Exception e){error(request,"Não foi possível abrir esta pasta. Ela pode ter sido movida ou o cartão foi removido.");}});}
+  private JSONArray children(JSONObject location)throws Exception{
+    if("tree".equals(location.optString("kind")))return treeChildren(location);
+    if("media".equals(location.optString("kind")))return mediaChildren(location);
+    throw new SecurityException();
+  }
+  private JSONArray treeChildren(JSONObject location)throws Exception{
+    Uri parent=treeUri(location),tree=Uri.parse(location.getString("treeUri"));JSONArray result=new JSONArray();
+    Uri children=DocumentsContract.buildChildDocumentsUriUsingTree(tree,DocumentsContract.getDocumentId(parent));
+    CancellationSignal signal=new CancellationSignal();activeQuery=signal;
+    try(Cursor c=context.getContentResolver().query(children,DOCUMENT_COLUMNS,null,null,null,signal)){
+      if(c==null)throw new IOException();
+      while(c.moveToNext()){
+        if(Thread.currentThread().isInterrupted())throw new InterruptedIOException();
+        String id=str(c,DocumentsContract.Document.COLUMN_DOCUMENT_ID),name=str(c,DocumentsContract.Document.COLUMN_DISPLAY_NAME),mime=str(c,DocumentsContract.Document.COLUMN_MIME_TYPE);
+        Uri uri=DocumentsContract.buildDocumentUriUsingTree(tree,id);if(!NativeMusicFiles.belongsToTree(context,tree,uri))continue;
+        long flags=num(c,DocumentsContract.Document.COLUMN_FLAGS);
+        boolean dir=DocumentsContract.Document.MIME_TYPE_DIR.equals(mime),virtual=(flags&DocumentsContract.Document.FLAG_VIRTUAL_DOCUMENT)!=0;
+        result.put(new JSONObject().put("name",name).put("directory",dir).put("mime",mime).put("size",num(c,DocumentsContract.Document.COLUMN_SIZE)).put("modified",num(c,DocumentsContract.Document.COLUMN_LAST_MODIFIED)).put("audio",!virtual&&LibraryScanPolicy.audio(name,mime)).put("uri",uri.toString()).put("location",treeLocation(tree,id)));
+      }
+    }finally{activeQuery=null;}
+    return result;
+  }
+  @SuppressWarnings("deprecation") private JSONArray mediaChildren(JSONObject location)throws Exception{
+    String v=volume(location),prefix=location.optString("path");if(!safePath(prefix)||!prefix.isEmpty()&&!prefix.endsWith("/"))throw new SecurityException();
+    boolean modern=Build.VERSION.SDK_INT>=29;String pathColumn=modern?MediaStore.MediaColumns.RELATIVE_PATH:MediaStore.MediaColumns.DATA;
+    Uri collection=modern?MediaStore.Audio.Media.getContentUri(v):MediaStore.Audio.Media.EXTERNAL_CONTENT_URI;
+    String[] columns={MediaStore.MediaColumns._ID,MediaStore.MediaColumns.DISPLAY_NAME,MediaStore.MediaColumns.MIME_TYPE,pathColumn,MediaStore.MediaColumns.SIZE,MediaStore.MediaColumns.DATE_MODIFIED};
+    String selection=modern?MediaStore.MediaColumns.IS_PENDING+"=0":null;
+    if(Build.VERSION.SDK_INT>=30)selection+=" AND "+MediaStore.MediaColumns.IS_TRASHED+"=0";
+    Map<String,JSONObject> dirs=new LinkedHashMap<>();JSONArray files=new JSONArray();CancellationSignal signal=new CancellationSignal();activeQuery=signal;
+    try(Cursor c=context.getContentResolver().query(collection,columns,selection,null,null,signal)){
+      if(c==null)throw new IOException();
+      while(c.moveToNext()){
+        if(Thread.currentThread().isInterrupted())throw new InterruptedIOException();
+        String path=str(c,pathColumn),name=str(c,MediaStore.MediaColumns.DISPLAY_NAME);
+        if(!modern&&!path.startsWith(legacyRoot(location)+"/"))continue;
+        if(!modern){String rel=MusicScanPolicy.relativePath(path,MusicStorage.roots(context),true);if(rel==null)continue;int at=rel.lastIndexOf('/');path=at<0?"":rel.substring(0,at+1);}
+        if(!safePath(path)||!path.startsWith(prefix)||!MusicScanPolicy.devicePath(path+name))continue;
+        String tail=path.substring(prefix.length());
+        if(!tail.isEmpty()){
+          String part=tail.split("/")[0];if(!part.isEmpty())dirs.putIfAbsent(part,new JSONObject().put("name",part).put("directory",true).put("size",-1).put("modified",-1).put("location",mediaChild(location,prefix+part+"/")));
+        }else{
+          long id=num(c,MediaStore.MediaColumns._ID);Uri uri=ContentUris.withAppendedId(collection,id);
+          JSONObject fileLoc=mediaChild(location,path).put("id",id);
+          files.put(new JSONObject().put("name",name).put("directory",false).put("audio",true).put("mime",str(c,MediaStore.MediaColumns.MIME_TYPE)).put("size",num(c,MediaStore.MediaColumns.SIZE)).put("modified",num(c,MediaStore.MediaColumns.DATE_MODIFIED)*1000).put("uri",uri.toString()).put("location",fileLoc));
+        }
+      }
+    }finally{activeQuery=null;}
+    JSONArray result=new JSONArray();for(JSONObject dir:dirs.values())result.put(dir);for(int i=0;i<files.length();i++)result.put(files.get(i));return result;
+  }
+  /** Resolve selected nodes afresh; never trust JS names, sizes, MIME types or arbitrary URIs. */
+  private JSONObject file(JSONObject location)throws Exception{
+    if("tree".equals(location.optString("kind"))){
+      Uri uri=treeUri(location),tree=Uri.parse(location.getString("treeUri"));
+      try(Cursor c=context.getContentResolver().query(uri,DOCUMENT_COLUMNS,null,null,null)){
+        if(c==null||!c.moveToFirst())throw new FileNotFoundException();String mime=str(c,DocumentsContract.Document.COLUMN_MIME_TYPE),name=str(c,DocumentsContract.Document.COLUMN_DISPLAY_NAME);
+        if(DocumentsContract.Document.MIME_TYPE_DIR.equals(mime)||!LibraryScanPolicy.audio(name,mime)||(num(c,DocumentsContract.Document.COLUMN_FLAGS)&DocumentsContract.Document.FLAG_VIRTUAL_DOCUMENT)!=0)return null;
+        return new JSONObject().put("fileName",name).put("fileSize",num(c,DocumentsContract.Document.COLUMN_SIZE)).put("lastModified",num(c,DocumentsContract.Document.COLUMN_LAST_MODIFIED)).put("mime",mime).put("kind","audio").put("storageLabel","Pasta autorizada").put("nativeSource",new JSONObject().put("provider","document-tree").put("uri",uri.toString()).put("treeUri",tree.toString()).put("documentId",location.getString("documentId")));
+      }
+    }
+    String v=volume(location);long id=location.optLong("id",-1);if(id<0)throw new SecurityException();
+    Uri uri=ContentUris.withAppendedId(Build.VERSION.SDK_INT>=29?MediaStore.Audio.Media.getContentUri(v):MediaStore.Audio.Media.EXTERNAL_CONTENT_URI,id);
+    String pc=Build.VERSION.SDK_INT>=29?MediaStore.MediaColumns.RELATIVE_PATH:MediaStore.MediaColumns.DATA;
+    try(Cursor c=context.getContentResolver().query(uri,new String[]{MediaStore.MediaColumns.DISPLAY_NAME,MediaStore.MediaColumns.MIME_TYPE,pc,MediaStore.MediaColumns.SIZE,MediaStore.MediaColumns.DATE_MODIFIED},null,null,null)){
+      if(c==null||!c.moveToFirst())throw new FileNotFoundException();String path=str(c,pc),name=str(c,MediaStore.MediaColumns.DISPLAY_NAME);
+      if(Build.VERSION.SDK_INT<29){if(!path.startsWith(legacyRoot(location)+"/"))throw new SecurityException();String rel=MusicScanPolicy.relativePath(path,MusicStorage.roots(context),true);if(rel==null)throw new SecurityException();int at=rel.lastIndexOf('/');path=at<0?"":rel.substring(0,at+1);}
+      if(!MusicScanPolicy.devicePath(path+name))throw new SecurityException();
+      return new JSONObject().put("fileName",name).put("fileSize",num(c,MediaStore.MediaColumns.SIZE)).put("lastModified",num(c,MediaStore.MediaColumns.DATE_MODIFIED)*1000).put("mime",str(c,MediaStore.MediaColumns.MIME_TYPE)).put("path",path+name).put("kind","audio").put("storageLabel","Arquivo indexado pelo Android").put("nativeSource",new JSONObject().put("provider","mediastore").put("uri",uri.toString()).put("volume",v).put("relativePath",path).put("mediaStoreVersion",NativeMusicFiles.storeVersion(context,v)));
+    }
+  }
+  void importNodes(String request,String json,boolean recursive,boolean flac){
+    if(!importing.compareAndSet(false,true)){error(request,"Aguarde a importação atual terminar.");return;}cancelled.set(false);
+    worker.execute(()->{int processed=0,errors=0,skipped=0;JSONArray batch=new JSONArray();try{
+      JSONArray nodes=new JSONArray(json);Deque<JSONObject> pending=new ArrayDeque<>();for(int i=0;i<nodes.length();i++)pending.add(nodes.getJSONObject(i));
+      Set<String> visited=new HashSet<>(),hashes=new HashSet<>();Map<String,JSONObject> knownHash=new HashMap<>(),knownUri=new HashMap<>(),knownDocument=new HashMap<>();
+      for(List<JSONObject> records:NativeMusicFiles.knownByHash(context).values())for(JSONObject r:records){knownHash.putIfAbsent(r.optString("contentHash"),r);JSONObject s=r.optJSONObject("nativeSource");if(s!=null){knownUri.put(s.optString("uri"),r);String identity=NativeMusicFiles.documentIdentity(s);if(identity!=null)knownDocument.put(identity,r);}}
+      while(!pending.isEmpty()){
+        check();JSONObject node=pending.removeFirst(),loc=node.getJSONObject("location");String key=loc.toString();if(!visited.add(key))continue;
+        if(node.optBoolean("directory")){
+          try{JSONArray entries=children(loc);for(int i=0;i<entries.length();i++){check();JSONObject e=entries.getJSONObject(i);if(e.optBoolean("directory")){if(recursive)pending.addLast(e);}else if(e.optBoolean("audio"))pending.addLast(e);}}catch(InterruptedIOException e){throw e;}catch(Exception e){errors++;}
+        }else{
+          processed++;emit(request,"progress","processed",processed,"errors",errors,"file",node.optString("name"));
+          try{
+            JSONObject record=file(loc);if(record==null){skipped++;continue;}Uri uri=Uri.parse(record.getJSONObject("nativeSource").getString("uri"));
+            MessageDigest digest=MessageDigest.getInstance("SHA-256");byte[] buffer=new byte[65536];try(InputStream in=context.getContentResolver().openInputStream(uri)){if(in==null)throw new IOException();int n;while((n=in.read(buffer))!=-1){check();digest.update(buffer,0,n);}}
+            String hash="sha256:"+hex(digest.digest());if(!hashes.add(hash)){skipped++;continue;}
+            JSONObject old=knownUri.get(uri.toString());String identity=NativeMusicFiles.documentIdentity(record.optJSONObject("nativeSource"));if(old==null&&identity!=null)old=knownDocument.get(identity);if(old==null)old=knownHash.get(hash);
+            String id=old!=null?old.optString("id"):"explorer-"+hex(MessageDigest.getInstance("SHA-256").digest(uri.toString().getBytes("UTF-8"))).substring(0,32);
+            record.put("id",id).put("contentHash",hash);
+            if(!metadata.read(record,uri))throw new IOException();
+            if(flac&&!"FLAC".equals(record.optString("format"))){skipped++;continue;}
+            if(record.optString("title").isEmpty())record.put("title",record.optString("fileName").replaceFirst("\\.[^.]+$",""));
+            if(record.optString("artist").isEmpty())record.put("artist","Artista desconhecido");
+            record.put("availability","available").put("storageVersion",3);
+            check();if(NativeMusicFiles.checkedUri(context,record)==null||!NativeMusicFiles.register(context,record))throw new IOException();batch.put(record);
+            // Batches are committed independently. Cancel keeps finished batches and all originals intact.
+            if(batch.length()>=20){emit(request,"batch","items",batch);batch=new JSONArray();}
+          }catch(InterruptedIOException e){throw e;}catch(Exception e){errors++;}
+        }
+      }
+      check();if(batch.length()>0)emit(request,"batch","items",batch);emit(request,"done","processed",processed,"errors",errors,"skipped",skipped,"cancelled",false);
+    }catch(InterruptedIOException|OperationCanceledException e){emit(request,"done","processed",processed,"errors",errors,"skipped",skipped,"cancelled",true);}catch(Exception e){error(request,"Importação interrompida. Os lotes já adicionados foram mantidos; nenhum original foi alterado.");}finally{importing.set(false);}});
+  }
+  static String hex(byte[] bytes){StringBuilder s=new StringBuilder();for(byte b:bytes)s.append(String.format(Locale.ROOT,"%02x",b&255));return s.toString();}
+  void validate(String request,String json){worker.execute(()->{try{JSONArray ids=new JSONArray(json),result=new JSONArray();for(int i=0;i<ids.length();i++){String id=ids.optString(i);if(!MainActivity.validId(id))continue;JSONObject r=NativeMusicFiles.record(context,id);if(r==null||!r.has("nativeSource"))continue;result.put(new JSONObject().put("id",id).put("availability",(NativeMusicFiles.checkedUri(context,r)!=null||OndaVault.has(context,id)||NativeMusicFiles.legacyFallback(context,id))?"available":"unavailable"));}emit(request,"done","items",result);}catch(Exception e){error(request,"Não foi possível conferir os arquivos. Tente atualizar novamente.");}});}
+  void cancel(){cancelled.set(true);CancellationSignal s=activeQuery;if(s!=null)s.cancel();}
+  void close(){cancel();worker.shutdownNow();}
+}

@@ -16,7 +16,7 @@ export function mergeLibraryRecord(entry,old=null){
   }
   return record;
 }
-export const visibleLibraryTracks=(tracks,flacOnly)=>flacOnly?tracks.filter(track=>track.format==='FLAC'):tracks;
+export const visibleLibraryTracks=(tracks,flacOnly)=>!flacOnly&&tracks.every(track=>!track.availability||track.availability==='available')?tracks:tracks.filter(track=>(!track.availability||track.availability==='available')&&(!flacOnly||track.format==='FLAC'));
 
 export function createLibraryBridge(native=globalThis.OndaAndroid){
   if(!native||typeof native.libraryStatus!=='function'||typeof native.syncLibrary!=='function')return null;

@@ -1,3 +1,4 @@
+import {createExplorerPanel,setupExplorer,commitExplorerRecords} from './android-explorer.js';
 import {cleanBackground,averageColor} from './android-ambient.js';
 import {setupLaunchIntro} from './android-launch.js';
 import {cascadeIn} from './android-cascade.js';
@@ -87,6 +88,8 @@ let offlineControls = null;
 let musicDiscoveryControls=null;
 let progressNodes=null,homeShell=null,libraryPins=null,videoPlayer=null,libraryVideos=[],videoMenuOpen=null,playerLayout=null,libraryEngine=null,playerModes=null;
 let playerView=migratePlayerSettings(saved);
+const explorerPanel=createExplorerPanel();
+let explorerControls=null;
 let libraryFlacOnly=false;
 let playlists=null,logoGreeting=null,navigation=null,queueViews=[],trackEditor=null,playerPages=null,albumSelection=null;
 const systemMotion=matchMedia('(prefers-reduced-motion: reduce)');
@@ -644,7 +647,7 @@ function toggleFavorite(id) {
 }
 
 function setFilter(filter,scroll=false,{direction=0}={}) {
-  navigation?.show(filter==='folders'?'folders':state.section==='search'&&filter==='all'?'search':'files');
+  navigation?.show(state.section==='search'&&filter==='all'?'search':'files');
   if(filter!==state.filter)groupSelection=null;
   const previous=state.filter;state.filter=filter;renderLibrary();
   const tab=document.querySelector(`[data-filter="${filter==='demos' ? 'all' : filter}"]`);
@@ -884,7 +887,6 @@ async function addIdentifiedTracks(entries,{automatic=false}={}){
   // 0.14.2.4: a busca automática não traz de volta o que você removeu; escolher de novo na revisão traz.
   const removed=loadRemoved();
   if(automatic)entries=withoutRemoved(entries,removed);
-  else if(removed.length){const chosen=new Set(entries.map(e=>e.id)),hashes=new Set(entries.map(e=>e.contentHash).filter(Boolean));try{localStorage.setItem('onda:removed',JSON.stringify(removed.filter(x=>!chosen.has(x.id)&&!hashes.has(x.contentHash))));}catch{}}
   if(!entries.length)return {added:0,linked:0,duplicates:0,failed:0};
   await dbReady;
   if(state.importing)throw Error('Aguarde a operação atual terminar.');
@@ -906,6 +908,11 @@ async function addIdentifiedTracks(entries,{automatic=false}={}){
       },
       commitLink:id=>audio.commitLinkedTrack?.(id)
     });
+    if(!automatic&&removed.length){
+      const committed=entries.filter(entry=>state.tracks.some(t=>!t.demo&&(t.id===entry.id||t.contentHash&&t.contentHash===entry.contentHash)));
+      const chosen=new Set(committed.map(e=>e.id)),hashes=new Set(committed.map(e=>e.contentHash).filter(Boolean));
+      try{localStorage.setItem('onda:removed',JSON.stringify(removed.filter(x=>!chosen.has(x.id)&&!hashes.has(x.contentHash))));}catch{}
+    }
     if(result.added||result.linked){
       if(!state.currentId){state.currentId=state.queue[0];loadCurrent();}
       saveSettings();state.query='';$('search').value='';setFilter('imports',false);renderQueue();updateSettingsPanel();
@@ -1076,13 +1083,13 @@ function setupWorkspace() {
   logoGreeting=setupLogoGreeting({paths:[...document.querySelectorAll('[data-logo-wave]')],enabled:motionAllowed});
   document.body.classList.toggle('reduce-motion',!state.animations);
   navigation=setupSectionNavigation({
-    panels:{home:$('home-screen'),folders:$('files-screen'),files:$('files-screen'),settings:$('settings-screen'),search:$('files-screen')},buttons:[...document.querySelectorAll('button[data-section]')],motionEnabled:motionAllowed,
+    panels:{home:$('home-screen'),folders:explorerPanel,files:$('files-screen'),settings:$('settings-screen'),search:$('files-screen')},buttons:[...document.querySelectorAll('button[data-section]')],motionEnabled:motionAllowed,
     onChange:section=>{
       state.section=section;document.body.dataset.section=section;
       if(section==='settings')updateSettingsPanel();
       $('section-breadcrumb').textContent=({settings:'Configurações',home:'Início',files:'Minha Biblioteca',folders:'Pastas',search:'Pesquisar'})[section];
       // Cada aba que usa a tela da Biblioteca abre no filtro dela.
-      if(section==='folders'&&state.filter!=='folders'){state.query='';$('search').value='';state.filter='folders';renderLibrary();}
+      if(section==='folders')explorerControls?.activate();
       else if(section==='files'&&['folders'].includes(state.filter)){folderSelection=null;state.filter='collection';renderLibrary();}
       else if(section==='search'){if(!['all','favorites'].includes(state.filter))state.filter='all';(globalThis.requestAnimationFrame||setTimeout)(()=>$('search').focus({preventScroll:true}));}
       if(libraryScreen())renderLibrary();
@@ -1162,7 +1169,8 @@ function setupWorkspace() {
   for(const button of document.querySelectorAll('[data-repeat-toggle]'))button.addEventListener('click',()=>$('repeat').click());
   for(const button of document.querySelectorAll('[data-volume-popup]'))button.addEventListener('click',()=>setVolumePopover($('volume-popover').hidden));
   globalThis.__ondaNavigateBack=()=>{
-    if(state.section==='folders'&&!folderSelection){const single=folderTree(libraryFolders()).length===1;if(folderPath.length>(single?1:0)){folderPath=folderPath.slice(0,-1);renderLibrary();return true;}navigation.show('home');return true;}
+    if(state.section==='folders'){if(explorerControls?.back())return true;navigation.show('home');return true;}
+
     if(state.section==='search'){navigation.show('home');return true;}
     if(state.section==='files'&&groupMode()&&groupSelection!==null){groupSelection=null;renderLibrary();return true;}if(state.section==='files'&&state.filter!=='collection'&&!folderSelection&&!(state.filter==='playlists'&&playlists.active)&&!(state.filter==='albums'&&albumSelection)){setFilter('collection');return true;}if((state.section==='files'||state.section==='folders')&&state.filter==='folders'&&folderSelection){folderSelection=null;renderLibrary();return true;}if(state.section==='files'&&state.filter==='playlists'&&playlists.active){playlists.select(null);state.query='';$('search').value='';renderLibrary();window.scrollTo({top:0,behavior:'instant'});return true;}if(state.section!=='home'){navigation.show('home');return true;}return false;};
   playerLayout=setupPlayerLayout({panel:$('expanded-player'),space:$('player-art-space'),stage:$('media-stage'),greeting:$('player-greeting-text'),motionEnabled:motionAllowed});
@@ -1186,6 +1194,7 @@ function setupWorkspace() {
   const labs=setupLabs({escape,icon,notify:toast});
   registerAudioLabPro({labs,media:audio,notify:toast});
   registerAudioLab({labs,media:audio,notify:toast});
+  labs.register({id:'onda-explorer',title:'Onda Explorer',description:'Explore pastas reais e adicione suas músicas à biblioteca.',icon:'library',status:'beta',order:4,open:(stage,{close})=>{close();globalThis.__ondaOpenExplorer?.();}});
   registerFade({labs,media:audio,notify:toast}); // Onda Labs: primeiro experimento
   playerModes=setupPlayerModes({panel:$('expanded-player'),media:audio,getTrack:current,initial:playerView,onChange:value=>{playerView=value;saveSettings();},seek:seekTo,motionEnabled:motionAllowed,notify:toast,layout:playerLayout,background:state.dynamicBackground});
   logoGreeting.greet();
@@ -1421,3 +1430,24 @@ function finishLibrarySync(){
 globalThis.__ondaOpenLibraryFolders=()=>{navigation.show('settings');$('library-engine-title').scrollIntoView({block:'start',behavior:'instant'});$('library-engine-add').click();};
 $('settings-removed')?.addEventListener('click',restoreRemoved);updateRemovedSetting();
 libraryEngine=setupLibraryEngine({ready:()=>dbReady,onBatch:applyLibraryBatch,onComplete:finishLibrarySync,onFilter:value=>{libraryFlacOnly=value;renderLibrary();},notify:toast});
+
+// Explorer updates canonical records without replacing playlists or the player engine.
+globalThis.__ondaOpenExplorer=()=>{navigation.show('folders',{resetScroll:true});};
+explorerControls=setupExplorer({panel:explorerPanel,ready:()=>dbReady,getTracks:()=>state.tracks,
+  chooseFiles:()=>musicDiscoveryControls?.chooseNativeFiles({allFormats:true}),notify:toast,
+  onBatch:entries=>commitExplorerRecords(entries,{getTracks:()=>state.tracks,link:(target,candidate,hash)=>globalThis.OndaAndroid?.explorerLink?.(target,candidate,hash)===true,
+    persist:record=>dbRequest('readwrite',store=>store.put(record)),
+    apply:(record,old)=>{
+      const next=materialize(record);savedTrackIds.add(next.id);
+      if(old){state.tracks[state.tracks.indexOf(old)]=next;if(old.id===state.currentId){audio.relinkTrack?.(next);updateCurrentMetadata(next);}}
+      else{state.tracks.push(next);state.queue.push(next.id);state.baseQueue.push(next.id);}
+    }}),onComplete:()=>{finishLibrarySync();updateRemovedSetting();},
+  onAvailability:async results=>{
+    const changes=results.map(r=>({old:state.tracks.find(t=>t.id===r.id),availability:r.availability})).filter(x=>x.old&&x.old.availability!==x.availability);
+    if(!changes.length)return;
+    await dbReady;if(!db)return;
+    await new Promise((resolve,reject)=>{const tx=db.transaction('tracks','readwrite'),store=tx.objectStore('tracks');for(const x of changes)store.put({...toRecord(x.old),availability:x.availability});tx.oncomplete=resolve;tx.onerror=tx.onabort=()=>reject(tx.error);});
+    for(const x of changes)x.old.availability=x.availability;
+    renderLibrary();
+  }
+});

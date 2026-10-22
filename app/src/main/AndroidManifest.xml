@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android" xmlns:tools="http://schemas.android.com/tools" android:versionCode="31" android:versionName="0.14.15.2">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" xmlns:tools="http://schemas.android.com/tools" android:versionCode="32" android:versionName="0.200.22.10b2">
   <uses-sdk android:minSdkVersion="26" android:targetSdkVersion="36" />
   <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
   <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
@@ -18,7 +18,7 @@
         <action android:name="android.intent.action.MAIN" />
         <category android:name="android.intent.category.LAUNCHER" />
       </intent-filter>
-      <!-- 0.14.15.2: "Abrir com Onda" — áudio e vídeo vindos de outros apps (WhatsApp, Arquivos, Drive…). -->
+      <!-- 0.200.22.10b2: "Abrir com Onda" — áudio e vídeo vindos de outros apps (WhatsApp, Arquivos, Drive…). -->
       <intent-filter android:label="Onda Player">
         <action android:name="android.intent.action.VIEW" />
         <category android:name="android.intent.category.DEFAULT" />
