@@ -18,7 +18,7 @@ Base: `onda-0.14.15.2`, commit `a1c3061347243c1dd165b1cf113269a931eaee6e`. Vers�
 
 O sink fixa float output desativado para garantir passagem pela cadeia PCM16 do Media3 1.11.1. Cálculo interno double não significa saída 24-bit/bit-perfect. Não anunciar suporte hi-res ponta a ponta.
 
-Contrato inicial: PCM16 mono/estéreo, taxas a partir de 8 kHz. Canais adicionais seguem com a normalização existente, sem filtros do Lab e status BYPASSED_UNSUPPORTED. Frequências acima de 0,45 × taxa são excluídas: 8 kHz tem sete bandas válidas, sem remapear dez controles para sete filtros escondidos.
+Contrato inicial: PCM16 mono/estéreo, taxas a partir de 8 kHz. Canais adicionais seguem com a normalização existente, sem filtros do Lab e status BYPASSED_UNSUPPORTED. Frequências acima de 0,45 × taxa são excluídas: 8 kHz tem sete bandas válidas, sem remapear dez controles para sete filtros escondidos. O painel desabilita explicitamente as bandas fora da taxa atual.
 
 `bands` é a quantidade de seções configuráveis válidas; `activeFilters` conta as seções com ganho não nulo, incluindo o shelf. Dez bandas zeradas são neutras e não executam dez filtros inúteis.
 

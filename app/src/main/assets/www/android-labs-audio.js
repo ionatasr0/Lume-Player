@@ -22,6 +22,11 @@ export function registerAudioLab({labs,media,notify=()=>{}}){
       const $=selector=>stage.querySelector(selector);
       const status=()=>{
         const state=media.audioLabState?.()||{},video=media.nativeBacked===false;
+        for(const input of stage.querySelectorAll('[data-band]')){
+          const unavailable=state.sampleRate>0&&EQ_FREQUENCIES[Number(input.dataset.band)]>.45*state.sampleRate;
+          input.disabled=unavailable;input.title=unavailable?'Indisponível nesta taxa de amostragem':'';
+          if(unavailable)$(`[data-db="${input.dataset.band}"]`).textContent='—';
+        }
         $('[data-lab-status]').textContent=video?'Vídeos usam o som original.':state.status==='ACTIVE'?`Ativo · ${state.bands} bandas · margem ${state.headroomDb} dB`:state.status==='BYPASSED_UNSUPPORTED'?'Formato não suportado pelo Lab. Reprodução sem seus filtros.':state.status==='OFF'?'Desligado. Seus ajustes ficam salvos.':'Aguardando aplicação na reprodução.';
       };
       function render(){

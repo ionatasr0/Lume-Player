@@ -29,6 +29,7 @@ test('the basic Lab panel sends real backend commands and releases its listeners
     const band=stage.querySelector('[data-band="5"]');band.value='-6';band.dispatchEvent(new dom.window.Event('input',{bubbles:true}));band.dispatchEvent(new dom.window.Event('change',{bubbles:true}));assert.equal(commands.at(-1).gains[5],-6);
     const bass=stage.querySelector('[data-lab-bass]');bass.value='4';bass.dispatchEvent(new dom.window.Event('input',{bubbles:true}));bass.dispatchEvent(new dom.window.Event('change',{bubbles:true}));assert.equal(commands.at(-1).bassDb,4);
     state={...commands.at(-1),status:'ACTIVE',bands:10,headroomDb:-4};listeners.get('audiolabchange')();assert.match(stage.textContent,/Ativo · 10 bandas/);
+    state={...state,sampleRate:8000,bands:7};listeners.get('audiolabchange')();assert.equal(stage.querySelectorAll('[data-band]:disabled').length,3);
     experiment.close();assert.equal(listeners.size,0);
     experiment.open(stage);experiment.close();assert.equal(listeners.size,0);
   }finally{globalThis.document=previous;dom.window.close();}
