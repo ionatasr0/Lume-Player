@@ -25,7 +25,7 @@ const server=http.createServer((req,res)=>{const target=path.resolve(base,'.'+de
  const shot=name=>page.screenshot({path:path.join(out,name+'.png')});
  await page.goto('http://127.0.0.1:'+server.address().port);await page.waitForTimeout(600);
  await page.evaluate(()=>document.querySelector('dialog[open]')?.close());
- await page.locator('#section-files').click();await page.waitForTimeout(200);
+ await page.locator('#section-files').click();await page.evaluate(()=>document.getElementById('tab-all').click());await page.waitForTimeout(200);
  await page.evaluate(()=>document.querySelector('[data-track="demo-horizonte"] [data-track-action=play]').click());await page.waitForTimeout(300);
  const ids=await page.evaluate(()=>[...new Set([...document.querySelectorAll('[data-track]')].map(e=>e.dataset.track))]);
  // Fila com as três faixas de demonstração, começando na atual.

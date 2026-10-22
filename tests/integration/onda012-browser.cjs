@@ -49,7 +49,7 @@ const stage=process.argv[2]||'all';
 
  if(run('etapa0')){
   // Sem aba de vídeos e sem textos de vídeo na biblioteca.
-  await page.locator('#section-files').click();await page.waitForTimeout(300);
+  await page.locator('#section-files').click();await page.evaluate(()=>document.getElementById('tab-all').click());await page.waitForTimeout(300);
   assert.equal(await page.locator('#tab-videos,#video-count').count(),0,'aba Vídeos removida');
   assert.ok(!(await page.locator('#drop-zone').textContent()).toLowerCase().includes('vídeo'),'importação sem vídeo');
   const card=page.locator('#files-screen .identify-music');
@@ -58,7 +58,7 @@ const stage=process.argv[2]||'all';
   await page.locator('[data-identify-dismiss]').click();
   assert.ok(!(await card.isVisible()),'X esconde a sugestão');
   assert.equal(await page.evaluate(()=>localStorage.getItem('onda:identify-dismissed')),'1');
-  await page.reload();await page.waitForTimeout(400);await page.locator('#section-files').click();await page.waitForTimeout(200);
+  await page.reload();await page.waitForTimeout(400);await page.locator('#section-files').click();await page.evaluate(()=>document.getElementById('tab-all').click());await page.waitForTimeout(200);
   assert.ok(!(await page.locator('#files-screen .identify-music').isVisible()),'continua escondida depois de reabrir');
   await shot('etapa0-sem-sugestao');
   // A identificação continua disponível nas Configurações e o seletor nativo pede só áudio.
@@ -66,7 +66,7 @@ const stage=process.argv[2]||'all';
   const link=page.locator('#settings-screen .settings-link[data-identify-music]');assert.equal(await link.count(),1);
   await link.click();assert.ok(await page.locator('#music-discovery-dialog[open]').count(),'diálogo abre pelas Configurações');
   await page.keyboard.press('Escape');
-  await page.locator('#section-files').click();await page.waitForTimeout(200);await page.locator('#drop-zone').click();await page.waitForTimeout(300);
+  await page.locator('#section-files').click();await page.evaluate(()=>document.getElementById('tab-all').click());await page.waitForTimeout(200);await page.locator('#drop-zone').click();await page.waitForTimeout(300);
   await page.evaluate(()=>document.querySelector('#discovery-files')?.click());await page.waitForTimeout(200);
   const pick=await page.evaluate(()=>window.lastPick);if(pick)assert.equal(pick.videos,false,'seletor sem vídeo');
   await page.keyboard.press('Escape');
@@ -83,7 +83,8 @@ const stage=process.argv[2]||'all';
   assert.equal(await page.evaluate(()=>document.documentElement.dataset.glass),'true','Glass continua salvo após reabrir');
   assert.equal(await page.locator('#settings-style').inputValue(),'glass');
   const dock=await page.locator('.bottom-dock').evaluate(e=>{const s=getComputedStyle(e);return {blur:s.backdropFilter,bg:s.backgroundColor};});
-  assert.match(dock.blur,/blur\(20px\)/,'barra com desfoque de 20px');assert.match(dock.bg,/0\.3\)$/,'vidro com 30% de opacidade (70% de transparência)');
+  // 0.200.22: vidro mais transparente (16% de preenchimento) e desfoque de 26px com mais saturação.
+  assert.match(dock.blur,/blur\(26px\) saturate\(1\.85\)/,'barra com desfoque de 26px');assert.match(dock.bg,/0\.(16|34)\)$/,'vidro bem transparente (16% no escuro, 34% no claro)');
   // Cartões em lista não recebem desfoque (desempenho).
   const card=await page.locator('.settings-content .settings-section').first().evaluate(e=>getComputedStyle(e).backdropFilter);assert.equal(card,'none');
   // Toques continuam chegando aos controles por baixo do vidro.
@@ -91,7 +92,7 @@ const stage=process.argv[2]||'all';
   await shot('glass-inicio');
   await page.locator('#section-settings').click();await page.locator('#settings-style').selectOption('original');
   assert.equal(await page.evaluate(()=>document.documentElement.dataset.glass),'false','volta ao Original');
-  console.log('Onda Glass ok: opção salva, desfoque 20px e 30% de opacidade nas superfícies flutuantes, cartões sem desfoque, volta ao Original.');
+  console.log('Onda Glass ok: opção salva, desfoque 26px e 16% de opacidade nas superfícies flutuantes, cartões sem desfoque, volta ao Original.');
  }
  if(run('vault')){
   await page.evaluate(async()=>{
@@ -125,7 +126,7 @@ const stage=process.argv[2]||'all';
   await page.locator('#vault-dialog [data-close-dialog]').click();
   assert.equal(await page.evaluate(()=>window.vaultSaves),saves);
   // Biblioteca: uma entrada por música, selo do Vault e aviso de original indisponível.
-  await page.locator('#section-files').click();await page.waitForTimeout(300);
+  await page.locator('#section-files').click();await page.evaluate(()=>document.getElementById('tab-all').click());await page.waitForTimeout(300);
   assert.equal(await page.locator('[data-track="a"]').count(),1,'sem entradas duplicadas');
   assert.equal(await page.locator('[data-track="a"] .track-vault-badge').count(),1);assert.equal(await page.locator('[data-track="b"] .track-vault-badge').count(),0);
   assert.ok((await page.locator('[data-track="c"]').textContent()).includes('tocando a cópia do Onda Vault'));

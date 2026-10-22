@@ -21,7 +21,7 @@ async function run(reduced){
  const page=await ctx.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));
  await page.goto('http://127.0.0.1:'+server.address().port);await page.waitForTimeout(800);
  await page.evaluate(()=>document.querySelector('dialog[open]')?.close());
- await page.locator('#section-files').click();await page.waitForTimeout(200);
+ await page.locator('#section-files').click();await page.evaluate(()=>document.getElementById('tab-all').click());await page.waitForTimeout(200);
  await page.evaluate(()=>document.querySelector('[data-track="demo-horizonte"] [data-track-action=play]').click());await page.waitForTimeout(300);
  const anims=()=>page.evaluate(()=>document.getAnimations().map(a=>{const k=a.effect?.getKeyframes?.()||[];const t=a.effect?.target;return {name:a.animationName||a.transitionProperty||'waapi',target:t?.id||(typeof t?.className==='string'?t.className:t?.tagName),props:[...new Set(k.flatMap(f=>Object.keys(f).filter(x=>!['offset','easing','composite','computedOffset'].includes(x))))]};}));
  const result={};

@@ -6,7 +6,7 @@
  background:radial-gradient(circle,#111 0 27%,transparent 28%),repeating-radial-gradient(circle at center,#181818 0px,#181818 1px,#252525 1.5px,#111 2.4px,#191919 3.6px);box-shadow:inset 0 0 0 5px #111,0 6px 16px #0003}
 .vinyl-disc::before{content:'';position:absolute;inset:5px;border-radius:50%;background:conic-gradient(from 28deg,transparent 0deg,#ffffff17 36deg,transparent 72deg,transparent 180deg,#ffffff12 216deg,transparent 250deg);pointer-events:none}
 .vinyl-disc.is-rotating{will-change:transform}
-.vinyl-label{position:relative;display:grid;place-items:center;width:38%;height:38%;overflow:hidden;border-radius:50%;border:3px solid #101012;background:#202534;color:#94b1f1;font-size:clamp(15px,5vw,30px);font-weight:750;letter-spacing:-1px}
+.vinyl-label{position:relative;display:grid;place-items:center;width:38%;height:38%;overflow:hidden;border-radius:50%;border:3px solid #111111;background:#2a2a2a;color:#c2c2c2;font-size:clamp(15px,5vw,30px);font-weight:750;letter-spacing:-1px}
 .vinyl-label img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:0}
 #expanded-player.is-expanded[data-player-mode=vinyl] .vinyl-label img{transition:opacity .3s ease}
 .vinyl-label img.is-visible{opacity:1}

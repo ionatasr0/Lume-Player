@@ -38,20 +38,20 @@ async function localCover(url){
 export async function renderShareCard(canvas,{track,lines}){
   const text=lines.join('\n');if(!text.trim()||text.length>1600)throw Error('Escolha um trecho menor para caber na imagem.');
   const image=await localCover(trackArtwork(track));canvas.width=canvas.height=SHARE_SIZE;
-  const c=canvas.getContext('2d');c.fillStyle='#0f1016';c.fillRect(0,0,1080,1080);
-  const gradient=c.createLinearGradient(0,0,1080,1080);gradient.addColorStop(0,'#1e2332');gradient.addColorStop(1,'#0f1016');c.fillStyle=gradient;c.fillRect(0,0,1080,1080);
-  c.fillStyle='#9db6ef';c.fillRect(72,72,56,4);
+  const c=canvas.getContext('2d');c.fillStyle='#121212';c.fillRect(0,0,1080,1080);
+  const gradient=c.createLinearGradient(0,0,1080,1080);gradient.addColorStop(0,'#282828');gradient.addColorStop(1,'#121212');c.fillStyle=gradient;c.fillRect(0,0,1080,1080);
+  c.fillStyle='#c6c6c6';c.fillRect(72,72,56,4);
   c.font='600 20px sans-serif';c.fillText('UM TRECHO DA SUA ONDA',72,120);
   let size=58,rows;
   do{c.font=`700 ${size}px sans-serif`;rows=wrap(c,text,936);if(rows.length*size*1.3<=600)break;size-=2;}while(size>=28);
   if(size<28)throw Error('Esse trecho é muito longo. Selecione menos versos.');
-  c.fillStyle='#ebeef6';c.textBaseline='top';rows.forEach((line,i)=>c.fillText(line,72,192+i*size*1.3));
-  c.fillStyle='#5c6782';c.fillRect(72,837,936,1);
-  c.save();c.beginPath();c.roundRect(72,872,112,112,18);c.clip();c.fillStyle='#293046';c.fillRect(72,872,112,112);
+  c.fillStyle='#f0f0f0';c.textBaseline='top';rows.forEach((line,i)=>c.fillText(line,72,192+i*size*1.3));
+  c.fillStyle='#6f6f6f';c.fillRect(72,837,936,1);
+  c.save();c.beginPath();c.roundRect(72,872,112,112,18);c.clip();c.fillStyle='#383838';c.fillRect(72,872,112,112);
   if(image){const scale=Math.max(112/image.naturalWidth,112/image.naturalHeight),w=image.naturalWidth*scale,h=image.naturalHeight*scale;c.drawImage(image,72+(112-w)/2,872+(112-h)/2,w,h);}c.restore();
   function label(value,y,font,color){c.font=font;c.fillStyle=color;let text=String(value||'');while(c.measureText(text).width>780)text=text.slice(0,-1);if(text!==String(value||''))text=text.slice(0,-1)+'…';c.fillText(text,210,y);}
-  label(track.title||'Música',884,'700 34px sans-serif','#ebeef6');label(track.artist||'Artista desconhecido',936,'400 27px sans-serif','#a5adc3');
-  c.textBaseline='alphabetic';c.font='750 30px sans-serif';c.fillStyle='#9db6ef';c.textAlign='right';c.fillText('onda.',1008,1040);c.textAlign='left';
+  label(track.title||'Música',884,'700 34px sans-serif','#f0f0f0');label(track.artist||'Artista desconhecido',936,'400 27px sans-serif','#b4b4b4');
+  c.textBaseline='alphabetic';c.font='750 30px sans-serif';c.fillStyle='#c6c6c6';c.textAlign='right';c.fillText('onda.',1008,1040);c.textAlign='left';
   return canvas;
 }
 export function setupShare({getTrack,snapshot,notify}){

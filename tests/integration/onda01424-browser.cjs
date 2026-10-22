@@ -53,7 +53,7 @@ const server=http.createServer((req,res)=>{const target=path.resolve(base,'.'+de
  await page.locator('#labs-back').click();await page.waitForTimeout(150);await closeDialogs();
 
  // Biblioteca: segurar uma faixa abre as opções e não toca a música.
- await page.locator('#section-files').click();await page.waitForTimeout(250);
+ await page.locator('#section-files').click();await page.evaluate(()=>document.getElementById('tab-all').click());await page.waitForTimeout(250);
  const row=page.locator('[data-track="demo-mare"]').first(),rb=await row.boundingBox(),hold={pointerId:21,isPrimary:true,button:0,pointerType:'touch',clientX:rb.x+rb.width/2,clientY:rb.y+rb.height/2};
  let plays=await page.evaluate(()=>nativeCommands.filter(c=>c.action==='play').length);
  await row.dispatchEvent('pointerdown',hold);await page.waitForTimeout(650);

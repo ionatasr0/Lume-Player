@@ -1,6 +1,6 @@
 /* Sua Onda — cartão no Início e tela de estatísticas. Funciona nos estilos Original e Glass. */
 .home-sua-onda{margin:0 0 30px}
-.sua-onda-card{display:grid;gap:6px;width:100%;padding:20px;border:1px solid var(--border);border-radius:26px;background:radial-gradient(120% 90% at 100% 0%,rgba(148,177,241,.13),transparent 60%),var(--panel);color:var(--text);text-align:left;font:inherit;cursor:pointer}
+.sua-onda-card{display:grid;gap:6px;width:100%;padding:20px;border:1px solid var(--border);border-radius:26px;background:radial-gradient(120% 90% at 100% 0%,rgba(194,194,194,.13),transparent 60%),var(--panel);color:var(--text);text-align:left;font:inherit;cursor:pointer}
 .sua-onda-card:active{transform:scale(.99)}
 .sua-onda-eyebrow{display:flex;align-items:center;gap:7px;font-size:9px;letter-spacing:1.6px;font-weight:700;color:var(--accent)}
 .sua-onda-eyebrow svg{width:16px;height:16px}
@@ -25,13 +25,13 @@ dialog.sua-onda-page::backdrop{background:var(--bg)}
 .sua-onda-filters>button{flex:0 0 auto;min-height:38px;padding:0 16px;border:1px solid var(--border);border-radius:999px;background:transparent;color:var(--muted);font:inherit;font-size:13px}
 .sua-onda-filters>button[aria-selected=true]{background:var(--accent-dark);border-color:transparent;color:var(--accent);font-weight:600}
 
-.sua-onda-hero{padding:22px 20px 18px;border:1px solid var(--border);border-radius:28px;background:radial-gradient(110% 100% at 0% 0%,rgba(148,177,241,.16),transparent 60%),var(--panel)}
+.sua-onda-hero{padding:22px 20px 18px;border:1px solid var(--border);border-radius:28px;background:radial-gradient(110% 100% at 0% 0%,rgba(194,194,194,.16),transparent 60%),var(--panel)}
 .sua-onda-hero-label{margin:0;font-size:12px;color:var(--muted)}
 .sua-onda-hero>strong{display:block;margin:6px 0 4px;font-size:30px;line-height:1.12;letter-spacing:-.8px}
 .sua-onda-hero-detail{margin:0;font-size:12px;line-height:1.55;color:var(--muted)}
 .sua-onda-chart{display:flex;align-items:flex-end;gap:3px;height:96px;margin-top:18px}
 .sua-onda-bar{flex:1 1 0;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;min-width:0}
-.sua-onda-bar i{display:block;width:100%;max-width:22px;min-height:2px;border-radius:5px 5px 2px 2px;background:rgba(101,126,189,.45);background:color-mix(in srgb,var(--accent) 38%,transparent);transition:height .3s ease}
+.sua-onda-bar i{display:block;width:100%;max-width:22px;min-height:2px;border-radius:5px 5px 2px 2px;background:rgba(145,145,145,.45);background:color-mix(in srgb,var(--accent) 38%,transparent);transition:height .3s ease}
 .sua-onda-bar.is-current i{background:var(--accent)}
 .sua-onda-bar small{height:14px;margin-top:5px;font-size:9px;color:var(--faint);white-space:nowrap}
 

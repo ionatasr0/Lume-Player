@@ -3,7 +3,7 @@
     <item name="android:fontFamily">sans</item>
     <item name="android:windowActionModeOverlay">true</item>
     <item name="android:windowBackground">#000000</item>
-    <item name="android:colorAccent">#5C8DFF</item>
+    <item name="android:colorAccent">#FFFFFF</item>
     <item name="android:windowLightStatusBar">false</item>
     <!-- Android 8.0 ignores this optional 8.1 navigation-bar hint. -->
     <item name="android:windowLightNavigationBar" tools:targetApi="27">false</item>

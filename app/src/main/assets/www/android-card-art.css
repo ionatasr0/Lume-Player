@@ -9,9 +9,9 @@
 
 .home-cards :is(.labs-card,.sua-onda-card){position:relative;isolation:isolate;overflow:hidden;align-content:start;min-height:268px;height:100%;padding-bottom:22px}
 .home-cards .labs-card{background:radial-gradient(120% 90% at 100% 100%,rgba(120,190,230,.24),transparent 62%),linear-gradient(160deg,#1a2229,#141819 70%);border-color:rgba(150,205,235,.18)}
-.home-cards .sua-onda-card{background:radial-gradient(120% 90% at 100% 100%,rgba(129,160,241,.22),transparent 62%),linear-gradient(160deg,#171a25,#141519 70%);border-color:rgba(151,176,239,.18)}
+.home-cards .sua-onda-card{background:radial-gradient(120% 90% at 100% 100%,rgba(185,185,185,.22),transparent 62%),linear-gradient(160deg,#1e1e1e,#161616 70%);border-color:rgba(195,195,195,.18)}
 html[data-theme=light] .home-cards .labs-card{background:radial-gradient(120% 90% at 100% 100%,rgba(90,160,210,.22),transparent 62%),var(--panel)}
-html[data-theme=light] .home-cards .sua-onda-card{background:radial-gradient(120% 90% at 100% 100%,rgba(65,94,175,.22),transparent 62%),var(--panel)}
+html[data-theme=light] .home-cards .sua-onda-card{background:radial-gradient(120% 90% at 100% 100%,rgba(120,120,120,.22),transparent 62%),var(--panel)}
 /* O texto fica por cima do desenho; o desenho mora no canto de baixo. */
 .home-cards :is(.labs-card,.sua-onda-card)>:not(.card-art){position:relative;z-index:1;max-width:72%}
 .home-cards :is(.labs-card-more,.sua-onda-card-more){margin-top:auto;padding-top:10px}
@@ -35,10 +35,10 @@ html[data-theme=light] .home-cards .sua-onda-card{background:radial-gradient(120
 @keyframes lab-bubble{0%{opacity:0;transform:translateY(0) scale(.6)}20%{opacity:.9}100%{opacity:0;transform:translateY(-34px) scale(1.15)}}
 
 /* Sua Onda: fone boiando numa onda que corre, com notas subindo. */
-.onda-art{--card-ink:#b9ccf6}
+.onda-art{--card-ink:#d8d8d8}
 .home-cards .sua-onda-card{padding-bottom:48px}
 .card-art.onda-art{left:0;right:0;bottom:0;width:100%}
-.onda-wave>path{fill:var(--accent,#94b1f1)}
+.onda-wave>path{fill:var(--accent,#c2c2c2)}
 .onda-wave-back>path{opacity:.22}
 .onda-wave-front>path{opacity:.5}
 .onda-wave-back{animation:onda-run 5.5s linear infinite}
@@ -47,15 +47,15 @@ html[data-theme=light] .home-cards .sua-onda-card{background:radial-gradient(120
 .onda-float{animation:onda-bob 3.6s ease-in-out infinite}
 @keyframes onda-bob{0%,100%{transform:translateY(2px) rotate(-3deg)}50%{transform:translateY(-6px) rotate(3deg)}}
 .onda-phones{transform-box:fill-box;transform-origin:center}
-.onda-band{fill:none;stroke:#e4ebfa;stroke-width:5;stroke-linecap:round}
-.onda-cup{fill:var(--accent,#94b1f1);stroke:#e4ebfa;stroke-width:2}
+.onda-band{fill:none;stroke:#efefef;stroke-width:5;stroke-linecap:round}
+.onda-cup{fill:var(--accent,#c2c2c2);stroke:#efefef;stroke-width:2}
 .onda-float{transform-box:fill-box;transform-origin:center bottom}
 
 html[data-theme=light] .labs-art{--card-ink:#2b6f93;--liquid:#4aa3d0}
 html[data-theme=light] .lab-flask{stroke:#2b5a73}
-html[data-theme=light] .onda-art{--card-ink:#19357f}
-html[data-theme=light] :is(.onda-band){stroke:#172a5d}
-html[data-theme=light] .onda-cup{stroke:#172a5d}
+html[data-theme=light] .onda-art{--card-ink:#4c4c4c}
+html[data-theme=light] :is(.onda-band){stroke:#3a3a3a}
+html[data-theme=light] .onda-cup{stroke:#3a3a3a}
 
 /* Fora da tela, sem animação: economia de bateria. */
 .card-art.is-idle *{animation-play-state:paused!important}

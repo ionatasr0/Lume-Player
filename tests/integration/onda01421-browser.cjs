@@ -24,7 +24,7 @@ const server=http.createServer((req,res)=>{const target=path.resolve(base,'.'+de
  const shot=name=>page.screenshot({path:path.join(out,name+'.png')});
  await page.goto('http://127.0.0.1:'+server.address().port);await page.waitForTimeout(600);
  await page.evaluate(()=>document.querySelector('dialog[open]')?.close());
- await page.locator('#section-files').click();await page.waitForTimeout(200);
+ await page.locator('#section-files').click();await page.evaluate(()=>document.getElementById('tab-all').click());await page.waitForTimeout(200);
  await page.evaluate(()=>document.querySelector('[data-track="demo-horizonte"] [data-track-action=play]').click());await page.waitForTimeout(300);
  await page.evaluate(()=>document.querySelector('.bottom-dock .player-art-button').click());await page.waitForTimeout(400);
  const state=(extra={})=>page.evaluate(extra=>window.__ondaNativeState({id:'demo-horizonte',playing:true,position:20,duration:200,volume:.75,muted:false,repeat:'off',queue:[],...extra}),extra);

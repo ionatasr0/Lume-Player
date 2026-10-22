@@ -50,7 +50,7 @@ const server=http.createServer((req,res)=>{const target=path.resolve(base,'.'+de
  await page.evaluate(()=>document.getElementById('home-playlists').scrollIntoView({block:'start'}));await page.waitForTimeout(150);await shot('12-home-playlists-recent');
 
  // Remover a música da biblioteca.
- await page.locator('#section-files').click();await page.waitForTimeout(250);
+ await page.locator('#section-files').click();await page.evaluate(()=>document.getElementById('tab-all').click());await page.waitForTimeout(250);
  await page.evaluate(()=>document.querySelector('[data-track="lib-a"] [data-track-action=menu]').click());await page.waitForTimeout(150);
  await page.locator('#menu-remove-track').click();await page.waitForTimeout(150);await page.locator('#confirm-remove').click();await page.waitForTimeout(300);
  assert.equal(await inLibrary(),false,'saiu da biblioteca');assert.deepEqual(await page.evaluate(()=>removedNative),['lib-a']);

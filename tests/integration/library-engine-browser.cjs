@@ -144,7 +144,7 @@ const server=http.createServer((req,res)=>{
  await page.locator('#library-engine-sync').click();await page.waitForFunction(()=>!document.querySelector('#library-engine-sync').disabled);
  rows=await getRows();assert.equal(rows.find(t=>t.id==='found-flac').title,'Meu nome escolhido');assert.equal(rows.find(t=>t.id==='found-flac').fileSize,99999);assert.equal(rows.find(t=>t.id==='found-mp3').availability,'missing');
  await page.locator('#library-engine-automatic').uncheck();await page.locator('#library-engine-recursive').uncheck();
- await page.locator('#section-files').click();await page.locator('#tab-imports').click();await page.locator('#library-engine-flac').check();
+ await page.locator('#section-files').click();await page.evaluate(()=>document.getElementById('tab-all').click());await page.evaluate(()=>document.getElementById('tab-imports').click());await page.locator('#library-engine-flac').check();
  assert.ok(await page.locator('#track-list .track-row').count()>0);assert.equal(await page.locator('#track-list [data-track=found-mp3]').count(),0);assert.equal(await page.locator('#track-list [data-track=found-flac]').count(),1);
  assert.equal((await getRows()).length,205);await page.locator('#library-engine-flac').uncheck();assert.equal(await page.locator('#track-list [data-track=found-mp3]').count(),1);assert.match(await page.locator('[data-track=found-mp3]').innerText(),/Indisponível/);
  await page.locator('#section-settings').click();await page.locator('.library-folder button').first().click();await page.waitForTimeout(100);assert.equal(await page.locator('.library-folder').count(),1);assert.equal((await getRows()).length,205);

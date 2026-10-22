@@ -30,7 +30,7 @@ dialog.player-tools-sheet[open]{animation:tools-up var(--dur-med,280ms) var(--ea
 .player-speed h3>svg{width:19px;height:19px;color:var(--accent)}
 .speed-chips{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px}
 .speed-chip{min-height:46px;padding:0 2px;border:1px solid var(--border);border-radius:14px;color:var(--text);font-size:13.5px;font-weight:650;font-variant-numeric:tabular-nums;touch-action:manipulation}
-.speed-chip[aria-pressed=true]{background:var(--accent);border-color:transparent;color:#14192a}
+.speed-chip[aria-pressed=true]{background:var(--accent);border-color:transparent;color:#1f1f1f}
 .player-speed p{margin:9px 0 0;font-size:12px;color:var(--muted)}
 @media(max-width:380px){.speed-chips{grid-template-columns:repeat(3,minmax(0,1fr))}}
 
@@ -127,7 +127,7 @@ dialog.labs-page::backdrop{background:var(--bg)}
 .labs-tile-text strong{display:block;font-size:16px;font-weight:650}
 .labs-tile-text small{display:block;margin-top:4px;font-size:12.5px;line-height:1.45;color:var(--muted)}
 .labs-badge{grid-column:2;justify-self:start;padding:4px 10px;border-radius:999px;border:1px solid var(--border);font-size:10.5px;font-weight:650;letter-spacing:.3px;color:var(--muted)}
-.labs-tile[data-lab-status=ready] .labs-badge{background:var(--accent);border-color:transparent;color:#14192a}
+.labs-tile[data-lab-status=ready] .labs-badge{background:var(--accent);border-color:transparent;color:#1f1f1f}
 .labs-tile[data-lab-status=beta] .labs-badge{color:var(--accent);border-color:var(--accent)}
 .labs-tile[data-lab-status=soon]{opacity:.78}
 .labs-stage{margin-top:20px}
@@ -169,7 +169,7 @@ html[data-theme=light] .player-boost.is-forced [data-boost-status]{color:#9a5a00
 .folder-card:active{transform:scale(.99)}
 .folder-art{position:relative;flex:0 0 60px;width:60px;height:60px}
 .folder-art>img{width:60px;height:60px;border-radius:12px;object-fit:cover}
-.folder-art>svg{position:absolute;right:-6px;bottom:-6px;width:24px;height:24px;padding:4px;border-radius:9px;background:var(--accent);color:#14192a}
+.folder-art>svg{position:absolute;right:-6px;bottom:-6px;width:24px;height:24px;padding:4px;border-radius:9px;background:var(--accent);color:#1f1f1f}
 .folder-card>span:not(.folder-art){min-width:0;flex:1}
 .folder-card strong,.folder-card small,.folder-card em{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .folder-card strong{font-size:15px;font-weight:650}
@@ -200,7 +200,7 @@ html[data-theme=light] .player-boost.is-forced [data-boost-status]{color:#9a5a00
 .folder-browser-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px}
 .folder-browser-head .album-note{margin:0}
 .folder-browser-head .subtle-button{flex:0 0 auto;padding:7px 11px;font-size:12px}
-.folder-browser-head .subtle-button[aria-pressed=true]{background:var(--accent);color:#14192a;border-color:transparent}
+.folder-browser-head .subtle-button[aria-pressed=true]{background:var(--accent);color:#1f1f1f;border-color:transparent}
 .folder-item{display:flex;align-items:center;gap:8px;min-width:0}
 .folder-item>.folder-card{flex:1;min-width:0}
 .folder-move{display:flex;flex-direction:column;gap:4px}
@@ -209,11 +209,11 @@ html[data-theme=light] .player-boost.is-forced [data-boost-status]{color:#9a5a00
 .folder-move>button>svg{width:18px;height:18px}
 .folder-grid.is-organizing .folder-card>svg{display:none}
 .folder-pinned svg{width:13px;height:13px;color:var(--accent);vertical-align:-1px}
-#folder-pin[aria-pressed=true]{background:var(--accent);color:#14192a;border-color:transparent}
+#folder-pin[aria-pressed=true]{background:var(--accent);color:#1f1f1f;border-color:transparent}
 .folder-detail-actions{flex-wrap:wrap}
 .folder-detail-actions>#folder-pin{flex-basis:100%}
 .home-folders{margin:0 0 30px}
 .home-folders .home-section-heading{margin-bottom:14px}
 .home-folder-tile .home-playlist-cover{position:relative}
-.home-folder-badge{position:absolute;right:8px;bottom:8px;display:grid;place-items:center;width:30px;height:30px;border-radius:10px;background:var(--accent);color:#14192a}
+.home-folder-badge{position:absolute;right:8px;bottom:8px;display:grid;place-items:center;width:30px;height:30px;border-radius:10px;background:var(--accent);color:#1f1f1f}
 .home-folder-badge>svg{width:17px;height:17px}

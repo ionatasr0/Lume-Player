@@ -65,5 +65,6 @@ export function setupAndroidShell({getTracks,getPlaylists,getPreferredPlaylist,s
     $('track-info-dialog').showModal();
   }
   document.querySelectorAll('[data-track-info]').forEach(button=>button.addEventListener('click',showInfo));
-  render();return {render,preferences};
+  // 0.200.22: "Atividade recente" da Minha Biblioteca usa a mesma lista das Últimas tocadas.
+  render();return {render,preferences,recent:()=>homeHighlights(getTracks(),getPlaylists(),history,getPreferredPlaylist()).recent};
 }

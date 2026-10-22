@@ -56,7 +56,7 @@ const server=http.createServer((req,res)=>{const target=path.resolve(base,'.'+de
  await page.locator('#section-settings').click();
  assert.equal(await page.locator('#settings-cover-style').inputValue(),'vinyl','migração da 0.13');
  await page.locator('#settings-cover-style').selectOption('cover');
- await page.locator('#section-files').click();await page.waitForTimeout(200);
+ await page.locator('#section-files').click();await page.evaluate(()=>document.getElementById('tab-all').click());await page.waitForTimeout(200);
  await page.evaluate(()=>document.querySelector('[data-track="demo-horizonte"] [data-track-action=play]').click());await page.waitForTimeout(300);
  await page.evaluate(()=>document.querySelector('.bottom-dock .player-art-button').click());await page.waitForTimeout(500);
  assert.equal(await page.locator('#expanded-player').getAttribute('data-player-mode'),'classic');

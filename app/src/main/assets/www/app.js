@@ -56,7 +56,7 @@ for(const track of demos)Object.assign(track,{format:'MP3',mime:'audio/mpeg',kin
 const trackOverrides={};
 for(const track of demos){const edit=saved.trackOverrides?.[track.id];if(edit&&typeof edit==='object'){const clean=cleanTrackEdit(edit,track);if(clean){trackOverrides[track.id]=clean;Object.assign(track,clean);}}}
 const storedFavorites = Array.isArray(saved.favorites) ? saved.favorites.filter(id => typeof id === 'string') : [];
-const state = { normalize:saved.normalize!==false, dynamicBackground:cleanBackground(saved.dynamicBackground), section:'home', homePlaylistId:typeof saved.homePlaylistId==='string' ? saved.homePlaylistId : null, tracks:[...demos], favorites:new Set(storedFavorites), filter:'all', query:'', sort:'recent', currentId:null, queue:[], baseQueue:[], shuffle:false, ...cleanAppearance(saved), equalizer:cleanEqualizer(saved.equalizer), repeat:['off','all','one'].includes(saved.repeat) ? saved.repeat : 'off', importing:false, expanded:false, layoutMode:'expanded', animations:saved.animations!==false, swipeTabs:saved.swipeTabs!==false, barCollapsed:saved.barCollapsed===true };
+const state = { normalize:saved.normalize!==false, dynamicBackground:cleanBackground(saved.dynamicBackground), section:'home', homePlaylistId:typeof saved.homePlaylistId==='string' ? saved.homePlaylistId : null, tracks:[...demos], favorites:new Set(storedFavorites), filter:'collection', query:'', sort:'recent', currentId:null, queue:[], baseQueue:[], shuffle:false, ...cleanAppearance(saved), equalizer:cleanEqualizer(saved.equalizer), repeat:['off','all','one'].includes(saved.repeat) ? saved.repeat : 'off', importing:false, expanded:false, layoutMode:'expanded', animations:saved.animations!==false, swipeTabs:saved.swipeTabs!==false, barCollapsed:saved.barCollapsed===true };
 // 0.200: quem estava no Escuro padrão passa a seguir o celular (Automático). Branco e AMOLED escolhidos ficam.
 if(saved.themeVersion!==2&&(!saved.theme||saved.theme==='dark'))state.theme='auto';
 // 0.200 b3: o Escuro virou preto profundo; quem usava AMOLED passa para o Escuro (são iguais agora).
@@ -110,7 +110,7 @@ function updateAppearance() {
   applyAppearance(document.documentElement,state);
   const shown=resolveTheme(state.theme,systemTheme()); // Automático: o tema que o celular está usando agora
   globalThis.OndaAndroid?.setAppearance?.(shown);
-  document.querySelector('meta[name="theme-color"]').content=shown==='light'?'#f5f7fc':'#000000';
+  document.querySelector('meta[name="theme-color"]').content=shown==='light'?'#f5f5f5':'#000000';
   $('settings-theme').value=state.theme;$('settings-style').value=state.glass?'glass':'original';$('settings-cover-style').value=playerView.coverStyle;$('settings-background').value=state.dynamicBackground;
 }
 
@@ -295,10 +295,23 @@ function renderLibrary() {
   if(state.expanded&&libraryLoaded){libraryDirty=true;return;}
   libraryDirty=false;renderLibraryNow();
 }
+// 0.200.22: Minha Biblioteca no estilo coleção — lista de categorias e Atividade recente; cada categoria abre com "voltar".
+function renderCollection(){
+  const show=state.filter==='collection';$('library-collection').hidden=!show;if(!show)return;
+  const set=(id,n)=>{$(id).textContent=n?String(n):'';};
+  set('collection-playlists',playlists?.records.length||0);set('collection-albums',groupAlbums(libraryVisible()).length);set('collection-all',state.tracks.length);
+  set('collection-folders',libraryFolders().length);set('collection-favorites',state.tracks.filter(t=>state.favorites.has(t.id)).length);
+  const recent=(homeShell?.recent?.()||[]).slice(0,12);
+  $('collection-recent').innerHTML=recent.map(t=>`<button type="button" class="collection-recent-card" data-recent-track="${escape(t.id)}"><img src="${escape(t.artwork)}" alt="" loading="lazy"><strong>${escape(t.title)}</strong><small>${escape(t.artist)}</small></button>`).join('');
+  $('collection-recent-empty').hidden=recent.length>0;
+}
 function renderLibraryNow() {
+  renderCollection();
+  const collectionMode=state.filter==='collection';
+  $('library-back').hidden=collectionMode;$('library').classList.toggle('is-collection',collectionMode);$('library').dataset.filter=state.filter;$('drop-zone').hidden=collectionMode||state.filter==='playlists';
   const albumView=renderAlbums(),albumMode=state.filter==='albums';
   const folderView=renderFolders(),folderMode=state.filter==='folders';
-  const tracks = viewTracks();
+  const tracks = collectionMode ? [] : viewTracks(); // na coleção a lista de músicas não aparece
   const albumCounts=new Map(groupAlbums(libraryVisible()).map(album=>[album.id,album.tracks.length]));
   const playlistMode=state.filter==='playlists';
   $('shuffle-demos').hidden=state.filter!=='demos';
@@ -313,7 +326,8 @@ function renderLibraryNow() {
     $('playlist-shuffle').disabled=!record.trackIds.length;
     const pinned=state.homePlaylistId===record.id;$('playlist-pin').setAttribute('aria-pressed',String(pinned));$('playlist-pin').classList.toggle('liked',pinned);$('playlist-pin').querySelector('span').textContent=pinned?'Fixada no início':'Fixar no início';
   }
-  $('track-table').hidden=playlistOverview||albumView.overview||folderView.overview;
+  $('track-table').hidden=collectionMode||playlistOverview||albumView.overview||folderView.overview;
+  $('playlist-create').hidden=!playlistOverview;
   $('sort').closest('label').hidden=playlistMode||albumMode||folderMode;
   $('library-content').setAttribute('aria-labelledby',`tab-${state.filter==='demos' ? 'all' : state.filter}`);
   $('search').placeholder=playlistOverview ? 'Buscar suas playlists…' : 'Buscar faixas, artistas, álbuns…';
@@ -323,11 +337,11 @@ function renderLibraryNow() {
   $('favorite-count').textContent = favoriteCount;
   $('tab-favorite-count').textContent = favoriteCount;
   $('import-count').textContent = state.tracks.filter(t=>!t.demo).length;
-  $('library-title').textContent = { all:'Minha Biblioteca', favorites:'Suas favoritas', imports:'Minha Biblioteca', demos:'Sessão ONDA', videos:'Seus vídeos', albums:albumView.selected?.title||'Seus álbuns', folders:folderView.selected?.label||'Suas pastas', playlists:playlistView?.selected?.name || 'Suas playlists' }[state.filter];
+  $('library-title').textContent = { collection:'Minha Biblioteca', all:'Músicas', favorites:'Suas favoritas', imports:'Minha Biblioteca', demos:'Sessão ONDA', videos:'Seus vídeos', albums:albumView.selected?.title||'Seus álbuns', folders:folderView.selected?.label||'Suas pastas', playlists:playlistView?.selected?.name || 'Suas playlists' }[state.filter];
   const videos=tracks.filter(t=>t.kind==='video').length;
   const songs=tracks.length-videos;
   const summary=[songs ? `${songs} ${songs===1 ? 'música' : 'músicas'}` : '', videos ? `${videos} ${videos===1 ? 'vídeo' : 'vídeos'}` : ''].filter(Boolean).join(' · ');
-  $('library-summary').textContent = folderView.overview ? 'Suas músicas pelas pastas do aparelho' : albumView.overview ? 'Suas músicas reunidas por álbum e artista' : playlistOverview ? `${playlists?.records.length || 0} playlists · Um lugar para cada momento` : summary || 'Nenhuma faixa nesta seleção';
+  $('library-summary').textContent = collectionMode ? `${state.tracks.filter(t=>!t.demo).length||state.tracks.length} músicas · ${playlists?.records.length||0} playlists` : folderView.overview ? 'Suas músicas pelas pastas do aparelho' : albumView.overview ? 'Suas músicas reunidas por álbum e artista' : playlistOverview ? `${playlists?.records.length || 0} playlists · Um lugar para cada momento` : summary || 'Nenhuma faixa nesta seleção';
   const focusButton = document.activeElement?.closest?.('[data-track-action]');
   const focusedId = focusButton?.dataset.id;
   const focusedAction = focusButton?.dataset.trackAction;
@@ -344,7 +358,7 @@ function renderLibraryNow() {
     const buttons = $('track-list').querySelectorAll('[data-track-action]');
     [...buttons].find(b=>b.dataset.id===focusedId && b.dataset.trackAction===focusedAction)?.focus({preventScroll:true});
   }
-  const empty=albumView.overview||folderView.overview ? false : playlistOverview ? playlistView?.empty!==false : !tracks.length;
+  const empty=collectionMode||albumView.overview||folderView.overview ? false : playlistOverview ? playlistView?.empty!==false : !tracks.length;
   $('empty-state').hidden=!empty;
   if(empty) {
     const values=state.query ? ['Nada por aqui… ainda.',playlistOverview ? 'Tente outro nome de playlist.' : 'Tente outro título, artista ou álbum.'] : playlistMode ? [playlistOverview ? 'Cada momento, uma playlist.' : 'Essa seleção está só começando.',playlistOverview ? 'Junte seu forró, suas descobertas e seus bons momentos.' : 'Edite a playlist para escolher as faixas da biblioteca.'] : state.filter==='favorites' ? ['Guarde suas boas descobertas.','Toque no coração de uma música para encontrá-la aqui.'] : ['Sua trilha começa aqui.','Importe os arquivos do seu aparelho e dê play.'];
@@ -921,6 +935,15 @@ function setupWorkspace() {
     const card=event.target.closest('[data-open-folder]');if(card&&!organizingFolders){folderSelection=card.dataset.openFolder;state.query='';$('search').value='';renderLibrary();window.scrollTo({top:0,behavior:'instant'});$('folder-back').focus({preventScroll:true});}
   });
   $('folder-organize').addEventListener('click',()=>{organizingFolders=!organizingFolders;renderLibrary();});
+  // Coleção: categorias, voltar, Criar playlist e Atividade recente.
+  $('library-collection').addEventListener('click',event=>{
+    const row=event.target.closest('[data-collection]');if(row){state.query='';$('search').value='';if(row.dataset.collection==='playlists')playlists.select(null);folderSelection=null;albumSelection=null;setFilter(row.dataset.collection,true);window.scrollTo({top:0,behavior:'instant'});return;}
+    const card=event.target.closest('[data-recent-track]');if(card)chooseTrack(card.dataset.recentTrack,(homeShell?.recent?.()||[]).map(t=>t.id),false);
+  });
+  $('library-back').addEventListener('click',()=>{state.query='';$('search').value='';setFilter('collection');window.scrollTo({top:0,behavior:'instant'});});
+  $('playlist-create').addEventListener('click',()=>$('new-playlist').click());
+  // Tocar de novo em "Minha Biblioteca" na barra de baixo volta para a coleção.
+  $('section-files')?.addEventListener('click',()=>{if(state.section==='files'&&state.filter!=='collection'&&!state.expanded){state.query='';$('search').value='';setFilter('collection');}},true);
   $('folder-strip').addEventListener('click',event=>{const chip=event.target.closest('[data-open-folder]');if(chip)openFolder(chip.dataset.openFolder);});
   $('folder-strip-all').addEventListener('click',()=>{folderSelection=null;setFilter('folders',true);});
   $('folder-pin').addEventListener('click',()=>{if(!folderSelection)return;folderPrefs=togglePin(folderPrefs,folderSelection);saveFolderPrefs(folderPrefs);renderLibrary();renderHome();toast(folderPrefs.pinned.includes(folderSelection)?'Pasta fixada no Início.':'Pasta tirada do Início.');});
@@ -981,7 +1004,7 @@ function setupWorkspace() {
     if(modeAnimation && !motionAllowed()){modeAnimation.cancel();modeAnimation=null;modeSerial++;applyExpanded(requestedExpanded,{focus:false});}
     updateSettingsPanel();logoGreeting.reset();playerLayout?.refreshMotion();waveVisualizer?.refresh();playerModes?.refresh();
   });
-  bindTabSwipe($('library-tabs'),{enabled:()=>state.swipeTabs && !state.expanded,onSwipe:direction=>{
+  bindTabSwipe($('library-tabs'),{enabled:()=>state.swipeTabs && !state.expanded && state.filter!=='collection',onSwipe:direction=>{
     const index=Math.max(0,libraryFilters.indexOf(state.filter));
     const next=Math.max(0,Math.min(libraryFilters.length-1,index+direction));
     if(next!==index)setFilter(libraryFilters[next],false,{direction});
@@ -1003,7 +1026,7 @@ function setupWorkspace() {
   for(const button of document.querySelectorAll('[data-shuffle-toggle]'))button.addEventListener('click',()=>$('shuffle').click());
   for(const button of document.querySelectorAll('[data-repeat-toggle]'))button.addEventListener('click',()=>$('repeat').click());
   for(const button of document.querySelectorAll('[data-volume-popup]'))button.addEventListener('click',()=>setVolumePopover($('volume-popover').hidden));
-  globalThis.__ondaNavigateBack=()=>{if(state.section==='files'&&state.filter==='folders'&&folderSelection){folderSelection=null;renderLibrary();return true;}if(state.section==='files'&&state.filter==='playlists'&&playlists.active){playlists.select(null);state.query='';$('search').value='';renderLibrary();window.scrollTo({top:0,behavior:'instant'});return true;}if(state.section!=='home'){navigation.show('home');return true;}return false;};
+  globalThis.__ondaNavigateBack=()=>{if(state.section==='files'&&state.filter!=='collection'&&!folderSelection&&!(state.filter==='playlists'&&playlists.active)&&!(state.filter==='albums'&&albumSelection)){setFilter('collection');return true;}if(state.section==='files'&&state.filter==='folders'&&folderSelection){folderSelection=null;renderLibrary();return true;}if(state.section==='files'&&state.filter==='playlists'&&playlists.active){playlists.select(null);state.query='';$('search').value='';renderLibrary();window.scrollTo({top:0,behavior:'instant'});return true;}if(state.section!=='home'){navigation.show('home');return true;}return false;};
   playerLayout=setupPlayerLayout({panel:$('expanded-player'),space:$('player-art-space'),stage:$('media-stage'),greeting:$('player-greeting-text'),motionEnabled:motionAllowed});
   // Gestos de faixa: capa do player (Capa/Vinil/capinha das Letras) e mini player.
   const swipeNext=()=>{if(!current())return;markDirection(1);next();},swipePrevious=()=>{if(!current())return;markDirection(-1);previousTrack();};
@@ -1038,6 +1061,10 @@ document.addEventListener('focusin',event=>{
   if(!state.expanded||event.target.closest?.('#expanded-player,dialog,.toast'))return;
   if(event.target.closest?.('.sidebar,.topbar,.page-heading,.bottom-dock,#navigation-swipe'))$('back-to-library')?.focus({preventScroll:true});
 });
+// Onda Glass: o fundo do vidro ganha a cor da capa que está tocando (só este elemento muda, nada da página recalcula).
+{const panel=document.getElementById('expanded-player'),glow=document.getElementById('glass-ambient');let last='';
+ if(panel&&glow)new MutationObserver(()=>{if(document.documentElement.dataset.glass!=='true')return;const rgb=panel.style.getPropertyValue('--art-rgb').trim();if(!rgb||rgb===last)return;last=rgb;const c=rgb.split(/\s+/).join(',');
+   glow.style.background=`radial-gradient(70% 45% at 10% 0%,rgba(${c},.55),transparent 70%),radial-gradient(60% 50% at 100% 45%,rgba(${c},.35),transparent 72%),radial-gradient(80% 45% at 30% 100%,rgba(${c},.28),transparent 70%)`;}).observe(panel,{attributes:true,attributeFilter:['style']});}
 // Bind the UI once. Track lists use event delegation when their content changes.
 document.querySelectorAll('[data-import]').forEach(button=>button.addEventListener('click',()=>{ if(!state.importing) importFiles([]); }));
 $('file-input').addEventListener('change',event=>importFiles(event.target.files));

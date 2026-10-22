@@ -46,9 +46,9 @@ final class OndaWidgets {
     if(!state.error.isEmpty()){status="ABRA O ONDA";artist=state.error;}
     if(!available){status="ONDA PLAYER";artist=state.track!=null&&state.track.optBoolean("video")?"Abra o ONDA para assistir":"Abra o ONDA e escolha uma música";}
     views.setTextViewText(R.id.widget_title,title);views.setTextViewText(R.id.widget_artist,artist);views.setTextViewText(R.id.widget_status,status);
-    // 0.200 b3: identidade azul.
-    views.setTextColor(R.id.widget_title,state.light?0xff121833:0xffeceff7);views.setTextColor(R.id.widget_artist,state.light?0xff55607e:0xff9aa3bd);
-    views.setTextColor(R.id.widget_status,state.light?0xff1a23b8:0xff5c8dff);
+    // 0.200.22: identidade neutra (cinza); o verde fica na marca.
+    views.setTextColor(R.id.widget_title,state.light?0xff111111:0xfff2f2f2);views.setTextColor(R.id.widget_artist,state.light?0xff666666:0xffa3a3a3);
+    views.setTextColor(R.id.widget_status,state.light?0xff436525:0xffd0e89d); // a marca continua verde
     views.setInt(R.id.widget_root,"setBackgroundResource",state.light?R.drawable.widget_background_light:state.amoled?R.drawable.widget_background_amoled:R.drawable.widget_background_dark);
     views.setImageViewResource(R.id.widget_previous,state.light?R.drawable.widget_previous_light:R.drawable.widget_previous_dark);
     views.setImageViewResource(R.id.widget_next,state.light?R.drawable.widget_next_light:R.drawable.widget_next_dark);

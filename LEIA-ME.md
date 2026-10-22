@@ -1,3 +1,15 @@
+# Onda Player — 0.200.22.10b1 — Neutro, logo verde e biblioteca estilo coleção
+
+**versionName 0.200.22.10b1 · versionCode 29.**
+- Cores neutras (cinza), com preto profundo no escuro.
+- Logo e ícone verdes de volta.
+- Onda Glass mais transparente.
+- Minha Biblioteca no estilo coleção: categorias e Atividade recente, com as playlists em lista.
+
+[Notas](docs/RELEASE-0.200.22.10b1.md).
+
+---
+
 # Onda Player — 0.200.21.10b3 — Onda azul
 
 **versionName 0.200.21.10b3 · versionCode 28.**

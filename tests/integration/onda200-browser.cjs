@@ -52,10 +52,10 @@ const init=({settings,system='dark'})=>{
 
  const {context,page,errors}=await open({settings:{theme:'dark',animations:false},system:'dark'});
  // 2) Pastas na Biblioteca.
- await page.locator('#section-files').click();await page.waitForTimeout(300);
+ await page.locator('#section-files').click();await page.evaluate(()=>document.getElementById('tab-all').click());await page.waitForTimeout(300);
  if(!(await page.locator('[data-track="r1"]').count())){await page.evaluate(()=>document.getElementById('library-engine-sync').click());await page.waitForTimeout(500);}
  await page.waitForFunction(()=>folderAsks.length>0,null,{timeout:6000});assert.deepEqual(await page.evaluate(()=>folderAsks[0]),['m1'],'só pergunta as que não têm pasta');await page.waitForTimeout(200);
- await page.locator('#tab-folders').click();await page.waitForTimeout(250);
+ await page.evaluate(()=>document.getElementById('tab-folders').click());await page.waitForTimeout(250);
  const folders=await page.evaluate(()=>[...document.querySelectorAll('#folder-grid [data-open-folder]')].map(e=>e.querySelector('strong').textContent+' | '+e.querySelector('small').textContent+' | '+e.querySelector('em').textContent));
  assert.deepEqual(folders.map(f=>f.split(' | ')[0]),['Antigas','Forro','Rock','WhatsApp Audio']);
  assert.match(folders[2],/Armazenamento interno › Music\/Rock \| 2 músicas/);assert.match(folders[1],/Cartão SD › Musicas\/Forro/);
@@ -70,7 +70,7 @@ const init=({settings,system='dark'})=>{
  await page.locator('#folder-back').click();assert.equal(await page.locator('#folder-browser').isVisible(),true);
  // b2: Pastas em destaque — aba logo depois de Todas e atalho no topo de "Todas".
  assert.deepEqual(await page.evaluate(()=>[...document.querySelectorAll('#library-tabs [data-filter]')].slice(0,2).map(e=>e.dataset.filter)),['all','folders']);
- await page.locator('#tab-all').click();await page.waitForTimeout(200);
+ await page.evaluate(()=>document.getElementById('tab-all').click());await page.waitForTimeout(200);
  assert.equal(await page.locator('#library-folder-strip').isVisible(),true,'atalho Suas pastas em Todas');
  assert.equal(await page.locator('#folder-strip .folder-chip').count(),4);await shot(page,'05-atalho-pastas');
  await page.locator('#folder-strip .folder-chip',{hasText:'Rock'}).click();await page.waitForTimeout(200);
@@ -131,7 +131,7 @@ const init=({settings,system='dark'})=>{
  await shot(page,'04-labs-fade');
  // 6) b3: Capas do Onda — escolher a arte e o nome da playlist vai na capa.
  await page.evaluate(()=>document.querySelectorAll('dialog[open]').forEach(d=>d.close()));
- await page.locator('#section-files').click();await page.waitForTimeout(200);await page.locator('#tab-playlists').click();await page.waitForTimeout(200);
+ await page.locator('#section-files').click();await page.evaluate(()=>document.getElementById('tab-all').click());await page.waitForTimeout(200);await page.evaluate(()=>document.getElementById('tab-playlists').click());await page.waitForTimeout(200);
  await page.evaluate(()=>document.getElementById('new-playlist').click());await page.waitForTimeout(300);
  assert.equal(await page.locator('#cover-templates [data-cover-template]').count(),8);
  await page.locator('#playlist-name').fill('Rock da Madrugada');await page.waitForTimeout(250);
