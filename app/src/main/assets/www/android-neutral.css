@@ -51,7 +51,6 @@ html[data-theme=light] .home-cards :is(.sua-onda-card,.labs-card){background:lin
 .collection-row>svg{width:28px;height:28px;color:var(--muted);flex:0 0 auto;stroke-width:1.5}
 .collection-row>span{flex:1}
 .collection-row>small{font-size:13px;font-weight:500;color:var(--faint);font-variant-numeric:tabular-nums}
-.collection-empty{color:var(--muted);font-size:13px}
 
 /* 0.14.15 — Seus fixados: artista, álbum, música e playlist preferidos em 2×2, play com um toque. */
 .library-pins-head{display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin:0 0 14px}

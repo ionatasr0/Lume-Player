@@ -22,7 +22,6 @@
   transition:opacity var(--dur-lyric) var(--ease-out),transform var(--dur-lyric) var(--ease-out),color var(--dur-lyric) var(--ease-out)
 }
 .lyrics-viewport[data-synced=true] .lyric-line.is-current{opacity:1;transform:scale(1.04)}
-.lyrics-viewport[data-synced=true] .lyric-pause{transition:opacity var(--dur-lyric) var(--ease-out)}
 
 /* Alça do player: estica com o arraste por scaleX (antes animava a largura a cada quadro). */
 .expanded-grabber>span{width:38px;transform:scaleX(calc(1 + var(--pull-progress,0)*.92))}

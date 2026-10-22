@@ -19,14 +19,6 @@ body.bar-hidden{--player-clearance:92px}
 .settings-content .settings-row>span{min-width:0}
 .settings-content .settings-row select{max-width:48%;font-size:12px;border-radius:12px}
 
-/* align-self:start used to let this fixed panel grow to thousands of pixels. */
-#queue-panel.open{display:flex;flex-direction:column;align-self:stretch;position:fixed;inset:0 0 auto auto;width:min(410px,96vw);height:var(--app-height);max-height:var(--app-height);min-height:0;padding:22px 16px 0;overflow:hidden;z-index:75;box-sizing:border-box}
-#queue-panel>.queue-heading,#queue-panel>.queue-subtitle{flex:0 0 auto}
-#queue-panel>.queue-subtitle{margin:16px 0;font-size:11px;line-height:1.6}
-#queue-scroll{flex:1 1 0;min-height:0;overflow-x:hidden;overflow-y:auto;overscroll-behavior-y:contain;touch-action:pan-y pinch-zoom;-webkit-overflow-scrolling:touch;padding-bottom:20px;scrollbar-width:thin}
-#queue-scroll .queue-edit-row{margin-inline:0}
-#queue-scroll .queue-edit-main{touch-action:pan-y pinch-zoom}
-
 #expanded-player.is-expanded{position:fixed;inset:0 0 auto;width:100%;height:var(--app-height);max-height:var(--app-height);min-height:0;display:flex;flex-direction:column;overflow:hidden;border:0;border-radius:0;padding:0;overscroll-behavior:none}
 #expanded-player.is-expanded #expanded-grabber{height:16px;min-height:16px;flex:0 0 16px;padding:7px 16px 4px;gap:0}
 #expanded-player.is-expanded #expanded-grabber>small{display:none}
@@ -39,8 +31,6 @@ body.bar-hidden{--player-clearance:92px}
 @keyframes player-caret{50%{opacity:0}}
 #expanded-player.is-expanded .back-to-library{display:grid;place-items:center;flex:0 0 44px;width:44px;height:44px;min-height:44px;margin:0;padding:0;border-radius:50%;border:1px solid var(--border);background:var(--panel);color:var(--text)}
 #expanded-player.is-expanded .back-to-library>svg{width:22px;height:22px;margin:0}
-#expanded-player.is-expanded .expanded-page-tabs{display:none;margin:2px 16px 4px;padding:3px;min-height:44px}
-#expanded-player.is-expanded[data-page=queue] .expanded-page-tabs{display:flex}
 #expanded-player.is-expanded .expanded-pages{flex:1 1 0;min-height:0;width:100%;height:auto;overflow-x:auto;overflow-y:hidden}
 #expanded-player.is-expanded .expanded-page{height:100%;min-height:0;max-height:100%;box-sizing:border-box}
 #expanded-player.is-expanded #expanded-main-page{display:flex;flex-direction:column;align-items:center;justify-content:stretch;overflow:hidden;touch-action:pan-x pinch-zoom;padding:10px 22px 12px;text-align:left}
@@ -72,7 +62,6 @@ body.bar-hidden{--player-clearance:92px}
 #expanded-player.is-expanded .expanded-bottom-tools{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:52px;width:100%;margin:15px 0 0;padding:8px 0 0;border-top:1px solid var(--border)}
 #expanded-player.is-expanded .expanded-bottom-tools>button{display:flex;align-items:center;justify-content:center;gap:7px;min-height:44px;margin:0;padding:0 6px;font-size:11px;line-height:1.2;color:var(--muted);background:transparent;border:0;border-radius:18px}
 #expanded-player.is-expanded .expanded-bottom-tools>button>svg{width:21px;height:21px;margin:0;flex-shrink:0}
-#expanded-player.is-expanded .player-page-hint{display:none}
 #expanded-player.is-expanded #expanded-queue-page{overflow-x:hidden;overflow-y:auto;overscroll-behavior-y:contain;touch-action:pan-x pan-y pinch-zoom;-webkit-overflow-scrolling:touch;scrollbar-width:thin}
 #expanded-player.is-expanded .expanded-queue-section{padding:18px 18px 24px;min-height:0;height:auto;overflow:visible}
 #expanded-player.is-expanded .queue-edit-main{touch-action:pan-x pan-y pinch-zoom}

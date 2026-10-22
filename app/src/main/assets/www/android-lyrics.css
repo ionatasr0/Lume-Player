@@ -1,8 +1,4 @@
-/* One expanded player, three presentations. Controls and queue are never cloned. */
-.player-mode-selector{display:flex;flex:0 0 auto;align-items:center;justify-content:center;gap:3px;width:fit-content;max-width:100%;padding:3px;margin:0 auto 10px;border:1px solid var(--border);border-radius:999px;background:var(--panel)}
-.player-mode-selector>button{min-height:34px;padding:0 18px;border:0;border-radius:999px;color:var(--muted);font-size:11px;background:transparent;touch-action:manipulation}
-.player-mode-selector>button[aria-pressed=true]{background:var(--accent-dark);color:var(--accent)}
-.player-mode-selector>button:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+/* One expanded player{display:flex;flex:0 0 auto;align-items:center;justify-content:center;gap:3px;width:fit-content;max-width:100%;padding:3px;margin:0 auto 10px;border:1px solid var(--border);border-radius:999px;background:var(--panel)}
 .lyrics-compact-cover,.lyrics-panel{display:none}
 #expanded-player.is-expanded[data-player-mode=lyrics] .expanded-content{display:flex;flex-direction:column;gap:0;max-width:680px}
 #expanded-player.is-expanded[data-player-mode=lyrics] .player-art-space,#expanded-player.is-expanded[data-player-mode=lyrics] .expanded-details{display:contents}
@@ -44,7 +40,6 @@ html[data-theme=light]:not([data-glass=true]) #expanded-player.is-expanded[data-
 #lyrics-dialog .dialog-actions{flex-wrap:wrap}
 #lyrics-dialog[data-busy=true] :is(#lyrics-choose,#lyrics-save){pointer-events:none;opacity:.5}
 @media(max-height:680px){
- .player-mode-selector{margin-bottom:5px;padding:2px}.player-mode-selector>button{min-height:30px;padding-inline:15px}
  #expanded-player.is-expanded[data-player-mode=lyrics] .player-track-info{min-height:62px;padding-left:74px;margin-bottom:2px}
  #expanded-player.is-expanded[data-player-mode=lyrics] .lyrics-compact-cover{width:62px;height:62px;border-radius:11px}
  #expanded-player.is-expanded[data-player-mode=lyrics] .expanded-details h2{font-size:19px}
@@ -54,8 +49,6 @@ html[data-theme=light]:not([data-glass=true]) #expanded-player.is-expanded[data-
  .lyric-line{font-size:22px;padding-block:7px}
 }
 @media(orientation:landscape) and (max-height:600px){
- #expanded-player.is-expanded .player-mode-selector{position:absolute;z-index:1;top:4px;left:20px;width:calc((100% - 62px) * .425);margin:0;padding:2px}
- #expanded-player.is-expanded .player-mode-selector>button{flex:1;min-width:0;padding:0 6px;font-size:10px}
  #expanded-player.is-expanded .player-art-space{height:calc(100% - 38px);align-self:end}
  #expanded-player.is-expanded[data-player-mode=lyrics] .expanded-content{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);grid-template-rows:auto auto auto auto;max-width:980px;column-gap:24px;row-gap:0;align-content:center}
  #expanded-player.is-expanded[data-player-mode=lyrics] .lyrics-panel{grid-column:1;grid-row:1/5;align-self:stretch;height:100%;min-height:0;padding-top:38px}
@@ -84,17 +77,9 @@ html[data-theme=light]:not([data-glass=true]) #expanded-player.is-expanded[data-
 @media(prefers-reduced-motion:reduce){.lyric-line{transition:none}}
 body.reduce-motion .lyric-line{transition:none}
 
-/* 0.14.2 — pausa/instrumental: marcador compacto "•••" (≈20 px), pulsa só enquanto está ativo. */
-.lyric-pause{display:flex;align-items:center;gap:7px;height:20px;margin:6px 0;padding:0 6px;color:var(--player-ink,var(--text));opacity:.3;transition:opacity var(--dur-med,.35s) var(--ease-out,ease)}
-.lyric-pause i{display:block;width:6px;height:6px;border-radius:50%;background:currentColor;transform:scale(.85)}
-.lyric-pause.is-current{opacity:.9}
-.lyric-pause.is-current i{animation:onda-pause-pulse 1.5s ease-in-out infinite}
-.lyric-pause.is-current i:nth-child(2){animation-delay:.18s}
-.lyric-pause.is-current i:nth-child(3){animation-delay:.36s}
+/* 0.14.2 — pausa/instrumental: marcador compacto "•••" (≈20 px){display:flex;align-items:center;gap:7px;height:20px;margin:6px 0;padding:0 6px;color:var(--player-ink,var(--text));opacity:.3;transition:opacity var(--dur-med,.35s) var(--ease-out,ease)}
 @keyframes onda-pause-pulse{0%,100%{opacity:.35;transform:scale(.8)}50%{opacity:1;transform:scale(1.15)}}
 .lyric-gap{height:14px}
-@media(prefers-reduced-motion:reduce){.lyric-pause.is-current i{animation:none;opacity:1;transform:none}}
-body.reduce-motion .lyric-pause.is-current i{animation:none;opacity:1;transform:none}
 /* 0.14.2.2: verso "descansando" (a pausa dele começou): continua sendo o atual, só mais calmo. */
 .lyrics-viewport[data-synced=true] .lyric-line.is-current.is-resting{opacity:.84;transform:scale(1.02)}
 .lyrics-shift{margin:16px 0 4px;padding:12px 0 0;border-top:1px solid var(--border)}
