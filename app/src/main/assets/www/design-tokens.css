@@ -136,3 +136,7 @@ html[data-theme] .bottom-dock.has-standalone-nav #player-bar{background:var(--co
 /* Superficies especificas das telas principais, com equivalentes nos tres temas. */
 :root[data-theme]{--color-collection:#111111;--color-collection-divider:#1C1C1C;--color-segment:#262626;--color-secondary-action:#1F1F1F;--color-format-border:#3A3A3A;--radius-section:22px;--radius-segment:18px}
 :root[data-theme=classic],:root[data-theme=light]{--color-collection:var(--color-surface);--color-collection-divider:var(--color-border);--color-segment:var(--color-active);--color-secondary-action:var(--color-surface-3);--color-format-border:var(--color-border)}
+
+/* Player de música (Etapa 5): trilho do progresso e alça, com equivalentes nos três temas. */
+:root[data-theme]{--color-player-track:#332D29;--color-player-handle:#4A4440}
+:root[data-theme=classic],:root[data-theme=light]{--color-player-track:var(--color-border);--color-player-handle:var(--color-text-3)}

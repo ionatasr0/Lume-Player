@@ -1,0 +1,74 @@
+/* Onda 1.0 Beta — Etapa 5: player de música. Cores em design-tokens.css. */
+:root[data-theme]{--player-cover-max:300px;--player-play:66px}
+@media(orientation:landscape){:root[data-theme]{--player-cover-max:316px;--player-play:58px}}
+
+/* Alça */
+html[data-theme] #expanded-player.is-expanded #expanded-grabber>span{width:36px;height:4px;border-radius:2px;background:var(--color-player-handle)}
+
+/* Cabeçalho: fechar · TOCANDO DE · EQ (· mais, na horizontal). Sem a logo. */
+html[data-theme] #expanded-player.is-expanded .expanded-header{display:flex;align-items:center;gap:10px;padding-inline:20px}
+html[data-theme] #expanded-player.is-expanded .expanded-brand{display:none}
+html[data-theme] #expanded-player.is-expanded .player-header-actions{display:contents}
+html[data-theme] #expanded-player.is-expanded #back-to-library{order:0;flex:0 0 44px;position:relative;display:grid;place-items:center;width:44px;height:44px;min-width:44px;min-height:44px;padding:0;margin:0;border:0;border-radius:var(--radius-circle);background:var(--color-player-surface);color:var(--color-text)}
+html[data-theme] #expanded-player.is-expanded #back-to-library>svg{width:20px;height:20px;margin:0}
+html[data-theme] #expanded-player.is-expanded #back-to-library>span{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+html[data-theme] #expanded-player.is-expanded .player-origin{order:1;flex:1 1 auto;min-width:0;display:grid;justify-items:center;gap:3px;text-align:center}
+html[data-theme] #expanded-player.is-expanded .player-origin>span{font-size:10.5px;line-height:1.2;font-weight:var(--weight-label);letter-spacing:var(--tracking-label);color:var(--color-text-3)}
+html[data-theme] #expanded-player.is-expanded .player-origin>strong{max-width:100%;font-size:13px;line-height:1.25;font-weight:var(--weight-row);color:var(--color-text);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+html[data-theme] #expanded-player.is-expanded .player-eq{order:2;flex:0 0 auto;height:44px;min-width:44px;padding:0 14px;border:0;border-radius:var(--radius-pill);background:var(--color-player-surface);color:var(--color-text);font-size:13px;font-weight:var(--weight-title);letter-spacing:.04em}
+html[data-theme] #expanded-player.is-expanded .player-header-more{order:3;display:none;place-items:center;flex:0 0 44px;width:44px;height:44px;padding:0;border:0;border-radius:var(--radius-circle);background:transparent;color:var(--color-text)}
+html[data-theme] #expanded-player.is-expanded .player-header-more>svg{width:20px;height:20px}
+html[data-theme] #expanded-player.is-expanded[data-page=queue] .player-origin{visibility:hidden}
+
+/* Capa */
+html[data-theme] #expanded-player.is-expanded[data-kind=audio] #expanded-art{max-width:var(--player-cover-max);max-height:var(--player-cover-max);border-radius:var(--radius-cover-player)}
+
+/* Título, favoritar, artista + selo na mesma linha. */
+html[data-theme] #expanded-player.is-expanded[data-kind=audio]:not([data-player-mode=lyrics]) .player-track-info{display:flex;flex-wrap:wrap;align-items:center;column-gap:8px;row-gap:6px}
+html[data-theme] #expanded-player.is-expanded[data-kind=audio]:not([data-player-mode=lyrics]) .player-track-info>:is(.eyebrow,.expanded-album,.expanded-wave,.lyrics-compact-cover){display:none}
+html[data-theme] #expanded-player.is-expanded[data-kind=audio]:not([data-player-mode=lyrics]) .now-title-row{flex:1 0 100%;min-height:44px;gap:12px}
+html[data-theme] #expanded-player.is-expanded[data-kind=audio] .expanded-details h2{font-size:var(--font-player);line-height:1.1;font-weight:var(--weight-title);letter-spacing:var(--tracking-player);display:block;-webkit-line-clamp:unset;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+html[data-theme] #expanded-player.is-expanded[data-kind=audio] #expanded-like{flex:0 0 44px;width:44px;height:44px;min-width:44px;min-height:44px;border:0;border-radius:var(--radius-circle);background:var(--color-player-surface);color:var(--color-text)}
+html[data-theme] #expanded-player.is-expanded[data-kind=audio]:not([data-player-mode=lyrics]) .expanded-artist{flex:0 1 auto;float:none;min-width:0;max-width:none;margin:0;font-size:15px;line-height:22px;color:var(--color-text-2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+html[data-theme] #expanded-player.is-expanded[data-kind=audio]:not([data-player-mode=lyrics]) .expanded-tags{flex:0 0 auto;height:auto;min-height:0;margin:0;justify-content:flex-start}
+html[data-theme] #expanded-player.is-expanded[data-kind=audio]:not([data-player-mode=lyrics]) .expanded-tags>.source-label{display:none}
+html[data-theme] #expanded-player.is-expanded[data-kind=audio] .quality-summary{min-height:24px;height:24px;padding:0 9px;border:0;border-radius:var(--radius-pill);background:var(--color-player-surface);color:var(--color-text-2);font-size:10px;font-weight:var(--weight-row);letter-spacing:.04em}
+html[data-theme] #expanded-player.is-expanded[data-kind=audio] .expanded-volume{display:none}
+
+/* Progresso: trilho de 4dp, preenchimento e bolinha na cor do texto, tempos em 11,5. */
+html[data-theme] #expanded-player.is-expanded .onda-progress{top:10px;height:4px;background:var(--color-player-track)}
+html[data-theme] #expanded-player.is-expanded .onda-progress-fill{background:var(--color-text)}
+html[data-theme] #expanded-player.is-expanded .onda-progress-fill:after{display:none}
+html[data-theme] #expanded-player.is-expanded .sheet-timeline>input[data-seek]::-webkit-slider-runnable-track{height:4px}
+html[data-theme] #expanded-player.is-expanded .sheet-timeline>input[data-seek]::-webkit-slider-thumb{width:14px;height:14px;margin-top:-5px;background:var(--color-text)}
+html[data-theme] #expanded-player.is-expanded .sheet-timeline>input[data-seek]::-moz-range-thumb{width:14px;height:14px;background:var(--color-text)}
+html[data-theme] #expanded-player.is-expanded .sheet-timeline>:is([data-current-time],[data-duration]){font-size:11.5px;color:var(--color-text-3)}
+
+/* Controles */
+html[data-theme] #expanded-player.is-expanded .expanded-actions #expanded-play{flex:0 0 var(--player-play);width:var(--player-play);height:var(--player-play);min-width:var(--player-play);min-height:var(--player-play);max-width:var(--player-play);max-height:var(--player-play)}
+
+/* Ações: quatro botões iguais. */
+html[data-theme] #expanded-player.is-expanded .expanded-bottom-tools{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;min-height:44px;margin-top:12px;padding-top:0;border-top:0}
+html[data-theme] #expanded-player.is-expanded .expanded-bottom-tools>button:not(.player-queixo){display:flex;align-items:center;justify-content:center;gap:6px;min-width:0;height:44px;min-height:44px;padding:0 6px;border:0;border-radius:var(--radius-control);background:var(--color-player-chip);color:var(--color-text-2);font-size:12px;font-weight:var(--weight-label)}
+html[data-theme] #expanded-player.is-expanded .expanded-bottom-tools>button:not(.player-queixo)>svg{flex:0 0 15px;width:15px;height:15px;margin:0}
+html[data-theme] #expanded-player.is-expanded .expanded-bottom-tools>button[aria-pressed=true]{color:var(--color-text);background:var(--color-player-surface)}
+
+/* Próxima faixa no rodapé (vertical). */
+html[data-theme] #expanded-player.is-expanded .player-queixo{height:66px;min-height:66px;padding:0 6px 0 10px;border:1px solid var(--color-player-surface);border-radius:22px;background:var(--color-player-chip)}
+html[data-theme] #expanded-player.is-expanded .player-queixo>img{flex-basis:44px;width:44px;height:44px;border-radius:10px}
+html[data-theme] #expanded-player.is-expanded .player-queixo .queixo-label{font-size:10px;letter-spacing:var(--tracking-label);color:var(--color-text-3)}
+html[data-theme] #expanded-player.is-expanded .player-queixo strong{font-size:13.5px;font-weight:var(--weight-row)}
+html[data-theme] #expanded-player.is-expanded .player-queixo>svg{width:44px;height:20px;flex:0 0 44px;margin:0;color:var(--color-text-2)}
+
+@media(orientation:landscape){
+  html[data-theme] #expanded-player.is-expanded .player-header-more{display:grid}
+  html[data-theme] #expanded-player.is-expanded #expanded-main-page{padding-left:max(44px,var(--safe-left,0px));padding-right:max(34px,var(--safe-right,0px));padding-bottom:22px}
+  html[data-theme] #expanded-player.is-expanded[data-kind=audio]:not([data-player-mode=lyrics]) .expanded-content{gap:32px}
+  html[data-theme] #expanded-player.is-expanded .expanded-bottom-tools{grid-template-columns:repeat(3,minmax(0,1fr)) minmax(0,1.6fr)}
+  html[data-theme] #expanded-player.is-expanded .expanded-bottom-tools>button[data-player-more]:not(.player-queixo){display:none}
+  html[data-theme] #expanded-player.is-expanded .expanded-bottom-tools>.player-queixo{width:auto;max-width:none;min-width:0;height:44px;min-height:44px;margin:0;padding:0 10px;gap:8px;border:0;border-radius:var(--radius-control)}
+  html[data-theme] #expanded-player.is-expanded .expanded-bottom-tools>.player-queixo>img{flex-basis:26px;width:26px;height:26px;border-radius:6px}
+  html[data-theme] #expanded-player.is-expanded .expanded-bottom-tools>.player-queixo .queixo-label{font-size:9px;letter-spacing:.16em}
+  html[data-theme] #expanded-player.is-expanded .expanded-bottom-tools>.player-queixo strong{font-size:11.5px}
+  html[data-theme] #expanded-player.is-expanded .expanded-bottom-tools>.player-queixo :is(small,svg){display:none}
+}

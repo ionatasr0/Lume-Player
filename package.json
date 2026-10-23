@@ -24,7 +24,8 @@
     "test:beta-water": "node tests/integration/beta10-water-browser.cjs",
     "test:beta-themes": "node tests/integration/beta10-tokens-browser.cjs",
     "test:beta-miniplayer": "node tests/integration/beta10-miniplayer-browser.cjs",
-    "test:beta-screens": "node tests/integration/beta10-screens-browser.cjs"
+    "test:beta-screens": "node tests/integration/beta10-screens-browser.cjs",
+    "test:beta-player": "node tests/integration/beta10-player-browser.cjs"
   },
   "androidVersion": "0.200.22.10b2",
   "devDependencies": {
