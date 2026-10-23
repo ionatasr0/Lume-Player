@@ -95,3 +95,21 @@
 @media(max-width:380px){.explorer-filters{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.explorer-search{grid-column:1/-1}}
 .explorer-hint strong,.explorer-hint p{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 @media(max-width:420px){.explorer-hint>.folder-row-icon{display:none}.explorer-hint{padding-left:14px}}
+/* No aparelho: marcar à esquerda, tocar no meio, adicionar à direita. */
+.explorer-pick{display:grid;place-items:center;flex:none;width:44px;height:52px;cursor:pointer}
+.explorer-pick input{width:20px;height:20px;margin:0;accent-color:var(--accent)}
+.explorer-open.explorer-file{padding-left:0}
+.explorer-open.explorer-file:disabled{opacity:.6;cursor:default}
+.explorer-row.is-everything{border-color:var(--text)}
+.explorer-selection{position:sticky;top:6px;z-index:5;align-items:center;padding:6px;margin:10px -6px 0;border-radius:18px;background:var(--bg)}
+.explorer-selection>.primary-button{margin-left:auto}
+#explorer-everything:not(:empty){margin-top:10px}
+/* Grid sem crescer além da tela (nomes longos e o caminho não empurram a largura). */
+.explorer-screen{grid-template-columns:minmax(0,1fr)}
+#explorer-roots,#explorer-browser,.explorer-row,.explorer-list{min-width:0}
+.explorer-screen:has(#explorer-roots[hidden]) .explorer-top>.onda-menu{display:none}
+.explorer-selection{flex-wrap:nowrap}
+.explorer-selection>button{flex:none;white-space:nowrap}
+#explorer-roots,#explorer-browser{grid-template-columns:minmax(0,1fr)}
+.explorer-filters{grid-template-columns:minmax(120px,1fr) minmax(0,max-content) minmax(0,max-content)}
+.explorer-filters select{max-width:132px}

@@ -21,7 +21,7 @@ const EYEBROW={madrugada:'O SOM BAIXINHO É TODO SEU',manha:'O DIA COMEÇA NO SE
 export function greeting(name,date=new Date()){const base=SALUTE[dayPeriod(date)],n=cleanName(name);return n?`${base}, ${n}`:base;}
 export const greetingEyebrow=(date=new Date())=>EYEBROW[dayPeriod(date)];
 
-export function setupWelcome({getTracks,discovery,explorer={},notify=()=>{},launch,doc=document,bridge=globalThis.OndaAndroid,storage=globalThis.localStorage}){
+export function setupWelcome({getTracks,discovery,explorer={},autoAdd=()=>false,notify=()=>{},launch,doc=document,bridge=globalThis.OndaAndroid,storage=globalThis.localStorage}){
   const $=id=>doc.getElementById(id);
   let profile;try{profile=cleanProfile(JSON.parse(storage.getItem(PROFILE_KEY)||'{}'));}catch{profile=cleanProfile();}
   const save=()=>{try{storage.setItem(PROFILE_KEY,JSON.stringify(profile));}catch{}};
@@ -63,7 +63,8 @@ export function setupWelcome({getTracks,discovery,explorer={},notify=()=>{},laun
   // "Todo o aparelho": acompanha músicas novas ao abrir e ao voltar ao app (no máximo a cada 5 minutos).
   let scanning=false;
   async function autoScan(force=false){
-    if(profile.scope!=='device'||scanning||!discovery?.autoScan)return;
+    // 2026: só adiciona sozinho se a pessoa ligar "Adicionar músicas novas sozinho" nas Configurações.
+    if(profile.scope!=='device'||!autoAdd()||scanning||!discovery?.autoScan)return;
     if(!force&&Date.now()-profile.lastScan<RESCAN_MS)return;
     if(typeof bridge?.musicPermitted==='function'&&!bridge.musicPermitted())return; // nunca pede permissão sozinho
     scanning=true;

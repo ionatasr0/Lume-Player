@@ -44,6 +44,17 @@ public class NativeExplorerTest {
     explorer.importNodes("deep",new JSONArray().put(new JSONObject().put("directory",true).put("location",loc)).toString(),true,true);
     done=finish("deep");assertEquals(done.toString(),"done",done.optString("type"));assertEquals(2,done.getInt("processed"));assertEquals(1,done.getInt("skipped"));assertEquals(2,NativeMusicFiles.knownByHash(context).size());
   }
+  @Test public void flatDeviceListAndPreviewPlayWithoutTouchingTheLibrary()throws Exception{
+    JSONObject all=NativeExplorer.mediaLocation("external","").put("all",true);
+    explorer.list("all",all.toString());JSONArray rows=finish("all").getJSONArray("items");
+    assertEquals(2,rows.length());for(int i=0;i<rows.length();i++)assertFalse(rows.getJSONObject(i).getBoolean("directory"));
+    assertEquals("Music/Sub/",rows.getJSONObject(1).getString("folder"));
+    JSONArray nodes=new JSONArray().put(rows.getJSONObject(0)).put(new JSONObject().put("location",NativeExplorer.mediaLocation("external","../").put("id",9)));
+    explorer.preview("preview",nodes.toString());JSONArray ids=finish("preview").getJSONArray("ids");
+    assertTrue(ids.getString(0).startsWith(ExternalOpen.PREFIX));assertTrue(ids.isNull(1));
+    assertEquals("content://media/external/audio/media/1",ExternalOpen.uri(ids.getString(0)).toString());
+    assertTrue("preview never registers library references",NativeMusicFiles.knownByHash(context).isEmpty());
+  }
   @Test public void cancellationAndRevocationKeepOriginalsAndReferencesRecoverable()throws Exception{
     byte[] original=provider.files.get(1L).toPath().toFile().isFile()?java.nio.file.Files.readAllBytes(provider.files.get(1L).toPath()):new byte[0];
     NativeExplorer[] handle={null};NativeExplorer cancelled=new NativeExplorer(context,(NativeExplorer.MetadataReader)(r,u)->true,event->{events.add(event);if("progress".equals(event.optString("type")))handle[0].cancel();});handle[0]=cancelled;

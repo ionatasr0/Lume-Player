@@ -459,6 +459,7 @@ public final class MainActivity extends Activity {
       if(!target.equals(candidate)&&(old==null||!hash.equals(old.optString("contentHash"))))return false;
       try{r.put("id",target);return NativeMusicFiles.register(MainActivity.this,r);}catch(Exception e){return false;}
     }
+    @JavascriptInterface public void explorerPreview(String request,String nodes){if(validId(request)&&nodes!=null&&nodes.length()<4000000)explorer.preview(request,nodes);}
     @JavascriptInterface public void explorerCancel(){explorer.cancel();}
     @JavascriptInterface public void explorerPermission(String request){if(!validId(request))return;main.post(()->{
       if(NativeMusicFiles.permitted(MainActivity.this)){explorer.roots(request);return;}

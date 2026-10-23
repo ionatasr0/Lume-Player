@@ -65,7 +65,7 @@ test('Explorer: cores só pelo tema, uma ação principal, resto no "⋯"',()=>{
   assert.doesNotMatch(css,/#f4f4f4|#d0e89d|background:#000\b|#171717|#252525/i,'sem cores fixas do tema escuro');
   assert.match(css,/var\(--text\)/);assert.match(css,/var\(--panel\)/);
   const js=www('android-explorer.js');
-  assert.match(js,/id="explorer-authorize" class="primary-button"/);
+  assert.match(js,/id="explorer-select-all" class="subtle-button">Selecionar tudo</,'selecionar tudo à vista');
   assert.match(js,/id="explorer-import-folder" class="primary-button"/);
   assert.match(js,/menu\('Mais opções do Explorer','<button[^']*id="explorer-pick"/,'Selecionar arquivos fica no menu');
   assert.match(js,/<summary>Saiba mais<\/summary>/,'explicação longa recolhida');
@@ -78,7 +78,7 @@ test('Explorador antigo sai da interface; boas-vindas abrem o novo Explorer',()=
   assert.doesNotMatch(welcome,/openWithDeviceScan|openFolders/);
   assert.match(welcome,/choice==='device'\)explorer\.device\?\.\(\);else explorer\.folders\?\.\(\)/);
   assert.match(app,/explorer:\{device:\(\)=>globalThis\.__ondaExplorerDevice\?\.\(\),folders:\(\)=>globalThis\.__ondaExplorerAuthorize\?\.\(\)\}/);
-  assert.match(app,/__ondaExplorerDevice=async\(\)=>\{globalThis\.__ondaOpenExplorer\(\);if\(await explorerControls\?\.permission\?\.\(\)\)musicDiscoveryControls\?\.autoScan\?\.\(\);\}/);
+  assert.match(app,/__ondaExplorerDevice=async\(\)=>\{globalThis\.__ondaOpenExplorer\(\);if\(await explorerControls\?\.permission\?\.\(\)&&state\.autoAddDevice\)musicDiscoveryControls\?\.autoScan\?\.\(\);\}/);
   // A busca em segundo plano e o seletor de arquivos continuam.
   assert.match(app,/musicDiscoveryControls\?\.autoScan\?\.\(\)/);assert.match(app,/chooseNativeFiles\(\{allFormats:true\}\)/);
 });
@@ -93,4 +93,23 @@ test('Pastas abre a lista de pastas; Biblioteca sem busca nem faixa de pastas no
   assert.match(css,/body\[data-section=files\] #library \.library-toolbar/);
   // Tocar uma música na pasta: a fila é a pasta.
   assert.match(app,/state\.filter==='folders' \? \(folderSelection\?[^:]+:treeList\|\|\[\]\)/);
+});
+
+test('Nada entra sozinho: "No aparelho" toca sem adicionar e só o que for marcado vai para a biblioteca',()=>{
+  const app=www('app.js'),welcome=www('android-welcome.js'),js=www('android-explorer.js'),html=www('index.html');
+  // Adição automática só com a chave ligada (padrão desligado).
+  assert.match(app,/autoAddDevice:saved\.autoAddDevice===true/);
+  assert.match(welcome,/profile\.scope!=='device'\|\|!autoAdd\(\)\|\|scanning/);
+  assert.match(app,/if\(state\.autoAddDevice\)musicDiscoveryControls\?\.autoScan\?\.\(\);/);
+  assert.match(html,/id="settings-auto-add" role="switch">/);assert.doesNotMatch(html,/id="settings-auto-add"[^>]*checked/);
+  // Abas de Pastas.
+  assert.match(html,/id="folder-source"[\s\S]*?data-source="library"[\s\S]*?data-source="device"/);
+  // Tocar do aparelho: registro temporário no nativo, faixas externas (fora das contagens e da biblioteca).
+  assert.match(js,/preview:typeof native\.explorerPreview==='function'/);
+  assert.match(js,/kind:'everything'/);assert.match(js,/all:true/);
+  assert.match(app,/const track=\{\.\.\.record,url:`native:\$\{record\.id\}`,artwork:[^;]*?external:true/);
+  assert.match(app,/set\('collection-all',state\.tracks\.filter\(t=>!t\.external\)\.length\)/);
+  const native=readFileSync(path.join(root,'app/src/main/java/com/interbus/ondaplayer/NativeExplorer.java'),'utf8');
+  assert.match(native,/void preview\(String request,String json\)/);assert.match(native,/JSONObject record=file\(/,'só locais validados tocam');
+  assert.doesNotMatch(native.slice(native.indexOf('void preview'),native.indexOf('void list(')),/register\(context/,'tocar não grava referência na biblioteca');
 });

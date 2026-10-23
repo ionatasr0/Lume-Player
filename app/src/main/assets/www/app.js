@@ -64,7 +64,7 @@ for(const track of demos)Object.assign(track,{format:'MP3',mime:'audio/mpeg',kin
 const trackOverrides={};
 for(const track of demos){const edit=saved.trackOverrides?.[track.id];if(edit&&typeof edit==='object'){const clean=cleanTrackEdit(edit,track);if(clean){trackOverrides[track.id]=clean;Object.assign(track,clean);}}}
 const storedFavorites = Array.isArray(saved.favorites) ? saved.favorites.filter(id => typeof id === 'string') : [];
-const state = { normalize:saved.normalize!==false, dynamicBackground:cleanBackground(saved.dynamicBackground), section:'home', homePlaylistId:typeof saved.homePlaylistId==='string' ? saved.homePlaylistId : null, tracks:[...demos], favorites:new Set(storedFavorites), filter:'collection', query:'', sort:'recent', currentId:null, queue:[], baseQueue:[], shuffle:false, ...cleanAppearance(saved), equalizer:cleanEqualizer(saved.equalizer), repeat:['off','all','one'].includes(saved.repeat) ? saved.repeat : 'off', importing:false, expanded:false, layoutMode:'expanded', animations:saved.animations!==false,launchAnimation:saved.launchAnimation!==false,iconCascade:saved.iconCascade!==false, swipeTabs:saved.swipeTabs!==false, barCollapsed:saved.barCollapsed===true };
+const state = { normalize:saved.normalize!==false, dynamicBackground:cleanBackground(saved.dynamicBackground), section:'home', homePlaylistId:typeof saved.homePlaylistId==='string' ? saved.homePlaylistId : null, tracks:[...demos], favorites:new Set(storedFavorites), filter:'collection', query:'', sort:'recent', currentId:null, queue:[], baseQueue:[], shuffle:false, ...cleanAppearance(saved), equalizer:cleanEqualizer(saved.equalizer), repeat:['off','all','one'].includes(saved.repeat) ? saved.repeat : 'off', importing:false, expanded:false, layoutMode:'expanded', animations:saved.animations!==false,launchAnimation:saved.launchAnimation!==false,iconCascade:saved.iconCascade!==false,autoAddDevice:saved.autoAddDevice===true, swipeTabs:saved.swipeTabs!==false, barCollapsed:saved.barCollapsed===true };
 // 0.200: quem estava no Escuro padrão passa a seguir o celular (Automático). Branco e AMOLED escolhidos ficam.
 if(saved.themeVersion!==2&&(!saved.theme||saved.theme==='dark'))state.theme='auto';
 // 0.200 b3: o Escuro virou preto profundo; quem usava AMOLED passa para o Escuro (são iguais agora).
@@ -89,7 +89,7 @@ let musicDiscoveryControls=null;
 let progressNodes=null,homeShell=null,libraryPins=null,videoPlayer=null,libraryVideos=[],videoMenuOpen=null,playerLayout=null,libraryEngine=null,playerModes=null;
 let playerView=migratePlayerSettings(saved);
 const explorerPanel=createExplorerPanel();
-let explorerControls=null,explorerOpen=false;
+let explorerControls=null,explorerOpen=false,welcomeControls=null;
 // A sugestão "Não encontrou suas músicas?" só aparece na Biblioteca, com poucas músicas.
 const updateExplorerHint=()=>explorerControls?.showHint(state.section==='files'&&!explorerOpen&&state.tracks.filter(t=>!t.demo).length<10);
 const serializeLibraryMutation=createLibraryMutationQueue();
@@ -127,7 +127,7 @@ function saveSettings() {
   try { localStorage.setItem('onda:settings',JSON.stringify({...saved,
     favorites:[...state.favorites],trackOverrides,currentId:libraryLoaded?state.currentId:saved.currentId,
     queue:libraryLoaded?[...state.queue]:saved.queue,baseQueue:libraryLoaded?[...state.baseQueue]:saved.baseQueue,shuffle:libraryLoaded?state.shuffle:saved.shuffle,
-    volume:sound.volume,muted:sound.muted,repeat:state.repeat,layoutMode:'expanded',animations:state.animations,launchAnimation:state.launchAnimation,iconCascade:state.iconCascade,normalize:state.normalize!==false,swipeTabs:state.swipeTabs,
+    volume:sound.volume,muted:sound.muted,repeat:state.repeat,layoutMode:'expanded',animations:state.animations,launchAnimation:state.launchAnimation,iconCascade:state.iconCascade,autoAddDevice:state.autoAddDevice,normalize:state.normalize!==false,swipeTabs:state.swipeTabs,
     barCollapsed:state.barCollapsed,homePlaylistId:state.homePlaylistId,theme:state.theme,themeVersion:2,glass:state.glass,equalizer:state.equalizer,coverStyle:playerView.coverStyle,lyricsOpen:playerView.lyricsOpen,dynamicBackground:state.dynamicBackground
   })); } catch {}
 }
@@ -323,11 +323,11 @@ function renderFolders(){
     const rowMenu=child=>`<details class="onda-menu folder-row-menu"><summary class="icon-button" aria-label="Opções de ${escape(child.name)}"><svg aria-hidden="true"><use href="#i-more"/></svg></summary><div class="onda-menu-list" role="menu">${child.group?`<button type="button" role="menuitem" data-folder-act="play" data-node="${escape(child.name)}">Tocar</button><button type="button" role="menuitem" data-folder-act="shuffle" data-node="${escape(child.name)}">Aleatório</button>`:''}${child.children.size?`<button type="button" role="menuitem" data-folder-act="deep" data-node="${escape(child.name)}">Tocar com subpastas</button>`:''}<button type="button" role="menuitem" data-folder-act="queue" data-node="${escape(child.name)}">Adicionar à fila</button>${child.group?`<button type="button" role="menuitem" data-folder-act="pin" data-node="${escape(child.name)}">${folderPrefs.pinned.includes(child.group.id)?'Tirar do Início':'Fixar no Início'}</button>`:''}</div></details>`;
     $('folder-grid').innerHTML=list.map(child=>{const sub=child.children.size;
       return `<div class="folder-row-wrap"><button type="button" class="folder-row" data-tree-child="${escape(child.name)}" aria-label="Abrir ${escape(child.name)}, ${count(child.count)}"><span class="folder-row-icon">${node?icon('folder'):`<svg aria-hidden="true"><use href="#${child.storage==='Cartão SD'?'n-sd':'n-phone'}"/></svg>`}</span><span><strong>${escape(child.name)}</strong><small>${count(child.count)}${sub?` · ${sub} ${sub===1?'pasta':'pastas'}`:''}</small></span>${node?'':icon('arrow')}</button>${node?rowMenu(child):''}</div>`;}).join('')
-      +(node?'':`<button type="button" class="folder-row is-own" data-folder-add><span class="folder-row-icon">${icon('plus')}</span><span><strong>Adicionar músicas</strong><small>Escolher pastas e arquivos do aparelho</small></span>${icon('arrow')}</button>`);
+      +(node?'':`<button type="button" class="folder-row is-own" data-folder-add><span class="folder-row-icon">${icon('plus')}</span><span><strong>Ver tudo no aparelho</strong><small>Ouça sem adicionar e escolha o que entra</small></span>${icon('arrow')}</button>`);
     // Menu "⋯" da pasta atual (ou da raiz).
     const pinned=node?.group&&folderPrefs.pinned.includes(node.group.id);
     $('folder-menu-list').innerHTML=(node?`<button type="button" role="menuitem" data-folder-act="deep">Tocar com subpastas</button><button type="button" role="menuitem" data-folder-act="queue">Adicionar à fila</button>${node.group?`<button type="button" role="menuitem" data-folder-act="pin">${pinned?'Tirar do Início':'Fixar no Início'}</button>`:''}<hr>${Object.entries(FOLDER_SORTS).map(([k,v])=>`<button type="button" role="menuitemradio" aria-checked="${k===folderSort}" data-folder-sort="${k}">${k===folderSort?'✓ ':''}${v}</button>`).join('')}<hr>`:'')
-      +`<button type="button" role="menuitem" data-folder-act="add">Adicionar músicas…</button><button type="button" role="menuitem" data-folder-act="authorize">Autorizar outra pasta…</button><button type="button" role="menuitem" data-folder-act="files">Selecionar arquivos…</button>`;
+      +`<button type="button" role="menuitem" data-folder-act="add">Ver tudo no aparelho…</button><button type="button" role="menuitem" data-folder-act="authorize">Autorizar outra pasta…</button><button type="button" role="menuitem" data-folder-act="files">Selecionar arquivos…</button>`;
   }else $('folder-grid').classList.remove('is-tree');
   if(overview&&!tree){
     const ordering=organizingFolders&&!state.query;
@@ -366,7 +366,7 @@ function renderLibrary() {
 function renderCollection(){
   const show=state.filter==='collection';$('library-collection').hidden=!show;if(!show)return;
   const set=(id,n)=>{$(id).textContent=n?String(n):'';};
-  set('collection-playlists',playlists?.records.length||0);set('collection-albums',groupAlbums(libraryVisible()).length);set('collection-all',state.tracks.length);
+  set('collection-playlists',playlists?.records.length||0);set('collection-albums',groupAlbums(libraryVisible()).length);set('collection-all',state.tracks.filter(t=>!t.external).length);
   set('collection-artists',groupTracks(libraryVisible(),'artists').filter(g=>!g.unknown).length);set('collection-genres',groupTracks(libraryVisible(),'genres').filter(g=>!g.unknown).length);set('collection-favorites',state.tracks.filter(t=>state.favorites.has(t.id)).length);
   libraryPins?.render(); // 0.14.15: Seus fixados (artista, álbum, música e playlist preferidos)
 }
@@ -449,7 +449,7 @@ function renderLibraryNow() {
   $('library-content').setAttribute('aria-labelledby',`tab-${state.filter==='demos' ? 'all' : state.filter}`);
   $('search').placeholder=playlistOverview ? 'Buscar suas playlists…' : 'Buscar faixas, artistas, álbuns…';
   $('search').setAttribute('aria-label',playlistOverview ? 'Buscar playlists por nome' : 'Buscar faixas por título, artista ou álbum');
-  $('all-count').textContent = state.tracks.length;
+  $('all-count').textContent = state.tracks.filter(t=>!t.external).length;
   const favoriteCount = state.tracks.filter(t=>state.favorites.has(t.id)).length;
   $('favorite-count').textContent = favoriteCount;
   $('tab-favorite-count').textContent = favoriteCount;
@@ -1013,7 +1013,7 @@ function updateRemovedSetting(){
 function restoreRemoved(){
   const count=loadRemoved().length;if(!count)return;clearRemoved();updateRemovedSetting();
   toast(`${count} ${count===1?'música volta':'músicas voltam'} na próxima busca. Procurando agora…`,5000);
-  libraryEngine?.sync(true,false);musicDiscoveryControls?.autoScan?.();
+  libraryEngine?.sync(true,false);if(state.autoAddDevice)musicDiscoveryControls?.autoScan?.();
 }
 function updateSettingsPanel() {
   const legacy=state.tracks.filter(t=>!t.demo&&!isDirectTrack(t));
@@ -1025,7 +1025,7 @@ function updateSettingsPanel() {
   if(summary)summary.textContent=`${linked} arquivos vinculados · ${legacyCount} faixas ainda têm cópias antigas${legacyBytes?' · '+(legacyBytes/1048576).toFixed(1)+' MB em cópias antigas':''}. Localize os originais para liberar espaço. Se uma cópia estiver tocando, a liberação termina ao trocar de faixa.`;
 
   $('settings-animations').checked=state.animations;
-  $('settings-launch').checked=state.launchAnimation;$('settings-cascade').checked=state.iconCascade;
+  $('settings-launch').checked=state.launchAnimation;$('settings-cascade').checked=state.iconCascade;if($('settings-auto-add'))$('settings-auto-add').checked=state.autoAddDevice;
   $('settings-launch').disabled=$('settings-cascade').disabled=!state.animations;
   $('settings-normalize').checked=state.normalize!==false;
   $('settings-swipe').checked=state.swipeTabs;
@@ -1183,6 +1183,8 @@ function setupWorkspace() {
   // 2026: abertura e entrada dos ícones, cada uma desligável (dependem de Animações e gracejos).
   $('settings-launch').addEventListener('change',event=>{state.launchAnimation=event.target.checked;saveSettings();});
   $('settings-cascade').addEventListener('change',event=>{state.iconCascade=event.target.checked;saveSettings();});
+  // 2026: nada entra na biblioteca sozinho, a não ser que a pessoa ligue isto.
+  $('settings-auto-add')?.addEventListener('change',event=>{state.autoAddDevice=event.target.checked;saveSettings();if(state.autoAddDevice)welcomeControls?.autoScan?.(true);});
   $('settings-swipe').addEventListener('change',event=>{state.swipeTabs=event.target.checked;saveSettings();});
   $('settings-bar').addEventListener('change',event=>{state.barCollapsed=event.target.checked;updatePlayerBar();saveSettings();});
   $('settings-offline').addEventListener('click',()=>{$('offline-button').click();});
@@ -1438,7 +1440,7 @@ for(const kind of ['compact','large'])document.getElementById('pin-widget-'+kind
   if(!globalThis.OndaAndroid?.requestWidget?.(kind))toast('Na tela inicial do Android, abra Widgets e procure ONDA Player.',6500);
 });
 musicDiscoveryControls=setupMusicDiscovery({ready:()=>dbReady,getTracks:()=>state.tracks,fingerprint:trackFingerprint,onConfirm:addIdentifiedTracks,notify:toast});
-setupWelcome({getTracks:()=>state.tracks,discovery:musicDiscoveryControls,explorer:{device:()=>globalThis.__ondaExplorerDevice?.(),folders:()=>globalThis.__ondaExplorerAuthorize?.()},notify:toast,launch:launchIntro});
+welcomeControls=setupWelcome({getTracks:()=>state.tracks,discovery:musicDiscoveryControls,autoAdd:()=>state.autoAddDevice,explorer:{device:()=>globalThis.__ondaExplorerDevice?.(),folders:()=>globalThis.__ondaExplorerAuthorize?.()},notify:toast,launch:launchIntro});
 
 globalThis.__ondaChooseNativeFiles=()=>musicDiscoveryControls?.chooseNativeFiles({allFormats:true});
 document.getElementById('android-link-originals')?.addEventListener('click',()=>{
@@ -1503,15 +1505,31 @@ libraryEngine=setupLibraryEngine({ready:()=>dbReady,onBatch:applyLibraryBatch,on
 // Pastas › Adicionar músicas: o Explorer abre dentro da aba Pastas, no lugar da lista.
 function setExplorerOpen(open){
   explorerOpen=!!open;explorerPanel.hidden=!explorerOpen;$('library').hidden=explorerOpen;document.body.classList.toggle('explorer-open',explorerOpen);
+  for(const tab of document.querySelectorAll('#folder-source [data-source]')){const on=(tab.dataset.source==='device')===explorerOpen;tab.setAttribute('aria-selected',String(on));tab.tabIndex=on?0:-1;}
   updateExplorerHint();if(explorerOpen)explorerControls?.activate();
   window.scrollTo({top:0,behavior:'instant'});
 }
 globalThis.__ondaOpenExplorer=()=>{navigation.show('folders',{resetScroll:true});setExplorerOpen(true);explorerPanel.focus({preventScroll:true});};
-// Boas-vindas: "Todo o aparelho" pede o acesso aos áudios e procura em segundo plano; "Pastas que eu escolher" abre o seletor do Android.
-globalThis.__ondaExplorerDevice=async()=>{globalThis.__ondaOpenExplorer();if(await explorerControls?.permission?.())musicDiscoveryControls?.autoScan?.();};
+$('folder-source')?.addEventListener('click',event=>{const tab=event.target.closest('[data-source]');if(tab&&(tab.dataset.source==='device')!==explorerOpen)setExplorerOpen(tab.dataset.source==='device');});
+// Ouvir do aparelho sem adicionar: as faixas ficam só na fila desta sessão (como "Abrir com Onda").
+function playFromDevice(list,startId){
+  const colors=['orbita','horizonte','mare'];
+  const ids=list.map((record,i)=>{
+    if(!record.preview)return record.id;
+    const track={...record,url:`native:${record.id}`,artwork:`assets/local-${colors[i%3]}.svg`,external:true,color:i%3};
+    const index=state.tracks.findIndex(t=>t.id===track.id);if(index>=0)state.tracks[index]=track;else state.tracks.push(track);
+    return track.id;
+  });
+  chooseTrack(startId,ids,false,{allowDemos:true});
+  if(list.some(t=>t.preview)&&!sessionStorageFlag('onda:device-preview-tip'))toast('Tocando do aparelho. Só entra na biblioteca o que você adicionar.',5000);
+}
+function sessionStorageFlag(key){try{if(sessionStorage.getItem(key))return true;sessionStorage.setItem(key,'1');}catch{}return false;}
+// Boas-vindas: "Todo o aparelho" abre Pastas › No aparelho e pede o acesso aos áudios (nada entra na biblioteca sozinho);
+// "Pastas que eu escolher" abre o seletor de pasta do Android.
+globalThis.__ondaExplorerDevice=async()=>{globalThis.__ondaOpenExplorer();if(await explorerControls?.permission?.()&&state.autoAddDevice)musicDiscoveryControls?.autoScan?.();};
 globalThis.__ondaExplorerAuthorize=()=>{globalThis.__ondaOpenExplorer();return explorerControls?.authorize?.();};
 explorerControls=setupExplorer({panel:explorerPanel,ready:()=>dbReady,getTracks:()=>state.tracks,
-  chooseFiles:()=>musicDiscoveryControls?.chooseNativeFiles({allFormats:true}),notify:toast,onClose:()=>setExplorerOpen(false),
+  chooseFiles:()=>musicDiscoveryControls?.chooseNativeFiles({allFormats:true}),notify:toast,onClose:()=>setExplorerOpen(false),onPlay:playFromDevice,
   onBatch:entries=>serializeLibraryMutation(()=>commitExplorerRecords(entries,{getTracks:()=>state.tracks,link:(target,candidate,hash)=>globalThis.OndaAndroid?.explorerLink?.(target,candidate,hash)===true,
     persist:record=>dbRequest('readwrite',store=>store.put(record)),
     apply:(record,old)=>{

@@ -57,6 +57,35 @@ Branch `claude/onda-polish`, a partir de `feat/onda-explorer-beta` (`33ec1e0`). 
 - `tests/integration/onda012-browser.cjs` foi atualizado para a sugestão nova.
 - No Chromium, com a biblioteca semeada como a do escaneamento nativo, nos temas escuro, claro e Glass: Início, Pastas (raiz, subpasta, menus, tocar, busca, voltar), Explorer, Biblioteca, Músicas com o filtro e Pesquisar. Sem erros de página.
 
+## Etapa 2: nada entra sozinho
+
+A biblioteca passa a ter só o que a pessoa escolhe.
+
+**Pastas tem duas abas: "Na biblioteca" e "No aparelho".**
+- **Na biblioteca:** as pastas da biblioteca, como na etapa 1.
+- **No aparelho:** tudo o que o Android indexou, sem passar pela biblioteca.
+  - "Todas as músicas do aparelho" mostra uma lista só, de todas as pastas. Também dá para navegar por Armazenamento interno, Cartão SD e pastas autorizadas.
+  - Tocar numa música toca na hora e não muda a biblioteca. A fila é a pasta ou a lista atual (até 1000 músicas).
+  - A caixa à esquerda marca a música. "Selecionar tudo" marca todas, e "Adicionar N à biblioteca" adiciona as marcadas. Sem nada marcado, o botão vira "Adicionar a pasta" (com a opção de incluir subpastas) ou, na lista geral, "Adicionar todas".
+  - As linhas mostram título, artista e pasta, lidos do MediaStore.
+
+**Adição automática desligada por padrão.**
+- Configurações › Biblioteca ganhou "Adicionar músicas novas sozinho", desligado por padrão.
+- Desligado, "Todo o aparelho" nas boas-vindas só abre "No aparelho" e pede o acesso. A busca ao abrir e ao voltar ao app também não adiciona nada.
+- As músicas que já estavam na biblioteca continuam lá.
+- As pastas que a pessoa escolheu em Configurações › Biblioteca de músicas continuam sincronizando como antes, porque foram escolhidas por ela.
+
+**Nativo** (`NativeExplorer`, `ExternalOpen`, `MainActivity`):
+- A listagem do MediaStore agora traz título, artista, álbum e duração (`<unknown>` vira vazio). Também aceita `all:true` para a lista única, sem subpastas.
+- `explorerPreview` valida cada local pelo mesmo caminho da importação (`file(location)`) e registra a música como no "Abrir com Onda": só na memória do processo, sem referência gravada na biblioteca.
+- Teste novo no Robolectric: `flatDeviceListAndPreviewPlayWithoutTouchingTheLibrary`.
+
+**No aparelho (próxima auditoria):**
+- "Todas as músicas" com biblioteca grande (milhares de faixas). Hoje a lista consulta o MediaStore inteiro uma vez por volume.
+- Tocar do aparelho com a tela apagada e pelos controles da notificação.
+- Fechar e reabrir o app: as faixas do aparelho saem da fila, porque o registro é temporário.
+- Músicas do aparelho ainda tocam sem capa (aparece uma capa padrão).
+
 ## Para a próxima auditoria (no aparelho)
 
 - Pastas com cartão SD real, muitos níveis e pastas com centenas de músicas (rolagem e tempo da lista).
@@ -67,7 +96,7 @@ Branch `claude/onda-polish`, a partir de `feat/onda-explorer-beta` (`33ec1e0`). 
 
 ## Ainda não feito (próximas etapas)
 
-- **Tocar direto de uma pasta do aparelho que ainda não está na biblioteca.** Precisa do nativo: tocar uma URI do MediaStore sem registro. Hoje, com "Todo o aparelho", a busca automática já põe essas músicas na biblioteca. Também falta uma opção para adicionar automaticamente ao tocar.
+- Capa das músicas tocadas direto do aparelho.
 - **Listas grandes:** virtualizar a lista de músicas (`renderLibraryNow` ainda desenha todas as linhas) e lembrar a rolagem por pasta.
 - **Biblioteca:**
   - páginas de artista, álbum e gênero mais ricas;

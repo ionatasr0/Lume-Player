@@ -31,6 +31,8 @@ final class NativeExplorer {
   static JSONObject treeLocation(Uri tree,String id)throws JSONException{return new JSONObject().put("kind","tree").put("treeUri",tree.toString()).put("documentId",id);}
   static JSONObject mediaLocation(String volume,String path)throws JSONException{return new JSONObject().put("kind","media").put("volume",volume).put("path",path);}
   private static String str(Cursor c,String name){int i=c.getColumnIndex(name);return i<0||c.isNull(i)?"":c.getString(i);}
+  /** MediaStore writes "<unknown>" for missing tags. */
+  static String tag(String v){return v==null||v.trim().isEmpty()||"<unknown>".equals(v.trim())?"":v.trim();}
   private static long num(Cursor c,String name){int i=c.getColumnIndex(name);return i<0||c.isNull(i)?-1:c.getLong(i);}
   private void check()throws InterruptedIOException{if(cancelled.get()||Thread.currentThread().isInterrupted())throw new InterruptedIOException();}
   private Uri treeUri(JSONObject location){
@@ -75,6 +77,21 @@ final class NativeExplorer {
     }
     emit(request,"done","roots",roots,"folders",folders,"permitted",NativeMusicFiles.permitted(context));
   }catch(Exception e){error(request,"Não foi possível consultar o armazenamento. Escolha uma pasta pelo Android.");}});}
+  /**
+   * Plays device songs without adding them to the library: each validated location is registered
+   * like "Abrir com Onda" (ExternalOpen, process lifetime only). Nothing is copied or persisted.
+   */
+  void preview(String request,String json){worker.execute(()->{try{
+    JSONArray nodes=new JSONArray(json),ids=new JSONArray();
+    for(int i=0;i<nodes.length()&&i<2000;i++){
+      String id=null;
+      try{JSONObject record=file(nodes.getJSONObject(i).getJSONObject("location"));
+        if(record!=null){JSONObject source=record.getJSONObject("nativeSource");id=ExternalOpen.register(Uri.parse(source.getString("uri")),record.optString("mime"),record.optString("fileName"),record.optLong("fileSize",-1));}
+      }catch(Exception ignored){}
+      ids.put(id==null?JSONObject.NULL:id);
+    }
+    emit(request,"done","ids",ids);
+  }catch(Exception e){error(request,"Não foi possível tocar estas músicas agora.");}});}
   void list(String request,String json){worker.execute(()->{try{JSONObject location=new JSONObject(json);emit(request,"done","items",children(location),"location",location);}catch(SecurityException e){error(request,"Acesso perdido. Autorize a leitura de áudio ou selecione a pasta novamente.");}catch(Exception e){error(request,"Não foi possível abrir esta pasta. Ela pode ter sido movida ou o cartão foi removido.");}});}
   private JSONArray children(JSONObject location)throws Exception{
     if("tree".equals(location.optString("kind")))return treeChildren(location);
@@ -102,7 +119,9 @@ final class NativeExplorer {
     String v=volume(location),prefix=location.optString("path");if(!safePath(prefix)||!prefix.isEmpty()&&!prefix.endsWith("/"))throw new SecurityException();
     boolean modern=Build.VERSION.SDK_INT>=29;String pathColumn=modern?MediaStore.MediaColumns.RELATIVE_PATH:MediaStore.MediaColumns.DATA;
     Uri collection=modern?MediaStore.Audio.Media.getContentUri(v):MediaStore.Audio.Media.EXTERNAL_CONTENT_URI;
-    String[] columns={MediaStore.MediaColumns._ID,MediaStore.MediaColumns.DISPLAY_NAME,MediaStore.MediaColumns.MIME_TYPE,pathColumn,MediaStore.MediaColumns.SIZE,MediaStore.MediaColumns.DATE_MODIFIED};
+    String[] columns={MediaStore.MediaColumns._ID,MediaStore.MediaColumns.DISPLAY_NAME,MediaStore.MediaColumns.MIME_TYPE,pathColumn,MediaStore.MediaColumns.SIZE,MediaStore.MediaColumns.DATE_MODIFIED,MediaStore.Audio.AudioColumns.TITLE,MediaStore.Audio.AudioColumns.ARTIST,MediaStore.Audio.AudioColumns.ALBUM,MediaStore.Audio.AudioColumns.DURATION};
+    // "all": every song under the prefix as one flat list (Pastas › No aparelho › Todas as músicas).
+    boolean all=location.optBoolean("all");
     String selection=modern?MediaStore.MediaColumns.IS_PENDING+"=0":null;
     if(Build.VERSION.SDK_INT>=30)selection+=" AND "+MediaStore.MediaColumns.IS_TRASHED+"=0";
     Map<String,JSONObject> dirs=new LinkedHashMap<>();JSONArray files=new JSONArray();CancellationSignal signal=new CancellationSignal();activeQuery=signal;
@@ -115,12 +134,13 @@ final class NativeExplorer {
         if(!modern){String rel=MusicScanPolicy.relativePath(path,MusicStorage.roots(context),true);if(rel==null)continue;int at=rel.lastIndexOf('/');path=at<0?"":rel.substring(0,at+1);}
         if(!safePath(path)||!path.startsWith(prefix)||!MusicScanPolicy.devicePath(path+name))continue;
         String tail=path.substring(prefix.length());
-        if(!tail.isEmpty()){
+        if(!all&&!tail.isEmpty()){
           String part=tail.split("/")[0];if(!part.isEmpty())dirs.putIfAbsent(part,new JSONObject().put("name",part).put("directory",true).put("size",-1).put("modified",-1).put("location",mediaChild(location,prefix+part+"/")));
         }else{
           long id=num(c,MediaStore.MediaColumns._ID);Uri uri=ContentUris.withAppendedId(collection,id);
           JSONObject fileLoc=mediaChild(location,path).put("id",id);
-          files.put(new JSONObject().put("name",name).put("directory",false).put("audio",true).put("mime",str(c,MediaStore.MediaColumns.MIME_TYPE)).put("size",num(c,MediaStore.MediaColumns.SIZE)).put("modified",num(c,MediaStore.MediaColumns.DATE_MODIFIED)*1000).put("uri",uri.toString()).put("location",fileLoc));
+          files.put(new JSONObject().put("name",name).put("directory",false).put("audio",true).put("mime",str(c,MediaStore.MediaColumns.MIME_TYPE)).put("size",num(c,MediaStore.MediaColumns.SIZE)).put("modified",num(c,MediaStore.MediaColumns.DATE_MODIFIED)*1000).put("uri",uri.toString()).put("location",fileLoc).put("folder",path)
+            .put("title",tag(str(c,MediaStore.Audio.AudioColumns.TITLE))).put("artist",tag(str(c,MediaStore.Audio.AudioColumns.ARTIST))).put("album",tag(str(c,MediaStore.Audio.AudioColumns.ALBUM))).put("duration",Math.max(0,num(c,MediaStore.Audio.AudioColumns.DURATION))/1000.0));
         }
       }
     }finally{activeQuery=null;}
