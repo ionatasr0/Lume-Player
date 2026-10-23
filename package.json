@@ -22,7 +22,8 @@
     "test:200": "node tests/integration/onda200-browser.cjs",
     "test:beta-navigation": "node tests/integration/beta10-navigation-browser.cjs",
     "test:beta-water": "node tests/integration/beta10-water-browser.cjs",
-    "test:beta-themes": "node tests/integration/beta10-tokens-browser.cjs"
+    "test:beta-themes": "node tests/integration/beta10-tokens-browser.cjs",
+    "test:beta-miniplayer": "node tests/integration/beta10-miniplayer-browser.cjs"
   },
   "androidVersion": "0.200.22.10b2",
   "devDependencies": {

@@ -1,3 +1,4 @@
+import {bindMiniplayerDrag} from './miniplayer.js';
 import {createExplorerPanel,setupExplorer,commitExplorerRecords,createLibraryMutationQueue} from './android-explorer.js';
 import {cleanBackground,averageColor} from './android-ambient.js';
 import {setupLaunchIntro} from './android-launch.js';
@@ -989,12 +990,13 @@ function updatePlayerBar() {
   // 0.200 b2: bar-hidden muda uma variável herdada (--player-clearance) e refaz o layout da página inteira.
   // Com o player aberto o dock já some (expanded-view), então a classe só muda quando não há música.
   document.body.classList.toggle('bar-hidden',!miniPlayerVisible({section:state.section,expanded:false,hasTrack:!!current()}));
-  $('collapsed-player').hidden=true;
-  const bar=$('player-bar');bar.inert=hidden;
-  if(hidden)bar.setAttribute('aria-hidden','true');else bar.removeAttribute('aria-hidden');
-  $('settings-bar').checked=true;
-  if(hidden && bar.contains(document.activeElement)) {
-    const target=state.expanded ? $('back-to-library') : $('section-home');
+  document.body.classList.toggle('mini-stored',state.barCollapsed);
+  $('collapsed-player').hidden=hidden||!state.barCollapsed;
+  const bar=$('player-bar');bar.inert=hidden||state.barCollapsed;
+  if(hidden||state.barCollapsed)bar.setAttribute('aria-hidden','true');else bar.removeAttribute('aria-hidden');
+  $('settings-bar').checked=!state.barCollapsed;
+  if((hidden||state.barCollapsed) && bar.contains(document.activeElement)) {
+    const target=state.expanded ? $('back-to-library') : state.barCollapsed ? $('restore-player') : $('section-home');
     target?.focus({preventScroll:true});
   }
 }
@@ -1023,7 +1025,7 @@ function updateSettingsPanel() {
   $('settings-launch').disabled=$('settings-cascade').disabled=!state.animations;
   $('settings-normalize').checked=state.normalize!==false;
   $('settings-swipe').checked=state.swipeTabs;
-  $('settings-bar').checked=true;
+  $('settings-bar').checked=!state.barCollapsed;
   $('settings-system-note').hidden=!systemMotion.matches;
   const files=state.tracks.filter(track=>!track.demo).length;
   const selections=playlists?.records.length || 0;
@@ -1163,6 +1165,8 @@ function setupWorkspace() {
   document.querySelectorAll('[data-current-favorite]').forEach(button=>button.addEventListener('click',()=>toggleFavorite(state.currentId)));
   document.querySelectorAll('[data-seek]').forEach(slider=>slider.addEventListener('input',event=>seekTo(Number(event.target.value)/100*audio.duration)));
   $('player-search').addEventListener('click',focusSearch);
+  bindMiniplayerDrag($('player-bar'),{canStart:()=>!state.expanded&&!state.barCollapsed,onCommit:()=>{state.barCollapsed=true;setVolumePopover(false,{focus:false});updatePlayerBar();saveSettings();}});
+  bindMiniplayerDrag($('collapsed-player'),{restore:true,onCommit:()=>{state.barCollapsed=false;updatePlayerBar();saveSettings();$('play').focus({preventScroll:true});}});
   $('hide-player').addEventListener('click',()=>{state.barCollapsed=true;setVolumePopover(false,{focus:false});updatePlayerBar();saveSettings();});
   $('restore-player').addEventListener('click',()=>{state.barCollapsed=false;updatePlayerBar();saveSettings();$('play').focus({preventScroll:true});});
   document.querySelectorAll('[data-close-dialog]').forEach(button=>button.addEventListener('click',()=>{const dialog=$(button.dataset.closeDialog);if(!dialog.hasAttribute('data-busy'))dialog.close();}));
@@ -1180,7 +1184,7 @@ function setupWorkspace() {
   // 2026: nada entra na biblioteca sozinho, a não ser que a pessoa ligue isto.
   $('settings-auto-add')?.addEventListener('change',event=>{state.autoAddDevice=event.target.checked;saveSettings();if(state.autoAddDevice)welcomeControls?.autoScan?.(true);});
   $('settings-swipe').addEventListener('change',event=>{state.swipeTabs=event.target.checked;saveSettings();});
-  $('settings-bar').addEventListener('change',event=>{state.barCollapsed=event.target.checked;updatePlayerBar();saveSettings();});
+  $('settings-bar').addEventListener('change',event=>{state.barCollapsed=!event.target.checked;updatePlayerBar();saveSettings();});
   $('settings-offline').addEventListener('click',()=>{$('offline-button').click();});
   $('settings-about').addEventListener('click',()=>{$('about-dialog').showModal();});
   systemMotion.addEventListener?.('change',()=>{
