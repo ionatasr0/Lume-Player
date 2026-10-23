@@ -19,7 +19,10 @@
     "test:gestures": "node tests/integration/onda01423-browser.cjs",
     "test:player-tools": "node tests/integration/onda01424-browser.cjs",
     "test:home": "node tests/integration/onda01424-home-browser.cjs",
-    "test:200": "node tests/integration/onda200-browser.cjs"
+    "test:200": "node tests/integration/onda200-browser.cjs",
+    "test:beta-navigation": "node tests/integration/beta10-navigation-browser.cjs",
+    "test:beta-water": "node tests/integration/beta10-water-browser.cjs",
+    "test:beta-themes": "node tests/integration/beta10-tokens-browser.cjs"
   },
   "androidVersion": "0.200.22.10b2",
   "devDependencies": {

@@ -106,7 +106,7 @@
 html[data-theme] body{background:var(--color-bg);color:var(--color-text);font-family:var(--font-family)}
 html[data-theme] :is(.app-shell,.app-shell>.topbar,.sidebar){background:var(--color-bg)}
 html[data-theme] #expanded-player.is-expanded{background:var(--color-player-bg);color:var(--color-text)}
-html[data-theme] .bottom-dock:has(.section-navigation.is-icon-bar) #player-bar{background:var(--color-surface-3);border-color:var(--color-border);box-shadow:var(--shadow-miniplayer)}
+html[data-theme] .bottom-dock.has-standalone-nav #player-bar{background:var(--color-surface-3);border-color:var(--color-border);box-shadow:var(--shadow-miniplayer)}
 html[data-theme] .bottom-dock .section-navigation.is-icon-bar{background:var(--color-surface-2);border-color:var(--color-border);box-shadow:var(--shadow-none)}
 html[data-theme] :is(.section-navigation.is-icon-bar>button.active,.nav-item.active){background:var(--color-active);color:var(--color-text)}
 html[data-theme] :is(.primary-button,.play-button,#expanded-play){background:var(--color-action)!important;color:var(--color-on-action)!important}
@@ -123,3 +123,8 @@ html[data-theme] .track-row.selected .track-details small{color:var(--color-text
 html[data-theme] #expanded-player.is-expanded .expanded-actions #expanded-play{background:var(--color-action)!important;color:var(--color-on-action)!important;border-radius:var(--radius-circle)}
 html[data-theme] #expanded-player.is-expanded #expanded-play>svg{color:var(--color-on-action)!important}
 html[data-theme][data-glass=true]{--home-glass-fill:rgba(var(--color-surface-rgb),.96);--home-glass-edge:var(--color-border);--home-glass-shine:rgba(var(--color-text-rgb),.12);--home-glass-tint:rgba(var(--color-surface-3-rgb),.1)}
+
+/* Etapa 2: geometria da navegação; as áreas seguras da WebView já são consumidas pelo Android. */
+:root[data-theme]{--safe-top:env(safe-area-inset-top,0px);--safe-right:env(safe-area-inset-right,0px);--safe-bottom:env(safe-area-inset-bottom,0px);--safe-left:env(safe-area-inset-left,0px);
+--nav-side:16px;--nav-bottom:22px;--nav-height:54px;--nav-rail-width:46px;--nav-rail-top:28px;--nav-content-start:96px;--nav-icon:20px;--nav-logo:36px;--nav-logo-radius:11px;--nav-active-radius:18px;--nav-rail-active-radius:16px;
+--font-launch-word:44px;--font-launch-message:22px;--font-launch-sign:12.5px;}

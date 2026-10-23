@@ -88,7 +88,7 @@ export function setupSectionNavigation({panels,buttons,initial='home',motionEnab
   for(const button of buttons){
     button.addEventListener('click',()=>show(button.dataset.section));
     if(button.getAttribute('role')==='tab')button.addEventListener('keydown',event=>{
-      const offset=event.key==='ArrowRight'?1:event.key==='ArrowLeft'?-1:0;
+      const offset=['ArrowRight','ArrowDown'].includes(event.key)?1:['ArrowLeft','ArrowUp'].includes(event.key)?-1:0;
       if(!offset && !['Home','End'].includes(event.key))return;
       event.preventDefault();
       const index=event.key==='Home'?0:event.key==='End'?sectionOrder.length-1:Math.max(0,Math.min(sectionOrder.length-1,sectionOrder.indexOf(active)+offset));
@@ -115,4 +115,22 @@ export function setupSectionNavigation({panels,buttons,initial='home',motionEnab
     return show(target,{dragged});
   }
   return {get active(){return active;},show,step,drag,release};
+}
+
+
+/** Mantém o mesmo DOM, aba e sessão; a orientação só muda a apresentação da navegação. */
+export function setupResponsiveNavigation({nav,win=globalThis.window,readScroll=()=>win.scrollY,writeScroll=top=>win.scrollTo({top,left:0,behavior:'instant'})}){
+  if(!nav||!win)return {destroy(){}};
+  const media=win.matchMedia('(orientation: landscape)');
+  let width=win.innerWidth,height=win.innerHeight,saved=readScroll(),frame=null,restoring=false;
+  const orient=()=>nav.setAttribute('aria-orientation',media.matches?'vertical':'horizontal');
+  function remember(){if(!restoring&&width===win.innerWidth&&height===win.innerHeight)saved=readScroll();}
+  function resize(){
+    if(width===win.innerWidth&&height===win.innerHeight){orient();return;}
+    const top=saved;restoring=true;orient();
+    if(frame!==null)win.cancelAnimationFrame(frame);
+    frame=win.requestAnimationFrame(()=>{writeScroll(top);width=win.innerWidth;height=win.innerHeight;saved=top;restoring=false;frame=null;});
+  }
+  orient();win.addEventListener('scroll',remember,{passive:true});win.addEventListener('resize',resize);if(media.addEventListener)media.addEventListener('change',resize);else media.addListener?.(resize);
+  return {destroy(){if(frame!==null)win.cancelAnimationFrame(frame);win.removeEventListener('scroll',remember);win.removeEventListener('resize',resize);if(media.removeEventListener)media.removeEventListener('change',resize);else media.removeListener?.(resize);}};
 }
