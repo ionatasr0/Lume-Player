@@ -1,6 +1,7 @@
 import {trackFormatLabel,setupFolderSourceKeys} from './main-screens.js';
 import {bindMiniplayerDrag} from './miniplayer.js';
 import {setupPlayerBeta,playbackOrigin} from './player-beta.js';
+import {setupSettingsBeta} from './settings-beta.js';
 import {createExplorerPanel,setupExplorer,commitExplorerRecords,createLibraryMutationQueue} from './android-explorer.js';
 import {cleanBackground,averageColor} from './android-ambient.js';
 import {setupLaunchIntro} from './android-launch.js';
@@ -1516,6 +1517,7 @@ function setExplorerOpen(open){
 globalThis.__ondaOpenExplorer=()=>{navigation.show('folders',{resetScroll:true});setExplorerOpen(true);explorerPanel.focus({preventScroll:true});};
 $('folder-source')?.addEventListener('click',event=>{const tab=event.target.closest('[data-source]');if(tab&&(tab.dataset.source==='device')!==explorerOpen)setExplorerOpen(tab.dataset.source==='device');});
 setupFolderSourceKeys($('folder-source'));
+setupSettingsBeta({root:document.querySelector('#settings-screen .settings-content'),trackCount:()=>state.tracks.filter(t=>!t.external&&t.kind!=='video').length,toast});
 // Ouvir do aparelho sem adicionar: as faixas ficam só na fila desta sessão (como "Abrir com Onda").
 function playFromDevice(list,startId){
   const colors=['orbita','horizonte','mare'];

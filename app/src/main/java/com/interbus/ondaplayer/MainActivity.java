@@ -401,6 +401,46 @@ public final class MainActivity extends Activity {
       try{return manager.requestPinAppWidget(new ComponentName(MainActivity.this,"compact".equals(kind)?OndaCompactWidgetProvider.class:OndaWidgetProvider.class),null,null);}catch(RuntimeException e){return false;}
     }
     @JavascriptInterface public String version(){return "0.200.22.10b2";}
+    // 1.0 beta, Configurações: dados do aparelho só para mostrar e copiar; nada é enviado.
+    @JavascriptInterface public String deviceInfo(){
+      JSONObject info=new JSONObject();
+      try{
+        info.put("manufacturer",Build.MANUFACTURER);info.put("model",Build.MODEL);
+        info.put("release",Build.VERSION.RELEASE);info.put("sdk",Build.VERSION.SDK_INT);
+        try{
+          android.content.pm.PackageInfo pkg=getPackageManager().getPackageInfo(getPackageName(),0);
+          info.put("versionName",pkg.versionName);
+          info.put("versionCode",Build.VERSION.SDK_INT>=Build.VERSION_CODES.P?pkg.getLongVersionCode():(long)pkg.versionCode);
+        }catch(PackageManager.NameNotFoundException ignored){}
+        info.put("output",audioOutputLabel());
+      }catch(org.json.JSONException ignored){}
+      return info.toString();
+    }
+    // Só os dois endereços do projeto; qualquer outro valor é recusado.
+    @JavascriptInterface public boolean openLink(String which){
+      final String url="repo".equals(which)?"https://github.com/ionatasr0/onda-player":"issues".equals(which)?"https://github.com/ionatasr0/onda-player/issues":null;
+      if(url==null)return false;
+      main.post(()->{try{startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));}catch(ActivityNotFoundException ignored){}});
+      return true;
+    }
+    @JavascriptInterface public boolean copyText(String text){
+      if(text==null||text.isEmpty()||text.length()>4000)return false;
+      final String value=text;
+      main.post(()->{ClipboardManager clip=(ClipboardManager)getSystemService(Context.CLIPBOARD_SERVICE);if(clip!=null)clip.setPrimaryClip(ClipData.newPlainText("Onda",value));});
+      return true;
+    }
+    private String audioOutputLabel(){
+      android.media.AudioManager audio=(android.media.AudioManager)getSystemService(Context.AUDIO_SERVICE);
+      if(audio==null)return "";
+      boolean bluetooth=false,wired=false,usb=false;
+      for(android.media.AudioDeviceInfo device:audio.getDevices(android.media.AudioManager.GET_DEVICES_OUTPUTS)){
+        int type=device.getType();
+        if(type==android.media.AudioDeviceInfo.TYPE_BLUETOOTH_A2DP||type==android.media.AudioDeviceInfo.TYPE_BLE_HEADSET||type==android.media.AudioDeviceInfo.TYPE_BLE_SPEAKER)bluetooth=true;
+        else if(type==android.media.AudioDeviceInfo.TYPE_WIRED_HEADPHONES||type==android.media.AudioDeviceInfo.TYPE_WIRED_HEADSET)wired=true;
+        else if(type==android.media.AudioDeviceInfo.TYPE_USB_HEADSET||type==android.media.AudioDeviceInfo.TYPE_USB_DEVICE)usb=true;
+      }
+      return bluetooth?"Bluetooth":wired?"Fone com fio":usb?"USB":"Alto-falante";
+    }
     @JavascriptInterface public String listeningHistory(){return NativeSessionStore.listeningHistory(MainActivity.this).toString();}
     @JavascriptInterface public void inspectMusicFormats(String requestId,String ids){if(validId(requestId)&&ids!=null&&ids.length()<1000000)musicDiscovery.inspectFormats(requestId,ids);}
     @JavascriptInterface public String audioLabSettings(){return PlaybackService.audioLabSnapshot(MainActivity.this);}
