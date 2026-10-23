@@ -135,3 +135,9 @@ html[data-theme] body[data-section=search] #track-list .track-more>svg{width:18p
 html[data-theme] #library-pins .pin-tile.is-empty .pin-text strong{white-space:normal;overflow:visible;text-overflow:clip}
 html[data-theme] #library-pins .pin-play-badge{width:16px;height:16px;right:0;bottom:0}
 html[data-theme] #library-pins .pin-play-badge>svg{width:10px;height:10px;margin-left:1px}
+/* A populated pin prioritizes its name in the narrow landscape card. */
+@media(orientation:landscape){
+ html[data-theme] #library-pins .pin-tile:not(.is-empty) .pin-play>.pin-art{display:none}
+ html[data-theme] #library-pins .pin-tile:not(.is-empty) .pin-play{gap:0}
+ html[data-theme] #library-pins .pin-tile:not(.is-empty) .pin-kind{letter-spacing:.08em}
+}
