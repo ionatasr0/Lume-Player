@@ -132,3 +132,7 @@ html[data-theme][data-glass=true]{--home-glass-fill:rgba(var(--color-surface-rgb
 :root[data-theme]{--color-mini-surface:#1C1C1C;--color-mini-border:#2C2C2C;--color-mini-icon:#D4D4D4;--color-mini-track:#2E2E2E;--color-mini-handle:#3A3A3A}
 :root[data-theme=classic],:root[data-theme=light]{--color-mini-surface:var(--color-surface-3);--color-mini-border:var(--color-border);--color-mini-icon:var(--color-text);--color-mini-track:var(--color-border);--color-mini-handle:var(--color-text-2)}
 html[data-theme] .bottom-dock.has-standalone-nav #player-bar{background:var(--color-mini-surface);border-color:var(--color-mini-border)}
+
+/* Superficies especificas das telas principais, com equivalentes nos tres temas. */
+:root[data-theme]{--color-collection:#111111;--color-collection-divider:#1C1C1C;--color-segment:#262626;--color-secondary-action:#1F1F1F;--color-format-border:#3A3A3A;--radius-section:22px;--radius-segment:18px}
+:root[data-theme=classic],:root[data-theme=light]{--color-collection:var(--color-surface);--color-collection-divider:var(--color-border);--color-segment:var(--color-active);--color-secondary-action:var(--color-surface-3);--color-format-border:var(--color-border)}

@@ -108,7 +108,7 @@ test('Nada entra sozinho: "No aparelho" toca sem adicionar e só o que for marca
   assert.match(js,/preview:typeof native\.explorerPreview==='function'/);
   assert.match(js,/kind:'everything'/);assert.match(js,/all:true/);
   assert.match(app,/const track=\{\.\.\.record,url:`native:\$\{record\.id\}`,artwork:[^;]*?external:true/);
-  assert.match(app,/set\('collection-all',state\.tracks\.filter\(t=>!t\.external\)\.length\)/);
+  assert.match(app,/set\('collection-all',state\.tracks\.filter\(t=>!t\.external&&t\.kind!=='video'\)\.length\)/);
   const native=readFileSync(path.join(root,'app/src/main/java/com/interbus/ondaplayer/NativeExplorer.java'),'utf8');
   assert.match(native,/void preview\(String request,String json\)/);assert.match(native,/JSONObject record=file\(/,'só locais validados tocam');
   assert.doesNotMatch(native.slice(native.indexOf('void preview'),native.indexOf('void list(')),/register\(context/,'tocar não grava referência na biblioteca');

@@ -1,3 +1,4 @@
+import {trackFormatLabel,setupFolderSourceKeys} from './main-screens.js';
 import {bindMiniplayerDrag} from './miniplayer.js';
 import {createExplorerPanel,setupExplorer,commitExplorerRecords,createLibraryMutationQueue} from './android-explorer.js';
 import {cleanBackground,averageColor} from './android-ambient.js';
@@ -317,7 +318,7 @@ function renderFolders(){
     if(shelf.length)$('folder-shelf-list').innerHTML=shelf.map(folder=>`<button type="button" class="folder-chip" data-open-folder="${escape(folder.id)}"><span class="folder-chip-art"><img src="${escape(folder.artwork)}" alt="" loading="lazy"></span><span><strong>${escape(folder.label)}</strong><small>${count(folder.tracks.length)}</small></span></button>`).join('');
     const rowMenu=child=>`<details class="onda-menu folder-row-menu"><summary class="icon-button" aria-label="Opções de ${escape(child.name)}"><svg aria-hidden="true"><use href="#i-more"/></svg></summary><div class="onda-menu-list" role="menu">${child.group?`<button type="button" role="menuitem" data-folder-act="play" data-node="${escape(child.name)}">Tocar</button><button type="button" role="menuitem" data-folder-act="shuffle" data-node="${escape(child.name)}">Aleatório</button>`:''}${child.children.size?`<button type="button" role="menuitem" data-folder-act="deep" data-node="${escape(child.name)}">Tocar com subpastas</button>`:''}<button type="button" role="menuitem" data-folder-act="queue" data-node="${escape(child.name)}">Adicionar à fila</button>${child.group?`<button type="button" role="menuitem" data-folder-act="pin" data-node="${escape(child.name)}">${folderPrefs.pinned.includes(child.group.id)?'Tirar do Início':'Fixar no Início'}</button>`:''}</div></details>`;
     $('folder-grid').innerHTML=list.map(child=>{const sub=child.children.size;
-      return `<div class="folder-row-wrap"><button type="button" class="folder-row" data-tree-child="${escape(child.name)}" aria-label="Abrir ${escape(child.name)}, ${count(child.count)}"><span class="folder-row-icon">${node?icon('folder'):`<svg aria-hidden="true"><use href="#${child.storage==='Cartão SD'?'n-sd':'n-phone'}"/></svg>`}</span><span><strong>${escape(child.name)}</strong><small>${count(child.count)}${sub?` · ${sub} ${sub===1?'pasta':'pastas'}`:''}</small></span>${node?'':icon('arrow')}</button>${node?rowMenu(child):''}</div>`;}).join('')
+      return `<div class="folder-row-wrap"><button type="button" class="folder-row" data-tree-child="${escape(child.name)}" aria-label="Abrir ${escape(child.name)}, ${count(child.count)}"><span class="folder-row-icon">${node?icon('folder'):`<svg aria-hidden="true"><use href="#${child.storage==='Cartão SD'?'n-sd':'n-phone'}"/></svg>`}</span><span><strong>${escape(child.name)}</strong><small>${count(child.count)}${sub?` · ${sub} ${sub===1?'pasta':'pastas'}`:''}</small></span>${icon('arrow')}</button>${node?rowMenu(child):''}</div>`;}).join('')
       +(node?'':`<button type="button" class="folder-row is-own" data-folder-add><span class="folder-row-icon">${icon('plus')}</span><span><strong>Ver tudo no aparelho</strong><small>Ouça sem adicionar e escolha o que entra</small></span>${icon('arrow')}</button>`);
     // Menu "⋯" da pasta atual (ou da raiz).
     const pinned=node?.group&&folderPrefs.pinned.includes(node.group.id);
@@ -360,8 +361,8 @@ function renderLibrary() {
 // Minha Biblioteca: lista de categorias e, embaixo, Seus fixados (0.14.15); cada categoria abre com "voltar".
 function renderCollection(){
   const show=state.filter==='collection';$('library-collection').hidden=!show;if(!show)return;
-  const set=(id,n)=>{$(id).textContent=n?String(n):'';};
-  set('collection-playlists',playlists?.records.length||0);set('collection-albums',groupAlbums(libraryVisible()).length);set('collection-all',state.tracks.filter(t=>!t.external).length);
+  const set=(id,n)=>{$(id).textContent=String(n);};
+  set('collection-playlists',playlists?.records.length||0);set('collection-albums',groupAlbums(libraryVisible()).length);set('collection-all',state.tracks.filter(t=>!t.external&&t.kind!=='video').length);
   set('collection-artists',groupTracks(libraryVisible(),'artists').filter(g=>!g.unknown).length);set('collection-genres',groupTracks(libraryVisible(),'genres').filter(g=>!g.unknown).length);set('collection-favorites',state.tracks.filter(t=>state.favorites.has(t.id)).length);
   libraryPins?.render(); // 0.14.15: Seus fixados (artista, álbum, música e playlist preferidos)
 }
@@ -441,7 +442,7 @@ function renderLibraryNow() {
   $('track-table').hidden=collectionMode||videoMode||playlistOverview||albumView.overview||folderView.overview&&!folderView.treeTracks||groupView.overview;
   $('playlist-create').hidden=!playlistOverview;
   $('sort').closest('label').hidden=playlistMode||albumMode||folderMode||groupList;
-  $('library-content').setAttribute('aria-labelledby',`tab-${state.filter==='demos' ? 'all' : state.filter}`);
+  $('library-content').setAttribute('aria-labelledby',collectionMode||folderMode||videoMode?'library-title':`tab-${state.filter==='demos' ? 'all' : state.filter}`);
   $('search').placeholder=playlistOverview ? 'Buscar suas playlists…' : 'Buscar faixas, artistas, álbuns…';
   $('search').setAttribute('aria-label',playlistOverview ? 'Buscar playlists por nome' : 'Buscar faixas por título, artista ou álbum');
   $('all-count').textContent = state.tracks.filter(t=>!t.external).length;
@@ -450,14 +451,14 @@ function renderLibraryNow() {
   $('tab-favorite-count').textContent = favoriteCount;
   $('import-count').textContent = state.tracks.filter(t=>!t.demo).length;
   $('library-title').textContent = { collection:'Minha Biblioteca', all:'Músicas', favorites:'Suas favoritas', imports:'Minha Biblioteca', demos:'Sessão ONDA', videos:'Seus vídeos', albums:albumView.selected?.title||'Seus álbuns',artists:groupView.selected?.name||'Artistas',genres:groupView.selected?.name||'Gêneros', folders:folderView.selected?.label||(state.filter==='folders'&&folderView.overview&&!state.query&&!organizingFolders?folderTreeTitle:'Suas pastas'), playlists:playlistView?.selected?.name || 'Suas playlists' }[state.filter];
-  if(state.section==='search'&&!state.query)$('library-title').textContent='Pesquisar';
+  if(state.section==='search')$('library-title').textContent='Pesquisar';
   // Pastas e Pesquisar são abas da barra: sem a seta que volta para a coleção, e Pesquisar sem a faixa de pastas.
   $('library-back').hidden=collectionMode||state.section==='folders'&&!folderSelection||state.section==='search';
   if(state.section==='search')$('library-folder-strip').hidden=true;
   const videos=tracks.filter(t=>t.kind==='video').length;
   const songs=tracks.length-videos;
   const summary=[songs ? `${songs} ${songs===1 ? 'música' : 'músicas'}` : '', videos ? `${videos} ${videos===1 ? 'vídeo' : 'vídeos'}` : ''].filter(Boolean).join(' · ');
-  $('library-summary').textContent = videoMode ? 'Assista no player de vídeo do Onda' : collectionMode ? `${state.tracks.filter(t=>!t.demo).length||state.tracks.length} músicas · ${playlists?.records.length||0} playlists` : folderView.overview ? (folderTreeSummary||'Suas músicas pelas pastas do aparelho') : groupView.overview ? (state.filter==='genres'?'Suas músicas por gênero':'Suas músicas por artista') : albumView.overview ? 'Suas músicas reunidas por álbum e artista' : playlistOverview ? `${playlists?.records.length || 0} playlists · Um lugar para cada momento` : summary || 'Nenhuma faixa nesta seleção';
+  $('library-summary').textContent = videoMode ? 'Assista no player de vídeo do Onda' : collectionMode ? `${state.tracks.filter(t=>!t.external&&t.kind!=='video').length} músicas · ${playlists?.records.length||0} playlists` : folderView.overview ? (folderTreeSummary||'Suas músicas pelas pastas do aparelho') : groupView.overview ? (state.filter==='genres'?'Suas músicas por gênero':'Suas músicas por artista') : albumView.overview ? 'Suas músicas reunidas por álbum e artista' : playlistOverview ? `${playlists?.records.length || 0} playlists · Um lugar para cada momento` : summary || 'Nenhuma faixa nesta seleção';
   const focusButton = document.activeElement?.closest?.('[data-track-action]');
   const focusedId = focusButton?.dataset.id;
   const focusedAction = focusButton?.dataset.trackAction;
@@ -466,7 +467,7 @@ function renderLibraryNow() {
     const liked = state.favorites.has(track.id);
     return `<div class="track-row${selected ? ' selected' : ''}" role="row" data-track="${escape(track.id)}" data-index="${String(index+1).padStart(2,'0')}"${selected ? ' aria-current="true"' : ''}>
       <div role="cell"><button class="track-index" data-track-action="play" data-id="${escape(track.id)}" aria-label="${isPlaying() && selected ? 'Pausar' : 'Reproduzir'} ${escape(track.title)}">${selected && isPlaying() ? '<span class="track-equalizer" aria-hidden="true"><i></i><i></i><i></i></span>' : `<span class="index-number">${String(index+1).padStart(2,'0')}</span><span class="index-play">${icon('play')}</span>`}</button></div>
-      <div role="cell"><button class="track-main" data-track-action="play" data-id="${escape(track.id)}" aria-label="${isPlaying() && selected ? 'Pausar' : 'Reproduzir'} ${escape(track.title)}, ${escape(track.artist)}"><img class="track-thumb" src="${escape(track.artwork)}" alt="" loading="lazy"><span class="track-details"><strong>${escape(track.title)}</strong><small>${track.format==='FLAC' ? '<span class="track-format lossless">FLAC</span> ' : track.kind==='video' ? '<span class="track-format">VÍDEO</span> ' : ''}${escape(track.artist)}${globalThis.__ondaVaultIds?.has(track.id)?`<span class="track-vault-badge" title="Protegida no Onda Vault">${icon('vault')}<span class="sr-only">Protegida no Onda Vault</span></span>`:''}${track.availability&&track.availability!=='available'?(globalThis.__ondaVaultIds?.has(track.id)?'<em class="track-vault-fallback"> · Original indisponível — tocando a cópia do Onda Vault</em>':'<em class="track-unavailable"> · Indisponível — confira a pasta e a permissão</em>'):''}</small></span></button></div>
+      <div role="cell"><button class="track-main" data-track-action="play" data-id="${escape(track.id)}" aria-label="${isPlaying() && selected ? 'Pausar' : 'Reproduzir'} ${escape(track.title)}, ${escape(track.artist)}"><img class="track-thumb" src="${escape(track.artwork)}" alt="" loading="lazy"><span class="track-details"><strong>${escape(track.title)}</strong><small>${trackFormatLabel(track)?`<span class="track-format${track.format==='FLAC'?' lossless':''}">${escape(trackFormatLabel(track))}</span> `:''}${escape(track.artist)}${globalThis.__ondaVaultIds?.has(track.id)?`<span class="track-vault-badge" title="Protegida no Onda Vault">${icon('vault')}<span class="sr-only">Protegida no Onda Vault</span></span>`:''}${track.availability&&track.availability!=='available'?(globalThis.__ondaVaultIds?.has(track.id)?'<em class="track-vault-fallback"> · Original indisponível — tocando a cópia do Onda Vault</em>':'<em class="track-unavailable"> · Indisponível — confira a pasta e a permissão</em>'):''}</small></span></button></div>
       <span class="track-album" role="cell">${hasAlbum(track)&&track.kind!=='video'?`<button class="track-album-link" data-track-action="album" data-id="${escape(track.id)}" title="Ver ${albumCounts.get(albumKey(track))||1} faixa(s) deste álbum">${escape(track.album)}${(albumCounts.get(albumKey(track))||0)>1?`<small>${albumCounts.get(albumKey(track))} faixas</small>`:''}</button>`:escape(track.album)}</span><span class="track-duration" role="cell">${formatTime(track.duration)}</span>
       <div class="track-actions" role="cell"><button class="${liked ? 'liked' : ''}" data-track-action="favorite" data-id="${escape(track.id)}" aria-label="${liked ? 'Remover' : 'Adicionar'} ${escape(track.title)} ${liked ? 'das' : 'às'} favoritas" aria-pressed="${liked}">${icon('heart')}</button><button class="track-more" data-track-action="menu" data-id="${escape(track.id)}" aria-label="Opções de ${escape(track.title)}. Adicionar a playlist e mais">${icon('more')}</button></div></div>`;
   }).join('');
@@ -1148,7 +1149,7 @@ function setupWorkspace() {
       // Cada aba que usa a tela da Biblioteca abre no filtro dela.
       if(section!=='folders'&&explorerOpen)setExplorerOpen(false);
       if(section==='folders'&&state.filter!=='folders'){state.query='';$('search').value='';state.filter='folders';renderLibrary();}
-      else if(section==='files'&&['folders'].includes(state.filter)){folderSelection=null;state.filter='collection';renderLibrary();}
+      else if(section==='files'&&state.filter!=='collection'){folderSelection=null;state.filter='collection';renderLibrary();}
       else if(section==='search'){if(!['all','favorites'].includes(state.filter))state.filter='all';(globalThis.requestAnimationFrame||setTimeout)(()=>$('search').focus({preventScroll:true}));}
       if(libraryScreen())renderLibrary();else updateExplorerHint();
       if(queueIsOpen())setQueueOpen(false);
@@ -1502,13 +1503,14 @@ libraryEngine=setupLibraryEngine({ready:()=>dbReady,onBatch:applyLibraryBatch,on
 // Explorer updates canonical records without replacing playlists or the player engine.
 // Pastas › Adicionar músicas: o Explorer abre dentro da aba Pastas, no lugar da lista.
 function setExplorerOpen(open){
-  explorerOpen=!!open;explorerPanel.hidden=!explorerOpen;$('library').hidden=explorerOpen;document.body.classList.toggle('explorer-open',explorerOpen);
+  explorerOpen=!!open;explorerPanel.hidden=!explorerOpen;$('library').hidden=false;document.body.classList.toggle('explorer-open',explorerOpen);
   for(const tab of document.querySelectorAll('#folder-source [data-source]')){const on=(tab.dataset.source==='device')===explorerOpen;tab.setAttribute('aria-selected',String(on));tab.tabIndex=on?0:-1;}
   updateExplorerHint();if(explorerOpen)explorerControls?.activate();
   window.scrollTo({top:0,behavior:'instant'});
 }
 globalThis.__ondaOpenExplorer=()=>{navigation.show('folders',{resetScroll:true});setExplorerOpen(true);explorerPanel.focus({preventScroll:true});};
 $('folder-source')?.addEventListener('click',event=>{const tab=event.target.closest('[data-source]');if(tab&&(tab.dataset.source==='device')!==explorerOpen)setExplorerOpen(tab.dataset.source==='device');});
+setupFolderSourceKeys($('folder-source'));
 // Ouvir do aparelho sem adicionar: as faixas ficam só na fila desta sessão (como "Abrir com Onda").
 function playFromDevice(list,startId){
   const colors=['orbita','horizonte','mare'];
