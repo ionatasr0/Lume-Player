@@ -4,23 +4,23 @@
 .explorer-screen [hidden],.explorer-hint[hidden]{display:none!important}
 .explorer-top,.explorer-browser-top{display:flex;align-items:center;gap:10px;min-height:48px}
 .explorer-title{flex:1;min-width:0}
-.explorer-title h2{margin:0;overflow:hidden;font-size:22px;font-weight:700;letter-spacing:-.4px;white-space:nowrap;text-overflow:ellipsis}
-.explorer-title p{margin:2px 0 0;font-size:12.5px;color:var(--muted)}
-.explorer-label{margin:18px 2px 8px;font-size:12px;font-weight:600;letter-spacing:.4px;text-transform:uppercase;color:var(--muted)}
+.explorer-title h2{margin:0;overflow:hidden;font-size:var(--font-scale-22);font-weight:700;letter-spacing:-.4px;white-space:nowrap;text-overflow:ellipsis}
+.explorer-title p{margin:2px 0 0;font-size:var(--font-scale-12-5);color:var(--muted)}
+.explorer-label{margin:18px 2px 8px;font-size:var(--font-secondary);font-weight:600;letter-spacing:.4px;text-transform:uppercase;color:var(--muted)}
 #explorer-roots,#explorer-browser{display:grid;gap:0}
 .explorer-list{display:grid;gap:6px}
-.explorer-empty{margin:0;padding:6px 4px;font-size:13px;color:var(--muted)}
+.explorer-empty{margin:0;padding:6px 4px;font-size:var(--font-secondary-large);color:var(--muted)}
 .explorer-actions{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0 0}
 .explorer-actions>button{display:inline-flex;align-items:center;gap:8px}
 .explorer-actions svg{width:18px;height:18px}
 
 /* Linhas no mesmo desenho das Pastas: ícone, nome, uma linha de detalhe. */
-.explorer-row{display:flex;align-items:center;gap:4px;min-width:0;padding:0 4px 0 0;border:1px solid var(--border);border-radius:16px;background:var(--onda-surface,var(--panel))}
+.explorer-row{display:flex;align-items:center;gap:4px;min-width:0;padding:0 4px 0 0;border:1px solid var(--border);border-radius:var(--radius-control);background:var(--onda-surface,var(--panel))}
 .explorer-row.is-error{border-style:dashed}
-.explorer-open{display:flex;flex:1;align-items:center;gap:14px;min-width:0;min-height:60px;padding:8px 10px;border:0;border-radius:16px;background:none;color:inherit;font:inherit;text-align:left;cursor:pointer}
+.explorer-open{display:flex;flex:1;align-items:center;gap:14px;min-width:0;min-height:60px;padding:8px 10px;border:0;border-radius:var(--radius-control);background:none;color:inherit;font:inherit;text-align:left;cursor:pointer}
 .explorer-open>span:not(.folder-row-icon){display:grid;flex:1;gap:2px;min-width:0}
-.explorer-open strong{overflow:hidden;font-size:14.5px;font-weight:600;white-space:nowrap;text-overflow:ellipsis}
-.explorer-open small{overflow:hidden;font-size:12px;color:var(--muted);white-space:nowrap;text-overflow:ellipsis;font-variant-numeric:tabular-nums}
+.explorer-open strong{overflow:hidden;font-size:var(--font-scale-14-5);font-weight:600;white-space:nowrap;text-overflow:ellipsis}
+.explorer-open small{overflow:hidden;font-size:var(--font-secondary);color:var(--muted);white-space:nowrap;text-overflow:ellipsis;font-variant-numeric:tabular-nums}
 .explorer-chevron{flex:none;width:16px;height:16px;color:var(--muted)}
 .explorer-file input{flex:none;width:20px;height:20px;margin:0 11px;accent-color:var(--accent)}
 .explorer-row.is-imported .explorer-open small{color:var(--text)}
@@ -28,26 +28,26 @@
 .explorer-row>.icon-button.liked{color:var(--text)}
 .explorer-row>.icon-button svg{width:19px;height:19px}
 
-.explorer-banner{display:flex;align-items:center;gap:14px;width:100%;min-height:64px;margin:4px 0 2px;padding:10px 12px 10px 10px;border:1px solid var(--border);border-radius:18px;background:var(--accent-dark);color:var(--text);font:inherit;text-align:left;cursor:pointer}
+.explorer-banner{display:flex;align-items:center;gap:14px;width:100%;min-height:64px;margin:4px 0 2px;padding:10px 12px 10px 10px;border:1px solid var(--border);border-radius:var(--radius-control);background:var(--accent-dark);color:var(--text);font:inherit;text-align:left;cursor:pointer}
 .explorer-banner>span:nth-child(2){display:grid;flex:1;gap:2px;min-width:0}
-.explorer-banner small{font-size:12px;color:var(--muted)}
+.explorer-banner small{font-size:var(--font-secondary);color:var(--muted)}
 .explorer-banner>svg:last-child{width:16px;height:16px;color:var(--muted)}
-.explorer-more-info{margin-top:18px;font-size:13px;color:var(--muted)}
+.explorer-more-info{margin-top:18px;font-size:var(--font-secondary-large);color:var(--muted)}
 .explorer-more-info summary{width:max-content;min-height:44px;padding:12px 2px;cursor:pointer;color:var(--text);font-weight:600}
 .explorer-more-info p{margin:0 2px;line-height:1.55}
 
 /* Caminho curto: Fontes › … › pasta-mãe › pasta. Uma linha, sem quebrar o layout. */
 #explorer-path{display:flex;flex:1;align-items:center;gap:2px;min-width:0;overflow:hidden;white-space:nowrap}
-.explorer-crumb{flex:0 1 auto;min-width:0;max-width:40vw;min-height:36px;padding:0 6px;overflow:hidden;border:0;border-radius:10px;background:none;color:var(--muted);font:inherit;font-size:13px;text-overflow:ellipsis;cursor:pointer}
+.explorer-crumb{flex:0 1 auto;min-width:0;max-width:40vw;min-height:36px;padding:0 6px;overflow:hidden;border:0;border-radius:var(--radius-control);background:none;color:var(--muted);font:inherit;font-size:var(--font-secondary-large);text-overflow:ellipsis;cursor:pointer}
 .explorer-crumb[aria-current]{color:var(--text);font-weight:600}
-.explorer-sep{flex:none;color:var(--muted);font-size:13px}
-.explorer-summary{min-height:18px;margin:2px 2px 0;font-size:12.5px;color:var(--muted);font-variant-numeric:tabular-nums}
+.explorer-sep{flex:none;color:var(--muted);font-size:var(--font-secondary-large)}
+.explorer-summary{min-height:18px;margin:2px 2px 0;font-size:var(--font-scale-12-5);color:var(--muted);font-variant-numeric:tabular-nums}
 
 /* Busca e filtros legíveis: campos com o fundo do tema, setas visíveis. */
 .explorer-filters{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:8px;margin:12px 0}
 .explorer-search{position:relative;display:block}
 .explorer-search>svg{position:absolute;top:50%;left:13px;width:17px;height:17px;color:var(--muted);transform:translateY(-50%);pointer-events:none}
-.explorer-filters input,.explorer-filters select{box-sizing:border-box;width:100%;height:44px;border:1px solid var(--border);border-radius:14px;background:var(--panel);color:var(--text);font:inherit;font-size:14px}
+.explorer-filters input,.explorer-filters select{box-sizing:border-box;width:100%;height:44px;border:1px solid var(--border);border-radius:var(--radius-control);background:var(--panel);color:var(--text);font:inherit;font-size:var(--font-row)}
 .explorer-filters input{padding:0 12px 0 38px}
 .explorer-filters input::placeholder{color:var(--muted);opacity:1}
 .explorer-filters select{padding:0 30px 0 12px;-webkit-appearance:none;appearance:none;cursor:pointer;
@@ -56,19 +56,19 @@
 
 .explorer-progress{display:grid;gap:8px}
 .explorer-progress progress{width:100%;height:4px;accent-color:var(--accent)}
-.explorer-progress p{min-height:18px;margin:0;font-size:13px;line-height:1.5;color:var(--muted)}
-.explorer-screen .is-error{color:var(--danger,#e5484d)}
+.explorer-progress p{min-height:18px;margin:0;font-size:var(--font-secondary-large);line-height:1.5;color:var(--muted)}
+.explorer-screen .is-error{color:var(--danger,var(--color-danger))}
 
 /* Menu "⋯" (Explorer, Pastas e Biblioteca): abre como folha na base da tela, acima do player e da barra —
    nunca cortado por uma lista com overflow. Tocar fora (no véu) fecha. */
 .onda-menu{position:relative;flex:none}
-.onda-menu>summary{display:grid;place-items:center;width:44px;height:44px;list-style:none;cursor:pointer;color:var(--text);border-radius:50%}
+.onda-menu>summary{display:grid;place-items:center;width:44px;height:44px;list-style:none;cursor:pointer;color:var(--text);border-radius:var(--radius-circle)}
 .onda-menu>summary::-webkit-details-marker{display:none}
 .onda-menu>summary svg{width:20px;height:20px}
 .onda-menu[open]>summary{background:var(--accent-dark)}
-.onda-menu[open]>summary::before{content:"";position:fixed;inset:0;z-index:1190;background:#0008;cursor:default}
-.onda-menu-list{position:fixed;left:12px;right:12px;bottom:calc(12px + env(safe-area-inset-bottom,0px));z-index:1200;display:grid;max-width:520px;max-height:70vh;margin:0 auto;padding:8px;overflow-y:auto;border:1px solid var(--border);border-radius:24px;background:var(--dock-surface,var(--panel));box-shadow:0 -10px 40px #0006;animation:onda-menu-in .2s cubic-bezier(.16,1,.3,1)}
-.onda-menu-list>button{min-height:50px;padding:0 16px;border:0;border-radius:14px;background:none;color:var(--text);font:inherit;font-size:15px;text-align:left;cursor:pointer}
+.onda-menu[open]>summary::before{content:"";position:fixed;inset:0;z-index:1190;background:rgba(var(--color-surface-rgb),0.533);cursor:default}
+.onda-menu-list{position:fixed;left:12px;right:12px;bottom:calc(12px + env(safe-area-inset-bottom,0px));z-index:1200;display:grid;max-width:520px;max-height:70vh;margin:0 auto;padding:8px;overflow-y:auto;border:1px solid var(--border);border-radius:var(--radius-card);background:var(--dock-surface,var(--panel));box-shadow:var(--shadow-none);animation:onda-menu-in .2s cubic-bezier(.16,1,.3,1)}
+.onda-menu-list>button{min-height:50px;padding:0 16px;border:0;border-radius:var(--radius-control);background:none;color:var(--text);font:inherit;font-size:var(--font-row-large);text-align:left;cursor:pointer}
 .onda-menu-list>button:hover,.onda-menu-list>button:focus-visible{background:var(--accent-dark)}
 .onda-menu-list>button:disabled{opacity:.45}
 .onda-menu-list>button[aria-checked=true]{font-weight:600}
@@ -77,17 +77,17 @@
 @media(prefers-reduced-motion:reduce){.onda-menu-list{animation:none}}
 
 /* Sugestão para biblioteca pequena (Biblioteca). */
-.explorer-hint{display:flex;align-items:center;gap:12px;margin:0 0 14px;padding:10px 6px 10px 10px;border:1px solid var(--border);border-radius:18px;background:var(--onda-surface,var(--panel))}
+.explorer-hint{display:flex;align-items:center;gap:12px;margin:0 0 14px;padding:10px 6px 10px 10px;border:1px solid var(--border);border-radius:var(--radius-control);background:var(--onda-surface,var(--panel))}
 .explorer-hint>div{flex:1;min-width:0}
-.explorer-hint strong{display:block;font-size:14px}
-.explorer-hint p{margin:2px 0 0;font-size:12px;line-height:1.4;color:var(--muted)}
+.explorer-hint strong{display:block;font-size:var(--font-row)}
+.explorer-hint p{margin:2px 0 0;font-size:var(--font-secondary);line-height:1.4;color:var(--muted)}
 .explorer-hint .primary-button{min-height:40px;padding:0 14px}
 .explorer-hint .icon-button{width:40px;height:40px;color:var(--muted)}
 
-.explorer-confirm{box-sizing:border-box;width:calc(100% - 40px);max-width:420px;padding:22px;border:1px solid var(--border);border-radius:24px;background:var(--panel);color:var(--text)}
-.explorer-confirm::backdrop{background:#000a}
-.explorer-confirm h2{margin:0 0 6px;font-size:19px}
-.explorer-confirm p{margin:0 0 10px;color:var(--muted);font-size:13.5px}
+.explorer-confirm{box-sizing:border-box;width:calc(100% - 40px);max-width:420px;padding:22px;border:1px solid var(--border);border-radius:var(--radius-card);background:var(--panel);color:var(--text)}
+.explorer-confirm::backdrop{background:rgba(var(--color-surface-rgb),0.667)}
+.explorer-confirm h2{margin:0 0 6px;font-size:var(--font-scale-19)}
+.explorer-confirm p{margin:0 0 10px;color:var(--muted);font-size:var(--font-scale-13-5)}
 .explorer-confirm label{display:flex;align-items:center;gap:10px;min-height:44px}
 .explorer-confirm input{width:20px;height:20px;accent-color:var(--accent)}
 .explorer-confirm .explorer-actions{justify-content:flex-end}

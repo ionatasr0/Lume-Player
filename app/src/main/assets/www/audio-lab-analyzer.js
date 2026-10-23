@@ -4,8 +4,8 @@ export function createAnalyzer({media,canvas,status,notify=()=>{},onEnabled=()=>
   const context=()=>canvas.getContext('2d');
   function clear(message='Analisador desligado'){status.textContent=message;const ctx=context();ctx?.clearRect(0,0,canvas.width,canvas.height);}
   function draw(data){const ctx=context();if(!ctx)return;ctx.clearRect(0,0,canvas.width,canvas.height);
-    const style=getComputedStyle(canvas);ctx.strokeStyle=style.getPropertyValue('--accent').trim()||'#888';ctx.lineWidth=1.5;ctx.beginPath();
-    ctx.fillStyle=style.getPropertyValue('--muted').trim()||'#888';ctx.font='10px sans-serif';
+    const style=getComputedStyle(canvas);ctx.strokeStyle=style.getPropertyValue('--accent').trim()||style.color;ctx.lineWidth=1.5;ctx.beginPath();
+    ctx.fillStyle=style.getPropertyValue('--muted').trim()||style.color;ctx.font='10px sans-serif';
     for(const db of [-30,-60]){const y=canvas.height*(-db/90);ctx.fillText(`${db}`,3,y-2);}
     const bins=data.db,top=Math.min(20000,data.rate/2),width=canvas.width,height=canvas.height;
     // Peak-bin aggregation per pixel avoids losing a narrow tone on the log axis.
@@ -32,3 +32,4 @@ export function createAnalyzer({media,canvas,status,notify=()=>{},onEnabled=()=>
   document.addEventListener('visibilitychange',resume);media.addEventListener('loadedmetadata',resume);
   return {setEnabled,dispose(){disposed=true;enabled=false;stop();document.removeEventListener('visibilitychange',resume);media.removeEventListener('loadedmetadata',resume);}};
 }
+

@@ -28,6 +28,7 @@ test('rotation preserves the same document and session, while the home glass has
   assert.match(manifest,/screenOrientation="user"/);assert.match(manifest,/smallestScreenSize\|screenLayout/);
   const rotation=activity.slice(activity.indexOf('@Override public void onConfigurationChanged'),activity.indexOf('private void hideFullscreen'));
   assert.match(rotation,/web\.invalidate\(\)/);assert.match(rotation,/requestApplyInsets/);assert.doesNotMatch(rotation,/loadUrl|reload|setContentView|command\(/);
-  assert.match(css,/@media\(orientation:landscape\)/);assert.match(css,/linear-gradient/);assert.match(css,/inset 0 1px/);
+  assert.match(css,/@media\(orientation:landscape\)/);assert.match(css,/linear-gradient/);assert.match(css,/box-shadow:var\(--shadow-none\)/);
   assert.doesNotMatch(css,/@keyframes|animation\s*:|blur\(|will-change|background-attachment\s*:\s*fixed/);
 });
+

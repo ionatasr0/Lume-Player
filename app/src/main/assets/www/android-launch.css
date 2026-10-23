@@ -1,10 +1,10 @@
 /* Abertura 2026.2 — o fone cai, a onda entra como água (respingo e ondulações) e aparece a frase; JoojDevs assina embaixo.
    Tudo que se move usa só transform/opacity em elementos HTML: a GPU anima mesmo enquanto o app.js carrega por trás. */
-#launch-intro{position:fixed;inset:0;width:100%;max-width:100%;height:var(--app-height,100dvh);max-height:var(--app-height,100dvh);min-height:0;margin:0;padding:0;border:0;border-radius:0;background:var(--bg,#000);color:var(--text);overflow:hidden;overscroll-behavior:none;opacity:1;transition:opacity 300ms ease 100ms;box-shadow:none}
-#launch-intro::backdrop{background:var(--bg,#000)}
+#launch-intro{position:fixed;inset:0;width:100%;max-width:100%;height:var(--app-height,100dvh);max-height:var(--app-height,100dvh);min-height:0;margin:0;padding:0;border:0;border-radius:var(--radius-none);background:var(--bg);color:var(--text);overflow:hidden;overscroll-behavior:none;opacity:1;transition:opacity 300ms ease 100ms;box-shadow:none}
+#launch-intro::backdrop{background:var(--bg)}
 #launch-intro[hidden]{display:none}
 #launch-intro.is-leaving{opacity:0}
-#launch-enter{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:22px;width:100%;height:100%;margin:0;padding:24px;border:0;border-radius:0;color:var(--text);background:transparent;cursor:pointer;touch-action:manipulation;overflow:hidden;-webkit-tap-highlight-color:transparent}
+#launch-enter{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:22px;width:100%;height:100%;margin:0;padding:24px;border:0;border-radius:var(--radius-none);color:var(--text);background:transparent;cursor:pointer;touch-action:manipulation;overflow:hidden;-webkit-tap-highlight-color:transparent}
 #launch-enter:focus-visible{outline:none}
 .launch-mark{position:relative;display:block;width:min(150px,38vw);aspect-ratio:1}
 .launch-mark span,.launch-mark i{position:absolute;display:block}
@@ -12,15 +12,15 @@
 .launch-mark svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
 .launch-mark path,.launch-mark rect{fill:none;stroke:var(--brand);stroke-width:26;stroke-linecap:round;stroke-linejoin:round}
 /* A onda mora entre as conchas, como água num copo: sobe, balança e assenta. */
-.launch-wave-window{left:31.25%;width:37.5%;top:44.14%;height:32.03%;overflow:hidden;-webkit-mask-image:linear-gradient(90deg,transparent,#000 24%,#000 76%,transparent);mask-image:linear-gradient(90deg,transparent,#000 24%,#000 76%,transparent)}
+.launch-wave-window{left:31.25%;width:37.5%;top:44.14%;height:32.03%;overflow:hidden;-webkit-mask-image:linear-gradient(90deg,transparent,var(--color-media-bg) 24%,var(--color-media-bg) 76%,transparent);mask-image:linear-gradient(90deg,transparent,var(--color-media-bg) 24%,var(--color-media-bg) 76%,transparent)}
 .launch-water{inset:0;transform-origin:50% 60%;will-change:transform}
 .launch-wave-strip{top:0;bottom:0;left:0;width:200%;will-change:transform}
 .launch-wave-strip svg{position:static;display:block;width:100%;height:100%}
 .launch-wave-back{opacity:.35;transform:translateY(6%)}
 /* Respingo: três ondulações na "superfície" sob o fone e quatro gotas. */
 .launch-splash{left:-30%;right:-30%;top:66%;height:16%}
-.launch-ring{inset:0;border:2px solid var(--brand);border-radius:50%;opacity:0;will-change:transform,opacity}
-.launch-drop{left:calc(50% - 3.5px);top:10%;width:7px;height:7px;border-radius:50%;background:var(--brand);opacity:0;will-change:transform,opacity}
+.launch-ring{inset:0;border:2px solid var(--brand);border-radius:var(--radius-circle);opacity:0;will-change:transform,opacity}
+.launch-drop{left:calc(50% - 3.5px);top:10%;width:7px;height:7px;border-radius:var(--radius-circle);background:var(--brand);opacity:0;will-change:transform,opacity}
 .launch-drop-1{--dx:-46px;--dy:-34px}.launch-drop-2{--dx:-18px;--dy:-52px}.launch-drop-3{--dx:20px;--dy:-48px}.launch-drop-4{--dx:44px;--dy:-30px}
 .launch-word{display:block;font-size:44px;line-height:1;font-weight:750;letter-spacing:-2.5px;will-change:transform,opacity}
 .launch-dot{color:var(--brand)}

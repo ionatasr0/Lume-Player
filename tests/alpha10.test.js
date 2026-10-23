@@ -43,8 +43,8 @@ test('home preferences and history survive restart and ignore deleted tracks wit
   assert.deepEqual(homeHighlights([tracks[1]],records,history,'removed').recent.map(t=>t.id),['b']);assert.equal(JSON.stringify(records),before);
   assert.equal(homeHighlights(tracks,records,cleanHistory(),null).artist,null);
 });
-test('AMOLED persists as its own theme with the existing independent glass preference',()=>{
-  assert.deepEqual(cleanAppearance({theme:'amoled',glass:true}),{theme:'amoled',glass:true});assert.deepEqual(cleanAppearance({theme:'light',glass:false}),{theme:'light',glass:false});
+test('legacy AMOLED migrates to OLED dark with the independent glass preference',()=>{
+  assert.deepEqual(cleanAppearance({theme:'amoled',glass:true}),{theme:'dark',glass:true});assert.deepEqual(cleanAppearance({theme:'light',glass:false}),{theme:'light',glass:false});
 });
 test('background native listening merges into home without double-counting or losing the selected artist',()=>{
   const local={...recordListen(cleanHistory(),'a',100),preferredArtist:'Escolha manual'},native={entries:{a:{count:1,lastPlayed:100},b:{count:3,lastPlayed:300}}};
@@ -55,3 +55,4 @@ test('the native signature probe reads FLAC STREAMINFO and safely handles ID3, c
   const dir=await mkdtemp(path.join(tmpdir(),'onda-format-'));
   try{execFileSync('java',['-m','jdk.compiler/com.sun.tools.javac.Main','--release','8','-d',dir,path.join(root,'app/src/main/java/com/interbus/ondaplayer/AudioFileProbe.java'),path.join(root,'tests/java/AudioFileProbeTest.java')]);assert.match(execFileSync('java',['-cp',dir,'com.interbus.ondaplayer.AudioFileProbeTest',path.join(root,'tests/fixtures/probe-24bit.flac')],{encoding:'utf8'}),/passed/);}finally{await rm(dir,{recursive:true,force:true});}
 });
+

@@ -28,7 +28,7 @@ test('tokens de movimento centralizados e carregados por último',()=>{
   for(const token of ['--ease-out','--ease-in','--ease-spring','--dur-fast','--dur-med','--dur-slow','--dur-lyric','--dur-ambient','--stagger'])assert.match(css,new RegExp(token+':'),token);
   assert.match(css,/--ease-out:cubic-bezier\(\.22,1,\.36,1\)/);assert.match(css,/--dur-lyric:350ms/);
   const html=read('index.html'),links=[...html.matchAll(/href="([^"]+\.css)"/g)].map(m=>m[1]);
-  assert.equal(links.at(-1),'android-motion.css','motion depois de todos os estilos');
+  assert.equal(links.at(-2),'android-motion.css','motion depois dos estilos de componentes');assert.equal(links.at(-1),'design-tokens.css');
   assert.match(html,/<script type="module" src="android-motion.js"><\/script>/);
 });
 
@@ -58,3 +58,4 @@ test('o movimento nunca toca no áudio',()=>{
   const js=read('android-motion.js');
   assert.doesNotMatch(js,/command\(|OndaAndroid|\.play\(|\.pause\(|currentTime\s*=/);
 });
+

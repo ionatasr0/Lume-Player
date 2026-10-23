@@ -79,7 +79,7 @@ public final class MainActivity extends Activity {
     root = new FrameLayout(this);
     String launchTheme=NativeSessionStore.theme(this);
     // Escuro = preto profundo; claro cinza-claro neutro.
-    int launchColor="light".equals(launchTheme)?Color.rgb(245,245,245):Color.BLACK;
+    int launchColor=OndaTheme.background(launchTheme);
     root.setBackgroundColor(launchColor);
     root.setOnApplyWindowInsetsListener((v,insets) -> {
       if (Build.VERSION.SDK_INT >= 30) {
@@ -379,7 +379,7 @@ public final class MainActivity extends Activity {
       main.post(()->{
         boolean light="light".equals(theme);
         if(NativeSessionStore.setTheme(MainActivity.this,theme))OndaWidgets.updateAll(MainActivity.this);
-        int color=light?Color.rgb(245,245,245):Color.BLACK;
+        int color=OndaTheme.background(theme);
         root.setBackgroundColor(color);web.setBackgroundColor(color);getWindow().setStatusBarColor(color);getWindow().setNavigationBarColor(color);
         int flags=View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR|View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR;
         View decor=getWindow().getDecorView();decor.setSystemUiVisibility(light?decor.getSystemUiVisibility()|flags:decor.getSystemUiVisibility()&~flags);

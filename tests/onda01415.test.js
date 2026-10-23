@@ -64,5 +64,6 @@ test('Biblioteca: sem Atividade recente; Seus fixados, picker, álbuns quadrados
   assert.match(css,/\.pin-grid\{display:grid;grid-template-columns:repeat\(2,minmax\(0,1fr\)\)/);
   assert.match(css,/#album-grid\.album-grid\{display:grid;grid-template-columns:repeat\(2,minmax\(0,1fr\)\)/);
   assert.match(css,/#album-grid \.album-card>img\{width:100%;height:auto;aspect-ratio:1/);
-  assert.match(css,/html\[data-glass=true\] #playlist-grid \.playlist-card\{padding:8px 4px 8px 8px;border-radius:18px;overflow:hidden\}/);
+  assert.match(css,/html\[data-glass=true\] #playlist-grid \.playlist-card\{padding:8px 4px 8px 8px;border-radius:var\(--radius-control\);overflow:hidden\}/);
 });
+

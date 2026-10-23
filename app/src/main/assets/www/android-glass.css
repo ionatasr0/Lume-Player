@@ -6,24 +6,24 @@
 html[data-glass=true]{
   --glass-blur:20px;
   --glass-blur-strong:80px;
-  --glass-fill:rgba(51,51,51,.30);
-  --glass-fill-strong:rgba(34,34,34,.55);
-  --glass-solid:rgba(30,30,30,.92);
-  --glass-edge:rgba(215,215,215,.16);
-  --glass-shine:rgba(255,255,255,.16);
-  --glass-sheen:linear-gradient(135deg,rgba(255,255,255,.09) 0%,rgba(255,255,255,.02) 38%,transparent 60%);
-  --glass-shadow:0 16px 44px rgba(0,0,0,.34);
-  --glass-ambient-1:rgba(150,150,150,.30);
-  --glass-ambient-2:rgba(121,121,121,.24);
-  --glass-ambient-3:rgba(194,194,194,.12);
+  --glass-fill:rgba(var(--color-surface-rgb),0.300);
+  --glass-fill-strong:rgba(var(--color-surface-rgb),0.550);
+  --glass-solid:rgba(var(--color-surface-rgb),0.920);
+  --glass-edge:rgba(var(--color-text-rgb),0.160);
+  --glass-shine:rgba(var(--color-text-rgb),0.160);
+  --glass-sheen:linear-gradient(135deg,rgba(var(--color-text-rgb),0.090) 0%,rgba(var(--color-text-rgb),0.020) 38%,transparent 60%);
+  --glass-shadow:0 16px 44px rgba(var(--color-shadow-rgb),0.340);
+  --glass-ambient-1:rgba(var(--color-text-2-rgb),0.300);
+  --glass-ambient-2:rgba(var(--color-text-2-rgb),0.240);
+  --glass-ambient-3:rgba(var(--color-text-rgb),0.120);
 }
-html[data-glass=true][data-theme=amoled]{--glass-fill:rgba(41,41,41,.30);--glass-fill-strong:rgba(16,16,16,.6);--glass-solid:rgba(12,12,12,.94);--glass-ambient-1:rgba(134,134,134,.22);--glass-ambient-2:rgba(99,99,99,.18)}
+html[data-glass=true][data-theme=amoled]{--glass-fill:rgba(var(--color-surface-rgb),0.300);--glass-fill-strong:rgba(var(--color-surface-rgb),0.600);--glass-solid:rgba(var(--color-surface-rgb),0.940);--glass-ambient-1:rgba(var(--color-text-2-rgb),0.220);--glass-ambient-2:rgba(var(--color-surface-rgb),0.180)}
 html[data-glass=true][data-theme=light]{
-  --glass-fill:rgba(243,243,243,.30);--glass-fill-strong:rgba(249,249,249,.62);--glass-solid:rgba(249,249,249,.94);
-  --glass-edge:rgba(122,122,122,.30);--glass-shine:rgba(255,255,255,.75);
-  --glass-sheen:linear-gradient(135deg,rgba(255,255,255,.55) 0%,rgba(255,255,255,.12) 40%,transparent 62%);
-  --glass-shadow:0 14px 36px rgba(40,40,40,.14);
-  --glass-ambient-1:rgba(150,150,150,.32);--glass-ambient-2:rgba(140,140,140,.24);--glass-ambient-3:rgba(194,194,194,.35);
+  --glass-fill:rgba(var(--color-text-rgb),0.300);--glass-fill-strong:rgba(var(--color-text-rgb),0.620);--glass-solid:rgba(var(--color-text-rgb),0.940);
+  --glass-edge:rgba(var(--color-text-2-rgb),0.300);--glass-shine:rgba(var(--color-text-rgb),0.750);
+  --glass-sheen:linear-gradient(135deg,rgba(var(--color-text-rgb),0.550) 0%,rgba(var(--color-text-rgb),0.120) 40%,transparent 62%);
+  --glass-shadow:0 14px 36px rgba(var(--color-shadow-rgb),0.140);
+  --glass-ambient-1:rgba(var(--color-text-2-rgb),0.320);--glass-ambient-2:rgba(var(--color-text-2-rgb),0.240);--glass-ambient-3:rgba(var(--color-text-rgb),0.350);
 }
 
 /* Fundo ambiente estático: dá ao vidro algo para desfocar. Sem animação. */
@@ -36,24 +36,24 @@ html[data-glass=true] :is(#home-screen,#files-screen,#settings-screen,.workspace
 html[data-glass=true] :is(.bottom-dock,dialog,#expanded-player.is-expanded .player-queixo,.expanded-volume,.volume-popover,.queue-panel.open){
   background:var(--glass-sheen),var(--glass-fill);
   -webkit-backdrop-filter:blur(var(--glass-blur)) saturate(150%);backdrop-filter:blur(var(--glass-blur)) saturate(150%);
-  border:1px solid var(--glass-edge);box-shadow:inset 0 1px 0 var(--glass-shine),var(--glass-shadow)}
+  border:1px solid var(--glass-edge);box-shadow:var(--shadow-none)}
 /* Modais carregam mais texto: um pouco mais de corpo no vidro. :not(#_) só eleva a especificidade. */
 html[data-glass=true] dialog:not(#_){background:var(--glass-sheen),var(--glass-fill-strong)}
-html[data-glass=true] dialog::backdrop{background:rgba(6,6,6,.42);-webkit-backdrop-filter:none;backdrop-filter:none}
-html[data-glass=true][data-theme=light] dialog::backdrop{background:rgba(43,43,43,.18)}
-html[data-glass=true] .bottom-dock .section-navigation>button.active{background:rgba(194,194,194,.14);box-shadow:inset 0 1px 0 rgba(255,255,255,.10)}
-html[data-glass=true][data-theme=light] .bottom-dock .section-navigation>button.active{background:rgba(69,69,69,.12)}
+html[data-glass=true] dialog::backdrop{background:rgba(var(--color-surface-rgb),0.420);-webkit-backdrop-filter:none;backdrop-filter:none}
+html[data-glass=true][data-theme=light] dialog::backdrop{background:rgba(var(--color-active-rgb),0.180)}
+html[data-glass=true] .bottom-dock .section-navigation>button.active{background:rgba(var(--color-surface-rgb),0.140);box-shadow:var(--shadow-none)}
+html[data-glass=true][data-theme=light] .bottom-dock .section-navigation>button.active{background:rgba(var(--color-active-rgb),0.120)}
 
 /* Cartões e painéis: transparência e borda de luz, sem desfoque. */
 html[data-glass=true] :is(#home-screen .hero,#home-screen .home-playlist,.highlight-card,.recent-card,.playlist-card,.album-card,.identify-music,#files-screen .identify-music,.settings-content .settings-section){
-  background:var(--glass-sheen),var(--glass-fill);border:1px solid var(--glass-edge);box-shadow:inset 0 1px 0 var(--glass-shine)}
-html[data-glass=true] .settings-content .settings-section{border-radius:24px;padding:4px 18px 18px;margin-top:14px}
+  background:var(--glass-sheen),var(--glass-fill);border:1px solid var(--glass-edge);box-shadow:var(--shadow-none)}
+html[data-glass=true] .settings-content .settings-section{border-radius:var(--radius-card);padding:4px 18px 18px;margin-top:14px}
 html[data-glass=true] .settings-content .settings-section .settings-row,html[data-glass=true] .settings-content .settings-section .settings-link{border-color:var(--glass-edge)}
 
 /* Controles do player: pílulas de vidro. O botão de play continua sólido para manter o destaque. */
 html[data-glass=true] #expanded-player.is-expanded{background:var(--bg);isolation:isolate}
 html[data-glass=true] #expanded-player.is-expanded :is(.expanded-actions>.icon-button,.expanded-like,.back-to-library,.expanded-bottom-tools>button,.expanded-header .icon-button){
-  background:var(--glass-sheen),var(--glass-fill);border:1px solid var(--glass-edge);box-shadow:inset 0 1px 0 var(--glass-shine);
+  background:var(--glass-sheen),var(--glass-fill);border:1px solid var(--glass-edge);box-shadow:var(--shadow-none);
   -webkit-backdrop-filter:none;backdrop-filter:none}
 /* O fundo do player já é a capa desfocada: desfocar de novo o queixo e os botões não muda nada na tela,
    mas pesa a cada quadro ao arrastar o player. Aqui eles usam só transparência e borda de luz. */
@@ -71,3 +71,4 @@ html[data-glass=true] #expanded-player.is-expanded .expanded-bottom-tools{border
 /* Seletor de estilo (vale para os dois estilos): ocupa a linha inteira para o nome não cortar. */
 .settings-content .settings-row:has(#settings-style){flex-wrap:wrap}
 .settings-content .settings-row #settings-style{flex:1 0 100%;max-width:none;width:100%}
+

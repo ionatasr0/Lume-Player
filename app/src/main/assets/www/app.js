@@ -40,7 +40,7 @@ import {commitDirectTracks,isDirectTrack} from './android-library.js';
 import {setupMusicDiscovery} from './music-discovery-ui.js';
 import {collectMusic} from './music-discovery.js';
 import {hashBlob} from './content-hash.js';
-import {applyAppearance,cleanAppearance,systemTheme,resolveTheme} from './appearance.js';
+import {applyAppearance,cleanAppearance} from './appearance.js';
 import {EQ_FREQUENCIES,cleanEqualizer,frequencyLabel} from './equalizer.js';
 import {setupEqualizer} from './android-equalizer.js';
 import {setupSectionNavigation,bindSectionSwipe,miniPlayerVisible,mainPlaylist} from './navigation.js';
@@ -65,14 +65,8 @@ const trackOverrides={};
 for(const track of demos){const edit=saved.trackOverrides?.[track.id];if(edit&&typeof edit==='object'){const clean=cleanTrackEdit(edit,track);if(clean){trackOverrides[track.id]=clean;Object.assign(track,clean);}}}
 const storedFavorites = Array.isArray(saved.favorites) ? saved.favorites.filter(id => typeof id === 'string') : [];
 const state = { normalize:saved.normalize!==false, dynamicBackground:cleanBackground(saved.dynamicBackground), section:'home', homePlaylistId:typeof saved.homePlaylistId==='string' ? saved.homePlaylistId : null, tracks:[...demos], favorites:new Set(storedFavorites), filter:'collection', query:'', sort:'recent', currentId:null, queue:[], baseQueue:[], shuffle:false, ...cleanAppearance(saved), equalizer:cleanEqualizer(saved.equalizer), repeat:['off','all','one'].includes(saved.repeat) ? saved.repeat : 'off', importing:false, expanded:false, layoutMode:'expanded', animations:saved.animations!==false,launchAnimation:saved.launchAnimation!==false,iconCascade:saved.iconCascade!==false,autoAddDevice:saved.autoAddDevice===true, swipeTabs:saved.swipeTabs!==false, barCollapsed:saved.barCollapsed===true };
-// 0.200: quem estava no Escuro padrão passa a seguir o celular (Automático). Branco e AMOLED escolhidos ficam.
-if(saved.themeVersion!==2&&(!saved.theme||saved.theme==='dark'))state.theme='auto';
-// 0.200 b3: o Escuro virou preto profundo; quem usava AMOLED passa para o Escuro (são iguais agora).
-if(state.theme==='amoled')state.theme='dark';
-// O celular trocou de claro/escuro (ou o app voltou para a tela): reaplica se estiver em Automático.
-globalThis.__ondaSystemTheme=()=>{if(state.theme==='auto')updateAppearance();};
-matchMedia?.('(prefers-color-scheme: light)')?.addEventListener?.('change',()=>globalThis.__ondaSystemTheme());
-document.addEventListener('visibilitychange',()=>{if(!document.hidden)globalThis.__ondaSystemTheme();});
+// Os três temas são escolhas explícitas. Automático antigo é resolvido uma vez na migração.
+globalThis.__ondaSystemTheme=()=>{};
 let requestedExpanded=state.expanded;
 let modeAnimation=null,modeSerial=0,waveVisualizer=null;
 let volumeReturnFocus=null,volumeLimitNotified=false;
@@ -128,15 +122,14 @@ function saveSettings() {
     favorites:[...state.favorites],trackOverrides,currentId:libraryLoaded?state.currentId:saved.currentId,
     queue:libraryLoaded?[...state.queue]:saved.queue,baseQueue:libraryLoaded?[...state.baseQueue]:saved.baseQueue,shuffle:libraryLoaded?state.shuffle:saved.shuffle,
     volume:sound.volume,muted:sound.muted,repeat:state.repeat,layoutMode:'expanded',animations:state.animations,launchAnimation:state.launchAnimation,iconCascade:state.iconCascade,autoAddDevice:state.autoAddDevice,normalize:state.normalize!==false,swipeTabs:state.swipeTabs,
-    barCollapsed:state.barCollapsed,homePlaylistId:state.homePlaylistId,theme:state.theme,themeVersion:2,glass:state.glass,equalizer:state.equalizer,coverStyle:playerView.coverStyle,lyricsOpen:playerView.lyricsOpen,dynamicBackground:state.dynamicBackground
+    barCollapsed:state.barCollapsed,homePlaylistId:state.homePlaylistId,theme:state.theme,themeVersion:3,glass:state.glass,equalizer:state.equalizer,coverStyle:playerView.coverStyle,lyricsOpen:playerView.lyricsOpen,dynamicBackground:state.dynamicBackground
   })); } catch {}
 }
 
 function updateAppearance() {
   applyAppearance(document.documentElement,state);
-  const shown=resolveTheme(state.theme,systemTheme()); // Automático: o tema que o celular está usando agora
-  globalThis.OndaAndroid?.setAppearance?.(shown);
-  document.querySelector('meta[name="theme-color"]').content=shown==='light'?'#f5f5f5':'#000000';
+  globalThis.OndaAndroid?.setAppearance?.(state.theme);
+  document.querySelector('meta[name="theme-color"]').content=getComputedStyle(document.documentElement).getPropertyValue('--color-bg').trim();
   $('settings-theme').value=state.theme;$('settings-style').value=state.glass?'glass':'original';$('settings-cover-style').value=playerView.coverStyle;$('settings-background').value=state.dynamicBackground;
 }
 
