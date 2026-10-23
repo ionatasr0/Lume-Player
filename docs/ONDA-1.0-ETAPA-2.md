@@ -25,9 +25,7 @@ A reaplicacao dos temas preserva a splash de agua (queda, respingos, ondulacoes,
 
 ## Estado da entrega
 
-A publicacao foi interrompida. Este checkpoint contem o codigo local. As branches remotas beta/1.0 e beta/1.0-tokens ainda apontam para as entregas anteriores. Ainda nao existe PR ou APK da Etapa 2.
-
-Antes de publicar, repetir as verificacoes, consolidar os temas sobre a base correta preservando o historico e abrir beta/1.0-navegacao com PR para beta/1.0. Aguardar testes, compilacao, lint e assinatura Android. O APK anterior da Etapa 1 nao contem esta correcao.
+Base corrigida publicada em beta/1.0 a partir de 6117235. Navegacao isolada em beta/1.0-navegacao; incorporada a beta/1.0 como base da Etapa 3. O APK anterior da Etapa 1 deve ser substituido pela compilacao integrada.
 
 ## Teste no aparelho apos a compilacao
 
