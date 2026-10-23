@@ -64,6 +64,11 @@ final class ExternalOpen {
     if(uri==null||!isMedia(mime,name)||isVideo(mime,name))return null;
     String id=idFor(uri);entries.put(id,new Entry(uri,mime==null||mime.isEmpty()?"audio/*":mime,name,size,false));return id;
   }
+  /** 1.0 beta: vídeo da Biblioteca › Vídeos (MediaStore, já validado em DeviceVideos) para tocar nesta sessão. */
+  static String registerVideo(Uri uri,String mime,String name,long size){
+    if(uri==null)return null;
+    String id=idFor(uri);entries.put(id,new Entry(uri,mime==null||mime.isEmpty()?"video/mp4":mime,name,size,true));return id;
+  }
   static boolean has(String id){return id!=null&&entries.containsKey(id);}
   static Uri uri(String id){Entry e=id==null?null:entries.get(id);return e==null?null:e.uri;}
   static Entry entry(String id){return id==null?null:entries.get(id);}

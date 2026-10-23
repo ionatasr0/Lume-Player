@@ -2,6 +2,7 @@ import {trackFormatLabel,setupFolderSourceKeys} from './main-screens.js';
 import {bindMiniplayerDrag} from './miniplayer.js';
 import {setupPlayerBeta,playbackOrigin} from './player-beta.js';
 import {setupSettingsBeta} from './settings-beta.js';
+import {setupDeviceVideos,deviceVideoMeta} from './videos-beta.js';
 import {createExplorerPanel,setupExplorer,commitExplorerRecords,createLibraryMutationQueue} from './android-explorer.js';
 import {cleanBackground,averageColor} from './android-ambient.js';
 import {setupLaunchIntro} from './android-launch.js';
@@ -86,7 +87,7 @@ let loadingVersion = 0;
 let viewReturnFocus = null;
 let offlineControls = null;
 let musicDiscoveryControls=null;
-let progressNodes=null,homeShell=null,libraryPins=null,videoPlayer=null,libraryVideos=[],videoMenuOpen=null,playerLayout=null,libraryEngine=null,playerModes=null;
+let progressNodes=null,homeShell=null,libraryPins=null,videoPlayer=null,deviceVideos=null,videosShown=false,libraryVideos=[],videoMenuOpen=null,playerLayout=null,libraryEngine=null,playerModes=null;
 let playerView=migratePlayerSettings(saved);
 const explorerPanel=createExplorerPanel();
 let explorerControls=null,explorerOpen=false,welcomeControls=null;
@@ -391,17 +392,33 @@ function renderGroups(){
 // 0.14.15.2: Biblioteca → Vídeos (à parte das músicas; tocam no player de vídeo).
 const videoMeta=v=>[v.duration?formatClock(v.duration):'',v.format||'',v.fileSize>0?`${(v.fileSize/1048576).toFixed(v.fileSize>104857600?0:1).replace('.',',')} MB`:''].filter(Boolean).join(' · ');
 function renderVideos(){
-  $('collection-videos').textContent=libraryVideos.length?String(libraryVideos.length):'';
-  const show=state.filter==='videos';$('video-browser').hidden=!show;if(!show)return false;
+  const videoTotal=(deviceVideos?.count()||0)+libraryVideos.length;$('collection-videos').textContent=videoTotal?String(videoTotal):'';
+  const show=state.filter==='videos';$('video-browser').hidden=!show;if(!show){videosShown=false;return false;}
+  deviceVideos?.render({query:state.query,libraryVideos:libraryVideos.length,refresh:!videosShown});videosShown=true;
   const q=state.query.trim().toLocaleLowerCase('pt-BR'),list=libraryVideos.filter(v=>!q||`${v.title} ${v.fileName}`.toLocaleLowerCase('pt-BR').includes(q)).sort((a,b)=>(b.addedAt||0)-(a.addedAt||0));
-  $('video-note').textContent=libraryVideos.length?`${libraryVideos.length} ${libraryVideos.length===1?'vídeo':'vídeos'} no Onda. Os arquivos continuam onde estão.`:'';
+  $('video-note').textContent=libraryVideos.length?`${libraryVideos.length} ${libraryVideos.length===1?'vídeo':'vídeos'} no Onda. Os arquivos continuam onde estão.`:'Vídeo fora da lista? Escolha o arquivo.';
   $('video-grid').innerHTML=list.length?list.map(v=>`<div class="video-card" data-video-id="${escape(v.id)}"><button type="button" class="video-open" data-open-video="${escape(v.id)}" aria-label="Assistir ${escape(v.title)}"><span class="video-thumb"><img src="${escape(v.artwork)}" alt="" loading="lazy" decoding="async" data-video-thumb>${v.duration?`<span class="video-duration">${formatClock(v.duration)}</span>`:''}<span class="video-play">${icon('play')}</span></span><span class="video-text"><strong>${escape(v.title)}</strong><small>${escape(videoMeta(v))}</small></span></button><button type="button" class="video-menu" data-video-menu="${escape(v.id)}" aria-label="Opções de ${escape(v.title)}" aria-expanded="${videoMenuOpen===v.id}">${icon('more')}</button>${videoMenuOpen===v.id?`<button type="button" class="subtle-button video-remove" data-remove-video="${escape(v.id)}">${icon('trash')} Tirar do Onda</button>`:''}</div>`).join('')
-    :`<p class="video-empty">${q?'Nenhum vídeo com esse nome.':'Seus vídeos MP4 aparecem aqui. Toque em “Escolher vídeos” para trazer do aparelho, ou abra um vídeo de outro app com o Onda.'}</p>`;
+    :libraryVideos.length&&q?`<p class="video-empty">Nenhum vídeo adicionado com esse nome.</p>`:'';
   return true;
 }
 function openVideo(v){
   if(!v)return;
-  videoPlayer?.open({id:v.id,title:v.title,subtitle:videoMeta(v)||v.storageLabel||'',url:v.url,poster:v.artwork,duration:v.duration});
+  const entry=x=>({id:x.id,title:x.title,subtitle:videoMeta(x)||x.storageLabel||'',url:x.url,poster:x.artwork,duration:x.duration,audioId:x.id});
+  videoPlayer?.open(entry(v),{related:libraryVideos.filter(x=>x.url).map(entry)});
+}
+// 1.0 beta: vídeos do aparelho viram um registro da sessão só quando abertos (mesmo caminho do "Abrir com Onda").
+const deviceVideoEntry=item=>({id:item.id,mediaId:item.mediaId,title:item.title,subtitle:deviceVideoMeta(item),folder:item.folder,poster:item.poster,duration:item.duration,width:item.width,height:item.height});
+function resolveVideo(entry){
+  if(entry?.url)return entry;if(!entry?.mediaId)return null;
+  let id='';try{id=globalThis.OndaAndroid?.openDeviceVideo?.(entry.mediaId)||'';}catch{}
+  return id?{...entry,url:`native-media/${id}`,audioId:id}:null;
+}
+// "Ouvir só o áudio": o mesmo arquivo vai para o player de música, sem entrar na biblioteca.
+function listenVideoAudio(entry){
+  const id=entry?.audioId;if(!id)return false;
+  const track={id,title:entry.title||'Vídeo',artist:entry.folder||'Áudio do vídeo',album:'',kind:'audio',duration:entry.duration||0,url:`native:${id}`,artwork:entry.poster||'assets/local-video.svg',external:true};
+  const index=state.tracks.findIndex(t=>t.id===id);if(index>=0)state.tracks[index]=track;else state.tracks.push(track);
+  chooseTrack(id,[id],false,{allowDemos:true});return true;
 }
 async function addVideos(records){
   await dbReady;if(!db)throw Error('O armazenamento está indisponível. Tente novamente.');
@@ -1209,7 +1226,8 @@ function setupWorkspace() {
     openArtist:name=>{state.query=name;$('search').value=name;setFilter('all',true);}
   });
   // 0.14.15.2: player de vídeo (abre por cima; pausa a música) e a seção Vídeos.
-  videoPlayer=setupVideoPlayer({notify:toast,pauseMusic:()=>{if(isPlaying())audio.pause();}});
+  videoPlayer=setupVideoPlayer({notify:toast,pauseMusic:()=>{if(isPlaying())audio.pause();},resolve:resolveVideo,listenAudio:listenVideoAudio});
+  deviceVideos=setupDeviceVideos({browser:$('video-browser'),notify:toast,open:(item,list)=>videoPlayer.open(deviceVideoEntry(item),{related:list.map(deviceVideoEntry)}),onChange:()=>{if(libraryLoaded)renderLibrary();}});
   $('video-grid').addEventListener('click',event=>{
     const open=event.target.closest('[data-open-video]');if(open){openVideo(libraryVideos.find(v=>v.id===open.dataset.openVideo));return;}
     const menu=event.target.closest('[data-video-menu]');if(menu){videoMenuOpen=videoMenuOpen===menu.dataset.videoMenu?null:menu.dataset.videoMenu;renderLibrary();return;}

@@ -117,6 +117,10 @@ public final class MainActivity extends Activity {
             String id=name.substring("www/native-media/".length());if(!validId(id))return blocked();
             return NativeMediaStream.open(MainActivity.this,id,request.getRequestHeaders());
           }
+          if(name.startsWith("www/native-video-thumb/")){
+            String id=name.substring("www/native-video-thumb/".length()).replaceFirst("\\.jpg$","");if(!DeviceVideos.validId(id))return blocked();
+            return DeviceVideos.thumb(MainActivity.this,id);
+          }
           if(name.startsWith("www/native-thumb/")){
             String id=name.substring("www/native-thumb/".length()).replaceFirst("\\.jpg$","");if(!validId(id))return blocked();
             return NativeThumbs.open(MainActivity.this,id);
@@ -219,6 +223,7 @@ public final class MainActivity extends Activity {
 
   @Override protected void onActivityResult(int request,int result,Intent data) {
     super.onActivityResult(request,result,data);
+    if(request==62){String id=pendingSubtitleRequest;pendingSubtitleRequest=null;if(id!=null)readSubtitle(id,result==RESULT_OK&&data!=null?data.getData():null);return;}
     if(request==49){
       String id=pendingExplorerTree;pendingExplorerTree=null;if(id==null)return;
       if(result!=RESULT_OK||data==null||data.getData()==null){explorer.error(id,"Seleção cancelada. Suas pastas foram mantidas.");return;}
@@ -287,6 +292,7 @@ public final class MainActivity extends Activity {
   }
   @Override public void onRequestPermissionsResult(int request,String[] permissions,int[] grants){
     super.onRequestPermissionsResult(request,permissions,grants);
+    if(request==51){notifyVideoPermission(DeviceVideos.permitted(this));return;}
     if(request==50){String id=pendingExplorerPermission;pendingExplorerPermission=null;if(id!=null)explorer.roots(id);return;}
     if(request!=43||pendingMusicRequest==null)return;
     String id=pendingMusicRequest;boolean flac=pendingMusicFlac;pendingMusicRequest=null;
@@ -322,6 +328,7 @@ public final class MainActivity extends Activity {
   private void applyVideoMode(boolean on){
     Window window=getWindow();
     if(on)window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);else window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+    if(!on){WindowManager.LayoutParams params=window.getAttributes();params.screenBrightness=WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE;window.setAttributes(params);videoPipAuto=false;}
     if(Build.VERSION.SDK_INT>=30){
       WindowInsetsController controller=window.getInsetsController();
       if(controller!=null){
@@ -333,6 +340,42 @@ public final class MainActivity extends Activity {
       window.getDecorView().setSystemUiVisibility(flags);
     }
     if(!on)setRequestedOrientation(android.content.pm.ActivityInfo.SCREEN_ORIENTATION_USER);
+  }
+  // 1.0 beta — player de vídeo: permissão de vídeos, PiP, legendas.
+  private String pendingSubtitleRequest=null;
+  private volatile boolean videoPipAuto=false;
+  private volatile int pipWidth=16,pipHeight=9;
+  private void notifyVideoPermission(boolean granted){main.post(()->{if(web!=null)web.evaluateJavascript("window.__ondaVideoPermission && window.__ondaVideoPermission("+granted+")",null);});}
+  private boolean enterVideoPip(){
+    if(!getPackageManager().hasSystemFeature(PackageManager.FEATURE_PICTURE_IN_PICTURE))return false;
+    int w=Math.max(1,pipWidth),h=Math.max(1,pipHeight);double ratio=(double)w/h;
+    if(ratio>2.39){w=239;h=100;}else if(ratio<1/2.39){w=100;h=239;}
+    try{return enterPictureInPictureMode(new android.app.PictureInPictureParams.Builder().setAspectRatio(new android.util.Rational(w,h)).build());}catch(RuntimeException e){return false;}
+  }
+  @Override protected void onUserLeaveHint(){super.onUserLeaveHint();if(videoPipAuto)enterVideoPip();}
+  @Override public void onPictureInPictureModeChanged(boolean inPip,Configuration config){
+    super.onPictureInPictureModeChanged(inPip,config);
+    if(web!=null)web.evaluateJavascript("window.__ondaPip && window.__ondaPip("+inPip+")",null);
+  }
+  private void readSubtitle(String request,Uri uri){
+    new Thread(()->{
+      JSONObject message=new JSONObject();
+      try{
+        message.put("requestId",request);
+        if(uri==null){message.put("cancelled",true);}
+        else{
+          String name=uri.getLastPathSegment();
+          try(android.database.Cursor cursor=getContentResolver().query(uri,new String[]{android.provider.OpenableColumns.DISPLAY_NAME},null,null,null)){if(cursor!=null&&cursor.moveToFirst()&&!cursor.isNull(0))name=cursor.getString(0);}catch(RuntimeException ignored){}
+          ByteArrayOutputStream out=new ByteArrayOutputStream();byte[] buffer=new byte[16*1024];
+          try(InputStream input=getContentResolver().openInputStream(uri)){
+            if(input==null)throw new FileNotFoundException();int n;
+            while((n=input.read(buffer))!=-1){out.write(buffer,0,n);if(out.size()>1048576)throw new IOException("too large");}
+          }
+          message.put("name",name==null?"":name).put("text",out.toString("UTF-8"));
+        }
+      }catch(Exception e){try{message.put("error",true);}catch(org.json.JSONException ignored){}}
+      main.post(()->{if(web!=null)web.evaluateJavascript("window.__ondaSubtitle && window.__ondaSubtitle("+message.toString()+")",null);});
+    }).start();
   }
   @Override protected void onPause(){visible=false;SpectrumTap tap=PlaybackService.audioLabSpectrumTap();if(tap!=null)tap.lease(false);super.onPause();}
   @Override protected void onResume(){super.onResume();visible=true;if(web!=null)web.onResume();publishState(PlaybackService.snapshot);if(web!=null)web.evaluateJavascript("window.__ondaLibraryResume && window.__ondaLibraryResume()",null);}
@@ -415,6 +458,37 @@ public final class MainActivity extends Activity {
         info.put("output",audioOutputLabel());
       }catch(org.json.JSONException ignored){}
       return info.toString();
+    }
+    // 1.0 beta — Biblioteca › Vídeos e player de vídeo.
+    @JavascriptInterface public String deviceVideos(){return DeviceVideos.list(MainActivity.this).toString();}
+    @JavascriptInterface public String openDeviceVideo(String mediaId){String id=DeviceVideos.register(MainActivity.this,mediaId);return id==null?"":id;}
+    @JavascriptInterface public void requestVideoPermission(){main.post(()->{if(DeviceVideos.permitted(MainActivity.this))notifyVideoPermission(true);else requestPermissions(new String[]{DeviceVideos.permission()},51);});}
+    @JavascriptInterface public void videoPip(boolean auto,int width,int height){videoPipAuto=auto;if(width>0&&height>0){pipWidth=width;pipHeight=height;}}
+    @JavascriptInterface public void enterPip(){main.post(()->enterVideoPip());}
+    @JavascriptInterface public float screenBrightness(){
+      float value=getWindow().getAttributes().screenBrightness;
+      if(value>=0)return value;
+      try{return android.provider.Settings.System.getInt(getContentResolver(),android.provider.Settings.System.SCREEN_BRIGHTNESS)/255f;}catch(android.provider.Settings.SettingNotFoundException e){return .5f;}
+    }
+    @JavascriptInterface public void setScreenBrightness(float level){
+      main.post(()->{WindowManager.LayoutParams params=getWindow().getAttributes();params.screenBrightness=level<0?WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE:Math.max(.02f,Math.min(1f,level));getWindow().setAttributes(params);});
+    }
+    @JavascriptInterface public float mediaVolume(){
+      android.media.AudioManager audio=(android.media.AudioManager)getSystemService(Context.AUDIO_SERVICE);if(audio==null)return 0f;
+      int max=audio.getStreamMaxVolume(android.media.AudioManager.STREAM_MUSIC);return max>0?audio.getStreamVolume(android.media.AudioManager.STREAM_MUSIC)/(float)max:0f;
+    }
+    @JavascriptInterface public void setMediaVolume(float level){
+      android.media.AudioManager audio=(android.media.AudioManager)getSystemService(Context.AUDIO_SERVICE);if(audio==null)return;
+      int max=audio.getStreamMaxVolume(android.media.AudioManager.STREAM_MUSIC);
+      audio.setStreamVolume(android.media.AudioManager.STREAM_MUSIC,Math.round(Math.max(0f,Math.min(1f,level))*max),0);
+    }
+    @JavascriptInterface public void chooseSubtitle(String request){
+      if(!validId(request))return;
+      main.post(()->{
+        pendingSubtitleRequest=request;
+        Intent picker=new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*");
+        try{startActivityForResult(picker,62);}catch(ActivityNotFoundException e){pendingSubtitleRequest=null;readSubtitle(request,null);}
+      });
     }
     // Só os dois endereços do projeto; qualquer outro valor é recusado.
     @JavascriptInterface public boolean openLink(String which){
