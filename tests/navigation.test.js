@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {miniPlayerVisible,mainPlaylist,bindSectionSwipe,setupSectionNavigation} from '../app/src/main/assets/www/navigation.js';
+import {miniPlayerVisible,mainPlaylist,bindSectionSwipe,setupSectionNavigation,setupResponsiveNavigation} from '../app/src/main/assets/www/navigation.js';
 
 test('the mini-player follows the section and active track, including compact mode',()=>{
   assert.equal(miniPlayerVisible({section:'settings',hasTrack:true}),true);
@@ -80,4 +80,23 @@ test('visible navigation works with keyboard and section swipes stop at the boun
   nav.step(1);assert.equal(nav.active,'settings');assert.equal(library.hidden,true);
   nav.step(1);assert.equal(nav.active,'search');assert.equal(library.hidden,false);nav.step(1);assert.equal(nav.active,'search');
   buttons[4].send('keydown',{key:'Home'});assert.equal(nav.active,'home');
+});
+
+
+
+test('rotation restores the pre-resize scroll, changes only aria orientation and releases listeners',()=>{
+ const listeners=new Map(),mediaListeners=new Map(),frames=new Map(),attrs={},media={matches:false,addEventListener:(n,f)=>mediaListeners.set(n,f),removeEventListener:n=>mediaListeners.delete(n)};
+ let next=0;const win={innerWidth:390,innerHeight:844,scrollY:480,matchMedia:()=>media,addEventListener:(n,f)=>listeners.set(n,f),removeEventListener:n=>listeners.delete(n),requestAnimationFrame:f=>{frames.set(++next,f);return next;},cancelAnimationFrame:n=>frames.delete(n),scrollTo:({top})=>{win.scrollY=top;}};
+ const nav={setAttribute:(n,v)=>attrs[n]=v};const api=setupResponsiveNavigation({nav,win});assert.equal(attrs['aria-orientation'],'horizontal');
+ win.innerWidth=844;win.innerHeight=390;media.matches=true;win.scrollY=35;listeners.get('scroll')();listeners.get('resize')();mediaListeners.get('change')();
+ for(const f of frames.values())f();frames.clear();assert.equal(win.scrollY,480);assert.equal(attrs['aria-orientation'],'vertical');
+ win.scrollY=725;listeners.get('scroll')();win.innerWidth=390;win.innerHeight=844;media.matches=false;listeners.get('resize')();for(const f of frames.values())f();
+ assert.equal(win.scrollY,725);assert.equal(attrs['aria-orientation'],'horizontal');api.destroy();assert.equal(listeners.size,0);assert.equal(mediaListeners.size,0);
+});
+
+test('rail keyboard supports Up/Down without a separate navigation state',()=>{
+ const library=element(),panels={home:element(),folders:library,files:library,settings:element(),search:library},buttons=['home','folders','files','settings','search'].map(id=>element(id,'tab'));
+ const nav=setupSectionNavigation({panels,buttons,motionEnabled:()=>false,onChange(){},readScroll:()=>0,writeScroll(){}});
+ buttons[0].send('keydown',{key:'ArrowDown'});assert.equal(nav.active,'folders');assert.equal(buttons[1].focused,true);
+ buttons[1].send('keydown',{key:'ArrowUp'});assert.equal(nav.active,'home');assert.equal(buttons[0].focused,true);
 });

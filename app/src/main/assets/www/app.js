@@ -43,13 +43,14 @@ import {hashBlob} from './content-hash.js';
 import {applyAppearance,cleanAppearance} from './appearance.js';
 import {EQ_FREQUENCIES,cleanEqualizer,frequencyLabel} from './equalizer.js';
 import {setupEqualizer} from './android-equalizer.js';
-import {setupSectionNavigation,bindSectionSwipe,miniPlayerVisible,mainPlaylist} from './navigation.js';
+import {setupSectionNavigation,setupResponsiveNavigation,bindSectionSwipe,miniPlayerVisible,mainPlaylist} from './navigation.js';
 import {setupLibraryPins} from './android-library-pins.js';
 import {bindMarquee} from './android-marquee.js';
 import {setupVideoPlayer,formatClock} from './android-video.js';
 
 const $ = id => document.getElementById(id);
 const audio = createNativeMedia($('audio'));
+setupResponsiveNavigation({nav:$('onda-navigation')});
 const icon = name => `<svg aria-hidden="true"><use href="#i-${name}"/></svg>`;
 const escape = value => String(value ?? '').replace(/[&<>"']/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c]));
 let saved = {};
