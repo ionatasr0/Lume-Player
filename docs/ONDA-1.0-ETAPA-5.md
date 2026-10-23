@@ -4,7 +4,7 @@ Branch: beta/1.0-player, PR para beta/1.0. Base: Etapa 4 (beta/1.0-telas, PR #21
 
 ## Mudanças
 
-- Cabeçalho: fechar (círculo de 44dp) à esquerda, "TOCANDO DE" com a origem da fila no centro e EQ à direita, que continua abrindo o Audio Lab. A logo e a saudação saem do player.
+- Cabeçalho: fechar (círculo de 44dp) à esquerda, "TOCANDO DE" com a origem da fila no centro e EQ à direita. Nesta etapa o EQ ainda abria o equalizador de 10 bandas; a Etapa 8 fez ele abrir o Audio Lab. A logo e a saudação saem do player.
 - Origem da fila: ao tocar a partir de uma lista (pasta, álbum, artista, playlist, favoritas, busca, Início), o nome da tela ou do título visível fica guardado e aparece no cabeçalho. Sem origem conhecida, mostra "Minha Biblioteca".
 - Capa limitada a 300dp no retrato e 316dp na paisagem, raio 24.
 - Título em uma linha (26dp no retrato, 28dp na paisagem), favoritar em círculo de 44dp, artista e selo de qualidade na mesma linha. Status, álbum, onda decorativa, origem do arquivo e volume do player ficam escondidos no modo música.
@@ -34,5 +34,5 @@ Regressões: navegação, miniplayer, telas, temas e splash continuam passando. 
 2. Tocar uma pasta, um álbum, uma playlist e uma busca; conferir "TOCANDO DE" em cada caso.
 3. Girar o aparelho com o player aberto: a música não reinicia e a próxima faixa muda de lugar.
 4. Na paisagem, abrir Mais pelos três pontos e a fila pela próxima faixa.
-5. EQ abre o Audio Lab; Letras, Timer e Playlist funcionam como antes.
+5. EQ abre o equalizador (Audio Lab a partir da Etapa 8); Letras, Timer e Playlist funcionam como antes.
 6. TalkBack: fechar, EQ, três pontos e favoritar com rótulos.

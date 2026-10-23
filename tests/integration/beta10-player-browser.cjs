@@ -66,6 +66,8 @@ function init(){
  // Lyrics mode keeps working.
  await page.locator('[data-lyrics-toggle]').click();await page.waitForTimeout(300);assert.equal(await page.evaluate(()=>document.getElementById('expanded-player').dataset.playerMode),'lyrics');await page.screenshot({path:path.join(out,'player-lyrics-390.png')});
  await page.locator('[data-lyrics-toggle]').click();await page.waitForTimeout(300);
+ // EQ opens the Audio Lab.
+ await page.locator('.player-eq').click();await page.waitForTimeout(300);assert.equal(await page.evaluate(()=>document.getElementById('onda-labs').open),true);assert.match(await page.locator('#labs-title').textContent(),/Audio Lab/);await page.evaluate(()=>document.getElementById('onda-labs').close());
  // Playing a folder names it in TOCANDO DE.
  await page.locator('#back-to-library').click();await page.waitForTimeout(450);
  await page.locator('#onda-navigation [data-section="folders"]').click();await page.locator('#folder-grid [data-tree-child="Music"]').click();await page.locator('#folder-tree-play').click();

@@ -1251,7 +1251,13 @@ function setupWorkspace() {
   $('playlist-search-toggle').addEventListener('click',()=>{$('playlist-search-field').hidden=false;$('playlist-search').focus();});
   $('playlist-search').addEventListener('input',event=>{state.query=event.target.value;$('search').value=state.query;renderLibrary();});
   $('playlist-search-close').addEventListener('click',()=>{$('playlist-search-field').hidden=true;$('playlist-search').value='';state.query='';$('search').value='';renderLibrary();$('playlist-search-toggle').focus();});
-  for(const button of document.querySelectorAll('[data-open-equalizer]'))button.addEventListener('click',()=>$('equalizer-dialog').showModal());
+  // 1.0 beta: o EQ do player abre o Audio Lab (ou o Pro, se estiver no comando); sem Audio Lab, o equalizador de 10 bandas.
+  let eqLabs=null;
+  for(const button of document.querySelectorAll('[data-open-equalizer]'))button.addEventListener('click',()=>{
+    const lab=eqLabs?.list().find(x=>x.id==='audio-lab');
+    if(lab){const pro=audio.audioLabState?.()?.pro&&eqLabs.list().some(x=>x.id==='audio-lab-pro');eqLabs.open(pro?'audio-lab-pro':'audio-lab');}
+    else $('equalizer-dialog').showModal();
+  });
   for(const button of document.querySelectorAll('[data-shuffle-toggle]'))button.addEventListener('click',()=>$('shuffle').click());
   for(const button of document.querySelectorAll('[data-repeat-toggle]'))button.addEventListener('click',()=>$('repeat').click());
   for(const button of document.querySelectorAll('[data-volume-popup]'))button.addEventListener('click',()=>setVolumePopover($('volume-popover').hidden));
@@ -1283,6 +1289,7 @@ function setupWorkspace() {
   const labs=setupLabs({escape,icon,notify:toast});
   registerAudioLabPro({labs,media:audio,notify:toast});
   registerAudioLab({labs,media:audio,notify:toast});
+  eqLabs=labs;
   labs.register({id:'onda-explorer',title:'Onda Explorer',description:'Explore pastas reais e adicione suas músicas à biblioteca.',icon:'library',status:'beta',order:4,open:(stage,{close})=>{close();globalThis.__ondaOpenExplorer?.();}});
   registerFade({labs,media:audio,notify:toast}); // Onda Labs: primeiro experimento
   playerModes=setupPlayerModes({panel:$('expanded-player'),media:audio,getTrack:current,initial:playerView,onChange:value=>{playerView=value;saveSettings();},seek:seekTo,motionEnabled:motionAllowed,notify:toast,layout:playerLayout,background:state.dynamicBackground});

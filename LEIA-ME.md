@@ -1,3 +1,16 @@
+# Onda Player — 1.0 beta — Interface nova
+
+**versionName 1.0-beta · versionCode 33.**
+- Navegação nova: barra com o ícone do app na vertical, trilho na esquerda na horizontal.
+- Miniplayer que se guarda deslizando para a direita.
+- Player de música reorganizado, com "Tocando de" e EQ abrindo o Audio Lab.
+- Configurações com versão, GitHub, dados do aparelho e perguntas frequentes.
+- Biblioteca › Vídeos com os vídeos do aparelho e player de vídeo novo (gestos, travar, PiP, legendas, "Ouvir só o áudio").
+
+[Notas](docs/RELEASE-1.0-beta.md).
+
+---
+
 # Onda Player — 0.14.15.2 — Mais leve, vídeo e "Abrir com Onda"
 
 **versionName 0.14.15.2 · versionCode 31.**
