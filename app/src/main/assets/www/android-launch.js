@@ -1,5 +1,5 @@
 // A brief visual welcome. It never calls the playback or library bridges.
-export function setupLaunchIntro({dialog,button,motionEnabled=()=>true,systemMotion,document:doc=globalThis.document,duration=1700,reveal=null,startedAt=globalThis.__ondaLaunchStartedAt}){
+export function setupLaunchIntro({dialog,button,motionEnabled=()=>true,systemMotion,document:doc=globalThis.document,duration=2400,reveal=null,startedAt=globalThis.__ondaLaunchStartedAt}){
   let started=false,finished=false,leaving=false,leaveTimer=null,finishTimer=null;
   function clear(){clearTimeout(leaveTimer);clearTimeout(finishTimer);leaveTimer=finishTimer=null;}
   function finish(){

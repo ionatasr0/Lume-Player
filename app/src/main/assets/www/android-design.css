@@ -95,3 +95,9 @@ body[data-section=folders] .folder-source{display:grid;grid-template-columns:1fr
 .folder-source>button{min-height:40px;border:0;border-radius:12px;background:none;color:var(--muted);font:inherit;font-size:14px;font-weight:600;cursor:pointer}
 .folder-source>button[aria-selected=true]{background:var(--accent-dark);color:var(--text)}
 .folder-source>button:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+
+/* Sem o "flash" azul do Android ao tocar (vinha de listas com clique delegado, rótulos e menus).
+   No lugar, um retorno discreto do próprio tema. */
+html,html *{-webkit-tap-highlight-color:transparent}
+:is(.collection-row,.folder-row,.group-row,.explorer-open,.folder-chip,.track-row,.album-card,.home-playlist-tile,.onda-menu-list>button,.folder-source>button):active{background-color:var(--accent-dark)}
+:is(.track-row,.collection-row):active{transition:background-color 0s}

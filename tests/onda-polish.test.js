@@ -113,3 +113,17 @@ test('Nada entra sozinho: "No aparelho" toca sem adicionar e só o que for marca
   assert.match(native,/void preview\(String request,String json\)/);assert.match(native,/JSONObject record=file\(/,'só locais validados tocam');
   assert.doesNotMatch(native.slice(native.indexOf('void preview'),native.indexOf('void list(')),/register\(context/,'tocar não grava referência na biblioteca');
 });
+
+test('Abertura 2026.2: fone cai, onda como água, frase e assinatura JoojDevs; sem flash azul ao tocar',()=>{
+  const html=www('index.html'),css=www('android-launch.css'),design=www('android-design.css');
+  assert.match(html,/class="launch-fall"[\s\S]*?class="launch-phone"/);assert.match(html,/class="launch-splash"/);assert.match(html,/class="launch-water"/);
+  assert.match(html,/<span id="launch-message">Aperte o play\. Desligue o resto\.<\/span><span class="launch-sign">JoojDevs<\/span>/);
+  for(const k of ['fall','land','fill','ring','drop','sign'])assert.match(css,new RegExp('@keyframes onda-launch-'+k+'\\{'));
+  // Só transform/opacity: nada de desenhar traço, desfocar ou mexer em layout.
+  const frames=[...css.matchAll(/@keyframes[^{]+\{([\s\S]*?\})\}/g)].map(m=>m[1]).join('');
+  assert.doesNotMatch(frames,/(?:^|[{;])\s*(?:top|left|width|height|margin|stroke|filter)\s*:/);
+  // Nada visível antes da hora (preenchimento "both" usa o primeiro quadro durante o atraso).
+  assert.match(css,/@keyframes onda-launch-ring\{0%\{opacity:0;/);assert.match(css,/@keyframes onda-launch-drop\{0%\{opacity:0;/);
+  assert.match(www('android-launch.js'),/duration=2400,/);
+  assert.match(design,/html,html \*\{-webkit-tap-highlight-color:transparent\}/);
+});

@@ -86,7 +86,24 @@ A biblioteca passa a ter só o que a pessoa escolhe.
 - Fechar e reabrir o app: as faixas do aparelho saem da fila, porque o registro é temporário.
 - Músicas do aparelho ainda tocam sem capa (aparece uma capa padrão).
 
+## Etapa 3: abertura nova e toque sem flash azul
+
+**Abertura (2,4 s, tocar pula).**
+- **0 a 560 ms:** o fone cai do alto, acelerando como com gravidade.
+- **560 ms:** o fone bate, amassa e quica. Saem quatro gotas e três ondulações se abrem embaixo, como numa superfície de água.
+- **600 ms:** a onda sobe entre as conchas como água num copo: passa um pouco do ponto, balança e assenta. Uma segunda onda, mais clara, corre em sentido contrário.
+- **1000 ms:** entra o nome "onda.". **1150 ms:** entra "Aperte o play. Desligue o resto.". **1350 ms:** aparece a assinatura "JoojDevs", pequena, na base da tela.
+
+Como antes, só `transform`/`opacity` em elementos HTML, então roda na GPU enquanto o app carrega. Usa as cores do tema (claro e escuro) e respeita as chaves "Abertura animada" e "Animações" e o movimento reduzido do Android. Os quadros foram conferidos no Chromium em câmera lenta (¼ e ½ da velocidade).
+
+**Flash azul ao tocar.** O Android pinta de azul o elemento que recebe o toque quando a página não define a cor de destaque. Antes ela só era definida para botões, links e campos. Por isso a lista da Biblioteca (que trata o clique na lista inteira), os rótulos e os menus "⋯" piscavam.
+- Agora isso vale para a página toda.
+- No lugar do azul, linhas, cartões e itens de menu escurecem levemente com a cor do tema enquanto o dedo está em cima.
+
 ## Para a próxima auditoria (no aparelho)
+
+- Abertura num aparelho de entrada: queda e respingo sem engasgo enquanto a biblioteca carrega. Conferir também a assinatura acima da barra de gestos.
+- Tocar na Biblioteca, em Pastas, nos menus e no Explorer: nenhum flash azul.
 
 - Pastas com cartão SD real, muitos níveis e pastas com centenas de músicas (rolagem e tempo da lista).
 - Tocar pela pasta: a fila é a pasta. Conferir também o aleatório e "Tocar com subpastas".
