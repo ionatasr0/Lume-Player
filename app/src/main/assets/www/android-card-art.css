@@ -8,10 +8,10 @@
 @media(min-width:760px){.home-cards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));overflow:visible;margin-inline:0;padding-inline:0}}
 
 .home-cards :is(.labs-card,.sua-onda-card){position:relative;isolation:isolate;overflow:hidden;align-content:start;min-height:268px;height:100%;padding-bottom:22px}
-.home-cards .labs-card{background:radial-gradient(120% 90% at 100% 100%,rgba(120,190,230,.24),transparent 62%),linear-gradient(160deg,#1a2229,#141819 70%);border-color:rgba(150,205,235,.18)}
-.home-cards .sua-onda-card{background:radial-gradient(120% 90% at 100% 100%,rgba(185,185,185,.22),transparent 62%),linear-gradient(160deg,#1e1e1e,#161616 70%);border-color:rgba(195,195,195,.18)}
-html[data-theme=light] .home-cards .labs-card{background:radial-gradient(120% 90% at 100% 100%,rgba(90,160,210,.22),transparent 62%),var(--panel)}
-html[data-theme=light] .home-cards .sua-onda-card{background:radial-gradient(120% 90% at 100% 100%,rgba(120,120,120,.22),transparent 62%),var(--panel)}
+.home-cards .labs-card{background:radial-gradient(120% 90% at 100% 100%,rgba(var(--color-text-2-rgb),0.240),transparent 62%),linear-gradient(160deg,var(--color-surface-3),var(--color-surface-2) 70%);border-color:rgba(var(--color-text-2-rgb),0.180)}
+.home-cards .sua-onda-card{background:radial-gradient(120% 90% at 100% 100%,rgba(var(--color-surface-rgb),0.220),transparent 62%),linear-gradient(160deg,var(--color-surface-3),var(--color-surface-2) 70%);border-color:rgba(var(--color-border-rgb),0.180)}
+html[data-theme=light] .home-cards .labs-card{background:radial-gradient(120% 90% at 100% 100%,rgba(var(--color-text-2-rgb),0.220),transparent 62%),var(--panel)}
+html[data-theme=light] .home-cards .sua-onda-card{background:radial-gradient(120% 90% at 100% 100%,rgba(var(--color-active-rgb),0.220),transparent 62%),var(--panel)}
 /* O texto fica por cima do desenho; o desenho mora no canto de baixo. */
 .home-cards :is(.labs-card,.sua-onda-card)>:not(.card-art){position:relative;z-index:1;max-width:72%}
 .home-cards :is(.labs-card-more,.sua-onda-card-more){margin-top:auto;padding-top:10px}
@@ -23,22 +23,22 @@ html[data-theme=light] .home-cards .sua-onda-card{background:radial-gradient(120
 @keyframes card-note-rise{0%{opacity:0;transform:translate(0,6px) scale(.5) rotate(-8deg)}15%{opacity:.95}55%{transform:translate(6px,-22px) scale(1) rotate(6deg)}100%{opacity:0;transform:translate(-4px,-44px) scale(.9) rotate(-6deg)}}
 
 /* Labs: frasco com líquido, bolhas e notas saindo pela boca. */
-.labs-art{--card-ink:#bfe3f5;--liquid:#7cc6e8}
+.labs-art{--card-ink:var(--color-text-2);--liquid:var(--color-text-2)}
 .lab-glow{fill:var(--liquid);opacity:.16;animation:lab-glow 2.8s ease-in-out infinite alternate}
 @keyframes lab-glow{to{opacity:.3}}
-.lab-flask{fill:none;stroke:#e6f3fa;stroke-width:3;stroke-linejoin:round;stroke-linecap:round;opacity:.9}
-.lab-shine{fill:none;stroke:#fff;stroke-width:3;stroke-linecap:round;opacity:.28}
+.lab-flask{fill:none;stroke:var(--color-text);stroke-width:3;stroke-linejoin:round;stroke-linecap:round;opacity:.9}
+.lab-shine{fill:none;stroke:var(--color-text);stroke-width:3;stroke-linecap:round;opacity:.28}
 .lab-liquid>path{fill:var(--liquid);opacity:.55}
 .lab-liquid{animation:lab-slosh 2.4s linear infinite}
 @keyframes lab-slosh{to{transform:translateX(-60px)}}
-.lab-bubble{fill:#e9f7ff;opacity:0;transform-box:fill-box;transform-origin:center;animation:lab-bubble 2.6s ease-in var(--d,0s) infinite}
+.lab-bubble{fill:var(--color-text);opacity:0;transform-box:fill-box;transform-origin:center;animation:lab-bubble 2.6s ease-in var(--d,0s) infinite}
 @keyframes lab-bubble{0%{opacity:0;transform:translateY(0) scale(.6)}20%{opacity:.9}100%{opacity:0;transform:translateY(-34px) scale(1.15)}}
 
 /* Sua Onda: fone boiando numa onda que corre, com notas subindo. */
-.onda-art{--card-ink:#d8d8d8}
+.onda-art{--card-ink:var(--color-text)}
 .home-cards .sua-onda-card{padding-bottom:48px}
 .card-art.onda-art{left:0;right:0;bottom:0;width:100%}
-.onda-wave>path{fill:var(--accent,#c2c2c2)}
+.onda-wave>path{fill:var(--accent,var(--color-text))}
 .onda-wave-back>path{opacity:.22}
 .onda-wave-front>path{opacity:.5}
 .onda-wave-back{animation:onda-run 5.5s linear infinite}
@@ -47,15 +47,15 @@ html[data-theme=light] .home-cards .sua-onda-card{background:radial-gradient(120
 .onda-float{animation:onda-bob 3.6s ease-in-out infinite}
 @keyframes onda-bob{0%,100%{transform:translateY(2px) rotate(-3deg)}50%{transform:translateY(-6px) rotate(3deg)}}
 .onda-phones{transform-box:fill-box;transform-origin:center}
-.onda-band{fill:none;stroke:#efefef;stroke-width:5;stroke-linecap:round}
-.onda-cup{fill:var(--accent,#c2c2c2);stroke:#efefef;stroke-width:2}
+.onda-band{fill:none;stroke:var(--color-text);stroke-width:5;stroke-linecap:round}
+.onda-cup{fill:var(--accent,var(--color-text));stroke:var(--color-text);stroke-width:2}
 .onda-float{transform-box:fill-box;transform-origin:center bottom}
 
-html[data-theme=light] .labs-art{--card-ink:#2b6f93;--liquid:#4aa3d0}
-html[data-theme=light] .lab-flask{stroke:#2b5a73}
-html[data-theme=light] .onda-art{--card-ink:#4c4c4c}
-html[data-theme=light] :is(.onda-band){stroke:#3a3a3a}
-html[data-theme=light] .onda-cup{stroke:#3a3a3a}
+html[data-theme=light] .labs-art{--card-ink:var(--color-text-2);--liquid:var(--color-text-2)}
+html[data-theme=light] .lab-flask{stroke:var(--color-text-2)}
+html[data-theme=light] .onda-art{--card-ink:var(--color-surface)}
+html[data-theme=light] :is(.onda-band){stroke:var(--color-text)}
+html[data-theme=light] .onda-cup{stroke:var(--color-text)}
 
 /* Fora da tela, sem animação: economia de bateria. */
 .card-art.is-idle *{animation-play-state:paused!important}
@@ -66,11 +66,11 @@ body.reduce-motion .lab-bubble{opacity:.7}
 @media(prefers-reduced-motion:reduce){.card-art *{animation:none!important}.card-note-body{opacity:.85;transform:none}.lab-bubble{opacity:.7}}
 
 /* Títulos dos cartões em destaque e selos dos experimentos. */
-.home-cards .labs-card-title{font-size:30px;letter-spacing:-.8px;line-height:1.05;margin-top:6px}
-.home-cards .sua-onda-card-title{font-size:13px}
+.home-cards .labs-card-title{font-size:var(--font-scale-30);letter-spacing:-.8px;line-height:1.05;margin-top:6px}
+.home-cards .sua-onda-card-title{font-size:var(--font-secondary-large)}
 .labs-card-chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
-.labs-card-chips>span{padding:4px 10px;border-radius:999px;background:rgba(150,205,235,.14);color:#cfe8f5;font-size:11px;font-weight:600}
-html[data-theme=light] .labs-card-chips>span{color:#2b5a73}
+.labs-card-chips>span{padding:4px 10px;border-radius:var(--radius-pill);background:rgba(var(--color-text-2-rgb),0.140);color:var(--color-text);font-size:var(--font-label);font-weight:600}
+html[data-theme=light] .labs-card-chips>span{color:var(--color-text-2)}
 
 /* Suas playlists favoritas: fileira de capas quadradas que desliza para o lado. */
 .home-playlists{margin:0 0 30px}
@@ -78,30 +78,31 @@ html[data-theme=light] .labs-card-chips>span{color:#2b5a73}
 .home-playlist-row{display:flex;gap:14px;margin:0 -20px;padding:0 20px 4px;overflow-x:auto;overscroll-behavior-x:contain;scroll-snap-type:x proximity;scroll-padding-inline:20px;scrollbar-width:none}
 .home-playlist-row::-webkit-scrollbar{display:none}
 .home-playlist-tile{flex:0 0 118px;display:grid;gap:4px;min-width:0;padding:0;text-align:center;color:var(--text);scroll-snap-align:start}
-.home-playlist-cover{display:grid;place-items:center;width:118px;height:118px;overflow:hidden;border-radius:22px;border:1px solid var(--border);background:var(--panel);color:var(--accent)}
+.home-playlist-cover{display:grid;place-items:center;width:118px;height:118px;overflow:hidden;border-radius:var(--radius-card);border:1px solid var(--border);background:var(--panel);color:var(--accent)}
 .home-playlist-cover>img,.home-playlist-cover .playlist-mosaic{width:100%;height:100%;object-fit:cover}
 .home-playlist-cover .playlist-mosaic{display:grid;grid-template-columns:1fr 1fr}
 .home-playlist-cover .playlist-mosaic>img{width:100%;height:100%;object-fit:cover}
 .home-playlist-cover>svg{width:44px;height:44px}
-.home-playlist-tile strong{margin-top:6px;font-size:14px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.home-playlist-tile small{font-size:11.5px;color:var(--muted)}
+.home-playlist-tile strong{margin-top:6px;font-size:var(--font-row);font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.home-playlist-tile small{font-size:var(--font-scale-11-5);color:var(--muted)}
 .home-playlist-new .home-playlist-cover{border-style:dashed;background:transparent}
 .home-playlist-tile:active .home-playlist-cover{transform:scale(.97)}
 @media(min-width:760px){.home-playlist-row{margin-inline:0;padding-inline:0}}
 
 /* Últimas tocadas em duas colunas (capa + nome), como cartões compactos. */
 #home-recent.recent-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
-#home-recent .recent-card{gap:10px;min-height:68px;padding:8px;border-radius:16px}
-#home-recent .recent-card>img{width:50px;height:50px;border-radius:11px}
-#home-recent .recent-card strong{font-size:13.5px}
-#home-recent .recent-card small{font-size:11.5px;margin-top:2px}
+#home-recent .recent-card{gap:10px;min-height:68px;padding:8px;border-radius:var(--radius-control)}
+#home-recent .recent-card>img{width:50px;height:50px;border-radius:var(--radius-cover-mini)}
+#home-recent .recent-card strong{font-size:var(--font-scale-13-5)}
+#home-recent .recent-card small{font-size:var(--font-scale-11-5);margin-top:2px}
 #home-recent .recent-card>svg{display:none}
 /* 0.14.15: Mais tocadas — quantas vezes tocou, num selo pequeno no canto. */
 #home-recent .recent-card{position:relative}
-#home-recent .recent-plays{position:absolute;top:6px;right:8px;padding:1px 7px;border-radius:999px;background:var(--accent-dark);color:var(--muted);font-size:10.5px;font-weight:700;font-variant-numeric:tabular-nums}
+#home-recent .recent-plays{position:absolute;top:6px;right:8px;padding:1px 7px;border-radius:var(--radius-pill);background:var(--accent-dark);color:var(--muted);font-size:var(--font-scale-10-5);font-weight:700;font-variant-numeric:tabular-nums}
 #home-recent .recent-card>span:not(.recent-plays){padding-right:18px}
 @media(min-width:760px){#home-recent.recent-grid{grid-template-columns:repeat(auto-fill,minmax(230px,1fr))}#home-recent .recent-card>svg{display:block}}
 @media(max-width:340px){#home-recent .recent-card>img{width:42px;height:42px}}
 /* Só um cartão (Sua Onda precisa do Android): ele ocupa a largura toda. */
 .home-cards:not(:has(#home-sua-onda:not([hidden])))>#home-labs{flex-basis:100%}
 .home-playlists h2{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+

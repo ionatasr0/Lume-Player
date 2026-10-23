@@ -49,7 +49,7 @@ final class NativeSessionStore {
   }
   static void saveVolume(Context context,float volume,boolean muted){prefs(context).edit().putFloat("volume",volume).putBoolean("muted",muted).apply();}
   static boolean setTheme(Context context,String theme){
-    String next="light".equals(theme)?"light":"amoled".equals(theme)?"amoled":"dark";SharedPreferences p=prefs(context);
+    String next=OndaTheme.clean(theme);SharedPreferences p=prefs(context);
     if(next.equals(p.getString("theme","dark")))return false;p.edit().putString("theme",next).apply();return true;
   }
   static String theme(Context context){return prefs(context).getString("theme","dark");}
@@ -75,3 +75,4 @@ final class NativeSessionStore {
       .put("video",false).put("repeat",s.repeat).put("error","").put("queue",s.queue).toString();}catch(JSONException e){return "{}";}
   }
 }
+

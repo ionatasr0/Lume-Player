@@ -14,16 +14,17 @@ const root=fileURLToPath(new URL('..',import.meta.url));
 const read=file=>readFileSync(path.join(root,file),'utf8');
 const www=file=>read('app/src/main/assets/www/'+file),java=file=>read('app/src/main/java/com/interbus/ondaplayer/'+file);
 
-test('tema automático: segue o celular; Branco/AMOLED escolhidos continuam',()=>{
-  assert.deepEqual(cleanAppearance({theme:'auto'}),{theme:'auto',glass:false});
-  assert.equal(resolveTheme('auto','light'),'light');assert.equal(resolveTheme('auto','dark'),'dark');assert.equal(resolveTheme('amoled','light'),'amoled');
+test('três temas explícitos preservam escolha e migram Automático uma vez',()=>{
+  assert.deepEqual(cleanAppearance({theme:'auto'},'light'),{theme:'light',glass:false});
+  assert.equal(resolveTheme('auto','light'),'light');assert.equal(resolveTheme('auto','dark'),'dark');assert.equal(resolveTheme('amoled','light'),'dark');
   assert.equal(systemTheme({OndaAndroid:{systemTheme:()=>'light'}}),'light');
   assert.equal(systemTheme({matchMedia:()=>({matches:true})}),'light');assert.equal(systemTheme({}),'dark');
-  const root={dataset:{}};applyAppearance(root,{theme:'auto'},'light');assert.deepEqual(root.dataset,{theme:'light',glass:'false',themeSetting:'auto'});
-  applyAppearance(root,{theme:'dark'});assert.deepEqual(root.dataset,{theme:'dark',glass:'false'});
-  assert.match(www('index.html'),/<option value="auto">Automático · igual ao celular<\/option>/);
-  assert.match(www('app.js'),/if\(saved\.themeVersion!==2&&\(!saved\.theme\|\|saved\.theme==='dark'\)\)state\.theme='auto';/,'só quem estava no Escuro padrão migra');
-  assert.match(java('MainActivity.java'),/UI_MODE_NIGHT_MASK/);assert.match(java('MainActivity.java'),/__ondaSystemTheme/);
+  const root={dataset:{}};applyAppearance(root,{theme:'classic'},'light');assert.deepEqual(root.dataset,{theme:'classic',glass:'false'});
+  applyAppearance(root,{theme:'dark'},'light');assert.deepEqual(root.dataset,{theme:'dark',glass:'false'});
+  for(const theme of ['dark','classic','light'])assert.ok(www('index.html').includes('value="'+theme+'"'));
+  assert.doesNotMatch(www('index.html'),/<option value="auto">/);
+  assert.doesNotMatch(www('app.js'),/state\.theme='auto'/,'a escolha explícita não volta ao automático');
+  assert.match(java('MainActivity.java'),/UI_MODE_NIGHT_MASK/);
   assert.match(read('app/src/main/AndroidManifest.xml'),/configChanges="[^"]*uiMode/,'trocar o tema do celular não recria a tela');
 });
 
@@ -105,3 +106,4 @@ test('b2 — desempenho: trocar de música e abrir/fechar o player não refazem 
   assert.match(www('track-metadata.js'),/const albumKeys=new WeakMap\(\);/);
   assert.match(www('android-motion.js'),/tokensAt>3000/);
 });
+

@@ -34,18 +34,15 @@ test('playlist guarda a capa escolhida (e só quando escolhida)',()=>{
   assert.match(www('index.html'),/id="cover-templates"/);
 });
 
-test('identidade neutra: cinzas no app, verde só na marca, preto profundo no escuro',()=>{
-  const files=readdirSync(path.join(root,'app/src/main/assets/www')).filter(f=>f.endsWith('.css')&&f!=='android-neutral.css');
-  const colored=[];
-  for(const f of files)for(const m of www(f).matchAll(/#([0-9a-fA-F]{6})\b/g)){const {h,s}=hue('#'+m[1]);if(((h>=50&&h<=170)||(h>=200&&h<=250))&&s>.12&&!/^#(5c8dff|7cc6e8|e9f7ff|bfe3f5|e6f3fa|2b6f93|4aa3d0|2b5a73|cfe8f5)$/i.test(m[0]))colored.push(`${f}:${m[0]}`);}
-  assert.deepEqual(colored.filter(c=>!/android-card-art\.css|android-labs|android-player-tools\.css|android-explorer\.css:#d0e89d$/.test(c)),[],'sem verde nem azul de identidade sobrando');
-  const neutral=www('android-neutral.css');
-  assert.match(neutral,/--bg:#000;/);assert.match(neutral,/--accent:#ffffff;/);assert.match(neutral,/--accent:#111;/);
-  assert.match(neutral,/--brand:#d0e89d;/,'logo verde no escuro');assert.match(neutral,/--brand:#436525;/,'logo verde no claro');
-  assert.match(neutral,/svg:has\(>\[data-logo-wave\]\)/);
-  const html=www('index.html');assert.ok(html.indexOf('android-neutral.css')<html.indexOf('android-motion.css'));assert.doesNotMatch(html,/android-blue\.css/);
-  assert.match(www('assets/icon.svg'),/#d0e89d/,'ícone verde de antes');
-  assert.match(readFileSync(path.join(root,'app/src/main/res/values/styles.xml'),'utf8'),/windowBackground">#000000/);
+test('identidade oficial: paletas centralizadas, marca verde e controles sem cores fixas',()=>{
+  const files=readdirSync(path.join(root,'app/src/main/assets/www')).filter(f=>f.endsWith('.css')&&f!=='design-tokens.css');
+  for(const f of files)assert.doesNotMatch(www(f).replace(/\/\*[\s\S]*?\*\//g,''),/#[0-9a-fA-F]{3,8}\b/,f+' usa tokens');
+  const tokens=www('design-tokens.css');
+  assert.match(tokens,/--color-bg:#000000;/);assert.match(tokens,/--color-brand:#C8E77A;/);
+  assert.match(tokens,/:root\[data-theme=classic\]/);assert.match(tokens,/--color-bg:#FFFFFF;/);
+  assert.match(tokens,/--color-action:#FFFFFF;/);assert.match(tokens,/--color-action:#111111;/);
+  assert.match(www('android-neutral.css'),/svg:has\(>\[data-logo-wave\]\)/);
+  assert.match(www('assets/icon.svg'),/#d0e89d/,'o asset atual é preservado até a etapa de navegação');
 });
 
 test('Minha Biblioteca no estilo coleção: categorias, voltar e playlists em lista',()=>{
@@ -61,7 +58,8 @@ test('Minha Biblioteca no estilo coleção: categorias, voltar e playlists em li
 
 test('Onda Glass mais transparente, com a cor da capa no fundo',()=>{
   const neutral=www('android-neutral.css');
-  assert.match(neutral,/--glass-fill:rgba\(40,40,40,\.16\)/);assert.match(neutral,/--glass-blur:26px/);
+  assert.match(www('design-tokens.css'),/--glass-fill:rgba\(var\(--color-surface-rgb\),\.85\)/);assert.match(neutral,/--glass-blur:26px/);
   assert.match(www('index.html'),/<div id="glass-ambient" aria-hidden="true"><\/div>/);
   assert.match(www('app.js'),/glow\.style\.background=`radial-gradient/,'só o elemento de fundo muda (sem recalcular a página)');
 });
+

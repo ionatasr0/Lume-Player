@@ -99,7 +99,7 @@ test('tela e estilos: Playlist e Mais no player, diálogos novos, Labs no Iníci
   assert.match(html,/<div class="home-cards" id="home-cards" data-no-section-swipe><div id="home-labs" class="home-labs" hidden><\/div><div id="home-sua-onda" class="home-sua-onda" hidden><\/div><\/div>/);
   for(const icon of ['share','scissors','speed','flask'])assert.match(html,new RegExp(`<symbol id="i-${icon}"`));
   const links=[...html.matchAll(/<link rel="stylesheet" href="([^"]+)">/g)].map(m=>m[1]);
-  assert.ok(links.indexOf('android-player-tools.css')>links.indexOf('android-player-extras.css'));assert.equal(links.at(-1),'android-motion.css');
+  assert.ok(links.indexOf('android-player-tools.css')>links.indexOf('android-player-extras.css'));assert.equal(links.at(-2),'android-motion.css');assert.equal(links.at(-1),'design-tokens.css');
   const app=www('app.js');
   for(const name of ['setupStory','setupTrim','setupPlayerTools','bindLongPress','setupLabs'])assert.match(app,new RegExp(`import \\{[^}]*${name}`));
   assert.match(www('queue-ui.js'),/is-played/);assert.match(www('queue-ui.js'),/revealCurrent/);
@@ -148,3 +148,4 @@ test('Início: playlists em fileira no lugar dos cartões grandes; Últimas toca
   assert.match(html,/<h2 id="home-playlists-title">Suas playlists favoritas<\/h2>/);
   assert.match(css,/#home-recent\.recent-grid\{grid-template-columns:repeat\(2,minmax\(0,1fr\)\)/);
 });
+

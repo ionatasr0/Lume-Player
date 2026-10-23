@@ -1,46 +1,47 @@
-:root{--glass-fill:rgba(26,26,26,.88);--glass-border:rgba(216,216,216,.22)}
-:root[data-theme=light]{color-scheme:light;--bg:#f4f4f4;--panel:#fff;--border:#d8d8d8;--text:#232323;--muted:#626262;--faint:#757575;--accent:#454545;--accent-dark:#e4e4e4;--onda-surface:#fff;--onda-floating-surface:#fff;--onda-surface-border:#d5d5d5;--glass-fill:rgba(255,255,255,.87);--glass-border:rgba(181,181,181,.5)}
+:root{--glass-fill:rgba(var(--color-surface-rgb),0.880);--glass-border:rgba(var(--color-border-rgb),0.220)}
+:root[data-theme=light]{color-scheme:light;--glass-fill:rgba(var(--color-text-rgb),0.870);--glass-border:rgba(var(--color-border-rgb),0.500)}
 html[data-theme=light] body{background:var(--bg);color:var(--text)}
-html[data-theme=light] .sidebar,html[data-theme=light] .topbar{background:#fafafa;border-color:var(--border)}
-html[data-theme=light] .hero{background:linear-gradient(130deg,#f0f0f0,#fff);border-color:var(--border)}
+html[data-theme=light] .sidebar,html[data-theme=light] .topbar{background:var(--color-surface);border-color:var(--border)}
+html[data-theme=light] .hero{background:linear-gradient(130deg,var(--color-surface),var(--color-surface));border-color:var(--border)}
 html[data-theme=light] .hero-lines{opacity:.14}
 html[data-theme=light] .hero-artist,html[data-theme=light] .hero-description,html[data-theme=light] .hero-footnote,html[data-theme=light] .hero-overline,html[data-theme=light] .breadcrumb b{color:var(--muted)}
 html[data-theme=light] .nav-item:hover,html[data-theme=light] .track-row:hover,html[data-theme=light] .queue-edit-actions>button:hover{background:var(--accent-dark);color:var(--accent)}
-html[data-theme=light] .nav-item.active,html[data-theme=light] .track-row.selected,html[data-theme=light] .section-navigation>button.active{background:#e4e4e4;color:var(--accent)}
+html[data-theme=light] .nav-item.active,html[data-theme=light] .track-row.selected,html[data-theme=light] .section-navigation>button.active{background:var(--color-surface);color:var(--accent)}
 html[data-theme=light] .local-note,html[data-theme=light] .collection small,html[data-theme=light] .sidebar-import,html[data-theme=light] .about-link{color:var(--muted)}
-html[data-theme=light] .search,html[data-theme=light] .sort-control select,html[data-theme=light] .home-playlist-toolbar select,html[data-theme=light] .settings-row select,html[data-theme=light] .playlist-name-field>input,html[data-theme=light] .editor-search{background:#f2f2f2;border-color:var(--border);color:var(--text)}
+html[data-theme=light] .search,html[data-theme=light] .sort-control select,html[data-theme=light] .home-playlist-toolbar select,html[data-theme=light] .settings-row select,html[data-theme=light] .playlist-name-field>input,html[data-theme=light] .editor-search{background:var(--color-surface);border-color:var(--border);color:var(--text)}
 html[data-theme=light] .search input,html[data-theme=light] .editor-search input,html[data-theme=light] input,html[data-theme=light] select{color:var(--text)}
 html[data-theme=light] .search input::placeholder,html[data-theme=light] .editor-search input::placeholder{color:var(--faint)}
 html[data-theme=light] .tab{color:var(--muted)}
 html[data-theme=light] .tab.active{color:var(--accent);border-color:var(--accent)}
-html[data-theme=light] .primary-button,html[data-theme=light] .play-button{background:var(--accent);color:#fff;border-color:var(--accent)}
+html[data-theme=light] .primary-button,html[data-theme=light] .play-button{background:var(--accent);color:var(--color-text-3);border-color:var(--accent)}
 html[data-theme=light] .circle-button,html[data-theme=light] .icon-button,html[data-theme=light] .volume-control-row .volume-step{color:var(--muted);border-color:var(--border)}
 html[data-theme=light] .liked,html[data-theme=light] .mode-button.active{color:var(--accent)!important}
-html[data-theme=light] .player,html[data-theme=light] .home-playlist,html[data-theme=light] .queue-panel.open,html[data-theme=light] .expanded-volume,html[data-theme=light] dialog,html[data-theme=light] .volume-popover{background:#fff;color:var(--text);border-color:var(--border);box-shadow:0 10px 38px #33333314}
-html[data-theme=light] .expanded-player.is-expanded{background:linear-gradient(155deg,#f3f3f3,#fff);color:var(--text)}
+html[data-theme=light] .player,html[data-theme=light] .home-playlist,html[data-theme=light] .queue-panel.open,html[data-theme=light] .expanded-volume,html[data-theme=light] dialog,html[data-theme=light] .volume-popover{background:var(--color-surface);color:var(--text);border-color:var(--border);box-shadow:var(--shadow-none)}
+html[data-theme=light] .expanded-player.is-expanded{background:linear-gradient(155deg,var(--color-action),var(--color-action));color:var(--text)}
 html[data-theme=light] .expanded-details h2,html[data-theme=light] .expanded-artist,html[data-theme=light] .expanded-album,html[data-theme=light] .expanded-header,html[data-theme=light] .back-to-library{color:var(--text)}
 html[data-theme=light] .expanded-brand>small,html[data-theme=light] .format-badge,html[data-theme=light] .source-label,html[data-theme=light] .technical-info{color:var(--muted)}
 html[data-theme=light] .format-badge,html[data-theme=light] .source-label,html[data-theme=light] .test-badge{background:var(--accent-dark);border-color:var(--border)}
-html[data-theme=light] .range{background:linear-gradient(to right,var(--accent) 0 var(--progress,0%),#d8d8d8 var(--progress,0%) 100%)}
+html[data-theme=light] .range{background:linear-gradient(to right,var(--accent) 0 var(--progress,0%),var(--color-surface) var(--progress,0%) 100%)}
 html[data-theme=light] .volume-caption,html[data-theme=light] .volume-caption>[data-volume-output],html[data-theme=light] .volume-popover-heading strong{color:var(--muted)}
 html[data-theme=light] .settings-intro,html[data-theme=light] .settings-row strong,html[data-theme=light] .settings-link strong,html[data-theme=light] .settings-row small,html[data-theme=light] .settings-link small,html[data-theme=light] dialog p,html[data-theme=light] .dialog-footnote{color:var(--muted)}
 html[data-theme=light] .settings-section h3,html[data-theme=light] dialog h2,html[data-theme=light] dialog h3,html[data-theme=light] .playlist-detail h3{color:var(--text)}
 html[data-theme=light] .settings-row,html[data-theme=light] .settings-section,html[data-theme=light] .settings-link,html[data-theme=light] .editor-track,html[data-theme=light] .track-playlist-option{border-color:var(--border)}
-html[data-theme=light] .playlist-card,html[data-theme=light] .playlist-detail-content,html[data-theme=light] .offline-status-card,html[data-theme=light] .offline-library,html[data-theme=light] .install-instructions{background:#f2f2f2;border-color:var(--border);color:var(--text)}
+html[data-theme=light] .playlist-card,html[data-theme=light] .playlist-detail-content,html[data-theme=light] .offline-status-card,html[data-theme=light] .offline-library,html[data-theme=light] .install-instructions{background:var(--color-surface);border-color:var(--border);color:var(--text)}
 html[data-theme=light] .playlist-card-name,html[data-theme=light] .playlist-card-count,html[data-theme=light] .playlist-detail-count,html[data-theme=light] .offline-status-card h3,html[data-theme=light] .offline-status-card p{color:var(--muted)}
-html[data-theme=light] .playlist-cover{background:linear-gradient(135deg,#d3d3d3,#eeeeee);color:var(--accent)}
-html[data-theme=light] .drop-zone{background:#f2f2f2;border-color:#c5c5c5;color:var(--text)}
+html[data-theme=light] .playlist-cover{background:linear-gradient(135deg,var(--color-surface),var(--color-surface));color:var(--accent)}
+html[data-theme=light] .drop-zone{background:var(--color-surface);border-color:var(--color-border);color:var(--text)}
 html[data-theme=light] .drop-zone small,html[data-theme=light] .drop-zone .file-types{color:var(--muted)}
-html[data-theme=light] .toast{background:#2b2b2b;color:#fff;border-color:#484848}
-html[data-theme=light] .queue-backdrop,html[data-theme=light] dialog::backdrop{background:#2a2a2a40}
-html[data-theme=light] .expanded-grabber>span{background:#a0a0a0}
+html[data-theme=light] .toast{background:var(--color-active);color:var(--color-text-3);border-color:var(--color-border)}
+html[data-theme=light] .queue-backdrop,html[data-theme=light] dialog::backdrop{background:rgba(var(--color-active-rgb),0.251)}
+html[data-theme=light] .expanded-grabber>span{background:var(--color-active)}
 /* Alpha 5: plain alpha transparency. No moving layers, blur or pointer effects. */
-html[data-glass=true] :is(.hero,.home-playlist,.player,.topbar,.sidebar,.queue-panel.open,dialog,.expanded-volume,.volume-popover,.album-card,.expanded-player.is-expanded){background:var(--glass-fill);border-color:var(--glass-border);box-shadow:none;-webkit-backdrop-filter:none;backdrop-filter:none;filter:none}
-html[data-glass=true] :is(.hero,.home-playlist){border-radius:26px}
+html[data-glass=true] :is(.hero,.home-playlist,.player,.topbar,.sidebar,.queue-panel.open,dialog,.expanded-volume,.volume-popover,.album-card,.expanded-player.is-expanded){background:var(--glass-fill);border-color:var(--glass-border);box-shadow:var(--shadow-none);-webkit-backdrop-filter:none;backdrop-filter:none;filter:none}
+html[data-glass=true] :is(.hero,.home-playlist){border-radius:var(--radius-card-large)}
 html[data-glass=true] .expanded-player.is-expanded .expanded-grabber{background:transparent}
 html[data-glass=true] .hero-lines{opacity:.06}
-html[data-glass=true] :is(.hero-actions,.expanded-actions)>.icon-button,html[data-glass=true] :is(.hero-like,.expanded-like,.back-to-library){border-radius:999px;border:1px solid var(--glass-border);background:#ffffff08;box-shadow:none}
+html[data-glass=true] :is(.hero-actions,.expanded-actions)>.icon-button,html[data-glass=true] :is(.hero-like,.expanded-like,.back-to-library){border-radius:var(--radius-pill);border:1px solid var(--glass-border);background:rgba(var(--color-surface-rgb),0.031);box-shadow:var(--shadow-none)}
 html[data-glass=true] :is(.queue-backdrop,.drop-overlay){-webkit-backdrop-filter:none;backdrop-filter:none}
 html[data-glass=true] .queue-is-dragging{background:var(--onda-floating-surface)}
 @media(prefers-reduced-transparency:reduce){html[data-glass=true] :is(.hero,.home-playlist,.player,.topbar,.sidebar,.queue-panel.open,dialog,.expanded-volume,.volume-popover,.album-card,.expanded-player.is-expanded){background:var(--panel)}}
 html[data-glass=true] dialog::backdrop{-webkit-backdrop-filter:none;backdrop-filter:none}
+
