@@ -1,3 +1,4 @@
+import {BASE_NUMERIC} from './text-compare.js';
 import {normalize} from './core.js';
 
 const text=value=>String(value??'').replace(/\0/g,'').trim();
@@ -22,10 +23,10 @@ export function groupAlbums(tracks,query=''){
     if(!groups.has(id))groups.set(id,{id,title:track.album,artist:track.albumArtist||track.artist,artwork:track.artwork,tracks:[]});
     groups.get(id).tracks.push(track);
   }
-  return [...groups.values()].filter(album=>!search||key(`${album.title} ${album.artist} ${album.tracks.map(t=>`${t.title} ${t.artist}`).join(' ')}`).includes(search)).sort((a,b)=>a.title.localeCompare(b.title,'pt-BR',{sensitivity:'base',numeric:true}));
+  return [...groups.values()].filter(album=>!search||key(`${album.title} ${album.artist} ${album.tracks.map(t=>`${t.title} ${t.artist}`).join(' ')}`).includes(search)).sort((a,b)=>BASE_NUMERIC.compare(a.title,b.title));
 }
 export function sortAlbumTracks(tracks){
-  return [...tracks].sort((a,b)=>(Number(a.discNumber)||1)-(Number(b.discNumber)||1)||(Number(a.trackNumber)||Infinity)-(Number(b.trackNumber)||Infinity)||String(a.fileName||a.title).localeCompare(String(b.fileName||b.title),'pt-BR',{sensitivity:'base',numeric:true}));
+  return [...tracks].sort((a,b)=>(Number(a.discNumber)||1)-(Number(b.discNumber)||1)||(Number(a.trackNumber)||Infinity)-(Number(b.trackNumber)||Infinity)||BASE_NUMERIC.compare(String(a.fileName||a.title),String(b.fileName||b.title)));
 }
 export function cleanTrackEdit(values,track){
   const title=text(values.title).slice(0,200);

@@ -1,5 +1,6 @@
 // Onda 0.14.15 — "Seus fixados" na Minha Biblioteca: artista, álbum, música e playlist preferidos,
 // um de cada, para dar play com um toque. Tudo fica no aparelho (localStorage), sem internet.
+import {BASE,memoText} from './text-compare.js';
 import {groupAlbums,sortAlbumTracks} from './track-metadata.js';
 
 export const PIN_KEY='onda:library-pins';
@@ -11,7 +12,7 @@ export const PIN_TEXT={
   playlist:{label:'Playlist',empty:'Fixar playlist',hint:'Sua playlist preferida',title:'Fixar uma playlist'}
 };
 const UNKNOWN='Artista desconhecido';
-const fold=value=>String(value||'').normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase().trim();
+const fold=memoText(value=>String(value||'').normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase().trim());
 
 export function cleanPins(value){
   const pins={};
@@ -39,7 +40,7 @@ export function groupArtists(tracks){
     if(!groups.has(name))groups.set(name,{id:name,name,artwork:track.artwork,tracks:[]});
     groups.get(name).tracks.push(track);
   }
-  return [...groups.values()].sort((a,b)=>a.name.localeCompare(b.name,'pt-BR',{sensitivity:'base'}));
+  return [...groups.values()].sort((a,b)=>BASE.compare(a.name,b.name));
 }
 
 /** O que existe para fixar de cada tipo, já filtrado pela busca. */

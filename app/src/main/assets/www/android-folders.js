@@ -1,6 +1,7 @@
 // Onda 0.200 — Pastas: a Biblioteca reconhece as pastas de onde as músicas vieram
 // (Music/Rock, Download/WhatsApp Audio, cartão SD…) e você escolhe qual quer ouvir, sem misturar tudo.
 // Só lê o caminho do arquivo; nada é movido nem renomeado.
+import {BASE_NUMERIC,NUMERIC} from './text-compare.js';
 
 const STORAGE={primary:'Armazenamento interno'};
 const storageName=volume=>!volume||volume==='primary'||volume==='external_primary'||/^emulated/.test(volume)?STORAGE.primary:'Cartão SD';
@@ -45,9 +46,9 @@ export function groupFolders(tracks,known={},query=''){
   const names=new Map();for(const g of groups.values())names.set(g.name,(names.get(g.name)||0)+1);
   const list=[...groups.values()].map(g=>{
     const parts=g.path.split('/'),label=names.get(g.name)>1&&parts.length>1?`${parts.at(-2)}/${g.name}`:g.name;
-    const tracks=[...g.tracks].sort((a,b)=>String(a.fileName||a.title).localeCompare(String(b.fileName||b.title),'pt-BR',{numeric:true}));
+    const tracks=[...g.tracks].sort((a,b)=>NUMERIC.compare(String(a.fileName||a.title),String(b.fileName||b.title)));
     return {...g,label,tracks,artwork:tracks.find(t=>t.artwork)?.artwork||'assets/local-orbita.svg',duration:tracks.reduce((n,t)=>n+(Number(t.duration)||0),0)};
-  }).sort((a,b)=>a.label.localeCompare(b.label,'pt-BR',{sensitivity:'base',numeric:true}));
+  }).sort((a,b)=>BASE_NUMERIC.compare(a.label,b.label));
   return q?list.filter(g=>`${g.label} ${g.path} ${g.storage}`.toLocaleLowerCase('pt-BR').includes(q)):list;
 }
 
@@ -112,7 +113,7 @@ export function treeNode(roots,path){
   return node;
 }
 /** Filhos em ordem alfabética natural. */
-export function treeChildren(node){return [...(node?.children.values()||[])].sort((a,b)=>a.name.localeCompare(b.name,'pt-BR',{sensitivity:'base',numeric:true}));}
+export function treeChildren(node){return [...(node?.children.values()||[])].sort((a,b)=>BASE_NUMERIC.compare(a.name,b.name));}
 /** Caminho da árvore até a pasta-mãe de um grupo (para "voltar" cair no lugar certo). */
 export function parentPath(group){const parts=group.path&&group.path!=='/'?group.path.split('/'):[];return [group.storage,...parts.slice(0,-1)];}
 /** Todas as músicas de um nó, com as das subpastas (para "Tocar com subpastas"). */
@@ -120,7 +121,7 @@ export function subtreeTracks(node){const out=[];const walk=n=>{if(!n)return;if(
 /** Ordem das músicas dentro de uma pasta: nome do arquivo, número da faixa ou mais recentes. */
 export const FOLDER_SORTS={name:'Nome do arquivo',track:'Número da faixa',recent:'Mais recentes'};
 export function sortFolderTracks(tracks,mode='name'){
-  const name=t=>String(t.fileName||t.title||''),cmp=(a,b)=>name(a).localeCompare(name(b),'pt-BR',{sensitivity:'base',numeric:true});
+  const name=t=>String(t.fileName||t.title||''),cmp=(a,b)=>BASE_NUMERIC.compare(name(a),name(b));
   const list=[...(tracks||[])];
   if(mode==='track')return list.sort((a,b)=>(Number(a.discNumber)||0)-(Number(b.discNumber)||0)||(Number(a.trackNumber)||1e6)-(Number(b.trackNumber)||1e6)||cmp(a,b));
   if(mode==='recent')return list.sort((a,b)=>(Number(b.addedAt)||0)-(Number(a.addedAt)||0)||cmp(a,b));

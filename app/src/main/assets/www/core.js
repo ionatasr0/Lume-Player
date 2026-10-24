@@ -1,3 +1,4 @@
+import {BASE,memoText} from './text-compare.js';
 export function formatTime(value) {
   if (!Number.isFinite(value) || value < 0) return '–:––';
   const seconds = Math.floor(value);
@@ -11,7 +12,7 @@ export function parseFilename(name) {
   return { artist: 'Artista desconhecido', title: clean || 'Sem título' };
 }
 
-export const normalize = text => String(text ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLocaleLowerCase('pt-BR');
+export const normalize = memoText(text => String(text ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLocaleLowerCase('pt-BR'));
 
 export function filterTracks(tracks, filter, query, favorites) {
   const search = normalize(query).trim();
@@ -23,7 +24,7 @@ export function filterTracks(tracks, filter, query, favorites) {
 
 export function sortTracks(tracks, order) {
   return [...tracks].sort((a, b) => {
-    if (order === 'title' || order === 'artist') return a[order].localeCompare(b[order], 'pt-BR', { sensitivity: 'base' });
+    if (order === 'title' || order === 'artist') return BASE.compare(a[order], b[order]);
     return (b.addedAt || 0) - (a.addedAt || 0);
   });
 }

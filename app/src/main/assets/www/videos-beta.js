@@ -52,7 +52,8 @@ export function setupDeviceVideos({browser,bridge=()=>globalThis.OndaAndroid,ope
   const added=doc.createElement('h3');added.className='device-videos-added';added.textContent='Adicionados ao Onda';added.hidden=true;
   browser.prepend(root);root.after(added);
   const $=s=>root.querySelector(s),sortSelect=$('[data-device-video-sort]'),folderSelect=$('[data-device-video-folder]'),grid=$('.device-videos-grid');
-  let data={permission:false,error:false,items:[]},loaded=false,query='',libraryCount=0;
+  let data={permission:false,error:false,items:[]},loaded=false,query='',libraryCount=0,gridObserver=null;
+  const FIRST_CARDS=40,CARD_BATCH=40;
   const native=()=>bridge?.()||null;
 
   function reload(){
@@ -92,7 +93,15 @@ export function setupDeviceVideos({browser,bridge=()=>globalThis.OndaAndroid,ope
     else if(!total)message='Nenhum vídeo encontrado no aparelho';
     else if(!visible.length)message=query?'Nenhum vídeo com esse nome.':'Nenhum vídeo nesta pasta.';
     state.hidden=!message;state.querySelector('p').textContent=message;permissionButton.hidden=data.unsupported||data.permission;
-    grid.replaceChildren(...visible.map(item=>card(item,visible)));
+    // Muitos vídeos: entram os primeiros e o resto quando a rolagem chega perto do fim.
+    gridObserver?.disconnect();gridObserver=null;
+    let at=Math.min(visible.length,FIRST_CARDS);grid.replaceChildren(...visible.slice(0,at).map(item=>card(item,visible)));
+    const watch=()=>{
+      gridObserver?.disconnect();if(at>=visible.length||typeof IntersectionObserver!=='function')return;
+      gridObserver=new IntersectionObserver(entries=>{if(!entries.some(e=>e.isIntersecting))return;const end=Math.min(visible.length,at+CARD_BATCH);grid.append(...visible.slice(at,end).map(item=>card(item,visible)));at=end;watch();},{rootMargin:'0px 0px 1200px 0px'});
+      if(grid.lastElementChild)gridObserver.observe(grid.lastElementChild);
+    };
+    watch();
     added.hidden=!libraryCount;
   }
   sortSelect.addEventListener('change',()=>render({query,libraryVideos:libraryCount}));
@@ -102,5 +111,8 @@ export function setupDeviceVideos({browser,bridge=()=>globalThis.OndaAndroid,ope
     try{n.requestVideoPermission();}catch{notify('Não foi possível pedir a permissão agora.');}
   });
   globalThis.__ondaVideoPermission=granted=>{reload();onChange();if(!granted)notify('Sem permissão, os vídeos do aparelho não aparecem. Você pode permitir depois.');};
-  return {render,reload:()=>{reload();onChange();},count:()=>{if(!loaded)reload();return data.items.length;},items:()=>data.items};
+  // A contagem da Biblioteca não lê o aparelho na abertura do app (a leitura é síncrona na ponte); lê depois, com o app livre.
+  const idle=globalThis.requestIdleCallback||(fn=>setTimeout(fn,1500));
+  idle(()=>{if(!loaded){reload();onChange();}},{timeout:4000});
+  return {render,reload:()=>{reload();onChange();},count:()=>data.items.length,items:()=>data.items};
 }

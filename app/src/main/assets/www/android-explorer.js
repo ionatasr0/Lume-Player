@@ -1,4 +1,5 @@
 // Onda Explorer: native read-only browsing, explicit imports, persistent quick access.
+import {NUMERIC} from './text-compare.js';
 import {mergeLibraryRecord} from './android-library-engine.js';
 import {isRemoved,loadRemoved} from './android-removed.js';
 const FAVORITES='onda:explorer-favorites',HINT='onda:explorer-hint-dismissed';
@@ -8,7 +9,7 @@ export function extension(name){return String(name||'').split('.').slice(1).pop(
 export function explorerEntries(entries,{query='',filter='audio',sort='name'}={}){
   const q=String(query).toLocaleLowerCase('pt-BR');
   return entries.filter(e=>[e.name,e.title,e.artist].filter(Boolean).join(' ').toLocaleLowerCase('pt-BR').includes(q)&&(e.directory||filter==='all'||e.audio&&(filter!=='flac'||extension(e.name)==='FLAC'||/flac/i.test(e.mime||''))))
-    .sort((a,b)=>Number(!!b.directory)-Number(!!a.directory)||(sort==='date'?Math.max(0,b.modified||0)-Math.max(0,a.modified||0):sort==='size'?Math.max(0,b.size||0)-Math.max(0,a.size||0):0)||String(a.name).localeCompare(String(b.name),'pt-BR',{numeric:true}));
+    .sort((a,b)=>Number(!!b.directory)-Number(!!a.directory)||(sort==='date'?Math.max(0,b.modified||0)-Math.max(0,a.modified||0):sort==='size'?Math.max(0,b.size||0)-Math.max(0,a.size||0):0)||NUMERIC.compare(String(a.name),String(b.name)));
 }
 export function loadExplorerFavorites(storage=globalThis.localStorage){try{const x=JSON.parse(storage.getItem(FAVORITES)||'[]');return Array.isArray(x)?x.filter(f=>f?.location&&typeof f.name==='string').slice(0,200):[];}catch{return [];}}
 export function toggleExplorerFavorite(list,item,storage=globalThis.localStorage){const key=locationKey(item.location),exists=list.some(f=>locationKey(f.location)===key);const next=exists?list.filter(f=>locationKey(f.location)!==key):[...list,item].slice(-200);storage.setItem(FAVORITES,JSON.stringify(next));return next;}

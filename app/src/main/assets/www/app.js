@@ -437,6 +437,31 @@ async function removeVideo(id){
   try{globalThis.OndaAndroid?.removeTrack?.(id);}catch{}
   renderLibrary();toast('Vídeo tirado do Onda. O arquivo continua no aparelho.');
 }
+// 1.0 beta: com milhares de músicas, montar a lista inteira de uma vez travava a troca de abas, a busca e a rolagem.
+// Entram as linhas que cobrem a tela (e a posição atual da rolagem); as próximas só quando a rolagem chega perto do fim.
+let trackRowsJob=0,trackRowsObserver=null;
+const FIRST_TRACK_ROWS=80,TRACK_ROW_BATCH=120,TRACK_ROW_ESTIMATE=60;
+function renderTrackRows(list,row){
+  const job=++trackRowsJob,target=$('track-list');
+  trackRowsObserver?.disconnect();trackRowsObserver=null;
+  const first=Math.max(FIRST_TRACK_ROWS,Math.ceil(((globalThis.scrollY||0)+(globalThis.innerHeight||800)*2)/TRACK_ROW_ESTIMATE));
+  let at=Math.min(list.length,first);
+  target.innerHTML=list.slice(0,at).map((track,i)=>row(track,i)).join('');
+  if(at>=list.length)return;
+  const more=()=>{
+    if(job!==trackRowsJob||at>=list.length)return;
+    const end=Math.min(list.length,at+TRACK_ROW_BATCH),start=at;
+    target.insertAdjacentHTML('beforeend',list.slice(start,end).map((track,i)=>row(track,start+i)).join(''));
+    at=end;watch();
+  };
+  const watch=()=>{
+    trackRowsObserver?.disconnect();if(job!==trackRowsJob||at>=list.length)return;
+    if(typeof IntersectionObserver!=='function'){setTimeout(more,16);return;}
+    trackRowsObserver=new IntersectionObserver(entries=>{if(entries.some(e=>e.isIntersecting))more();},{rootMargin:'0px 0px 1600px 0px'});
+    const last=target.lastElementChild;if(last)trackRowsObserver.observe(last);
+  };
+  watch();
+}
 function renderLibraryNow() {
   updateExplorerHint();renderCollection();renderVideos();
   const collectionMode=state.filter==='collection',videoMode=state.filter==='videos';
@@ -482,7 +507,7 @@ function renderLibraryNow() {
   const focusButton = document.activeElement?.closest?.('[data-track-action]');
   const focusedId = focusButton?.dataset.id;
   const focusedAction = focusButton?.dataset.trackAction;
-  $('track-list').innerHTML = tracks.map((track, index) => {
+  const rowHtml = (track, index) => {
     const selected = track.id === state.currentId;
     const liked = state.favorites.has(track.id);
     return `<div class="track-row${selected ? ' selected' : ''}" role="row" data-track="${escape(track.id)}" data-index="${String(index+1).padStart(2,'0')}"${selected ? ' aria-current="true"' : ''}>
@@ -490,7 +515,8 @@ function renderLibraryNow() {
       <div role="cell"><button class="track-main" data-track-action="play" data-id="${escape(track.id)}" aria-label="${isPlaying() && selected ? 'Pausar' : 'Reproduzir'} ${escape(track.title)}, ${escape(track.artist)}"><img class="track-thumb" src="${escape(track.artwork)}" alt="" loading="lazy"><span class="track-details"><strong>${escape(track.title)}</strong><small>${trackFormatLabel(track)?`<span class="track-format${track.format==='FLAC'?' lossless':''}">${escape(trackFormatLabel(track))}</span> `:''}${escape(track.artist)}${globalThis.__ondaVaultIds?.has(track.id)?`<span class="track-vault-badge" title="Protegida no Onda Vault">${icon('vault')}<span class="sr-only">Protegida no Onda Vault</span></span>`:''}${track.availability&&track.availability!=='available'?(globalThis.__ondaVaultIds?.has(track.id)?'<em class="track-vault-fallback"> · Original indisponível — tocando a cópia do Onda Vault</em>':'<em class="track-unavailable"> · Indisponível — confira a pasta e a permissão</em>'):''}</small></span></button></div>
       <span class="track-album" role="cell">${hasAlbum(track)&&track.kind!=='video'?`<button class="track-album-link" data-track-action="album" data-id="${escape(track.id)}" title="Ver ${albumCounts.get(albumKey(track))||1} faixa(s) deste álbum">${escape(track.album)}${(albumCounts.get(albumKey(track))||0)>1?`<small>${albumCounts.get(albumKey(track))} faixas</small>`:''}</button>`:escape(track.album)}</span><span class="track-duration" role="cell">${formatTime(track.duration)}</span>
       <div class="track-actions" role="cell"><button class="${liked ? 'liked' : ''}" data-track-action="favorite" data-id="${escape(track.id)}" aria-label="${liked ? 'Remover' : 'Adicionar'} ${escape(track.title)} ${liked ? 'das' : 'às'} favoritas" aria-pressed="${liked}">${icon('heart')}</button><button class="track-more" data-track-action="menu" data-id="${escape(track.id)}" aria-label="Opções de ${escape(track.title)}. Adicionar a playlist e mais">${icon('more')}</button></div></div>`;
-  }).join('');
+  };
+  renderTrackRows(tracks,rowHtml);
   if (focusedId) {
     const buttons = $('track-list').querySelectorAll('[data-track-action]');
     [...buttons].find(b=>b.dataset.id===focusedId && b.dataset.trackAction===focusedAction)?.focus({preventScroll:true});

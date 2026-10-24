@@ -21,7 +21,12 @@ html[data-theme] #expanded-player.is-expanded .player-header-more>svg{width:20px
 html[data-theme] #expanded-player.is-expanded[data-page=queue] .player-origin{visibility:hidden}
 
 /* Capa */
-html[data-theme] #expanded-player.is-expanded[data-kind=audio] #expanded-art{max-width:var(--player-cover-max);max-height:var(--player-cover-max);border-radius:var(--radius-cover-player)}
+/* O limite vai na área da capa (que o layout dimensiona), não só na imagem: senão sobrava o fundo da área ao lado e embaixo. */
+html[data-theme] #expanded-player.is-expanded[data-kind=audio]:not([data-player-mode=lyrics]) #media-stage{max-width:var(--player-cover-max);max-height:var(--player-cover-max);aspect-ratio:1;border:0;border-radius:var(--radius-cover-player);background:transparent;box-shadow:none;overflow:hidden}
+html[data-theme] #expanded-player.is-expanded[data-kind=audio]:not([data-player-mode=lyrics]) #expanded-art{width:100%;height:100%;max-width:none;max-height:none;object-fit:cover;border-radius:var(--radius-cover-player)}
+/* Barra de navegação do Android (tela de ponta a ponta): o rodapé do player fica acima dela. */
+html[data-theme] #expanded-player.is-expanded #expanded-main-page{padding-bottom:calc(16px + var(--safe-bottom,0px))}
+html[data-theme] #expanded-player.is-expanded #expanded-queue-page{padding-bottom:var(--safe-bottom,0px);box-sizing:border-box}
 
 /* Título, favoritar, artista + selo na mesma linha. */
 html[data-theme] #expanded-player.is-expanded[data-kind=audio]:not([data-player-mode=lyrics]) .player-track-info{display:flex;flex-wrap:wrap;align-items:center;column-gap:8px;row-gap:6px}
@@ -62,7 +67,7 @@ html[data-theme] #expanded-player.is-expanded .player-queixo>svg{width:44px;heig
 
 @media(orientation:landscape){
   html[data-theme] #expanded-player.is-expanded .player-header-more{display:grid}
-  html[data-theme] #expanded-player.is-expanded #expanded-main-page{padding-left:max(44px,var(--safe-left,0px));padding-right:max(34px,var(--safe-right,0px));padding-bottom:22px}
+  html[data-theme] #expanded-player.is-expanded #expanded-main-page{padding-left:max(44px,var(--safe-left,0px));padding-right:max(34px,var(--safe-right,0px));padding-bottom:calc(22px + var(--safe-bottom,0px))}
   html[data-theme] #expanded-player.is-expanded[data-kind=audio]:not([data-player-mode=lyrics]) .expanded-content{gap:32px}
   html[data-theme] #expanded-player.is-expanded .expanded-bottom-tools{grid-template-columns:repeat(3,minmax(0,1fr)) minmax(0,1.6fr)}
   html[data-theme] #expanded-player.is-expanded .expanded-bottom-tools>button[data-player-more]:not(.player-queixo){display:none}

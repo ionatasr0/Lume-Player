@@ -20,6 +20,29 @@ Branch: beta/1.0-revisao, PR para beta/1.0. Base: Etapa 7 (beta/1.0-videos). Inc
 
 - **EQ do player.** Abria o equalizador de 10 bandas. Agora abre o Audio Lab (ou o Audio Lab Pro, quando ele está no comando); sem Audio Lab disponível, continua abrindo o equalizador. O equalizador de 10 bandas segue em Configurações.
 
+## Bugs do aparelho e desempenho (rodada 2)
+
+Bugs relatados com prints do aparelho:
+
+- **Caixa escura atrás da capa no player.** O limite de 300dp estava só na imagem; a área da capa, dimensionada pelo layout, ficava maior e mostrava o fundo ao lado e embaixo. O limite agora vai na área, e a imagem a preenche.
+- **Conteúdo aparecendo embaixo da próxima faixa.** Com a tela de ponta a ponta (targetSdk 36), o player não reservava a barra de navegação do Android. O rodapé do player e a fila agora somam `--safe-bottom`.
+- **Pastas › No aparelho sem usar a largura toda.** O `body` é flex e a área das telas encolhia até a largura do conteúdo; com linhas curtas, sobrava espaço à direita. A área agora ocupa a largura toda.
+
+Travamentos (medidos no navegador com 3000 músicas e CPU 4× mais lenta; a lentidão já existia antes da Etapa 4):
+
+| Ação | Antes | Depois |
+| --- | --- | --- |
+| Abrir o app (tarefas longas) | 708 ms | 59 ms |
+| Trocar entre as 5 abas | 7,5 s (pior: 2,9 s) | 0,8 s (pior: 0,2 s) |
+| Rolar a busca | 3,8 s (pior: 3,6 s) | 0,3 s (pior: 0,2 s) |
+| Girar a tela | 770 ms | 250 ms |
+
+O que mudou:
+- `text-compare.js`: comparadores `Intl.Collator` criados uma vez. `localeCompare` com opções criava um comparador a cada comparação em pastas, artistas, gêneros, álbuns, fixados, Explorer e ordenação. A ordem é a mesma (teste `text-compare.test.js`).
+- Normalização de acentos com cache (`memoText`) em artistas/gêneros, fixados e busca.
+- Lista de músicas: entram as linhas que cobrem a tela e a posição da rolagem; as próximas, em lotes de 120, quando a rolagem chega perto do fim. Linhas fora da tela usam `content-visibility:auto`.
+- Galeria de vídeos: primeiros 40 cartões e o resto ao rolar; a contagem de vídeos não lê o aparelho na abertura do app (leitura feita depois, com o app livre).
+
 ## Versão
 
 versionName 1.0-beta, versionCode 33 (manifest, build.gradle, ponte, package.json, build.py, diálogo Sobre). O nome usa hífen porque também vira o nome do APK. Notas em `docs/RELEASE-1.0-beta.md`.

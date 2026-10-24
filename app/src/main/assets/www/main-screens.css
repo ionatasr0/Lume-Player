@@ -141,3 +141,9 @@ html[data-theme] #library-pins .pin-play-badge>svg{width:10px;height:10px;margin
  html[data-theme] #library-pins .pin-tile:not(.is-empty) .pin-play{gap:0}
  html[data-theme] #library-pins .pin-tile:not(.is-empty) .pin-kind{letter-spacing:.08em}
 }
+
+/* 1.0 beta: linhas fora da tela não entram no layout nem na pintura (listas com milhares de músicas). */
+html[data-theme] #track-list>.track-row{content-visibility:auto;contain-intrinsic-size:auto 66px}
+
+/* 1.0 beta: o body é flex; sem isto a tela encolhia até a largura do conteúdo (Pastas › No aparelho com linhas curtas). */
+html[data-theme] body>.app-shell{flex:1 1 auto;min-width:0}
