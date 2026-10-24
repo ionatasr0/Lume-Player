@@ -66,6 +66,18 @@ public final class FlacNativeCheck {
     boolean rejects24=false;try{new OndaDspAudioProcessor(loudness,lab).configure(new AudioProcessor.AudioFormat(48000,2,androidx.media3.common.C.ENCODING_PCM_FLOAT));}catch(AudioProcessor.UnhandledAudioFormatException e){rejects24=true;}
     check(rejects24,"o processador só aceita PCM 16 bits (por isso o Media3 converte tudo para 16 bits antes dele)");
 
+    System.out.println("3b. Conferência de float (FloatPcmCheck): o bug do aparelho, 16 bits lidos como float");
+    for(String name:new String[]{"flac-16-44100.flac","flac-24-48000.flac","flac-24-96000.flac","mp3-44100.mp3","aac-44100.m4a"}){
+      byte[] f32=decode(dir.resolve(name),"f32le"),s16=decode(dir.resolve(name),"s16le");
+      check(verdictOf(f32)==FloatPcmCheck.VALID,name+": float de verdade é aceito");
+      check(verdictOf(s16)==FloatPcmCheck.INVALID,name+": 16 bits anunciados como float são recusados (antes de tocar)");
+    }
+    check(verdictOf(new byte[64*1024])==FloatPcmCheck.UNKNOWN,"silêncio não decide (espera o som começar)");
+    { // Trecho baixinho em 16 bits (fade): também é recusado, pelos valores subnormais.
+      ByteBuffer quiet=ByteBuffer.allocate(16384).order(ByteOrder.LITTLE_ENDIAN);Random r=new Random(5);
+      while(quiet.remaining()>=2)quiet.putShort((short)(r.nextInt(400)-200));
+      check(verdictOf(quiet.array())==FloatPcmCheck.INVALID,"16 bits baixinho lido como float é recusado");
+    }
     System.out.println("4. Regra do caminho fiel (HiResPolicy)");
     check(HiResPolicy.faithful(true,false,false,1f,1f),"alta resolução ligada e nada processando → caminho fiel");
     check(!HiResPolicy.faithful(false,false,false,1f,1f),"alta resolução desligada → processado");
@@ -81,6 +93,15 @@ public final class FlacNativeCheck {
     System.exit(failures==0?0:1);
   }
 
+  /** Passa os bytes em pedaços de 4 KiB, como buffers do decodificador, até decidir. */
+  static int verdictOf(byte[] bytes){
+    FloatPcmCheck.State state=new FloatPcmCheck.State();
+    for(int at=0;at<bytes.length;at+=4096){
+      ByteBuffer chunk=ByteBuffer.wrap(bytes,at,Math.min(4096,bytes.length-at)).slice().order(ByteOrder.LITTLE_ENDIAN);
+      if(FloatPcmCheck.inspect(chunk,state)!=FloatPcmCheck.UNKNOWN)break;
+    }
+    return state.verdict;
+  }
   static byte[] decode(Path file,String format)throws Exception{
     Process p=new ProcessBuilder("ffmpeg","-hide_banner","-loglevel","error","-i",file.toString(),"-f",format,"-").redirectErrorStream(false).start();
     byte[] out=p.getInputStream().readAllBytes();if(p.waitFor()!=0)throw new IOException("ffmpeg falhou em "+file);return out;

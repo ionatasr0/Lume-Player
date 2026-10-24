@@ -150,3 +150,9 @@ html[data-theme] .bottom-dock.has-standalone-nav #player-bar{background:var(--co
 /* 1.0.3: estrela das pastas favoritadas. */
 :root[data-theme]{--color-star:#F5C04A}
 :root[data-theme=light]{--color-star:#C58A00}
+/* Correção do aparelho: chavinhas com estado visível (ligada = cor da marca; desligada = cinza). */
+:root[data-theme]{--color-switch-on:var(--color-brand);--color-switch-on-knob:var(--color-bg);--color-switch-off:var(--color-surface-3);--color-switch-off-knob:var(--color-text-3)}
+/* Cartões do Início: poção azul (Onda Labs) e onda verde com o fone (Sua Onda). */
+:root[data-theme]{--color-card-potion:#4F8DFF;--color-card-wave:#7BD66A}
+:root[data-theme=classic]{--color-card-potion:#6FA2FF;--color-card-wave:#9BE07F}
+:root[data-theme=light]{--color-card-potion:#1E63D6;--color-card-wave:#2F8F3C}

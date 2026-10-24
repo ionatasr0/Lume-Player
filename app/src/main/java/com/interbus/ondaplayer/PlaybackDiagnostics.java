@@ -29,7 +29,7 @@ final class PlaybackDiagnostics implements AnalyticsListener {
 
   PlaybackDiagnostics(Context context,OndaAudioController controller){this.context=context.getApplicationContext();this.controller=controller;}
 
-  @Override public void onAudioDecoderInitialized(EventTime eventTime,String decoderName,long initializedTimestampMs,long initializationDurationMs){decoder=decoderName;}
+  @Override public void onAudioDecoderInitialized(EventTime eventTime,String decoderName,long initializedTimestampMs,long initializationDurationMs){decoder=decoderName;OndaAudioSink sink=controller.sink();if(sink!=null)sink.decoderName=decoderName;}
   @Override public void onAudioInputFormatChanged(EventTime eventTime,Format format,@Nullable DecoderReuseEvaluation evaluation){input=format;}
   @Override public void onAudioTrackInitialized(EventTime eventTime,AudioSink.AudioTrackConfig config){track=config;}
 
@@ -42,6 +42,8 @@ final class PlaybackDiagnostics implements AnalyticsListener {
       int deliveredBits=output!=null?HiResPolicy.effectiveBits(output.encoding):0;
       boolean faithful=sink!=null&&sink.faithfulActive();
       String blocker=fidelity!=null?fidelity.blocker(controller.loudness,controller.audioLab):"";
+      // Correção do aparelho: decodificador que anuncia float e entrega 16 bits desliga o caminho fiel na sessão.
+      if(sink!=null&&sink.floatRejected)blocker="O decodificador "+(sink.rejectedDecoder==null||sink.rejectedDecoder.isEmpty()?"deste aparelho":sink.rejectedDecoder)+" não entregou float; alta resolução pausada até reabrir o app";
       // No caminho processado, o processador só altera amostras com normalização, volume ou Audio Lab ativos.
       boolean processed=!faithful&&(controller.loudness.enabled()||controller.loudness.boost()>1.0001f||controller.audioLab.config().enabled);
       result.put("source",format==null?JSONObject.NULL:new JSONObject()
@@ -53,7 +55,7 @@ final class PlaybackDiagnostics implements AnalyticsListener {
       result.put("output",output==null?JSONObject.NULL:new JSONObject()
           .put("encoding",HiResPolicy.encodingName(output.encoding)).put("bits",deliveredBits).put("sampleRate",output.sampleRate)
           .put("offload",output.offload).put("bufferBytes",output.bufferSize));
-      result.put("path",faithful?"fiel":"processado").put("hiRes",fidelity!=null&&fidelity.hiRes).put("blocker",blocker);
+      result.put("path",faithful?"fiel":"processado").put("hiRes",fidelity!=null&&fidelity.hiRes).put("blocker",blocker).put("floatRejected",sink!=null&&sink.floatRejected);
       result.put("processing",new JSONObject().put("normalization",controller.loudness.enabled()).put("boost",controller.loudness.boost())
           .put("audioLab",controller.audioLab.config().enabled).put("speed",fidelity!=null?fidelity.speed:1));
       result.put("verdict",HiResPolicy.verdict(sourceBits,deliveredBits,processed));

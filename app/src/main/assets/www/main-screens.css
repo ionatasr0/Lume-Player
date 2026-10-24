@@ -147,3 +147,13 @@ html[data-theme] #track-list>.track-row{content-visibility:auto;contain-intrinsi
 
 /* 1.0 beta: o body é flex; sem isto a tela encolhia até a largura do conteúdo (Pastas › No aparelho com linhas curtas). */
 html[data-theme] body>.app-shell{flex:1 1 auto;min-width:0}
+
+/* Cartões do Início: poção azul no frasco do Onda Labs e onda verde com o fone na Sua Onda (cores em design-tokens.css). */
+html[data-theme] #home-cards .card-art{opacity:.9}
+html[data-theme] .labs-art{--liquid:var(--color-card-potion)}
+html[data-theme] .labs-art .lab-liquid>path{fill:var(--color-card-potion);opacity:.85}
+html[data-theme] .labs-art .lab-glow{fill:var(--color-card-potion)}
+html[data-theme] .onda-art .onda-wave>path{fill:var(--color-card-wave)}
+html[data-theme] .onda-art .onda-wave-back>path{opacity:.35}
+html[data-theme] .onda-art .onda-wave-front>path{opacity:.8}
+html[data-theme] .onda-art .onda-cup{fill:var(--color-card-wave)}

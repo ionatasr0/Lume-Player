@@ -75,3 +75,14 @@ html[data-theme] .diagnostics-list{display:grid;grid-template-columns:minmax(0,4
 html[data-theme] .diagnostics-list dt{color:var(--color-text-3)}
 html[data-theme] .diagnostics-list dd{margin:0;color:var(--color-text);overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
 html[data-theme] .diagnostics-actions{display:flex;flex-wrap:wrap;gap:8px}
+
+/* Chavinhas: ligada e desligada bem diferentes (antes a bolinha tinha a mesma cor do trilho). */
+html[data-theme] input[type=checkbox][role=switch]:not(.pro-mini-switch):not(.audiolab-switch input):not(.pro-experimental input):not(.labs-fade-switch input){
+  -webkit-appearance:none;appearance:none;position:relative;flex:0 0 48px;width:48px;height:28px;margin:0;border:1px solid var(--color-border);border-radius:var(--radius-pill,14px);
+  background:var(--color-switch-off);cursor:pointer;transition:background .18s ease,border-color .18s ease}
+html[data-theme] input[type=checkbox][role=switch]:not(.pro-mini-switch):not(.audiolab-switch input):not(.pro-experimental input):not(.labs-fade-switch input)::before{
+  content:'';position:absolute;left:3px;top:3px;width:20px;height:20px;border-radius:50%;background:var(--color-switch-off-knob);transition:transform .18s ease,background .18s ease}
+html[data-theme] input[type=checkbox][role=switch]:not(.pro-mini-switch):not(.audiolab-switch input):not(.pro-experimental input):not(.labs-fade-switch input):checked{background:var(--color-switch-on);border-color:var(--color-switch-on)}
+html[data-theme] input[type=checkbox][role=switch]:not(.pro-mini-switch):not(.audiolab-switch input):not(.pro-experimental input):not(.labs-fade-switch input):checked::before{transform:translateX(20px);background:var(--color-switch-on-knob)}
+html[data-theme] input[type=checkbox][role=switch]:not(.pro-mini-switch):not(.audiolab-switch input):not(.pro-experimental input):not(.labs-fade-switch input):disabled{opacity:.45;cursor:default}
+html[data-theme] input[type=checkbox][role=switch]:focus-visible{outline:2px solid var(--color-text);outline-offset:3px}

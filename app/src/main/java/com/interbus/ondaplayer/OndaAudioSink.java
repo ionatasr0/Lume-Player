@@ -51,9 +51,19 @@ final class OndaAudioSink implements AudioSink {
   OndaAudioSink(AudioSink processed,AudioSink faithful,Policy policy){this.processed=processed;this.faithful=faithful;this.policy=policy;active=processed;}
 
   boolean faithfulActive(){return active==faithful;}
+  /**
+   * Correção do aparelho: um decodificador anunciou float e entregou 16 bits (ruído alto e música 2×).
+   * Depois disso o caminho fiel não é mais oferecido nesta sessão; o diagnóstico mostra o motivo.
+   */
+  volatile boolean floatRejected;
+  @Nullable volatile String rejectedDecoder;
+  /** Nome do decodificador atual (vindo do PlaybackDiagnostics), só para registrar quem falhou. */
+  volatile String decoderName="";
+  @Nullable private AudioSinkConfig lastConfig;
+  @Nullable private FloatPcmCheck.State floatCheck;
   /** O caminho em uso não é o que os ajustes pedem agora: a faixa atual precisa ser preparada de novo. */
-  boolean needsReconfigure(){return (active==faithful)!=policy.faithful();}
-  private AudioSink wanted(){return policy.faithful()?faithful:processed;}
+  boolean needsReconfigure(){return (active==faithful)!=(!floatRejected&&policy.faithful());}
+  private AudioSink wanted(){return !floatRejected&&policy.faithful()?faithful:processed;}
 
   // Os dois caminhos recebem todos os ajustes; só o ativo tem AudioTrack.
   @Override public void setListener(Listener listener){processed.setListener(listener);faithful.setListener(listener);}
@@ -78,6 +88,9 @@ final class OndaAudioSink implements AudioSink {
     }
     Format format=config.format;
     inputEncoding=format.pcmEncoding;inputSampleRate=format.sampleRate;
+    lastConfig=config;
+    // Só confere o que o caminho fiel recebe como float (o processado converte tudo para 16 bits pelo Media3).
+    floatCheck=active==faithful&&format.pcmEncoding==C.ENCODING_PCM_FLOAT?new FloatPcmCheck.State():null;
     active.configure(config);
   }
   @Override public void play(){playing=true;active.play();AudioSink old=draining;if(old!=null){drainStartedNs=System.nanoTime();old.play();}}
@@ -89,7 +102,24 @@ final class OndaAudioSink implements AudioSink {
       if(!old.isEnded()&&!expired){old.playToEndOfStream();return false;} // o renderer tenta de novo no próximo ciclo
       old.reset();draining=null;if(playing)active.play();
     }
+    FloatPcmCheck.State check=floatCheck;
+    if(check!=null&&FloatPcmCheck.inspect(buffer,check)!=FloatPcmCheck.UNKNOWN){
+      floatCheck=null;
+      if(check.verdict==FloatPcmCheck.INVALID)treatAsPcm16();
+    }
     return active.handleBuffer(buffer,presentationTimeUs,encodedAccessUnitCount);
+  }
+  /** Os bytes são PCM 16 bits apesar do formato dizer float: reconfigura antes de escrever qualquer amostra. */
+  private void treatAsPcm16()throws InitializationException{
+    floatRejected=true;rejectedDecoder=decoderName;
+    AudioSinkConfig config=lastConfig;if(config==null)return;
+    Format pcm16=config.format.buildUpon().setPcmEncoding(C.ENCODING_PCM_16BIT).build();
+    AudioSinkConfig fixed=new AudioSinkConfig.Builder(pcm16).setOutputChannelMapping(config.outputChannelMapping)
+      .setTimeline(config.timeline).setMediaPeriodId(config.mediaPeriodId).build();
+    active.flush();
+    try{active.configure(fixed);}catch(ConfigurationException e){throw new InitializationException("PCM do decodificador não é float",0,pcm16,false,e);}
+    lastConfig=fixed;inputEncoding=C.ENCODING_PCM_16BIT;
+    if(playing)active.play();
   }
   @Override public void playToEndOfStream()throws WriteException{AudioSink old=draining;if(old!=null)old.playToEndOfStream();active.playToEndOfStream();}
   @Override public boolean isEnded(){return draining==null&&active.isEnded();}
