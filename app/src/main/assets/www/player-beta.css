@@ -77,3 +77,24 @@ html[data-theme] #expanded-player.is-expanded .player-queixo>svg{width:44px;heig
   html[data-theme] #expanded-player.is-expanded .expanded-bottom-tools>.player-queixo strong{font-size:11.5px}
   html[data-theme] #expanded-player.is-expanded .expanded-bottom-tools>.player-queixo :is(small,svg){display:none}
 }
+
+/* Fila: o cabeçalho do player e a alça saem (sobrava uma faixa em cima da "Próximas músicas"). */
+html[data-theme] #expanded-player.is-expanded[data-page=queue]>:is(.expanded-header,#expanded-grabber){display:none}
+
+/* Fundo: capa desfocada viva com véu leve; mais escuro embaixo, onde ficam os controles. */
+html[data-theme] .ambient-layer::after{background:linear-gradient(180deg,rgba(var(--color-ambient-scrim-rgb),var(--ambient-scrim-top)),rgba(var(--color-ambient-scrim-rgb),var(--ambient-scrim-mid)) 48%,rgba(var(--color-ambient-scrim-rgb),var(--ambient-scrim-bottom)))}
+
+/* Vinil preto em qualquer tema. */
+html[data-theme] .vinyl-disc{border:1px solid var(--color-vinyl-edge);background:radial-gradient(circle,var(--color-vinyl-base) 0 27%,transparent 28%),repeating-radial-gradient(circle at center,var(--color-vinyl-groove) 0px,var(--color-vinyl-groove) 1px,var(--color-vinyl-groove-2) 1.6px,var(--color-vinyl-base) 2.4px,var(--color-vinyl-groove) 3.6px);box-shadow:var(--shadow-vinyl)}
+html[data-theme] .vinyl-disc::before{background:conic-gradient(from 28deg,transparent 0deg,rgba(var(--color-vinyl-shine-rgb),.10) 36deg,transparent 72deg,transparent 180deg,rgba(var(--color-vinyl-shine-rgb),.08) 216deg,transparent 250deg)}
+html[data-theme] .vinyl-label{border-color:var(--color-vinyl-base)}
+html[data-theme] .vinyl-label::after{border-color:var(--color-vinyl-edge);background:var(--color-vinyl-hole)}
+
+/* Letras: linhas grandes e pesadas; a atual acesa, as outras apagadas. */
+html[data-theme] #expanded-player.is-expanded .lyric-line{font-weight:800;letter-spacing:-.02em;line-height:1.22;opacity:.34}
+html[data-theme] #expanded-player.is-expanded .lyric-line.is-current{opacity:1}
+html[data-theme] #expanded-player.is-expanded .lyrics-viewport[data-synced=false] .lyric-line{opacity:.86;font-weight:700}
+@media(orientation:portrait) and (min-height:681px){html[data-theme] #expanded-player.is-expanded .lyric-line{font-size:clamp(24px,7.4vw,32px);padding-block:7px}}
+
+/* Com a capa no fundo, botões e cartões viram vidro leve em vez de blocos opacos. */
+html[data-theme] #expanded-player.is-expanded[data-has-art=true]:not([data-background=off]){--color-player-surface:rgba(var(--color-text-rgb),.14);--color-player-chip:rgba(var(--color-text-rgb),.10);--color-player-track:rgba(var(--color-text-rgb),.22)}

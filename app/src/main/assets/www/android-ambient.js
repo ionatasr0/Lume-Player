@@ -43,7 +43,8 @@ export function setupAmbient({panel,getTrack,initial,motionEnabled}){
         const rgb=averageColor(ctx.getImageData(0,0,32,32).data);
         const raster=document.createElement('canvas');raster.width=raster.height=128;
         const paint=raster.getContext('2d');paint.fillStyle=`rgb(${(rgb||[32,38,30]).join(',')})`;paint.fillRect(0,0,128,128);
-        paint.filter='blur(14px) saturate(70%)';
+        // 1.0 beta: capa viva, como nos players de referência (antes saturate 70% deixava o fundo barrento).
+        paint.filter='blur(16px) saturate(150%)';
         const scale=Math.max(176/image.naturalWidth,176/image.naturalHeight),w=image.naturalWidth*scale,h=image.naturalHeight*scale;
         paint.drawImage(image,(128-w)/2,(128-h)/2,w,h);
         const value=rgb?{rgb,url:raster.toDataURL('image/jpeg',.8)}:null;

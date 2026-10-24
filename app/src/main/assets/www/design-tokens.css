@@ -140,3 +140,9 @@ html[data-theme] .bottom-dock.has-standalone-nav #player-bar{background:var(--co
 /* Player de música (Etapa 5): trilho do progresso e alça, com equivalentes nos três temas. */
 :root[data-theme]{--color-player-track:#332D29;--color-player-handle:#4A4440}
 :root[data-theme=classic],:root[data-theme=light]{--color-player-track:var(--color-border);--color-player-handle:var(--color-text-3)}
+/* 1.0 beta: fundo do player com a capa desfocada. Escuro e Clássico usam véu neutro (o verde do Clássico deixava a capa barrenta); Branco, véu claro. */
+:root[data-theme]{--color-ambient-scrim-rgb:8,8,8;--ambient-scrim-top:.22;--ambient-scrim-mid:.38;--ambient-scrim-bottom:.78}
+:root[data-theme=light]{--color-ambient-scrim-rgb:255,255,255;--ambient-scrim-top:.52;--ambient-scrim-mid:.64;--ambient-scrim-bottom:.9}
+/* Vinil: disco preto em todos os temas (antes pegava as cores do tema e ficava verde no Clássico e branco no Branco). */
+:root[data-theme]{--color-vinyl-base:#0B0B0B;--color-vinyl-groove:#181818;--color-vinyl-groove-2:#050505;--color-vinyl-edge:#262626;--color-vinyl-shine-rgb:255,255,255;--color-vinyl-hole:#0B0B0B;--shadow-vinyl:0 18px 40px rgba(0,0,0,.45)}
+:root[data-theme=light]{--shadow-vinyl:0 18px 40px rgba(0,0,0,.22)}

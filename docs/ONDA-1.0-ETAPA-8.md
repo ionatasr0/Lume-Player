@@ -43,6 +43,15 @@ O que mudou:
 - Lista de músicas: entram as linhas que cobrem a tela e a posição da rolagem; as próximas, em lotes de 120, quando a rolagem chega perto do fim. Linhas fora da tela usam `content-visibility:auto`.
 - Galeria de vídeos: primeiros 40 cartões e o resto ao rolar; a contagem de vídeos não lê o aparelho na abertura do app (leitura feita depois, com o app livre).
 
+## Bugs do aparelho e visual (rodada 3)
+
+- **Faixa sobrando em cima da fila.** O cabeçalho novo do player (`display:flex`) passava por cima da regra que escondia cabeçalho e alça na página "Próximas músicas". Agora os dois saem na fila.
+- **Fundo do player barrento.** A capa desfocada era rasterizada com saturação de 70% e coberta por um véu de 62–94% na cor do player (marrom no Escuro, verde no Clássico). Agora a capa entra com saturação de 150% e um véu neutro mais leve (22% em cima, 78% embaixo, onde ficam os controles); no Branco, véu claro. Com capa no fundo, botões, cartões e o trilho do progresso viram vidro translúcido. Tokens em design-tokens.css (`--color-ambient-scrim-rgb`, `--ambient-scrim-*`).
+- **Letras.** Linhas em peso 800, maiores no retrato (24–32dp), a atual acesa e as outras a 34%.
+- **Vinil verde no Clássico e branco no Branco.** O disco usava as cores do tema. Agora é preto em todos os temas, com sombra própria (tokens `--color-vinyl-*` e `--shadow-vinyl`).
+
+Conferido em beta10-player-browser (novas asserções: cabeçalho e alça somem na fila; vinil escuro nos três temas) e em prints com capa colorida nos três temas, retrato e paisagem. beta10-navigation-browser e onda013-browser falham igual sem estas mudanças.
+
 ## Versão
 
 versionName 1.0-beta, versionCode 33 (manifest, build.gradle, ponte, package.json, build.py, diálogo Sobre). O nome usa hífen porque também vira o nome do APK. Notas em `docs/RELEASE-1.0-beta.md`.

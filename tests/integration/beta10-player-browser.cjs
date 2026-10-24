@@ -59,6 +59,12 @@ function init(){
  assert.equal(await page.evaluate(()=>document.getElementById('player-tools').open),true,'Mais opens from the header in landscape');await page.evaluate(()=>document.getElementById('player-tools').close());
  // Queixo still opens the queue page from inside the action row.
  await page.locator('#player-queixo').click();await page.waitForTimeout(450);assert.equal(await page.evaluate(()=>document.getElementById('expanded-player').dataset.page),'queue');
+ assert.equal(await visible('#expanded-player>.expanded-header'),false,'player header leaves the queue page');assert.equal(await visible('#expanded-grabber'),false,'grabber leaves the queue page');
+ // Vinyl stays black in every theme.
+ for(const theme of ['dark','classic','light']){await page.evaluate(t=>{const s=document.getElementById('settings-theme');s.value=t;s.dispatchEvent(new Event('change'));},theme);
+  const bg=await page.evaluate(()=>{const d=document.createElement('div');d.className='vinyl-disc';document.body.append(d);const v=getComputedStyle(d).backgroundImage;d.remove();return v;});
+  const rgbs=[...bg.matchAll(/rgba?\((\d+), (\d+), (\d+)/g)].map(m=>m.slice(1).map(Number));assert.ok(rgbs.length&&rgbs.every(c=>Math.max(...c)<=40),'vinyl is black in '+theme+': '+bg.slice(0,120));}
+ await page.evaluate(()=>{const s=document.getElementById('settings-theme');s.value='dark';s.dispatchEvent(new Event('change'));});
  await page.locator('#queue-return-player').click();await page.waitForTimeout(450);
  // Rotation keeps the same media node and moves the next-track card back.
  await page.setViewportSize({width:390,height:844});await page.waitForTimeout(200);assert.equal(await page.evaluate(()=>audioNode===document.getElementById('audio')),true);
