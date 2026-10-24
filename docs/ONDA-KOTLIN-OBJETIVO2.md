@@ -73,7 +73,7 @@ Como foi feito, no padrão das Etapas 2 e 3:
 
 - **GitHub Actions** (Gradle: compilação Kotlin e Java, testes JUnit e Robolectric, lint e APK assinado):
   - parte 1 (regras puras): execução 40107192036, **sucesso**;
-  - partes 2 a 4: ver o PR.
+  - código completo: execução 40107956069, **sucesso**.
 - **`npm test`:** 255 aprovados. As 9 falhas são as mesmas da base: dependem do jsdom, que não existe neste ambiente.
 - **Testes de navegador:** `flac-diagnostics-browser` (inclui o botão Tela cheia) e `beta10-settings-browser`.
 - **`tests/flac-native/run.sh`:** continua passando.
