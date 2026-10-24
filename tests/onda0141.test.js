@@ -30,7 +30,7 @@ test('Share file provider rejects traversal, non-images and escaping symbolic li
 test('release metadata agrees, provider grants read-only images and playback engine is Media3',()=>{
  const read=file=>readFileSync(path.join(root,file),'utf8');const manifest=read('app/src/main/AndroidManifest.xml');
  // 1.0.3 (Pastas) instala sobre 1.0.2 (37) com a assinatura existente.
- assert.match(manifest,/versionCode="38" android:versionName="1.0.3"/);assert.match(read('app/build.gradle'),/versionCode 38/);assert.match(read('app/build.gradle'),/versionName '1.0.3'/);
+ assert.match(manifest,/versionCode="39" android:versionName="1.0.3"/);assert.match(read('app/build.gradle'),/versionCode 39/);assert.match(read('app/build.gradle'),/versionName '1.0.3'/);
  assert.equal(JSON.parse(read('package.json')).androidVersion,'1.0.3');assert.match(read('build.py'),/Onda-Player-1.0.3.apk/);
  assert.match(read('app/src/main/java/com/interbus/ondaplayer/MainActivity.java'),/return "1\.0\.3";/);
  assert.match(manifest,/OndaShareFileProvider[^>]+exported="false"[^>]+grantUriPermissions="true"/);
