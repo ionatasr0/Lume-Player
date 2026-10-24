@@ -1,7 +1,7 @@
 /* ONDA offline shell. Bump VERSION whenever a cached application asset changes. */
 const VERSION = '1.9.2';
 const CACHE_PREFIX = 'onda-offline-';
-const CACHE_NAME = CACHE_PREFIX + VERSION + '-kotlin-interface-motion';
+const CACHE_NAME = CACHE_PREFIX + VERSION + '-flac-independent-playback';
 const BASE = self.registration.scope;
 const SHELL = [
   './', 'card-liquid-motion.js', 'android-card-art.js', 'android-card-art.css', 'android-vinyl.js', 'android-vinyl.css', 'explorer-queue.js', 'android-explorer.js', 'android-explorer.css', 'pastas-103.css', 'starred-folders.js', 'audio-fidelity.js', 'content-hash.js', 'music-discovery.js', 'music-discovery-ui.js', 'music-discovery.css', 'app.js', 'queue.js', 'queue-ui.js', 'track-metadata.js', 'track-editor.js', 'player-pages.js', 'player-pages.css', 'appearance.js', 'appearance-init.js', 'equalizer.js', 'player-refresh.css', 'themes.css', 'design-tokens.css', 'navigation.js', 'navigation.css', 'navigation-beta.css', 'miniplayer.css', 'miniplayer.js', 'main-screens.css', 'main-screens.js', 'player-beta.css', 'player-beta.js', 'settings-beta.css', 'settings-beta.js', 'videos-beta.css', 'videos-beta.js', 'core.js', 'text-compare.js', 'offline.js', 'audio-engine.js', 'player-motion.js', 'style.css', 'expanded.css', 'offline.css', 'motion.css', 'workspace.css', 'playlists.js', 'playlist-ui.js', 'interface-motion.js',

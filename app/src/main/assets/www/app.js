@@ -36,11 +36,11 @@ import {setupOffline} from './android-offline.js';
 import {createNativeMedia} from './android-media.js';
 import {createAudioEngine,setupWaveform} from './audio-engine.js';
 import {bindVerticalSwipe,animateSheet,sheetPull} from './player-motion.js';
-import {bindTabSwipe,setupLogoGreeting} from './interface-motion.js';
+import {bindTabSwipe,setupLogoGreeting,latestFrame} from './interface-motion.js';
 import {setupPlaylists} from './playlist-ui.js';
 import {cleanQueue,restoreQueue,removeFromQueue,moveInQueue,addToQueue,playbackContext} from './queue.js';
 import {setupQueueView} from './queue-ui.js';
-import {albumKey,groupAlbums,sortAlbumTracks,hasAlbum,supplementTags,cleanTrackEdit} from './track-metadata.js';
+import {albumKey,groupAlbums,filterAlbums,sortAlbumTracks,hasAlbum,supplementTags,cleanTrackEdit} from './track-metadata.js';
 import {setupTrackEditor} from './track-editor.js';
 import {setupQueuePages,nextQueueTrack,renderQueixo} from './android-queue-pages.js';
 import {commitDirectTracks,isDirectTrack} from './android-library.js';
@@ -254,11 +254,11 @@ function upcomingQueueIds(){return state.queue.includes(state.currentId)?upcomin
 // música era o que travava a passada; agora só marcam "sujo" e redesenham quando o player desce (com o app ocioso).
 let homeDirty=false,libraryDirty=false;
 const whenIdle=fn=>(globalThis.requestIdleCallback?requestIdleCallback(fn,{timeout:700}):setTimeout(fn,280));
-function renderHome() {if(state.expanded){homeDirty=true;return;}homeDirty=false;homeShell?.render();renderHomeFolders();}
+function renderHome() {if(state.expanded||state.section!=='home'){homeDirty=true;return;}homeDirty=false;homeShell?.render();renderHomeFolders();}
 function flushHidden(){
   if(state.expanded)return;
   if(libraryDirty){libraryDirty=false;renderLibraryNow();}
-  if(homeDirty){homeDirty=false;homeShell?.render();renderHomeFolders();}
+  if(homeDirty&&state.section==='home'){homeDirty=false;homeShell?.render();renderHomeFolders();}
 }
 
 function commitQueue(ids,{manual=false,message='Fila atualizada.'}={}){
@@ -281,14 +281,15 @@ function queueTrack(id,{next=false}={}){
   toast(next?'Essa toca a seguir.':'Adicionada à fila.');
 }
 
-function renderAlbums(){
-  const albums=groupAlbums(libraryVisible()),visible=groupAlbums(libraryVisible(),state.query);
+function renderAlbums(data){
+  const albums=data.albums;
   const selected=albums.find(album=>album.id===albumSelection);
   if(!selected)albumSelection=null;
   const mode=state.filter==='albums',overview=mode&&!selected;
   $('album-count').textContent=albums.length;
   $('album-browser').hidden=!overview;$('album-detail').hidden=!mode||!selected;
   if(overview){
+    const visible=filterAlbums(albums,state.query);
     const unknown=state.tracks.filter(track=>!track.demo&&track.kind!=='video'&&!hasAlbum(track)).length;
     $('album-note').textContent=state.query&&!visible.length?'Nenhum álbum encontrado. Tente outro nome.':`${albums.length} ${albums.length===1?'álbum identificado':'álbuns identificados'} pelos dados dos arquivos.${unknown?` ${unknown} ${unknown===1?'faixa ainda está sem álbum':'faixas ainda estão sem álbum'}. Use “Editar nome e informações” nas opções da faixa para completar.`:''}`;
     $('album-grid').innerHTML=visible.map(album=>`<button class="album-card" data-open-album="${escape(album.id)}" aria-label="Abrir ${escape(album.title)}, ${escape(album.artist)}, ${album.tracks.length} faixas"><img src="${escape(album.artwork)}" alt="" loading="lazy"><span><strong>${escape(album.title)}</strong><small>${escape(album.artist)}</small><em>${album.tracks.length} ${album.tracks.length===1?'faixa':'faixas'}</em></span>${icon('arrow')}</button>`).join('');
@@ -385,21 +386,21 @@ function renderLibrary() {
   libraryDirty=false;renderLibraryNow();
 }
 // Minha Biblioteca: lista de categorias e, embaixo, Seus fixados (0.14.15); cada categoria abre com "voltar".
-function renderCollection(){
+function renderCollection(data){
   const show=state.filter==='collection';$('library-collection').hidden=!show;if(!show)return;
   const set=(id,n)=>{$(id).textContent=String(n);};
-  set('collection-playlists',playlists?.records.length||0);set('collection-albums',groupAlbums(libraryVisible()).length);set('collection-all',state.tracks.filter(t=>!t.external&&t.kind!=='video').length);
-  set('collection-artists',groupTracks(libraryVisible(),'artists').filter(g=>!g.unknown).length);set('collection-starred',savedExplorerFolders.length);set('collection-favorites',state.tracks.filter(t=>state.favorites.has(t.id)).length);
+  set('collection-playlists',playlists?.records.length||0);set('collection-albums',data.albums.length);set('collection-all',state.tracks.filter(t=>!t.external&&t.kind!=='video').length);
+  set('collection-artists',data.artists.filter(g=>!g.unknown).length);set('collection-starred',savedExplorerFolders.length);set('collection-favorites',state.tracks.filter(t=>state.favorites.has(t.id)).length);
   libraryPins?.render(); // 0.14.15: Seus fixados (artista, álbum, música e playlist preferidos)
 }
 // 2026: Biblioteca → Artistas e Gêneros (lista e, ao escolher, as faixas na lista de sempre).
-function renderGroups(){
+function renderGroups(data){
   const mode=groupMode(),spec=groupSpec(state.filter);
-  $('artist-count').textContent=groupTracks(libraryVisible(),'artists').filter(g=>!g.unknown).length;$('starred-count').textContent=savedExplorerFolders.length;
+  $('artist-count').textContent=data.artists.filter(g=>!g.unknown).length;$('starred-count').textContent=savedExplorerFolders.length;
   if(!mode){$('group-browser').hidden=true;$('group-detail').hidden=true;return {overview:false,selected:null};}
-  const all=groupsOf(state.filter),selected=groupSelection===null?null:all.find(g=>g.id===groupSelection)||null;
+  const all=state.filter==='artists'?data.artists:groupsOf(state.filter),selected=groupSelection===null?null:all.find(g=>g.id===groupSelection)||null;
   if(groupSelection!==null&&!selected)groupSelection=null;
-  const overview=!selected,visible=overview?groupsOf(state.filter,state.query):[];
+  const overview=!selected,visible=overview?(state.query?groupsOf(state.filter,state.query):all):[];
   $('group-browser').hidden=!overview;$('group-detail').hidden=overview;
   if(overview){
     const named=all.filter(g=>!g.unknown).length;
@@ -485,14 +486,17 @@ function renderTrackRows(list,row){
   watch();
 }
 function renderLibraryNow() {
-  updateExplorerHint();renderCollection();renderVideos();
+  // One snapshot per render: metadata edits never leave a stale cross-render cache.
+  const visible=libraryVisible();let albums,artists;
+  const data={get albums(){return albums??=groupAlbums(visible);},get artists(){return artists??=groupTracks(visible,'artists');}};
+  updateExplorerHint();renderCollection(data);renderVideos();
   const collectionMode=state.filter==='collection',videoMode=state.filter==='videos';
   $('library-back').hidden=collectionMode;$('library').classList.toggle('is-collection',collectionMode);$('library').dataset.filter=state.filter;$('drop-zone').hidden=collectionMode||videoMode||state.filter==='playlists';
-  const albumView=renderAlbums(),albumMode=state.filter==='albums';
+  const albumView=renderAlbums(data),albumMode=state.filter==='albums';
   const folderView=renderFolders(),folderMode=state.filter==='folders';renderSavedExplorerFolders();
-  const groupView=renderGroups(),groupList=groupMode();
+  const groupView=renderGroups(data),groupList=groupMode();
   const tracks = collectionMode||videoMode ? [] : viewTracks(); // na coleção (e em Vídeos) a lista de músicas não aparece
-  const albumCounts=new Map(groupAlbums(libraryVisible()).map(album=>[album.id,album.tracks.length]));
+  const albumCounts=new Map(data.albums.map(album=>[album.id,album.tracks.length]));
   const playlistMode=state.filter==='playlists';
   $('shuffle-demos').hidden=state.filter!=='demos';
   const playlistView=playlists?.render(state.query);
@@ -902,23 +906,29 @@ function releaseDrag(element) {
 
 function setupPlayerGestures() {
   const panel=$('expanded-player'),grabber=$('expanded-grabber'),scrim=$('player-scrim');
-  const threshold=()=>Math.max(52,Math.min(96,panel.getBoundingClientRect().height*.12));
-  const options={isExpanded:()=>requestedExpanded,canStart:()=>!modeAnimation,onDrag:({dy,expanded})=>{
+  const hint=grabber.querySelector('small');let gestureHeight=globalThis.innerHeight||700;
+  const threshold=()=>Math.max(52,Math.min(96,gestureHeight*.12));
+  const drawDrag=({dy,expanded})=>{
     document.body.classList.add('is-dragging-player');
     if(expanded){
-      const pull=sheetPull(dy,panel.getBoundingClientRect().height);
+      const pull=sheetPull(dy,gestureHeight);
       panel.style.transform=`translateY(${pull.offset}px) scale(${pull.scale})`;
       panel.style.borderRadius=`${pull.radius}px ${pull.radius}px 0 0`;
       // 0.14.2: a variável fica só na alça; no painel ela recalculava o estilo do player inteiro a cada quadro do arraste.
       grabber.style.setProperty('--pull-progress',pull.progress);
       scrim.style.opacity=String(.32*(1-pull.progress));
-      grabber.querySelector('small').textContent=dy>=threshold()?'Solte para voltar':'Puxe para voltar';
+      const text=dy>=threshold()?'Solte para voltar':'Puxe para voltar';if(hint.textContent!==text)hint.textContent=text;
     }else $('player-bar').style.transform=`translateY(${Math.max(-13,Math.min(0,dy*.15))}px)`;
-  },onEnd:({action,dy,velocity,expanded,dragging})=>{
+  };
+  const dragFrame=latestFrame(drawDrag);
+  const options={isExpanded:()=>requestedExpanded,canStart:()=>!modeAnimation,
+    onStart:()=>{dragFrame.cancel();gestureHeight=panel.offsetHeight||globalThis.innerHeight||700;},
+    onDrag:value=>dragFrame.schedule(value),onEnd:({action,dy,velocity,expanded,dragging})=>{
+    dragFrame.cancel();if(dragging)drawDrag({dy,expanded});
     document.body.classList.remove('is-dragging-player');
     if(!dragging&&!action)return;
     if(expanded){
-      const pull=sheetPull(dy,panel.getBoundingClientRect().height);
+      const pull=sheetPull(dy,gestureHeight);
       setExpanded(action!=='collapse',{focus:action==='collapse',persist:action==='collapse',fromOffset:pull.offset,fromTransform:panel.style.transform||null,fromRadius:panel.style.borderRadius||null,velocity});
     }else {releaseDrag($('player-bar'));if(action==='expand')setExpanded(true);}
   }};
@@ -1221,9 +1231,9 @@ function setupWorkspace() {
       if(section!=='folders'&&explorerOpen)setExplorerOpen(false);
       // 1.0.3: Pastas é só o aparelho (a página "Na biblioteca" saiu); as favoritadas ficam na Biblioteca.
       if(section==='folders'){if(state.filter!=='folders'){state.query='';$('search').value='';state.filter='folders';}if(!explorerOpen)setExplorerOpen(true);}
-      else if(section==='files'&&state.filter!=='collection'){folderSelection=null;state.filter='collection';renderLibrary();}
+      else if(section==='files'&&state.filter!=='collection'){folderSelection=null;state.filter='collection';}
       else if(section==='search'){if(!['all','favorites'].includes(state.filter))state.filter='all';(globalThis.requestAnimationFrame||setTimeout)(()=>$('search').focus({preventScroll:true}));}
-      if(libraryScreen())renderLibrary();else updateExplorerHint();
+      if(libraryScreen())renderLibrary();else {updateExplorerHint();if(section==='home'&&homeDirty)renderHome();}
       if(queueIsOpen())setQueueOpen(false);
       if(!$('volume-popover').hidden)setVolumePopover(false,{focus:false});
       updatePlayerBar();

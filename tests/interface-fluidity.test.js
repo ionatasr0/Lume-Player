@@ -1,0 +1,38 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {JSDOM} from 'jsdom';
+import {latestFrame} from '../app/src/main/assets/www/interface-motion.js';
+import {setupQueueView} from '../app/src/main/assets/www/queue-ui.js';
+import {groupAlbums,filterAlbums} from '../app/src/main/assets/www/track-metadata.js';
+
+function frames(){let serial=0;const tasks=new Map();return {tasks,request:fn=>{tasks.set(++serial,fn);return serial;},cancel:id=>tasks.delete(id),tick(){const batch=[...tasks.values()];tasks.clear();batch.forEach(fn=>fn());}};}
+test('gesture visual updates use the latest value once per frame and cancel stale work',()=>{
+ const clock=frames(),seen=[],update=latestFrame(value=>seen.push(value),clock);
+ for(let i=0;i<50;i++)update.schedule(i);assert.equal(clock.tasks.size,1);assert.deepEqual(seen,[]);
+ clock.tick();assert.deepEqual(seen,[49]);update.schedule(50);update.cancel();clock.tick();assert.deepEqual(seen,[49]);
+ update.schedule(51);update.flush();clock.tick();assert.deepEqual(seen,[49,51]);update.cancel();update.flush();
+});
+test('album snapshot filtering preserves order, track membership and accent-insensitive search',()=>{
+ const tracks=[{id:'a',album:'Águas',artist:'João',title:'Coração'},{id:'b',album:'Águas',artist:'João',title:'Outra'},{id:'c',album:'Z',artist:'Ana',title:'Sol'}];
+ const albums=groupAlbums(tracks);for(const query of ['', 'coracao','joao','sol','nada'])assert.deepEqual(filterAlbums(albums,query),groupAlbums(tracks,query));
+ assert.equal(filterAlbums(albums),albums);assert.equal(albums[0].tracks.length,2);
+});
+test('visible queue playback patches preserve nodes, focus and scroll without layout reads',()=>{
+ const dom=new JSDOM('<div id="queue"></div>'),previous=globalThis.document;globalThis.document=dom.window.document;
+ try{
+  const surface=document.getElementById('queue'),tracks=Array.from({length:200},(_,i)=>({id:'t'+i,title:'Música '+i,artist:'Artista '+i,artwork:'cover.svg',duration:180}));
+  let ids=tracks.map(t=>t.id),current='t0',playing=false,visible=true,reads=0;
+  const escape=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  dom.window.HTMLElement.prototype.getBoundingClientRect=function(){reads++;return {top:0,height:60};};
+  const view=setupQueueView(surface,{getIds:()=>ids,getTracks:()=>tracks,getCurrentId:()=>current,isPlaying:()=>playing,onPlay(){},onRemove(){},onMove(){},escape,icon:()=>'',motion:()=>true,visible:()=>visible});
+  view.render();const rows=[...surface.children],focus=rows[10].querySelector('[data-queue-action="remove"]');focus.focus();surface.scrollTop=123;reads=0;
+  playing=true;view.render();assert.equal(rows[0].querySelector('small').textContent,'Tocando agora · Artista 0');
+  current='t80';view.render();assert.equal(surface.querySelectorAll('.is-played').length,80);assert.equal(surface.querySelector('[aria-current]').dataset.queueItem,current);
+  current='t3';playing=false;view.render();assert.equal(surface.querySelectorAll('.is-played').length,3);assert.equal(rows[3].querySelector('small').textContent,'Selecionada · Artista 3');
+  assert.ok(rows.every((row,i)=>row===surface.children[i]));assert.equal(document.activeElement,focus);assert.equal(surface.scrollTop,123);assert.equal(reads,0);
+  visible=false;current='t5';view.render();assert.equal(surface.querySelector('[aria-current]').dataset.queueItem,'t3');visible=true;view.flush();assert.equal(surface.querySelector('[aria-current]').dataset.queueItem,'t5');
+  tracks[5].title='Nome novo';tracks[5].artist='<Artista novo>';view.render();assert.equal(surface.children[5].querySelector('strong').textContent,'Nome novo');assert.equal(surface.children[5].querySelector('small').textContent,'Selecionada · <Artista novo>');
+  ids=ids.filter(id=>id!=='t0');view.render();assert.equal(surface.children.length,199);assert.equal(surface.firstElementChild.dataset.queueItem,'t1');assert.equal(surface.firstElementChild.querySelector('[data-queue-action="up"]').disabled,true);
+  current=null;view.render();assert.equal(surface.querySelector('[aria-current]'),null);assert.equal(surface.querySelectorAll('.is-played').length,0);
+ }finally{globalThis.document=previous;dom.window.close();}
+});

@@ -2,6 +2,7 @@ import {formatTime} from './core.js';
 
 export function setupQueueView(surface,{getIds,getTracks,getCurrentId,isPlaying,onPlay,onRemove,onMove,escape,icon,motion=()=>true,announce=()=>{},visible=()=>true}){
   let drag=null,suppressUntil=0,lastMarkup='',pendingPositions=null,scrollFrame=0,dirty=false;
+  let lastTracks=null,lastCurrentIndex=-1,lastPlaying=false;
   const rows=()=>[...surface.querySelectorAll('[data-queue-item]')];
   const positions=()=>new Map(rows().map(row=>[row.dataset.queueItem,row.getBoundingClientRect()]));
   function animatePositions(before,lifted=null){
@@ -19,14 +20,35 @@ export function setupQueueView(surface,{getIds,getTracks,getCurrentId,isPlaying,
     if(!force&&!visible()){dirty=true;pendingPositions=null;return;}
     dirty=false;
     const byId=new Map(getTracks().map(track=>[track.id,track])),ids=getIds().filter(id=>byId.has(id)),currentIndex=ids.indexOf(getCurrentId());
+    const playing=isPlaying(),tracks=ids.map(id=>byId.get(id));
+    const sameRows=lastTracks?.length===tracks.length&&tracks.every((track,i)=>{
+      const old=lastTracks[i];return old.id===track.id&&old.title===track.title&&old.artist===track.artist&&old.artwork===track.artwork&&old.duration===track.duration;
+    });
+    if(sameRows){
+      // Playback changes only the old/new current rows and the interval of played rows.
+      // Keep artwork, focus, scroll and every unaffected node; never measure the entire queue.
+      if(currentIndex!==lastCurrentIndex||playing!==lastPlaying){
+        const first=Math.max(0,Math.min(lastCurrentIndex,currentIndex)),last=Math.max(lastCurrentIndex,currentIndex);
+        for(let i=first;i<=last;i++){
+          const row=surface.children[i],active=i===currentIndex,played=currentIndex>=0&&i<currentIndex;
+          row.classList.toggle('is-current',active);row.classList.toggle('is-played',played);
+          if(active)row.setAttribute('aria-current','true');else row.removeAttribute('aria-current');
+          const detail=row.querySelector('.queue-edit-main small'),text=(active?(playing?'Tocando agora · ':'Selecionada · '):'')+(tracks[i].artist??'');
+          if(detail.textContent!==text)detail.textContent=text;
+        }
+      }
+      lastCurrentIndex=currentIndex;lastPlaying=playing;pendingPositions=null;return;
+    }
     const markup=ids.map((id,index)=>{
       const track=byId.get(id),active=id===getCurrentId();
       // 0.14.2.4: as que já tocaram ficam mais apagadas; a atual vira um cartão em destaque.
       const played=currentIndex>=0&&index<currentIndex;
-      return `<div class="queue-edit-row${active?' is-current':''}${played?' is-played':''}" data-queue-item="${escape(id)}"${active?' aria-current="true"':''}><button class="queue-drag" data-queue-drag data-no-section-swipe data-queue-action="drag" data-id="${escape(id)}" aria-label="Mover ${escape(track.title)}. Arraste ou use as setas do teclado.">${icon('grip')}</button><button class="queue-edit-main" data-queue-action="play" data-id="${escape(id)}" aria-label="Reproduzir ${escape(track.title)}"><img src="${escape(track.artwork)}" alt="" loading="lazy"><span><strong>${escape(track.title)}</strong><small>${active?(isPlaying()?'Tocando agora · ':'Selecionada · '):''}${escape(track.artist)}</small></span></button><span class="queue-edit-duration">${formatTime(track.duration)}</span><div class="queue-edit-actions" data-no-section-swipe><button data-queue-action="up" data-id="${escape(id)}" aria-label="Mover ${escape(track.title)} para cima"${index===0?' disabled':''}>${icon('up')}</button><button data-queue-action="down" data-id="${escape(id)}" aria-label="Mover ${escape(track.title)} para baixo"${index===ids.length-1?' disabled':''}>${icon('down')}</button><button data-queue-action="remove" data-id="${escape(id)}" aria-label="Remover ${escape(track.title)} da fila">${icon('close')}</button></div></div>`;
+      return `<div class="queue-edit-row${active?' is-current':''}${played?' is-played':''}" data-queue-item="${escape(id)}"${active?' aria-current="true"':''}><button class="queue-drag" data-queue-drag data-no-section-swipe data-queue-action="drag" data-id="${escape(id)}" aria-label="Mover ${escape(track.title)}. Arraste ou use as setas do teclado.">${icon('grip')}</button><button class="queue-edit-main" data-queue-action="play" data-id="${escape(id)}" aria-label="Reproduzir ${escape(track.title)}"><img src="${escape(track.artwork)}" alt="" loading="lazy"><span><strong>${escape(track.title)}</strong><small>${active?(playing?'Tocando agora · ':'Selecionada · '):''}${escape(track.artist)}</small></span></button><span class="queue-edit-duration">${formatTime(track.duration)}</span><div class="queue-edit-actions" data-no-section-swipe><button data-queue-action="up" data-id="${escape(id)}" aria-label="Mover ${escape(track.title)} para cima"${index===0?' disabled':''}>${icon('up')}</button><button data-queue-action="down" data-id="${escape(id)}" aria-label="Mover ${escape(track.title)} para baixo"${index===ids.length-1?' disabled':''}>${icon('down')}</button><button data-queue-action="remove" data-id="${escape(id)}" aria-label="Remover ${escape(track.title)} da fila">${icon('close')}</button></div></div>`;
     }).join('');
+    lastTracks=tracks.map(({id,title,artist,artwork,duration})=>({id,title,artist,artwork,duration}));
+    lastCurrentIndex=currentIndex;lastPlaying=playing;
     if(markup===lastMarkup){pendingPositions=null;return;}
-    const before=pendingPositions?.boxes||positions(),lifted=pendingPositions?.lifted;
+    const before=pendingPositions?.boxes||(motion()?positions():null),lifted=pendingPositions?.lifted;
     pendingPositions=null;
     const focus=document.activeElement?.closest?.('[data-queue-action]'),focusId=focus?.dataset.id,focusAction=focus?.dataset.queueAction,hadFocus=!!focus&&surface.contains(focus);
     surface.innerHTML=markup;lastMarkup=markup;

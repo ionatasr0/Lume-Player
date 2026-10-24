@@ -1,3 +1,14 @@
+/** Keep only the latest visual state per frame. flush/cancel prevent stale gesture writes. */
+export function latestFrame(draw,{request=globalThis.requestAnimationFrame?.bind(globalThis)||((fn)=>setTimeout(fn,16)),cancel=globalThis.cancelAnimationFrame?.bind(globalThis)||clearTimeout}={}){
+  let frame=null,value;
+  function run(){frame=null;const next=value;value=undefined;draw(next);}
+  return {
+    schedule(next){value=next;if(frame===null)frame=request(run);},
+    flush(){if(frame===null)return;cancel(frame);run();},
+    cancel(){if(frame!==null)cancel(frame);frame=null;value=undefined;}
+  };
+}
+
 export function horizontalDirection({dx,dy,elapsed=400}) {
   if(!Number.isFinite(dx) || !Number.isFinite(dy) || Math.abs(dx)<42 || Math.abs(dx)<Math.abs(dy)*1.5)return 0;
   if(Math.abs(dx)<75 && Math.abs(dx)/Math.max(1,elapsed)<.35)return 0;

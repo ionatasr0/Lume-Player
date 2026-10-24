@@ -51,6 +51,8 @@ final class PlaybackDiagnostics implements AnalyticsListener {
           .put("sampleRate",format.sampleRate).put("channels",format.channelCount).put("bits",sourceBits)
           .put("bitrate",format.bitrate>0?format.bitrate:format.averageBitrate));
       result.put("decoder",decoder);
+      result.put("decoderCompatibility",format!=null&&FlacDecoderCompatibility.requiresPcm16(format.sampleMimeType)
+          ?FlacDecoderCompatibility.DESCRIPTION:"");
       result.put("decoderOutput",sink==null?"—":HiResPolicy.encodingName(sink.inputEncoding));
       result.put("output",output==null?JSONObject.NULL:new JSONObject()
           .put("encoding",HiResPolicy.encodingName(output.encoding)).put("bits",deliveredBits).put("sampleRate",output.sampleRate)

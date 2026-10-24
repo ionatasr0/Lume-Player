@@ -8,6 +8,7 @@ import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.audio.AudioSink
 import androidx.media3.exoplayer.audio.DefaultAudioSink
+import androidx.media3.exoplayer.mediacodec.MediaCodecAdapter
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.exoplayer.source.MediaSource
 import androidx.media3.exoplayer.source.ShuffleOrder
@@ -86,6 +87,9 @@ internal class OndaAudioController(
     ) : DefaultRenderersFactory(context) {
         @JvmField val fidelity = Fidelity()
         @Volatile @JvmField var sink: OndaAudioSink? = null
+
+        override fun getCodecAdapterFactory(): MediaCodecAdapter.Factory =
+            FlacDecoderCompatibility(super.getCodecAdapterFactory())
 
         override fun buildAudioSink(
             context: Context, enableFloatOutput: Boolean, enableAudioTrackPlaybackParams: Boolean

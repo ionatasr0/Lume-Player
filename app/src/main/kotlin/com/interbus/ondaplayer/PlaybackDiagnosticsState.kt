@@ -26,6 +26,9 @@ internal data class PlaybackDiagnosticsState(val rows: List<DiagnosticsRow>) {
                 if (bits != 0) "$bits bits" else "", if (channels != 0) "$channels ${if (channels == 1) "canal" else "canais"}" else "",
                 if (bits == 0 && bitrate > 0) "${Math.round(bitrate / 1000.0)} kbps" else ""))
             rows += DiagnosticsRow("Decodificador", d.text("decoder").ifEmpty { "—" })
+            d.text("decoderCompatibility").takeIf { it.isNotEmpty() }?.let {
+                rows += DiagnosticsRow("Compatibilidade", it)
+            }
             rows += DiagnosticsRow("Saída do decodificador", d.text("decoderOutput").ifEmpty { "—" })
             val outRate = o.optInt("sampleRate", 0)
             rows += DiagnosticsRow("Entregue ao Android", join(o.text("encoding"), AudioText.khz(outRate)).ifEmpty { "—" })

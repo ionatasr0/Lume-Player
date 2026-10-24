@@ -58,8 +58,9 @@ internal class OndaDspAudioProcessor(
             if (pending != null && pending.config.enabled && pending.config.pro) pending.config else bank.config
         )
         var energy = 0.0
+        val measure = loudness.measurementRequired()
         var i = 0
-        while (i < bytes) {
+        while (measure && i < bytes) {
             val value = input.getShort(start + i) / 32768.0
             energy += value * value
             i += 2
@@ -69,6 +70,14 @@ internal class OndaDspAudioProcessor(
         lastGain = target
         val output = replaceOutputBuffer(bytes).order(ByteOrder.nativeOrder())
         val unityGain = from == 1f && target == 1f
+        // Preserve transitions and gain ramps, but copy idle PCM in bulk without a sample loop.
+        if (unityGain && next == null && (!supported || current?.config?.enabled != true)) {
+            output.put(input)
+            backend.processedFrames += frames
+            output.flip()
+            if (supported) backend.spectrum.capture(output, channels)
+            return
+        }
         for (frame in 0 until frames) {
             val gain = from + (target - from) * ((frame + 1.0) / frames)
             val mix = if (next != null) Math.min(1.0, (transition + 1.0) / transitionFrames) else 0.0

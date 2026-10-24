@@ -100,7 +100,7 @@ test('b2 — desempenho: trocar de música e abrir/fechar o player não refazem 
   const playing=app.slice(app.indexOf('function updatePlaying()'),app.indexOf('function patchLibraryPlayback()'));
   assert.doesNotMatch(playing,/renderLibrary\(\)/,'play/pausa/troca só corrige as linhas que mudaram');assert.match(playing,/patchLibraryPlayback\(\)/);
   assert.match(app,/if\(state\.expanded&&libraryLoaded\)\{libraryDirty=true;return;\}/,'biblioteca escondida atrás do player não é redesenhada');
-  assert.match(app,/function renderHome\(\) \{if\(state\.expanded\)\{homeDirty=true;return;\}/);
+  assert.match(app,/function renderHome\(\) \{if\(state\.expanded\|\|state\.section!=='home'\)\{homeDirty=true;return;\}/,'o Início também espera enquanto outra aba está visível');
   const expanded=app.slice(app.indexOf('function applyExpanded('),app.indexOf('function setExpanded('));
   assert.doesNotMatch(expanded,/el\.inert=true/,'sem inert no fundo (recalculava o estilo de tudo)');
   assert.match(app,/document\.body\.classList\.toggle\('bar-hidden',!miniPlayerVisible\(\{section:state\.section,expanded:false/,'abrir o player não mexe na variável herdada da página');

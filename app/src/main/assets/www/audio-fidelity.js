@@ -11,6 +11,7 @@ export function diagnosticRows(d){
   const s=d.source,o=d.output||{},rows=[];
   rows.push(['Arquivo',[mimeName(s.mime),khz(s.sampleRate),s.bits?`${s.bits} bits`:'',s.channels?`${s.channels} ${s.channels===1?'canal':'canais'}`:'',!s.bits&&s.bitrate>0?`${Math.round(s.bitrate/1000)} kbps`:''].filter(Boolean).join(' · ')]);
   rows.push(['Decodificador',d.decoder||'—']);
+  if(d.decoderCompatibility)rows.push(['Compatibilidade',d.decoderCompatibility]);
   rows.push(['Saída do decodificador',d.decoderOutput||'—']);
   rows.push(['Entregue ao Android',[o.encoding,khz(o.sampleRate)].filter(Boolean).join(' · ')||'—']);
   rows.push(['Caminho do Onda',d.path==='fiel'?'Fiel (sem processamento do Onda)':`Processado${d.blocker?` · ${d.blocker}`:''}`]);
@@ -31,7 +32,7 @@ export function setupAudioFidelity({root,bridge=globalThis.OndaAndroid,doc=globa
   if(!root||typeof bridge?.playbackDiagnostics!=='function')return null;
   const read=()=>{try{return JSON.parse(bridge.playbackDiagnostics()||'{}');}catch{return {};}};
   const row=doc.createElement('label');row.className='settings-row';
-  row.innerHTML='<span><strong>Saída em alta resolução</strong><small>Entrega FLAC de 24 bits ao Android sem reduzir para 16 bits. Só vale com normalização, Forçar volume, Audio Lab e velocidade 1× desligados. Ao mudar, a música dá uma pausa curta.</small></span><input id="settings-hires" type="checkbox" role="switch">';
+  row.innerHTML='<span><strong>Saída em alta resolução</strong><small>Preserva os bits quando o decodificador permite. No Galaxy M34, FLAC usa PCM 16 bits por compatibilidade. A normalização é opcional. A alta resolução requer normalização e Audio Lab desligados, Forçar volume em 100% e velocidade 1×. Ao mudar, a música dá uma pausa curta.</small></span><input id="settings-hires" type="checkbox" role="switch">';
   const panel=doc.createElement('details');panel.className='settings-diagnostics';panel.id='settings-playback-diagnostics';
   panel.innerHTML='<summary>Diagnóstico da reprodução</summary><dl class="diagnostics-list"></dl><div class="diagnostics-actions"><button type="button" class="subtle-button" data-diagnostics-refresh>Atualizar</button></div>';
   // Objetivo 2: o mesmo diagnóstico em tela nativa (Compose), quando o APK oferece.

@@ -16,6 +16,8 @@ internal class OndaLoudness {
     @Synchronized fun reset() { ema = -1.0; voiced = 0.0; fixedDb = null }
     @Synchronized fun setFixedGain(db: Double?) { fixedDb = db?.let { clamp(it, MAX_CUT_DB, MAX_BOOST_DB) } }
     @Synchronized fun gainDb(): Double = gainDb
+    /** RMS is unused while normalization is off or ReplayGain supplies a fixed target. */
+    @Synchronized fun measurementRequired(): Boolean = enabled && fixedDb == null
 
     @Synchronized fun update(meanSquare: Double, seconds: Double): Float {
         val desired: Double

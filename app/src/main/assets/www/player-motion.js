@@ -7,7 +7,7 @@ export function classifySwipe({dx,dy,elapsed=400,expanded=false,velocity=null,th
   return null;
 }
 
-export function bindVerticalSwipe(surface,{isExpanded,onDrag,onEnd,canStart=()=>true,threshold=()=>72}) {
+export function bindVerticalSwipe(surface,{isExpanded,onDrag,onEnd,onStart=()=>{},canStart=()=>true,threshold=()=>72}) {
   let gesture=null,suppressUntil=0;
   const blocked='input,select,textarea,video,a,button:not([data-toggle-view]),[data-no-player-swipe],[data-queue-drag]';
   function start(point,input){
@@ -19,6 +19,7 @@ export function bindVerticalSwipe(surface,{isExpanded,onDrag,onEnd,canStart=()=>
     if(point.pointerType==='mouse'&&!handle&&!zone)return;
     if(!handle&&point.target.closest(blocked))return;
     gesture={input,pointerType:point.pointerType,id:point.pointerId,x:point.clientX,y:point.clientY,start:point.timeStamp,expanded:isExpanded(),dx:0,dy:0,dragging:false,horizontal:false,samples:[{y:point.clientY,time:point.timeStamp}]};
+    onStart({expanded:gesture.expanded});
   }
   function sample(point){
     gesture.samples.push({y:point.clientY,time:point.timeStamp});

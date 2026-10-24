@@ -23,7 +23,12 @@ export function groupAlbums(tracks,query=''){
     if(!groups.has(id))groups.set(id,{id,title:track.album,artist:track.albumArtist||track.artist,artwork:track.artwork,tracks:[]});
     groups.get(id).tracks.push(track);
   }
-  return [...groups.values()].filter(album=>!search||key(`${album.title} ${album.artist} ${album.tracks.map(t=>`${t.title} ${t.artist}`).join(' ')}`).includes(search)).sort((a,b)=>BASE_NUMERIC.compare(a.title,b.title));
+  return filterAlbums([...groups.values()],search).sort((a,b)=>BASE_NUMERIC.compare(a.title,b.title));
+}
+/** Filtering an already grouped/sorted render snapshot does not regroup every track. */
+export function filterAlbums(albums,query=''){
+  const search=key(query);
+  return search?albums.filter(album=>key(`${album.title} ${album.artist} ${album.tracks.map(t=>`${t.title} ${t.artist}`).join(' ')}`).includes(search)):albums;
 }
 export function sortAlbumTracks(tracks){
   return [...tracks].sort((a,b)=>(Number(a.discNumber)||1)-(Number(b.discNumber)||1)||(Number(a.trackNumber)||Infinity)-(Number(b.trackNumber)||Infinity)||BASE_NUMERIC.compare(String(a.fileName||a.title),String(b.fileName||b.title)));
