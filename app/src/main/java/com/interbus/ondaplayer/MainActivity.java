@@ -447,7 +447,7 @@ public final class MainActivity extends Activity {
       if(!manager.isRequestPinAppWidgetSupported())return false;
       try{return manager.requestPinAppWidget(new ComponentName(MainActivity.this,"compact".equals(kind)?OndaCompactWidgetProvider.class:OndaWidgetProvider.class),null,null);}catch(RuntimeException e){return false;}
     }
-    @JavascriptInterface public String version(){return "1.0.1";}
+    @JavascriptInterface public String version(){return "1.0.2";}
     // 1.0 beta, Configurações: dados do aparelho só para mostrar e copiar; nada é enviado.
     @JavascriptInterface public String deviceInfo(){
       JSONObject info=new JSONObject();
