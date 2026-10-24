@@ -137,7 +137,7 @@ final class OndaAudioController implements AutoCloseable {
       return new MediaItem.Builder().setMediaId(id).setUri("onda-track:///"+id).setMediaMetadata(meta.build()).build();
     }
     void retain(Set<String> ids){for(String id:new HashSet<>(tracks.keySet()))if(!ids.contains(id))ExternalOpen.release(id);tracks.keySet().retainAll(ids);opened.keySet().retainAll(ids);}
-    void clear(){for(String id:tracks.keySet())ExternalOpen.release(id);tracks.clear();opened.clear();}
+    void clear(){tracks.clear();opened.clear();}
   }
   static Uri sourceUri(Context context,JSONObject track)throws IOException{
 

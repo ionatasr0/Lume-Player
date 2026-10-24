@@ -562,6 +562,10 @@ public final class MainActivity extends Activity {
       try{return new JSONObject(PlaybackService.snapshot).put("queue",new org.json.JSONArray(PlaybackService.queueSnapshot)).toString();}catch(Exception e){return "{}";}
     }
     @JavascriptInterface public void explorerRoots(String request){if(validId(request))explorer.roots(request);}
+    @JavascriptInterface public void explorerReleasePreview(String json){
+      if(json==null||json.length()>100000)return;
+      try{Set<String> queued=new HashSet<>();org.json.JSONArray live=new org.json.JSONArray(PlaybackService.queueSnapshot);for(int i=0;i<live.length();i++){org.json.JSONObject item=live.optJSONObject(i);if(item!=null)queued.add(item.optString("id"));}org.json.JSONArray ids=new org.json.JSONArray(json);for(int i=0;i<ids.length();i++){String id=ids.optString(i);if(!queued.contains(id))ExternalOpen.release(id);}}catch(Exception ignored){}
+    }
     @JavascriptInterface public void explorerAck(String request){explorer.acknowledgeList(request);}
     @JavascriptInterface public void explorerCancelList(String request){explorer.cancelList(request);}
     @JavascriptInterface public void explorerSavedFolders(String request,String action,String item){if(validId(request)&&item!=null&&item.length()<65536)explorer.savedFolders(request,action,item);}

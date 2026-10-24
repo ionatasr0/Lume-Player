@@ -164,7 +164,7 @@ export function setupExplorer({panel,ready,getTracks,onBatch,onComplete,onAvaila
       onSavedFolders(favorites);renderRoots();renderEntries();
     }catch{status('Não foi possível salvar a pasta. Confira sua autorização.',true);}
   }
-  const queue=createExplorerQueue({preview:bridge?.preview,getTracks,onPlay:(list,start,options)=>onPlay?.(list,start,options),onError:message=>status(message,true)});
+  const queue=createExplorerQueue({preview:bridge?.preview,release:ids=>native?.explorerReleasePreview?.(JSON.stringify(ids)),getTracks,onPlay:(list,start,options)=>onPlay?.(list,start,options),onError:message=>status(message,true)});
   function playFrom(e=null,shuffle=false){
     if(!onPlay||!trail.length)return;
     const current={...trail.at(-1)},options={query:$('search').value,filter:$('filter').value,sort:$('sort').value};
@@ -188,7 +188,12 @@ export function setupExplorer({panel,ready,getTracks,onBatch,onComplete,onAvaila
     finally{if(generation===revision){loading=false;currentList=null;renderEntries();}}
   }
   function openFolder(item){const next=item.trail||[...trail,{name:item.name,location:item.location}];return navigate(next);}
-  async function refresh(force=false){if(!bridge)return;loading=true;controls();try{roots=await bridge.roots();renderRoots();if(trail.length){loading=false;await navigate(trail,force);}else status('');}catch(e){status(e.message,true);}finally{loading=false;controls();}}
+  async function refresh(force=false){
+    if(!bridge)return;const generation=++revision;currentList?.cancel?.();loading=true;controls();
+    try{const result=await bridge.roots();if(generation!==revision)return;roots=result;renderRoots();if(trail.length){loading=false;await navigate(trail,force);}else status('');}
+    catch(e){if(generation===revision)status(e.message,true);}
+    finally{if(generation===revision){loading=false;controls();}}
+  }
   async function validate(){
     if(!bridge||busy)return;await ready();const tracks=getTracks().filter(t=>!t.demo&&t.nativeSource);
     // Bound each bridge payload and yield between chunks. Missing links stay in playlists for relinking.

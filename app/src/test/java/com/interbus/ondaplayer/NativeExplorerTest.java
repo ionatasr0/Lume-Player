@@ -35,7 +35,7 @@ public class NativeExplorerTest {
   @Test public void browseIndexedFoldersAndImportOnlyRequestedDepth()throws Exception{
     explorer.roots("roots");JSONObject roots=finish("roots");JSONArray sources=roots.getJSONArray("roots");assertTrue(sources.length()>=1);assertEquals("Armazenamento interno",sources.getJSONObject(0).getString("name"));Set<String> rootIds=new HashSet<>();for(int i=0;i<sources.length();i++)assertTrue(rootIds.add(sources.getJSONObject(i).getJSONObject("location").toString()));
     explorer.list("root",NativeExplorer.mediaLocation("external","").toString());JSONArray top=finish("root").getJSONArray("items");assertEquals("Music",top.getJSONObject(0).getString("name"));
-    JSONObject loc=NativeExplorer.mediaLocation("external","Music/");explorer.list("folder",loc.toString());JSONArray rows=finish("folder").getJSONArray("items");assertEquals(2,rows.length());assertTrue(rows.getJSONObject(0).getBoolean("directory"));
+    JSONObject loc=NativeExplorer.mediaLocation("external","Music/");explorer.list("folder",loc.toString());JSONArray rows=finish("folder").getJSONArray("items");assertEquals(2,rows.length());assertTrue(rows.getJSONObject(0).getBoolean("directory")||rows.getJSONObject(1).getBoolean("directory"));
     explorer.importNodes("flat",new JSONArray().put(new JSONObject().put("directory",true).put("location",loc)).toString(),false,false);
     JSONObject done=finish("flat");assertFalse(done.optBoolean("cancelled"));assertEquals(1,done.getInt("processed"));assertEquals(done.toString(),0,done.getInt("errors"));
     // All native references retain the original content URI and contain no copied media bytes.

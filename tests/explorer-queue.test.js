@@ -31,3 +31,8 @@ test('manual queue replacement rejects pending folder batches and does not reins
  const files=rows(90),seen=[];const q=createExplorerQueue({getTracks:()=>[],preview:async ns=>({ids:ns.map(n=>'ext-'+n.location.id)}),onPlay:(list,start,opts)=>{seen.push(list.length);return opts.initial;}});
  await q.play({entries:files});assert.deepEqual(seen,[1,41]);
 });
+
+test('cancelled preview releases prepared IDs that were never published',async()=>{
+ const files=rows(1),gate=deferred(),released=[];const q=createExplorerQueue({getTracks:()=>[],preview:async()=>{await gate.promise;return {ids:['ext-0']};},release:ids=>released.push(...ids),onPlay:()=>assert.fail('cancelled Play must not publish')});
+ const run=q.play({entries:files});q.cancel();gate.resolve();await run;assert.deepEqual(released,['ext-0']);
+});

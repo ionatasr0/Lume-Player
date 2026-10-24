@@ -252,7 +252,7 @@ function flushHidden(){
 }
 
 function commitQueue(ids,{manual=false,message='Fila atualizada.'}={}){
-  deviceQueueSession=null;explorerControls?.cancelQueue?.();
+  explorerControls?.cancelQueue?.();
   state.queue=cleanQueue(ids,state.tracks);
   state.baseQueue=manual?[...state.queue]:state.baseQueue.filter(id=>state.queue.includes(id));
   for(const id of state.queue)if(!state.baseQueue.includes(id))state.baseQueue.push(id);
@@ -682,13 +682,13 @@ async function playAudio() {
 
 function togglePlay() { if(!current()){playAudio();return;}loadingVersion++; if (isPlaying()) audio.pause(); else playAudio(); }
 
-function markPlaybackOrigin(){playerBeta?.setOrigin(playbackOrigin({section:state.section,title:$('library-title')?.textContent}));}
+function markPlaybackOrigin(device=false){if(!device){deviceQueueSession=null;explorerControls?.cancelQueue?.();}playerBeta?.setOrigin(playbackOrigin({section:state.section,title:$('library-title')?.textContent}));}
 
 function chooseTrack(id, context = null, toggleSame = true,{allowDemos=false,device=false}={}) {
   if (!state.tracks.some(t=>t.id===id)) return;
   if (context?.length) {
     if(!device){deviceQueueSession=null;explorerControls?.cancelQueue?.();}
-    markPlaybackOrigin();
+    markPlaybackOrigin(device);
     const selected=allowDemos?cleanQueue(context,state.tracks):playbackContext(context,state.tracks,id);
     state.baseQueue=[...selected];
     state.queue=state.shuffle?[id,...shuffleArray(selected.filter(value=>value!==id))]:[...selected];
@@ -1388,6 +1388,7 @@ $('volume-toggle').addEventListener('click',()=>setVolumePopover($('volume-popov
 $('close-volume').addEventListener('click',()=>setVolumePopover(false));
 document.addEventListener('pointerdown',event=>{if(!$('volume-popover').hidden && !event.target.closest('#volume-popover,#volume-toggle,[data-volume-popup]'))setVolumePopover(false,{focus:false});});
 $('shuffle').addEventListener('click',()=>{
+  explorerControls?.cancelQueue?.();
   if(!state.queue.length){toast('Adicione músicas à fila para embaralhar.');return;}
   state.shuffle=!state.shuffle;
   state.queue=state.shuffle?(state.queue.includes(state.currentId)?[state.currentId,...shuffleArray(state.queue.filter(id=>id!==state.currentId))]:shuffleArray(state.queue)):[...state.baseQueue];
@@ -1445,6 +1446,7 @@ audio.onNativeModes=changes=>{
     if(favorite)state.favorites.add(id);else state.favorites.delete(id);changed=true;
   }
   if(typeof changes.shuffle==='boolean'&&Array.isArray(changes.queue)){
+    explorerControls?.cancelQueue?.();
     const queue=changes.queue.filter(id=>state.tracks.some(track=>track.id===id));
     if(queue.length){
       const order=(changes.order||[]).filter(id=>queue.includes(id));
