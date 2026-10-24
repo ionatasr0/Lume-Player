@@ -89,3 +89,32 @@ jobs:
             SHA256SUMS.txt
           if-no-files-found: error
           retention-days: 30
+
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Preparar Chromium para regressão da interface
+        run: |
+          npm install --no-audit --no-fund --package-lock=false
+          npm install --no-save --no-audit --no-fund --package-lock=false playwright@1.62.1
+          npx playwright install --with-deps chromium
+      - name: Pastas do Claude, Explorer, Configurações e player
+        env:
+          ONDA_QA_OUTPUT: app/build/reports/browser-stage5
+        run: |
+          node tests/integration/pastas103-browser.cjs
+          node tests/integration/explorer2-browser.cjs
+          node tests/integration/beta10-settings-browser.cjs
+          node tests/integration/beta10-player-browser.cjs
+      - name: Evidências da interface
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: Onda-Stage5-Browser-Reports
+          path: app/build/reports/browser-stage5/
+          if-no-files-found: ignore

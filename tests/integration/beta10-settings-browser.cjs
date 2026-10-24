@@ -24,7 +24,7 @@ function init(){
 }
 
 (async()=>{let browser;try{
- await new Promise(r=>server.listen(0,'127.0.0.1',r));browser=await chromium.launch({headless:true});const context=await browser.newContext({viewport:{width:390,height:844},hasTouch:true,isMobile:true});await context.addInitScript(init);await context.addInitScript(()=>{const add=()=>{if(!window.OndaAndroid){setTimeout(add,0);return;}window.links=[];window.copied=[];Object.assign(window.OndaAndroid,{deviceInfo:()=>JSON.stringify({manufacturer:'samsung',model:'SM-A546E',release:'15',sdk:35,versionName:'0.200.22.10b2',versionCode:32,output:'Fone com fio'}),openLink:k=>{window.links.push(k);return true;},copyText:t=>{window.copied.push(t);return true;}});};add();});const page=await context.newPage(),errors=[],results=[];page.on('pageerror',e=>errors.push(e.message));
+ await new Promise(r=>server.listen(0,'127.0.0.1',r));browser=await chromium.launch({headless:true});const context=await browser.newContext({viewport:{width:390,height:844},hasTouch:true,isMobile:true});await context.addInitScript(init);await context.addInitScript(()=>{const add=()=>{if(!window.OndaAndroid){setTimeout(add,0);return;}window.links=[];window.copied=[];window.nativeDetails=[];Object.assign(window.OndaAndroid,{openDeviceInfo:(theme,count)=>{window.nativeDetails.push({theme,count});return true;},deviceInfo:()=>JSON.stringify({manufacturer:'samsung',model:'SM-A546E',release:'15',sdk:35,versionName:'0.200.22.10b2',versionCode:32,output:'Fone com fio'}),openLink:k=>{window.links.push(k);return true;},copyText:t=>{window.copied.push(t);return true;}});};add();});const page=await context.newPage(),errors=[],results=[];page.on('pageerror',e=>errors.push(e.message));
  await page.goto(`http://127.0.0.1:${server.address().port}`);await page.waitForFunction(()=>!!window.__ondaNativeState);
  await page.evaluate(()=>new Promise((resolve,reject)=>{const r=indexedDB.open('onda-music',2);r.onsuccess=()=>{const db=r.result,tx=db.transaction('tracks','readwrite');for(let i=0;i<48;i++)tx.objectStore('tracks').put({id:'qa-'+i,title:i===0?'With No Shoes':i===1?"Tellin’ Stories":i===2?'Numb':'Faixa '+String(i).padStart(2,'0'),artist:i<2?'The Charlatans UK':i===2?'Linkin Park':'Artista '+i%5,album:'Álbum '+i%3,format:['FLAC','MP3','AAC','OGG'][i%4],kind:'audio',duration:180+i,fileName:'faixa'+i+'.'+['flac','mp3','aac','ogg'][i%4],nativeSource:{provider:'mediastore',uri:'content://media/external/audio/media/'+i,relativePath:'Music/'+(i<24?'Forró':'Rock')+'/',volume:'external_primary'},addedAt:1000-i,availability:'available'});tx.oncomplete=()=>{db.close();resolve();};tx.onerror=()=>reject(tx.error);};}));
  await page.reload();await page.waitForFunction(()=>!!window.__ondaNativeState);await page.waitForTimeout(350);await page.evaluate(()=>{document.querySelectorAll('dialog[open]').forEach(d=>d.close());window.__ondaNativeState({id:'qa-0',playing:true,position:13.2,duration:180,volume:.75});window.audioNode=document.getElementById('audio');window.searchNode=document.getElementById('search');window.sourceNode=document.getElementById('folder-source');});
@@ -49,9 +49,18 @@ function init(){
  await page.setViewportSize({width:390,height:844});await page.waitForTimeout(150);
  await page.locator('[data-external-link="repo"]').click();await page.locator('.settings-about-beta [data-external-link="issues"]').click();await page.locator('.settings-ask').click();
  assert.deepEqual(await page.evaluate(()=>window.links),['repo','issues','issues']);
- await page.locator('.settings-copy').click();await page.waitForTimeout(50);const copied=await page.evaluate(()=>window.copied.at(-1));assert.match(copied,/Aparelho: Samsung SM-A546E/);assert.match(copied,/Saída de áudio: Fone com fio/);
+ await page.locator('.settings-copy:not(.settings-device-details)').click();await page.waitForTimeout(50);const copied=await page.evaluate(()=>window.copied.at(-1));assert.match(copied,/Aparelho: Samsung SM-A546E/);assert.match(copied,/Saída de áudio: Fone com fio/);
  assert.equal(await page.locator('.settings-faq-item[open]').count(),1);await page.locator('.settings-faq-item:nth-of-type(2)>summary').click();await page.waitForTimeout(80);
  assert.equal(await page.locator('.settings-faq-item[open]').count(),1);assert.match(await page.locator('.settings-faq-item[open]>summary').textContent(),/miniplayer/);
+ // Native information launch must not close Settings, recreate media elements or send transport commands.
+ const beforeDetails=await page.evaluate(()=>({commands:JSON.stringify(window.commands),settings:localStorage.getItem('onda:settings')}));
+ await page.locator('.settings-device-details').click();
+ assert.equal(await page.evaluate(()=>window.nativeDetails.length),1);
+ const details=await page.evaluate(()=>window.nativeDetails[0]);assert.equal(details.theme,await page.evaluate(()=>document.documentElement.dataset.theme));assert.ok(details.count>0);
+ assert.equal(await page.locator('#settings-screen').isVisible(),true);
+ assert.equal(await page.evaluate(()=>window.audioNode===document.getElementById('audio')),true);
+ assert.equal(await page.evaluate(()=>JSON.stringify(window.commands)),beforeDetails.commands);
+ assert.equal(await page.evaluate(()=>localStorage.getItem('onda:settings')),beforeDetails.settings);
  // Existing settings keep working.
  await page.locator('#settings-launch').evaluate(e=>e.click());assert.equal(await page.locator('#settings-launch').isChecked(),false);await page.locator('#settings-launch').evaluate(e=>e.click());
  await page.evaluate(()=>{const s=document.getElementById('settings-theme');s.value='light';s.dispatchEvent(new Event('change'));});assert.equal(await page.evaluate(()=>document.documentElement.dataset.theme),'light');
