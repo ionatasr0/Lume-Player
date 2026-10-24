@@ -1,0 +1,97 @@
+[
+  {
+    "info": {},
+    "trackCount": 0,
+    "values": [
+      "Indisponível",
+      "Indisponível",
+      "Indisponível",
+      "0",
+      "Indisponível"
+    ]
+  },
+  {
+    "info": {
+      "manufacturer": "samsung",
+      "model": "SM-M346B",
+      "release": "16",
+      "sdk": 36,
+      "versionName": "1.0.2",
+      "versionCode": 37,
+      "output": "Bluetooth"
+    },
+    "trackCount": 55,
+    "values": [
+      "Samsung SM-M346B",
+      "16 · API 36",
+      "1.0.2 (37)",
+      "55",
+      "Bluetooth"
+    ]
+  },
+  {
+    "info": {
+      "manufacturer": "Google",
+      "model": "Google Pixel 8",
+      "release": "15",
+      "sdk": 35
+    },
+    "trackCount": -3,
+    "values": [
+      "Google Pixel 8",
+      "15 · API 35",
+      "Indisponível",
+      "0",
+      "Indisponível"
+    ]
+  },
+  {
+    "info": {
+      "manufacturer": " samsung ",
+      "model": "Samsung Galaxy",
+      "release": "16",
+      "sdk": -1,
+      "versionName": " 1.0.2 ",
+      "versionCode": 0,
+      "output": " USB "
+    },
+    "trackCount": 2,
+    "values": [
+      "Samsung Galaxy",
+      "16",
+      "1.0.2",
+      "2",
+      "USB"
+    ]
+  },
+  {
+    "info": {
+      "manufacturer": "motorola"
+    },
+    "trackCount": 1,
+    "values": [
+      "Motorola",
+      "Indisponível",
+      "Indisponível",
+      "1",
+      "Indisponível"
+    ]
+  },
+  {
+    "info": {
+      "manufacturer": null,
+      "model": null,
+      "release": null,
+      "versionName": null,
+      "output": null
+    },
+    "trackCount": 0,
+    "values": [
+      "Indisponível",
+      "Indisponível",
+      "Indisponível",
+      "0",
+      "Indisponível"
+    ]
+  }
+]

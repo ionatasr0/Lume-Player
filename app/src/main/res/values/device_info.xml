@@ -1,0 +1,11 @@
+<resources>
+    <item name="onda_device_info" type="id" />
+    <string name="device_info_title">Seu dispositivo</string>
+    <string name="device_info_back">Voltar</string>
+    <string name="device_info_copy">Copiar</string>
+    <string name="device_info_copy_action">Copiar informações do dispositivo</string>
+    <string name="device_info_note">Copie e cole ao reportar um problema. Nada é enviado sozinho.</string>
+    <string name="device_info_copied">Informações copiadas.</string>
+    <string name="device_info_copy_failed">Não foi possível copiar agora.</string>
+    <string name="device_info_open_failed">Não foi possível abrir os detalhes.</string>
+</resources>
