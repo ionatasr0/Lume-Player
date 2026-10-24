@@ -69,6 +69,7 @@ final class ExternalOpen {
     if(uri==null)return null;
     String id=idFor(uri);entries.put(id,new Entry(uri,mime==null||mime.isEmpty()?"video/mp4":mime,name,size,true));return id;
   }
+  static void release(String id){if(id!=null&&id.startsWith(PREFIX))entries.remove(id);}
   static boolean has(String id){return id!=null&&entries.containsKey(id);}
   static Uri uri(String id){Entry e=id==null?null:entries.get(id);return e==null?null:e.uri;}
   static Entry entry(String id){return id==null?null:entries.get(id);}
@@ -130,3 +131,4 @@ final class ExternalOpen {
     long limit=System.currentTimeMillis()-24L*3600*1000;for(File f:files)if(f.lastModified()<limit)f.delete();
   }
 }
+

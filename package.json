@@ -29,9 +29,10 @@
     "test:beta-settings": "node tests/integration/beta10-settings-browser.cjs",
     "test:beta-videos": "node tests/integration/beta10-videos-browser.cjs"
   },
-  "androidVersion": "1.0-beta",
+  "androidVersion": "1.0.1",
   "devDependencies": {
     "fake-indexeddb": "6.2.6",
     "jsdom": "30.1.3"
   }
 }
+

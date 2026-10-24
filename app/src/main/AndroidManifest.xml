@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android" xmlns:tools="http://schemas.android.com/tools" android:versionCode="33" android:versionName="1.0-beta">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" xmlns:tools="http://schemas.android.com/tools" android:versionCode="34" android:versionName="1.0.1">
   <uses-sdk android:minSdkVersion="26" android:targetSdkVersion="36" />
   <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
   <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
@@ -44,3 +44,4 @@
     <service android:name=".PlaybackService" android:exported="true" android:foregroundServiceType="mediaPlayback" android:stopWithTask="false"><intent-filter><action android:name="androidx.media3.session.MediaSessionService" /></intent-filter></service>
   </application>
 </manifest>
+

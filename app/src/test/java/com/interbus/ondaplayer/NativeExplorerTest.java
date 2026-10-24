@@ -85,6 +85,20 @@ public class NativeExplorerTest {
     context.getContentResolver().releasePersistableUriPermission(tree,Intent.FLAG_GRANT_READ_URI_PERMISSION);
     explorer.list("revoked",loc.toString());assertEquals("error",finish("revoked").getString("type"));assertEquals(1,NativeMusicFiles.knownTrees(context).size());
   }
+  @Test public void largeListingStreamsAndPreviewDoesNotWaitForAcknowledgements()throws Exception{
+    provider.rows=350;explorer.list("stream",NativeExplorer.mediaLocation("external","").put("all",true).toString());
+    JSONObject first=events.poll(5,TimeUnit.SECONDS);assertNotNull(first);assertEquals("batch",first.getString("type"));assertEquals(100,first.getJSONArray("items").length());
+    JSONObject second=events.poll(5,TimeUnit.SECONDS);assertNotNull(second);assertEquals("batch",second.getString("type"));
+    // Browser is waiting on backpressure; chosen-track resolution has its own executor.
+    explorer.preview("urgent",new JSONArray().put(new JSONObject().put("location",NativeExplorer.mediaLocation("external","Music/").put("id",1))).toString());
+    assertTrue(finish("urgent").getJSONArray("ids").getString(0).startsWith("ext-"));
+    explorer.acknowledgeList("stream");explorer.acknowledgeList("stream");JSONObject done=finish("stream");assertTrue(done.getBoolean("complete"));assertEquals(50,done.getJSONArray("items").length());
+    assertTrue(NativeMusicFiles.knownByHash(context).isEmpty());
+  }
+  @Test public void cancelledListingCannotMarkAPartialSnapshotComplete()throws Exception{
+    provider.rows=350;explorer.list("cancel-list",NativeExplorer.mediaLocation("external","").put("all",true).toString());
+    assertEquals("batch",events.poll(5,TimeUnit.SECONDS).getString("type"));explorer.cancelList("cancel-list");JSONObject done=finish("cancel-list");assertTrue(done.getBoolean("cancelled"));assertFalse(done.getBoolean("complete"));
+  }
   public static class TreeProvider extends ContentProvider {
     @Override public boolean onCreate(){return true;}
     @Override public Cursor query(Uri uri,String[] columns,String selection,String[] args,String order){
@@ -100,12 +114,12 @@ public class NativeExplorerTest {
     @Override public int update(Uri u,ContentValues v,String s,String[] a){throw new AssertionError("must not update");}
   }
   public static class Provider extends ContentProvider {
-    final Map<Long,File> files=new HashMap<>();
+    int rows=2;final Map<Long,File> files=new HashMap<>();
     @Override public boolean onCreate(){try{for(long i=1;i<=2;i++){File f=File.createTempFile("explorer-"+i,".audio",getContext().getCacheDir());try(FileOutputStream out=new FileOutputStream(f)){out.write(("original-bytes-"+i).getBytes("UTF-8"));}files.put(i,f);}return true;}catch(Exception e){throw new RuntimeException(e);}}
-    @Override public Cursor query(Uri uri,String[] columns,String selection,String[] args,String order){MatrixCursor result=new MatrixCursor(columns);String last=uri.getLastPathSegment();for(long i=1;i<=2;i++){
+    @Override public Cursor query(Uri uri,String[] columns,String selection,String[] args,String order){MatrixCursor result=new MatrixCursor(columns);String last=uri.getLastPathSegment();for(long i=1;i<=rows;i++){
       if(last.matches("\\d+")&&!last.equals(String.valueOf(i)))continue;
       Object[] values=new Object[columns.length];for(int n=0;n<columns.length;n++){
-        String col=columns[n];values[n]=col.equals("_id")?i:col.equals("_display_name")?(i==1?"a.mp3":"b.flac"):col.equals("mime_type")?(i==1?"audio/mpeg":"audio/flac"):col.equals("_data")?Environment.getExternalStorageDirectory()+"/Music/"+(i==1?"a.mp3":"Sub/b.flac"):col.equals("_size")?files.get(i).length():col.equals("date_modified")?1L:0L;
+        String col=columns[n];values[n]=col.equals("_id")?i:col.equals("_display_name")?(i==1?"a.mp3":"b.flac"):col.equals("mime_type")?(i==1?"audio/mpeg":"audio/flac"):col.equals("_data")?Environment.getExternalStorageDirectory()+"/Music/"+(i==1?"a.mp3":"Sub/b.flac"):col.equals("_size")?(files.containsKey(i)?files.get(i).length():1L):col.equals("date_modified")?1L:0L;
       }result.addRow(values);
     }return result;}
     @Override public ParcelFileDescriptor openFile(Uri uri,String mode)throws FileNotFoundException{return ParcelFileDescriptor.open(files.get(Long.parseLong(uri.getLastPathSegment())),ParcelFileDescriptor.MODE_READ_ONLY);}
@@ -115,3 +129,4 @@ public class NativeExplorerTest {
     @Override public int update(Uri u,ContentValues v,String s,String[] a){throw new AssertionError("Explorer must never modify originals");}
   }
 }
+

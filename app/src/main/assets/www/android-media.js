@@ -15,7 +15,7 @@ export function createNativeMedia(element) {
   let paused=true,ended=false,duration=NaN,position=0,volume=.75,muted=false,error=null;
   let pendingId=null,serial=0,restoring=true;
   // 0.14.2.1: aleatório (com a ordem original) e favoritas vão junto para a notificação; temporizador nativo.
-  let modes={shuffle:false,order:[]},sleep=null,sleepAt=0;
+  let modes={shuffle:false,order:[],temporary:false},sleep=null,sleepAt=0;
   let equalizerState=null,audioLabState=null;
   // 0.14.2.4: velocidade da reprodução (0,5×–2×), guardada pelo serviço nativo.
   let speed=1;
@@ -107,7 +107,7 @@ export function createNativeMedia(element) {
   };
   media.setQueue=(tracks,mode,extra={})=>{
     queue=tracks.map(entry);repeat=mode;
-    if(typeof extra.shuffle==='boolean')modes={shuffle:extra.shuffle,order:Array.isArray(extra.order)?extra.order.filter(id=>typeof id==='string'):[]};
+    if(typeof extra.shuffle==='boolean')modes={shuffle:extra.shuffle,order:Array.isArray(extra.order)?extra.order.filter(id=>typeof id==='string'):[],temporary:extra.temporary===true};
     if(!restoring)command({action:'queue',queue,repeat,...modes});
   };
   media.setFavorite=(id,favorite)=>{queue=queue.map(item=>item.id===id?{...item,favorite:!!favorite}:item);if(!restoring&&!video)command({action:'favorite',id,favorite:!!favorite});};
@@ -174,3 +174,4 @@ export function createNativeMedia(element) {
   };
   return media;
 }
+

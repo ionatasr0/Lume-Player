@@ -63,7 +63,7 @@ test('functional UI: real bridge rows, search, filters, selection, recursive imp
    doc.getElementById('explorer-search').value='a.flac';doc.getElementById('explorer-search').dispatchEvent(new dom.window.Event('input'));doc.getElementById('explorer-select-all').click();doc.getElementById('explorer-import-selected').click();await tick();assert.equal(imports[0].nodes.length,1);assert.equal(imports[0].flac,true);
    send(pending,{type:'batch',items:[ref('a')]});send(pending,{type:'done'});await tick();assert.equal(batches.length,1);assert.match(doc.getElementById('explorer-status').textContent,/1 adicionadas/);
    doc.getElementById('explorer-star').click();assert.equal(loadExplorerFavorites(globalThis.localStorage).length,1);
-   for(let n=0;n<2;n++){doc.getElementById('explorer-import-folder').click();doc.getElementById('explorer-recursive').checked=true;doc.getElementById('explorer-confirm-yes').click();await tick();assert.equal(imports.at(-1).recursive,true);assert.equal(ui.busy,true);assert.equal(ui.back(),true);doc.getElementById('explorer-cancel').click();await tick();assert.equal(ui.busy,false);assert.equal(doc.getElementById('explorer-cancel').disabled,false);}
+   for(let n=0;n<2;n++){doc.getElementById('explorer-import-folder').click();doc.getElementById('explorer-recursive').checked=true;doc.getElementById('explorer-confirm-yes').click();await tick();assert.equal(imports.at(-1).recursive,true);assert.equal(ui.busy,true);assert.equal(ui.back(),true);assert.equal(doc.getElementById('explorer-roots').hidden,false,'navigation remains available during import');doc.getElementById('explorer-cancel').click();await tick();assert.equal(ui.busy,false);assert.equal(doc.getElementById('explorer-cancel').disabled,false);doc.querySelector('#explorer-volumes button').click();await tick();}
    assert.equal(ui.back(),true);assert.equal(doc.getElementById('explorer-roots').hidden,false);revoke=true;doc.querySelector('#explorer-favorites button').click();await tick();assert.match(doc.getElementById('explorer-status').textContent,/Permissão revogada.*Autorizar pasta/);
    doc.querySelector('[data-dismiss]').click();assert.equal(globalThis.localStorage.getItem('onda:explorer-hint-dismissed'),'true');
  }finally{globalThis.localStorage=beforeStorage;dom.window.close();}
@@ -75,4 +75,21 @@ test('automatic scan, Explorer and explicit imports share a serial mutation queu
  const second=run(()=>{order.push('explorer');throw Error('full disk');});
  const third=run(()=>order.push('manual'));
  await first;await assert.rejects(second,/full disk/);await third;assert.deepEqual(order,['scan-start','scan-end','explorer','manual']);
+});
+
+
+test('progressive rows appear before done; saved references and folder actions never import music',async()=>{
+ const dom=new JSDOM('<div id="files-screen"></div>',{url:'https://appassets.androidplatform.net/'}),doc=dom.window.document,previous=globalThis.localStorage;globalThis.localStorage=dom.window.localStorage;
+ const loc={kind:'media',volume:'external_primary',path:'Music/'},saved=[],played=[],events=[];let pending=null,imports=0;
+ const send=(id,data)=>queueMicrotask(()=>globalThis.__ondaExplorerEvent({requestId:id,...data}));
+ const entries=[{name:'a.flac',audio:true,uri:'content://media/1',location:{...loc,id:1}},{name:'b.mp3',audio:true,uri:'content://media/2',location:{...loc,id:2}}];
+ const native={explorerRoots:id=>send(id,{type:'done',permitted:true,roots:[{name:'Music',location:loc}]}),explorerList:id=>{pending=id;send(id,{type:'batch',items:[entries[0]],sequence:0});},explorerAck:id=>events.push(['ack',id]),explorerPreview:(id,json)=>send(id,{type:'done',ids:JSON.parse(json).map(n=>'ext-'+n.location.id)}),explorerValidate:id=>send(id,{type:'done',items:[]}),explorerImport:()=>imports++,explorerSavedFolders:(id,action,json)=>{const item=JSON.parse(json);if(action==='save')saved.push(item);if(action==='remove')saved.splice(0);send(id,{type:'done',folders:[...saved]});}};
+ try{
+  const panel=createExplorerPanel(doc),ui=setupExplorer({panel,doc,native,ready:async()=>{},getTracks:()=>[],onBatch:()=>{throw Error('must not import');},onComplete:()=>{},chooseFiles:()=>{},notify:()=>{},onPlay:(list,start,options)=>played.push({list,start,options})});
+  ui.activate();await tick();doc.querySelector('#explorer-volumes button').click();await tick();assert.equal(doc.querySelectorAll('#explorer-entries .explorer-file').length,1);assert.equal(events[0][0],'ack');assert.equal(doc.getElementById('explorer-play-all').disabled,true);
+  send(pending,{type:'done',items:[entries[1]],complete:true});await tick();assert.equal(doc.querySelectorAll('#explorer-entries .explorer-file').length,2);assert.equal(doc.getElementById('explorer-play-all').disabled,false);
+  doc.getElementById('explorer-star').click();await tick();assert.equal(saved.length,1);assert.deepEqual(saved[0].location,loc);
+  doc.getElementById('explorer-play-all').click();await tick();await tick();assert.equal(played.at(-1).list.length,2);assert.equal(played[0].options.origin,'Music');
+  doc.getElementById('explorer-shuffle').click();await tick();await tick();assert.equal(played.at(-1).options.shuffle,true);assert.equal(imports,0);assert.equal(ui.back(),true);assert.ok(doc.getElementById('explorer-favorites').textContent.includes('Music'));
+ }finally{globalThis.localStorage=previous;dom.window.close();}
 });

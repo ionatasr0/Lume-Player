@@ -114,6 +114,7 @@ const libraryFolders=(query='')=>{
   if(!foldersCache||foldersCache.key.some((v,i)=>v!==key[i]))foldersCache={key,value:orderFolders(groupFolders(libraryVisible(),knownFolders,''),folderPrefs.order)};
   return foldersCache.value;
 };
+let savedExplorerFolders=[],deviceQueueSession=null;
 let libraryLoaded = false;
 const savedTrackIds = new Set();
 const current = () => state.tracks.find(t => t.id === state.currentId);
@@ -124,10 +125,14 @@ const viewTracks=()=>visibleLibraryTracks(viewTracksUnfiltered().filter(t=>!t.ex
 const isPlaying = () => !audio.paused && !audio.ended;
 
 function saveSettings() {
+  // A session-only folder queue must not overwrite the last durable library bookmark.
+  const previousSettings=(()=>{try{return JSON.parse(localStorage.getItem('onda:settings')||'{}');}catch{return {};}})();
+  const ephemeral=!!deviceQueueSession||state.currentId?.startsWith('ext-');
+  const durableIds=ids=>ids.filter(id=>!id.startsWith('ext-'));
   const sound=audioEngine.state();
   try { localStorage.setItem('onda:settings',JSON.stringify({...saved,
-    favorites:[...state.favorites],trackOverrides,currentId:libraryLoaded?state.currentId:saved.currentId,
-    queue:libraryLoaded?[...state.queue]:saved.queue,baseQueue:libraryLoaded?[...state.baseQueue]:saved.baseQueue,shuffle:libraryLoaded?state.shuffle:saved.shuffle,
+    favorites:[...state.favorites],trackOverrides,currentId:ephemeral?previousSettings.currentId:libraryLoaded?state.currentId:saved.currentId,
+    queue:ephemeral?previousSettings.queue:libraryLoaded?durableIds(state.queue):saved.queue,baseQueue:ephemeral?previousSettings.baseQueue:libraryLoaded?durableIds(state.baseQueue):saved.baseQueue,shuffle:ephemeral?previousSettings.shuffle:libraryLoaded?state.shuffle:saved.shuffle,
     volume:sound.volume,muted:sound.muted,repeat:state.repeat,layoutMode:'expanded',animations:state.animations,launchAnimation:state.launchAnimation,iconCascade:state.iconCascade,autoAddDevice:state.autoAddDevice,normalize:state.normalize!==false,swipeTabs:state.swipeTabs,
     barCollapsed:state.barCollapsed,homePlaylistId:state.homePlaylistId,theme:state.theme,themeVersion:3,glass:state.glass,equalizer:state.equalizer,coverStyle:playerView.coverStyle,lyricsOpen:playerView.lyricsOpen,dynamicBackground:state.dynamicBackground
   })); } catch {}
@@ -247,6 +252,7 @@ function flushHidden(){
 }
 
 function commitQueue(ids,{manual=false,message='Fila atualizada.'}={}){
+  deviceQueueSession=null;explorerControls?.cancelQueue?.();
   state.queue=cleanQueue(ids,state.tracks);
   state.baseQueue=manual?[...state.queue]:state.baseQueue.filter(id=>state.queue.includes(id));
   for(const id of state.queue)if(!state.baseQueue.includes(id))state.baseQueue.push(id);
@@ -347,8 +353,9 @@ function renderFolders(){
 function renderHomeFolders(){
   const section=$('home-folders-section');if(!section)return;
   const pinned=folderShelf(libraryFolders(),{pinned:folderPrefs.pinned,recent:loadRecentFolders()});
-  section.hidden=!pinned.length;if(!pinned.length){$('home-folders').innerHTML='';return;}
+  const savedPins=savedExplorerFolders.filter(f=>f.pinned);section.hidden=!pinned.length&&!savedPins.length;if(section.hidden){$('home-folders').innerHTML='';return;}
   $('home-folders').innerHTML=pinned.map(folder=>`<button class="home-playlist-tile home-folder-tile" type="button" data-home-folder="${escape(folder.id)}"><span class="home-playlist-cover"><img src="${escape(folder.artwork)}" alt="" loading="lazy"><span class="home-folder-badge">${icon('library')}</span></span><strong>${escape(folder.label)}</strong><small>${folder.tracks.length} ${folder.tracks.length===1?'música':'músicas'}</small></button>`).join('');
+  for(const item of savedPins){const button=document.createElement('button');button.type='button';button.className='home-playlist-tile home-folder-tile';button.innerHTML='<span class="home-playlist-cover"><img src="assets/local-orbita.svg" alt="" loading="lazy"></span>';const name=document.createElement('strong');name.textContent=item.name;const detail=document.createElement('small');detail.textContent='Pasta salva';button.append(name,detail);button.addEventListener('click',()=>openSavedExplorerFolder(item));$('home-folders').append(button);}
 }
 function openFolder(id){const g=libraryFolders().find(f=>f.id===id);if(g)folderPath=parentPath(g);folderSelection=id;state.query='';$('search').value='';setFilter('folders',true);window.scrollTo({top:0,behavior:'instant'});}
 async function learnFolders(){
@@ -467,7 +474,7 @@ function renderLibraryNow() {
   const collectionMode=state.filter==='collection',videoMode=state.filter==='videos';
   $('library-back').hidden=collectionMode;$('library').classList.toggle('is-collection',collectionMode);$('library').dataset.filter=state.filter;$('drop-zone').hidden=collectionMode||videoMode||state.filter==='playlists';
   const albumView=renderAlbums(),albumMode=state.filter==='albums';
-  const folderView=renderFolders(),folderMode=state.filter==='folders';
+  const folderView=renderFolders(),folderMode=state.filter==='folders';renderSavedExplorerFolders();
   const groupView=renderGroups(),groupList=groupMode();
   const tracks = collectionMode||videoMode ? [] : viewTracks(); // na coleção (e em Vídeos) a lista de músicas não aparece
   const albumCounts=new Map(groupAlbums(libraryVisible()).map(album=>[album.id,album.tracks.length]));
@@ -546,7 +553,7 @@ function renderQueue() {
   // 0.14.2.1: aleatório e a ordem original vão junto, para o botão Aleatório da notificação.
   // 0.14.15.2: um mapa por id (antes era uma busca na biblioteca inteira para cada faixa da fila).
   const byId=new Map(state.tracks.map(t=>[t.id,t])),queued=state.queue.map(id=>byId.get(id));
-  audio.setQueue?.(queued.filter(Boolean),state.repeat,{shuffle:state.shuffle,order:state.baseQueue});
+  audio.setQueue?.(queued.filter(Boolean),state.repeat,{shuffle:state.shuffle,order:state.baseQueue,temporary:!!deviceQueueSession});
   $('expanded-queue-count').textContent=state.queue.length;
   {const summary=queueSummary(queued,state.currentId);
    $('expanded-queue-time').textContent=summary.count?` · ${summary.label.split(' · ')[1]}`:'';
@@ -677,9 +684,10 @@ function togglePlay() { if(!current()){playAudio();return;}loadingVersion++; if 
 
 function markPlaybackOrigin(){playerBeta?.setOrigin(playbackOrigin({section:state.section,title:$('library-title')?.textContent}));}
 
-function chooseTrack(id, context = null, toggleSame = true,{allowDemos=false}={}) {
+function chooseTrack(id, context = null, toggleSame = true,{allowDemos=false,device=false}={}) {
   if (!state.tracks.some(t=>t.id===id)) return;
   if (context?.length) {
+    if(!device){deviceQueueSession=null;explorerControls?.cancelQueue?.();}
     markPlaybackOrigin();
     const selected=allowDemos?cleanQueue(context,state.tracks):playbackContext(context,state.tracks,id);
     state.baseQueue=[...selected];
@@ -978,7 +986,7 @@ async function addIdentifiedTracksNow(entries,{automatic=false}={}){
           if(state.currentId===old.id){audio.relinkTrack?.(next);updateCurrentMetadata(next);}
           if(old.kind!=='video'||state.currentId!==old.id)URL.revokeObjectURL(old.url);
           if(old.artwork?.startsWith('blob:'))URL.revokeObjectURL(old.artwork);
-        }else{state.tracks.push(next);state.queue.push(next.id);state.baseQueue.push(next.id);}
+        }else{state.tracks.push(next);if(!deviceQueueSession){state.queue.push(next.id);state.baseQueue.push(next.id);}}
         savedTrackIds.add(next.id);
       },
       commitLink:id=>audio.commitLinkedTrack?.(id)
@@ -1448,6 +1456,10 @@ audio.onNativeModes=changes=>{
   if(changed){updateFavorites();updateModes();renderQueue();renderLibrary();saveSettings();}
 };
 audio.onNativeTrack=(id,nativeState,restored)=>{
+  if(restored&&Array.isArray(nativeState.queue)&&(nativeState.temporary||id.startsWith('ext-'))){
+    deviceQueueSession='restored-folder-session';
+    for(const record of nativeState.queue)if(record.id?.startsWith('ext-')&&!state.tracks.some(t=>t.id===record.id))state.tracks.push({...record,kind:'audio',external:true,url:`native:${record.id}`,artwork:'assets/local-orbita.svg'});
+  }
   const selected=state.tracks.find(t=>t.id===id);
   if(!selected)return false;
   if(restored && Array.isArray(nativeState.queue)) {
@@ -1545,7 +1557,7 @@ async function commitLibraryBatch(entries){
   for(const {record,old} of updates){
     const next=materialize(record);savedTrackIds.add(record.id);
     if(old){state.tracks[state.tracks.indexOf(old)]=next;if(old.id===state.currentId){audio.relinkTrack?.(next);updateCurrentMetadata(next);}}
-    else{state.tracks.push(next);state.queue.push(next.id);state.baseQueue.push(next.id);}
+    else{state.tracks.push(next);if(!deviceQueueSession){state.queue.push(next.id);state.baseQueue.push(next.id);}}
   }
 }
 function finishLibrarySync(){
@@ -1562,7 +1574,7 @@ libraryEngine=setupLibraryEngine({ready:()=>dbReady,onBatch:applyLibraryBatch,on
 function setExplorerOpen(open){
   explorerOpen=!!open;explorerPanel.hidden=!explorerOpen;$('library').hidden=false;document.body.classList.toggle('explorer-open',explorerOpen);
   for(const tab of document.querySelectorAll('#folder-source [data-source]')){const on=(tab.dataset.source==='device')===explorerOpen;tab.setAttribute('aria-selected',String(on));tab.tabIndex=on?0:-1;}
-  updateExplorerHint();if(explorerOpen)explorerControls?.activate();
+  updateExplorerHint();renderSavedExplorerFolders();if(explorerOpen)explorerControls?.activate();
   window.scrollTo({top:0,behavior:'instant'});
 }
 globalThis.__ondaOpenExplorer=()=>{navigation.show('folders',{resetScroll:true});setExplorerOpen(true);explorerPanel.focus({preventScroll:true});};
@@ -1570,7 +1582,8 @@ $('folder-source')?.addEventListener('click',event=>{const tab=event.target.clos
 setupFolderSourceKeys($('folder-source'));
 setupSettingsBeta({root:document.querySelector('#settings-screen .settings-content'),trackCount:()=>state.tracks.filter(t=>!t.external&&t.kind!=='video').length,toast});
 // Ouvir do aparelho sem adicionar: as faixas ficam só na fila desta sessão (como "Abrir com Onda").
-function playFromDevice(list,startId){
+function playFromDevice(list,startId,options={}){
+  if(!options.initial&&deviceQueueSession!==options.sessionId)return false;
   const colors=['orbita','horizonte','mare'];
   const ids=list.map((record,i)=>{
     if(!record.preview)return record.id;
@@ -1578,8 +1591,34 @@ function playFromDevice(list,startId){
     const index=state.tracks.findIndex(t=>t.id===track.id);if(index>=0)state.tracks[index]=track;else state.tracks.push(track);
     return track.id;
   });
-  chooseTrack(startId,ids,false,{allowDemos:true});
-  if(list.some(t=>t.preview)&&!sessionStorageFlag('onda:device-preview-tip'))toast('Tocando do aparelho. Só entra na biblioteca o que você adicionar.',5000);
+  if(options.initial){
+    deviceQueueSession=options.sessionId;state.shuffle=!!options.shuffle;
+    chooseTrack(startId,ids,false,{allowDemos:true,device:true});
+    const retained=new Set(ids);state.tracks=state.tracks.filter(t=>!t.external||retained.has(t.id));
+    if(list.some(t=>t.preview)&&!sessionStorageFlag('onda:device-preview-tip'))toast('Tocando do aparelho. Só entra na biblioteca o que você adicionar.',5000);
+  }else{
+    state.queue=cleanQueue(ids,state.tracks);state.baseQueue=cleanQueue(options.baseOrder||ids,state.tracks);
+    updateModes();renderQueue();saveSettings();
+  }
+  playerBeta?.setOrigin(options.origin||'No aparelho');
+  return true;
+}
+function openSavedExplorerFolder(item){globalThis.__ondaOpenExplorer();explorerControls?.open(item);}
+function renderSavedExplorerFolders(){
+  const grid=$('folder-grid');if(!grid)return;
+  let section=$('saved-explorer-folders');
+  if(!section){section=document.createElement('section');section.id='saved-explorer-folders';section.className='explorer-list';grid.before(section);}
+  section.hidden=state.filter!=='folders'||explorerOpen||!savedExplorerFolders.length;
+  section.replaceChildren();
+  const title=document.createElement('h3');title.className='explorer-label';title.textContent='Pastas salvas';section.append(title);
+  for(const item of savedExplorerFolders){
+    const row=document.createElement('div');row.className='folder-row-wrap';
+    const open=document.createElement('button');open.type='button';open.className='folder-row';
+    open.innerHTML='<span class="folder-row-icon">'+icon('folder')+'</span>';const label=document.createElement('span');label.textContent=item.name;open.append(label);open.addEventListener('click',()=>openSavedExplorerFolder(item));
+    const pin=document.createElement('button');pin.type='button';pin.className='subtle-button';pin.textContent=item.pinned?'Tirar do Início':'Fixar no Início';pin.setAttribute('aria-pressed',String(!!item.pinned));pin.addEventListener('click',()=>explorerControls.changeSaved('pin',{...item,pinned:!item.pinned}).catch(()=>toast('Não foi possível fixar a pasta.')));
+    const remove=document.createElement('button');remove.type='button';remove.className='subtle-button';remove.textContent='Remover';remove.setAttribute('aria-label','Remover pasta salva '+item.name);remove.addEventListener('click',()=>explorerControls.changeSaved('remove',item).catch(()=>toast('Não foi possível remover o atalho.')));
+    row.append(open,pin,remove);section.append(row);
+  }
 }
 function sessionStorageFlag(key){try{if(sessionStorage.getItem(key))return true;sessionStorage.setItem(key,'1');}catch{}return false;}
 // Boas-vindas: "Todo o aparelho" abre Pastas › No aparelho e pede o acesso aos áudios (nada entra na biblioteca sozinho);
@@ -1588,12 +1627,13 @@ globalThis.__ondaExplorerDevice=async()=>{globalThis.__ondaOpenExplorer();if(awa
 globalThis.__ondaExplorerAuthorize=()=>{globalThis.__ondaOpenExplorer();return explorerControls?.authorize?.();};
 explorerControls=setupExplorer({panel:explorerPanel,ready:()=>dbReady,getTracks:()=>state.tracks,
   chooseFiles:()=>musicDiscoveryControls?.chooseNativeFiles({allFormats:true}),notify:toast,onClose:()=>setExplorerOpen(false),onPlay:playFromDevice,
+  onSavedFolders:folders=>{savedExplorerFolders=folders;renderSavedExplorerFolders();renderHomeFolders();},
   onBatch:entries=>serializeLibraryMutation(()=>commitExplorerRecords(entries,{getTracks:()=>state.tracks,link:(target,candidate,hash)=>globalThis.OndaAndroid?.explorerLink?.(target,candidate,hash)===true,
     persist:record=>dbRequest('readwrite',store=>store.put(record)),
     apply:(record,old)=>{
       const next=materialize(record);savedTrackIds.add(next.id);
       if(old){state.tracks[state.tracks.indexOf(old)]=next;if(old.id===state.currentId){audio.relinkTrack?.(next);updateCurrentMetadata(next);}}
-      else{state.tracks.push(next);state.queue.push(next.id);state.baseQueue.push(next.id);}
+      else{state.tracks.push(next);if(!deviceQueueSession){state.queue.push(next.id);state.baseQueue.push(next.id);}}
     }})),onComplete:()=>{finishLibrarySync();updateRemovedSetting();},
   onAvailability:results=>serializeLibraryMutation(async()=>{
     const changes=results.map(r=>({old:state.tracks.find(t=>t.id===r.id),availability:r.availability,uri:r.uri,hash:r.contentHash})).filter(x=>x.old&&x.old.availability!==x.availability&&(!x.uri||x.uri===x.old.nativeSource?.uri)&&(!x.hash||x.hash===x.old.contentHash));
@@ -1605,3 +1645,4 @@ explorerControls=setupExplorer({panel:explorerPanel,ready:()=>dbReady,getTracks:
   })
 });
 updateExplorerHint();
+

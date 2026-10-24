@@ -66,10 +66,11 @@ if sys.platform!='win32':wrapper.chmod(wrapper.stat().st_mode|0o111)
 run(wrapper,'--no-daemon','--continue',':app:assembleDebug',':app:testDebugUnitTest',':app:lintDebug')
 built=ROOT/'app/build/outputs/apk/debug/app-debug.apk'
 if not built.is_file():raise RuntimeError('Gradle did not generate the debug APK')
-out=ROOT/'Onda-Player-1.0-beta.apk'
+out=ROOT/'Onda-Player-1.0.1.apk'
 shutil.copyfile(built,out)
 run(JAVA,'-jar',tools/'lib/apksigner.jar','verify','--verbose',out)
 run(tools/('zipalign.exe' if sys.platform=='win32' else 'zipalign'),'-c','4',out)
 digest=hashlib.sha256(out.read_bytes()).hexdigest()
 (ROOT/'SHA256SUMS.txt').write_text(digest+'  '+out.name+'\n',encoding='utf-8')
 print('APK:',out,'\nSHA-256:',digest)
+

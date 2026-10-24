@@ -211,9 +211,10 @@ public final class PlaybackService extends MediaSessionService {
     }
   }
 
+  private boolean temporaryQueue;
   private String timelineKey="";
   private void setQueue(JSONObject data){
-    JSONArray incoming=data.optJSONArray("queue");if(incoming!=null){queue=incoming;queueSnapshot=incoming.toString();}
+    JSONArray incoming=data.optJSONArray("queue");if(incoming!=null){temporaryQueue=data.optBoolean("temporary");queue=incoming;queueSnapshot=incoming.toString();}
     if(data.has("repeat"))repeat=data.optString("repeat","off");
     if(data.has("shuffle"))shuffle=data.optBoolean("shuffle");
     JSONArray incomingOrder=data.optJSONArray("order");
@@ -258,6 +259,7 @@ public final class PlaybackService extends MediaSessionService {
     if(!isPlaying()&&!playWhenReady)dropForeground();
   }
   private void persistSession(){
+    if(temporaryQueue)return;
     long at=position();
     if(player.getMediaItemCount()==0&&resumeTrackId.equals(current!=null?current.optString("id"):""))at=resumePosition;
     NativeSessionStore.save(this,current,queue,repeat,at,duration(),volume,muted);
@@ -514,7 +516,7 @@ public final class PlaybackService extends MediaSessionService {
         .put("buffering",playWhenReady&&player.getPlaybackState()==Player.STATE_BUFFERING)
         .put("position",position()/1000.0).put("duration",duration()/1000.0).put("volume",volume).put("muted",muted)
         .put("video",current!=null&&current.optBoolean("video")).put("error",error).put("repeat",repeat)
-        .put("shuffle",shuffle).put("favorite",favorite()).put("modesChanged",NativeModeStore.pending(this)).put("sleep",sleepState()).put("speed",speed(this)).put("boost",boost(this)).put("fade",fadeEnabled).put("fadeMs",fadeMs).toString();
+        .put("shuffle",shuffle).put("temporary",temporaryQueue).put("favorite",favorite()).put("modesChanged",NativeModeStore.pending(this)).put("sleep",sleepState()).put("speed",speed(this)).put("boost",boost(this)).put("fade",fadeEnabled).put("fadeMs",fadeMs).toString();
       // Atualizações periódicas (posição) só vão ao WebView com o app na tela; ao voltar, onResume publica o estado.
       if(notify||MainActivity.visible)MainActivity.publishState(snapshot);
     }catch(JSONException ignored){}
@@ -534,3 +536,4 @@ public final class PlaybackService extends MediaSessionService {
     ListeningStats.get(this).drain();snapshot="{}";queueSnapshot="[]";OndaWidgets.updateAll(this);super.onDestroy();
   }
 }
+

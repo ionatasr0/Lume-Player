@@ -443,7 +443,7 @@ public final class MainActivity extends Activity {
       if(!manager.isRequestPinAppWidgetSupported())return false;
       try{return manager.requestPinAppWidget(new ComponentName(MainActivity.this,"compact".equals(kind)?OndaCompactWidgetProvider.class:OndaWidgetProvider.class),null,null);}catch(RuntimeException e){return false;}
     }
-    @JavascriptInterface public String version(){return "1.0-beta";}
+    @JavascriptInterface public String version(){return "1.0.1";}
     // 1.0 beta, Configurações: dados do aparelho só para mostrar e copiar; nada é enviado.
     @JavascriptInterface public String deviceInfo(){
       JSONObject info=new JSONObject();
@@ -562,6 +562,9 @@ public final class MainActivity extends Activity {
       try{return new JSONObject(PlaybackService.snapshot).put("queue",new org.json.JSONArray(PlaybackService.queueSnapshot)).toString();}catch(Exception e){return "{}";}
     }
     @JavascriptInterface public void explorerRoots(String request){if(validId(request))explorer.roots(request);}
+    @JavascriptInterface public void explorerAck(String request){explorer.acknowledgeList(request);}
+    @JavascriptInterface public void explorerCancelList(String request){explorer.cancelList(request);}
+    @JavascriptInterface public void explorerSavedFolders(String request,String action,String item){if(validId(request)&&item!=null&&item.length()<65536)explorer.savedFolders(request,action,item);}
     @JavascriptInterface public void explorerList(String request,String location){if(validId(request)&&location!=null&&location.length()<16384)explorer.list(request,location);}
     @JavascriptInterface public void explorerImport(String request,String nodes,boolean recursive,boolean flac){if(!validId(request))return;if(nodes==null||nodes.length()>=2000000){explorer.error(request,"Seleção muito grande. Importe a pasta ou divida os arquivos em lotes menores.");return;}explorer.importNodes(request,nodes,recursive,flac);}
     @JavascriptInterface public void explorerValidate(String request,String ids){if(validId(request)&&ids!=null&&ids.length()<1000000)explorer.validate(request,ids);}
@@ -717,3 +720,4 @@ public final class MainActivity extends Activity {
     }
   }
 }
+

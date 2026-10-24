@@ -1,10 +1,10 @@
 /* ONDA offline shell. Bump VERSION whenever a cached application asset changes. */
 const VERSION = '1.9.2';
 const CACHE_PREFIX = 'onda-offline-';
-const CACHE_NAME = CACHE_PREFIX + VERSION + '-visual-9';
+const CACHE_NAME = CACHE_PREFIX + VERSION + '-explorer-2';
 const BASE = self.registration.scope;
 const SHELL = [
-  './', 'android-explorer.js', 'android-explorer.css', 'content-hash.js', 'music-discovery.js', 'music-discovery-ui.js', 'music-discovery.css', 'app.js', 'queue.js', 'queue-ui.js', 'track-metadata.js', 'track-editor.js', 'player-pages.js', 'player-pages.css', 'appearance.js', 'appearance-init.js', 'equalizer.js', 'player-refresh.css', 'themes.css', 'design-tokens.css', 'navigation.js', 'navigation.css', 'navigation-beta.css', 'miniplayer.css', 'miniplayer.js', 'main-screens.css', 'main-screens.js', 'player-beta.css', 'player-beta.js', 'settings-beta.css', 'settings-beta.js', 'videos-beta.css', 'videos-beta.js', 'core.js', 'text-compare.js', 'offline.js', 'audio-engine.js', 'player-motion.js', 'style.css', 'expanded.css', 'offline.css', 'motion.css', 'workspace.css', 'playlists.js', 'playlist-ui.js', 'interface-motion.js',
+  './', 'explorer-queue.js', 'android-explorer.js', 'android-explorer.css', 'content-hash.js', 'music-discovery.js', 'music-discovery-ui.js', 'music-discovery.css', 'app.js', 'queue.js', 'queue-ui.js', 'track-metadata.js', 'track-editor.js', 'player-pages.js', 'player-pages.css', 'appearance.js', 'appearance-init.js', 'equalizer.js', 'player-refresh.css', 'themes.css', 'design-tokens.css', 'navigation.js', 'navigation.css', 'navigation-beta.css', 'miniplayer.css', 'miniplayer.js', 'main-screens.css', 'main-screens.js', 'player-beta.css', 'player-beta.js', 'settings-beta.css', 'settings-beta.js', 'videos-beta.css', 'videos-beta.js', 'core.js', 'text-compare.js', 'offline.js', 'audio-engine.js', 'player-motion.js', 'style.css', 'expanded.css', 'offline.css', 'motion.css', 'workspace.css', 'playlists.js', 'playlist-ui.js', 'interface-motion.js',
   'manifest.webmanifest', 'assets/icon.svg', 'assets/icon-192.png', 'assets/icon-512.png', 'assets/icon-maskable-512.png',
   'assets/cover-orbita.svg', 'assets/cover-horizonte.svg', 'assets/cover-mare.svg',
   'assets/local-orbita.svg', 'assets/local-horizonte.svg', 'assets/local-mare.svg', 'assets/local-video.svg',
@@ -109,4 +109,5 @@ self.addEventListener('message',event=>{
     catch { event.ports[0]?.postMessage({ready:false,version:VERSION,error:'offline_preparation_failed'}); }
   })());
 });
+
 

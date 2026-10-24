@@ -20,8 +20,12 @@ final class NativeSessionStore {
     try{String json=p.getString("track","");if(!json.isEmpty())state.track=new JSONObject(json);state.queue=new JSONArray(p.getString("queue","[]"));}catch(JSONException ignored){}
     state.position=p.getLong("position",0);state.duration=p.getLong("duration",0);state.repeat=p.getString("repeat","off");
     state.volume=p.getFloat("volume",.75f);state.muted=p.getBoolean("muted",false);state.light="light".equals(theme(context));state.amoled="amoled".equals(theme(context));
-    if(PlaybackService.instance!=null&&state.track!=null)try{
+    if(PlaybackService.instance!=null)try{
       JSONObject live=new JSONObject(PlaybackService.snapshot);
+      if(live.optBoolean("temporary")||live.optString("id").startsWith(ExternalOpen.PREFIX)){
+        JSONArray currentQueue=new JSONArray(PlaybackService.queueSnapshot);for(int i=0;i<currentQueue.length();i++){JSONObject item=currentQueue.optJSONObject(i);if(item!=null&&item.optString("id").equals(live.optString("id"))){state.track=item;state.queue=currentQueue;state.repeat=live.optString("repeat",state.repeat);break;}}
+      }
+      if(state.track==null)return state;
       if(state.track.optString("id").equals(live.optString("id"))){
         state.playing=live.optBoolean("playing");state.buffering=live.optBoolean("buffering");state.error=live.optString("error");
         state.position=(long)(live.optDouble("position")*1000);state.duration=(long)(live.optDouble("duration")*1000);
@@ -32,12 +36,14 @@ final class NativeSessionStore {
   }
   static boolean available(Context context,JSONObject track){
     if(track==null||track.optBoolean("video")||!MainActivity.validId(track.optString("id")))return false;
+    if(ExternalOpen.has(track.optString("id")))return true;
     return track.optBoolean("demo")?track.optString("asset").matches("audio/(orbita|horizonte|mare)\\.mp3"):(MainActivity.musicFile(context,track.optString("id")).isFile()||NativeMusicFiles.uri(context,track.optString("id"))!=null||OndaVault.has(context,track.optString("id")));
   }
   static void save(Context context,JSONObject track,JSONArray queue,String repeat,long position,long duration,float volume,boolean muted){
-    if(track==null)return;
+    if(track==null||track.optString("id").startsWith(ExternalOpen.PREFIX))return;
     SharedPreferences p=prefs(context);SharedPreferences.Editor edit=p.edit();
-    String trackJson=track.toString(),queueJson=queue.toString();
+    JSONArray durable=new JSONArray();for(int i=0;i<queue.length();i++){JSONObject item=queue.optJSONObject(i);if(item!=null&&!item.optString("id").startsWith(ExternalOpen.PREFIX))durable.put(item);}
+    String trackJson=track.toString(),queueJson=durable.toString();
     if(!trackJson.equals(p.getString("track","")))edit.putString("track",trackJson);
     if(!queueJson.equals(p.getString("queue","[]")))edit.putString("queue",queueJson);
     edit.putString("repeat",repeat).putLong("position",Math.max(0,position)).putLong("duration",Math.max(0,duration)).putFloat("volume",volume).putBoolean("muted",muted).apply();
@@ -75,4 +81,5 @@ final class NativeSessionStore {
       .put("video",false).put("repeat",s.repeat).put("error","").put("queue",s.queue).toString();}catch(JSONException e){return "{}";}
   }
 }
+
 
