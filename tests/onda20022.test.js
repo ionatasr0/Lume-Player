@@ -56,10 +56,8 @@ test('Minha Biblioteca no estilo coleção: categorias, voltar e playlists em li
   assert.match(www('android-neutral.css'),/\.library-tabs\{display:none!important\}/);
 });
 
-test('Onda Glass mais transparente, com a cor da capa no fundo',()=>{
-  const neutral=www('android-neutral.css');
-  assert.match(www('design-tokens.css'),/--glass-fill:rgba\(var\(--color-surface-rgb\),\.85\)/);assert.match(neutral,/--glass-blur:26px/);
-  assert.match(www('index.html'),/<div id="glass-ambient" aria-hidden="true"><\/div>/);
-  assert.match(www('app.js'),/glow\.style\.background=`radial-gradient/,'só o elemento de fundo muda (sem recalcular a página)');
+test('Glass is removed from settings, startup and the shipped visual effects',()=>{
+  assert.doesNotMatch(www('index.html'),/settings-style|Onda Glass|glass-ambient|android-glass/);
+  assert.doesNotMatch(www('design-tokens.css')+www('android-neutral.css'),/data-glass=true|--glass-/);
+  assert.doesNotMatch(www('app.js'),/glow\.style\.background|settings-style|state\.glass/);
 });
-

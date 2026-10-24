@@ -63,6 +63,10 @@ const icon = name => `<svg aria-hidden="true"><use href="#i-${name}"/></svg>`;
 const escape = value => String(value ?? '').replace(/[&<>"']/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c]));
 let saved = {};
 try { saved = JSON.parse(localStorage.getItem('onda:settings') || '{}') || {}; } catch {}
+if(saved&&typeof saved==='object'&&Object.prototype.hasOwnProperty.call(saved,'glass')){
+  delete saved.glass; // Retire only Glass; retain the theme, queue and unknown preferences.
+  try{localStorage.setItem('onda:settings',JSON.stringify(saved));}catch{}
+}
 const audioEngine=createAudioEngine(audio,{volume:Number.isFinite(saved.volume) ? saved.volume : .75,muted:saved.muted===true});
 const demos = [
   { id:'demo-orbita', title:'Órbita', artist:'Estúdio ONDA', album:'Sessão ONDA, Vol. 01', duration:32, url:'audio/orbita.mp3', artwork:'assets/cover-orbita.svg', color:0, demo:true, addedAt:3, description:'Uma pausa no mundo.<br>Um universo no seu fone.' },
@@ -140,7 +144,7 @@ function saveSettings() {
     favorites:[...state.favorites],trackOverrides,currentId:ephemeral?previousSettings.currentId:libraryLoaded?state.currentId:saved.currentId,
     queue:ephemeral?previousSettings.queue:libraryLoaded?durableIds(state.queue):saved.queue,baseQueue:ephemeral?previousSettings.baseQueue:libraryLoaded?durableIds(state.baseQueue):saved.baseQueue,shuffle:ephemeral?previousSettings.shuffle:libraryLoaded?state.shuffle:saved.shuffle,
     volume:sound.volume,muted:sound.muted,repeat:state.repeat,layoutMode:'expanded',animations:state.animations,launchAnimation:state.launchAnimation,iconCascade:state.iconCascade,autoAddDevice:state.autoAddDevice,normalize:state.normalize!==false,swipeTabs:state.swipeTabs,
-    barCollapsed:state.barCollapsed,homePlaylistId:state.homePlaylistId,theme:state.theme,themeVersion:3,glass:state.glass,equalizer:state.equalizer,coverStyle:playerView.coverStyle,lyricsOpen:playerView.lyricsOpen,dynamicBackground:state.dynamicBackground
+    barCollapsed:state.barCollapsed,homePlaylistId:state.homePlaylistId,theme:state.theme,themeVersion:3,equalizer:state.equalizer,coverStyle:playerView.coverStyle,lyricsOpen:playerView.lyricsOpen,dynamicBackground:state.dynamicBackground
   })); } catch {}
 }
 
@@ -148,7 +152,7 @@ function updateAppearance() {
   applyAppearance(document.documentElement,state);
   globalThis.OndaAndroid?.setAppearance?.(state.theme);
   document.querySelector('meta[name="theme-color"]').content=getComputedStyle(document.documentElement).getPropertyValue('--color-bg').trim();
-  $('settings-theme').value=state.theme;$('settings-style').value=state.glass?'glass':'original';$('settings-cover-style').value=playerView.coverStyle;$('settings-background').value=state.dynamicBackground;
+  $('settings-theme').value=state.theme;$('settings-cover-style').value=playerView.coverStyle;$('settings-background').value=state.dynamicBackground;
 }
 
 function toast(message, duration = 3600) {
@@ -1199,7 +1203,6 @@ function setupWorkspace() {
   queueViews=[setupQueueView($('expanded-queue-list'),{...queueOptions,getIds:()=>state.queue,visible:()=>state.expanded&&$('expanded-player').dataset.page==='queue'})];
   updateAppearance();
   $('settings-theme').addEventListener('change',event=>{state.theme=event.target.value;updateAppearance();saveSettings();});
-  $('settings-style').addEventListener('change',event=>{state.glass=event.target.value==='glass';updateAppearance();saveSettings();});
   $('settings-cover-style').addEventListener('change',event=>{playerView={...playerView,coverStyle:cleanCoverStyle(event.target.value)};playerModes?playerModes.setCoverStyle(playerView.coverStyle):saveSettings();});
   $('settings-background').addEventListener('change',event=>{state.dynamicBackground=cleanBackground(event.target.value);playerModes?.setBackground(state.dynamicBackground);saveSettings();});
   setupEqualizer({media:audio,initial:state.equalizer,onChange:value=>{state.equalizer=value;saveSettings();}});
@@ -1352,10 +1355,6 @@ document.addEventListener('focusin',event=>{
   if(!state.expanded||event.target.closest?.('#expanded-player,dialog,.toast'))return;
   if(event.target.closest?.('.sidebar,.topbar,.page-heading,.bottom-dock,#navigation-swipe'))$('back-to-library')?.focus({preventScroll:true});
 });
-// Onda Glass: o fundo do vidro ganha a cor da capa que está tocando (só este elemento muda, nada da página recalcula).
-{const panel=document.getElementById('expanded-player'),glow=document.getElementById('glass-ambient');let last='';
- if(panel&&glow)new MutationObserver(()=>{if(document.documentElement.dataset.glass!=='true')return;const rgb=panel.style.getPropertyValue('--art-rgb').trim();if(!rgb||rgb===last)return;last=rgb;const c=rgb.split(/\s+/).join(',');
-   glow.style.background=`radial-gradient(70% 45% at 10% 0%,rgba(${c},.55),transparent 70%),radial-gradient(60% 50% at 100% 45%,rgba(${c},.35),transparent 72%),radial-gradient(80% 45% at 30% 100%,rgba(${c},.28),transparent 70%)`;}).observe(panel,{attributes:true,attributeFilter:['style']});}
 // 2026: o miniplayer ganha um toque da cor da capa: média de 8×8 pixels, uma vez por capa carregada.
 {const art=document.getElementById('player-art'),bar=document.getElementById('player-bar');
  if(art&&bar)art.addEventListener('load',()=>{try{const c=document.createElement('canvas');c.width=c.height=8;const g=c.getContext('2d',{willReadFrequently:true});g.drawImage(art,0,0,8,8);

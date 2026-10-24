@@ -117,7 +117,5 @@ body.bar-hidden{--player-clearance:92px}
 }
 @media(prefers-reduced-motion:reduce){.player-greeting.is-typing:after{animation:none}}
 body.reduce-motion .player-greeting.is-typing:after{animation:none}
-/* 0.12.1: o player aberto vira uma camada própria. Ao arrastar para baixo, o aparelho só move e escala
-   essa camada, sem redesenhar capa, textos e vidro a cada quadro (Original e Glass). */
 #expanded-player.is-expanded{will-change:transform}
 

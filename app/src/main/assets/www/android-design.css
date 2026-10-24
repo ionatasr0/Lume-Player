@@ -36,7 +36,6 @@
 .bottom-dock.has-standalone-nav #player-bar{border:1px solid color-mix(in srgb,rgb(var(--mini-art,128 128 128)) 22%,var(--onda-surface-border));border-radius:var(--radius-card);
   background:linear-gradient(100deg,color-mix(in srgb,rgb(var(--mini-art,128 128 128)) 20%,var(--dock-surface)),var(--dock-surface) 70%);box-shadow:var(--shadow-none);overflow:hidden}
 .bottom-dock .section-navigation.is-icon-bar{border:1px solid var(--onda-surface-border);border-radius:var(--radius-card);background:var(--dock-surface);box-shadow:var(--shadow-none)}
-html[data-glass=true] .bottom-dock.has-standalone-nav :is(#player-bar,.section-navigation){-webkit-backdrop-filter:blur(var(--glass-blur)) saturate(185%);backdrop-filter:blur(var(--glass-blur)) saturate(185%)}
 .bottom-dock.has-standalone-nav .player .player-art-button,.bottom-dock.has-standalone-nav .player .player-art-button>img{border-radius:var(--radius-cover-mini)}
 .bottom-dock.has-standalone-nav .now-playing-text strong,.bottom-dock.has-standalone-nav .now-playing-text span{display:block;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 .bottom-dock.has-standalone-nav .seek-row>input{height:2px}

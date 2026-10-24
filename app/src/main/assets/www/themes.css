@@ -1,5 +1,5 @@
-:root{--glass-fill:rgba(var(--color-surface-rgb),0.880);--glass-border:rgba(var(--color-border-rgb),0.220)}
-:root[data-theme=light]{color-scheme:light;--glass-fill:rgba(var(--color-text-rgb),0.870);--glass-border:rgba(var(--color-border-rgb),0.500)}
+:root{}
+:root[data-theme=light]{color-scheme:light}
 html[data-theme=light] body{background:var(--bg);color:var(--text)}
 html[data-theme=light] .sidebar,html[data-theme=light] .topbar{background:var(--color-surface);border-color:var(--border)}
 html[data-theme=light] .hero{background:linear-gradient(130deg,var(--color-surface),var(--color-surface));border-color:var(--border)}
@@ -35,13 +35,4 @@ html[data-theme=light] .toast{background:var(--color-active);color:var(--color-t
 html[data-theme=light] .queue-backdrop,html[data-theme=light] dialog::backdrop{background:rgba(var(--color-active-rgb),0.251)}
 html[data-theme=light] .expanded-grabber>span{background:var(--color-active)}
 /* Alpha 5: plain alpha transparency. No moving layers, blur or pointer effects. */
-html[data-glass=true] :is(.hero,.home-playlist,.player,.topbar,.sidebar,.queue-panel.open,dialog,.expanded-volume,.volume-popover,.album-card,.expanded-player.is-expanded){background:var(--glass-fill);border-color:var(--glass-border);box-shadow:var(--shadow-none);-webkit-backdrop-filter:none;backdrop-filter:none;filter:none}
-html[data-glass=true] :is(.hero,.home-playlist){border-radius:var(--radius-card-large)}
-html[data-glass=true] .expanded-player.is-expanded .expanded-grabber{background:transparent}
-html[data-glass=true] .hero-lines{opacity:.06}
-html[data-glass=true] :is(.hero-actions,.expanded-actions)>.icon-button,html[data-glass=true] :is(.hero-like,.expanded-like,.back-to-library){border-radius:var(--radius-pill);border:1px solid var(--glass-border);background:rgba(var(--color-surface-rgb),0.031);box-shadow:var(--shadow-none)}
-html[data-glass=true] :is(.queue-backdrop,.drop-overlay){-webkit-backdrop-filter:none;backdrop-filter:none}
-html[data-glass=true] .queue-is-dragging{background:var(--onda-floating-surface)}
-@media(prefers-reduced-transparency:reduce){html[data-glass=true] :is(.hero,.home-playlist,.player,.topbar,.sidebar,.queue-panel.open,dialog,.expanded-volume,.volume-popover,.album-card,.expanded-player.is-expanded){background:var(--panel)}}
-html[data-glass=true] dialog::backdrop{-webkit-backdrop-filter:none;backdrop-filter:none}
 

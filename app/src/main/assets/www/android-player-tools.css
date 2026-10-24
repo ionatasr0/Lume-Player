@@ -1,6 +1,3 @@
-/* Onda 0.14.2.4 — Playlist e Mais no player, velocidade, cartão story, cortar áudio,
-   fila mais fácil de ler e mexer, segurar faixa e Onda Labs. Funciona nos estilos Original e Glass. */
-
 /* Faixa de baixo do player: Letras · Timer · Playlist · Mais. */
 #expanded-player.is-expanded .expanded-bottom-tools{gap:4px}
 #expanded-player.is-expanded .expanded-bottom-tools>button{min-width:0;padding:0 4px;gap:6px}

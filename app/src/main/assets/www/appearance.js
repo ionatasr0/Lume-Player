@@ -10,11 +10,11 @@ export function resolveTheme(theme,system='dark'){
 }
 export function cleanAppearance(value={},system=undefined){
   value=value&&typeof value==='object'?value:{};
-  return {theme:resolveTheme(value.theme,value.theme==='auto'?(system??systemTheme()):'dark'),glass:value.glass===true};
+  return {theme:resolveTheme(value.theme,value.theme==='auto'?(system??systemTheme()):'dark')};
 }
 export function applyAppearance(root,value,system=undefined){
   const appearance=cleanAppearance(value,system);
-  root.dataset.theme=appearance.theme;root.dataset.glass=String(appearance.glass);
+  root.dataset.theme=appearance.theme;delete root.dataset.glass;
   delete root.dataset.themeSetting;
   return appearance;
 }

@@ -20,12 +20,12 @@ test('ten-band presets copy safely and reserve input headroom only for positive 
 test('native frequency curves, compatibility interpolation and gain margin remain bounded',()=>{
   assertMigrated('EqualizerCurve',{functions:['clean','headroom','cutoff','at','linear'],equivalence:'equalizerCurve'});
 });
-test('rotation preserves the same document and session, while the home glass has no active rendering loop',async()=>{
+test('rotation preserves the same document and session, while the equalizer has no active rendering loop',async()=>{
   const [activity,manifest,css]=await Promise.all([readFile(path.join(root,'app/src/main/java/com/interbus/ondaplayer/MainActivity.java'),'utf8'),readFile(path.join(root,'app/src/main/AndroidManifest.xml'),'utf8'),readFile(path.join(root,'app/src/main/assets/www/android-enhancements.css'),'utf8')]);
   assert.match(manifest,/screenOrientation="user"/);assert.match(manifest,/smallestScreenSize\|screenLayout/);
   const rotation=activity.slice(activity.indexOf('@Override public void onConfigurationChanged'),activity.indexOf('private void hideFullscreen'));
   assert.match(rotation,/web\.invalidate\(\)/);assert.match(rotation,/requestApplyInsets/);assert.doesNotMatch(rotation,/loadUrl|reload|setContentView|command\(/);
-  assert.match(css,/@media\(orientation:landscape\)/);assert.match(css,/linear-gradient/);assert.match(css,/box-shadow:var\(--shadow-none\)/);
+  assert.match(css,/@media\(orientation:landscape\)/);assert.match(css,/#equalizer-dialog/);assert.doesNotMatch(css,/data-glass=true/);
   assert.doesNotMatch(css,/@keyframes|animation\s*:|blur\(|will-change|background-attachment\s*:\s*fixed/);
 });
 

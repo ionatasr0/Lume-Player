@@ -43,8 +43,8 @@ test('home preferences and history survive restart and ignore deleted tracks wit
   assert.deepEqual(homeHighlights([tracks[1]],records,history,'removed').recent.map(t=>t.id),['b']);assert.equal(JSON.stringify(records),before);
   assert.equal(homeHighlights(tracks,records,cleanHistory(),null).artist,null);
 });
-test('legacy AMOLED migrates to OLED dark with the independent glass preference',()=>{
-  assert.deepEqual(cleanAppearance({theme:'amoled',glass:true}),{theme:'dark',glass:true});assert.deepEqual(cleanAppearance({theme:'light',glass:false}),{theme:'light',glass:false});
+test('legacy AMOLED and Glass settings retain the theme and retire Glass',()=>{
+  assert.deepEqual(cleanAppearance({theme:'amoled',glass:true}),{theme:'dark'});assert.deepEqual(cleanAppearance({theme:'light',glass:false}),{theme:'light'});
 });
 test('background native listening merges into home without double-counting or losing the selected artist',()=>{
   const local={...recordListen(cleanHistory(),'a',100),preferredArtist:'Escolha manual'},native={entries:{a:{count:1,lastPlayed:100},b:{count:3,lastPlayed:300}}};

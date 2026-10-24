@@ -112,8 +112,6 @@ html[data-theme] :is(.section-navigation.is-icon-bar>button.active,.nav-item.act
 html[data-theme] :is(.primary-button,.play-button,#expanded-play){background:var(--color-action)!important;color:var(--color-on-action)!important}
 html[data-theme] :is(.primary-button,.play-button,#expanded-play)>svg{color:var(--color-on-action)}
 html[data-theme] :is(.brand,.mobile-brand,.expanded-brand,.launch-brand)>svg,html[data-theme] .brand-dot{color:var(--color-brand)!important}
-/* Glass continues as an optional effect over each selected palette; it cannot replace the theme. */
-html[data-theme][data-glass=true]{--glass-fill:rgba(var(--color-surface-rgb),.85);--glass-fill-strong:rgba(var(--color-surface-rgb),.96);--glass-solid:var(--color-surface);--glass-edge:var(--color-border);--glass-border:var(--color-border);--glass-shine:rgba(var(--color-text-rgb),.12);--glass-sheen:linear-gradient(135deg,rgba(var(--color-text-rgb),.04),transparent);--glass-ambient-1:rgba(var(--color-surface-3-rgb),.3);--glass-ambient-2:rgba(var(--color-surface-2-rgb),.24);--glass-ambient-3:rgba(var(--color-active-rgb),.12);--glass-shadow:var(--shadow-none)}
 
 /* Escala de compatibilidade: preserva as métricas atuais nesta etapa, sem reordenar ou redimensionar telas. */
 :root[data-theme]{--font-scale-10:10px;--font-scale-10-5:10.5px;--font-scale-11-5:11.5px;--font-scale-12-5:12.5px;--font-scale-13-5:13.5px;--font-scale-14-5:14.5px;--font-scale-16:16px;--font-scale-17:17px;--font-scale-18:18px;--font-scale-19:19px;--font-scale-21:21px;--font-scale-22:22px;--font-scale-23:23px;--font-scale-27:27px;--font-scale-28:28px;--font-scale-29:29px;--font-scale-30:30px;--font-scale-31:31px;--font-scale-33:33px;--font-scale-34:34px;--font-scale-35:35px;--font-scale-36:36px;--font-scale-38:38px;--font-scale-40:40px;--font-scale-43:43px;--font-scale-44:44px;--font-scale-47:47px;--font-scale-5:5px;--font-scale-6:6px;--font-scale-7:7px;--font-scale-8:8px;--font-scale-9:9px;}
@@ -122,7 +120,6 @@ html[data-theme] .track-row.selected .track-details small{color:var(--color-text
 /* Os controles antigos do player têm seletores com dois IDs; mantenha o par de contraste do botão principal. */
 html[data-theme] #expanded-player.is-expanded .expanded-actions #expanded-play{background:var(--color-action)!important;color:var(--color-on-action)!important;border-radius:var(--radius-circle)}
 html[data-theme] #expanded-player.is-expanded #expanded-play>svg{color:var(--color-on-action)!important}
-html[data-theme][data-glass=true]{--home-glass-fill:rgba(var(--color-surface-rgb),.96);--home-glass-edge:var(--color-border);--home-glass-shine:rgba(var(--color-text-rgb),.12);--home-glass-tint:rgba(var(--color-surface-3-rgb),.1)}
 
 /* Etapa 2: geometria da navegação; as áreas seguras da WebView já são consumidas pelo Android. */
 :root[data-theme]{--safe-top:env(safe-area-inset-top,0px);--safe-right:env(safe-area-inset-right,0px);--safe-bottom:env(safe-area-inset-bottom,0px);--safe-left:env(safe-area-inset-left,0px);
@@ -144,8 +141,7 @@ html[data-theme] .bottom-dock.has-standalone-nav #player-bar{background:var(--co
 :root[data-theme]{--color-ambient-scrim-rgb:8,8,8;--ambient-scrim-top:.22;--ambient-scrim-mid:.38;--ambient-scrim-bottom:.78}
 :root[data-theme=light]{--color-ambient-scrim-rgb:255,255,255;--ambient-scrim-top:.52;--ambient-scrim-mid:.64;--ambient-scrim-bottom:.9}
 /* Vinil: disco preto em todos os temas (antes pegava as cores do tema e ficava verde no Clássico e branco no Branco). */
-:root[data-theme]{--color-vinyl-base:#0B0B0B;--color-vinyl-groove:#181818;--color-vinyl-groove-2:#050505;--color-vinyl-edge:#262626;--color-vinyl-shine-rgb:255,255,255;--color-vinyl-hole:#0B0B0B;--shadow-vinyl:0 18px 40px rgba(0,0,0,.45)}
-:root[data-theme=light]{--shadow-vinyl:0 18px 40px rgba(0,0,0,.22)}
+:root[data-theme]{--color-vinyl-base:#0B0B0B;--color-vinyl-groove:#181818;--color-vinyl-groove-2:#050505;--color-vinyl-edge:#262626;--color-vinyl-shine-rgb:255,255,255;--color-vinyl-hole:#0B0B0B}
 
 /* 1.0.3: estrela das pastas favoritadas. */
 :root[data-theme]{--color-star:#F5C04A}

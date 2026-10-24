@@ -34,8 +34,8 @@ button.lyric-line{cursor:pointer;touch-action:pan-y pinch-zoom}
 #expanded-player.is-expanded[data-player-mode=lyrics] .sheet-timeline{order:2;flex:0 0 auto;margin-top:6px;margin-bottom:8px}
 #expanded-player.is-expanded[data-player-mode=lyrics] .expanded-actions{order:3;flex:0 0 auto}
 #expanded-player.is-expanded[data-player-mode=lyrics] .expanded-bottom-tools{order:4;flex:0 0 auto;margin-top:6px;min-height:44px}
-html:not([data-glass=true]) #expanded-player.is-expanded[data-player-mode=lyrics]{background:linear-gradient(170deg,color-mix(in srgb,var(--lyrics-color,var(--bg)) 32%,var(--bg)),var(--bg) 85%)}
-html[data-theme=light]:not([data-glass=true]) #expanded-player.is-expanded[data-player-mode=lyrics]{background:linear-gradient(170deg,color-mix(in srgb,var(--lyrics-color,var(--bg)) 13%,var(--bg)),var(--bg) 85%)}
+html #expanded-player.is-expanded[data-player-mode=lyrics]{background:linear-gradient(170deg,color-mix(in srgb,var(--lyrics-color,var(--bg)) 32%,var(--bg)),var(--bg) 85%)}
+html[data-theme=light] #expanded-player.is-expanded[data-player-mode=lyrics]{background:linear-gradient(170deg,color-mix(in srgb,var(--lyrics-color,var(--bg)) 13%,var(--bg)),var(--bg) 85%)}
 #lyrics-dialog{max-width:520px;width:calc(100% - 32px)}
 #lyrics-dialog h2{margin:0;font-size:var(--font-scale-23)}
 #lyrics-dialog p{font-size:var(--font-secondary);line-height:1.6;color:var(--muted)}

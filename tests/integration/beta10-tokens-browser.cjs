@@ -74,10 +74,8 @@ function inspectTextContrast(){
    contrast.push(...(await page.evaluate(inspectTextContrast)).map(x=>({...x,section:'labs'})));
    await page.screenshot({path:path.join(out,`${size.width}-${theme}-labs.png`)});
    await page.evaluate(()=>document.getElementById('labs-back').click());
-   await page.evaluate(()=>{const style=document.getElementById('settings-style');style.value='glass';style.dispatchEvent(new Event('change'));});
-   await page.evaluate(()=>document.querySelector('.section-navigation [data-section="home"]').click());await page.waitForTimeout(400);
-   contrast.push(...(await page.evaluate(inspectTextContrast)).map(x=>({...x,section:'glass-home'})));
-   await page.evaluate(()=>{const style=document.getElementById('settings-style');style.value='original';style.dispatchEvent(new Event('change'));});
+   assert.equal(await page.locator('#settings-style').count(),0,'Glass selector removed');
+   await page.evaluate(()=>document.querySelector('.section-navigation [data-section="home"]').click());
    results.push({width:size.width,theme,contrast});
    await page.reload();await page.waitForFunction(()=>window.OndaLabs?.list().some(x=>x.id==='audio-lab-pro'));
    assert.equal(await page.evaluate(()=>document.documentElement.dataset.theme),theme,'each saved theme survives reload');

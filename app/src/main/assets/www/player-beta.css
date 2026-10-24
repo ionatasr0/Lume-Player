@@ -85,7 +85,7 @@ html[data-theme] #expanded-player.is-expanded[data-page=queue]>:is(.expanded-hea
 html[data-theme] .ambient-layer::after{background:linear-gradient(180deg,rgba(var(--color-ambient-scrim-rgb),var(--ambient-scrim-top)),rgba(var(--color-ambient-scrim-rgb),var(--ambient-scrim-mid)) 48%,rgba(var(--color-ambient-scrim-rgb),var(--ambient-scrim-bottom)))}
 
 /* Vinil preto em qualquer tema. */
-html[data-theme] .vinyl-disc{border:1px solid var(--color-vinyl-edge);background:radial-gradient(circle,var(--color-vinyl-base) 0 27%,transparent 28%),repeating-radial-gradient(circle at center,var(--color-vinyl-groove) 0px,var(--color-vinyl-groove) 1px,var(--color-vinyl-groove-2) 1.6px,var(--color-vinyl-base) 2.4px,var(--color-vinyl-groove) 3.6px);box-shadow:var(--shadow-vinyl)}
+html[data-theme] .vinyl-disc{border:1px solid var(--color-vinyl-edge);background:radial-gradient(circle,var(--color-vinyl-base) 0 27%,transparent 28%),repeating-radial-gradient(circle at center,var(--color-vinyl-groove) 0px,var(--color-vinyl-groove) 1px,var(--color-vinyl-groove-2) 1.6px,var(--color-vinyl-base) 2.4px,var(--color-vinyl-groove) 3.6px);box-shadow:none}
 html[data-theme] .vinyl-disc::before{background:conic-gradient(from 28deg,transparent 0deg,rgba(var(--color-vinyl-shine-rgb),.10) 36deg,transparent 72deg,transparent 180deg,rgba(var(--color-vinyl-shine-rgb),.08) 216deg,transparent 250deg)}
 html[data-theme] .vinyl-label{border-color:var(--color-vinyl-base)}
 html[data-theme] .vinyl-label::after{border-color:var(--color-vinyl-edge);background:var(--color-vinyl-hole)}

@@ -54,7 +54,7 @@ test('deslizar entre telas: a tela segue o dedo, resiste na borda e volta ao lug
 test('abertura começa no primeiro quadro e o app aparece por baixo',()=>{
   const html=www('index.html');
   assert.ok(html.indexOf('<dialog id="launch-intro"')<html.indexOf('<script src="android-launch-early.js"></script>'));
-  assert.ok(html.indexOf('android-launch-early.js')<html.indexOf('<div id="glass-ambient"'),'logo no começo do body');
+  assert.ok(html.indexOf('android-launch-early.js')<html.indexOf('<div class="app-shell"'),'logo no começo do body');
   assert.match(www('android-launch-early.js'),/settings\.animations===false/);assert.match(www('android-launch-early.js'),/prefers-reduced-motion: reduce/);
   assert.match(www('android-launch.js'),/const early=dialog\.open&&Number\.isFinite\(startedAt\);/);
   // 2026: o app aparece em cascata (ou num único movimento, se a entrada dos ícones estiver desligada).

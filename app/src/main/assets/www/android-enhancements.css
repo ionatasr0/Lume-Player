@@ -1,14 +1,5 @@
 /* Android Alpha 7. Fixed optical layers: no blur, animation, JS or pointer tracking. */
-html[data-glass=true]{--home-glass-fill:rgba(var(--color-surface-rgb),0.780);--home-glass-edge:rgba(var(--color-text-rgb),0.280);--home-glass-shine:rgba(var(--color-text-rgb),0.180);--home-glass-tint:rgba(var(--color-text-2-rgb),0.090)}
-html[data-glass=true][data-theme=light]{--home-glass-fill:rgba(var(--color-text-rgb),0.720);--home-glass-edge:rgba(var(--color-text-2-rgb),0.650);--home-glass-shine:rgba(var(--color-text-rgb),0.850);--home-glass-tint:rgba(var(--color-text-2-rgb),0.100)}
-html[data-glass=true] #home-screen{background:radial-gradient(ellipse at 5% 0%,var(--home-glass-tint),transparent 55%),radial-gradient(ellipse at 100% 55%,var(--home-glass-tint),transparent 60%);border-radius:var(--radius-hotbar)}
-html[data-glass=true] #home-screen :is(.hero,.home-playlist){background:linear-gradient(118deg,var(--home-glass-shine) 0%,transparent 29%,transparent 69%,var(--home-glass-tint) 100%),linear-gradient(170deg,rgba(var(--color-surface-rgb),0.035),transparent 50%),var(--home-glass-fill);border:1px solid var(--home-glass-edge);box-shadow:var(--shadow-none);-webkit-backdrop-filter:none;backdrop-filter:none;filter:none}
-html[data-glass=true] #home-screen .hero-art-button{border:1px solid var(--home-glass-edge);box-shadow:var(--shadow-none)}
-html[data-glass=true] #home-screen :is(.hero-actions>.icon-button,.hero-like){background:linear-gradient(145deg,var(--home-glass-shine),transparent 70%),rgba(var(--color-surface-rgb),0.035);border-color:var(--home-glass-edge);box-shadow:var(--shadow-none)}
-html[data-glass=true] #home-screen .hero-lines{opacity:.08}
 /* Dense text stays readable over the translucent home screen. */
-html[data-glass=true] :is(#equalizer-dialog,#expanded-player.is-expanded){background:linear-gradient(125deg,rgba(var(--color-action-rgb),0.025),transparent 55%),var(--onda-floating-surface)}
-@media(prefers-reduced-transparency:reduce){html[data-glass=true] #home-screen{background:none}html[data-glass=true] #home-screen :is(.hero,.home-playlist){background:var(--panel)}}
 
 #equalizer-dialog{width:min(680px,calc(100vw - 28px));max-width:none;max-height:calc(100dvh - 28px);padding:25px;overflow-y:auto}
 #equalizer-dialog .dialog-heading{align-items:center;gap:12px}

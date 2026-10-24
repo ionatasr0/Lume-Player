@@ -1,8 +1,8 @@
 .vinyl-scene{display:none}
 #expanded-player.is-expanded[data-player-mode=vinyl] .player-art-space{position:relative}
 #expanded-player.is-expanded[data-player-mode=vinyl] #media-stage{position:absolute;visibility:hidden;pointer-events:none}
-#expanded-player.is-expanded[data-player-mode=vinyl] .vinyl-scene{display:grid;place-items:center;position:absolute;inset:0;overflow:hidden}
-.vinyl-disc{display:grid;place-items:center;position:relative;width:var(--player-art-width,0px);height:var(--player-art-height,0px);max-width:100%;max-height:100%;border-radius:var(--radius-circle);border:1px solid var(--color-border);
+#expanded-player.is-expanded[data-player-mode=vinyl] .vinyl-scene{display:grid;place-items:center;position:absolute;inset:0;overflow:hidden;box-shadow:none;filter:none;isolation:isolate}
+.vinyl-disc{display:grid;place-items:center;position:relative;width:var(--player-art-width,0px);height:var(--player-art-height,0px);max-width:100%;max-height:100%;border-radius:var(--radius-circle);overflow:hidden;filter:none;border:1px solid var(--color-border);
  background:radial-gradient(circle,var(--color-surface) 0 27%,transparent 28%),repeating-radial-gradient(circle at center,var(--color-surface-2) 0px,var(--color-surface-2) 1px,var(--color-active) 1.5px,var(--color-surface) 2.4px,var(--color-surface-2) 3.6px);box-shadow:var(--shadow-none)}
 .vinyl-disc::before{content:'';position:absolute;inset:5px;border-radius:var(--radius-circle);background:conic-gradient(from 28deg,transparent 0deg,rgba(var(--color-surface-rgb),0.090) 36deg,transparent 72deg,transparent 180deg,rgba(var(--color-surface-rgb),0.071) 216deg,transparent 250deg);pointer-events:none}
 .vinyl-disc.is-rotating{will-change:transform}

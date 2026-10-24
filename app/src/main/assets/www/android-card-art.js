@@ -1,3 +1,4 @@
+import {bindCardLiquidMotion} from './card-liquid-motion.js';
 // Onda 0.14.2.4 — desenhos animados dos cartões do Início.
 // Labs: frasco com notas musicais borbulhando. Sua Onda: fone boiando numa onda, com notas subindo.
 // Só SVG + CSS (transform/opacity): leve, sem rede, para quando o cartão sai da tela e respeita "Animações".
@@ -19,8 +20,8 @@ export function labsArt(){
     <defs><clipPath id="lab-flask-clip"><path d="M66 46h28v20l26 44a10 10 0 0 1-9 15H49a10 10 0 0 1-9-15l26-44Z"/></clipPath></defs>
     <ellipse class="lab-glow" cx="80" cy="112" rx="52" ry="16"/>
     <g clip-path="url(#lab-flask-clip)">
-      <g class="lab-liquid"><path d="M10 92q15-6 30 0t30 0t30 0t30 0t30 0t30 0t30 0V140H10Z"/></g>
-      ${bubbles}
+      <g class="lab-surface"><g class="lab-liquid"><path d="M10 92q15-6 30 0t30 0t30 0t30 0t30 0t30 0t30 0V140H10Z"/></g>
+      ${bubbles}</g>
     </g>
     <path class="lab-flask" d="M66 46h28v20l26 44a10 10 0 0 1-9 15H49a10 10 0 0 1-9-15l26-44Z"/>
     <path class="lab-flask" d="M62 46h36"/>
@@ -34,7 +35,7 @@ export function ondaArt(){
   const wave=(y,amp)=>`M0 ${y}`+Array.from({length:12},(_,i)=>`q20 ${i%2?amp:-amp} 40 0`).join('')+`V160H0Z`;
   const notes=[note(282,62,{d:.3,cls:'card-note onda-note'}),note(304,58,{d:1.5,s:.8,double:true,cls:'card-note onda-note'}),note(266,66,{d:2.6,s:.75,cls:'card-note onda-note'})].join('');
   return `<svg class="card-art onda-art" viewBox="0 0 360 150" preserveAspectRatio="xMaxYMax meet" aria-hidden="true" focusable="false">
-    <g class="onda-wave onda-wave-back"><path d="${wave(122,8)}"/></g>
+    <g class="onda-surface"><g class="onda-wave onda-wave-back"><path d="${wave(122,8)}"/></g>
     <g class="onda-float">
       <g class="onda-phones">
         <path class="onda-band" d="M268 104v-8a22 22 0 0 1 44 0v8"/>
@@ -42,14 +43,16 @@ export function ondaArt(){
         <rect class="onda-cup" x="306" y="98" width="13" height="22" rx="6"/>
       </g>
     </g>
-    <g class="onda-wave onda-wave-front"><path d="${wave(130,6)}"/></g>
+    <g class="onda-wave onda-wave-front"><path d="${wave(130,6)}"/></g></g>
     ${notes}
   </svg>`;
 }
 
 /** Pausa as animações dos cartões fora da tela (economia de bateria). */
 export function watchCardArt(root,doc=document){
-  if(!root||typeof IntersectionObserver!=='function')return null;
+  if(!root)return null;
+  bindCardLiquidMotion(root,{doc});
+  if(typeof IntersectionObserver!=='function')return null;
   const observer=new IntersectionObserver(entries=>{for(const e of entries)e.target.classList.toggle('is-idle',!e.isIntersecting);},{threshold:.15});
   const scan=()=>root.querySelectorAll('.card-art').forEach(svg=>{if(!svg.dataset.watched){svg.dataset.watched='1';observer.observe(svg);}});
   new MutationObserver(scan).observe(root,{childList:true,subtree:true});scan();

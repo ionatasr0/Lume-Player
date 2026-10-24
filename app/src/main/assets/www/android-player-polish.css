@@ -120,7 +120,6 @@ body.reduce-motion .lyric-line{transition:none;transform:none}
   #expanded-player.is-expanded[data-player-mode=lyrics] .player-track-info{margin-bottom:6px}
   .lyric-line{font-size:var(--font-scale-21);padding-block:5px}
 }
-html[data-glass=true] #expanded-player.is-expanded .expanded-bottom-tools>button[aria-pressed=true]{background:var(--player-fill-strong);color:var(--player-ink);font-weight:650;border-color:transparent}
 
 /* Explicit return to follow, and Share. The player does not scroll. */
 .lyrics-follow-row{display:flex;align-items:center;justify-content:flex-end;gap:6px;min-height:32px;flex:0 0 auto}

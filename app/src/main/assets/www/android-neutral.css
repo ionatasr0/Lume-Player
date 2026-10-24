@@ -95,7 +95,6 @@ html[data-theme=light] .home-cards :is(.sua-onda-card,.labs-card){background:lin
 .pin-current{font-style:normal;font-size:var(--font-label);font-weight:700;color:var(--muted)}
 .pin-none{color:var(--muted);font-size:var(--font-secondary-large);padding:14px 4px}
 .pin-remove{margin-top:10px;width:100%;justify-content:center}
-html[data-glass=true] .pin-tile:not(.is-empty){background:var(--glass-sheen),var(--glass-fill);border-color:var(--glass-edge);box-shadow:var(--shadow-none)}
 
 /* Álbuns em capas quadradas (2 por linha), cada um separado. */
 #album-grid.album-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px 14px}
@@ -108,7 +107,6 @@ html[data-glass=true] .pin-tile:not(.is-empty){background:var(--glass-sheen),var
 #album-grid .album-card em{font-style:normal;font-size:var(--font-label);letter-spacing:1.2px;text-transform:uppercase;color:var(--faint,var(--muted));font-weight:600}
 #album-grid .album-card>svg{display:none}
 #album-grid .album-card:active>img{transform:scale(.98)}
-html[data-glass=true] #album-grid .album-card{background:transparent;border:0;box-shadow:var(--shadow-none)}
 
 /* Playlists em lista, com "Criar…" no topo. */
 .collection-create{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;min-height:52px;margin:4px 0 18px;border-radius:var(--radius-control);background:var(--accent-dark);color:var(--text);font-size:var(--font-scale-16);font-weight:700}
@@ -123,19 +121,7 @@ html[data-glass=true] #album-grid .album-card{background:transparent;border:0;bo
 #playlist-grid .playlist-card-count{font-size:var(--font-label);letter-spacing:1.6px;text-transform:uppercase;color:var(--muted);font-weight:600}
 #playlist-grid .playlist-card-edit{position:static;flex:0 0 44px;width:44px;height:44px;background:transparent;border:0;color:var(--muted);opacity:1}
 #playlist-grid .playlist-card-edit>svg{transform:rotate(90deg)}
-/* Com o Onda Glass a linha vira um cartão de vidro: a capa fica por dentro das bordas arredondadas. */
-html[data-glass=true] #playlist-grid .playlist-card{padding:8px 4px 8px 8px;border-radius:var(--radius-control);overflow:hidden}
-html[data-glass=true] #playlist-grid .playlist-cover{border-radius:var(--radius-cover-mini)}
-
-/* Onda Glass mais transparente: menos preenchimento, mais desfoque e brilho de borda. */
-html[data-glass=true]{--glass-fill:rgba(var(--color-surface-rgb),0.160);--glass-fill-strong:rgba(var(--color-surface-rgb),0.380);--glass-blur:26px;--glass-edge:rgba(var(--color-text-rgb),0.180);--glass-shine:rgba(var(--color-text-rgb),0.240);
-  --glass-ambient-1:rgba(var(--color-text-2-rgb),0.340);--glass-ambient-2:rgba(var(--color-text-2-rgb),0.280);--glass-ambient-3:rgba(var(--color-text-rgb),0.160)}
-html[data-glass=true][data-theme=light]{--glass-fill:rgba(var(--color-text-rgb),0.340);--glass-fill-strong:rgba(var(--color-text-rgb),0.560);--glass-edge:rgba(var(--color-text-rgb),0.700);--glass-shine:rgba(var(--color-text-rgb),0.850)}
-html[data-glass=true] :is(.bottom-dock,dialog,#expanded-player.is-expanded .player-queixo,.expanded-volume,.volume-popover,.queue-panel.open){-webkit-backdrop-filter:blur(var(--glass-blur)) saturate(185%);backdrop-filter:blur(var(--glass-blur)) saturate(185%)}
 /* Fundo do vidro com a cor da capa que está tocando (elemento próprio: não recalcula a página). */
-#glass-ambient{position:fixed;inset:0;z-index:-1;pointer-events:none;display:none;transition:background .9s ease}
-html[data-glass=true] #glass-ambient{display:block}
-html[data-glass=true] body::before{opacity:.55}
 
 /* Capas do Onda (0.200 b3): a arte escolhida + o nome da playlist. */
 .onda-cover{display:block;width:100%;height:100%}

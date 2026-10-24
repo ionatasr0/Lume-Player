@@ -36,10 +36,10 @@ test('add and play-next reuse an existing queue entry without duplicates',()=>{
   assert.deepEqual(addToQueue(['b','c'],'a',{currentId:'removed',next:true}),['a','b','c']);
   assert.deepEqual(cleanQueue(['local-a','local-a',null,'missing'],tracks),['local-a']);
 });
-test('light and glass preferences are independent, validated and applied without audio state',()=>{
-  const root={dataset:{}};assert.deepEqual(cleanAppearance({theme:'unknown',glass:'true'}),{theme:'dark',glass:false});
-  applyAppearance(root,{theme:'light',glass:true});assert.deepEqual(root.dataset,{theme:'light',glass:'true'});
-  applyAppearance(root,{theme:'dark',glass:true});assert.deepEqual(root.dataset,{theme:'dark',glass:'true'});
+test('retired Glass preferences never reactivate and selected themes remain independent of audio',()=>{
+  const root={dataset:{glass:'true'}};assert.deepEqual(cleanAppearance({theme:'unknown',glass:'true'}),{theme:'dark'});
+  applyAppearance(root,{theme:'light',glass:true});assert.deepEqual(root.dataset,{theme:'light'});
+  applyAppearance(root,{theme:'dark',glass:true});assert.deepEqual(root.dataset,{theme:'dark'});
 });
 test('the active equalizer keeps exactly ten bounded independent gains and validates its enabled flag',()=>{
   assert.equal(EQ_FREQUENCIES.length,10);assert.equal(EQ_FREQUENCIES[0],31);assert.equal(EQ_FREQUENCIES.at(-1),16000);

@@ -1,4 +1,3 @@
-/* Shared surfaces are ready for an optional glass theme; the default stays ONDA. */
 :root{--onda-surface-blur:none;--mini-clearance:130px}
 body{--player-clearance:25px}
 body[data-section=home]{--player-clearance:25px}

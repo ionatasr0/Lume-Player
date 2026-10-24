@@ -15,16 +15,17 @@ const read=file=>readFileSync(path.join(root,file),'utf8');
 const www=file=>read('app/src/main/assets/www/'+file),java=file=>read('app/src/main/java/com/interbus/ondaplayer/'+file);
 
 test('três temas explícitos preservam escolha e migram Automático uma vez',()=>{
-  assert.deepEqual(cleanAppearance({theme:'auto'},'light'),{theme:'light',glass:false});
+  assert.deepEqual(cleanAppearance({theme:'auto'},'light'),{theme:'light'});
   assert.equal(resolveTheme('auto','light'),'light');assert.equal(resolveTheme('auto','dark'),'dark');assert.equal(resolveTheme('amoled','light'),'dark');
   assert.equal(systemTheme({OndaAndroid:{systemTheme:()=>'light'}}),'light');
   assert.equal(systemTheme({matchMedia:()=>({matches:true})}),'light');assert.equal(systemTheme({}),'dark');
-  const root={dataset:{}};applyAppearance(root,{theme:'classic'},'light');assert.deepEqual(root.dataset,{theme:'classic',glass:'false'});
-  applyAppearance(root,{theme:'dark'},'light');assert.deepEqual(root.dataset,{theme:'dark',glass:'false'});
+  const root={dataset:{}};applyAppearance(root,{theme:'classic'},'light');assert.deepEqual(root.dataset,{theme:'classic'});
+  applyAppearance(root,{theme:'dark'},'light');assert.deepEqual(root.dataset,{theme:'dark'});
   for(const theme of ['dark','classic','light'])assert.ok(www('index.html').includes('value="'+theme+'"'));
   assert.doesNotMatch(www('index.html'),/<option value="auto">/);
   assert.doesNotMatch(www('app.js'),/state\.theme='auto'/,'a escolha explícita não volta ao automático');
-  assert.match(java('MainActivity.java'),/UI_MODE_NIGHT_MASK/);
+  assert.match(read('app/src/main/kotlin/com/interbus/ondaplayer/WebViewPresentation.kt'),/UI_MODE_NIGHT_MASK/);
+  assert.match(java('MainActivity.java'),/WebViewPresentation.systemTheme/);
   assert.match(read('app/src/main/AndroidManifest.xml'),/configChanges="[^"]*uiMode/,'trocar o tema do celular não recria a tela');
 });
 

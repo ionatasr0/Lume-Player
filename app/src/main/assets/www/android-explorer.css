@@ -1,5 +1,3 @@
-/* Onda Explorer (Pastas › Adicionar músicas). Só variáveis do tema: funciona no escuro, no claro e no Glass.
-   Uma ação principal por tela; o resto fica no menu "⋯". */
 .explorer-screen{display:grid;gap:14px;max-width:1000px;margin:0 auto;padding:4px 0 150px;color:var(--text)}
 .explorer-screen [hidden],.explorer-hint[hidden]{display:none!important}
 .explorer-top,.explorer-browser-top{display:flex;align-items:center;gap:10px;min-height:48px}

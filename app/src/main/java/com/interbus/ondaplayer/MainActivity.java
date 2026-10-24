@@ -5,7 +5,6 @@ import android.app.Activity;
 import android.content.*;
 import android.content.pm.PackageManager;
 import android.content.res.Configuration;
-import android.graphics.Color;
 import android.net.Uri;
 import android.os.*;
 import android.util.Base64;
@@ -29,8 +28,7 @@ public final class MainActivity extends Activity {
   private final Handler main = new Handler(Looper.getMainLooper());
   private WebView web;
   private ValueCallback<Uri[]> fileCallback;
-  private View fullscreen;
-  private WebChromeClient.CustomViewCallback fullscreenCallback;
+  private WebFullscreenController fullscreenController;
   private FrameLayout root;
   private volatile boolean openPlayerRequested;
   // 0.14.15.2: "Abrir com Onda" — o registro do arquivo recebido fica aqui até o app buscar.
@@ -85,23 +83,10 @@ public final class MainActivity extends Activity {
     // Escuro = preto profundo; claro cinza-claro neutro.
     int launchColor=OndaTheme.background(launchTheme);
     root.setBackgroundColor(launchColor);
-    root.setOnApplyWindowInsetsListener((v,insets) -> {
-      if (Build.VERSION.SDK_INT >= 30) {
-        int handled=WindowInsets.Type.systemBars()|WindowInsets.Type.displayCutout()|WindowInsets.Type.ime();
-        android.graphics.Insets i=insets.getInsets(handled);
-        v.setPadding(i.left,i.top,i.right,i.bottom);
-        // Keep dispatching updates, but never apply these same insets in WebView
-        // a second time. Consuming the event can leave stale keyboard padding.
-        return new WindowInsets.Builder(insets).setInsets(handled,android.graphics.Insets.NONE).build();
-      }
-      v.setPadding(insets.getSystemWindowInsetLeft(),insets.getSystemWindowInsetTop(),insets.getSystemWindowInsetRight(),insets.getSystemWindowInsetBottom());
-      if(Build.VERSION.SDK_INT>=29)return new WindowInsets.Builder(insets)
-        .setSystemWindowInsets(android.graphics.Insets.NONE).setStableInsets(android.graphics.Insets.NONE).setDisplayCutout(null).build();
-      WindowInsets remaining=insets.consumeSystemWindowInsets().consumeStableInsets();
-      return Build.VERSION.SDK_INT>=28?remaining.consumeDisplayCutout():remaining;
-    });
+    WebViewPresentation.installInsets(root);
     web = new WebView(this);
-    web.setBackgroundColor(launchColor);
+    WebViewPresentation.configure(web,launchColor);
+    fullscreenController=new WebFullscreenController(root,web);
     web.getSettings().setJavaScriptEnabled(true);
     web.getSettings().setDomStorageEnabled(true);
     web.getSettings().setAllowFileAccess(false);
@@ -179,8 +164,7 @@ public final class MainActivity extends Activity {
         return true;
       }
       @Override public void onShowCustomView(View view,CustomViewCallback callback) {
-        if(fullscreen!=null){callback.onCustomViewHidden();return;}
-        fullscreen=view;fullscreenCallback=callback;root.addView(view,new FrameLayout.LayoutParams(-1,-1));web.setVisibility(View.GONE);
+        fullscreenController.show(view,callback);
       }
       @Override public void onHideCustomView() {hideFullscreen();}
     });
@@ -228,12 +212,10 @@ public final class MainActivity extends Activity {
       // 0.200: o celular trocou entre claro e escuro: o app em Automático acompanha na hora.
       web.evaluateJavascript("window.__ondaSystemTheme && window.__ondaSystemTheme('"+systemTheme(config)+"')",null);}
   }
-  static String systemTheme(Configuration config){return (config.uiMode&Configuration.UI_MODE_NIGHT_MASK)==Configuration.UI_MODE_NIGHT_YES?"dark":"light";}
+  static String systemTheme(Configuration config){return WebViewPresentation.systemTheme(config);}
 
   private void hideFullscreen() {
-    if(fullscreen==null)return;
-    root.removeView(fullscreen);fullscreen=null;web.setVisibility(View.VISIBLE);
-    if(fullscreenCallback!=null)fullscreenCallback.onCustomViewHidden();fullscreenCallback=null;
+    if(fullscreenController!=null)fullscreenController.hide();
   }
 
   @Override protected void onActivityResult(int request,int result,Intent data) {
@@ -317,7 +299,7 @@ public final class MainActivity extends Activity {
   // Existing per-activity manifest opt-out keeps the WebView back bridge in use.
   @android.annotation.SuppressLint("GestureBackNavigation")
   @Override public void onBackPressed() {
-    if(fullscreen!=null){hideFullscreen();return;}
+    if(fullscreenController!=null&&fullscreenController.isShowing()){hideFullscreen();return;}
     web.evaluateJavascript("(()=>{const d=document.querySelector('dialog[open]');if(d){d.close();return true;}if(window.__ondaQueueBack?.())return true;if(document.querySelector('#expanded-player.is-expanded')){document.querySelector('#back-to-library').click();return true;}return window.__ondaNavigateBack?.()||false;})()",value->{if(!"true".equals(value))moveTaskToBack(true);});
   }
   /** Arquivo de áudio/vídeo aberto por outro app: lê as etiquetas fora da tela principal e avisa o app. */
@@ -405,6 +387,7 @@ public final class MainActivity extends Activity {
     if(musicDiscovery!=null)musicDiscovery.close();
     if(active.get()==this)active.clear();
     if(fileCallback!=null)fileCallback.onReceiveValue(null);
+    hideFullscreen();
     if(web!=null){web.removeJavascriptInterface("OndaAndroid");web.destroy();web=null;}
     super.onDestroy();
   }
@@ -435,16 +418,8 @@ public final class MainActivity extends Activity {
     @JavascriptInterface public String systemTheme(){return MainActivity.systemTheme(getResources().getConfiguration());}
     @JavascriptInterface public void setAppearance(String theme){
       main.post(()->{
-        boolean light="light".equals(theme);
         if(NativeSessionStore.setTheme(MainActivity.this,theme))OndaWidgets.updateAll(MainActivity.this);
-        int color=OndaTheme.background(theme);
-        root.setBackgroundColor(color);web.setBackgroundColor(color);getWindow().setStatusBarColor(color);getWindow().setNavigationBarColor(color);
-        int flags=View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR|View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR;
-        View decor=getWindow().getDecorView();decor.setSystemUiVisibility(light?decor.getSystemUiVisibility()|flags:decor.getSystemUiVisibility()&~flags);
-        if(Build.VERSION.SDK_INT>=30&&getWindow().getInsetsController()!=null){
-          int appearance=WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS|WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS;
-          getWindow().getInsetsController().setSystemBarsAppearance(light?appearance:0,appearance);
-        }
+        WebViewPresentation.applyTheme(getWindow(),root,web,theme);
       });
     }
     @JavascriptInterface public synchronized String consumeExternalOpen(){String value=pendingExternal;pendingExternal=null;return value==null?"":value;}
@@ -465,18 +440,7 @@ public final class MainActivity extends Activity {
     /** Objetivo 2: o mesmo diagnóstico em tela nativa (Compose). */
     @JavascriptInterface public boolean openPlaybackDiagnostics(String theme){return OndaPlaybackDiagnosticsActivity.open(MainActivity.this,theme);}
     @JavascriptInterface public String deviceInfo(){
-      JSONObject info=new JSONObject();
-      try{
-        info.put("manufacturer",Build.MANUFACTURER);info.put("model",Build.MODEL);
-        info.put("release",Build.VERSION.RELEASE);info.put("sdk",Build.VERSION.SDK_INT);
-        try{
-          android.content.pm.PackageInfo pkg=getPackageManager().getPackageInfo(getPackageName(),0);
-          info.put("versionName",pkg.versionName);
-          info.put("versionCode",Build.VERSION.SDK_INT>=Build.VERSION_CODES.P?pkg.getLongVersionCode():(long)pkg.versionCode);
-        }catch(PackageManager.NameNotFoundException ignored){}
-        info.put("output",audioOutputLabel());
-      }catch(org.json.JSONException ignored){}
-      return info.toString();
+      return DeviceInfoSnapshot.read(MainActivity.this);
     }
     @JavascriptInterface public boolean openDeviceInfo(String theme,int trackCount){
       return DeviceInfoNavigator.open(MainActivity.this,theme,trackCount,deviceInfo());
@@ -524,18 +488,6 @@ public final class MainActivity extends Activity {
       final String value=text;
       main.post(()->{ClipboardManager clip=(ClipboardManager)getSystemService(Context.CLIPBOARD_SERVICE);if(clip!=null)clip.setPrimaryClip(ClipData.newPlainText("Onda",value));});
       return true;
-    }
-    private String audioOutputLabel(){
-      android.media.AudioManager audio=(android.media.AudioManager)getSystemService(Context.AUDIO_SERVICE);
-      if(audio==null)return "";
-      boolean bluetooth=false,wired=false,usb=false;
-      for(android.media.AudioDeviceInfo device:audio.getDevices(android.media.AudioManager.GET_DEVICES_OUTPUTS)){
-        int type=device.getType();
-        if(type==android.media.AudioDeviceInfo.TYPE_BLUETOOTH_A2DP||type==android.media.AudioDeviceInfo.TYPE_BLE_HEADSET||type==android.media.AudioDeviceInfo.TYPE_BLE_SPEAKER)bluetooth=true;
-        else if(type==android.media.AudioDeviceInfo.TYPE_WIRED_HEADPHONES||type==android.media.AudioDeviceInfo.TYPE_WIRED_HEADSET)wired=true;
-        else if(type==android.media.AudioDeviceInfo.TYPE_USB_HEADSET||type==android.media.AudioDeviceInfo.TYPE_USB_DEVICE)usb=true;
-      }
-      return bluetooth?"Bluetooth":wired?"Fone com fio":usb?"USB":"Alto-falante";
     }
     @JavascriptInterface public String listeningHistory(){return NativeSessionStore.listeningHistory(MainActivity.this).toString();}
     @JavascriptInterface public void inspectMusicFormats(String requestId,String ids){if(validId(requestId)&&ids!=null&&ids.length()<1000000)musicDiscovery.inspectFormats(requestId,ids);}

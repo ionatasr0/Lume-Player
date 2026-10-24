@@ -106,3 +106,9 @@ html[data-theme=light] .labs-card-chips>span{color:var(--color-text-2)}
 .home-cards:not(:has(#home-sua-onda:not([hidden])))>#home-labs{flex-basis:100%}
 .home-playlists h2{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 
+
+/* Gesture response uses a separate parent, so idle wave animations keep their own transforms. */
+.lab-surface{transform-origin:80px 105px;transform:translateX(var(--liquid-drift,0px)) rotate(var(--liquid-tilt,0deg))}
+.onda-surface{transform-origin:180px 135px;transform:translateX(var(--liquid-drift,0px)) rotate(var(--liquid-tilt,0deg))}
+body.reduce-motion :is(.lab-surface,.onda-surface){transform:none}
+@media(prefers-reduced-motion:reduce){.lab-surface,.onda-surface{transform:none}}

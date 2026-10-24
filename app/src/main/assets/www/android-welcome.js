@@ -105,8 +105,7 @@ export function setupWelcome({getTracks,discovery,explorer={},autoAdd=()=>false,
     <section class="welcome-step" data-step="look" hidden>
       <p class="welcome-eyebrow">SEU VISUAL</p><h2>Escolha o clima do Onda</h2>
       <div class="welcome-chips" role="radiogroup" aria-label="Tema"><button type="button" role="radio" data-theme-choice="dark">Escuro</button><button type="button" role="radio" data-theme-choice="amoled">AMOLED</button><button type="button" role="radio" data-theme-choice="light">Branco</button></div>
-      <div class="welcome-chips" role="radiogroup" aria-label="Estilo"><button type="button" role="radio" data-style-choice="original">Onda Original</button><button type="button" role="radio" data-style-choice="glass">Onda Glass</button></div>
-      <p class="welcome-text">Tema, vidro e o vinil no player também ficam em Configurações &gt; Aparência.</p>
+      <p class="welcome-text">O tema e o vinil no player também ficam em Configurações &gt; Aparência.</p>
       <div class="welcome-actions"><button type="button" class="primary-button" data-next>Continuar</button></div>
     </section>
     <section class="welcome-step" data-step="done" hidden>
@@ -145,13 +144,11 @@ export function setupWelcome({getTracks,discovery,explorer={},autoAdd=()=>false,
   dialog.querySelectorAll('[data-scope]').forEach(b=>b.addEventListener('click',()=>{choice=b.dataset.scope;keepLibrary=false;renderLibrary();}));
   dialog.querySelector('[data-keep-library]')?.addEventListener('click',()=>{keepLibrary=true;show(index+1);});
   function renderLook(){
-    const theme=$('settings-theme')?.value,style=$('settings-style')?.value;
+    const theme=$('settings-theme')?.value;
     dialog.querySelectorAll('[data-theme-choice]').forEach(b=>b.setAttribute('aria-checked',String(b.dataset.themeChoice===theme)));
-    dialog.querySelectorAll('[data-style-choice]').forEach(b=>b.setAttribute('aria-checked',String(b.dataset.styleChoice===style)));
   }
   const pick=(id,value)=>{const select=$(id);if(!select||select.value===value)return;select.value=value;select.dispatchEvent(new Event('change',{bubbles:true}));renderLook();};
   dialog.querySelectorAll('[data-theme-choice]').forEach(b=>b.addEventListener('click',()=>pick('settings-theme',b.dataset.themeChoice)));
-  dialog.querySelectorAll('[data-style-choice]').forEach(b=>b.addEventListener('click',()=>pick('settings-style',b.dataset.styleChoice)));
   dialog.querySelectorAll('[data-next]').forEach(b=>b.addEventListener('click',()=>{if(steps[index].dataset.step==='name')commitName();show(index+1);}));
   dialog.querySelector('[data-skip-name]').addEventListener('click',()=>show(index+1));
   function finish({skipped=false}={}){
