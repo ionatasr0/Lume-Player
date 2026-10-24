@@ -2,11 +2,9 @@ package com.interbus.ondaplayer
 
 import android.content.res.Configuration
 import android.graphics.Bitmap
+import android.graphics.Canvas
 import android.widget.TextView
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.ui.graphics.asAndroidBitmap
-import androidx.compose.ui.graphics.toArgb
-import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
@@ -50,11 +48,19 @@ class OndaComposeLabTest {
             ui.runOnIdle {
                 assertTrue(ui.activity.findViewById<TextView>(R.id.onda_compose_lab_header).text.endsWith(theme))
             }
-            val bitmap = ui.onRoot().captureToImage()
-            assertEquals(OndaTheme.background(theme), bitmap.toPixelMap()[bitmap.width - 2, 2].toArgb())
-            val output = File(System.getProperty("onda.projectDir"), "app/build/reports/compose-lab/$theme.png")
-            output.parentFile.mkdirs()
-            output.outputStream().use { assertTrue(bitmap.asAndroidBitmap().compress(Bitmap.CompressFormat.PNG, 100, it)) }
+            // PixelCopy window-frame callbacks are not driven by Robolectric's paused looper.
+            // Draw the attached, measured ComposeView using the native Android Canvas instead.
+            ui.runOnIdle {
+                val view = ui.activity.findViewById<ComposeView>(R.id.onda_compose_lab)
+                assertTrue(view.width > 0 && view.height > 0)
+                val bitmap = Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888)
+                view.draw(Canvas(bitmap))
+                assertEquals(OndaTheme.background(theme), bitmap.getPixel(bitmap.width - 2, 2))
+                val output = File(System.getProperty("onda.projectDir"), "app/build/reports/compose-lab/$theme.png")
+                requireNotNull(output.parentFile).mkdirs()
+                output.outputStream().use { assertTrue(bitmap.compress(Bitmap.CompressFormat.PNG, 100, it)) }
+                bitmap.recycle()
+            }
         }
     }
 
