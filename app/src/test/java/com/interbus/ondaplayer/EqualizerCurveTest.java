@@ -2,6 +2,8 @@ package com.interbus.ondaplayer;
 
 public final class EqualizerCurveTest {
   static void near(double actual,double expected){if(Math.abs(actual-expected)>.001)throw new AssertionError(actual+" != "+expected);}
+  /** Objetivo 2: o teste que o npm compilava com javac agora roda no Gradle (a regra virou Kotlin). */
+  @org.junit.Test public void originalChecks() throws Exception { main(new String[0]); }
   public static void main(String[] args){
     if(EqualizerCurve.FREQUENCIES.length!=10)throw new AssertionError();
     near(EqualizerCurve.clean(Double.NaN),0);near(EqualizerCurve.clean(Double.POSITIVE_INFINITY),0);

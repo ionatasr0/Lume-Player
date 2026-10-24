@@ -11,8 +11,9 @@ package com.interbus.ondaplayer;
  * Uma nova execução começa ao carregar a faixa, ao repetir (repetir uma) ou ao voltar ao início.
  * Se a duração for desconhecida, vale 4 minutos ouvidos.
  */
-final class ListenPolicy {
-  private ListenPolicy(){}
+/** Oráculo congelado: a versão Java original, antes da migração para Kotlin (Objetivo 2). Só para testes. */
+final class ListenPolicyOriginal {
+  private ListenPolicyOriginal(){}
   /** Maior avanço aceito entre duas amostras (o ticker roda a cada 0,5 s). Acima disso é salto. */
   static final long MAX_STEP_MS=3000;
   static final long UNKNOWN_DURATION_THRESHOLD_MS=240_000;

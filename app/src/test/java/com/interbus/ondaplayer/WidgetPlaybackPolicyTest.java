@@ -2,6 +2,8 @@ package com.interbus.ondaplayer;
 
 public final class WidgetPlaybackPolicyTest {
   private static void check(boolean condition,String message){if(!condition)throw new AssertionError(message);}
+  /** Objetivo 2: o teste que o npm compilava com javac agora roda no Gradle (a regra virou Kotlin). */
+  @org.junit.Test public void originalChecks() throws Exception { main(new String[0]); }
   public static void main(String[] args){
     check("pause".equals(WidgetPlaybackPolicy.action("toggle",true,false,true)),"Playing audio must pause rather than create a second player");
     check("pause".equals(WidgetPlaybackPolicy.action("toggle",false,true,true)),"A second tap while preparing must cancel playback");

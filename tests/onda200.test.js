@@ -87,8 +87,9 @@ test('b2 — pastas: ordem escolhida, mover e fixar no Início',async()=>{
 });
 
 test('b2 — fade só na saída',()=>{
-  const fade=java('FadePolicy.java');
-  assert.match(fade,/static float gain\(long position,long duration,int fadeMs\)/);assert.doesNotMatch(fade,/sinceStart/);
+  // Objetivo 2: FadePolicy em Kotlin (mesma assinatura vista do Java).
+  const fade=readFileSync(new URL('../app/src/main/kotlin/com/interbus/ondaplayer/FadePolicy.kt',import.meta.url),'utf8');
+  assert.match(fade,/@JvmStatic fun gain\(position: Long, duration: Long, fadeMs: Int\): Float/);assert.doesNotMatch(fade,/sinceStart/);
   assert.doesNotMatch(java('PlaybackService.java'),/fadeGain=0f/,'nunca começa a música em silêncio');
   assert.match(www('android-labs-fade.js'),/title:'Fade de saída'/);
 });

@@ -8,6 +8,7 @@ import {fileURLToPath} from 'node:url';
 import {directRecord,commitDirectTracks} from '../app/src/main/assets/www/android-library.js';
 import {collectMusic,createNativeDiscovery} from '../app/src/main/assets/www/music-discovery.js';
 import {hashBlob} from '../app/src/main/assets/www/content-hash.js';
+import {assertMigrated} from './kotlin-migrated.js';
 const root=fileURLToPath(new URL('../',import.meta.url));
 const original={id:'device-new',fileName:'Original.flac',title:'File title',artist:'File artist',album:'File album',kind:'audio',mime:'audio/flac',fileSize:4,contentHash:'sha256:'+('a'.repeat(64)),nativeSource:{provider:'document',uri:'content://com.android.externalstorage.documents/document/SD%3AMusic%2FOriginal.flac'}};
 const legacy={id:'old-id',title:'Meu título editado',artist:'Meu artista',album:'Meu álbum',metadataEditedAt:123,addedAt:12,color:2,cover:new Blob(['cover']),file:new Blob(['song']),contentHash:original.contentHash};
@@ -57,13 +58,9 @@ test('hundreds of direct entries do not persist large blobs or mutate unrelated 
   const result=await commitDirectTracks(entries,{getTracks:()=>records,persist:async record=>{assert.equal(record.file,undefined);bytes+=JSON.stringify(record).length;},apply:record=>records.push(record)});
   assert.equal(result.added,300);assert.equal(records[0],legacy);assert.ok(bytes<300000);
 });
-test('native cleanup and range policies protect the sole remaining copy and stream large originals correctly',async()=>{
-  const target=await mkdtemp(path.join(tmpdir(),'onda-direct-'));
-  try{
-    const sources=['LegacyCopyPolicy.java','NativeMediaRange.java'].map(file=>path.join(root,'app/src/main/java/com/interbus/ondaplayer/',file));
-    execFileSync('java',['-m','jdk.compiler/com.sun.tools.javac.Main','--release','8','-d',target,...sources,path.join(root,'tests/java/DirectStoragePolicyTest.java')],{stdio:'pipe'});
-    assert.match(execFileSync('java',['-cp',target,'com.interbus.ondaplayer.DirectStoragePolicyTest'],{encoding:'utf8'}),/passed/);
-  }finally{await rm(target,{recursive:true,force:true});}
+test('native cleanup and range policies protect the sole remaining copy and stream large originals correctly',()=>{
+  // Objetivo 2: LegacyCopyPolicy virou Kotlin; DirectStoragePolicyTest (cópia e NativeMediaRange) roda no Gradle.
+  assertMigrated('LegacyCopyPolicy',{functions:['retire'],test:'DirectStoragePolicyTest',equivalence:'legacyCopyPolicy'});
 });
 test('the APK has no writable audio import bridge or Blob-copy route; explicit file grants and read-only streams replace it',async()=>{
   const [activity,app,media,registry,stream]=await Promise.all(['app/src/main/java/com/interbus/ondaplayer/MainActivity.java','app/src/main/assets/www/app.js','app/src/main/assets/www/android-media.js','app/src/main/java/com/interbus/ondaplayer/NativeMusicFiles.java','app/src/main/java/com/interbus/ondaplayer/NativeMediaStream.java'].map(file=>readFile(path.join(root,file),'utf8')));

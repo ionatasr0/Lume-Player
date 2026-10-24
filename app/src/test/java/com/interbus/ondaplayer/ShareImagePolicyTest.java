@@ -3,6 +3,8 @@ import java.nio.file.*;
 import java.io.*;
 public final class ShareImagePolicyTest {
   static void check(boolean value,String message){if(!value)throw new AssertionError(message);}
+  /** Objetivo 2: o teste que o npm compilava com javac agora roda no Gradle (a regra virou Kotlin). */
+  @org.junit.Test public void originalChecks() throws Exception { main(new String[0]); }
   public static void main(String[] args)throws Exception{
     File root=Files.createTempDirectory("onda-share").toFile();String name="12345678-1234-1234-1234-123456789abc.png";
     check(ShareImagePolicy.resolve(root,name).getParentFile().equals(root.getCanonicalFile()),"generated PNG in private directory");

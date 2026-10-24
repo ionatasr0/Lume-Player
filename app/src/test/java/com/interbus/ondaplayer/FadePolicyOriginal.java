@@ -4,9 +4,10 @@ package com.interbus.ondaplayer;
  * Onda Labs — Fade de saída (0.200 b2: só na saída, a pedido). Nos últimos segundos da música o volume desce
  * até zero; a próxima começa no volume normal. Regras puras (testadas no JVM), curva de potência igual (seno).
  */
-final class FadePolicy {
+/** Oráculo congelado: a versão Java original, antes da migração para Kotlin (Objetivo 2). Só para testes. */
+final class FadePolicyOriginal {
   static final int MIN_MS=500,MAX_MS=12_000,DEFAULT_MS=3_000;
-  private FadePolicy(){}
+  private FadePolicyOriginal(){}
   static int clamp(long ms){return (int)Math.max(MIN_MS,Math.min(MAX_MS,ms));}
   /** 0..1 linear → 0..1 em curva suave. */
   static float curve(float x){float v=Math.max(0f,Math.min(1f,x));return (float)Math.sin(v*Math.PI/2);}

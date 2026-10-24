@@ -3,7 +3,8 @@ package com.interbus.ondaplayer;
 import java.util.Locale;
 
 /** Decisions independent of Android so incremental and overlap rules can be tested. */
-final class LibraryScanPolicy {
+/** Oráculo congelado: a versão Java original, antes da migração para Kotlin (Objetivo 2). Só para testes. */
+final class LibraryScanPolicyOriginal {
   static final long RESUME_INTERVAL=5*60*1000L;
   static String identity(String authority,String documentId){
     if(authority==null||authority.isEmpty()||documentId==null||documentId.isEmpty())throw new IllegalArgumentException();

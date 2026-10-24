@@ -13,6 +13,8 @@ for name,url,digest in artifacts:
 classpath=os.pathsep.join(str(cache/name) for name,_,_ in artifacts)
 with tempfile.TemporaryDirectory(prefix='onda-native-library-') as folder:
     base=Path(folder);classes=base/'classes';classes.mkdir()
-    sources=list((root/'tests/native-library').rglob('*.java'))+[root/'app/src/main/java/com/interbus/ondaplayer'/name for name in ['LibraryEngine.java','LibraryScanPolicy.java']]
+    sources=list((root/'tests/native-library').rglob('*.java'))+[root/'app/src/main/java/com/interbus/ondaplayer'/'LibraryEngine.java']
+    # Objetivo 2: LibraryScanPolicy virou Kotlin; aqui entra o mesmo código pela ponte Java de teste (oráculo congelado).
+    bridge=base/'LibraryScanPolicy.java';bridge.write_text((root/'app/src/test/java/com/interbus/ondaplayer/LibraryScanPolicyOriginal.java').read_text(encoding='utf-8').replace('LibraryScanPolicyOriginal','LibraryScanPolicy'),encoding='utf-8');sources.append(bridge)
     subprocess.run(['java','-m','jdk.compiler/com.sun.tools.javac.Main','--release','8','-encoding','UTF-8','-cp',classpath,'-d',str(classes),*[str(p) for p in sources]],check=True)
     subprocess.run(['java','-cp',str(classes)+os.pathsep+classpath,'com.interbus.ondaplayer.LibraryEngineTest',str(base/'data')],check=True)

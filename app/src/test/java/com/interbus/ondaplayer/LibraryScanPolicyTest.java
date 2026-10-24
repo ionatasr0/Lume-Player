@@ -1,6 +1,8 @@
 package com.interbus.ondaplayer;
 public final class LibraryScanPolicyTest {
  static void ok(boolean b){if(!b)throw new AssertionError();}
+ /** Objetivo 2: o teste que o npm compilava com javac agora roda no Gradle (a regra virou Kotlin). */
+ @org.junit.Test public void originalChecks() throws Exception { main(new String[0]); }
  public static void main(String[] args){
   String a=LibraryScanPolicy.identity("sd.provider","uuid:Music/a");
   ok(a.equals(LibraryScanPolicy.identity("sd.provider","uuid:Music/a")));

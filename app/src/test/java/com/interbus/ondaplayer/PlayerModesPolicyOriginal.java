@@ -6,8 +6,9 @@ import java.util.*;
  * 0.14.2.1 — regras puras dos controles extras (Aleatório pela notificação e Temporizador).
  * Sem Android: testadas no JVM (tests/java/PlayerModesPolicyTest.java).
  */
-final class PlayerModesPolicy {
-  private PlayerModesPolicy(){}
+/** Oráculo congelado: a versão Java original, antes da migração para Kotlin (Objetivo 2). Só para testes. */
+final class PlayerModesPolicyOriginal {
+  private PlayerModesPolicyOriginal(){}
 
   /** Aleatório ligado: a faixa atual continua tocando e fica primeiro; as outras são embaralhadas. */
   static List<String> shuffle(List<String> ids,String current,Random random){

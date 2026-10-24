@@ -23,9 +23,7 @@ test('ambient preferences preserve explicit off/reduced and migrate unknown valu
  for(const value of [null,'','old',true])assert.equal(cleanBackground(value),'dynamic');
 });
 test('Share file provider rejects traversal, non-images and escaping symbolic links',()=>{
- const out=mkdtempSync(path.join(tmpdir(),'onda-share-java-'));
- try{execFileSync('java',['-m','jdk.compiler/com.sun.tools.javac.Main','--release','8','-d',out,path.join(root,'app/src/main/java/com/interbus/ondaplayer/ShareImagePolicy.java'),path.join(root,'tests/java/ShareImagePolicyTest.java')]);
- assert.match(execFileSync('java',['-cp',out,'com.interbus.ondaplayer.ShareImagePolicyTest'],{encoding:'utf8'}),/boundaries passed/);}finally{rmSync(out,{recursive:true,force:true});}
+  assertMigrated('ShareImagePolicy',{functions:['validName','mime','resolve'],equivalence:'shareImagePolicy'});
 });
 test('release metadata agrees, provider grants read-only images and playback engine is Media3',()=>{
  const read=file=>readFileSync(path.join(root,file),'utf8');const manifest=read('app/src/main/AndroidManifest.xml');
@@ -59,6 +57,7 @@ test('Share lists only verses; pauses never count toward the four-line limit',()
 
 // 0.14.2 — o verso não volta para trás
 import {advanceClock,BACKWARD_TOLERANCE} from '../app/src/main/assets/www/android-lyrics.js';
+import {assertMigrated} from './kotlin-migrated.js';
 test('lyric clock: late native samples are held; real drops, seeks and track changes reset',()=>{
   let shown=NaN;const step=(s,reset)=>shown=advanceClock(shown,s,reset);
   step(10);step(10.5);assert.equal(step(10.3),10.5,'amostra atrasada (VBR) é segurada');assert.equal(step(10.45),10.5);assert.equal(step(10.9),10.9,'alcançou e segue');

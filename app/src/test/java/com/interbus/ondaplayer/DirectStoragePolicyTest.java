@@ -3,6 +3,8 @@ import java.util.Arrays;
 public final class DirectStoragePolicyTest {
   static void check(boolean value){if(!value)throw new AssertionError();}
   static void range(String header,long length,long first,long last){check(Arrays.equals(NativeMediaRange.parse(header,length),new long[]{first,last}));}
+  /** Objetivo 2: o teste que o npm compilava com javac agora roda no Gradle (a regra virou Kotlin). */
+  @org.junit.Test public void originalChecks() throws Exception { main(new String[0]); }
   public static void main(String[] args){
     check(LegacyCopyPolicy.retire(true,true,true,false,100,200,100,200));
     check(!LegacyCopyPolicy.retire(false,true,true,false,100,200,100,200));

@@ -4,6 +4,8 @@ import java.util.*;
 
 public final class PlayerModesPolicyTest {
   private static void check(boolean condition,String message){if(!condition)throw new AssertionError(message);}
+  /** Objetivo 2: o teste que o npm compilava com javac agora roda no Gradle (a regra virou Kotlin). */
+  @org.junit.Test public void originalChecks() throws Exception { main(new String[0]); }
   public static void main(String[] args){
     List<String> ids=Arrays.asList("a","b","c","d","e","f");
     for(int seed=0;seed<40;seed++){

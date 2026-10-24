@@ -4,7 +4,8 @@ import java.io.File;
 import java.io.IOException;
 
 /** Pure rules for the narrow, read-only file provider. */
-public final class ShareImagePolicy {
+/** Oráculo congelado: a versão Java original, antes da migração para Kotlin (Objetivo 2). Só para testes. */
+final class ShareImagePolicyOriginal {
   static final int SIZE=1080,MAX_BYTES=3*1024*1024,MAX_BASE64=4*1024*1024;
   /** 0.14.2.4: cartão story em JPEG (1080×1920) além dos PNG do Onda Share. */
   static final int STORY_WIDTH=1080,STORY_HEIGHT=1920;
@@ -16,5 +17,5 @@ public final class ShareImagePolicy {
     if(!root.getCanonicalFile().equals(file.getParentFile()))throw new IOException("Outside share directory");
     return file;
   }
-  private ShareImagePolicy(){}
+  private ShareImagePolicyOriginal(){}
 }

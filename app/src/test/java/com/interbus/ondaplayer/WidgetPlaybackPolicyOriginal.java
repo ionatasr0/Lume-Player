@@ -1,7 +1,8 @@
 package com.interbus.ondaplayer;
 
 /** Decisions shared by both widget sizes, without starting or owning any player. */
-final class WidgetPlaybackPolicy {
+/** Oráculo congelado: a versão Java original, antes da migração para Kotlin (Objetivo 2). Só para testes. */
+final class WidgetPlaybackPolicyOriginal {
   static final long UPDATE_INTERVAL_MS=15000;
   static boolean updateDue(boolean force,long now,long last){return force||last<0||now-last>=UPDATE_INTERVAL_MS;}
   static String action(String requested,boolean playing,boolean buffering,boolean available){

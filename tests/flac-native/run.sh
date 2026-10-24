@@ -9,5 +9,5 @@ SRC=$ROOT/app/src/main/java/com/interbus/ondaplayer
 javac -nowarn -d "$OUT" $(find "$ROOT/tests/flac-native/stubs" -name '*.java') \
   "$SRC/AudioFileProbe.java" "$SRC/OndaDspAudioProcessor.java" "$SRC/OndaLoudness.java" "$SRC/AudioLabBackend.java" \
   "$SRC/BiquadCascade.java" "$SRC/BiquadDesigner.java" "$SRC/DspConfig.java" "$SRC/RoomEffects.java" "$SRC/SamplePeakLimiter.java" \
-  "$SRC/SpectrumTap.java" "$SRC/EqualizerCurve.java" "$SRC/HiResPolicy.java" "$ROOT/tests/flac-native/FlacNativeCheck.java"
+  "$SRC/SpectrumTap.java" "$SRC/HiResPolicy.java" "$ROOT/tests/flac-native/FlacNativeCheck.java"
 cd "$ROOT" && java -Dstdout.encoding=UTF-8 -Dfile.encoding=UTF-8 -cp "$OUT" com.interbus.ondaplayer.FlacNativeCheck tests/fixtures/flac

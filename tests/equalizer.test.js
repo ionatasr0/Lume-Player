@@ -7,6 +7,7 @@ import {fileURLToPath} from 'node:url';
 import {execFileSync} from 'node:child_process';
 import {cleanEqualizer} from '../app/src/main/assets/www/equalizer.js';
 import {EQ_PRESETS,equalizerHeadroom} from '../app/src/main/assets/www/android-equalizer.js';
+import {assertMigrated} from './kotlin-migrated.js';
 const root=fileURLToPath(new URL('../',import.meta.url));
 
 test('ten-band presets copy safely and reserve input headroom only for positive boosts',()=>{
@@ -16,12 +17,8 @@ test('ten-band presets copy safely and reserve input headroom only for positive 
   const copy=cleanEqualizer({enabled:true,gains:EQ_PRESETS[1].gains});copy.gains[0]=0;assert.equal(EQ_PRESETS[1].gains[0],4);
   const disabled=cleanEqualizer({...copy,enabled:false});assert.deepEqual(disabled.gains,copy.gains);
 });
-test('native frequency curves, compatibility interpolation and gain margin remain bounded',async()=>{
-  const target=await mkdtemp(path.join(tmpdir(),'onda-eq-test-'));
-  try{
-    execFileSync('java',['-m','jdk.compiler/com.sun.tools.javac.Main','--release','8','-d',target,path.join(root,'app/src/main/java/com/interbus/ondaplayer/EqualizerCurve.java'),path.join(root,'tests/java/EqualizerCurveTest.java')],{stdio:'pipe'});
-    assert.match(execFileSync('java',['-cp',target,'com.interbus.ondaplayer.EqualizerCurveTest'],{encoding:'utf8'}),/passed/);
-  }finally{await rm(target,{recursive:true,force:true});}
+test('native frequency curves, compatibility interpolation and gain margin remain bounded',()=>{
+  assertMigrated('EqualizerCurve',{functions:['clean','headroom','cutoff','at','linear'],equivalence:'equalizerCurve'});
 });
 test('rotation preserves the same document and session, while the home glass has no active rendering loop',async()=>{
   const [activity,manifest,css]=await Promise.all([readFile(path.join(root,'app/src/main/java/com/interbus/ondaplayer/MainActivity.java'),'utf8'),readFile(path.join(root,'app/src/main/AndroidManifest.xml'),'utf8'),readFile(path.join(root,'app/src/main/assets/www/android-enhancements.css'),'utf8')]);

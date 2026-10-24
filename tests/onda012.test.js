@@ -38,7 +38,10 @@ import {tmpdir} from 'node:os';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'..');
-for(const [policy,check,expected] of [['VaultPolicy','VaultPolicyTest',/Onda Vault policy checks passed/],['ListenPolicy','ListenPolicyTest',/Sua Onda listening policy checks passed/],['MusicScanPolicy','MusicScopeTest',/Whole-device scope checks passed/]]){
+// Objetivo 2: VaultPolicy e ListenPolicy viraram Kotlin (testes no Gradle); MusicScanPolicy segue em Java.
+test('VaultPolicy native rules pass on the JVM',()=>{assertMigrated('VaultPolicy',{functions:['blobName','validBlobName','hex','hasRoom','completeCopy','deleteBlob'],equivalence:'vaultPolicy'});});
+test('ListenPolicy native rules pass on the JVM',()=>{assertMigrated('ListenPolicy',{functions:['heardDelta','validPlay','shouldFlush','dayKey'],equivalence:'listenPolicy'});});
+for(const [policy,check,expected] of [['MusicScanPolicy','MusicScopeTest',/Whole-device scope checks passed/]]){
   test(`${policy} native rules pass on the JVM`,()=>{
     const out=mkdtempSync(path.join(tmpdir(),'onda-'));
     try{execFileSync('java',['-m','jdk.compiler/com.sun.tools.javac.Main','--release','8','-d',out,path.join(root,`app/src/main/java/com/interbus/ondaplayer/${policy}.java`),path.join(root,`tests/java/${check}.java`)],{stdio:'pipe'});}
@@ -47,6 +50,7 @@ for(const [policy,check,expected] of [['VaultPolicy','VaultPolicyTest',/Onda Vau
   });
 }
 import {readFileSync} from 'node:fs';
+import {assertMigrated} from './kotlin-migrated.js';
 test('APK version in AndroidManifest (used by build.py) matches build.gradle and the bridge',()=>{
   const manifest=readFileSync(path.join(root,'app/src/main/AndroidManifest.xml'),'utf8'),gradle=readFileSync(path.join(root,'app/build.gradle'),'utf8');
   const code=manifest.match(/android:versionCode="(\d+)"/)[1],name=manifest.match(/android:versionName="([^"]+)"/)[1];

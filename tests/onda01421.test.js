@@ -8,6 +8,7 @@ import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {holdTarget,holdLabel,HOLD_DELAY,HOLD_REPEAT,HOLD_STEP,formatSleep,optionLabel,SLEEP_OPTIONS} from '../app/src/main/assets/www/android-player-extras.js';
 import {createNativeMedia} from '../app/src/main/assets/www/android-media.js';
+import {assertMigrated} from './kotlin-migrated.js';
 
 const root=fileURLToPath(new URL('..',import.meta.url));
 const read=file=>readFileSync(path.join(root,file),'utf8');
@@ -82,11 +83,7 @@ test('temporizador: o app pede ao serviço e mostra o que o serviço conta',()=>
 });
 
 test('regras nativas: aleatório preserva a faixa atual e volta à ordem; fade e prazo do temporizador',()=>{
-  const out=mkdtempSync(path.join(tmpdir(),'onda-modes-java-'));
-  try{
-    execFileSync('java',['-m','jdk.compiler/com.sun.tools.javac.Main','--release','8','-d',out,path.join(root,'app/src/main/java/com/interbus/ondaplayer/PlayerModesPolicy.java'),path.join(root,'tests/java/PlayerModesPolicyTest.java')],{stdio:'pipe'});
-    assert.match(execFileSync('java',['-cp',out,'com.interbus.ondaplayer.PlayerModesPolicyTest'],{encoding:'utf8',stdio:['ignore','pipe','pipe']}),/Player modes policy passed/);
-  }finally{rmSync(out,{recursive:true,force:true});}
+  assertMigrated('PlayerModesPolicy',{functions:['shuffle','restore','deadline','expired','sleepGain','remainingSeconds'],equivalence:'playerModesPolicy'});
 });
 
 test('notificação: Aleatório e Favoritar preservados pela MediaSession3; temporizador usa o mesmo volume',()=>{

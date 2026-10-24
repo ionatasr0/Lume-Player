@@ -1,7 +1,8 @@
 package com.interbus.ondaplayer;
 
 /** The same ten frequency centres and gain limits as the interface. */
-final class EqualizerCurve {
+/** Oráculo congelado: a versão Java original, antes da migração para Kotlin (Objetivo 2). Só para testes. */
+final class EqualizerCurveOriginal {
   static final int[] FREQUENCIES={31,63,125,250,500,1000,2000,4000,8000,16000};
   static float clean(double value){return Double.isNaN(value)||Double.isInfinite(value)?0:(float)Math.max(-12,Math.min(12,value));}
   static float headroom(float[] gains){float peak=0;for(float gain:gains)peak=Math.max(peak,clean(gain));return -peak;}

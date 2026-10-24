@@ -5,6 +5,7 @@ import {mkdtemp,rm} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import path from 'node:path';
 import {mergeLibraryRecord,visibleLibraryTracks,createLibraryBridge} from '../app/src/main/assets/www/android-library-engine.js';
+import {assertMigrated} from './kotlin-migrated.js';
 const entry={id:'a',title:'Nome da tag',artist:'Artista',album:'Álbum',kind:'audio',format:'FLAC',fileName:'a.flac',fileSize:8000,lastModified:3,contentHash:'same',nativeSource:{provider:'document-tree',uri:'content://sd/a',treeUri:'content://sd/tree/Music'},sampleRate:96000,bitDepth:24,availability:'available'};
 test('incremental updates retain stable IDs, personal edits and storage references without media copies',()=>{
  const first=mergeLibraryRecord(entry);assert.equal(first.title,entry.title);assert.equal(first.file,undefined);assert.equal(first.url,undefined);
@@ -30,7 +31,6 @@ test('bridge waits for ordered database batches before completion and surfaces w
  assert.deepEqual(order,[1,2]);assert.equal(r.status.count,2);
  await assert.rejects(bridge.sync(true,false,{batch:()=>{throw Error('disk full');}}),/disk full/);
 });
-test('native incremental, interval, overlap and interruption decisions run on the JVM',async()=>{
- const out=await mkdtemp(path.join(tmpdir(),'onda-library-'));
- try{execFileSync('java',['-m','jdk.compiler/com.sun.tools.javac.Main','--release','8','-d',out,'app/src/main/java/com/interbus/ondaplayer/LibraryScanPolicy.java','tests/java/LibraryScanPolicyTest.java']);assert.match(execFileSync('java',['-cp',out,'com.interbus.ondaplayer.LibraryScanPolicyTest'],{encoding:'utf8'}),/passed/);}finally{await rm(out,{recursive:true,force:true});}
+test('native incremental, interval, overlap and interruption decisions run on the JVM',()=>{
+  assertMigrated('LibraryScanPolicy',{functions:['identity','unchanged','due','audio','unwanted','missingAllowed'],equivalence:'libraryScanPolicy'});
 });

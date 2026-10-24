@@ -2,6 +2,8 @@ package com.interbus.ondaplayer;
 
 public final class VaultPolicyTest {
   static void check(boolean ok,String what){if(!ok)throw new AssertionError(what);}
+  /** Objetivo 2: o teste que o npm compilava com javac agora roda no Gradle (a regra virou Kotlin). */
+  @org.junit.Test public void originalChecks() throws Exception { main(new String[0]); }
   public static void main(String[] args){
     String hash="";for(int i=0;i<32;i++)hash+="ab";
     check(VaultPolicy.blobName(hash).equals(hash+".audio"),"blob name from SHA-256");
