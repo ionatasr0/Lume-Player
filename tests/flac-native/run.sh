@@ -1,13 +1,8 @@
 #!/bin/sh
-# Operação FLAC nativo: compila o código do app que não depende do Android e roda as verificações
-# com os arquivos reais de tests/fixtures/flac. Precisa de JDK 17+ e ffmpeg.
+# Uses production Java/Kotlin bytecode, with the same pure JVM Media3 processor stubs as before.
+# Requires the project's Android/JDK toolchain and ffmpeg. No custom Kotlin compiler bootstrap.
 set -e
 ROOT=$(cd "$(dirname "$0")/../.." && pwd)
-OUT=${TMPDIR:-/tmp}/onda-flac-native
-rm -rf "$OUT" && mkdir -p "$OUT"
-SRC=$ROOT/app/src/main/java/com/interbus/ondaplayer
-javac -nowarn -d "$OUT" $(find "$ROOT/tests/flac-native/stubs" -name '*.java') \
-  "$SRC/AudioFileProbe.java" "$SRC/OndaDspAudioProcessor.java" "$SRC/OndaLoudness.java" "$SRC/AudioLabBackend.java" \
-  "$SRC/BiquadCascade.java" "$SRC/BiquadDesigner.java" "$SRC/DspConfig.java" "$SRC/RoomEffects.java" "$SRC/SamplePeakLimiter.java" \
-  "$SRC/SpectrumTap.java" "$SRC/HiResPolicy.java" "$SRC/FloatPcmCheck.java" "$ROOT/tests/flac-native/FlacNativeCheck.java"
-cd "$ROOT" && java -Dstdout.encoding=UTF-8 -Dfile.encoding=UTF-8 -cp "$OUT" com.interbus.ondaplayer.FlacNativeCheck tests/fixtures/flac
+cd "$ROOT"
+./gradlew --no-daemon :app:compileDebugJavaWithJavac
+python3 tests/flac-native/run.py

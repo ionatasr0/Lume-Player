@@ -64,9 +64,9 @@ test('Forçar volume (até 300%) e Fade in/out: limites, rótulos e nativo',()=>
   assert.deepEqual(cleanExtras({boost:.5,fade:true,fadeMs:60000}),{boost:1,fade:true,fadeMs:12000});
   assert.equal(fadeLabel(2.5),'2,5 s');assert.equal(FADE_MIN,.5);assert.equal(FADE_MAX,12);
   assert.match(fadeCurve(3,true),/nos últimos 3 s, descendo/);assert.match(fadeCurve(3,false),/sem fade/);
-  const service=java('PlaybackService.java'),loud=java('OndaLoudness.java');
+  const service=java('PlaybackService.java'),loud=read('app/src/main/kotlin/com/interbus/ondaplayer/OndaLoudness.kt');
   assert.match(service,/case "boost":/);assert.match(service,/case "fade":/);assert.match(service,/sleepGain\*fadeGain\*equalizer\.volumeScale\(\)/);
-  assert.match(service,/onIsPlayingChanged/);assert.match(loud,/MAX_BOOST=3f/);assert.match(loud,/Math\.pow\(10,gainDb\/20\)\*boost/);
+  assert.match(service,/onIsPlayingChanged/);assert.match(loud,/MAX_BOOST\s*=\s*3f/);assert.match(loud,/Math\.pow\(10\.0,\s*gainDb \/ 20\)\.toFloat\(\) \* boost/);
   assert.match(java('LoudnessAudioProcessor.java'),/softLimit/,'picos limitados: distorce, mas não estoura');
   assert.match(www('index.html'),/data-boost="3"[^>]*>300%/);
   assert.match(www('app.js'),/registerFade\(\{labs,media:audio,notify:toast\}\)/);

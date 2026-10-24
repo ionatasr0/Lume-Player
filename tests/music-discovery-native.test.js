@@ -21,8 +21,8 @@ test('native integration requests read-only audio access and retains scoped refe
   assert.match(scan,/"Music\/%"/);assert.match(scan,/"Download\/%"/);assert.match(scan,/RELATIVE_PATH/);assert.match(scan,/MediaStore\.Audio\.Media\.getContentUri/);assert.match(scan,/newSingleThreadExecutor/);
   assert.doesNotMatch(scan+registry,/getContentResolver\(\)\.(delete|update|insert)\(/);
   assert.match(registry,/getSharedPreferences/);assert.match(registry,/mediaStoreVersion/);assert.match(registry,/MusicScanPolicy.allowedPath/);
-  const source=await readFile(path.join(root,'app/src/main/java/com/interbus/ondaplayer/OndaAudioController.java'),'utf8');
-  assert.match(source,/NativeMusicFiles.uri\(context,id\)/);assert.match(source,/spec\.withUri\(source\)/);assert.doesNotMatch(source,/copyFile|openOutputStream/);
+  const source=await readFile(path.join(root,'app/src/main/kotlin/com/interbus/ondaplayer/OndaAudioController.kt'),'utf8');
+  assert.match(source,/NativeMusicFiles.uri\(context,\s*id\)/);assert.match(source,/spec\.withUri\(source\)/);assert.doesNotMatch(source,/copyFile|openOutputStream/);
 });
 test('unindexed SD folders use a persistent read-only tree grant and retain access independently of broad audio permission',async()=>{
   const read=file=>readFile(path.join(root,'app/src/main/java/com/interbus/ondaplayer/',file),'utf8');

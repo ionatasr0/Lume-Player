@@ -8,7 +8,7 @@ package com.interbus.ondaplayer;
  * devagar o bastante para não "bombear": desce rápido (música alta) e sobe devagar (música baixa).
  * Silêncio não conta. Um limitador suave impede que o ganho estoure o sinal.
  */
-final class OndaLoudness {
+final class OndaLoudnessOriginal {
   static final double TARGET_DB=-16;   // nível médio (RMS dBFS) de referência
   static final double MAX_BOOST_DB=8, MAX_CUT_DB=-12;
   static final double GATE_DB=-50;     // abaixo disso é silêncio/fade: não mede

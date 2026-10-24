@@ -7,16 +7,16 @@ import java.nio.ByteOrder;
 
 /** One PCM conversion for normalization, boost and Lab EQ. No second player, AudioTrack or capture loop. */
 @androidx.annotation.OptIn(markerClass=androidx.media3.common.util.UnstableApi.class)
-final class OndaDspAudioProcessor extends BaseAudioProcessor {
-  private final OndaLoudness loudness;
-  private final AudioLabBackend backend;
+final class OndaDspAudioProcessorOriginal extends BaseAudioProcessor {
+  private final OndaLoudnessOriginal loudness;
+  private final AudioLabBackendOriginal backend;
   private BiquadCascade current,next;
   private int transition,transitionFrames;
   private boolean supported;
   private RoomEffects effects;
   private float lastGain=1;
   private final SamplePeakLimiter limiter=new SamplePeakLimiter();
-  OndaDspAudioProcessor(OndaLoudness loudness,AudioLabBackend backend){this.loudness=loudness;this.backend=backend;}
+  OndaDspAudioProcessorOriginal(OndaLoudnessOriginal loudness,AudioLabBackendOriginal backend){this.loudness=loudness;this.backend=backend;}
   @Override protected AudioFormat onConfigure(AudioFormat format)throws UnhandledAudioFormatException{
     if(format.encoding!=C.ENCODING_PCM_16BIT||format.channelCount<1||format.sampleRate<1)throw new UnhandledAudioFormatException(format);
     return format;
@@ -59,7 +59,7 @@ final class OndaDspAudioProcessor extends BaseAudioProcessor {
           effects.process(a,b,channels==2);a=effects.left;b=effects.right;
           double safety=limiter.gainFor(Math.max(Math.abs(a),Math.abs(b)));
           double u=next.process(x,0),v=channels==2?next.process(y,1):u;
-          if(next.config.enabled||!unityGain){u=OndaLoudness.softLimit((float)u);v=OndaLoudness.softLimit((float)v);}
+          if(next.config.enabled||!unityGain){u=OndaLoudnessOriginal.softLimit((float)u);v=OndaLoudnessOriginal.softLimit((float)v);}
           l=a*safety*(1-mix)+u*mix;r=b*safety*(1-mix)+v*mix;
         }else{
           l=filtered(x,0,mix);r=channels==2?filtered(y,1,mix):l;
@@ -71,7 +71,7 @@ final class OndaDspAudioProcessor extends BaseAudioProcessor {
         short raw=input.getShort();double value=raw/32768.0*gain;
         if(lab)value=filtered(value,channel,mix);
         if(!lab&&unityGain)output.putShort(raw);
-        else output.putShort(pcm(Double.isFinite(value)?OndaLoudness.softLimit((float)value):0));
+        else output.putShort(pcm(Double.isFinite(value)?OndaLoudnessOriginal.softLimit((float)value):0));
       }
       if(next!=null&&++transition>=transitionFrames){current=next;next=null;transition=0;if(!current.config.enabled||!current.config.pro)effects.reset();backend.applied(current,supported);}
     }

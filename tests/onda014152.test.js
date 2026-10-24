@@ -78,7 +78,7 @@ test('Vídeos e "Abrir com Onda": tipos aceitos, vídeo à parte da música e á
   const main=read('app/src/main/java/com/interbus/ondaplayer/MainActivity.java');
   assert.match(main,/public synchronized String consumeExternalOpen\(\)/);assert.match(main,/public void videoMode\(boolean on\)/);assert.match(main,/www\/native-thumb\//);
   assert.match(main,/new String\[\]\{"video\/\*"\}/,'Escolher vídeos pede só vídeo');
-  assert.match(read('app/src/main/java/com/interbus/ondaplayer/OndaAudioController.java'),/Uri uri=ExternalOpen\.uri\(id\);/);
+  assert.match(read('app/src/main/kotlin/com/interbus/ondaplayer/OndaAudioController.kt'),/val external = ExternalOpen\.uri\(id\)/);
   assert.match(www('music-discovery-ui.js'),/chooseVideos:async\(\)=>/);
   assert.match(www('music-discovery-ui.js'),/autoScan[\s\S]*allowVideos:false/,'busca automática continua só de áudio');
 });

@@ -19,7 +19,7 @@ import java.nio.ByteBuffer;
  * Operação FLAC nativo — um AudioSink com dois caminhos do próprio Media3 (o motor não muda):
  *
  * <ul>
- *   <li><b>processado</b>: DefaultAudioSink em PCM 16 bits com o OndaDspAudioProcessor (normalização,
+ *   <li><b>processado</b>: DefaultAudioSink em PCM 16 bits com o OndaDspAudioProcessorOriginal (normalização,
  *       Forçar volume, Audio Lab) e o Sonic do Media3 (velocidade). É o caminho de sempre.</li>
  *   <li><b>fiel</b>: DefaultAudioSink com saída float. O decodificador entrega float (24 bits cabem
  *       sem perda em float 32) e nada do Onda altera as amostras. Fontes de 16 bits seguem em 16 bits.</li>
@@ -32,7 +32,7 @@ import java.nio.ByteBuffer;
  * termina de tocar antes do novo começar.
  */
 @androidx.annotation.OptIn(markerClass=androidx.media3.common.util.UnstableApi.class)
-final class OndaAudioSink implements AudioSink {
+final class OndaAudioSinkOriginal implements AudioSink {
   interface Policy {boolean faithful();}
 
   private final AudioSink processed,faithful;
@@ -48,7 +48,7 @@ final class OndaAudioSink implements AudioSink {
   volatile int inputEncoding=C.ENCODING_INVALID;
   volatile int inputSampleRate;
 
-  OndaAudioSink(AudioSink processed,AudioSink faithful,Policy policy){this.processed=processed;this.faithful=faithful;this.policy=policy;active=processed;}
+  OndaAudioSinkOriginal(AudioSink processed,AudioSink faithful,Policy policy){this.processed=processed;this.faithful=faithful;this.policy=policy;active=processed;}
 
   boolean faithfulActive(){return active==faithful;}
   /**

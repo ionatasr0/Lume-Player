@@ -1,7 +1,7 @@
 package com.interbus.ondaplayer;
 
 /** Control/audio boundary. Only configuration calls allocate banks; queueInput reads one volatile reference. */
-final class AudioLabBackend {
+final class AudioLabBackendOriginal {
   final SpectrumTap spectrum=new SpectrumTap();
   private volatile DspConfig config;
   private volatile BiquadCascade requested;
@@ -13,7 +13,7 @@ final class AudioLabBackend {
   volatile int appliedBands,appliedFilters,sampleRate;
   volatile double headroomDb;
   volatile boolean processing;
-  AudioLabBackend(DspConfig config,Runnable changed){this.config=config;this.changed=changed;status=config.enabled?"PENDING":"OFF";}
+  AudioLabBackendOriginal(DspConfig config,Runnable changed){this.config=config;this.changed=changed;status=config.enabled?"PENDING":"OFF";}
   DspConfig config(){return config;}
   BiquadCascade requested(){return requested;}
   synchronized void configure(DspConfig value){config=value;publish();}
