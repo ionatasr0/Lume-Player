@@ -43,8 +43,8 @@ test('pastas: caminho do arquivo vira pasta (aparelho, cartão SD, MediaStore an
   assert.equal(groups[1].tracks.length,2);assert.equal(groups[1].duration,120);
   assert.deepEqual(groupFolders([t('1','primary:Music/Rock/1.mp3'),t('2','primary:Music/Pop/2.mp3')],{},'rock').map(g=>g.name),['Rock']);
   assert.deepEqual(missingFolderIds([{id:'m',nativeSource:{provider:'mediastore'}},{id:'n',nativeSource:{provider:'mediastore',relativePath:'Music/'}},{id:'o',demo:true}]),['m']);
-  // 2026: Pastas virou aba da barra de baixo (árvore); a Biblioteca agrupa por álbum, artista e gênero.
-  assert.match(www('app.js'),/const libraryFilters=\['all','albums','artists','genres','favorites','playlists','imports'\];/);
+  // 2026: Pastas virou aba da barra de baixo; 1.0.3: a Biblioteca troca Gêneros por Pastas favoritadas.
+  assert.match(www('app.js'),/const libraryFilters=\['all','albums','artists','starred','favorites','playlists','imports'\];/);
   assert.match(www('index.html'),/<button id="section-folders" class="nav-tab" data-section="folders" role="tab" aria-controls="files-screen"/);
   assert.match(java('AndroidMusicDiscovery.java'),/put\("relativePath"/,'músicas novas já guardam a pasta');
   assert.match(java('NativeFolders.java'),/RELATIVE_PATH/);assert.doesNotMatch(java('NativeFolders.java'),/\.(delete|update|insert)\(/,'só leitura');

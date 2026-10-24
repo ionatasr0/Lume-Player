@@ -19,6 +19,7 @@ import {registerAudioLab} from './android-labs-audio.js';
 import {registerAudioLabPro} from './android-labs-audio-pro.js';
 import {groupFolders,loadKnownFolders,saveKnownFolders,missingFolderIds,resolveFolders,loadFolderPrefs,saveFolderPrefs,orderFolders,moveFolder,togglePin,folderTree,treeNode,treeChildren,parentPath,subtreeTracks,FOLDER_SORTS,sortFolderTracks,totalDuration,loadRecentFolders,rememberFolder,folderShelf} from './android-folders.js';
 import {GROUP_KINDS,groupTracks,groupMembers} from './android-groups.js';
+import {STARRED_KIND,starredGroups,starredMembers,deviceLocationOf} from './starred-folders.js';
 import {loadRemoved,rememberRemoved,withoutRemoved,clearRemoved} from './android-removed.js';
 import {bindTrackSwipe} from './android-track-gestures.js';
 import {markDirection} from './android-motion.js';
@@ -98,10 +99,14 @@ let libraryFlacOnly=false;
 let playlists=null,logoGreeting=null,navigation=null,queueViews=[],trackEditor=null,playerPages=null,albumSelection=null;
 const systemMotion=matchMedia('(prefers-reduced-motion: reduce)');
 const motionAllowed=()=>state.animations && !systemMotion.matches;
-const libraryFilters=['all','albums','artists','genres','favorites','playlists','imports'];
+const libraryFilters=['all','albums','artists','starred','favorites','playlists','imports'];
 // 2026: Pastas e Pesquisar são abas da barra que usam a tela da Biblioteca; a Biblioteca agrupa por artista e gênero.
 const libraryScreen=()=>['files','folders','search'].includes(state.section);
-const groupMode=()=>state.filter==='artists'||state.filter==='genres';
+const groupMode=()=>state.filter==='artists'||state.filter==='starred';
+// 1.0.3: Gêneros saiu; Pastas favoritadas (estrela em Pastas) usa a mesma tela de grupos.
+const groupSpec=kind=>kind==='starred'?STARRED_KIND:GROUP_KINDS[kind];
+const groupsOf=(kind,query='')=>kind==='starred'?starredGroups(libraryVisible(),savedExplorerFolders,knownFolders,query):groupTracks(libraryVisible(),kind,query);
+const membersOf=(kind,id)=>kind==='starred'?starredMembers(libraryVisible(),savedExplorerFolders,knownFolders,id):groupMembers(libraryVisible(),kind,id);
 let groupSelection=null,folderPath=[],treeList=null,treeNodeNow=null,folderQuery='',folderTreeSummary='',folderTreeTitle='Pastas';
 let folderSort=(()=>{try{const v=localStorage.getItem('onda:folder-sort');return v in FOLDER_SORTS?v:'name';}catch{return 'name';}})();
 // 0.200: Pastas da Biblioteca (a pasta escolhida e o que o Android já informou).
@@ -118,7 +123,7 @@ let savedExplorerFolders=[],deviceQueueSession=null;
 let libraryLoaded = false;
 const savedTrackIds = new Set();
 const current = () => state.tracks.find(t => t.id === state.currentId);
-const viewTracksUnfiltered = () => groupMode() ? (groupSelection===null?[]:filterTracks(groupMembers(libraryVisible(),state.filter,groupSelection),'all',state.query,state.favorites)) : state.filter==='folders' ? (folderSelection?filterTracks(libraryFolders().find(folder=>folder.id===folderSelection)?.tracks||[],'all',state.query,state.favorites):treeList||[]) : state.filter==='albums' ? sortAlbumTracks(filterTracks(state.tracks.filter(track=>track.kind!=='video'&&albumKey(track)===albumSelection),'all',state.query,state.favorites)) : state.filter==='playlists' ? playlists?.tracks(state.query) || [] : sortTracks(filterTracks(state.tracks, state.filter, state.query, state.favorites), state.sort);
+const viewTracksUnfiltered = () => groupMode() ? (groupSelection===null?[]:filterTracks(membersOf(state.filter,groupSelection),'all',state.query,state.favorites)) : state.filter==='folders' ? (folderSelection?filterTracks(libraryFolders().find(folder=>folder.id===folderSelection)?.tracks||[],'all',state.query,state.favorites):treeList||[]) : state.filter==='albums' ? sortAlbumTracks(filterTracks(state.tracks.filter(track=>track.kind!=='video'&&albumKey(track)===albumSelection),'all',state.query,state.favorites)) : state.filter==='playlists' ? playlists?.tracks(state.query) || [] : sortTracks(filterTracks(state.tracks, state.filter, state.query, state.favorites), state.sort);
 // Arquivos abertos de outro app ("Abrir com Onda") tocam, mas não entram na biblioteca.
 const libraryVisible=()=>visibleLibraryTracks(state.tracks.filter(t=>!t.external),libraryFlacOnly);
 const viewTracks=()=>visibleLibraryTracks(viewTracksUnfiltered().filter(t=>!t.external),libraryFlacOnly);
@@ -357,7 +362,12 @@ function renderHomeFolders(){
   $('home-folders').innerHTML=pinned.map(folder=>`<button class="home-playlist-tile home-folder-tile" type="button" data-home-folder="${escape(folder.id)}"><span class="home-playlist-cover"><img src="${escape(folder.artwork)}" alt="" loading="lazy"><span class="home-folder-badge">${icon('library')}</span></span><strong>${escape(folder.label)}</strong><small>${folder.tracks.length} ${folder.tracks.length===1?'música':'músicas'}</small></button>`).join('');
   for(const item of savedPins){const button=document.createElement('button');button.type='button';button.className='home-playlist-tile home-folder-tile';button.innerHTML='<span class="home-playlist-cover"><img src="assets/local-orbita.svg" alt="" loading="lazy"></span>';const name=document.createElement('strong');name.textContent=item.name;const detail=document.createElement('small');detail.textContent='Pasta salva';button.append(name,detail);button.addEventListener('click',()=>openSavedExplorerFolder(item));$('home-folders').append(button);}
 }
-function openFolder(id){const g=libraryFolders().find(f=>f.id===id);if(g)folderPath=parentPath(g);folderSelection=id;state.query='';$('search').value='';setFilter('folders',true);window.scrollTo({top:0,behavior:'instant'});}
+function openFolder(id){
+  // 1.0.3: a pasta abre em Pastas, direto no aparelho (a página "Na biblioteca" saiu).
+  const g=libraryFolders().find(f=>f.id===id),target=deviceLocationOf(g);
+  if(target&&explorerControls){globalThis.__ondaOpenExplorer();explorerControls.open(target);return;}
+  globalThis.__ondaOpenExplorer?.();
+}
 async function learnFolders(){
   const ids=missingFolderIds(state.tracks,knownFolders);if(!ids.length)return;
   const found=await resolveFolders(ids);if(!Object.keys(found).length)return;
@@ -374,24 +384,24 @@ function renderCollection(){
   const show=state.filter==='collection';$('library-collection').hidden=!show;if(!show)return;
   const set=(id,n)=>{$(id).textContent=String(n);};
   set('collection-playlists',playlists?.records.length||0);set('collection-albums',groupAlbums(libraryVisible()).length);set('collection-all',state.tracks.filter(t=>!t.external&&t.kind!=='video').length);
-  set('collection-artists',groupTracks(libraryVisible(),'artists').filter(g=>!g.unknown).length);set('collection-genres',groupTracks(libraryVisible(),'genres').filter(g=>!g.unknown).length);set('collection-favorites',state.tracks.filter(t=>state.favorites.has(t.id)).length);
+  set('collection-artists',groupTracks(libraryVisible(),'artists').filter(g=>!g.unknown).length);set('collection-starred',savedExplorerFolders.length);set('collection-favorites',state.tracks.filter(t=>state.favorites.has(t.id)).length);
   libraryPins?.render(); // 0.14.15: Seus fixados (artista, álbum, música e playlist preferidos)
 }
 // 2026: Biblioteca → Artistas e Gêneros (lista e, ao escolher, as faixas na lista de sempre).
 function renderGroups(){
-  const mode=groupMode(),spec=GROUP_KINDS[state.filter];
-  $('artist-count').textContent=groupTracks(libraryVisible(),'artists').filter(g=>!g.unknown).length;$('genre-count').textContent=groupTracks(libraryVisible(),'genres').filter(g=>!g.unknown).length;
+  const mode=groupMode(),spec=groupSpec(state.filter);
+  $('artist-count').textContent=groupTracks(libraryVisible(),'artists').filter(g=>!g.unknown).length;$('starred-count').textContent=savedExplorerFolders.length;
   if(!mode){$('group-browser').hidden=true;$('group-detail').hidden=true;return {overview:false,selected:null};}
-  const all=groupTracks(libraryVisible(),state.filter),selected=groupSelection===null?null:all.find(g=>g.id===groupSelection)||null;
+  const all=groupsOf(state.filter),selected=groupSelection===null?null:all.find(g=>g.id===groupSelection)||null;
   if(groupSelection!==null&&!selected)groupSelection=null;
-  const overview=!selected,visible=overview?groupTracks(libraryVisible(),state.filter,state.query):[];
+  const overview=!selected,visible=overview?groupsOf(state.filter,state.query):[];
   $('group-browser').hidden=!overview;$('group-detail').hidden=overview;
   if(overview){
     const named=all.filter(g=>!g.unknown).length;
-    $('group-note').textContent=state.query&&!visible.length?`Nenhum ${spec.one} com esse nome.`:state.filter==='genres'&&!named?'Os gêneros aparecem depois que a biblioteca é atualizada (Configurações › Procurar músicas).':`${named} ${named===1?spec.one:spec.many} nas suas músicas.`;
-    $('group-list').innerHTML=visible.map(g=>`<button type="button" class="group-row" role="listitem" data-open-group="${escape(g.id)}" aria-label="${escape(g.name)}, ${g.tracks.length} ${g.tracks.length===1?'música':'músicas'}"><img src="${escape(g.artwork)}" alt="" loading="lazy"><span><strong>${escape(g.name)}</strong><small>${g.tracks.length} ${g.tracks.length===1?'música':'músicas'}${g.albums?` · ${g.albums} ${g.albums===1?'álbum':'álbuns'}`:''}</small></span>${icon('arrow')}</button>`).join('');
+    $('group-note').textContent=state.query&&!visible.length?`Nenhum ${spec.one} com esse nome.`:state.filter==='starred'&&!named?'Toque na estrela de uma pasta em Pastas: as músicas dela entram na biblioteca e a pasta aparece aqui.':`${named} ${named===1?spec.one:spec.many} nas suas músicas.`;
+    $('group-list').innerHTML=visible.map(g=>`<button type="button" class="group-row${g.item?' is-starred-folder':''}" role="listitem" data-open-group="${escape(g.id)}" aria-label="${escape(g.name)}, ${g.tracks.length} ${g.tracks.length===1?'música':'músicas'}"><img src="${escape(g.artwork)}" alt="" loading="lazy"><span><strong>${escape(g.name)}</strong><small>${g.tracks.length} ${g.tracks.length===1?'música':'músicas'}${g.item&&g.path?` · ${escape(g.path)}`:g.albums?` · ${g.albums} ${g.albums===1?'álbum':'álbuns'}`:''}</small></span>${icon('arrow')}</button>`).join('');
   }else{
-    $('group-back-label').textContent=`Todos os ${spec.many}`;
+    $('group-back-label').textContent=spec.back||`Todos os ${spec.many}`;
     $('group-detail-info').textContent=`${selected.tracks.length} ${selected.tracks.length===1?'música':'músicas'}${selected.albums?` · ${selected.albums} ${selected.albums===1?'álbum':'álbuns'}`:''}`;
   }
   return {overview,selected};
@@ -502,7 +512,7 @@ function renderLibraryNow() {
   $('favorite-count').textContent = favoriteCount;
   $('tab-favorite-count').textContent = favoriteCount;
   $('import-count').textContent = state.tracks.filter(t=>!t.demo).length;
-  $('library-title').textContent = { collection:'Minha Biblioteca', all:'Músicas', favorites:'Suas favoritas', imports:'Minha Biblioteca', demos:'Sessão ONDA', videos:'Seus vídeos', albums:albumView.selected?.title||'Seus álbuns',artists:groupView.selected?.name||'Artistas',genres:groupView.selected?.name||'Gêneros', folders:folderView.selected?.label||(state.filter==='folders'&&folderView.overview&&!state.query&&!organizingFolders?folderTreeTitle:'Suas pastas'), playlists:playlistView?.selected?.name || 'Suas playlists' }[state.filter];
+  $('library-title').textContent = { collection:'Minha Biblioteca', all:'Músicas', favorites:'Suas favoritas', imports:'Minha Biblioteca', demos:'Sessão ONDA', videos:'Seus vídeos', albums:albumView.selected?.title||'Seus álbuns',artists:groupView.selected?.name||'Artistas',starred:groupView.selected?.name||'Pastas favoritadas', folders:folderView.selected?.label||(state.filter==='folders'&&folderView.overview&&!state.query&&!organizingFolders?folderTreeTitle:'Suas pastas'), playlists:playlistView?.selected?.name || 'Suas playlists' }[state.filter];
   if(state.section==='search')$('library-title').textContent='Pesquisar';
   // Pastas e Pesquisar são abas da barra: sem a seta que volta para a coleção, e Pesquisar sem a faixa de pastas.
   $('library-back').hidden=collectionMode||state.section==='folders'&&!folderSelection||state.section==='search';
@@ -510,7 +520,7 @@ function renderLibraryNow() {
   const videos=tracks.filter(t=>t.kind==='video').length;
   const songs=tracks.length-videos;
   const summary=[songs ? `${songs} ${songs===1 ? 'música' : 'músicas'}` : '', videos ? `${videos} ${videos===1 ? 'vídeo' : 'vídeos'}` : ''].filter(Boolean).join(' · ');
-  $('library-summary').textContent = videoMode ? 'Assista no player de vídeo do Onda' : collectionMode ? `${state.tracks.filter(t=>!t.external&&t.kind!=='video').length} músicas · ${playlists?.records.length||0} playlists` : folderView.overview ? (folderTreeSummary||'Suas músicas pelas pastas do aparelho') : groupView.overview ? (state.filter==='genres'?'Suas músicas por gênero':'Suas músicas por artista') : albumView.overview ? 'Suas músicas reunidas por álbum e artista' : playlistOverview ? `${playlists?.records.length || 0} playlists · Um lugar para cada momento` : summary || 'Nenhuma faixa nesta seleção';
+  $('library-summary').textContent = videoMode ? 'Assista no player de vídeo do Onda' : collectionMode ? `${state.tracks.filter(t=>!t.external&&t.kind!=='video').length} músicas · ${playlists?.records.length||0} playlists` : folderView.overview ? (folderTreeSummary||'Suas músicas pelas pastas do aparelho') : groupView.overview ? (state.filter==='starred'?'As pastas que você favoritou com a estrela':'Suas músicas por artista') : albumView.overview ? 'Suas músicas reunidas por álbum e artista' : playlistOverview ? `${playlists?.records.length || 0} playlists · Um lugar para cada momento` : summary || 'Nenhuma faixa nesta seleção';
   const focusButton = document.activeElement?.closest?.('[data-track-action]');
   const focusedId = focusButton?.dataset.id;
   const focusedAction = focusButton?.dataset.trackAction;
@@ -528,7 +538,7 @@ function renderLibraryNow() {
     const buttons = $('track-list').querySelectorAll('[data-track-action]');
     [...buttons].find(b=>b.dataset.id===focusedId && b.dataset.trackAction===focusedAction)?.focus({preventScroll:true});
   }
-  const empty=collectionMode||videoMode||albumView.overview||folderView.overview ? false : playlistOverview ? playlistView?.empty!==false : !tracks.length;
+  const empty=collectionMode||videoMode||albumView.overview||folderView.overview||groupView.overview&&state.filter==='starred' ? false : playlistOverview ? playlistView?.empty!==false : !tracks.length;
   $('empty-state').hidden=!empty;
   if(empty) {
     const values=state.query ? ['Nada por aqui… ainda.',playlistOverview ? 'Tente outro nome de playlist.' : 'Tente outro título, artista ou álbum.'] : playlistMode ? [playlistOverview ? 'Cada momento, uma playlist.' : 'Essa seleção está só começando.',playlistOverview ? 'Junte seu forró, suas descobertas e seus bons momentos.' : 'Edite a playlist para escolher as faixas da biblioteca.'] : state.filter==='favorites' ? ['Guarde suas boas descobertas.','Toque no coração de uma música para encontrá-la aqui.'] : ['Sua trilha começa aqui.','Importe os arquivos do seu aparelho e dê play.'];
@@ -1205,7 +1215,8 @@ function setupWorkspace() {
       $('section-breadcrumb').textContent=({settings:'Configurações',home:'Início',files:'Minha Biblioteca',folders:'Pastas',search:'Pesquisar'})[section];
       // Cada aba que usa a tela da Biblioteca abre no filtro dela.
       if(section!=='folders'&&explorerOpen)setExplorerOpen(false);
-      if(section==='folders'&&state.filter!=='folders'){state.query='';$('search').value='';state.filter='folders';renderLibrary();}
+      // 1.0.3: Pastas é só o aparelho (a página "Na biblioteca" saiu); as favoritadas ficam na Biblioteca.
+      if(section==='folders'){if(state.filter!=='folders'){state.query='';$('search').value='';state.filter='folders';}if(!explorerOpen)setExplorerOpen(true);}
       else if(section==='files'&&state.filter!=='collection'){folderSelection=null;state.filter='collection';renderLibrary();}
       else if(section==='search'){if(!['all','favorites'].includes(state.filter))state.filter='all';(globalThis.requestAnimationFrame||setTimeout)(()=>$('search').focus({preventScroll:true}));}
       if(libraryScreen())renderLibrary();else updateExplorerHint();
@@ -1296,7 +1307,7 @@ function setupWorkspace() {
   for(const button of document.querySelectorAll('[data-repeat-toggle]'))button.addEventListener('click',()=>$('repeat').click());
   for(const button of document.querySelectorAll('[data-volume-popup]'))button.addEventListener('click',()=>setVolumePopover($('volume-popover').hidden));
   globalThis.__ondaNavigateBack=()=>{
-    if(state.section==='folders'&&explorerOpen){if(explorerControls?.back())return true;setExplorerOpen(false);return true;}
+    if(state.section==='folders'&&explorerOpen){if(explorerControls?.back())return true;navigation.show('home');return true;}
     if(state.section==='folders'&&folderQuery){folderQuery='';$('folder-search').value='';$('folder-search-field').hidden=true;renderLibrary();return true;}
     if(state.section==='folders'&&!folderSelection){const single=folderTree(libraryFolders()).length===1;if(folderPath.length>(single?1:0)){folderPath=folderPath.slice(0,-1);renderLibrary();return true;}navigation.show('home');return true;}
 
@@ -1574,14 +1585,12 @@ libraryEngine=setupLibraryEngine({ready:()=>dbReady,onBatch:applyLibraryBatch,on
 // Explorer updates canonical records without replacing playlists or the player engine.
 // Pastas › Adicionar músicas: o Explorer abre dentro da aba Pastas, no lugar da lista.
 function setExplorerOpen(open){
-  explorerOpen=!!open;explorerPanel.hidden=!explorerOpen;$('library').hidden=false;document.body.classList.toggle('explorer-open',explorerOpen);
-  for(const tab of document.querySelectorAll('#folder-source [data-source]')){const on=(tab.dataset.source==='device')===explorerOpen;tab.setAttribute('aria-selected',String(on));tab.tabIndex=on?0:-1;}
+  explorerOpen=!!open;explorerPanel.hidden=!explorerOpen;$('library').hidden=false;document.body.classList.toggle('explorer-active',explorerOpen); // 1.0.3: "explorer-open" também é a classe das linhas e deixava o body flex com padding
   updateExplorerHint();renderSavedExplorerFolders();if(explorerOpen)explorerControls?.activate();
   window.scrollTo({top:0,behavior:'instant'});
 }
 globalThis.__ondaOpenExplorer=()=>{navigation.show('folders',{resetScroll:true});setExplorerOpen(true);explorerPanel.focus({preventScroll:true});};
-$('folder-source')?.addEventListener('click',event=>{const tab=event.target.closest('[data-source]');if(tab&&(tab.dataset.source==='device')!==explorerOpen)setExplorerOpen(tab.dataset.source==='device');});
-setupFolderSourceKeys($('folder-source'));
+// 1.0.3: sem as abas "Na biblioteca / No aparelho": Pastas abre sempre no aparelho.
 setupSettingsBeta({root:document.querySelector('#settings-screen .settings-content'),trackCount:()=>state.tracks.filter(t=>!t.external&&t.kind!=='video').length,toast});
 // Ouvir do aparelho sem adicionar: as faixas ficam só na fila desta sessão (como "Abrir com Onda").
 function playFromDevice(list,startId,options={}){
@@ -1589,7 +1598,7 @@ function playFromDevice(list,startId,options={}){
   const colors=['orbita','horizonte','mare'];
   const ids=list.map((record,i)=>{
     if(!record.preview)return record.id;
-    const track={...record,url:`native:${record.id}`,artwork:`assets/local-${colors[i%3]}.svg`,external:true,color:i%3};
+    const track={...record,url:`native:${record.id}`,artwork:record.artwork||`assets/local-${colors[i%3]}.svg`,external:true,color:i%3};
     const index=state.tracks.findIndex(t=>t.id===track.id);if(index>=0)state.tracks[index]=track;else state.tracks.push(track);
     return track.id;
   });
@@ -1628,8 +1637,17 @@ function sessionStorageFlag(key){try{if(sessionStorage.getItem(key))return true;
 globalThis.__ondaExplorerDevice=async()=>{globalThis.__ondaOpenExplorer();if(await explorerControls?.permission?.()&&state.autoAddDevice)musicDiscoveryControls?.autoScan?.();};
 globalThis.__ondaExplorerAuthorize=()=>{globalThis.__ondaOpenExplorer();return explorerControls?.authorize?.();};
 explorerControls=setupExplorer({panel:explorerPanel,ready:()=>dbReady,getTracks:()=>state.tracks,
-  chooseFiles:()=>musicDiscoveryControls?.chooseNativeFiles({allFormats:true}),notify:toast,onClose:()=>setExplorerOpen(false),onPlay:playFromDevice,
-  onSavedFolders:folders=>{savedExplorerFolders=folders;renderSavedExplorerFolders();renderHomeFolders();},
+  chooseFiles:()=>musicDiscoveryControls?.chooseNativeFiles({allFormats:true}),notify:toast,onClose:()=>navigation.show('home'),onPlay:playFromDevice,
+  onSavedFolders:folders=>{savedExplorerFolders=folders;renderSavedExplorerFolders();renderHomeFolders();if(state.section==='files')renderLibrary();else{$('starred-count').textContent=savedExplorerFolders.length;}},
+  // 1.0.3: detalhes da leitura rápida (formato real, tags, capa). Mantém id, playlists e edições.
+  onDetails:entries=>serializeLibraryMutation(async()=>{
+    const changes=[];
+    for(const entry of entries){const old=state.tracks.find(t=>t.id===entry.id&&!t.demo);if(!old)continue;const record=mergeLibraryRecord(entry,old);if(record)changes.push({record,old});}
+    if(!changes.length)return;await dbReady;if(!db)return;
+    await new Promise((resolve,reject)=>{const tx=db.transaction('tracks','readwrite'),store=tx.objectStore('tracks');for(const {record} of changes)store.put(record);tx.oncomplete=resolve;tx.onerror=tx.onabort=()=>reject(tx.error);});
+    for(const {record,old} of changes){const next=materialize(record);const at=state.tracks.indexOf(old);if(at>=0)state.tracks[at]=next;if(old.id===state.currentId){audio.relinkTrack?.(next);updateCurrentMetadata(next);}}
+    renderLibrary();
+  }),
   onBatch:entries=>serializeLibraryMutation(()=>commitExplorerRecords(entries,{getTracks:()=>state.tracks,link:(target,candidate,hash)=>globalThis.OndaAndroid?.explorerLink?.(target,candidate,hash)===true,
     persist:record=>dbRequest('readwrite',store=>store.put(record)),
     apply:(record,old)=>{

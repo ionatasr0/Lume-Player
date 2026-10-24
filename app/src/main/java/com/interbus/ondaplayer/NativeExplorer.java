@@ -21,6 +21,8 @@ final class NativeExplorer {
   private final Listener listener;
   private final ExecutorService worker=Executors.newSingleThreadExecutor();
   private final ExecutorService browser=Executors.newSingleThreadExecutor(),previewWorker=Executors.newSingleThreadExecutor();
+  /** 1.0.3: detalhes (formato real, taxa, capa em alta) das músicas adicionadas pela leitura rápida. */
+  private final ExecutorService details=Executors.newSingleThreadExecutor();
   private final ExplorerRepository repository;
   private final ConcurrentMap<String,Listing> listings=new ConcurrentHashMap<>();
   private final ThreadLocal<Listing> listing=new ThreadLocal<>();
@@ -237,9 +239,93 @@ final class NativeExplorer {
       check();if(batch.length()>0)emit(request,"batch","items",batch);importing.set(false);emit(request,"done","processed",processed,"errors",errors,"skipped",skipped,"cancelled",false,"lastError",lastError);
     }catch(InterruptedIOException|OperationCanceledException e){importing.set(false);emit(request,"done","processed",processed,"errors",errors,"skipped",skipped,"cancelled",true,"lastError",lastError);}catch(Exception e){importing.set(false);error(request,"Importação interrompida. Os lotes já adicionados foram mantidos; nenhum original foi alterado.");}});
   }
+  /**
+   * 1.0.3 — estrela na pasta: adiciona as músicas com o que o índice do Android já informa, sem ler o
+   * arquivo inteiro (SHA-256) nem abrir o decodificador de cada uma. Grava as referências em lote.
+   * Formato real, taxa de amostragem, tags completas e capa em alta chegam depois por "details".
+   */
+  void addQuick(String request,String json,boolean recursive,boolean flac){
+    if(!importing.compareAndSet(false,true)){error(request,"Aguarde a importação atual terminar.");return;}cancelled.set(false);
+    worker.execute(()->{int processed=0,errors=0,skipped=0;String lastError="";JSONArray batch=new JSONArray();List<JSONObject> pendingRefs=new ArrayList<>();List<String> added=new ArrayList<>();try{
+      JSONArray nodes=new JSONArray(json);Deque<JSONObject> pending=new ArrayDeque<>();for(int i=0;i<nodes.length();i++)pending.add(nodes.getJSONObject(i));
+      Set<String> visited=new HashSet<>(),uris=new HashSet<>(),trusted=new HashSet<>();Map<String,JSONObject> knownUri=new HashMap<>(),knownDocument=new HashMap<>();
+      for(List<JSONObject> records:NativeMusicFiles.knownByHash(context).values())for(JSONObject r:records){JSONObject s=r.optJSONObject("nativeSource");if(s!=null){knownUri.put(s.optString("uri"),r);String identity=NativeMusicFiles.documentIdentity(s);if(identity!=null)knownDocument.put(identity,r);}}
+      while(!pending.isEmpty()){
+        check();JSONObject node=pending.removeFirst(),loc=node.getJSONObject("location");String key=loc.toString();if(!visited.add(key))continue;
+        if(node.optBoolean("directory")){
+          // Linhas vindas da leitura nativa desta tarefa: as tags do índice podem ser usadas direto.
+          try{JSONArray entries=children(loc);for(int i=0;i<entries.length();i++){check();JSONObject e=entries.getJSONObject(i);if(e.optBoolean("directory")){if(recursive)pending.addLast(e);}else if(e.optBoolean("audio")){trusted.add(e.getJSONObject("location").toString());pending.addLast(e);}}}catch(InterruptedIOException e){throw e;}catch(Exception e){errors++;lastError=e.getClass().getSimpleName()+": "+String.valueOf(e.getMessage());}
+          continue;
+        }
+        processed++;if(processed%25==1)emit(request,"progress","processed",processed,"errors",errors,"file",node.optString("name"));
+        try{
+          JSONObject record=file(loc);if(record==null){skipped++;continue;}
+          JSONObject source=record.getJSONObject("nativeSource");String uriText=source.getString("uri");if(!uris.add(uriText)){skipped++;continue;}
+          if(!QuickImport.acceptsFlacFilter(flac,record.optString("fileName"),record.optString("mime"))){skipped++;continue;}
+          JSONObject tags=trusted.contains(key)?node:"media".equals(loc.optString("kind"))?mediaTags(Uri.parse(uriText)):new JSONObject();
+          JSONObject old=knownUri.get(uriText);String identity=NativeMusicFiles.documentIdentity(source);if(old==null&&identity!=null)old=knownDocument.get(identity);
+          String id=old!=null?old.optString("id"):"explorer-"+hex(MessageDigest.getInstance("SHA-256").digest(uriText.getBytes("UTF-8"))).substring(0,32);
+          // A referência que já existe mantém a identidade (playlists, favoritos e estatísticas continuam ligados).
+          String hash=old!=null&&!old.optString("contentHash").isEmpty()?old.optString("contentHash"):QuickImport.quickHash(uriText,record.optLong("fileSize",-1),record.optLong("lastModified",-1));
+          record.put("id",id).put("contentHash",hash).put("format",QuickImport.format(record.optString("fileName"),record.optString("mime")))
+            .put("title",QuickImport.title(tags.optString("title"),record.optString("fileName"))).put("artist",QuickImport.artist(tags.optString("artist")))
+            .put("availability","available").put("storageVersion",3).put("quickImport",true);
+          if(!tags.optString("album").isEmpty())record.put("album",tags.optString("album"));
+          if(tags.optDouble("duration",0)>0)record.put("duration",tags.optDouble("duration"));
+          if(tags.optInt("trackNumber",0)>0)record.put("trackNumber",tags.optInt("trackNumber"));
+          // A capa sai da miniatura do Android na primeira vez que a biblioteca pedir (rota native-art).
+          record.put("nativeArtwork",true);
+          if(NativeMusicFiles.checkedUri(context,record)==null)throw new IOException("Source validation failed");
+          pendingRefs.add(record);batch.put(record);added.add(id);
+          if(batch.length()>=QuickImport.BATCH){if(!NativeMusicFiles.registerAll(context,pendingRefs))throw new IOException("Reference persistence failed");pendingRefs.clear();emit(request,"batch","items",batch);batch=new JSONArray();}
+        }catch(InterruptedIOException e){throw e;}catch(Exception e){errors++;lastError=e.getClass().getSimpleName()+": "+String.valueOf(e.getMessage());}
+      }
+      check();
+      if(batch.length()>0){if(!NativeMusicFiles.registerAll(context,pendingRefs))throw new IOException("Reference persistence failed");emit(request,"batch","items",batch);}
+      importing.set(false);emit(request,"done","processed",processed,"errors",errors,"skipped",skipped,"cancelled",false,"lastError",lastError,"details",added.size());
+    }catch(InterruptedIOException|OperationCanceledException e){
+      if(batch.length()>0&&NativeMusicFiles.registerAll(context,pendingRefs))emit(request,"batch","items",batch);
+      importing.set(false);emit(request,"done","processed",processed,"errors",errors,"skipped",skipped,"cancelled",true,"lastError",lastError,"details",added.size());
+    }catch(Exception e){importing.set(false);error(request,"Não foi possível adicionar a pasta agora. Os lotes concluídos foram mantidos.");}
+    finally{if(!added.isEmpty())completeDetails(added);}
+    });
+  }
+  /** Tags do índice para um arquivo que a interface enviou (não confiamos em nomes vindos do JS). */
+  private JSONObject mediaTags(Uri uri){
+    JSONObject tags=new JSONObject();
+    try(Cursor c=context.getContentResolver().query(uri,new String[]{MediaStore.Audio.AudioColumns.TITLE,MediaStore.Audio.AudioColumns.ARTIST,MediaStore.Audio.AudioColumns.ALBUM,MediaStore.Audio.AudioColumns.DURATION,MediaStore.Audio.AudioColumns.TRACK},null,null,null)){
+      if(c!=null&&c.moveToFirst()){tags.put("title",tag(str(c,MediaStore.Audio.AudioColumns.TITLE))).put("artist",tag(str(c,MediaStore.Audio.AudioColumns.ARTIST))).put("album",tag(str(c,MediaStore.Audio.AudioColumns.ALBUM))).put("duration",Math.max(0,num(c,MediaStore.Audio.AudioColumns.DURATION))/1000.0);long track=num(c,MediaStore.Audio.AudioColumns.TRACK);if(track>0)tags.put("trackNumber",(int)(track%1000));}
+    }catch(Exception ignored){}
+    return tags;
+  }
+  /**
+   * Segundo plano, uma música por vez: lê formato real, tags e capa como a importação completa e
+   * manda as mudanças em lotes ("details"). A identidade (id e contentHash) não muda.
+   */
+  private void completeDetails(List<String> ids){details.execute(()->{
+    JSONArray batch=new JSONArray();int done=0;
+    for(String id:ids){
+      if(Thread.currentThread().isInterrupted())return;
+      try{
+        JSONObject record=NativeMusicFiles.record(context,id);if(record==null||!record.optBoolean("quickImport"))continue;
+        Uri uri=NativeMusicFiles.checkedUri(context,record);if(uri==null)continue;
+        JSONObject full=new JSONObject(record.toString());full.remove("format");full.remove("mime");
+        if(!metadata.read(full,uri))continue;
+        full.put("id",id).put("contentHash",record.optString("contentHash")).put("nativeSource",record.getJSONObject("nativeSource")).put("quickImport",false);
+        if(full.optString("title").isEmpty())full.put("title",record.optString("title"));
+        if(full.optString("artist").isEmpty())full.put("artist",record.optString("artist"));
+        if(!MainActivity.artFile(context,id).isFile())full.remove("nativeArtwork");
+        if(!NativeMusicFiles.register(context,full))continue;
+        batch.put(full);done++;
+        if(batch.length()>=20){emit("explorer-details","details","items",batch);batch=new JSONArray();}
+      }catch(Exception ignored){}
+    }
+    if(batch.length()>0)emit("explorer-details","details","items",batch);
+    emit("explorer-details","details-done","completed",done);
+  });}
   static String hex(byte[] bytes){StringBuilder s=new StringBuilder();for(byte b:bytes)s.append(String.format(Locale.ROOT,"%02x",b&255));return s.toString();}
   void validate(String request,String json){worker.execute(()->{try{JSONArray ids=new JSONArray(json),result=new JSONArray();for(int i=0;i<ids.length();i++){String id=ids.optString(i);if(!MainActivity.validId(id))continue;JSONObject r=NativeMusicFiles.record(context,id);if(r==null||!r.has("nativeSource"))continue;result.put(new JSONObject().put("id",id).put("uri",r.getJSONObject("nativeSource").optString("uri")).put("contentHash",r.optString("contentHash")).put("availability",(NativeMusicFiles.checkedUri(context,r)!=null||OndaVault.has(context,id)||NativeMusicFiles.legacyFallback(context,id))?"available":"unavailable"));}emit(request,"done","items",result);}catch(Exception e){error(request,"Não foi possível conferir os arquivos. Tente atualizar novamente.");}});}
   void cancel(){cancelled.set(true);CancellationSignal s=activeQuery;if(s!=null)s.cancel();}
-  void close(){cancel();for(String id:listings.keySet())cancelList(id);worker.shutdownNow();browser.shutdownNow();previewWorker.shutdownNow();new Thread(()->{try{worker.awaitTermination(30,TimeUnit.SECONDS);browser.awaitTermination(30,TimeUnit.SECONDS);previewWorker.awaitTermination(30,TimeUnit.SECONDS);if(worker.isTerminated()&&browser.isTerminated()&&previewWorker.isTerminated())repository.close();}catch(InterruptedException e){Thread.currentThread().interrupt();}},"onda-explorer-close").start();}
+  void close(){cancel();for(String id:listings.keySet())cancelList(id);worker.shutdownNow();browser.shutdownNow();previewWorker.shutdownNow();details.shutdownNow();new Thread(()->{try{worker.awaitTermination(30,TimeUnit.SECONDS);browser.awaitTermination(30,TimeUnit.SECONDS);previewWorker.awaitTermination(30,TimeUnit.SECONDS);if(worker.isTerminated()&&browser.isTerminated()&&previewWorker.isTerminated())repository.close();}catch(InterruptedException e){Thread.currentThread().interrupt();}},"onda-explorer-close").start();}
 }
 

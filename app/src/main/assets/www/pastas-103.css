@@ -1,0 +1,33 @@
+/* Onda 1.0.3 — Pastas: lista do aparelho com capa, artista, álbum e duração (como nos outros players). Cores em design-tokens.css. */
+html[data-theme] .explorer-row:has(>.explorer-file){gap:2px;padding:0;border:0;border-radius:0;background:transparent}
+html[data-theme] .explorer-row:has(>.explorer-file)+.explorer-row:has(>.explorer-file){margin-top:2px}
+html[data-theme] .explorer-open.explorer-file{gap:14px;min-height:72px;padding:6px 4px}
+html[data-theme] .explorer-art{position:relative;display:grid;place-items:center;flex:0 0 56px;width:56px;height:56px;overflow:hidden;border-radius:var(--radius-cover-mini,8px);background:var(--color-surface-2);color:var(--color-text-3)}
+html[data-theme] .explorer-art>svg{width:22px;height:22px}
+html[data-theme] .explorer-art>img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+html[data-theme] .explorer-open.explorer-file>.explorer-file-text{display:grid;flex:1;gap:2px;min-width:0}
+html[data-theme] .explorer-open.explorer-file strong{font-size:var(--font-scale-16);font-weight:var(--weight-row,600)}
+html[data-theme] .explorer-open.explorer-file small{font-size:var(--font-scale-13-5);color:var(--color-text-2)}
+html[data-theme] .explorer-open.explorer-file small+small{color:var(--color-text-3)}
+html[data-theme] .explorer-row.is-imported .explorer-open.explorer-file small{color:var(--color-text-2)}
+html[data-theme] .explorer-time{flex:0 0 auto;align-self:flex-end;margin-bottom:4px;font-size:var(--font-scale-13-5);color:var(--color-text-3);font-variant-numeric:tabular-nums}
+html[data-theme] .explorer-row>.explorer-add{color:var(--color-text-3)}
+html[data-theme] .explorer-row.is-imported>.explorer-add{color:var(--color-text-2);cursor:default}
+
+/* Estrela: vazia = fora da biblioteca; cheia = pasta favoritada (músicas na biblioteca). */
+html[data-theme] :is(.explorer-star,.explorer-favorite) svg{fill:none;stroke:currentColor}
+html[data-theme] :is(.explorer-star,.explorer-favorite).liked{color:var(--color-star)}
+html[data-theme] :is(.explorer-star,.explorer-favorite).liked svg{fill:currentColor}
+html[data-theme] .explorer-browser-top>.explorer-star{flex:0 0 44px;width:44px;height:44px;margin-left:auto;color:var(--color-text-2)}
+html[data-theme] .explorer-browser-top>.explorer-star svg{width:22px;height:22px}
+html[data-theme] .explorer-favorite{display:inline-flex;align-items:center;gap:6px}
+html[data-theme] .explorer-actions>button>svg{width:17px;height:17px}
+
+/* Biblioteca › Pastas favoritadas: ícone de pasta no lugar da capa quando a pasta não tem capa. */
+html[data-theme] .group-row.is-starred-folder>img{border-radius:var(--radius-cover-mini,8px)}
+
+/* Busca em cima, filtros embaixo: os três numa linha cortavam o texto ("Buscar r", "Só áudic"). */
+html[data-theme] #explorer-browser .explorer-filters{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+html[data-theme] #explorer-browser .explorer-search{grid-column:1/-1}
+html[data-theme] #explorer-browser .explorer-filters select{max-width:none}
+@media(orientation:landscape){html[data-theme] #explorer-browser .explorer-filters{grid-template-columns:minmax(0,2fr) minmax(0,1fr) minmax(0,1fr)}html[data-theme] #explorer-browser .explorer-search{grid-column:auto}}

@@ -34,7 +34,7 @@ function init(){
   await page.setViewportSize(size);await page.evaluate(t=>{const s=document.getElementById('settings-theme');s.value=t;s.dispatchEvent(new Event('change'));},theme);await page.waitForTimeout(100);const landscape=size.width>size.height,before=await page.evaluate(()=>JSON.stringify(window.commands));
   for(const section of ['home','files','folders','search']){
    await click(section);await page.waitForTimeout(80);await page.evaluate(()=>window.scrollTo({top:0,behavior:'instant'}));
-   const brand=await geometry('.topbar .mobile-brand');assert.equal(brand.y,landscape?22:46);assert.ok(brand.x>=(landscape?96:20));
+   const brand=await geometry('.topbar .mobile-brand');assert.equal(brand.y,landscape?22:46,'brand '+section+' '+size.width);assert.ok(brand.x>=(landscape?96:20));
    assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),true,'no horizontal page overflow '+section+' '+size.width);
    if(section==='home'&&landscape){const a=await geometry('#home-labs'),b=await geometry('#home-sua-onda');assert.equal(a.y,b.y);assert.ok(b.x>a.x);assert.equal(Math.round(b.x-a.x-a.w),10);assert.ok(a.h>=196);}
    if(section==='files'){
@@ -43,8 +43,8 @@ function init(){
     if(landscape)assert.equal((await geometry('.library-pins')).w,270);
    }
    if(section==='folders'){
-    assert.equal((await geometry('#folder-source')).h,46);const left=await geometry('.library-heading-layout'),right=await geometry('#folder-grid');if(landscape){assert.equal(left.w,290);assert.equal(Math.round(right.x-left.x-left.w),28);}else assert.ok(right.y>left.y);
-    const row=await geometry('#folder-grid .folder-row');assert.equal(row.h,64);assert.equal(await page.locator('#folder-search-toggle').isVisible(),true);
+    // 1.0.3: Pastas abre direto no aparelho (sem as abas "Na biblioteca / No aparelho").
+    assert.equal(await page.locator('#folder-source').count(),0);assert.equal(await page.locator('#explorer-screen').isVisible(),true);assert.equal(await page.locator('#library-swipe').isVisible(),false);
    }
    if(section==='search'){
     assert.equal(await page.locator('#library-title').textContent(),'Pesquisar');const a=await geometry('#search'),r=await geometry('.search');assert.equal(r.h,48);assert.ok(a.h>=44);
@@ -54,7 +54,7 @@ function init(){
    }
    await page.screenshot({path:path.join(out,section+'-'+theme+'-'+size.width+'.png')});
   }
-  assert.equal(await page.evaluate(()=>JSON.stringify(window.commands)),before,'layout/navigation cannot issue playback commands');assert.equal(await page.evaluate(()=>audioNode===document.getElementById('audio')&&searchNode===document.getElementById('search')&&sourceNode===document.getElementById('folder-source')),true);results.push({size,theme});
+  assert.equal(await page.evaluate(()=>JSON.stringify(window.commands)),before,'layout/navigation cannot issue playback commands');assert.equal(await page.evaluate(()=>audioNode===document.getElementById('audio')&&searchNode===document.getElementById('search')),true);results.push({size,theme});
  }
 
  const beforeControls=await page.evaluate(()=>JSON.stringify(window.commands));
@@ -62,17 +62,17 @@ function init(){
  await page.setViewportSize({width:390,height:844});await click('search');await page.locator('#search').fill('Numb');assert.equal(await page.locator('#track-list .track-row').count(),1);
  await page.setViewportSize({width:844,height:390});await page.waitForTimeout(150);assert.equal(await page.locator('#search').inputValue(),'Numb');assert.equal(await page.locator('#track-list .track-row').count(),1);assert.equal(await page.locator('#library-title').textContent(),'Pesquisar');
  await page.locator('#search').fill('');await page.locator('#sort').selectOption('title');await page.evaluate(()=>window.scrollTo({top:400,behavior:'instant'}));await page.waitForTimeout(80);await page.setViewportSize({width:390,height:844});await page.waitForTimeout(160);assert.ok(Math.abs((await page.evaluate(()=>scrollY))-400)<2,'rotation retains actual list scroll');assert.equal(await page.locator('#sort').inputValue(),'title');
- await click('folders');await page.locator('#folder-grid [data-tree-child="Music"]').click();await page.locator('#folder-search-toggle').click();await page.locator('#folder-search').fill('Forró');assert.equal(await page.locator('#folder-grid .folder-row').count(),1);
- await page.setViewportSize({width:844,height:390});await page.waitForTimeout(150);assert.equal(await page.locator('#folder-search').inputValue(),'Forró');assert.equal(await page.locator('#folder-grid .folder-row').count(),1);assert.equal(await page.locator('#library-title').textContent(),'Music');
- await page.locator('#folder-source [data-source="library"]').focus();await page.keyboard.press('ArrowRight');assert.equal(await page.locator('#explorer-screen').isVisible(),true);assert.equal(await page.locator('#folder-source').isVisible(),true);assert.equal(await page.locator('#library-swipe').isVisible(),false);
- await page.setViewportSize({width:390,height:844});await page.waitForTimeout(150);assert.equal(await page.locator('#explorer-screen').isVisible(),true);await page.locator('#folder-source [data-source="library"]').click();assert.equal(await page.locator('#folder-grid .folder-row').count(),1);
+ await click('folders');assert.equal(await page.locator('#explorer-screen').isVisible(),true);
+ await page.setViewportSize({width:844,height:390});await page.waitForTimeout(150);assert.equal(await page.locator('#explorer-screen').isVisible(),true);assert.equal(await page.locator('#library-swipe').isVisible(),false);
+ await page.setViewportSize({width:390,height:844});await page.waitForTimeout(150);assert.equal(await page.locator('#explorer-screen').isVisible(),true);
  await click('files');await page.locator('[data-pin-edit="artist"]').click();await page.locator('[data-pin-choice="The Charlatans UK"]').click();assert.equal(await page.locator('[data-pin-play="artist"]').count(),1);
  await page.locator('[data-collection="all"]').click();assert.equal(await page.locator('#track-list .track-row').count(),51);await page.locator('#library-back').click();assert.equal(await page.locator('#library-collection').isVisible(),true);
  await page.evaluate(()=>{document.documentElement.style.setProperty('--safe-left','36px');document.documentElement.style.setProperty('--safe-right','36px');});await page.setViewportSize({width:844,height:390});await page.waitForTimeout(150);assert.ok((await geometry('.collection-list')).x>=132);assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),true);
 
  assert.equal(await page.evaluate(()=>JSON.stringify(window.commands)),beforeControls,'search/sort/pin selection/folder browsing cannot change playback');
  await page.evaluate(()=>{document.documentElement.style.removeProperty('--safe-left');document.documentElement.style.removeProperty('--safe-right');});
- await click('folders');if(!await page.locator('#folder-search').isVisible())await page.locator('#folder-search-toggle').click();await page.locator('#folder-search').fill('');await page.locator('#folder-tree-play').click();await page.waitForFunction(()=>window.commands.some(x=>x.action==='play'&&x.track.id.startsWith('qa-')));const command=await page.evaluate(()=>window.commands.filter(x=>x.action==='play').at(-1));assert.equal(command.queue.length,48,'folder play still uses the selected subtree');
+ // 1.0.3: tocar uma lista da biblioteca (Artistas) usa só aquela lista; Pastas é o aparelho.
+ await click('files');await page.locator('[data-collection="artists"]').click();await page.locator('#group-list [data-open-group]').filter({hasText:'Artista 1'}).click();const rows=await page.locator('#track-list .track-row').count();await page.locator('#group-play').click();await page.waitForFunction(()=>window.commands.some(x=>x.action==='play'&&x.track.id.startsWith('qa-')));const command=await page.evaluate(()=>window.commands.filter(x=>x.action==='play').at(-1));assert.ok(rows>0);assert.equal(command.queue.length,rows,'group play uses only that list');
  await click('files');await page.screenshot({path:path.join(out,'filled-pin-landscape.png')});
  assert.deepEqual(errors,[]);console.log('Main screens:',results.length,'theme/viewport combinations; four screens, geometry, metadata, node identity and transport continuity passed');
  }catch(e){console.error(e);process.exitCode=1;}finally{await browser?.close();server.close();}})();

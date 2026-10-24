@@ -219,6 +219,9 @@ final class AndroidMusicDiscovery {
       finally{jobs.remove(request);}
     });
   }
+  /** 1.0.3: a lista de decodificadores do aparelho não muda; montá-la a cada música custava caro. */
+  private static volatile android.media.MediaCodecList codecList;
+  private static android.media.MediaCodecList codecs(){android.media.MediaCodecList list=codecList;if(list==null){list=new android.media.MediaCodecList(android.media.MediaCodecList.REGULAR_CODECS);codecList=list;}return list;}
   boolean readLibraryMetadata(JSONObject record,Uri uri){
     android.media.MediaExtractor extractor=new android.media.MediaExtractor();
     try{
@@ -230,7 +233,7 @@ final class AndroidMusicDiscovery {
       }
       if(audio==null)return false;
       String codec=audio.getString(android.media.MediaFormat.KEY_MIME);
-      if(!"audio/raw".equals(codec)&&new android.media.MediaCodecList(android.media.MediaCodecList.REGULAR_CODECS).findDecoderForFormat(audio)==null)return false;
+      if(!"audio/raw".equals(codec)&&codecs().findDecoderForFormat(audio)==null)return false;
       if(audio.containsKey(android.media.MediaFormat.KEY_SAMPLE_RATE))record.put("sampleRate",audio.getInteger(android.media.MediaFormat.KEY_SAMPLE_RATE));
       if(audio.containsKey(android.media.MediaFormat.KEY_CHANNEL_COUNT))record.put("channels",audio.getInteger(android.media.MediaFormat.KEY_CHANNEL_COUNT));
       if(audio.containsKey(android.media.MediaFormat.KEY_DURATION))record.put("duration",audio.getLong(android.media.MediaFormat.KEY_DURATION)/1000000.0);

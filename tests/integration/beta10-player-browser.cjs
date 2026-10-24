@@ -76,9 +76,10 @@ function init(){
  await page.locator('.player-eq').click();await page.waitForTimeout(300);assert.equal(await page.evaluate(()=>document.getElementById('onda-labs').open),true);assert.match(await page.locator('#labs-title').textContent(),/Audio Lab/);await page.evaluate(()=>document.getElementById('onda-labs').close());
  // Playing a folder names it in TOCANDO DE.
  await page.locator('#back-to-library').click();await page.waitForTimeout(450);
- await page.locator('#onda-navigation [data-section="folders"]').click();await page.locator('#folder-grid [data-tree-child="Music"]').click();await page.locator('#folder-tree-play').click();
- await page.waitForFunction(()=>document.querySelector('[data-player-origin]').textContent==='Music');
+ // 1.0.3: Pastas é só o aparelho; a origem de uma lista da biblioteca vem de Biblioteca › Artistas.
+ await page.locator('#onda-navigation [data-section="files"]').click();await page.locator('[data-collection="artists"]').click();await page.locator('#group-list [data-open-group]').filter({hasText:'Linkin Park'}).click();await page.locator('#group-play').click();
+ await page.waitForFunction(()=>document.querySelector('[data-player-origin]').textContent==='Linkin Park');
  await page.locator('#onda-navigation [data-section="home"]').click();await page.waitForTimeout(100);
- assert.equal(await page.evaluate(()=>localStorage.getItem('onda:playback-origin')),'Music');
+ assert.equal(await page.evaluate(()=>localStorage.getItem('onda:playback-origin')),'Linkin Park');
  assert.deepEqual(errors,[]);console.log('Player:',results.length,'theme/viewport combinations; header, cover, actions, next track, lyrics, rotation and origin passed');
  }catch(e){console.error(e);process.exitCode=1;}finally{await browser?.close();server.close();}})();

@@ -1,3 +1,14 @@
+# Onda Player — 1.0.3 — Pastas
+
+**versionName 1.0.3 · versionCode 38.**
+- Pastas abre direto no aparelho, com capa, artista, álbum e duração de cada música na hora.
+- Estrela na pasta: põe as músicas (com subpastas) na biblioteca, de forma rápida. Tirar a estrela tira só a pasta.
+- Biblioteca: Gêneros deu lugar a Pastas favoritadas.
+
+[Detalhes](docs/ONDA-1.0.3-PASTAS.md).
+
+---
+
 # Onda Player — 1.0 beta — Interface nova
 
 **versionName 1.0-beta · versionCode 33.**

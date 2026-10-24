@@ -82,7 +82,7 @@ with zipfile.ZipFile(release) as apk:
     if any(b'OndaComposeLabActivity' in apk.read(name) for name in apk.namelist() if name.endswith('.dex')):
         raise RuntimeError('Debug-only Compose laboratory present in release DEX')
 print('Variant isolation verified: native information in both APKs; debug lab excluded from release.')
-out=ROOT/'Onda-Player-1.0.2.apk'
+out=ROOT/'Onda-Player-1.0.3.apk'
 shutil.copyfile(built,out)
 run(JAVA,'-jar',tools/'lib/apksigner.jar','verify','--verbose',out)
 run(tools/('zipalign.exe' if sys.platform=='win32' else 'zipalign'),'-c','4',out)

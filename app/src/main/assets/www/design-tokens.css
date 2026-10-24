@@ -146,3 +146,7 @@ html[data-theme] .bottom-dock.has-standalone-nav #player-bar{background:var(--co
 /* Vinil: disco preto em todos os temas (antes pegava as cores do tema e ficava verde no Clássico e branco no Branco). */
 :root[data-theme]{--color-vinyl-base:#0B0B0B;--color-vinyl-groove:#181818;--color-vinyl-groove-2:#050505;--color-vinyl-edge:#262626;--color-vinyl-shine-rgb:255,255,255;--color-vinyl-hole:#0B0B0B;--shadow-vinyl:0 18px 40px rgba(0,0,0,.45)}
 :root[data-theme=light]{--shadow-vinyl:0 18px 40px rgba(0,0,0,.22)}
+
+/* 1.0.3: estrela das pastas favoritadas. */
+:root[data-theme]{--color-star:#F5C04A}
+:root[data-theme=light]{--color-star:#C58A00}

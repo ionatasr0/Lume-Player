@@ -1,9 +1,11 @@
 // Session-only descriptors. This module never writes music records or audio bytes.
+/** 1.0.3: miniatura do Android para uma música do índice (só no app; no navegador não há). */
+export function explorerThumb(entry,native=true){const loc=entry?.location;if(!native||loc?.kind!=='media'||!/^\d{1,18}$/.test(String(loc.id??''))||!/^[a-z0-9_-]{1,40}$/.test(String(loc.volume||'')))return '';return `native-audio-thumb/${loc.volume}/${loc.id}.jpg`;}
 export function shuffled(items,random=Math.random){const result=[...items];for(let i=result.length-1;i>0;i--){const j=Math.floor(random()*(i+1));[result[i],result[j]]=[result[j],result[i]];}return result;}
-export function createExplorerQueue({preview,getTracks,onPlay,onError=()=>{},release=()=>{},random=Math.random,yieldTask=()=>new Promise(r=>setTimeout(r,0))}){
+export function createExplorerQueue({preview,native=true,getTracks,onPlay,onError=()=>{},release=()=>{},random=Math.random,yieldTask=()=>new Promise(r=>setTimeout(r,0))}){
   let revision=0;
   const key=e=>e.uri||JSON.stringify(e.location);
-  const record=(e,id)=>({id,title:e.title||String(e.name).replace(/\.[^.]+$/,''),artist:e.artist||'Artista desconhecido',album:e.album||'',duration:Number(e.duration)||0,fileName:e.name,format:String(e.name).split('.').pop().toUpperCase(),mime:e.mime,fileSize:e.size,kind:'audio',preview:true,storageLabel:'No aparelho'});
+  const record=(e,id)=>({id,title:e.title||String(e.name).replace(/\.[^.]+$/,''),artist:e.artist||'Artista desconhecido',album:e.album||'',duration:Number(e.duration)||0,fileName:e.name,format:String(e.name).split('.').pop().toUpperCase(),mime:e.mime,fileSize:e.size,kind:'audio',preview:true,storageLabel:'No aparelho',artwork:explorerThumb(e,native)||undefined});
   return {
     cancel(){revision++;},
     async play({entries,chosen=null,shuffle=false,origin='Pasta',loadEntries=null}){

@@ -111,6 +111,13 @@ final class NativeMusicFiles {
   }
   static boolean referenced(Context c,String id){return MainActivity.validId(id)&&prefs(c).contains(id);}
   static boolean register(Context c,JSONObject record){String id=record.optString("id"),json=record.toString();return MainActivity.validId(id)&&(json.equals(prefs(c).getString(id,null))||prefs(c).edit().putString(id,json).commit());}
+  /** 1.0.3: várias referências numa gravação só (register grava uma por vez, com commit cada). */
+  static boolean registerAll(Context c,List<JSONObject> records){
+    if(records.isEmpty())return true;
+    SharedPreferences.Editor editor=prefs(c).edit();
+    for(JSONObject record:records){String id=record.optString("id");if(!MainActivity.validId(id))return false;editor.putString(id,record.toString());}
+    return editor.commit();
+  }
   static void forget(Context c,String id){if(MainActivity.validId(id))prefs(c).edit().remove(id).apply();}
   static JSONObject record(Context c,String id){
     if(!MainActivity.validId(id))return null;

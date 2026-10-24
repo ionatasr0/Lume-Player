@@ -30,7 +30,7 @@
     "test:beta-videos": "node tests/integration/beta10-videos-browser.cjs",
     "test:explorer": "node tests/integration/explorer2-browser.cjs"
   },
-  "androidVersion": "1.0.2",
+  "androidVersion": "1.0.3",
   "devDependencies": {
     "fake-indexeddb": "6.2.6",
     "jsdom": "30.1.3"

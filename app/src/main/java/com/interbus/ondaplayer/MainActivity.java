@@ -129,9 +129,20 @@ public final class MainActivity extends Activity {
             String id=name.substring("www/native-thumb/".length()).replaceFirst("\\.jpg$","");if(!validId(id))return blocked();
             return NativeThumbs.open(MainActivity.this,id);
           }
+          if(name.startsWith("www/native-audio-thumb/")){
+            // 1.0.3: capa de uma música do aparelho em Pastas, sem adicioná-la (miniatura do Android).
+            String[] parts=name.substring("www/native-audio-thumb/".length()).replaceFirst("\\.jpg$","").split("/");
+            if(parts.length!=2)return blocked();
+            return AudioArt.listThumb(MainActivity.this,parts[0],parts[1]);
+          }
           if(name.startsWith("www/native-art/")){
             String id=name.substring("www/native-art/".length()).replaceFirst("\\.jpg$","");
-            if(!validId(id)||!artFile(MainActivity.this,id).isFile())return blocked();
+            if(!validId(id))return blocked();
+            if(!artFile(MainActivity.this,id).isFile()){
+              // Adicionada pela leitura rápida: a capa sai da miniatura do Android e fica guardada.
+              JSONObject record=NativeMusicFiles.record(MainActivity.this,id);Uri source=record==null||!record.optBoolean("quickImport")?null:NativeMusicFiles.checkedUri(MainActivity.this,record);
+              if(source==null||AudioArt.libraryArt(MainActivity.this,source,artFile(MainActivity.this,id))==null)return blocked();
+            }
             return new WebResourceResponse("image/jpeg",null,200,"OK",Collections.singletonMap("Cache-Control","no-store"),new FileInputStream(artFile(MainActivity.this,id)));
           }
           String mime=mime(name);
@@ -447,7 +458,7 @@ public final class MainActivity extends Activity {
       if(!manager.isRequestPinAppWidgetSupported())return false;
       try{return manager.requestPinAppWidget(new ComponentName(MainActivity.this,"compact".equals(kind)?OndaCompactWidgetProvider.class:OndaWidgetProvider.class),null,null);}catch(RuntimeException e){return false;}
     }
-    @JavascriptInterface public String version(){return "1.0.2";}
+    @JavascriptInterface public String version(){return "1.0.3";}
     // 1.0 beta, Configurações: dados do aparelho só para mostrar e copiar; nada é enviado.
     @JavascriptInterface public String deviceInfo(){
       JSONObject info=new JSONObject();
@@ -578,6 +589,8 @@ public final class MainActivity extends Activity {
     @JavascriptInterface public void explorerSavedFolders(String request,String action,String item){if(validId(request)&&item!=null&&item.length()<65536)explorer.savedFolders(request,action,item);}
     @JavascriptInterface public void explorerList(String request,String location){if(validId(request)&&location!=null&&location.length()<16384)explorer.list(request,location);}
     @JavascriptInterface public void explorerImport(String request,String nodes,boolean recursive,boolean flac){if(!validId(request))return;if(nodes==null||nodes.length()>=2000000){explorer.error(request,"Seleção muito grande. Importe a pasta ou divida os arquivos em lotes menores.");return;}explorer.importNodes(request,nodes,recursive,flac);}
+    /** 1.0.3: estrela na pasta = adição rápida (sem SHA-256 do arquivo inteiro). */
+    @JavascriptInterface public void explorerAddQuick(String request,String nodes,boolean recursive,boolean flac){if(!validId(request))return;if(nodes==null||nodes.length()>=2000000){explorer.error(request,"Seleção muito grande. Adicione a pasta ou divida os arquivos em lotes menores.");return;}explorer.addQuick(request,nodes,recursive,flac);}
     @JavascriptInterface public void explorerValidate(String request,String ids){if(validId(request)&&ids!=null&&ids.length()<1000000)explorer.validate(request,ids);}
     @JavascriptInterface public boolean explorerLink(String target,String candidate,String hash){
       if(!validId(target)||!validId(candidate)||hash==null)return false;

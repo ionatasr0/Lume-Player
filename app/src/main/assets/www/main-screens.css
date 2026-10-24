@@ -57,7 +57,7 @@ html[data-theme] #folder-grid :is(.folder-row-wrap,.folder-row.is-own,.folder-it
 html[data-theme] #folder-grid :is(.folder-row,.folder-card){min-height:64px;border-radius:var(--radius-row);padding:8px 12px;gap:12px}
 html[data-theme] #folder-grid .folder-row strong{font-size:var(--font-row);font-weight:700}
 html[data-theme] #folder-grid .folder-row-icon{width:44px;height:44px;min-width:44px;border-radius:var(--radius-cover-mini);background:var(--color-active)}
-html[data-theme] body.explorer-open #library>.library-swipe,html[data-theme] body.explorer-open #library>.library-heading-layout>:not(#folder-source){display:none!important}
+html[data-theme] body.explorer-active #library>.library-swipe,html[data-theme] body.explorer-active #library>.library-heading-layout>:not(#folder-source){display:none!important}
 /* Search uses the same fields and track buttons, rearranged without cloning them. */
 html[data-theme] body[data-section=search] #library-tabs,html[data-theme] body[data-section=search] #drop-zone{display:none!important}
 html[data-theme] body[data-section=search] .library-heading-layout{display:grid;grid-template-columns:minmax(0,1fr) auto 44px;align-items:center;gap:18px 6px;margin-bottom:20px}

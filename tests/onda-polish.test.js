@@ -65,8 +65,9 @@ test('Explorer: cores só pelo tema, uma ação principal, resto no "⋯"',()=>{
   assert.doesNotMatch(css,/#f4f4f4|#d0e89d|background:#000\b|#171717|#252525/i,'sem cores fixas do tema escuro');
   assert.match(css,/var\(--text\)/);assert.match(css,/var\(--panel\)/);
   const js=www('android-explorer.js');
-  assert.match(js,/id="explorer-select-all" class="subtle-button">Selecionar tudo</,'selecionar tudo à vista');
-  assert.match(js,/id="explorer-import-folder" class="primary-button"/);
+  // 1.0.3: a seleção saiu; a ação da pasta é a estrela (favoritar = pôr na biblioteca).
+  assert.doesNotMatch(js,/explorer-select-all|explorer-import-selected/,'sem seleção por caixas');
+  assert.match(js,/id="explorer-play-all" class="primary-button"/);assert.match(js,/id="explorer-favorite" class="subtle-button explorer-favorite"/);
   assert.match(js,/menu\('Mais opções do Explorer','<button[^']*id="explorer-pick"/,'Selecionar arquivos fica no menu');
   assert.match(js,/<summary>Saiba mais<\/summary>/,'explicação longa recolhida');
   assert.match(js,/getElementById\('files-screen'\)\.append\(panel\)/,'Explorer mora dentro de Pastas');
@@ -102,8 +103,8 @@ test('Nada entra sozinho: "No aparelho" toca sem adicionar e só o que for marca
   assert.match(welcome,/profile\.scope!=='device'\|\|!autoAdd\(\)\|\|scanning/);
   assert.match(app,/if\(state\.autoAddDevice\)musicDiscoveryControls\?\.autoScan\?\.\(\);/);
   assert.match(html,/id="settings-auto-add" role="switch">/);assert.doesNotMatch(html,/id="settings-auto-add"[^>]*checked/);
-  // Abas de Pastas.
-  assert.match(html,/id="folder-source"[\s\S]*?data-source="library"[\s\S]*?data-source="device"/);
+  // 1.0.3: Pastas sem as abas "Na biblioteca / No aparelho" (abre direto no aparelho).
+  assert.doesNotMatch(html,/id="folder-source"/);
   // Tocar do aparelho: registro temporário no nativo, faixas externas (fora das contagens e da biblioteca).
   assert.match(js,/preview:typeof native\.explorerPreview==='function'/);
   assert.match(js,/kind:'everything'/);assert.match(js,/all:true/);

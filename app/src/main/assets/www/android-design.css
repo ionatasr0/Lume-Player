@@ -79,7 +79,7 @@ body[data-section=files] #library .library-toolbar,
 body[data-section=folders] #library :is(.library-toolbar,.library-tabs,.sort-control,.library-filter-menu,.drop-zone),
 body[data-section=search] #library .new-playlist-button{display:none!important}
 .library-filter-menu{margin-left:2px}
-#library:is(.is-collection,[data-filter=playlists],[data-filter=videos],[data-filter=albums],[data-filter=artists],[data-filter=genres]) .library-filter-menu{display:none}
+#library:is(.is-collection,[data-filter=playlists],[data-filter=videos],[data-filter=albums],[data-filter=artists],[data-filter=starred]) .library-filter-menu{display:none}
 .library-filter-menu .library-flac-filter{display:flex;align-items:center;gap:10px;min-height:44px;margin:0;padding:0 12px;border-radius:var(--radius-control);font-size:var(--font-row);cursor:pointer}
 .library-filter-menu .library-flac-filter input{width:18px;height:18px;margin:0}
 
