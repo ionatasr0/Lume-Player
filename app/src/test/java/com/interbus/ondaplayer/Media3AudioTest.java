@@ -56,18 +56,25 @@ public class Media3AudioTest {
     assertTrue(formats.toString(),formats.contains(MimeTypes.AUDIO_MPEG));assertTrue(formats.toString(),formats.contains(MimeTypes.AUDIO_FLAC));assertTrue(renderer.sampleBufferReadCount>0);
   }
   @Test public void productionSourcesSniffLegacyExtensionsAndLeaveOriginalsUntouched()throws Exception{
+    productionSourcesPreserveOriginals(true);
+  }
+  @Test public void productionFlacExtractionDoesNotDependOnNormalization()throws Exception{
+    productionSourcesPreserveOriginals(false);
+  }
+  private void productionSourcesPreserveOriginals(boolean normalization)throws Exception{
     controller.close();Context context=RuntimeEnvironment.getApplication();
     OndaAudioController.NativeSources sources=new OndaAudioController.NativeSources(context);
     for(String id:Arrays.asList("a","b")){File target=MainActivity.musicFile(context,id);target.getParentFile().mkdirs();Files.copy(files.get(id).toPath(),target.toPath(),java.nio.file.StandardCopyOption.REPLACE_EXISTING);}
     renderer=new FakeRenderer(C.TRACK_TYPE_AUDIO);
     player=new ExoPlayer.Builder(context,(handler,video,audio,text,metadata)->new Renderer[]{renderer}).setMediaSourceFactory(sources.factory()).setClock(new FakeClock(true)).build();
-    controller=new OndaAudioController(player,sources);controller.synchronize(queue("a","b"),track("a"));
+    controller=new OndaAudioController(player,sources);controller.loudness.setEnabled(normalization);controller.synchronize(queue("a","b"),track("a"));
     assertTrue("timeline construction must defer source access",sources.opened.isEmpty());
     controller.select("a",0,true);TestPlayerRunHelper.runUntilPlaybackState(player,Player.STATE_ENDED);
     assertEquals(Uri.fromFile(MainActivity.musicFile(context,"b")),sources.opened.get("b"));
     for(String id:Arrays.asList("a","b"))assertArrayEquals(Files.readAllBytes(files.get(id).toPath()),Files.readAllBytes(MainActivity.musicFile(context,id).toPath()));
     List<String> formats=new ArrayList<>();for(Format format:renderer.getFormatsRead())formats.add(format.sampleMimeType);
     assertTrue(formats.contains(MimeTypes.AUDIO_MPEG));assertTrue(formats.contains(MimeTypes.AUDIO_FLAC));
+    assertEquals(normalization,controller.loudness.enabled());
   }
   @Test public void metadataAndQueueEditsRetainTheEngineAndCurrentPosition()throws Exception{
     controller.synchronize(queue("a","b","c"),track("b"));controller.select("b",80,false);
