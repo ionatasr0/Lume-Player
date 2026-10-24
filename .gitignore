@@ -6,3 +6,4 @@ local.properties
 *.apk
 *.apk.idsig
 node_modules/
+.kotlin/

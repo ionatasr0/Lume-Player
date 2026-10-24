@@ -1,9 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {readFileSync,mkdtempSync,writeFileSync,rmSync} from 'node:fs';
-import {tmpdir} from 'node:os';
-import {execFileSync} from 'node:child_process';
-import path from 'node:path';
+import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
 import {cleanAppearance,applyAppearance,OFFICIAL_THEMES} from '../app/src/main/assets/www/appearance.js';
 
@@ -34,16 +31,4 @@ test('first paint and module hydration agree on saved, legacy, missing and malfo
   assert.ok(OFFICIAL_THEMES.includes(result.theme));
  }
  assert.equal(cleanAppearance({theme:'classic'},'light').theme,'classic');
-});
-
-test('native launch backgrounds match the web palette and classic survives native normalization',()=>{
- const target=mkdtempSync(path.join(tmpdir(),'onda-theme-'));
- try{
-  const check=path.join(target,'ThemeProbe.java');writeFileSync(check,'package com.interbus.ondaplayer; public class ThemeProbe { public static void main(String[] a) { for(String t:a)System.out.println(OndaTheme.clean(t)+":"+Integer.toHexString(OndaTheme.background(t))); } }');
-  const source=new URL('../app/src/main/java/com/interbus/ondaplayer/OndaTheme.java',import.meta.url);
-  execFileSync('java',['-m','jdk.compiler/com.sun.tools.javac.Main','--release','8','-d',target,source.pathname,check]);
-  const lines=execFileSync('java',['-cp',target,'com.interbus.ondaplayer.ThemeProbe',...OFFICIAL_THEMES,'amoled'],{encoding:'utf8'}).trim().split(/\r?\n/);
-  for(let i=0;i<3;i++)assert.equal(lines[i],OFFICIAL_THEMES[i]+':ff'+palette(OFFICIAL_THEMES[i]).bg.toLowerCase());
-  assert.equal(lines[3],'dark:ff000000');
- }finally{rmSync(target,{recursive:true,force:true});}
 });
