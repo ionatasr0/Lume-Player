@@ -460,6 +460,8 @@ public final class MainActivity extends Activity {
     }
     @JavascriptInterface public String version(){return "1.0.3";}
     // 1.0 beta, Configurações: dados do aparelho só para mostrar e copiar; nada é enviado.
+    /** Operação FLAC nativo: formato do arquivo, decodificador, PCM entregue ao Android, caminho e saída. */
+    @JavascriptInterface public String playbackDiagnostics(){return PlaybackService.playbackDiagnostics(MainActivity.this);}
     @JavascriptInterface public String deviceInfo(){
       JSONObject info=new JSONObject();
       try{

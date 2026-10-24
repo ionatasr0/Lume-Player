@@ -26,7 +26,10 @@ final class OndaAudioController implements AutoCloseable {
     this(context,sources,loudness,new AudioLabBackend(DspConfigStore.read(context),()->PlaybackService.audioLabChanged()));
   }
   private OndaAudioController(Context context,NativeSources sources,OndaLoudness loudness,AudioLabBackend audioLab){
-    this(new ExoPlayer.Builder(context,new LoudnessRenderers(context,loudness,audioLab))
+    this(context,sources,loudness,audioLab,new LoudnessRenderers(context,loudness,audioLab));
+  }
+  private OndaAudioController(Context context,NativeSources sources,OndaLoudness loudness,AudioLabBackend audioLab,LoudnessRenderers renderers){
+    this(new ExoPlayer.Builder(context,renderers)
       .setMediaSourceFactory(sources.factory())
       .setAudioAttributes(new AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MUSIC).build(),true)
       .setHandleAudioBecomingNoisy(true).setWakeMode(C.WAKE_MODE_LOCAL).build(),sources,loudness,audioLab);
@@ -35,6 +38,7 @@ final class OndaAudioController implements AutoCloseable {
       .setTrackTypeDisabled(C.TRACK_TYPE_VIDEO,true)
       .setAudioOffloadPreferences(new TrackSelectionParameters.AudioOffloadPreferences.Builder()
         .setAudioOffloadMode(TrackSelectionParameters.AudioOffloadPreferences.AUDIO_OFFLOAD_MODE_DISABLED).build()).build());
+    this.renderers=renderers;
   }
   OndaAudioController(Player player,Resolver resolver){this(player,resolver,new OndaLoudness());}
   OndaAudioController(Player player,Resolver resolver,OndaLoudness loudness){this(player,resolver,loudness,new AudioLabBackend(DspConfig.preset("flat",false),()->{}));}
@@ -45,10 +49,41 @@ final class OndaAudioController implements AutoCloseable {
     private final AudioLabBackend audioLab;
     LoudnessRenderers(Context context,OndaLoudness loudness,AudioLabBackend audioLab){super(context);this.loudness=loudness;this.audioLab=audioLab;}
     @Override protected androidx.media3.exoplayer.audio.AudioSink buildAudioSink(Context context,boolean enableFloatOutput,boolean enableAudioTrackPlaybackParams){
-      return new androidx.media3.exoplayer.audio.DefaultAudioSink.Builder(context).setEnableFloatOutput(false) // Custom chain is on Media3 PCM16; internal DSP uses double.
+      // Caminho processado (o de sempre): PCM 16 bits com o processador do Onda e o Sonic (velocidade).
+      androidx.media3.exoplayer.audio.AudioSink processed=new androidx.media3.exoplayer.audio.DefaultAudioSink.Builder(context).setEnableFloatOutput(false) // Custom chain is on Media3 PCM16; internal DSP uses double.
         .setEnableAudioTrackPlaybackParams(enableAudioTrackPlaybackParams)
         .setAudioProcessors(new androidx.media3.common.audio.AudioProcessor[]{new OndaDspAudioProcessor(loudness,audioLab)}).build();
+      // Operação FLAC nativo: caminho fiel. Saída float, sem processador próprio: 24 bits chegam ao Android inteiros.
+      androidx.media3.exoplayer.audio.AudioSink faithful=new androidx.media3.exoplayer.audio.DefaultAudioSink.Builder(context).setEnableFloatOutput(true)
+        .setEnableAudioTrackPlaybackParams(enableAudioTrackPlaybackParams).build();
+      sink=new OndaAudioSink(processed,faithful,()->fidelity.faithful(loudness,audioLab));
+      return sink;
     }
+    final Fidelity fidelity=new Fidelity();
+    volatile OndaAudioSink sink;
+  }
+  /** Ajustes que decidem o caminho do áudio, lidos na thread de reprodução (por isso voláteis). */
+  static final class Fidelity {
+    volatile boolean hiRes;
+    volatile float speed=1f;
+    String blocker(OndaLoudness loudness,AudioLabBackend lab){return HiResPolicy.blocker(hiRes,loudness.enabled(),lab.config().enabled,loudness.boost(),speed);}
+    boolean faithful(OndaLoudness loudness,AudioLabBackend lab){return blocker(loudness,lab).isEmpty();}
+  }
+  private LoudnessRenderers renderers;
+  Fidelity fidelity(){return renderers!=null?renderers.fidelity:null;}
+  OndaAudioSink sink(){return renderers!=null?renderers.sink:null;}
+  /**
+   * Os ajustes mudaram e o caminho em uso não é mais o pedido: prepara a faixa atual de novo, na
+   * mesma posição. Assim o decodificador volta a negociar float ou 16 bits. Uma pausa curta é esperada.
+   */
+  boolean reapplyAudioPath(){
+    OndaAudioSink current=sink();
+    if(closed||current==null||!current.needsReconfigure()||!(player instanceof ExoPlayer))return false;
+    ExoPlayer exo=(ExoPlayer)player;
+    if(exo.getPlaybackState()==Player.STATE_IDLE||exo.getMediaItemCount()==0)return false;
+    int index=exo.getCurrentMediaItemIndex();long position=exo.getCurrentPosition();boolean play=exo.getPlayWhenReady();
+    exo.stop();exo.prepare();exo.seekTo(index,Math.max(0,position));exo.setPlayWhenReady(play);
+    return true;
   }
   Player player(){return player;}
   private void requireOpen(){if(closed)throw new IllegalStateException("Audio controller released");}

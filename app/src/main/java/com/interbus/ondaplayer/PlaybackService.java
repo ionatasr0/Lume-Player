@@ -27,6 +27,7 @@ public final class PlaybackService extends MediaSessionService {
   private OndaAudioController controller;
   private Player player;
   private NativeEqualizer equalizer;
+  private PlaybackDiagnostics diagnostics;
   private final Runnable labPublisher=()->{
     if(this.closing||controller==null||equalizer==null)return;
     AudioLabBackend lab=controller.audioLab;
@@ -95,6 +96,9 @@ public final class PlaybackService extends MediaSessionService {
     controller.loudness.setEnabled(normalizationEnabled(this));
     player.setPlaybackSpeed(speed(this));
     controller.loudness.setBoost(boost(this));fadeEnabled=fadeEnabled(this);fadeMs=fadeMs(this);
+    // Operação FLAC nativo: caminho do áudio (processado ou fiel) e o diagnóstico do que está tocando.
+    OndaAudioController.Fidelity fidelity=controller.fidelity();if(fidelity!=null){fidelity.hiRes=hiRes(this);fidelity.speed=speed(this);}
+    diagnostics=new PlaybackDiagnostics(this,controller);if(player instanceof ExoPlayer)((ExoPlayer)player).addAnalyticsListener(diagnostics);
     DefaultMediaNotificationProvider provider=new DefaultMediaNotificationProvider.Builder(this).setNotificationId(NOTIFICATION).setChannelId("onda_playback").build();
     provider.setSmallIcon(R.drawable.ic_wave);setMediaNotificationProvider(provider);
     SessionTransport transport=new SessionTransport(player,new SessionTransport.Commands(){
@@ -208,7 +212,11 @@ public final class PlaybackService extends MediaSessionService {
       // 0.200: Forçar volume (100% a 300%) e fade in/out do Onda Labs.
       case "boost":setBoost(this,(float)data.optDouble("value",1));controller.loudness.setBoost(boost(this));emit(true);break;
       case "fade":setFade(this,data.optBoolean("enabled",false),data.optLong("ms",FadePolicy.DEFAULT_MS));fadeEnabled=fadeEnabled(this);fadeMs=fadeMs(this);if(!fadeEnabled){fadeGain=1f;applyVolume();}else startFade();emit(true);break;
+      // Operação FLAC nativo: "Saída em alta resolução" (Configurações › Seu som).
+      case "hires":setHiRes(this,data.optBoolean("enabled",false));emit(true);break;
     }
+    // Ajustes que decidem entre o caminho processado e o fiel: aplica na hora, na mesma posição.
+    switch(action){case "speed":case "normalize":case "boost":case "audioLab":case "hires":refreshFidelity();break;default:break;}
   }
 
   private boolean temporaryQueue;
@@ -477,6 +485,19 @@ public final class PlaybackService extends MediaSessionService {
   static int fadeMs(Context context){return FadePolicy.clamp(context.getSharedPreferences("onda_audio",MODE_PRIVATE).getInt("fadeMs",FadePolicy.DEFAULT_MS));}
   static void setFade(Context context,boolean enabled,long ms){context.getSharedPreferences("onda_audio",MODE_PRIVATE).edit().putBoolean("fade",enabled).putInt("fadeMs",FadePolicy.clamp(ms)).apply();}
   static float clampSpeed(float value){return Float.isNaN(value)?1f:Math.max(.5f,Math.min(2f,Math.round(value*100)/100f));}
+  private void refreshFidelity(){
+    if(controller==null)return;OndaAudioController.Fidelity fidelity=controller.fidelity();
+    if(fidelity!=null){fidelity.hiRes=hiRes(this);fidelity.speed=speed(this);}
+    controller.reapplyAudioPath();
+  }
+  static boolean hiRes(Context context){return context.getSharedPreferences("onda_audio",MODE_PRIVATE).getBoolean("hiRes",false);}
+  static void setHiRes(Context context,boolean enabled){context.getSharedPreferences("onda_audio",MODE_PRIVATE).edit().putBoolean("hiRes",enabled).apply();}
+  /** Diagnóstico da reprodução para Configurações (JSON). Sem serviço ativo, só o ajuste salvo. */
+  static String playbackDiagnostics(Context context){
+    PlaybackService service=instance;
+    if(service!=null&&service.diagnostics!=null&&!service.closing)return service.diagnostics.snapshot().toString();
+    try{return new org.json.JSONObject().put("hiRes",hiRes(context)).put("idle",true).toString();}catch(org.json.JSONException e){return "{}";}
+  }
   static float speed(Context context){return clampSpeed(context.getSharedPreferences("onda_audio",MODE_PRIVATE).getFloat("speed",1f));}
   static void setSpeed(Context context,float value){context.getSharedPreferences("onda_audio",MODE_PRIVATE).edit().putFloat("speed",clampSpeed(value)).apply();}
   static boolean normalizationEnabled(Context context){return context.getSharedPreferences("onda_audio",MODE_PRIVATE).getBoolean("normalize",true);}

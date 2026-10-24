@@ -28,7 +28,9 @@
     "test:beta-player": "node tests/integration/beta10-player-browser.cjs",
     "test:beta-settings": "node tests/integration/beta10-settings-browser.cjs",
     "test:beta-videos": "node tests/integration/beta10-videos-browser.cjs",
-    "test:explorer": "node tests/integration/explorer2-browser.cjs"
+    "test:explorer": "node tests/integration/explorer2-browser.cjs",
+    "test:flac-native": "sh tests/flac-native/run.sh",
+    "test:flac-diagnostics": "node tests/integration/flac-diagnostics-browser.cjs"
   },
   "androidVersion": "1.0.3",
   "devDependencies": {
