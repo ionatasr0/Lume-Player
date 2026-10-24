@@ -26,11 +26,11 @@ class OndaDeviceInfoActivity : ComponentActivity() {
             target.setPadding(bars.left, bars.top, bars.right, bars.bottom)
             insets
         }
+        setContentView(root) // Create the decor and install Android owners before querying its controller.
         WindowCompat.getInsetsController(window, root).apply {
             isAppearanceLightStatusBars = theme == "light"
             isAppearanceLightNavigationBars = theme == "light"
         }
-        setContentView(root)
         view.setContent { DeviceInfoScreen(state, theme, onBack = { finish() }, onCopy = {
             val copied = try {
                 val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
