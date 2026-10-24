@@ -108,8 +108,9 @@
 .explorer-screen{grid-template-columns:minmax(0,1fr)}
 #explorer-roots,#explorer-browser,.explorer-row,.explorer-list{min-width:0}
 .explorer-screen:has(#explorer-roots[hidden]) .explorer-top>.onda-menu{display:none}
-.explorer-selection{flex-wrap:nowrap}
-.explorer-selection>button{flex:none;white-space:nowrap}
+.explorer-selection{flex-wrap:wrap}
+.explorer-selection>button{flex:0 1 auto;max-width:100%;white-space:normal}
 #explorer-roots,#explorer-browser{grid-template-columns:minmax(0,1fr)}
 .explorer-filters{grid-template-columns:minmax(120px,1fr) minmax(0,max-content) minmax(0,max-content)}
 .explorer-filters select{max-width:132px}
+

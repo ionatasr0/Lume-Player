@@ -18,6 +18,10 @@ import java.util.*;
 import org.json.JSONObject;
 
 public final class MainActivity extends Activity {
+  static boolean hasPlayableTrack(Context context,String id){
+    return validId(id)&&(ExternalOpen.has(id)||NativeMusicFiles.uri(context,id)!=null||(!NativeMusicFiles.referenced(context,id)||NativeMusicFiles.legacyFallback(context,id))&&musicFile(context,id).isFile()||OndaVault.has(context,id));
+  }
+
   static final String ORIGIN = "https://appassets.androidplatform.net/";
   private static WeakReference<MainActivity> active = new WeakReference<>(null);
   /** App na tela (entre onResume e onPause): só então o serviço envia a posição a cada 0,5 s. */
@@ -657,7 +661,7 @@ public final class MainActivity extends Activity {
     @JavascriptInterface public void resolveMusic(String requestId,String tokens){
       if(validId(requestId)&&tokens!=null&&tokens.length()<2000000)musicDiscovery.resolve(requestId,tokens);
     }
-    @JavascriptInterface public boolean hasTrack(String id){return validId(id)&&(NativeMusicFiles.uri(MainActivity.this,id)!=null||(!NativeMusicFiles.referenced(MainActivity.this,id)||NativeMusicFiles.legacyFallback(MainActivity.this,id))&&musicFile(MainActivity.this,id).isFile()||OndaVault.has(MainActivity.this,id));}
+    @JavascriptInterface public boolean hasTrack(String id){return hasPlayableTrack(MainActivity.this,id);}
     @JavascriptInterface public boolean commitLinkedTrack(String id){
       if(!validId(id)||!NativeMusicFiles.commitLink(MainActivity.this,id))return false;
       main.post(()->{PlaybackService service=PlaybackService.instance;if(service==null||!service.usesLegacySource(id))NativeMusicFiles.cleanupCommitted(MainActivity.this,id);});return true;
