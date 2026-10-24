@@ -498,6 +498,23 @@ public final class PlaybackService extends MediaSessionService {
     if(fidelity!=null)fidelity.speed=speed(this);
     controller.reapplyAudioPath();
   }
+  /**
+   * Objetivo 3 (gerenciador de arquivos, thread principal): antes de mexer no arquivo da música que
+   * está tocando, pausa; devolve se estava tocando. Depois, reabre a fonte no mesmo ponto.
+   */
+  static boolean holdForFile(String id){
+    PlaybackService s=instance;
+    if(s==null||s.closing||s.current==null||id==null||!id.equals(s.current.optString("id"))||s.player.getMediaItemCount()==0)return false;
+    boolean was=s.player.getPlayWhenReady();if(was)s.pause();return was;
+  }
+  static void reopenAfterFile(String id,boolean play){
+    PlaybackService s=instance;
+    if(s==null||s.closing||id==null)return;
+    if(s.normalizer!=null)s.normalizer.forget(id);
+    if(s.current==null||!id.equals(s.current.optString("id"))||s.player.getMediaItemCount()==0)return;
+    long at=s.position();s.player.stop();s.player.prepare();s.player.seekTo(at);
+    if(play)s.play();else s.emit(true);
+  }
   /** Diagnóstico da reprodução para Configurações (JSON). Sem serviço ativo, só o ajuste salvo. */
   static String playbackDiagnostics(Context context){
     PlaybackService service=instance;

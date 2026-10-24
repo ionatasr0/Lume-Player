@@ -42,6 +42,7 @@ import {cleanQueue,restoreQueue,removeFromQueue,moveInQueue,addToQueue,playbackC
 import {setupQueueView} from './queue-ui.js';
 import {albumKey,groupAlbums,filterAlbums,sortAlbumTracks,hasAlbum,supplementTags,cleanTrackEdit} from './track-metadata.js';
 import {setupTrackEditor} from './track-editor.js';
+import {setupMusicFile,applyFileResult} from './music-file.js';
 import {setupQueuePages,nextQueueTrack,renderQueixo} from './android-queue-pages.js';
 import {commitDirectTracks,isDirectTrack} from './android-library.js';
 import {setupMusicDiscovery} from './music-discovery-ui.js';
@@ -101,7 +102,7 @@ let explorerControls=null,explorerOpen=false,welcomeControls=null;
 const updateExplorerHint=()=>explorerControls?.showHint(state.section==='files'&&!explorerOpen&&state.tracks.filter(t=>!t.demo).length<10);
 const serializeLibraryMutation=createLibraryMutationQueue();
 let libraryFlacOnly=false;
-let playlists=null,logoGreeting=null,navigation=null,queueViews=[],trackEditor=null,playerPages=null,albumSelection=null;
+let playlists=null,logoGreeting=null,navigation=null,queueViews=[],trackEditor=null,musicFile=null,playerPages=null,albumSelection=null;
 const systemMotion=matchMedia('(prefers-reduced-motion: reduce)');
 const motionAllowed=()=>state.animations && !systemMotion.matches;
 const libraryFilters=['all','albums','artists','starred','favorites','playlists','imports'];
@@ -1145,7 +1146,21 @@ function setupWorkspace() {
     },
     onChange:track=>{if(track.id===state.currentId){updateCurrentMetadata(track);audio.updateMetadata?.(track);updateFavorites();document.title=`${track.title} · ONDA`;}renderLibrary();renderQueue();saveSettings();},notify:toast
   });
-  $('track-edit').addEventListener('click',()=>{const id=playlists.menuTrack;$('track-menu').close();trackEditor.open(id);});
+  // Objetivo 3: no APK, "Editar arquivo" abre a tela nativa (informações no arquivo, renomear, excluir).
+  musicFile=setupMusicFile({getTracks:()=>state.tracks});
+  $('track-edit').addEventListener('click',()=>{const id=playlists.menuTrack;$('track-menu').close();if(musicFile.open(state.tracks.find(track=>track.id===id)))return;trackEditor.open(id);});
+  globalThis.__ondaFileManager=async result=>{
+    const track=state.tracks.find(t=>t.id===result?.id);if(!track)return;
+    if(result.deleted){
+      deletionId=track.id;await removeTrack();
+      toast(result.trash?'Arquivo enviado para a lixeira do Android e removido da biblioteca.':'Arquivo excluído do aparelho e removido da biblioteca.');return;
+    }
+    const next=applyFileResult(track,result);if(!next)return;
+    Object.assign(track,next);
+    try{await dbReady;if(db){await dbRequest('readwrite',store=>store.put(toRecord(track)));savedTrackIds.add(track.id);}}catch{}
+    if(track.id===state.currentId){updateCurrentMetadata(track);audio.updateMetadata?.(track);updateFavorites();document.title=`${track.title} · ONDA`;}
+    renderLibrary();renderQueue();saveSettings();
+  };
   $('album-grid').addEventListener('click',event=>{const card=event.target.closest('[data-open-album]');if(card){albumSelection=card.dataset.openAlbum;renderLibrary();$('album-back').focus({preventScroll:true});}});
   $('album-back').addEventListener('click',()=>{albumSelection=null;renderLibrary();$('tab-albums').focus({preventScroll:true});});
   $('folder-grid').addEventListener('click',event=>{

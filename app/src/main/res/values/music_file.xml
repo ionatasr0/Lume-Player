@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <item name="onda_music_file" type="id" />
+    <string name="music_file_title">Arquivo da música</string>
+</resources>
