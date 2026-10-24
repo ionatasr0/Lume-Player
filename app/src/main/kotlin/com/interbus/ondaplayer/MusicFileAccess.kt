@@ -427,6 +427,6 @@ internal class MusicFileAccess(private val context: Context, val id: String) {
     }
 
     companion object {
-        const val NO_WRITE = "Sem permissão para alterar este arquivo. Em Pastas, adicione a pasta de novo e permita alterações."
+        const val NO_WRITE = "O Android não permite que o Onda altere este arquivo neste local (comum em cartões de memória no Android 8 e 9). Nada foi mudado."
     }
 }

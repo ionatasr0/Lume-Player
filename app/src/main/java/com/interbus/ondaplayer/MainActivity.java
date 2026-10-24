@@ -218,11 +218,6 @@ public final class MainActivity extends Activity {
     if(fullscreenController!=null)fullscreenController.hide();
   }
 
-  /** Objetivo 3: guarda também a permissão de escrita quando o seletor concede (editar e excluir depois). */
-  private void takeReadWrite(Uri uri,Intent data){
-    int flags=Intent.FLAG_GRANT_READ_URI_PERMISSION|(data!=null?data.getFlags()&Intent.FLAG_GRANT_WRITE_URI_PERMISSION:0);
-    try{getContentResolver().takePersistableUriPermission(uri,flags);}catch(SecurityException e){getContentResolver().takePersistableUriPermission(uri,Intent.FLAG_GRANT_READ_URI_PERMISSION);}
-  }
   @Override protected void onActivityResult(int request,int result,Intent data) {
     super.onActivityResult(request,result,data);
     if(request==OndaMusicFileActivity.REQUEST){
@@ -238,7 +233,7 @@ public final class MainActivity extends Activity {
       if(result!=RESULT_OK||data==null||data.getData()==null){explorer.error(id,"Seleção cancelada. Suas pastas foram mantidas.");return;}
       Uri tree=data.getData();try{
         if(!NativeMusicFiles.validTree(tree)||(data.getFlags()&Intent.FLAG_GRANT_READ_URI_PERMISSION)==0)throw new SecurityException();
-        takeReadWrite(tree,data);
+        getContentResolver().takePersistableUriPermission(tree,Intent.FLAG_GRANT_READ_URI_PERMISSION);
         if(!NativeMusicFiles.hasTreePermission(this,tree)||!NativeMusicFiles.rememberTree(this,tree))throw new IOException();
         explorer.selectedTree(id,tree);
       }catch(Exception e){explorer.error(id,"O Android não autorizou esta pasta. Selecione uma pasta local permitida.");}return;
@@ -257,7 +252,7 @@ public final class MainActivity extends Activity {
         if(!NativeMusicFiles.validTree(tree))throw new SecurityException();
         int read=data.getFlags()&Intent.FLAG_GRANT_READ_URI_PERMISSION;
         if(read==0)throw new SecurityException();
-        takeReadWrite(tree,data);
+        getContentResolver().takePersistableUriPermission(tree,Intent.FLAG_GRANT_READ_URI_PERMISSION);
         if(!NativeMusicFiles.hasTreePermission(this,tree)||!NativeMusicFiles.rememberTree(this,tree))throw new IOException();
         libraryEngine.addFolder(id,tree);
       }catch(Exception e){libraryEngine.error(id,"Não foi possível manter a leitura desta pasta. Selecione uma pasta permitida pelo Android e autorize o acesso.");}
@@ -270,7 +265,7 @@ public final class MainActivity extends Activity {
       List<Uri> readable=new ArrayList<>();int unavailable=0;
       for(Uri uri:selected)try{
         int read=data.getFlags()&Intent.FLAG_GRANT_READ_URI_PERMISSION;if(read==0||!"content".equals(uri.getScheme()))throw new SecurityException();
-        takeReadWrite(uri,data);
+        getContentResolver().takePersistableUriPermission(uri,Intent.FLAG_GRANT_READ_URI_PERMISSION);
         if(!NativeMusicFiles.rememberDocument(this,uri))throw new IOException();readable.add(uri);
       }catch(Exception e){unavailable++;}
       if(readable.isEmpty()){musicDiscovery.error(id,"document_permission","Não foi possível manter acesso aos originais. Escolha arquivos locais no seletor do Android e permita a leitura.");return;}
@@ -284,7 +279,7 @@ public final class MainActivity extends Activity {
       try{
         int read=data.getFlags()&Intent.FLAG_GRANT_READ_URI_PERMISSION;
         if(read==0)throw new SecurityException();
-        takeReadWrite(tree,data);
+        getContentResolver().takePersistableUriPermission(tree,Intent.FLAG_GRANT_READ_URI_PERMISSION);
         if(!NativeMusicFiles.rememberTree(this,tree))throw new IOException();
         musicDiscovery.scanFolder(id,flac,tree);
       }catch(Exception e){musicDiscovery.error(id,"folder_permission","Não foi possível manter o acesso à pasta. Escolha a pasta novamente e toque em Usar esta pasta.");}
@@ -580,7 +575,7 @@ public final class MainActivity extends Activity {
     @JavascriptInterface public void explorerChooseTree(String request){if(!validId(request))return;main.post(()->{
       if(pendingExplorerTree!=null){explorer.error(request,"Conclua a seleção anterior.");return;}
       pendingExplorerTree=request;Intent picker=new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE);
-      picker.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION|Intent.FLAG_GRANT_WRITE_URI_PERMISSION|Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION|Intent.FLAG_GRANT_PREFIX_URI_PERMISSION);
+      picker.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION|Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION|Intent.FLAG_GRANT_PREFIX_URI_PERMISSION);
       picker.putExtra(Intent.EXTRA_LOCAL_ONLY,true);
       try{startActivityForResult(picker,49);}catch(ActivityNotFoundException e){pendingExplorerTree=null;explorer.error(request,"Seletor de pastas indisponível neste Android.");}
     });}
@@ -595,7 +590,7 @@ public final class MainActivity extends Activity {
         if(pendingLibraryFolder!=null){libraryEngine.error(request,"Conclua a seleção de pasta anterior.");return;}
         pendingLibraryFolder=request;
         Intent picker=new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE);
-        picker.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION|Intent.FLAG_GRANT_WRITE_URI_PERMISSION|Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION|Intent.FLAG_GRANT_PREFIX_URI_PERMISSION);
+        picker.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION|Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION|Intent.FLAG_GRANT_PREFIX_URI_PERMISSION);
         picker.putExtra(Intent.EXTRA_LOCAL_ONLY,true);
         try{startActivityForResult(picker,46);}catch(ActivityNotFoundException e){pendingLibraryFolder=null;libraryEngine.error(request,"O seletor nativo de pastas não está disponível neste Android.");}
       });
@@ -618,7 +613,7 @@ public final class MainActivity extends Activity {
         if(pendingFolderRequest!=null){musicDiscovery.error(requestId,"busy","Conclua a seleção de pasta anterior.");return;}
         pendingFolderRequest=requestId;pendingFolderFlac=flacOnly;
         Intent picker=new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE);
-        picker.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION|Intent.FLAG_GRANT_WRITE_URI_PERMISSION|Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION|Intent.FLAG_GRANT_PREFIX_URI_PERMISSION);
+        picker.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION|Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION|Intent.FLAG_GRANT_PREFIX_URI_PERMISSION);
         Uri initial=MusicStorage.initialSdMusic(MainActivity.this);
         if(initial!=null)picker.putExtra(android.provider.DocumentsContract.EXTRA_INITIAL_URI,initial);
         try{startActivityForResult(picker,44);}catch(ActivityNotFoundException e){pendingFolderRequest=null;musicDiscovery.error(requestId,"picker_unavailable","O seletor de pastas não está disponível. Use Escolher arquivos.");}
@@ -636,7 +631,7 @@ public final class MainActivity extends Activity {
         // the user's FLAC filter after selection, before the review or any addition.
         picker.putExtra(Intent.EXTRA_MIME_TYPES,onlyVideos?new String[]{"video/*"}:new String[]{"audio/*","application/ogg","application/octet-stream"});
         picker.putExtra(Intent.EXTRA_ALLOW_MULTIPLE,true);picker.putExtra(Intent.EXTRA_LOCAL_ONLY,true);
-        picker.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION|Intent.FLAG_GRANT_WRITE_URI_PERMISSION|Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);
+        picker.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION|Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);
         try{startActivityForResult(picker,45);}catch(ActivityNotFoundException e){pendingDocumentsRequest=null;musicDiscovery.error(requestId,"picker_unavailable","O seletor de arquivos do Android não está disponível.");}
       });
     }
