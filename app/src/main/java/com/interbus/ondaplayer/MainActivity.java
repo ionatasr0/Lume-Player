@@ -463,6 +463,9 @@ public final class MainActivity extends Activity {
       }catch(org.json.JSONException ignored){}
       return info.toString();
     }
+    @JavascriptInterface public boolean openDeviceInfo(String theme,int trackCount){
+      return DeviceInfoNavigator.open(MainActivity.this,theme,trackCount,deviceInfo());
+    }
     // 1.0 beta — Biblioteca › Vídeos e player de vídeo.
     @JavascriptInterface public String deviceVideos(){return DeviceVideos.list(MainActivity.this).toString();}
     @JavascriptInterface public String openDeviceVideo(String mediaId){String id=DeviceVideos.register(MainActivity.this,mediaId);return id==null?"":id;}

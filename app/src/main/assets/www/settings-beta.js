@@ -87,6 +87,18 @@ export function setupSettingsBeta({root,bridge=globalThis.OndaAndroid,trackCount
   const list=el(doc,'dl','settings-device-list');
   const note=el(doc,'p','settings-device-note','Copie e cole ao reportar um problema. Nada é enviado sozinho.');
   device.append(deviceHead,list,note);
+  // Progressive enhancement: existing rows/copy remain usable on web and older APKs.
+  if(typeof bridge?.openDeviceInfo==='function'){
+    const details=el(doc,'button','settings-copy settings-device-details','Ver detalhes');details.type='button';
+    details.setAttribute('aria-label','Abrir informações do dispositivo');
+    details.addEventListener('click',()=>{
+      const raw=Number(trackCount()),count=Number.isFinite(raw)?Math.min(2147483647,Math.max(0,Math.floor(raw))):0;
+      const requested=doc.documentElement.dataset.theme,theme=['dark','classic','light'].includes(requested)?requested:'dark';
+      let accepted=false;try{accepted=!!bridge.openDeviceInfo(theme,count);}catch{}
+      if(!accepted)toast('Não foi possível abrir os detalhes. As informações continuam disponíveis aqui.');
+    });
+    device.append(details);
+  }
   let rows=[];
   copyButton.addEventListener('click',async()=>{
     const text=deviceReport(rows);let copied=false;

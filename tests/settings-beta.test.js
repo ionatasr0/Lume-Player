@@ -21,3 +21,33 @@ test('device info tolerates a missing or broken bridge',()=>{
 test('FAQ answers keep the beta rules',()=>{
   assert.equal(FAQ.length,4);assert.match(FAQ[0].a,/Nenhuma música entra sozinha/);assert.match(FAQ[1].a,/para a direita/);
 });
+
+test('native information snapshot shares the same display/report contract as the web fallback',async()=>{
+  const {readFile}=await import('node:fs/promises');
+  const cases=JSON.parse(await readFile(new URL('./fixtures/device-info-parity.json',import.meta.url),'utf8'));
+  for(const sample of cases)assert.deepEqual(deviceRows(sample.info,{trackCount:sample.trackCount}).map(row=>row.value),sample.values);
+});
+
+test('native details receive the current theme/count and leave web information and navigation intact',async()=>{
+  const {JSDOM}=await import('jsdom');const {setupSettingsBeta}=await import('../app/src/main/assets/www/settings-beta.js');
+  const dom=new JSDOM('<html data-theme="classic"><body><section class="app-screen"><div id="settings"><h2 class="dialog-heading">Configurações</h2></div></section></body></html>');
+  const root=dom.window.document.getElementById('settings'),calls=[],messages=[];let count=55;
+  const bridge={deviceInfo:()=>JSON.stringify({model:'SM-M346B'}),version:()=> '1.0.2',openDeviceInfo:(...args)=>{calls.push(args);return true;},command:()=>{throw Error('transport must not be touched');}};
+  setupSettingsBeta({root,bridge,trackCount:()=>count,toast:text=>messages.push(text)});
+  const details=root.querySelector('.settings-device-details');assert.ok(details);assert.equal(details.getAttribute('aria-label'),'Abrir informações do dispositivo');
+  details.click();count=99;details.click();assert.deepEqual(calls,[['classic',55],['classic',99]]);
+  assert.equal(root.querySelectorAll('.settings-device-row').length,5);assert.ok(root.querySelector('.settings-copy:not(.settings-device-details)'));
+  assert.equal(root.closest('.app-screen').hidden,false);assert.deepEqual(messages,[]);dom.window.close();
+});
+
+test('older bridges retain the fallback; rejected native launches keep information visible',async()=>{
+  const {JSDOM}=await import('jsdom');const {setupSettingsBeta}=await import('../app/src/main/assets/www/settings-beta.js');
+  for(const open of [undefined,()=>false,()=>{throw Error('not available');}]){
+    const dom=new JSDOM('<html data-theme="invalid"><body><div id="settings"><h2 class="dialog-heading">Configurações</h2></div></body></html>');
+    const root=dom.window.document.getElementById('settings'),messages=[];
+    setupSettingsBeta({root,bridge:{openDeviceInfo:open},trackCount:()=>-20,toast:text=>messages.push(text)});
+    const button=root.querySelector('.settings-device-details');
+    if(!open)assert.equal(button,null);else{button.click();assert.equal(messages.length,1);}
+    assert.equal(root.querySelectorAll('.settings-device-row').length,5);dom.window.close();
+  }
+});

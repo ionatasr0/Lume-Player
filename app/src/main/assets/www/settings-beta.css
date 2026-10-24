@@ -65,3 +65,5 @@ html[data-theme] #settings-screen .settings-footer{margin:30px 0 0;text-align:ce
   html[data-theme] #settings-screen .settings-content>:is(.dialog-heading,.settings-intro,.settings-app-card,.settings-footer){column-span:all}
   html[data-theme] #settings-screen .settings-content .settings-section{break-inside:avoid;display:inline-block;width:100%;box-sizing:border-box}
 }
+
+html[data-theme] #settings-screen .settings-device-details{min-height:48px;margin:8px 0;max-width:100%}
