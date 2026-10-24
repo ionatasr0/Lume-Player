@@ -1,6 +1,8 @@
 package com.interbus.ondaplayer
 
 import android.content.Context
+import android.view.View
+import androidx.annotation.IdRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Arrangement
@@ -26,9 +28,17 @@ object OndaComposeExperiment {
      * Call on the main thread, attach to that host, and keep the selected theme explicit.
      */
     @JvmStatic
-    fun createView(context: Context, theme: String?): ComposeView = ComposeView(context).apply {
-        setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
-        setContent { StatusCard(theme) }
+    fun createView(context: Context, theme: String?): ComposeView =
+        createHostView(context, R.id.onda_compose_experiment).apply { setContent { StatusCard(theme) } }
+
+    /** Supply a different stable resource ID for each host in the same view tree. */
+    @JvmStatic
+    fun createHostView(context: Context, @IdRes viewId: Int): ComposeView {
+        require(viewId != View.NO_ID && viewId != 0) { "Compose hosts require a stable view ID" }
+        return ComposeView(context).apply {
+            id = viewId
+            setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
+        }
     }
 
     @Composable

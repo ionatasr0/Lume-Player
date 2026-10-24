@@ -1,0 +1,12 @@
+<resources>
+    <item name="onda_compose_lab" type="id" />
+    <item name="onda_compose_lab_header" type="id" />
+    <string name="compose_lab_title">Onda Labs · Compose</string>
+    <string name="compose_lab_header">Host Android + Compose · %1$s</string>
+    <string name="compose_lab_dark">Escuro OLED</string>
+    <string name="compose_lab_classic">Clássico</string>
+    <string name="compose_lab_light">Claro</string>
+    <string name="compose_lab_interactions">Interações: %1$d</string>
+    <string name="compose_lab_increment">Testar estado</string>
+    <string name="compose_lab_close">Fechar experimento</string>
+</resources>
