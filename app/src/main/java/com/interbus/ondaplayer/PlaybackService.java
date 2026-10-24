@@ -294,7 +294,7 @@ public final class PlaybackService extends MediaSessionService {
     loading=true;
     try{
       controller.synchronize(queue,current);controller.repeat(repeat);controller.shuffle(shuffle);controller.pauseAtEnd(sleepAfterTrack);
-      controller.select(id,WidgetPlaybackPolicy.resumePosition(bookmarked,(long)(track.optDouble("duration",0)*1000)),autoplay);applyVolume();
+      controller.select(id,WidgetPlaybackPolicy.resumePosition(bookmarked,TrackInfo.durationMs(track)),autoplay);applyVolume();
     }catch(Exception error){fail("Esta música está sem acesso. Confira a permissão, o cartão ou escolha outra faixa.");}
     finally{loading=false;}
     emit(true);
@@ -466,7 +466,7 @@ public final class PlaybackService extends MediaSessionService {
     if(player!=null&&player.getMediaItemCount()>0)return Math.max(0,player.getCurrentPosition());
     return current!=null&&resumeTrackId.equals(current.optString("id"))?resumePosition:loadingPosition;
   }
-  private long duration(){long value=player!=null?player.getDuration():C.TIME_UNSET;return value!=C.TIME_UNSET?Math.max(0,value):current!=null?(long)(current.optDouble("duration",0)*1000):0;}
+  private long duration(){long value=player!=null?player.getDuration():C.TIME_UNSET;return value!=C.TIME_UNSET?Math.max(0,value):TrackInfo.durationMs(current);}
   // 0.14.2.3: o volume do app foi aposentado; quem manda é o volume do Android. Ficam só o fade do timer e a margem do EQ.
   private void applyVolume(){if(player!=null)player.setVolume(muted?0:sleepGain*fadeGain*equalizer.volumeScale());}
   /** Acompanha a posição para descer o volume no fim. A música sempre começa no volume normal (sem fade de entrada). */
@@ -479,29 +479,30 @@ public final class PlaybackService extends MediaSessionService {
     float gain=fadeEnabled?FadePolicy.gain(position(),"one".equals(repeat)?0:duration(),fadeMs):1f;
     if(Math.abs(gain-fadeGain)>.002f||(gain==1f&&fadeGain!=1f)){fadeGain=gain;applyVolume();}
   }
-  static float boost(Context context){return OndaLoudness.clampBoost(context.getSharedPreferences("onda_audio",MODE_PRIVATE).getFloat("boost",1f));}
-  static void setBoost(Context context,float value){context.getSharedPreferences("onda_audio",MODE_PRIVATE).edit().putFloat("boost",OndaLoudness.clampBoost(value)).apply();}
-  static boolean fadeEnabled(Context context){return context.getSharedPreferences("onda_audio",MODE_PRIVATE).getBoolean("fade",false);}
-  static int fadeMs(Context context){return FadePolicy.clamp(context.getSharedPreferences("onda_audio",MODE_PRIVATE).getInt("fadeMs",FadePolicy.DEFAULT_MS));}
-  static void setFade(Context context,boolean enabled,long ms){context.getSharedPreferences("onda_audio",MODE_PRIVATE).edit().putBoolean("fade",enabled).putInt("fadeMs",FadePolicy.clamp(ms)).apply();}
-  static float clampSpeed(float value){return Float.isNaN(value)?1f:Math.max(.5f,Math.min(2f,Math.round(value*100)/100f));}
+  // Objetivo 2: preferências de áudio em AudioPreferences (Kotlin); estes atalhos mantêm as chamadas antigas.
+  static float boost(Context context){return AudioPreferences.boost(context);}
+  static void setBoost(Context context,float value){AudioPreferences.setBoost(context,value);}
+  static boolean fadeEnabled(Context context){return AudioPreferences.fadeEnabled(context);}
+  static int fadeMs(Context context){return AudioPreferences.fadeMs(context);}
+  static void setFade(Context context,boolean enabled,long ms){AudioPreferences.setFade(context,enabled,ms);}
+  static float clampSpeed(float value){return AudioPreferences.clampSpeed(value);}
   private void refreshFidelity(){
     if(controller==null)return;OndaAudioController.Fidelity fidelity=controller.fidelity();
     if(fidelity!=null){fidelity.hiRes=hiRes(this);fidelity.speed=speed(this);}
     controller.reapplyAudioPath();
   }
-  static boolean hiRes(Context context){return context.getSharedPreferences("onda_audio",MODE_PRIVATE).getBoolean("hiRes",false);}
-  static void setHiRes(Context context,boolean enabled){context.getSharedPreferences("onda_audio",MODE_PRIVATE).edit().putBoolean("hiRes",enabled).apply();}
+  static boolean hiRes(Context context){return AudioPreferences.hiRes(context);}
+  static void setHiRes(Context context,boolean enabled){AudioPreferences.setHiRes(context,enabled);}
   /** Diagnóstico da reprodução para Configurações (JSON). Sem serviço ativo, só o ajuste salvo. */
   static String playbackDiagnostics(Context context){
     PlaybackService service=instance;
     if(service!=null&&service.diagnostics!=null&&!service.closing)return service.diagnostics.snapshot().toString();
     try{return new org.json.JSONObject().put("hiRes",hiRes(context)).put("idle",true).toString();}catch(org.json.JSONException e){return "{}";}
   }
-  static float speed(Context context){return clampSpeed(context.getSharedPreferences("onda_audio",MODE_PRIVATE).getFloat("speed",1f));}
-  static void setSpeed(Context context,float value){context.getSharedPreferences("onda_audio",MODE_PRIVATE).edit().putFloat("speed",clampSpeed(value)).apply();}
-  static boolean normalizationEnabled(Context context){return context.getSharedPreferences("onda_audio",MODE_PRIVATE).getBoolean("normalize",true);}
-  static void setNormalization(Context context,boolean enabled){context.getSharedPreferences("onda_audio",MODE_PRIVATE).edit().putBoolean("normalize",enabled).apply();}
+  static float speed(Context context){return AudioPreferences.speed(context);}
+  static void setSpeed(Context context,float value){AudioPreferences.setSpeed(context,value);}
+  static boolean normalizationEnabled(Context context){return AudioPreferences.normalization(context);}
+  static void setNormalization(Context context,boolean enabled){AudioPreferences.setNormalization(context,enabled);}
   /** REPLAYGAIN_TRACK_GAIN de tags ID3 (TXXX) ou Vorbis/FLAC, lido dos metadados que o Media3 já extrai. */
   static Double replayGain(Tracks tracks){
     java.util.regex.Pattern tag=java.util.regex.Pattern.compile("REPLAYGAIN_TRACK_GAIN[\\s:=]+(?:values=\\[)?\\s*([+-]?\\d+(?:[.,]\\d+)?)",java.util.regex.Pattern.CASE_INSENSITIVE);

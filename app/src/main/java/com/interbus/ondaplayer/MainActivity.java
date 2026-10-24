@@ -462,6 +462,8 @@ public final class MainActivity extends Activity {
     // 1.0 beta, Configurações: dados do aparelho só para mostrar e copiar; nada é enviado.
     /** Operação FLAC nativo: formato do arquivo, decodificador, PCM entregue ao Android, caminho e saída. */
     @JavascriptInterface public String playbackDiagnostics(){return PlaybackService.playbackDiagnostics(MainActivity.this);}
+    /** Objetivo 2: o mesmo diagnóstico em tela nativa (Compose). */
+    @JavascriptInterface public boolean openPlaybackDiagnostics(String theme){return OndaPlaybackDiagnosticsActivity.open(MainActivity.this,theme);}
     @JavascriptInterface public String deviceInfo(){
       JSONObject info=new JSONObject();
       try{
@@ -735,6 +737,8 @@ public final class MainActivity extends Activity {
           else if(action.equals("speed"))PlaybackService.setSpeed(MainActivity.this,(float)data.optDouble("value",1));
           else if(action.equals("boost"))PlaybackService.setBoost(MainActivity.this,(float)data.optDouble("value",1));
           else if(action.equals("fade"))PlaybackService.setFade(MainActivity.this,data.optBoolean("enabled",false),data.optLong("ms",FadePolicy.DEFAULT_MS));
+          // Operação FLAC nativo: o ajuste vale mesmo antes de o serviço existir (antes ficava perdido).
+          else if(action.equals("hires"))AudioPreferences.setHiRes(MainActivity.this,data.optBoolean("enabled",false));
           else if(action.equals("sleep")){
             // 0.14.2.1: temporizador escolhido antes do primeiro play; o serviço aplica quando nascer.
             String mode=data.optString("mode");

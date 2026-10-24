@@ -23,14 +23,10 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
-/** Values from the official design-tokens.css; never reads application preferences. */
+/** Values from the official design-tokens.css; never reads application preferences. Objetivo 2: vem da OndaPalette. */
 internal data class DeviceInfoPalette(val background: Int, val surface: Int, val text: Int, val secondary: Int, val border: Int) {
     companion object {
-        fun forTheme(theme: String?): DeviceInfoPalette = when (OndaTheme.clean(theme)) {
-            "light" -> DeviceInfoPalette(-1, 0xFFF7F7F7.toInt(), 0xFF111111.toInt(), 0xFF525252.toInt(), 0xFFCECECE.toInt())
-            "classic" -> DeviceInfoPalette(0xFF101B16.toInt(), 0xFF16291E.toInt(), 0xFFF3F7EF.toInt(), 0xFFB7C7B5.toInt(), 0xFF365340.toInt())
-            else -> DeviceInfoPalette(0xFF000000.toInt(), 0xFF141414.toInt(), -1, 0xFFA3A3A3.toInt(), 0xFF262626.toInt())
-        }
+        fun forTheme(theme: String?): DeviceInfoPalette = OndaPalette.forTheme(theme).let { DeviceInfoPalette(it.background, it.surface, it.text, it.text2, it.border) }
     }
 }
 

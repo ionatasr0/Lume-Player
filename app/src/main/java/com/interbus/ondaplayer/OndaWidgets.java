@@ -40,8 +40,9 @@ final class OndaWidgets {
     boolean compact=WidgetPlaybackPolicy.compact(compactProvider,options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT,0));
     int width=options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH,300);
     RemoteViews views=new RemoteViews(context.getPackageName(),compact?R.layout.widget_onda_compact:R.layout.widget_onda_large);
-    String title=state.track!=null?state.track.optString("title","Sua música"):"Seu próximo play";
-    String artist=state.track!=null?state.track.optString("artist"):"Toque para escolher suas músicas";
+    TrackInfo info=state.track!=null?TrackInfo.from(state.track):null;
+    String title=info!=null?info.titleOr("Sua música"):"Seu próximo play";
+    String artist=info!=null?info.artistOr(""):"Toque para escolher suas músicas";
     String status=state.buffering?"PREPARANDO":state.playing?"TOCANDO AGORA":"PAUSADO";
     if(!state.error.isEmpty()){status="ABRA O ONDA";artist=state.error;}
     if(!available){status="ONDA PLAYER";artist=state.track!=null&&state.track.optBoolean("video")?"Abra o ONDA para assistir":"Abra o ONDA e escolha uma música";}

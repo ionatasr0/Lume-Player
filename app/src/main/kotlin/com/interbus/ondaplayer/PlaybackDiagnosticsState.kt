@@ -1,0 +1,51 @@
+package com.interbus.ondaplayer
+
+import org.json.JSONObject
+
+/** Objetivo 2 — linhas do "Diagnóstico da reprodução", iguais às da interface web (audio-fidelity.js). */
+internal data class DiagnosticsRow(val label: String, val value: String)
+
+internal data class PlaybackDiagnosticsState(val rows: List<DiagnosticsRow>) {
+    fun report(): String = "Onda — diagnóstico da reprodução\n" + rows.joinToString("\n") { "${it.label}: ${it.value}" }
+
+    companion object {
+        private val MIME = mapOf("audio/flac" to "FLAC", "audio/mpeg" to "MP3", "audio/mp4a-latm" to "AAC", "audio/opus" to "Opus",
+            "audio/vorbis" to "Vorbis", "audio/raw" to "PCM", "audio/alac" to "ALAC")
+        private fun mimeName(mime: String): String = MIME[mime] ?: mime.removePrefix("audio/").uppercase()
+        private fun JSONObject.text(key: String): String = if (isNull(key)) "" else optString(key, "")
+        private fun join(vararg parts: String) = parts.filter { it.isNotEmpty() }.joinToString(" · ")
+
+        @JvmStatic fun fromJson(json: String?): PlaybackDiagnosticsState {
+            val d = try { JSONObject(json ?: "{}") } catch (_: org.json.JSONException) { JSONObject() }
+            val s = d.optJSONObject("source")
+            if (d.optBoolean("idle") || s == null) return PlaybackDiagnosticsState(listOf(DiagnosticsRow("Reprodução", "Toque uma música para ver o diagnóstico")))
+            val o = d.optJSONObject("output") ?: JSONObject()
+            val rows = ArrayList<DiagnosticsRow>()
+            val bits = s.optInt("bits", 0); val channels = s.optInt("channels", 0); val bitrate = s.optLong("bitrate", 0)
+            rows += DiagnosticsRow("Arquivo", join(mimeName(s.text("mime")), AudioText.khz(s.optInt("sampleRate", 0)),
+                if (bits != 0) "$bits bits" else "", if (channels != 0) "$channels ${if (channels == 1) "canal" else "canais"}" else "",
+                if (bits == 0 && bitrate > 0) "${Math.round(bitrate / 1000.0)} kbps" else ""))
+            rows += DiagnosticsRow("Decodificador", d.text("decoder").ifEmpty { "—" })
+            rows += DiagnosticsRow("Saída do decodificador", d.text("decoderOutput").ifEmpty { "—" })
+            val outRate = o.optInt("sampleRate", 0)
+            rows += DiagnosticsRow("Entregue ao Android", join(o.text("encoding"), AudioText.khz(outRate)).ifEmpty { "—" })
+            val blocker = d.text("blocker")
+            rows += DiagnosticsRow("Caminho do Onda", if (d.text("path") == "fiel") "Fiel (sem processamento do Onda)" else "Processado" + if (blocker.isNotEmpty()) " · $blocker" else "")
+            val mixer = d.optInt("mixerSampleRate", 0)
+            if (mixer > 0) {
+                val resample = outRate > 0 && outRate != mixer
+                rows += DiagnosticsRow("Mixer do Android", AudioText.khz(mixer) + if (resample) " · o Android converte ${AudioText.khz(outRate)} para ${AudioText.khz(mixer)}" else "")
+            }
+            d.optJSONObject("device")?.let { dv ->
+                val rates = (0 until (dv.optJSONArray("sampleRates")?.length() ?: 0)).map { dv.getJSONArray("sampleRates").optInt(it, 0) }.filter { it > 0 }
+                val name = dv.text("name")
+                rows += DiagnosticsRow("Saída", join(dv.text("type"), if (name.isNotEmpty() && name != "null") name else "",
+                    if (rates.isNotEmpty()) "aceita " + rates.joinToString(", ") { AudioText.khz(it) } else ""))
+                if (dv.has("bitPerfectAvailable")) rows += DiagnosticsRow("Bit-perfect do Android",
+                    if (dv.optBoolean("bitPerfectAvailable")) "Disponível nesta saída (o Onda ainda não usa)" else "Não disponível nesta saída")
+            }
+            rows += DiagnosticsRow("Resultado", d.text("verdict").ifEmpty { "—" })
+            return PlaybackDiagnosticsState(rows)
+        }
+    }
+}

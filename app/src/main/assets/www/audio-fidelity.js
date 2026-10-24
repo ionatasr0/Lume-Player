@@ -33,7 +33,13 @@ export function setupAudioFidelity({root,bridge=globalThis.OndaAndroid,doc=globa
   const row=doc.createElement('label');row.className='settings-row';
   row.innerHTML='<span><strong>Saída em alta resolução</strong><small>Entrega FLAC de 24 bits ao Android sem reduzir para 16 bits. Só vale com normalização, Forçar volume, Audio Lab e velocidade 1× desligados. Ao mudar, a música dá uma pausa curta.</small></span><input id="settings-hires" type="checkbox" role="switch">';
   const panel=doc.createElement('details');panel.className='settings-diagnostics';panel.id='settings-playback-diagnostics';
-  panel.innerHTML='<summary>Diagnóstico da reprodução</summary><dl class="diagnostics-list"></dl><button type="button" class="subtle-button" data-diagnostics-refresh>Atualizar</button>';
+  panel.innerHTML='<summary>Diagnóstico da reprodução</summary><dl class="diagnostics-list"></dl><div class="diagnostics-actions"><button type="button" class="subtle-button" data-diagnostics-refresh>Atualizar</button></div>';
+  // Objetivo 2: o mesmo diagnóstico em tela nativa (Compose), quando o APK oferece.
+  if(typeof bridge.openPlaybackDiagnostics==='function'){
+    const full=doc.createElement('button');full.type='button';full.className='subtle-button';full.dataset.diagnosticsFull='';full.textContent='Tela cheia';
+    full.addEventListener('click',()=>{const t=doc.documentElement.dataset.theme;let ok=false;try{ok=!!bridge.openPlaybackDiagnostics(['dark','classic','light'].includes(t)?t:'dark');}catch{}if(!ok)render();});
+    panel.querySelector('.diagnostics-actions').append(full);
+  }
   root.after(row,panel);
   const toggle=row.querySelector('input'),list=panel.querySelector('dl');
   let timer=0;

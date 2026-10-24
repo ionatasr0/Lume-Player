@@ -11,11 +11,8 @@ internal class OndaTheme private constructor() {
             else -> "dark"
         }
 
+        /** Objetivo 2: a cor de fundo vem da paleta oficial (os mesmos três valores de antes). */
         @JvmStatic
-        fun background(value: String?): Int = when (clean(value)) {
-            "light" -> 0xFFFFFFFF.toInt()
-            "classic" -> 0xFF101B16.toInt()
-            else -> 0xFF000000.toInt()
-        }
+        fun background(value: String?): Int = OndaPalette.forTheme(value).background
     }
 }

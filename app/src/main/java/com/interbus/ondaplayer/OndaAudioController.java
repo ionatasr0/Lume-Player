@@ -146,8 +146,10 @@ final class OndaAudioController implements AutoCloseable {
   @Override public void close(){if(closed)return;closed=true;player.release();if(nativeSources!=null)nativeSources.clear();}
 
   static MediaMetadata metadata(JSONObject track){
-    return new MediaMetadata.Builder().setTitle(track.optString("title","Onda Player")).setArtist(track.optString("artist"))
-      .setAlbumTitle(track.optString("album")).setIsPlayable(true).setMediaType(MediaMetadata.MEDIA_TYPE_MUSIC).build();
+    // Objetivo 2: os dados da música vêm do TrackInfo (Kotlin); mesmos padrões de antes.
+    TrackInfo info=TrackInfo.from(track);
+    return new MediaMetadata.Builder().setTitle(info.titleOr("Onda Player")).setArtist(info.artistOr(""))
+      .setAlbumTitle(info.albumOr("")).setIsPlayable(true).setMediaType(MediaMetadata.MEDIA_TYPE_MUSIC).build();
   }
   /** Resolve permission/identity on ExoPlayer's loader, never query every document on the UI thread. */
   static final class NativeSources implements Resolver {

@@ -74,3 +74,4 @@ html[data-theme] .settings-diagnostics>summary{min-height:48px;display:flex;alig
 html[data-theme] .diagnostics-list{display:grid;grid-template-columns:minmax(0,40%) minmax(0,1fr);gap:8px 12px;margin:0 0 12px;font-size:var(--font-scale-13-5)}
 html[data-theme] .diagnostics-list dt{color:var(--color-text-3)}
 html[data-theme] .diagnostics-list dd{margin:0;color:var(--color-text);overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+html[data-theme] .diagnostics-actions{display:flex;flex-wrap:wrap;gap:8px}

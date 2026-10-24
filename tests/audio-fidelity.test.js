@@ -25,3 +25,9 @@ test('processed path shows the reason and the 24→16 reduction; idle shows a hi
   const mp3=Object.fromEntries(diagnosticRows({...base,source:{mime:'audio/mpeg',sampleRate:44100,channels:2,bits:0,bitrate:192000},output:{encoding:'PCM 16 bits',sampleRate:44100},mixerSampleRate:44100}));
   assert.equal(mp3['Arquivo'],'MP3 · 44,1 kHz · 2 canais · 192 kbps');assert.equal(mp3['Mixer do Android'],'44,1 kHz');
 });
+test('shared fixture: the native Compose screen (PlaybackDiagnosticsState.kt) must show these same rows',async()=>{
+  const {readFileSync}=await import('node:fs');
+  const samples=JSON.parse(readFileSync(new URL('./fixtures/playback-diagnostics-parity.json',import.meta.url),'utf8'));
+  assert.ok(samples.length>=8);
+  for(const {input,rows} of samples)assert.deepEqual(diagnosticRows(input),rows);
+});

@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <item name="onda_playback_diagnostics" type="id" />
+    <string name="playback_diagnostics_title">Diagnóstico da reprodução</string>
+    <string name="playback_diagnostics_back">Voltar</string>
+    <string name="playback_diagnostics_refresh">Atualizar agora</string>
+    <string name="playback_diagnostics_copy">Copiar diagnóstico</string>
+    <string name="playback_diagnostics_note">Os valores vêm do Media3 e do Android enquanto a música toca e se atualizam sozinhos. O Onda não afirma reprodução bit-perfect: o Android ainda pode misturar e converter a taxa.</string>
+    <string name="playback_diagnostics_copied">Diagnóstico copiado.</string>
+    <string name="playback_diagnostics_copy_failed">Não foi possível copiar agora.</string>
+    <string name="playback_diagnostics_open_failed">Não foi possível abrir o diagnóstico.</string>
+</resources>

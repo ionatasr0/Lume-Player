@@ -7,6 +7,7 @@ const shared=fs.readFileSync(path.join(__dirname,'beta10-screens-browser.cjs'),'
 const initSource=shared.slice(shared.indexOf('function init(){'),shared.indexOf('\n(async()=>'));
 function diagnosticsDouble(){
  let hiRes=false;const base=window.OndaAndroid,command=base.command;
+ base.openPlaybackDiagnostics=theme=>{window.fullOpened=theme;return true;};
  base.command=raw=>{command(raw);const d=JSON.parse(raw);if(d.action==='hires')hiRes=!!d.enabled;};
  base.playbackDiagnostics=()=>JSON.stringify({hiRes,decoder:'c2.android.flac.decoder',decoderOutput:hiRes?'PCM float 32 bits':'PCM 16 bits',path:hiRes?'fiel':'processado',blocker:hiRes?'':'Saída em alta resolução desligada',mixerSampleRate:48000,
   source:{mime:'audio/flac',sampleRate:96000,channels:2,bits:24,bitrate:0},output:{encoding:hiRes?'PCM float 32 bits':'PCM 16 bits',bits:hiRes?24:16,sampleRate:96000},
@@ -27,6 +28,8 @@ const server=http.createServer((req,res)=>{const file=path.resolve(root,'.'+(req
  const text=await page.locator('#settings-playback-diagnostics dl').textContent();
  for(const part of ['FLAC · 96 kHz · 24 bits','c2.android.flac.decoder','PCM float 32 bits · 96 kHz','Fiel (sem processamento do Onda)','o Android converte 96 kHz para 48 kHz','Não disponível nesta saída'])assert.ok(text.includes(part),part);
  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),true);
+ // Objetivo 2: Tela cheia abre o mesmo diagnóstico na tela nativa (Compose), com o tema atual.
+ await page.locator('#settings-playback-diagnostics [data-diagnostics-full]').click();assert.equal(await page.evaluate(()=>window.fullOpened),'dark');
  await page.locator('#settings-playback-diagnostics').scrollIntoViewIfNeeded();await page.screenshot({path:path.join(out,'diagnostico.png')});
- assert.deepEqual(errors,[]);console.log('FLAC diagnostics browser passed: hi-res toggle sends the command, diagnostics show file, decoder, PCM, path, mixer resampling and output.');
+ assert.deepEqual(errors,[]);console.log('FLAC diagnostics browser passed: hi-res toggle sends the command, diagnostics show file, decoder, PCM, path, mixer resampling and output; Tela cheia opens the native Compose screen.');
 }catch(e){console.error(e);process.exitCode=1;}finally{await browser?.close();server.close();}})();
