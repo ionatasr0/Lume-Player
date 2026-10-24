@@ -184,9 +184,9 @@ internal class MusicFileAccess(private val context: Context, val id: String) {
 
     private fun source(pfd: ParcelFileDescriptor): ByteSource {
         val channel: FileChannel = FileInputStream(pfd.fileDescriptor).channel
-        val size = pfd.statSize.takeIf { it >= 0 } ?: channel.size()
+        val total = pfd.statSize.takeIf { it >= 0 } ?: channel.size()
         return object : ByteSource {
-            override val size: Long = size
+            override val size: Long = total
             override fun read(position: Long, length: Int): ByteArray {
                 val buffer = ByteBuffer.allocate(length)
                 var at = position

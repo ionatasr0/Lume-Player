@@ -120,7 +120,7 @@ class OndaMusicFileActivity : ComponentActivity() {
             show("Salvo na biblioteca do Onda."); return
         }
         authorize(current) {
-            run("Gravando no arquivo…", { access.writeTags(current, values) }, retry = ::save) { record ->
+            perform("Gravando no arquivo…", { access.writeTags(current, values) }, retry = ::save) { record ->
                 result.put("track", trackJson(values)).put("inFile", true)
                 record?.let { result.put("file", fileJson(it)) }
                 publish(); show("Informações gravadas no arquivo.")
@@ -134,7 +134,7 @@ class OndaMusicFileActivity : ComponentActivity() {
         if (base == null) { show("Nome inválido. Evite / \\ : * ? \" < > | e nomes vazios.", true); return }
         if (MusicFilePolicy.fileName(base, state.extension) == state.fileName) { show("O arquivo já tem esse nome."); return }
         authorize(current) {
-            run("Renomeando…", { access.rename(current, base) }, retry = ::rename) { record ->
+            perform("Renomeando…", { access.rename(current, base) }, retry = ::rename) { record ->
                 val name = MusicFilePolicy.fileName(base, state.extension)
                 record?.let { result.put("file", fileJson(it).put("fileName", name)) } ?: result.put("file", JSONObject().put("fileName", name))
                 record?.optJSONObject("nativeSource")?.optString("uri")?.let { uri ->
@@ -158,7 +158,7 @@ class OndaMusicFileActivity : ComponentActivity() {
         }
         authorize(current) {
             PlaybackService.holdForFile(access.id)
-            run("Excluindo…", { access.delete(current) }, retry = ::deleteAgain) { finishDeleted(false) }
+            perform("Excluindo…", { access.delete(current) }, retry = ::deleteAgain) { finishDeleted(false) }
         }
     }
 
@@ -186,7 +186,7 @@ class OndaMusicFileActivity : ComponentActivity() {
     }
 
     /** Executa no fundo; pausa a música se for a que está tocando e a reabre no mesmo ponto depois. */
-    private fun run(busy: String, work: () -> MusicFileAccess.Outcome, retry: () -> Unit, done: (JSONObject?) -> Unit) {
+    private fun perform(busy: String, work: () -> MusicFileAccess.Outcome, retry: () -> Unit, done: (JSONObject?) -> Unit) {
         state = state.copy(busy = true, message = busy, error = false)
         val wasPlaying = PlaybackService.holdForFile(access.id)
         worker.execute {
