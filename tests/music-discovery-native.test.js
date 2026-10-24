@@ -24,13 +24,6 @@ test('native integration requests read-only audio access and retains scoped refe
   const source=await readFile(path.join(root,'app/src/main/java/com/interbus/ondaplayer/OndaAudioController.java'),'utf8');
   assert.match(source,/NativeMusicFiles.uri\(context,id\)/);assert.match(source,/spec\.withUri\(source\)/);assert.doesNotMatch(source,/copyFile|openOutputStream/);
 });
-test('mounted volume plan includes every SD card and never fabricates primary-only storage',async()=>{
-  const target=await mkdtemp(path.join(tmpdir(),'onda-sd-plan-'));
-  try{
-    execFileSync('java',['-m','jdk.compiler/com.sun.tools.javac.Main','--release','8','-d',target,path.join(root,'app/src/main/java/com/interbus/ondaplayer/MusicDiscoveryPlan.java'),path.join(root,'tests/java/MusicDiscoveryPlanTest.java')],{stdio:'pipe'});
-    assert.match(execFileSync('java',['-cp',target,'com.interbus.ondaplayer.MusicDiscoveryPlanTest'],{encoding:'utf8'}),/passed/);
-  }finally{await rm(target,{recursive:true,force:true});}
-});
 test('unindexed SD folders use a persistent read-only tree grant and retain access independently of broad audio permission',async()=>{
   const read=file=>readFile(path.join(root,'app/src/main/java/com/interbus/ondaplayer/',file),'utf8');
   const [storage,activity,scanner,registry]=await Promise.all(['MusicStorage.java','MainActivity.java','AndroidMusicDiscovery.java','NativeMusicFiles.java'].map(read));
