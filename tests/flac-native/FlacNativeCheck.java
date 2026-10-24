@@ -79,12 +79,11 @@ public final class FlacNativeCheck {
       check(verdictOf(quiet.array())==FloatPcmCheck.INVALID,"16 bits baixinho lido como float é recusado");
     }
     System.out.println("4. Regra do caminho fiel (HiResPolicy)");
-    check(HiResPolicy.faithful(true,false,false,1f,1f),"alta resolução ligada e nada processando → caminho fiel");
-    check(!HiResPolicy.faithful(false,false,false,1f,1f),"alta resolução desligada → processado");
-    check(HiResPolicy.blocker(true,true,false,1f,1f).contains("Normalização"),"normalização ligada bloqueia o caminho fiel");
-    check(HiResPolicy.blocker(true,false,true,1f,1f).contains("Audio Lab"),"Audio Lab ligado bloqueia");
-    check(HiResPolicy.blocker(true,false,false,1.2f,1f).contains("Forçar volume"),"Forçar volume bloqueia");
-    check(HiResPolicy.blocker(true,false,false,1f,1.25f).contains("Velocidade"),"velocidade ≠ 1× bloqueia");
+    check(HiResPolicy.faithful(false,1f,1f),"nada processando → caminho fiel automático (sem chave)");
+    check(HiResPolicy.blocker(false,1f,1f).isEmpty(),"normalização não bloqueia: ela é ganho no volume");
+    check(HiResPolicy.blocker(true,1f,1f).contains("Audio Lab"),"Audio Lab ligado bloqueia");
+    check(HiResPolicy.blocker(false,1.2f,1f).contains("Forçar volume"),"Forçar volume bloqueia");
+    check(HiResPolicy.blocker(false,1f,1.25f).contains("Velocidade"),"velocidade ≠ 1× bloqueia");
     check(HiResPolicy.effectiveBits(androidx.media3.common.C.ENCODING_PCM_FLOAT)==24&&HiResPolicy.effectiveBits(2)==16,"float conta como 24 bits úteis; PCM 16 como 16");
     check(HiResPolicy.verdict(24,16,false).contains("Reduzido de 24 para 16"),"veredito avisa a redução de 24 para 16 bits");
     check(HiResPolicy.verdict(24,24,false).startsWith("Entregue ao Android sem reduzir"),"veredito do caminho fiel não fala em bit-perfect");

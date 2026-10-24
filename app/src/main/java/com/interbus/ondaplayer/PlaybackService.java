@@ -28,6 +28,8 @@ public final class PlaybackService extends MediaSessionService {
   private Player player;
   private NativeEqualizer equalizer;
   private PlaybackDiagnostics diagnostics;
+  // Objetivo 3: normalização = ganho fixo por música no volume do player (não processa amostras).
+  private VolumeNormalizer normalizer;
   private final Runnable labPublisher=()->{
     if(this.closing||controller==null||equalizer==null)return;
     AudioLabBackend lab=controller.audioLab;
@@ -93,12 +95,14 @@ public final class PlaybackService extends MediaSessionService {
     // O ExoPlayer já nasce com um audioSessionId e só avisa quando ele muda: o EQ liga no id inicial também.
     equalizer.suspend(controller.audioLab.config().enabled);
     if(player instanceof ExoPlayer)equalizer.attach(((ExoPlayer)player).getAudioSessionId());
-    controller.loudness.setEnabled(normalizationEnabled(this));
+    // O processador do Onda não normaliza mais: só Forçar volume e Audio Lab passam por ele.
+    controller.loudness.setEnabled(false);
+    normalizer=new VolumeNormalizer(this,handler,this::applyVolume);normalizer.setEnabled(normalizationEnabled(this));
     player.setPlaybackSpeed(speed(this));
     controller.loudness.setBoost(boost(this));fadeEnabled=fadeEnabled(this);fadeMs=fadeMs(this);
     // Operação FLAC nativo: caminho do áudio (processado ou fiel) e o diagnóstico do que está tocando.
-    OndaAudioController.Fidelity fidelity=controller.fidelity();if(fidelity!=null){fidelity.hiRes=hiRes(this);fidelity.speed=speed(this);}
-    diagnostics=new PlaybackDiagnostics(this,controller);if(player instanceof ExoPlayer)((ExoPlayer)player).addAnalyticsListener(diagnostics);
+    OndaAudioController.Fidelity fidelity=controller.fidelity();if(fidelity!=null)fidelity.speed=speed(this);
+    diagnostics=new PlaybackDiagnostics(this,controller,()->normalizer!=null?normalizer.snapshot():null);if(player instanceof ExoPlayer)((ExoPlayer)player).addAnalyticsListener(diagnostics);
     DefaultMediaNotificationProvider provider=new DefaultMediaNotificationProvider.Builder(this).setNotificationId(NOTIFICATION).setChannelId("onda_playback").build();
     provider.setSmallIcon(R.drawable.ic_wave);setMediaNotificationProvider(provider);
     SessionTransport transport=new SessionTransport(player,new SessionTransport.Commands(){
@@ -208,15 +212,16 @@ public final class PlaybackService extends MediaSessionService {
       // 0.14.2.3: Normalização de volume (Configurações > Seu som).
       // 0.14.2.4: velocidade da reprodução (0,5× a 2×, mantendo o tom).
       case "speed":setSpeed(this,(float)data.optDouble("value",1));player.setPlaybackSpeed(speed(this));emit(true);break;
-      case "normalize":setNormalization(this,data.optBoolean("enabled",true));controller.loudness.setEnabled(data.optBoolean("enabled",true));break;
+      case "normalize":setNormalization(this,data.optBoolean("enabled",true));normalizer.setEnabled(data.optBoolean("enabled",true));emit(true);break;
       // 0.200: Forçar volume (100% a 300%) e fade in/out do Onda Labs.
       case "boost":setBoost(this,(float)data.optDouble("value",1));controller.loudness.setBoost(boost(this));emit(true);break;
       case "fade":setFade(this,data.optBoolean("enabled",false),data.optLong("ms",FadePolicy.DEFAULT_MS));fadeEnabled=fadeEnabled(this);fadeMs=fadeMs(this);if(!fadeEnabled){fadeGain=1f;applyVolume();}else startFade();emit(true);break;
       // Operação FLAC nativo: "Saída em alta resolução" (Configurações › Seu som).
-      case "hires":setHiRes(this,data.optBoolean("enabled",false));emit(true);break;
+      // Objetivo 3: alta resolução não tem mais chave; o comando antigo é aceito e ignorado.
+      case "hires":break;
     }
     // Ajustes que decidem entre o caminho processado e o fiel: aplica na hora, na mesma posição.
-    switch(action){case "speed":case "normalize":case "boost":case "audioLab":case "hires":refreshFidelity();break;default:break;}
+    switch(action){case "speed":case "boost":case "audioLab":refreshFidelity();break;default:break;}
   }
 
   private boolean temporaryQueue;
@@ -291,6 +296,7 @@ public final class PlaybackService extends MediaSessionService {
     String id=track.optString("id");long bookmarked=id.equals(resumeTrackId)?resumePosition:0;resumeTrackId="";resumePosition=0;loadingPosition=bookmarked;
     if(!MainActivity.validId(id)){fail("Arquivo inválido.");return;}
     if(track.optBoolean("video")){releasePlayer();finishVideoSelection();return;}
+    normalizer.track(track,queue);
     loading=true;
     try{
       controller.synchronize(queue,current);controller.repeat(repeat);controller.shuffle(shuffle);controller.pauseAtEnd(sleepAfterTrack);
@@ -350,6 +356,7 @@ public final class PlaybackService extends MediaSessionService {
         current=track;startListening(track);countedListen=false;loadingPosition=0;error="";
       }
       controller.loudness.reset();
+      if(track!=null)normalizer.track(track,queue);
       // Música nova: volume normal de novo (o fade da anterior acabou).
       if(isPlaying()||player.getPlayWhenReady())startFade();
     }
@@ -361,7 +368,7 @@ public final class PlaybackService extends MediaSessionService {
     // ReplayGain da faixa (se o arquivo tiver): ganho exato no lugar da medição.
     @Override public void onTracksChanged(Tracks tracks){
       if(closing)return;
-      controller.loudness.setFixedGain(replayGain(tracks));
+      normalizer.replayGain(replayGain(tracks));
     }
     @Override public void onPlayWhenReadyChanged(boolean ready,int reason){
       if(!closing&&!ready&&reason==Player.PLAY_WHEN_READY_CHANGE_REASON_END_OF_MEDIA_ITEM&&sleepAfterTrack){completeListening(duration());finishTrackForSleep();}
@@ -468,7 +475,7 @@ public final class PlaybackService extends MediaSessionService {
   }
   private long duration(){long value=player!=null?player.getDuration():C.TIME_UNSET;return value!=C.TIME_UNSET?Math.max(0,value):TrackInfo.durationMs(current);}
   // 0.14.2.3: o volume do app foi aposentado; quem manda é o volume do Android. Ficam só o fade do timer e a margem do EQ.
-  private void applyVolume(){if(player!=null)player.setVolume(muted?0:sleepGain*fadeGain*equalizer.volumeScale());}
+  private void applyVolume(){if(player!=null)player.setVolume(muted?0:sleepGain*fadeGain*equalizer.volumeScale()*(normalizer!=null?normalizer.gain():1f));}
   /** Acompanha a posição para descer o volume no fim. A música sempre começa no volume normal (sem fade de entrada). */
   private void startFade(){
     handler.removeCallbacks(fader);
@@ -488,16 +495,14 @@ public final class PlaybackService extends MediaSessionService {
   static float clampSpeed(float value){return AudioPreferences.clampSpeed(value);}
   private void refreshFidelity(){
     if(controller==null)return;OndaAudioController.Fidelity fidelity=controller.fidelity();
-    if(fidelity!=null){fidelity.hiRes=hiRes(this);fidelity.speed=speed(this);}
+    if(fidelity!=null)fidelity.speed=speed(this);
     controller.reapplyAudioPath();
   }
-  static boolean hiRes(Context context){return AudioPreferences.hiRes(context);}
-  static void setHiRes(Context context,boolean enabled){AudioPreferences.setHiRes(context,enabled);}
   /** Diagnóstico da reprodução para Configurações (JSON). Sem serviço ativo, só o ajuste salvo. */
   static String playbackDiagnostics(Context context){
     PlaybackService service=instance;
     if(service!=null&&service.diagnostics!=null&&!service.closing)return service.diagnostics.snapshot().toString();
-    try{return new org.json.JSONObject().put("hiRes",hiRes(context)).put("idle",true).toString();}catch(org.json.JSONException e){return "{}";}
+    try{return new org.json.JSONObject().put("idle",true).toString();}catch(org.json.JSONException e){return "{}";}
   }
   static float speed(Context context){return AudioPreferences.speed(context);}
   static void setSpeed(Context context,float value){AudioPreferences.setSpeed(context,value);}
@@ -553,6 +558,7 @@ public final class PlaybackService extends MediaSessionService {
   private void shutdown(){pause();stopForeground(STOP_FOREGROUND_REMOVE);stopSelf();}
   @Override public void onDestroy(){
     persistSession();stopSampling();closing=true;instance=null;handler.removeCallbacksAndMessages(null);
+    if(normalizer!=null)normalizer.close();
     if(player!=null)player.removeListener(events);if(equalizer!=null)equalizer.detach();
     if(session!=null){removeSession(session);session.release();session=null;}if(controller!=null){controller.close();controller=null;}
     ListeningStats.get(this).drain();snapshot="{}";queueSnapshot="[]";OndaWidgets.updateAll(this);super.onDestroy();

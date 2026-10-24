@@ -87,9 +87,17 @@ internal class OndaAudioController(
     ) : DefaultRenderersFactory(context) {
         @JvmField val fidelity = Fidelity()
         @Volatile @JvmField var sink: OndaAudioSink? = null
+        private val app = context.applicationContext
+        @Volatile private var pcm16Decoders: Set<String> = FlacDecoderCompatibility.knownPcm16(app)
+
+        init {
+            // Objetivo 3: FLAC pelo decodificador do Android primeiro; os do fabricante ficam de reserva.
+            setMediaCodecSelector(FlacDecoderCompatibility.SELECTOR)
+            setEnableDecoderFallback(true)
+        }
 
         override fun getCodecAdapterFactory(): MediaCodecAdapter.Factory =
-            FlacDecoderCompatibility(super.getCodecAdapterFactory())
+            FlacDecoderCompatibility(super.getCodecAdapterFactory()) { pcm16Decoders }
 
         override fun buildAudioSink(
             context: Context, enableFloatOutput: Boolean, enableAudioTrackPlaybackParams: Boolean
@@ -103,16 +111,24 @@ internal class OndaAudioController(
                 .setEnableFloatOutput(true)
                 .setEnableAudioTrackPlaybackParams(enableAudioTrackPlaybackParams).build()
             return OndaAudioSink(processed, faithful) { fidelity.faithful(loudness, audioLab) }
-                .also { sink = it }
+                .also { created ->
+                    created.onFloatRejected = { decoder ->
+                        FlacDecoderCompatibility.rememberPcm16(app, decoder)
+                        pcm16Decoders = pcm16Decoders + decoder
+                    }
+                    sink = created
+                }
         }
     }
 
-    /** Read from the playback thread; retain the Java fields and their volatile semantics. */
+    /**
+     * Read from the playback thread. Objetivo 3: sem chave de alta resolução e sem depender da
+     * normalização (que agora é ganho no volume); só o que realmente processa amostras usa PCM16.
+     */
     class Fidelity {
-        @Volatile @JvmField var hiRes = false
         @Volatile @JvmField var speed = 1f
         fun blocker(loudness: OndaLoudness, lab: AudioLabBackend): String =
-            HiResPolicy.blocker(hiRes, loudness.enabled(), lab.config().enabled, loudness.boost(), speed)
+            HiResPolicy.blocker(lab.config().enabled, loudness.boost(), speed)
         fun faithful(loudness: OndaLoudness, lab: AudioLabBackend): Boolean = blocker(loudness, lab).isEmpty()
     }
 

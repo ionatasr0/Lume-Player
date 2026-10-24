@@ -1,7 +1,6 @@
 [
  {
   "input": {
-   "hiRes": true,
    "decoder": "c2.android.flac.decoder",
    "decoderOutput": "PCM float 32 bits",
    "path": "fiel",
@@ -72,7 +71,6 @@
  },
  {
   "input": {
-   "hiRes": true,
    "decoder": "c2.android.flac.decoder",
    "decoderOutput": "PCM 16 bits",
    "path": "processado",
@@ -143,7 +141,6 @@
  },
  {
   "input": {
-   "hiRes": true,
    "decoder": "c2.android.flac.decoder",
    "decoderOutput": "PCM float 32 bits",
    "path": "fiel",
@@ -196,7 +193,6 @@
  },
  {
   "input": {
-   "hiRes": true,
    "decoder": "",
    "decoderOutput": "",
    "path": "fiel",
@@ -253,7 +249,6 @@
  },
  {
   "input": {
-   "hiRes": true,
    "decoder": "c2.android.flac.decoder",
    "decoderOutput": "PCM float 32 bits",
    "path": "fiel",
@@ -319,8 +314,7 @@
  },
  {
   "input": {
-   "idle": true,
-   "hiRes": false
+   "idle": true
   },
   "rows": [
    [
@@ -331,7 +325,6 @@
  },
  {
   "input": {
-   "hiRes": true,
    "source": null
   },
   "rows": [
@@ -352,7 +345,6 @@
  },
  {
   "input": {
-   "hiRes": true,
    "decoder": "c2.android.flac.decoder",
    "decoderOutput": "PCM 16 bits",
    "path": "fiel",
@@ -423,6 +415,674 @@
    [
     "Resultado",
     "Reduzido de 24 para 16 bits antes do Android"
+   ]
+  ]
+ },
+ {
+  "input": {
+   "decoder": "c2.android.flac.decoder",
+   "decoderOutput": "PCM float 32 bits",
+   "path": "fiel",
+   "blocker": "",
+   "mixerSampleRate": 48000,
+   "source": {
+    "mime": "audio/flac",
+    "sampleRate": 96000,
+    "channels": 2,
+    "bits": 24,
+    "bitrate": 0
+   },
+   "output": {
+    "encoding": "PCM float 32 bits",
+    "bits": 24,
+    "sampleRate": 96000
+   },
+   "device": {
+    "type": "USB (DAC ou fone USB)",
+    "name": "DAC X",
+    "sampleRates": [
+     44100,
+     48000,
+     96000
+    ],
+    "bitPerfectAvailable": true
+   },
+   "verdict": "Entregue ao Android sem reduzir bits",
+   "normalization": {
+    "enabled": true,
+    "source": "measured",
+    "gainDb": -5.24,
+    "appliedDb": -5.2,
+    "lufs": -10.76,
+    "target": -16
+   },
+   "decoderCompatibility": ""
+  },
+  "rows": [
+   [
+    "Arquivo",
+    "FLAC · 96 kHz · 24 bits · 2 canais"
+   ],
+   [
+    "Decodificador",
+    "c2.android.flac.decoder"
+   ],
+   [
+    "Saída do decodificador",
+    "PCM float 32 bits"
+   ],
+   [
+    "Entregue ao Android",
+    "PCM float 32 bits · 96 kHz"
+   ],
+   [
+    "Caminho do Onda",
+    "Fiel (sem processamento do Onda)"
+   ],
+   [
+    "Normalização",
+    "-10,8 LUFS (medida pelo Onda) · -5,2 dB no volume, sem alterar o áudio"
+   ],
+   [
+    "Mixer do Android",
+    "48 kHz · o Android converte 96 kHz para 48 kHz"
+   ],
+   [
+    "Saída",
+    "USB (DAC ou fone USB) · DAC X · aceita 44,1 kHz, 48 kHz, 96 kHz"
+   ],
+   [
+    "Bit-perfect do Android",
+    "Disponível nesta saída (o Onda ainda não usa)"
+   ],
+   [
+    "Resultado",
+    "Entregue ao Android sem reduzir bits"
+   ]
+  ]
+ },
+ {
+  "input": {
+   "decoder": "c2.android.flac.decoder",
+   "decoderOutput": "PCM float 32 bits",
+   "path": "fiel",
+   "blocker": "",
+   "mixerSampleRate": 48000,
+   "source": {
+    "mime": "audio/flac",
+    "sampleRate": 96000,
+    "channels": 2,
+    "bits": 24,
+    "bitrate": 0
+   },
+   "output": {
+    "encoding": "PCM float 32 bits",
+    "bits": 24,
+    "sampleRate": 96000
+   },
+   "device": {
+    "type": "USB (DAC ou fone USB)",
+    "name": "DAC X",
+    "sampleRates": [
+     44100,
+     48000,
+     96000
+    ],
+    "bitPerfectAvailable": true
+   },
+   "verdict": "Entregue ao Android sem reduzir bits",
+   "normalization": {
+    "enabled": true,
+    "source": "replaygain",
+    "gainDb": 0,
+    "appliedDb": 0,
+    "lufs": -21.5,
+    "target": -16
+   },
+   "decoderCompatibility": ""
+  },
+  "rows": [
+   [
+    "Arquivo",
+    "FLAC · 96 kHz · 24 bits · 2 canais"
+   ],
+   [
+    "Decodificador",
+    "c2.android.flac.decoder"
+   ],
+   [
+    "Saída do decodificador",
+    "PCM float 32 bits"
+   ],
+   [
+    "Entregue ao Android",
+    "PCM float 32 bits · 96 kHz"
+   ],
+   [
+    "Caminho do Onda",
+    "Fiel (sem processamento do Onda)"
+   ],
+   [
+    "Normalização",
+    "-21,5 LUFS (ReplayGain do arquivo) · no alvo ou abaixo dele, sem corte"
+   ],
+   [
+    "Mixer do Android",
+    "48 kHz · o Android converte 96 kHz para 48 kHz"
+   ],
+   [
+    "Saída",
+    "USB (DAC ou fone USB) · DAC X · aceita 44,1 kHz, 48 kHz, 96 kHz"
+   ],
+   [
+    "Bit-perfect do Android",
+    "Disponível nesta saída (o Onda ainda não usa)"
+   ],
+   [
+    "Resultado",
+    "Entregue ao Android sem reduzir bits"
+   ]
+  ]
+ },
+ {
+  "input": {
+   "decoder": "c2.android.flac.decoder",
+   "decoderOutput": "PCM float 32 bits",
+   "path": "fiel",
+   "blocker": "",
+   "mixerSampleRate": 48000,
+   "source": {
+    "mime": "audio/flac",
+    "sampleRate": 96000,
+    "channels": 2,
+    "bits": 24,
+    "bitrate": 0
+   },
+   "output": {
+    "encoding": "PCM float 32 bits",
+    "bits": 24,
+    "sampleRate": 96000
+   },
+   "device": {
+    "type": "USB (DAC ou fone USB)",
+    "name": "DAC X",
+    "sampleRates": [
+     44100,
+     48000,
+     96000
+    ],
+    "bitPerfectAvailable": true
+   },
+   "verdict": "Entregue ao Android sem reduzir bits",
+   "normalization": {
+    "enabled": true,
+    "source": "interim",
+    "gainDb": -4.05,
+    "appliedDb": -4.1,
+    "lufs": null,
+    "target": -16
+   },
+   "decoderCompatibility": ""
+  },
+  "rows": [
+   [
+    "Arquivo",
+    "FLAC · 96 kHz · 24 bits · 2 canais"
+   ],
+   [
+    "Decodificador",
+    "c2.android.flac.decoder"
+   ],
+   [
+    "Saída do decodificador",
+    "PCM float 32 bits"
+   ],
+   [
+    "Entregue ao Android",
+    "PCM float 32 bits · 96 kHz"
+   ],
+   [
+    "Caminho do Onda",
+    "Fiel (sem processamento do Onda)"
+   ],
+   [
+    "Normalização",
+    "Medindo esta música · ganho provisório de -4 dB no volume"
+   ],
+   [
+    "Mixer do Android",
+    "48 kHz · o Android converte 96 kHz para 48 kHz"
+   ],
+   [
+    "Saída",
+    "USB (DAC ou fone USB) · DAC X · aceita 44,1 kHz, 48 kHz, 96 kHz"
+   ],
+   [
+    "Bit-perfect do Android",
+    "Disponível nesta saída (o Onda ainda não usa)"
+   ],
+   [
+    "Resultado",
+    "Entregue ao Android sem reduzir bits"
+   ]
+  ]
+ },
+ {
+  "input": {
+   "decoder": "c2.android.flac.decoder",
+   "decoderOutput": "PCM float 32 bits",
+   "path": "fiel",
+   "blocker": "",
+   "mixerSampleRate": 48000,
+   "source": {
+    "mime": "audio/flac",
+    "sampleRate": 96000,
+    "channels": 2,
+    "bits": 24,
+    "bitrate": 0
+   },
+   "output": {
+    "encoding": "PCM float 32 bits",
+    "bits": 24,
+    "sampleRate": 96000
+   },
+   "device": {
+    "type": "USB (DAC ou fone USB)",
+    "name": "DAC X",
+    "sampleRates": [
+     44100,
+     48000,
+     96000
+    ],
+    "bitPerfectAvailable": true
+   },
+   "verdict": "Entregue ao Android sem reduzir bits",
+   "normalization": {
+    "enabled": false,
+    "source": "off",
+    "gainDb": 0,
+    "appliedDb": 0,
+    "lufs": null,
+    "target": -16
+   },
+   "decoderCompatibility": ""
+  },
+  "rows": [
+   [
+    "Arquivo",
+    "FLAC · 96 kHz · 24 bits · 2 canais"
+   ],
+   [
+    "Decodificador",
+    "c2.android.flac.decoder"
+   ],
+   [
+    "Saída do decodificador",
+    "PCM float 32 bits"
+   ],
+   [
+    "Entregue ao Android",
+    "PCM float 32 bits · 96 kHz"
+   ],
+   [
+    "Caminho do Onda",
+    "Fiel (sem processamento do Onda)"
+   ],
+   [
+    "Normalização",
+    "Desligada"
+   ],
+   [
+    "Mixer do Android",
+    "48 kHz · o Android converte 96 kHz para 48 kHz"
+   ],
+   [
+    "Saída",
+    "USB (DAC ou fone USB) · DAC X · aceita 44,1 kHz, 48 kHz, 96 kHz"
+   ],
+   [
+    "Bit-perfect do Android",
+    "Disponível nesta saída (o Onda ainda não usa)"
+   ],
+   [
+    "Resultado",
+    "Entregue ao Android sem reduzir bits"
+   ]
+  ]
+ },
+ {
+  "input": {
+   "decoder": "c2.android.flac.decoder",
+   "decoderOutput": "PCM float 32 bits",
+   "path": "fiel",
+   "blocker": "",
+   "mixerSampleRate": 48000,
+   "source": {
+    "mime": "audio/flac",
+    "sampleRate": 96000,
+    "channels": 2,
+    "bits": 24,
+    "bitrate": 0
+   },
+   "output": {
+    "encoding": "PCM float 32 bits",
+    "bits": 24,
+    "sampleRate": 96000
+   },
+   "device": {
+    "type": "USB (DAC ou fone USB)",
+    "name": "DAC X",
+    "sampleRates": [
+     44100,
+     48000,
+     96000
+    ],
+    "bitPerfectAvailable": true
+   },
+   "verdict": "Entregue ao Android sem reduzir bits",
+   "normalization": {
+    "enabled": true,
+    "source": "measured",
+    "gainDb": 0,
+    "appliedDb": 0,
+    "lufs": null,
+    "target": -16
+   },
+   "decoderCompatibility": ""
+  },
+  "rows": [
+   [
+    "Arquivo",
+    "FLAC · 96 kHz · 24 bits · 2 canais"
+   ],
+   [
+    "Decodificador",
+    "c2.android.flac.decoder"
+   ],
+   [
+    "Saída do decodificador",
+    "PCM float 32 bits"
+   ],
+   [
+    "Entregue ao Android",
+    "PCM float 32 bits · 96 kHz"
+   ],
+   [
+    "Caminho do Onda",
+    "Fiel (sem processamento do Onda)"
+   ],
+   [
+    "Normalização",
+    "Silêncio · sem ganho"
+   ],
+   [
+    "Mixer do Android",
+    "48 kHz · o Android converte 96 kHz para 48 kHz"
+   ],
+   [
+    "Saída",
+    "USB (DAC ou fone USB) · DAC X · aceita 44,1 kHz, 48 kHz, 96 kHz"
+   ],
+   [
+    "Bit-perfect do Android",
+    "Disponível nesta saída (o Onda ainda não usa)"
+   ],
+   [
+    "Resultado",
+    "Entregue ao Android sem reduzir bits"
+   ]
+  ]
+ },
+ {
+  "input": {
+   "decoder": "c2.android.flac.decoder",
+   "decoderOutput": "PCM float 32 bits",
+   "path": "fiel",
+   "blocker": "",
+   "mixerSampleRate": 48000,
+   "source": {
+    "mime": "audio/flac",
+    "sampleRate": 96000,
+    "channels": 2,
+    "bits": 24,
+    "bitrate": 0
+   },
+   "output": {
+    "encoding": "PCM float 32 bits",
+    "bits": 24,
+    "sampleRate": 96000
+   },
+   "device": {
+    "type": "USB (DAC ou fone USB)",
+    "name": "DAC X",
+    "sampleRates": [
+     44100,
+     48000,
+     96000
+    ],
+    "bitPerfectAvailable": true
+   },
+   "verdict": "Entregue ao Android sem reduzir bits",
+   "normalization": {
+    "enabled": true,
+    "source": "measured",
+    "gainDb": -0.04,
+    "appliedDb": 0,
+    "lufs": -15.96,
+    "target": -16
+   },
+   "decoderCompatibility": ""
+  },
+  "rows": [
+   [
+    "Arquivo",
+    "FLAC · 96 kHz · 24 bits · 2 canais"
+   ],
+   [
+    "Decodificador",
+    "c2.android.flac.decoder"
+   ],
+   [
+    "Saída do decodificador",
+    "PCM float 32 bits"
+   ],
+   [
+    "Entregue ao Android",
+    "PCM float 32 bits · 96 kHz"
+   ],
+   [
+    "Caminho do Onda",
+    "Fiel (sem processamento do Onda)"
+   ],
+   [
+    "Normalização",
+    "-16 LUFS (medida pelo Onda) · no alvo ou abaixo dele, sem corte"
+   ],
+   [
+    "Mixer do Android",
+    "48 kHz · o Android converte 96 kHz para 48 kHz"
+   ],
+   [
+    "Saída",
+    "USB (DAC ou fone USB) · DAC X · aceita 44,1 kHz, 48 kHz, 96 kHz"
+   ],
+   [
+    "Bit-perfect do Android",
+    "Disponível nesta saída (o Onda ainda não usa)"
+   ],
+   [
+    "Resultado",
+    "Entregue ao Android sem reduzir bits"
+   ]
+  ]
+ },
+ {
+  "input": {
+   "decoder": "c2.android.flac.decoder",
+   "decoderOutput": "PCM float 32 bits",
+   "path": "fiel",
+   "blocker": "",
+   "mixerSampleRate": 48000,
+   "source": {
+    "mime": "audio/flac",
+    "sampleRate": 96000,
+    "channels": 2,
+    "bits": 24,
+    "bitrate": 0
+   },
+   "output": {
+    "encoding": "PCM float 32 bits",
+    "bits": 24,
+    "sampleRate": 96000
+   },
+   "device": {
+    "type": "USB (DAC ou fone USB)",
+    "name": "DAC X",
+    "sampleRates": [
+     44100,
+     48000,
+     96000
+    ],
+    "bitPerfectAvailable": true
+   },
+   "verdict": "Entregue ao Android sem reduzir bits",
+   "normalization": {
+    "enabled": true,
+    "source": "none",
+    "gainDb": 0,
+    "appliedDb": 0,
+    "lufs": null,
+    "target": -16
+   },
+   "decoderCompatibility": "Este decodificador já entregou 16 bits dizendo ser float; o Onda pede 16 bits a ele"
+  },
+  "rows": [
+   [
+    "Arquivo",
+    "FLAC · 96 kHz · 24 bits · 2 canais"
+   ],
+   [
+    "Decodificador",
+    "c2.android.flac.decoder"
+   ],
+   [
+    "Compatibilidade",
+    "Este decodificador já entregou 16 bits dizendo ser float; o Onda pede 16 bits a ele"
+   ],
+   [
+    "Saída do decodificador",
+    "PCM float 32 bits"
+   ],
+   [
+    "Entregue ao Android",
+    "PCM float 32 bits · 96 kHz"
+   ],
+   [
+    "Caminho do Onda",
+    "Fiel (sem processamento do Onda)"
+   ],
+   [
+    "Normalização",
+    "Sem ganho"
+   ],
+   [
+    "Mixer do Android",
+    "48 kHz · o Android converte 96 kHz para 48 kHz"
+   ],
+   [
+    "Saída",
+    "USB (DAC ou fone USB) · DAC X · aceita 44,1 kHz, 48 kHz, 96 kHz"
+   ],
+   [
+    "Bit-perfect do Android",
+    "Disponível nesta saída (o Onda ainda não usa)"
+   ],
+   [
+    "Resultado",
+    "Entregue ao Android sem reduzir bits"
+   ]
+  ]
+ },
+ {
+  "input": {
+   "decoder": "c2.android.flac.decoder",
+   "decoderOutput": "PCM float 32 bits",
+   "path": "fiel",
+   "blocker": "",
+   "mixerSampleRate": 48000,
+   "source": {
+    "mime": "audio/flac",
+    "sampleRate": 96000,
+    "channels": 2,
+    "bits": 24,
+    "bitrate": 0
+   },
+   "output": {
+    "encoding": "PCM float 32 bits",
+    "bits": 24,
+    "sampleRate": 96000
+   },
+   "device": {
+    "type": "USB (DAC ou fone USB)",
+    "name": "DAC X",
+    "sampleRates": [
+     44100,
+     48000,
+     96000
+    ],
+    "bitPerfectAvailable": true
+   },
+   "verdict": "Entregue ao Android sem reduzir bits",
+   "normalization": {
+    "enabled": true,
+    "source": "measured",
+    "gainDb": -12,
+    "appliedDb": -12,
+    "lufs": -4,
+    "target": -16
+   },
+   "decoderCompatibility": ""
+  },
+  "rows": [
+   [
+    "Arquivo",
+    "FLAC · 96 kHz · 24 bits · 2 canais"
+   ],
+   [
+    "Decodificador",
+    "c2.android.flac.decoder"
+   ],
+   [
+    "Saída do decodificador",
+    "PCM float 32 bits"
+   ],
+   [
+    "Entregue ao Android",
+    "PCM float 32 bits · 96 kHz"
+   ],
+   [
+    "Caminho do Onda",
+    "Fiel (sem processamento do Onda)"
+   ],
+   [
+    "Normalização",
+    "-4 LUFS (medida pelo Onda) · -12 dB no volume, sem alterar o áudio"
+   ],
+   [
+    "Mixer do Android",
+    "48 kHz · o Android converte 96 kHz para 48 kHz"
+   ],
+   [
+    "Saída",
+    "USB (DAC ou fone USB) · DAC X · aceita 44,1 kHz, 48 kHz, 96 kHz"
+   ],
+   [
+    "Bit-perfect do Android",
+    "Disponível nesta saída (o Onda ainda não usa)"
+   ],
+   [
+    "Resultado",
+    "Entregue ao Android sem reduzir bits"
    ]
   ]
  }

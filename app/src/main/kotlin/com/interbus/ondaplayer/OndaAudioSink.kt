@@ -33,12 +33,16 @@ internal class OndaAudioSink(
     @Volatile @JvmField var floatRejected = false
     @Volatile @JvmField var rejectedDecoder: String? = null
     @Volatile @JvmField var decoderName = ""
+    /** Chamado (na thread de reprodução) quando um decodificador entrega 16 bits dizendo ser float. */
+    @Volatile var onFloatRejected: ((String) -> Unit)? = null
     private var lastConfig: AudioSinkConfig? = null
     private var floatCheck: FloatPcmCheck.State? = null
 
     fun faithfulActive(): Boolean = active === faithful
-    fun needsReconfigure(): Boolean = (active === faithful) != (!floatRejected && policy.faithful())
-    private fun wanted(): AudioSink = if (!floatRejected && policy.faithful()) faithful else processed
+    // Objetivo 3: um decodificador que mentiu fica lembrado e passa a receber pedido de PCM16
+    // (FlacDecoderCompatibility); o caminho fiel continua valendo para as próximas músicas.
+    fun needsReconfigure(): Boolean = (active === faithful) != policy.faithful()
+    private fun wanted(): AudioSink = if (policy.faithful()) faithful else processed
 
     override fun setListener(listener: AudioSink.Listener) { processed.setListener(listener); faithful.setListener(listener) }
     override fun setPlayerId(playerId: PlayerId?) { processed.setPlayerId(playerId); faithful.setPlayerId(playerId) }
@@ -94,6 +98,7 @@ internal class OndaAudioSink(
     @Throws(InitializationException::class)
     private fun treatAsPcm16() {
         floatRejected = true; rejectedDecoder = decoderName
+        try { onFloatRejected?.invoke(decoderName) } catch (_: RuntimeException) {}
         val config = lastConfig ?: return
         val pcm16 = config.format.buildUpon().setPcmEncoding(C.ENCODING_PCM_16BIT).build()
         val fixed = AudioSinkConfig.Builder(pcm16).setOutputChannelMapping(config.outputChannelMapping)

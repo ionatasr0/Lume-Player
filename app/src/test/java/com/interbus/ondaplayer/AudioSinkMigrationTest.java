@@ -50,16 +50,19 @@ public class AudioSinkMigrationTest {
     ByteBuffer b=ByteBuffer.allocateDirect(8192).order(ByteOrder.nativeOrder());
     while(b.hasRemaining())if(invalid)b.putInt(0x7fff8000);else b.putFloat(.25f);return (ByteBuffer)b.flip();
   }
-  @Test public void invalidFloatIsReconfiguredBeforeTheBufferIsWrittenAndStaysBlocked()throws Exception{
+  /** Objetivo 3: o decodificador que mentiu é lembrado (callback) e o caminho fiel continua valendo. */
+  @Test public void invalidFloatIsReconfiguredBeforeTheBufferIsWrittenAndTheDecoderIsRemembered()throws Exception{
     List<String> now=new ArrayList<>(),before=new ArrayList<>();Delegate p=new Delegate("p",now),f=new Delegate("f",now),op=new Delegate("p",before),of=new Delegate("f",before);
     OndaAudioSink sink=new OndaAudioSink(p.sink,f.sink,()->true);
     OndaAudioSinkOriginal old=new OndaAudioSinkOriginal(op.sink,of.sink,()->true);
     sink.decoderName="test.decoder";old.decoderName="test.decoder";
+    List<String> remembered=new ArrayList<>();sink.setOnFloatRejected(name->{remembered.add(name);return kotlin.Unit.INSTANCE;});
     sink.configure(config(C.ENCODING_PCM_FLOAT));old.configure(config(C.ENCODING_PCM_FLOAT));sink.play();old.play();
     assertTrue(sink.handleBuffer(input(true),42,1));assertTrue(old.handleBuffer(input(true),42,1));
     assertEquals(before,now);assertTrue(sink.floatRejected);assertEquals(old.floatRejected,sink.floatRejected);
     assertEquals("test.decoder",sink.rejectedDecoder);assertEquals(C.ENCODING_PCM_16BIT,sink.inputEncoding);
-    assertEquals(old.needsReconfigure(),sink.needsReconfigure());assertTrue(sink.needsReconfigure());
+    assertEquals(java.util.Collections.singletonList("test.decoder"),remembered);
+    assertTrue(sink.faithfulActive());assertFalse(sink.needsReconfigure());
     int fixed=now.indexOf("f:configure:2:48000"),write=now.indexOf("f:write:8192:42");assertTrue(fixed>=0&&write>fixed);
     sink.reset();old.reset();assertTrue(sink.floatRejected);assertEquals(before,now);
   }

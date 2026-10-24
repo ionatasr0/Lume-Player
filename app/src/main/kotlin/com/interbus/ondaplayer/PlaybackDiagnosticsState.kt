@@ -15,6 +15,29 @@ internal data class PlaybackDiagnosticsState(val rows: List<DiagnosticsRow>) {
         private fun JSONObject.text(key: String): String = if (isNull(key)) "" else optString(key, "")
         private fun join(vararg parts: String) = parts.filter { it.isNotEmpty() }.joinToString(" · ")
 
+        /** Igual ao `decimal` do audio-fidelity.js: uma casa, vírgula, nunca "-0". */
+        @JvmStatic fun decimal(value: Double): String {
+            val r = Math.round(value * 10) / 10.0
+            if (r == 0.0 || !r.isFinite()) return "0"
+            val whole = r == Math.floor(r)
+            return (if (whole) r.toLong().toString() else String.format(java.util.Locale.ROOT, "%.1f", r)).replace('.', ',')
+        }
+
+        /** Igual ao `normalizationText` do audio-fidelity.js. */
+        @JvmStatic fun normalizationText(n: JSONObject): String {
+            val source = n.text("source")
+            if (!n.optBoolean("enabled") || source == "off") return "Desligada"
+            val gain = n.optDouble("gainDb", 0.0)
+            if (source == "interim") return "Medindo esta música · ganho provisório de ${decimal(gain)} dB no volume"
+            if (source == "measured" || source == "replaygain") {
+                if (!n.has("lufs") || n.isNull("lufs")) return "Silêncio · sem ganho"
+                val origin = if (source == "replaygain") "ReplayGain do arquivo" else "medida pelo Onda"
+                return "${decimal(n.optDouble("lufs"))} LUFS ($origin) · " +
+                    if (Math.round(gain * 10) < 0) "${decimal(gain)} dB no volume, sem alterar o áudio" else "no alvo ou abaixo dele, sem corte"
+            }
+            return "Sem ganho"
+        }
+
         @JvmStatic fun fromJson(json: String?): PlaybackDiagnosticsState {
             val d = try { JSONObject(json ?: "{}") } catch (_: org.json.JSONException) { JSONObject() }
             val s = d.optJSONObject("source")
@@ -34,6 +57,7 @@ internal data class PlaybackDiagnosticsState(val rows: List<DiagnosticsRow>) {
             rows += DiagnosticsRow("Entregue ao Android", join(o.text("encoding"), AudioText.khz(outRate)).ifEmpty { "—" })
             val blocker = d.text("blocker")
             rows += DiagnosticsRow("Caminho do Onda", if (d.text("path") == "fiel") "Fiel (sem processamento do Onda)" else "Processado" + if (blocker.isNotEmpty()) " · $blocker" else "")
+            d.optJSONObject("normalization")?.let { rows += DiagnosticsRow("Normalização", normalizationText(it)) }
             val mixer = d.optInt("mixerSampleRate", 0)
             if (mixer > 0) {
                 val resample = outRate > 0 && outRate != mixer

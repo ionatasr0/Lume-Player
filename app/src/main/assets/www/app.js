@@ -1601,7 +1601,7 @@ function setExplorerOpen(open){
 }
 globalThis.__ondaOpenExplorer=()=>{navigation.show('folders',{resetScroll:true});setExplorerOpen(true);explorerPanel.focus({preventScroll:true});};
 // 1.0.3: sem as abas "Na biblioteca / No aparelho": Pastas abre sempre no aparelho.
-// Operação FLAC nativo: Saída em alta resolução e diagnóstico, logo abaixo de Normalização de volume.
+// Operação FLAC nativo / Objetivo 3: diagnóstico da reprodução, logo abaixo de Normalização de volume.
 setupAudioFidelity({root:$('settings-normalize')?.closest('.settings-row')});
 setupSettingsBeta({root:document.querySelector('#settings-screen .settings-content'),trackCount:()=>state.tracks.filter(t=>!t.external&&t.kind!=='video').length,toast});
 // Ouvir do aparelho sem adicionar: as faixas ficam só na fila desta sessão (como "Abrir com Onda").

@@ -26,8 +26,11 @@ final class PlaybackDiagnostics implements AnalyticsListener {
   private volatile String decoder="";
   @Nullable private volatile Format input;
   @Nullable private volatile AudioSink.AudioTrackConfig track;
+  /** Objetivo 3: estado da normalização (ganho no volume), lido na thread principal. */
+  private final java.util.function.Supplier<JSONObject> normalization;
 
-  PlaybackDiagnostics(Context context,OndaAudioController controller){this.context=context.getApplicationContext();this.controller=controller;}
+  PlaybackDiagnostics(Context context,OndaAudioController controller){this(context,controller,()->null);}
+  PlaybackDiagnostics(Context context,OndaAudioController controller,java.util.function.Supplier<JSONObject> normalization){this.context=context.getApplicationContext();this.controller=controller;this.normalization=normalization;}
 
   @Override public void onAudioDecoderInitialized(EventTime eventTime,String decoderName,long initializedTimestampMs,long initializationDurationMs){decoder=decoderName;OndaAudioSink sink=controller.sink();if(sink!=null)sink.decoderName=decoderName;}
   @Override public void onAudioInputFormatChanged(EventTime eventTime,Format format,@Nullable DecoderReuseEvaluation evaluation){input=format;}
@@ -42,23 +45,24 @@ final class PlaybackDiagnostics implements AnalyticsListener {
       int deliveredBits=output!=null?HiResPolicy.effectiveBits(output.encoding):0;
       boolean faithful=sink!=null&&sink.faithfulActive();
       String blocker=fidelity!=null?fidelity.blocker(controller.loudness,controller.audioLab):"";
-      // Correção do aparelho: decodificador que anuncia float e entrega 16 bits desliga o caminho fiel na sessão.
-      if(sink!=null&&sink.floatRejected)blocker="O decodificador "+(sink.rejectedDecoder==null||sink.rejectedDecoder.isEmpty()?"deste aparelho":sink.rejectedDecoder)+" não entregou float; alta resolução pausada até reabrir o app";
-      // No caminho processado, o processador só altera amostras com normalização, volume ou Audio Lab ativos.
-      boolean processed=!faithful&&(controller.loudness.enabled()||controller.loudness.boost()>1.0001f||controller.audioLab.config().enabled);
+      // Objetivo 3: só Forçar volume, Audio Lab e velocidade recalculam amostras; a normalização é ganho no volume.
+      boolean processed=!faithful&&!blocker.isEmpty();
       result.put("source",format==null?JSONObject.NULL:new JSONObject()
           .put("mime",String.valueOf(format.sampleMimeType)).put("codecs",format.codecs==null?"":format.codecs)
           .put("sampleRate",format.sampleRate).put("channels",format.channelCount).put("bits",sourceBits)
           .put("bitrate",format.bitrate>0?format.bitrate:format.averageBitrate));
       result.put("decoder",decoder);
-      result.put("decoderCompatibility",format!=null&&FlacDecoderCompatibility.requiresPcm16(format.sampleMimeType)
-          ?FlacDecoderCompatibility.DESCRIPTION:"");
+      // Decodificador que já entregou 16 bits dizendo ser float (em qualquer aparelho): recebe pedido de PCM 16.
+      boolean pcm16=format!=null&&FlacDecoderCompatibility.requiresPcm16(format.sampleMimeType,decoder,FlacDecoderCompatibility.knownPcm16(context));
+      result.put("decoderCompatibility",pcm16||(sink!=null&&sink.floatRejected)?FlacDecoderCompatibility.DESCRIPTION:"");
       result.put("decoderOutput",sink==null?"—":HiResPolicy.encodingName(sink.inputEncoding));
       result.put("output",output==null?JSONObject.NULL:new JSONObject()
           .put("encoding",HiResPolicy.encodingName(output.encoding)).put("bits",deliveredBits).put("sampleRate",output.sampleRate)
           .put("offload",output.offload).put("bufferBytes",output.bufferSize));
-      result.put("path",faithful?"fiel":"processado").put("hiRes",fidelity!=null&&fidelity.hiRes).put("blocker",blocker).put("floatRejected",sink!=null&&sink.floatRejected);
-      result.put("processing",new JSONObject().put("normalization",controller.loudness.enabled()).put("boost",controller.loudness.boost())
+      result.put("path",faithful?"fiel":"processado").put("blocker",blocker).put("floatRejected",sink!=null&&sink.floatRejected);
+      JSONObject level=normalization.get();
+      result.put("normalization",level==null?JSONObject.NULL:level);
+      result.put("processing",new JSONObject().put("normalization",level!=null&&level.optBoolean("enabled")).put("boost",controller.loudness.boost())
           .put("audioLab",controller.audioLab.config().enabled).put("speed",fidelity!=null?fidelity.speed:1));
       result.put("verdict",HiResPolicy.verdict(sourceBits,deliveredBits,processed));
       AudioManager audio=context.getSystemService(AudioManager.class);

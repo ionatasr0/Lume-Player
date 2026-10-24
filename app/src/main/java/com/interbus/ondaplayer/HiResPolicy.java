@@ -1,27 +1,27 @@
 package com.interbus.ondaplayer;
 
 /**
- * Operação FLAC nativo — quando o Onda pode entregar o áudio ao Android sem reduzir para 16 bits.
+ * Operação FLAC nativo / Objetivo 3 — quando o Onda entrega o áudio ao Android sem reduzir para 16 bits.
  *
  * <p>No Media3 (DefaultAudioSink 1.11.1), a saída em float PCM e os processadores próprios são
  * excludentes: com float ligado, a cadeia vira só "trimming + channel mapping + ToFloat" e o
- * processador do Onda (normalização, Forçar volume, Audio Lab) e o Sonic (velocidade) ficam de fora.
- * Por isso o caminho fiel só entra quando nada disso está em uso. Regra pura, sem Android.
+ * processador do Onda (Forçar volume, Audio Lab) e o Sonic (velocidade) ficam de fora.
+ * Objetivo 3: não há mais chave de alta resolução e a normalização não bloqueia nada, porque
+ * ela virou um ganho fixo aplicado no volume (NormalizationPolicy). O caminho fiel é o padrão;
+ * só o que recalcula amostras usa o caminho processado. Regra pura, sem Android.
  */
 final class HiResPolicy {
   private HiResPolicy(){}
 
   /** O que impede a saída fiel agora (vazio = pode usar). Ordem fixa: aparece assim no diagnóstico. */
-  static String blocker(boolean enabled,boolean normalization,boolean audioLab,float boost,float speed){
-    if(!enabled)return "Saída em alta resolução desligada";
-    if(normalization)return "Normalização de volume ligada";
+  static String blocker(boolean audioLab,float boost,float speed){
     if(audioLab)return "Audio Lab ligado";
     if(!(boost<=1.0001f))return "Forçar volume acima de 100%";
     if(!(Math.abs(speed-1f)<0.001f))return "Velocidade diferente de 1×";
     return "";
   }
-  static boolean faithful(boolean enabled,boolean normalization,boolean audioLab,float boost,float speed){
-    return blocker(enabled,normalization,audioLab,boost,speed).isEmpty();
+  static boolean faithful(boolean audioLab,float boost,float speed){
+    return blocker(audioLab,boost,speed).isEmpty();
   }
   /** Nome do formato PCM entregue ao AudioTrack (constantes de android.media.AudioFormat). */
   static String encodingName(int encoding){
@@ -47,7 +47,7 @@ final class HiResPolicy {
    */
   static String verdict(int sourceBits,int deliveredBits,boolean processed){
     if(sourceBits<=0||deliveredBits<=0)return "Toque uma música para conferir";
-    if(processed)return "Processado pelo Onda (normalização, volume ou Audio Lab)";
+    if(processed)return "Processado pelo Onda (Forçar volume, Audio Lab ou velocidade)";
     if(deliveredBits>=sourceBits)return "Entregue ao Android sem reduzir bits";
     return "Reduzido de "+sourceBits+" para "+deliveredBits+" bits antes do Android";
   }

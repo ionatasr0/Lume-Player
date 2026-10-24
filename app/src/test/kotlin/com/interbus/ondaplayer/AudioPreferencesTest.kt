@@ -18,7 +18,7 @@ class AudioPreferencesTest {
 
     @Test fun freshInstallDefaults() {
         assertEquals(AudioSettings.DEFAULT, AudioPreferences.read(context))
-        assertEquals(true, PlaybackService.normalizationEnabled(context)); assertEquals(1f, PlaybackService.speed(context)); assertEquals(false, PlaybackService.hiRes(context))
+        assertEquals(true, PlaybackService.normalizationEnabled(context)); assertEquals(1f, PlaybackService.speed(context)); assertEquals(false, AudioPreferences.hiRes(context))
     }
 
     @Test fun valuesSavedByOlderVersionsAreReadTheSameWay() {
@@ -34,7 +34,7 @@ class AudioPreferencesTest {
         AudioPreferences.setBoost(context, 0.5f); assertEquals(1f, AudioPreferences.boost(context))
         AudioPreferences.setFade(context, true, 99_999); assertEquals(true, AudioPreferences.fadeEnabled(context)); assertEquals(FadePolicy.MAX_MS, AudioPreferences.fadeMs(context))
         PlaybackService.setNormalization(context, false); assertEquals(false, AudioPreferences.normalization(context))
-        PlaybackService.setHiRes(context, true); assertEquals(true, AudioPreferences.hiRes(context))
+        AudioPreferences.setHiRes(context, true); assertEquals(true, AudioPreferences.hiRes(context))
         for (v in floatArrayOf(-1f, .499f, .5f, .555f, 1f, 1.995f, 2f, 3f)) assertEquals(Math.max(.5f, Math.min(2f, Math.round(v * 100) / 100f)), AudioPreferences.clampSpeed(v))
     }
 }

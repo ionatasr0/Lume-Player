@@ -6,13 +6,14 @@ import org.junit.Test;
 /** Operação FLAC nativo: regra do caminho fiel (também verificada em tests/flac-native com arquivos reais). */
 public class HiResPolicyTest {
   @Test public void faithfulOnlyWhenNothingProcesses(){
-    assertTrue(HiResPolicy.faithful(true,false,false,1f,1f));
-    assertEquals("Saída em alta resolução desligada",HiResPolicy.blocker(false,false,false,1f,1f));
-    assertEquals("Normalização de volume ligada",HiResPolicy.blocker(true,true,false,1f,1f));
-    assertEquals("Audio Lab ligado",HiResPolicy.blocker(true,false,true,1f,1f));
-    assertEquals("Forçar volume acima de 100%",HiResPolicy.blocker(true,false,false,1.01f,1f));
-    assertEquals("Velocidade diferente de 1×",HiResPolicy.blocker(true,false,false,1f,0.75f));
-    assertFalse(HiResPolicy.faithful(true,false,false,Float.NaN,1f));
+    // Objetivo 3: sem chave e sem a normalização no meio; só o que recalcula amostras bloqueia.
+    assertTrue(HiResPolicy.faithful(false,1f,1f));
+    assertEquals("",HiResPolicy.blocker(false,1f,1f));
+    assertEquals("Audio Lab ligado",HiResPolicy.blocker(true,1f,1f));
+    assertEquals("Forçar volume acima de 100%",HiResPolicy.blocker(false,1.01f,1f));
+    assertEquals("Velocidade diferente de 1×",HiResPolicy.blocker(false,1f,0.75f));
+    assertFalse(HiResPolicy.faithful(false,Float.NaN,1f));
+    assertFalse(HiResPolicy.faithful(false,1f,Float.NaN));
   }
   @Test public void encodingsAndVerdict(){
     assertEquals(24,HiResPolicy.effectiveBits(androidx.media3.common.C.ENCODING_PCM_FLOAT));
