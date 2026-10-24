@@ -39,7 +39,8 @@ jobs:
             ~/.gradle/caches
             ~/.gradle/wrapper
             ~/.m2/repository/org/robolectric
-          key: onda-media3-1.11.1-gradle-8.13-sdk36-${{ runner.os }}
+          key: onda-kotlin-2.2.21-compose-2025.10.01-activity-1.11.0-gradle-8.13-sdk36-${{ runner.os }}
+          restore-keys: onda-media3-1.11.1-gradle-8.13-sdk36-${{ runner.os }}
 
       - name: Testes obrigatórios (JavaScript e regras nativas)
         run: |

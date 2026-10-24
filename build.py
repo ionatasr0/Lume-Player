@@ -63,9 +63,25 @@ tools=package('build-tools;36.0.0')
 os.environ['ANDROID_HOME']=str(SDK.resolve())
 wrapper=ROOT/('gradlew.bat' if sys.platform=='win32' else 'gradlew')
 if sys.platform!='win32':wrapper.chmod(wrapper.stat().st_mode|0o111)
-run(wrapper,'--no-daemon','--continue',':app:assembleDebug',':app:testDebugUnitTest',':app:lintDebug')
+run(wrapper,'--no-daemon','--continue',':app:assembleDebug',':app:assembleRelease',':app:testDebugUnitTest',':app:lintDebug')
 built=ROOT/'app/build/outputs/apk/debug/app-debug.apk'
 if not built.is_file():raise RuntimeError('Gradle did not generate the debug APK')
+# Validate variant boundaries without signing or publishing the release artifact.
+release=ROOT/'app/build/outputs/apk/release/app-release-unsigned.apk'
+if not release.is_file():raise RuntimeError('Gradle did not generate the unsigned release APK')
+def manifest_dump(apk):
+    return subprocess.check_output([str(tools/('aapt2.exe' if sys.platform=='win32' else 'aapt2')),
+        'dump','xmltree','--file','AndroidManifest.xml',str(apk)],text=True)
+debug_manifest=manifest_dump(built)
+release_manifest=manifest_dump(release)
+if 'OndaDeviceInfoActivity' not in debug_manifest or 'OndaDeviceInfoActivity' not in release_manifest:
+    raise RuntimeError('Native device information Activity missing from a variant')
+if 'OndaComposeLabActivity' not in debug_manifest or 'OndaComposeLabActivity' in release_manifest:
+    raise RuntimeError('Debug Compose laboratory crossed the release boundary')
+with zipfile.ZipFile(release) as apk:
+    if any(b'OndaComposeLabActivity' in apk.read(name) for name in apk.namelist() if name.endswith('.dex')):
+        raise RuntimeError('Debug-only Compose laboratory present in release DEX')
+print('Variant isolation verified: native information in both APKs; debug lab excluded from release.')
 out=ROOT/'Onda-Player-1.0.2.apk'
 shutil.copyfile(built,out)
 run(JAVA,'-jar',tools/'lib/apksigner.jar','verify','--verbose',out)
