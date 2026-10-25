@@ -4,7 +4,7 @@
 
 Branch experimental: `feat/library-experience-2`, com a Etapa A (`a219aa05554c0710ed28068bc37fac3bf154955d`) sobre o Explorer 3 aprovado (`16bdcd9aa1af1feaed1d470293be0b54a65de7d5`). As branches remotas foram conferidas antes de implementar; não havia código mais recente no Explorer. A main histórica não foi usada.
 
-Android **1.0.3, versionCode 42**; shell **1.9.6**. A CI final e o SHA exato do código validado serão registrados após sua conclusão. Esta entrega implementa B; não antecipa a nova organização visual de C nem a movimentação do Explorer 4.
+Android **1.0.3, versionCode 42**; shell **1.9.6**. Código validado: `67ea9d656501a308f79cee9204f965b65a78eb0b`. CI final aprovada: https://github.com/ionatasr0/Onda-Player/actions/runs/40213180502. Esta entrega implementa B; não antecipa a nova organização visual de C nem a movimentação do Explorer 4.
 
 ## Implementação
 
@@ -45,7 +45,9 @@ Resultados locais: **297 testes JavaScript aprovados**, integração JSDOM aprov
 
 A suíte nativa acrescenta casos de migração, rollback, durabilidade após reabrir o banco, confirmações fora de ordem, cache, cancelamento, descoberta sem abrir áudio, arquivo removido/reaparecido, permissão revogada, IDs antigos, aliases, gerações, mudança de versão, pending/trash, cartão desmontado, SAF após reinício, debounce/lifecycle, consumidor serial em I/O e restauração explícita da projeção.
 
-As execuções intermediárias compilaram debug/release e passaram nas suítes Android e de navegador. A execução final do código desta entrega ainda deve ser conferida; os resultados finais serão acrescentados abaixo, sem tratar evidência intermediária como aprovação de código posterior.
+**CI final aprovada no commit acima:** debug e release compilados; **224 testes nativos aprovados**, zero falhas/ignorados, incluindo **19 LibraryCatalogTest**. Os 297 testes JS, a integração JSDOM e a seleção de navegador do workflow passaram. Letras, atalhos, Explorer e Audio Lab continuam nas suítes de regressão. Lint: **0 erros, 81 avisos e 1 hint**; não se declara ausência de avisos.
+
+APK experimental: `Onda-Player-1.0.3-Library2-EtapaB-build42.apk`, **13.967.384 bytes**. SHA-256: `9c7b60ac4492ec2ce3854c4ab28d32a072c70873fc30ff8d244a15e77d54c276`. O digest do ZIP do artefato e o SHA do APK foram verificados contra a metadata da CI e SHA256SUMS.txt. Estes resultados são automatizados; a validação física permanece pendente.
 
 ### Teste legado com incompatibilidade anterior
 
