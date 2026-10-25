@@ -28,10 +28,15 @@ O menu de uma pasta também oferece **Fixar pasta no Onda**, reaproveitando a pe
 
 ## Verificação
 
-- Testes JavaScript locais e integração JSDOM serão registrados junto da CI da build.
+- 294 testes JavaScript passaram localmente e na CI, assim como a integração JSDOM.
+- CI do código `1a37d3447586c6606673e2eec9242affb22a3836`: https://github.com/ionatasr0/Onda-Player/actions/runs/40206957984 — jobs APK e navegador aprovados.
+- 205 testes nativos passaram, 0 falhas e 0 ignorados; inclui 6 testes do repositório de letras e 4 de atalhos.
+- Debug/release compilaram. Lint debug: 0 erros, 76 avisos e 1 nota. Não é uma declaração de ausência de avisos.
+- APK build 41 baixado e conferido com SHA-256 `2112996a204039e89307c22dea00a68e2fa2acf1775b915c47f50c2ff9e5f7bc`.
+- A primeira rodada encontrou uma falha no carregador do fixture de teste. Foi corrigida; a segunda rodada validou o conjunto completo, incluindo fallback privado quando a origem fica sem acesso.
 - Novos testes nativos cobrem letras de fonte temporária, cache, atualização de LRC, revogação, rejeição de TXT automático, UTF-16, API de atalhos, persistência, abertura fria/quente, launcher sem suporte e recuperação de permissão.
 - Teste de navegador exercita a interface real com doubles explícitos de armazenamento/launcher, verificando os menus, navegação exata e ausência de importação/reprodução.
-- Compilação, testes nativos, lint e regressões de interface devem passar no SHA entregue antes de disponibilizar o APK.
+- O SHA de código acima identifica o APK testado. Este registro de validação pode estar num commit posterior de documentação, sem mudança do APK.
 
 ## Teste no M34
 
