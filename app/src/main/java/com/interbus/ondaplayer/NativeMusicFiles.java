@@ -175,7 +175,7 @@ final class NativeMusicFiles {
       String path=cursor.getString(0);
       if(Build.VERSION.SDK_INT<29){path=MusicScanPolicy.relativePath(path,MusicStorage.roots(c),true);if(path==null)return null;}
       // Referências já cadastradas continuam válidas se o usuário voltar a usar só pastas escolhidas.
-      if(!MusicScanPolicy.allowedPath(path)&&!MusicScanPolicy.devicePath(path))return null;
+      if(!record.optBoolean("indexedAudio")&&!MusicScanPolicy.allowedPath(path)&&!MusicScanPolicy.devicePath(path))return null;
       if(cursor.getLong(1)!=record.optLong("fileSize"))return null;
       if(cursor.getLong(2)*1000!=record.optLong("lastModified"))return null;
       return uri;

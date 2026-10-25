@@ -152,7 +152,7 @@ class LibraryCatalogTest {
         assertEquals(2,repository.records("media:external").size)
         val directory=java.io.File(android.os.Environment.getExternalStorageDirectory(),"Music");directory.mkdirs()
         LibrarySelectionStore(context).select(JSONObject().put("name","Music").put("location",NativeExplorer.mediaLocation("external","Music/")))
-        sync(force=true);assertEquals(3,repository.records("media:external").size)
+        sync();assertEquals(3,repository.records("media:external").size)
         LibrarySelectionStore(context).remove(NativeExplorer.mediaLocation("external","Music/"));provider.ids=listOf(1,2,3,4);sync(force=true)
         assertEquals(3,repository.records("media:external").size);assertEquals(0,provider.opens)
     }

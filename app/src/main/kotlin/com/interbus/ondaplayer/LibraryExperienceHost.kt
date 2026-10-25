@@ -63,9 +63,9 @@ internal class LibraryExperienceHost(private val activity: ComponentActivity,pri
             Title("Sua biblioteca")
             Copy(if(previous.isEmpty())"Como você quer incluir suas músicas? As permissões continuam sob seu controle." else "Trocar de modo mantém músicas, playlists, favoritos e arquivos. No modo manual, só novas seleções entram na biblioteca.")
             var selection by remember { mutableStateOf(previous) }
-            Action("Adicionar todos os arquivos de áudio automaticamente",selection=="automatic"){selection="automatic"}
-            Copy("Áudios acessíveis no aparelho e no cartão SD, com atualização automática após downloads. O Android pode pedir acesso.")
-            Action("À sua escolha",selection=="manual"){selection="manual"}
+            Action("Adicionar todos os arquivos de áudio automaticamente",selection=="automatic",choice=true){selection="automatic"}
+            Copy("Todos os áudios indexados e acessíveis no aparelho e cartão SD, incluindo gravações e áudios de mensagens. Use À sua escolha para limitar. O Android pode pedir acesso.")
+            Action("À sua escolha",selection=="manual",choice=true){selection="manual"}
             Copy("Escolha músicas e pastas. Ouça pelo Explorer sem adicionar nada. Favoritar uma pasta não importa seus áudios.")
             var selections by remember { mutableStateOf(emptyList<JSONObject>()) }
             LaunchedEffect(Unit){selections=withContext(Dispatchers.IO){LibrarySelectionStore(activity).locations()}}
@@ -88,7 +88,15 @@ internal class LibraryExperienceHost(private val activity: ComponentActivity,pri
     fun folder(raw: String,theme: String) {this.theme=OndaTheme.clean(theme);folder(JSONObject(raw))}
     private fun folder(item: JSONObject) {
         shareFiles=emptyList();sentBatches=emptySet();sharing=false;status="";favorite=false
-        scope.launch { favorite=withContext(Dispatchers.IO){withExplorerRepository(activity){repo->repo.saved().objects().any {ExplorerRepository.key(it.getJSONObject("location"))==ExplorerRepository.key(item.getJSONObject("location"))}}}
+        scope.launch {
+            favorite=withContext(Dispatchers.IO) {
+                withExplorerRepository(activity) { repository ->
+                    repository.saved().objects().any { saved ->
+                        ExplorerRepository.key(saved.getJSONObject("location"))==ExplorerRepository.key(item.getJSONObject("location"))
+                    }
+                }
+            }
+        }
         show {
             Title(FolderPresentation.name(activity,item))
             var rename by remember { mutableStateOf(false) };var value by remember { mutableStateOf(FolderPresentation.name(activity,item)) }
@@ -164,9 +172,9 @@ internal class LibraryExperienceHost(private val activity: ComponentActivity,pri
     }
     @Composable private fun Title(text: String){BasicText(text,Modifier.semantics { heading() },style=TextStyle(Color(OndaPalette.forTheme(theme).text),fontSize=22.sp,fontWeight=FontWeight.Bold))}
     @Composable private fun Copy(text: String){BasicText(text,style=TextStyle(Color(OndaPalette.forTheme(theme).text2),fontSize=14.sp))}
-    @Composable private fun Action(text: String,selected: Boolean=false,enabled: Boolean=true,onClick: ()->Unit) {
+    @Composable private fun Action(text: String,selected: Boolean=false,enabled: Boolean=true,choice: Boolean=false,onClick: ()->Unit) {
         val p=OndaPalette.forTheme(theme)
-        Box(Modifier.fillMaxWidth().heightIn(min=48.dp).background(Color(if(selected)p.surface3 else p.surface2),RoundedCornerShape(12.dp)).clickable(enabled=enabled,role=Role.Button,onClick=onClick).padding(12.dp)) {
+        Box(Modifier.fillMaxWidth().heightIn(min=48.dp).background(Color(if(selected)p.surface3 else p.surface2),RoundedCornerShape(12.dp)).semantics {if(choice)this.selected=selected}.clickable(enabled=enabled,role=if(choice)Role.RadioButton else Role.Button,onClick=onClick).padding(12.dp)) {
             BasicText(text,style=TextStyle(Color(if(enabled)p.text else p.text3),fontSize=15.sp,fontWeight=FontWeight.Medium))
         }
     }

@@ -34,7 +34,9 @@ internal class MediaStoreCatalogSource @JvmOverloads constructor(private val con
         val modern=Build.VERSION.SDK_INT>=29; val generations=Build.VERSION.SDK_INT>=30
         val version=platform.version(volume)
         val upper=if(generations) platform.generation(volume) else 0L
-        val scope=if(NativeMusicFiles.wholeDevice(context)) "device" else "folders"
+        val wholeDevice=NativeMusicFiles.wholeDevice(context)
+        val mode=LibraryModeStore(context).mode();val selections=LibrarySelectionStore(context);val selected=selections.matcher()
+        val scope=(if(wholeDevice) "device" else "folders")+":$mode:policy2:"+(if(mode=="manual")selections.revision() else 0)
         val checkpoint=repository.checkpoint(source)
         val last=checkpoint?.optLong("generation") ?: -1
         val recovering=repository.records(source).any { !it.first.startsWith("retired:") && it.second.optString("availability") in setOf("unavailable","permission") }
@@ -66,16 +68,16 @@ internal class MediaStoreCatalogSource @JvmOverloads constructor(private val con
                     signal.throwIfCanceled(); count++; examined++; after=c.number("_id")
                     val key=after.toString(); val name=c.text("_display_name"); val mime=c.text("mime_type")
                     var relative=c.text(pathColumn)
-                    if(!modern) relative=MusicScanPolicy.relativePath(relative,MusicStorage.roots(context),scope=="device") ?: ""
+                    if(!modern) relative=MusicScanPolicy.relativePath(relative,MusicStorage.roots(context),wholeDevice) ?: ""
                     val path=if(modern) relative+name else relative
                     val candidateUri=ContentUris.withAppendedId(collection,after)
-                    if(LibraryModeStore(context).mode()=="manual" && key !in existing && !LibrarySelectionStore(context).accepts(volume,relative) && known.none { it.optJSONObject("nativeSource")?.optString("uri")==candidateUri.toString() })continue
-                    val accepted=MusicScanPolicy.allowed(path,scope=="device") && LibraryScanPolicy.audio(name,mime) && !mime.startsWith("video/") && c.number("_size")>0 && c.number("is_pending")==0L && c.number("is_trashed")==0L && c.number("is_ringtone")==0L && c.number("is_alarm")==0L && c.number("is_notification")==0L
+                    if(mode=="manual" && key !in existing && !selected(volume,relative) && known.none { it.optJSONObject("nativeSource")?.optString("uri")==candidateUri.toString() })continue
+                    val accepted=(mode.isNotEmpty() || MusicScanPolicy.allowed(path,wholeDevice)) && LibraryScanPolicy.audio(name,mime) && !mime.startsWith("video/") && c.number("_size")>0 && c.number("is_pending")==0L && c.number("is_trashed")==0L && (mode.isNotEmpty() || c.number("is_ringtone")==0L && c.number("is_alarm")==0L && c.number("is_notification")==0L)
                     if(!accepted) { existing[key]?.let { found[key]=JSONObject(it.toString()).put("availability","excluded") }; continue }
                     val uri=ContentUris.withAppendedId(collection,after)
                     val ref=JSONObject().put("provider","mediastore").put("uri",uri.toString()).put("volume",volume).put("relativePath",relative).put("mediaStoreVersion",version)
                     val size=c.number("_size"); val modified=c.number("date_modified")*1000
-                    val r=JSONObject().put("nativeSource",ref).put("fileName",name).put("mime",mime).put("fileSize",size).put("lastModified",modified).put("kind","audio").put("storageVersion",3).put("libraryManaged",true).put("quickImport",true).put("availability","available").put("path",path).put("storageLabel",if(volume=="external_primary"||volume=="external") "Armazenamento interno" else "Cartão SD")
+                    val r=JSONObject().put("nativeSource",ref).put("fileName",name).put("mime",mime).put("fileSize",size).put("lastModified",modified).put("kind","audio").put("storageVersion",3).put("libraryManaged",true).put("indexedAudio",mode.isNotEmpty()).put("quickImport",true).put("availability","available").put("path",path).put("storageLabel",if(volume=="external_primary"||volume=="external") "Armazenamento interno" else "Cartão SD")
                         .put("title",QuickImport.title(c.text("title"),name)).put("artist",QuickImport.artist(c.text("artist"))).put("album",c.text("album").takeUnless { it=="<unknown>" } ?: "").put("albumId",c.number("album_id")).put("duration",c.number("duration")/1000.0).put("trackNumber",c.number("track")%1000).put("format",QuickImport.format(name,mime)).put("contentHash",QuickImport.quickHash(uri.toString(),size,modified))
                     if(generations) r.put("genre",c.text("genre"))
                     r.put("id",repository.canonical("media:$version:$uri",r,known)); found[key]=r
