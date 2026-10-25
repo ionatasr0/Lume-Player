@@ -73,7 +73,7 @@ internal class LyricsRepository(private val context: Context) : AutoCloseable {
             val fallback = OndaVault.file(context, id) ?: MainActivity.musicFile(context, id).takeIf { it.isFile && (!NativeMusicFiles.referenced(context, id) || NativeMusicFiles.legacyFallback(context, id)) }
             fallback?.let { Uri.fromFile(it) }
         } ?: return null
-        if (descriptor?.optString("provider") == "document-tree") {
+        if (uri.scheme == "content" && descriptor?.optString("provider") == "document-tree") {
             val tree = Uri.parse(descriptor.optString("treeUri"))
             if (!NativeMusicFiles.hasTreePermission(context, tree) || !NativeMusicFiles.belongsToTree(context, tree, uri)) throw SecurityException()
         }

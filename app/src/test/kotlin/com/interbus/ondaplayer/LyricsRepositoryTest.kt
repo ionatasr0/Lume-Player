@@ -36,7 +36,7 @@ class LyricsRepositoryTest {
         context = RuntimeEnvironment.getApplication(); repo = LyricsRepository(context)
         provider = LyricsProvider(); provider.attachInfo(context, ProviderInfo().apply { authority = tree.authority })
         ShadowContentResolver.registerProviderInternal(tree.authority, provider)
-        provider.music = File(context.cacheDir, "song.flac").apply { writeBytes(javaClass.getResourceAsStream("/lyrics/flac-synced.flac")!!.readBytes()) }
+        provider.music = File(context.cacheDir, "song.flac").apply { writeBytes(this@LyricsRepositoryTest.javaClass.getResourceAsStream("/lyrics/flac-synced.flac")!!.readBytes()) }
         provider.lrc = File(context.cacheDir, "song.lrc").apply { writeText("[00:01.00]Verso local\n[00:02.00]Segundo verso") }
         context.contentResolver.takePersistableUriPermission(tree, Intent.FLAG_GRANT_READ_URI_PERMISSION); NativeMusicFiles.rememberTree(context, tree)
         val record = JSONObject().put("fileName", "song.flac").put("fileSize", provider.music.length()).put("nativeSource", JSONObject().put("provider", "document-tree").put("treeUri", tree.toString()).put("uri", uri.toString()).put("documentId", "primary:Music/song.flac"))
@@ -67,6 +67,13 @@ class LyricsRepositoryTest {
     }
     @Test fun externalAudioWithoutLibraryRecordStillHasEmbeddedLyrics() {
         ExternalOpen.release(id); id = ExternalOpen.register(Uri.fromFile(provider.music), "audio/flac", "song.flac", provider.music.length())
+        val value = read(); assertTrue(value.getString("synced").isNotEmpty()); assertEquals("", value.getString("sidecar"))
+    }
+    @Test fun verifiedPrivateFallbackKeepsEmbeddedLyricsWhenOriginalGrantIsLost() {
+        ExternalOpen.release(id); id = "legacy-lyrics"
+        val file = MainActivity.musicFile(context, id); file.parentFile!!.mkdirs(); file.writeBytes(provider.music.readBytes())
+        val missing = DocumentsContract.buildTreeDocumentUri("com.android.externalstorage.documents", "other:Music")
+        NativeMusicFiles.register(context, JSONObject().put("id", id).put("legacyVerified", true).put("nativeSource", JSONObject().put("provider", "document-tree").put("treeUri", missing.toString()).put("uri", DocumentsContract.buildDocumentUriUsingTree(missing, "other:Music/song.flac").toString())))
         val value = read(); assertTrue(value.getString("synced").isNotEmpty()); assertEquals("", value.getString("sidecar"))
     }
     @Test fun textDecoderRecognizesUtf16BomAndKeepsUtf8AndLatin1() {
