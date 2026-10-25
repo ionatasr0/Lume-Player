@@ -64,6 +64,7 @@ export function setupWelcome({getTracks,discovery,explorer={},autoAdd=()=>false,
   let scanning=false;
   async function autoScan(force=false){
     // 2026: só adiciona sozinho se a pessoa ligar "Adicionar músicas novas sozinho" nas Configurações.
+    if(typeof bridge?.configureCatalogDiscovery==='function'){bridge.configureCatalogDiscovery(autoAdd());return;}
     if(profile.scope!=='device'||!autoAdd()||scanning||!discovery?.autoScan)return;
     if(!force&&Date.now()-profile.lastScan<RESCAN_MS)return;
     if(typeof bridge?.musicPermitted==='function'&&!bridge.musicPermitted())return; // nunca pede permissão sozinho

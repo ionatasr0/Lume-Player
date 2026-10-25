@@ -78,7 +78,7 @@ for(const track of demos)Object.assign(track,{format:'MP3',mime:'audio/mpeg',kin
 const trackOverrides={};
 for(const track of demos){const edit=saved.trackOverrides?.[track.id];if(edit&&typeof edit==='object'){const clean=cleanTrackEdit(edit,track);if(clean){trackOverrides[track.id]=clean;Object.assign(track,clean);}}}
 const storedFavorites = Array.isArray(saved.favorites) ? saved.favorites.filter(id => typeof id === 'string') : [];
-const state = { normalize:saved.normalize!==false, dynamicBackground:cleanBackground(saved.dynamicBackground), section:'home', homePlaylistId:typeof saved.homePlaylistId==='string' ? saved.homePlaylistId : null, tracks:[...demos], favorites:new Set(storedFavorites), filter:'collection', query:'', sort:'recent', currentId:null, queue:[], baseQueue:[], shuffle:false, ...cleanAppearance(saved), equalizer:cleanEqualizer(saved.equalizer), repeat:['off','all','one'].includes(saved.repeat) ? saved.repeat : 'off', importing:false, expanded:false, layoutMode:'expanded', animations:saved.animations!==false,launchAnimation:saved.launchAnimation!==false,iconCascade:saved.iconCascade!==false,autoAddDevice:saved.autoAddDevice===true, swipeTabs:saved.swipeTabs!==false, barCollapsed:saved.barCollapsed===true };
+const state = { normalize:saved.normalize!==false, dynamicBackground:cleanBackground(saved.dynamicBackground), section:'home', homePlaylistId:typeof saved.homePlaylistId==='string' ? saved.homePlaylistId : null, tracks:[...demos], favorites:new Set(storedFavorites), filter:'collection', query:'', sort:'recent', currentId:null, queue:[], baseQueue:[], shuffle:false, ...cleanAppearance(saved), equalizer:cleanEqualizer(saved.equalizer), repeat:['off','all','one'].includes(saved.repeat) ? saved.repeat : 'off', importing:false, expanded:false, layoutMode:'expanded', animations:saved.animations!==false,launchAnimation:saved.launchAnimation!==false,iconCascade:saved.iconCascade!==false,autoAddDevice:saved.autoAddDevice!==false, swipeTabs:saved.swipeTabs!==false, barCollapsed:saved.barCollapsed===true };
 // Os três temas são escolhas explícitas. Automático antigo é resolvido uma vez na migração.
 globalThis.__ondaSystemTheme=()=>{};
 let requestedExpanded=state.expanded;
@@ -1093,7 +1093,7 @@ function updateRemovedSetting(){
 function restoreRemoved(){
   const count=loadRemoved().length;if(!count)return;clearRemoved();updateRemovedSetting();
   toast(`${count} ${count===1?'música volta':'músicas voltam'} na próxima busca. Procurando agora…`,5000);
-  libraryEngine?.sync(true,false);if(state.autoAddDevice)musicDiscoveryControls?.autoScan?.();
+  libraryEngine?.sync(true,false);if(state.autoAddDevice&&!globalThis.OndaAndroid?.configureCatalogDiscovery)musicDiscoveryControls?.autoScan?.();
 }
 function updateSettingsPanel() {
   const legacy=state.tracks.filter(t=>!t.demo&&!isDirectTrack(t));
@@ -1280,7 +1280,7 @@ function setupWorkspace() {
   $('settings-launch').addEventListener('change',event=>{state.launchAnimation=event.target.checked;saveSettings();});
   $('settings-cascade').addEventListener('change',event=>{state.iconCascade=event.target.checked;saveSettings();});
   // 2026: nada entra na biblioteca sozinho, a não ser que a pessoa ligue isto.
-  $('settings-auto-add')?.addEventListener('change',event=>{state.autoAddDevice=event.target.checked;saveSettings();if(state.autoAddDevice)welcomeControls?.autoScan?.(true);});
+  $('settings-auto-add')?.addEventListener('change',event=>{state.autoAddDevice=event.target.checked;saveSettings();globalThis.OndaAndroid?.configureCatalogDiscovery?.(state.autoAddDevice);if(state.autoAddDevice)welcomeControls?.autoScan?.(true);});
   $('settings-swipe').addEventListener('change',event=>{state.swipeTabs=event.target.checked;saveSettings();});
   $('settings-bar').addEventListener('change',event=>{state.barCollapsed=!event.target.checked;updatePlayerBar();saveSettings();});
   $('settings-offline').addEventListener('click',()=>{$('offline-button').click();});
@@ -1606,6 +1606,12 @@ function finishLibrarySync(){
 globalThis.__ondaOpenLibraryFolders=()=>{navigation.show('settings');$('library-engine-title').scrollIntoView({block:'start',behavior:'instant'});$('library-engine-add').click();};
 $('settings-removed')?.addEventListener('click',restoreRemoved);updateRemovedSetting();
 libraryEngine=setupLibraryEngine({ready:()=>dbReady,onBatch:applyLibraryBatch,onComplete:finishLibrarySync,onFilter:value=>{libraryFlacOnly=value;renderLibrary();},notify:toast});
+// The native catalog replaces silent legacy scans; retain explicit opt-outs from older builds.
+globalThis.OndaAndroid?.configureCatalogDiscovery?.(state.autoAddDevice);
+if(globalThis.OndaAndroid?.configureCatalogDiscovery&&saved.autoAddDevice===false&&!localStorage.getItem('onda:catalog-preference-notice')){
+  localStorage.setItem('onda:catalog-preference-notice','1');
+  dbReady.then(()=>toast('Atualização automática mantida desativada. Você pode ativar “Adicionar músicas novas sozinho” nas Configurações.',7000));
+}
 
 // Explorer updates canonical records without replacing playlists or the player engine.
 // Pastas › Adicionar músicas: o Explorer abre dentro da aba Pastas, no lugar da lista.
@@ -1662,7 +1668,7 @@ function renderSavedExplorerFolders(){
 function sessionStorageFlag(key){try{if(sessionStorage.getItem(key))return true;sessionStorage.setItem(key,'1');}catch{}return false;}
 // Boas-vindas: "Todo o aparelho" abre Pastas › No aparelho e pede o acesso aos áudios (nada entra na biblioteca sozinho);
 // "Pastas que eu escolher" abre o seletor de pasta do Android.
-globalThis.__ondaExplorerDevice=async()=>{globalThis.__ondaOpenExplorer();if(await explorerControls?.permission?.()&&state.autoAddDevice)musicDiscoveryControls?.autoScan?.();};
+globalThis.__ondaExplorerDevice=async()=>{globalThis.__ondaOpenExplorer();if(await explorerControls?.permission?.()&&state.autoAddDevice&&!globalThis.OndaAndroid?.configureCatalogDiscovery)musicDiscoveryControls?.autoScan?.();};
 globalThis.__ondaExplorerAuthorize=()=>{globalThis.__ondaOpenExplorer();return explorerControls?.authorize?.();};
 explorerControls=setupExplorer({panel:explorerPanel,ready:()=>dbReady,getTracks:()=>state.tracks,
   chooseFiles:()=>musicDiscoveryControls?.chooseNativeFiles({allFormats:true}),notify:toast,onClose:()=>navigation.show('home'),onPlay:playFromDevice,

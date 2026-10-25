@@ -18,16 +18,33 @@ export function mergeLibraryRecord(entry,old=null){
 }
 export const visibleLibraryTracks=(tracks,flacOnly)=>!flacOnly&&tracks.every(track=>!track.availability||track.availability==='available')?tracks:tracks.filter(track=>(!track.availability||track.availability==='available')&&(!flacOnly||track.format==='FLAC'));
 
-export function createLibraryBridge(native=globalThis.OndaAndroid){
+export function createLibraryBridge(native=globalThis.OndaAndroid,automatic={}){
   if(!native||typeof native.libraryStatus!=='function'||typeof native.syncLibrary!=='function')return null;
-  const jobs=new Map();let serial=0;
+  const jobs=new Map();let serial=0,tail=Promise.resolve(),autoTail=Promise.resolve();
   globalThis.__ondaLibraryEvent=message=>{
-    const job=jobs.get(message?.requestId);if(!job)return;
-    if(message.type==='progress')job.progress?.(message);
-    if(message.type==='batch')job.tail=job.tail.then(()=>job.batch?.(message.items||[]));
+    const job=jobs.get(message?.requestId);
+    const unsolicited=message?.requestId==='catalog-auto';
+    if(!job&&!unsolicited)return;
+    if(message.type==='progress')(job?.progress||automatic.progress)?.(message);
+    if(message.type==='batch'){
+      const apply=async()=>{
+        const consume=job?.batch||automatic.batch;
+        if(!consume)throw Error('Biblioteca ainda não preparada para receber atualizações.');
+        await consume(message.items||[]);
+        if(message.sequence)native.acknowledgeLibraryChanges?.(String(message.sequence));
+      };
+      const next=tail.catch(()=>{}).then(apply);next.catch(()=>{});tail=next;
+      if(job){job.received=true;job.tail=job.tail.then(()=>next);job.tail.catch(()=>{});}
+      else {autoTail=autoTail.then(()=>next);autoTail.catch(()=>{});}
+    }
     if(message.type==='done'||message.type==='error'){
-      jobs.delete(message.requestId);
-      job.tail.then(()=>message.type==='done'?job.resolve(message):job.reject(Error(message.message||'Não foi possível atualizar a biblioteca.')),job.reject);
+      if(job){
+        jobs.delete(message.requestId);
+        job.tail.then(()=>message.type==='done'?job.resolve({...message,received:job.received}):job.reject(Error(message.message||'Não foi possível atualizar a biblioteca.')),job.reject);
+      }else{
+        autoTail.then(()=>message.type==='done'?automatic.complete?.(message):automatic.error?.(Error(message.message)),error=>automatic.error?.(error));
+        autoTail=Promise.resolve();
+      }
     }
   };
   function request(method,args=[],{batch,progress}={}){
@@ -41,14 +58,14 @@ export function createLibraryBridge(native=globalThis.OndaAndroid){
 }
 
 export function setupLibraryEngine({ready,onBatch,onComplete,onFilter,notify,document:doc=globalThis.document}){
-  const $=id=>doc.getElementById('library-engine-'+id),bridge=createLibraryBridge();
+  const $=id=>doc.getElementById('library-engine-'+id),bridge=createLibraryBridge(globalThis.OndaAndroid,{batch:async items=>{await ready();await onBatch(items);},complete:()=>{if(!closed)onComplete?.();},error:e=>{if(!closed)message(e.message,true);}});
   let status=null,busy=false,closed=false,flacOnly=false;
   try{flacOnly=localStorage.getItem('onda:library-flac')==='true';}catch{}
   $('flac').checked=flacOnly;
   $('flac').addEventListener('change',()=>{flacOnly=$('flac').checked;try{localStorage.setItem('onda:library-flac',String(flacOnly));}catch{}onFilter(flacOnly);});
   const message=(text,error=false)=>{$('message').textContent=text;$('message').classList.toggle('is-error',error);};
   function render(){
-    $('add').disabled=busy||!bridge;$('sync').disabled=busy||!bridge||!status?.folders?.length;
+    $('add').disabled=busy||!bridge;$('sync').disabled=busy||!bridge;
     $('automatic').disabled=busy||!bridge;$('recursive').disabled=busy||!bridge;
     $('cancel').hidden=!busy;$('progress').hidden=!busy;
     $('folders').replaceChildren();
@@ -67,11 +84,11 @@ export function setupLibraryEngine({ready,onBatch,onComplete,onFilter,notify,doc
   function setStatus(value){if(value)status=value;render();}
   async function refresh(){if(!bridge)return;const r=await bridge.status();setStatus(r.status);}
   async function sync(force=false,launch=false){
-    await ready();if(!bridge||busy||closed)return;busy=true;render();message('Procurando músicas nas pastas autorizadas…');
+    await ready();if(!bridge||busy||closed)return;busy=true;render();message('Conferindo músicas e pastas autorizadas…');
     try{
       const r=await bridge.sync(force,launch,{batch:onBatch,progress:p=>{message(`${p.processed||0} arquivos verificados · ${p.reused||0} sem alterações · ${p.changed||0} novos ou atualizados`);}});
       setStatus(r.status);
-      if(!r.skipped){onComplete?.();message(`Atualização concluída: ${r.examined||0} arquivos verificados; ${r.reused||0} sem reprocessar.${r.errors?' '+r.errors+' erros de leitura. Confira as pastas e as permissões.':''}`,!!r.errors);}
+      if(!r.skipped||r.received){onComplete?.();message(`Atualização concluída: ${r.examined||0} arquivos verificados; ${r.reused||0} sem reprocessar.${r.errors?' '+r.errors+' erros de leitura. Confira as pastas e as permissões.':''}`,!!r.errors);}
       else if(!force)message(!status?.automatic?'Atualização automática desativada. Use Atualizar biblioteca quando desejar.':status?.folders?.length?'Atualização automática ativa. Nova conferência ao retornar após cinco minutos.':'Escolha uma pasta para começar.');
     }catch(e){message(e.message,true);try{await refresh();}catch{}}
     finally{busy=false;render();}

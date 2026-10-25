@@ -245,6 +245,7 @@ final class AndroidMusicDiscovery {
       enrich(record,uri);return true;
     }catch(Exception e){return false;}finally{extractor.release();}
   }
+  void readCatalogMetadata(JSONObject record,Uri uri){enrich(record,uri,false);}
   private void enrich(JSONObject record,Uri uri){enrich(record,uri,true);}
   private static void applyProbe(JSONObject record,AudioFileProbe.Result info)throws JSONException {
     if(info==null)return;

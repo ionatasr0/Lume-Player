@@ -21,21 +21,24 @@ final class LibraryEngine {
   private final ExecutorService worker=Executors.newSingleThreadExecutor();
   private final AtomicBoolean cancelled=new AtomicBoolean(),busy=new AtomicBoolean();
   private final Index index;
+  private final LibrarySyncCoordinator coordinator;
+  private volatile boolean closed;
   private final SharedPreferences preferences;
   private long lastProgress;
   private volatile android.os.CancellationSignal activeQuery;
   private int examined,reused,changed,errors;
   private static final String[] COLUMNS={DocumentsContract.Document.COLUMN_DOCUMENT_ID,DocumentsContract.Document.COLUMN_DISPLAY_NAME,DocumentsContract.Document.COLUMN_MIME_TYPE,DocumentsContract.Document.COLUMN_SIZE,DocumentsContract.Document.COLUMN_LAST_MODIFIED,DocumentsContract.Document.COLUMN_FLAGS};
-  LibraryEngine(Context c,AndroidMusicDiscovery m,Listener l){context=c.getApplicationContext();metadata=m;listener=l;index=new Index(context);preferences=context.getSharedPreferences("onda_library_engine",Context.MODE_PRIVATE);}
+  LibraryEngine(Context c,AndroidMusicDiscovery m,Listener l){context=c.getApplicationContext();metadata=m;listener=l;index=new Index(context);preferences=context.getSharedPreferences("onda_library_engine",Context.MODE_PRIVATE);coordinator=new LibrarySyncCoordinator(context,()->sync("catalog-auto",false,false));}
   private static final class Index extends SQLiteOpenHelper {
-    Index(Context c){super(c,"onda-library-index.db",null,1);}
+    Index(Context c){super(c,"onda-library-index.db",null,2);}
     @Override public void onCreate(SQLiteDatabase d){
       d.execSQL("CREATE TABLE folders(uri TEXT PRIMARY KEY,name TEXT NOT NULL,state TEXT NOT NULL DEFAULT 'pending',error TEXT NOT NULL DEFAULT '',last_scan INTEGER NOT NULL DEFAULT 0)");
       d.execSQL("CREATE TABLE documents(identity TEXT PRIMARY KEY,record TEXT NOT NULL,size INTEGER NOT NULL,modified INTEGER NOT NULL,version INTEGER NOT NULL DEFAULT 1)");
       d.execSQL("CREATE TABLE membership(folder TEXT NOT NULL,document TEXT NOT NULL,seen INTEGER NOT NULL,state TEXT NOT NULL,depth INTEGER NOT NULL DEFAULT 0,PRIMARY KEY(folder,document))");
       d.execSQL("CREATE INDEX member_document ON membership(document)");
+      LibraryCatalogRepository.migrate(d);
     }
-    @Override public void onUpgrade(SQLiteDatabase d,int old,int current){}
+    @Override public void onUpgrade(SQLiteDatabase d,int old,int current){if(old<2)LibraryCatalogRepository.migrate(d);}
   }
   private void emit(String request,String type,Object... pairs){try{JSONObject o=new JSONObject().put("requestId",request).put("type",type);for(int i=0;i<pairs.length;i+=2)o.put((String)pairs[i],pairs[i+1]);listener.send(o);}catch(JSONException ignored){}}
   void error(String request,String message){emit(request,"error","message",message);}
@@ -69,7 +72,7 @@ final class LibraryEngine {
     SQLiteDatabase db=index.getWritableDatabase();migrateFolders(db);String name="Pasta de músicas";
     Uri root=DocumentsContract.buildDocumentUriUsingTree(tree,DocumentsContract.getTreeDocumentId(tree));
     try(Cursor c=context.getContentResolver().query(root,new String[]{DocumentsContract.Document.COLUMN_DISPLAY_NAME},null,null,null)){if(c!=null&&c.moveToFirst())name=c.getString(0);}
-    putFolder(db,tree,name);emit(request,"done","status",status(db));
+    putFolder(db,tree,name);coordinator.refreshTrees(context);emit(request,"done","status",status(db));
   }catch(Exception e){error(request,"A pasta foi autorizada, mas não pôde ser lida. Confira o cartão ou selecione a pasta novamente.");}});}
   void removeFolder(String request,String uri){worker.execute(()->{try{
     SQLiteDatabase db=index.getWritableDatabase();db.delete("folders","uri=?",new String[]{uri});
@@ -77,14 +80,35 @@ final class LibraryEngine {
     emit(request,"done","status",status(db));
   }catch(Exception e){error(request,"Não foi possível remover a pasta da sincronização.");}});}
   void cancel(){cancelled.set(true);android.os.CancellationSignal signal=activeQuery;if(signal!=null)signal.cancel();}
-  void close(){cancel();worker.execute(()->index.close());worker.shutdown();}
+  void close(){closed=true;coordinator.close();cancel();worker.execute(()->index.close());worker.shutdown();}
+  void configureDiscovery(boolean enabled){preferences.edit().putBoolean("deviceAutomatic",enabled).apply();if(enabled)coordinator.invalidate();}
+  void ack(long sequence){if(!closed)worker.execute(()->new LibraryCatalogRepository(context,index.getWritableDatabase()).ack(sequence));}
+  private void replay(SQLiteDatabase db,String request)throws Exception{
+    try(Cursor c=db.rawQuery("SELECT sequence,record FROM catalog_journal ORDER BY sequence",null)){
+      JSONArray batch=new JSONArray();List<JSONObject> references=new ArrayList<>();long sequence=0;
+      while(c.moveToNext()){
+        check();sequence=c.getLong(0);JSONObject r=json(c.getString(1));batch.put(r);references.add(r);
+        if(batch.length()==50){if(!NativeMusicFiles.registerAll(context,references))throw new IOException();emit(request,"batch","items",batch,"sequence",sequence);batch=new JSONArray();references=new ArrayList<>();}
+      }
+      if(batch.length()>0){if(!NativeMusicFiles.registerAll(context,references))throw new IOException();emit(request,"batch","items",batch,"sequence",sequence);}
+    }
+  }
   void sync(String request,boolean force,boolean launch){
-    if(!busy.compareAndSet(false,true)){emit(request,"done","skipped",true);return;}
+    if(closed)return;
+    if(!busy.compareAndSet(false,true)){if("catalog-auto".equals(request))coordinator.invalidate();emit(request,"done","skipped",true);return;}
     cancelled.set(false);
     worker.execute(()->{SQLiteDatabase db=null;try{
       db=index.getWritableDatabase();migrateFolders(db);
       long now=System.currentTimeMillis();
-      if(!force&&!LibraryScanPolicy.due(preferences.getBoolean("automatic",true),now,preferences.getLong("lastAttempt",0),launch)){emit(request,"done","skipped",true,"status",status(db));return;}
+      replay(db,request);
+      boolean dirty=coordinator.takeDirty();int mediaExamined=0;
+      if(force||preferences.getBoolean("automatic",true)&&preferences.getBoolean("deviceAutomatic",false)){
+        android.os.CancellationSignal signal=new android.os.CancellationSignal();activeQuery=signal;
+        try{mediaExamined=new MediaStoreCatalogSource(context,db).sync(force,dirty,signal);}finally{activeQuery=null;}
+        replay(db,request);
+      }
+      boolean safDirty=coordinator.takeSafDirty();
+      if(!force&&!(safDirty&&preferences.getBoolean("automatic",true))&&!LibraryScanPolicy.due(preferences.getBoolean("automatic",true),now,preferences.getLong("lastAttempt",0),false)){emit(request,"done","skipped",mediaExamined==0,"status",status(db),"examined",mediaExamined);return;}
       long generation=Math.max(now,preferences.getLong("generation",0)+1);
       preferences.edit().putLong("lastAttempt",now).putLong("generation",generation).commit();examined=reused=changed=errors=0;lastProgress=0;
       List<String> folders=new ArrayList<>();try(Cursor c=db.rawQuery("SELECT uri FROM folders ORDER BY uri",null)){while(c.moveToNext())folders.add(c.getString(0));}
@@ -93,9 +117,10 @@ final class LibraryEngine {
       // The native reference table may lag a previous interrupted scan; the index remains authoritative for its IDs.
       try(Cursor c=db.rawQuery("SELECT identity,record FROM documents",null)){while(c.moveToNext()){JSONObject r=json(c.getString(1));identityRecords.put(c.getString(0),r);hashIds.putIfAbsent(r.optString("contentHash"),r.optString("id"));}}
       for(String folder:folders){check();scanFolder(db,request,Uri.parse(folder),generation,hashIds,identityRecords);}
-      check();publishRecords(db,request);check();
+      check();publishRecords(db,request);replay(db,request);check();
+      enrichPending(db,request);
       preferences.edit().putLong("lastSync",System.currentTimeMillis()).commit();
-      busy.set(false);emit(request,"done","status",status(db),"examined",examined,"reused",reused,"changed",changed,"errors",errors);
+      busy.set(false);emit(request,"done","status",status(db),"examined",examined+mediaExamined,"reused",reused,"changed",changed,"errors",errors);
     }catch(InterruptedIOException e){error(request,"Atualização interrompida. As músicas e os vínculos existentes foram mantidos.");}
     catch(Exception e){error(request,"Não foi possível concluir a atualização. Os arquivos originais e suas playlists foram mantidos.");}
     finally{busy.set(false);}});
@@ -128,16 +153,21 @@ final class LibraryEngine {
             if(cached!=null&&LibraryScanPolicy.unchanged(size,modified,oldSize,oldModified,version)&&!cached.optBoolean("readError")){record=cached;reused++;}
             else{
               record=new JSONObject().put("fileName",name).put("fileSize",size).put("lastModified",modified).put("mime",mime).put("kind","audio");
-              String hash=hash(uri);String stable=cached!=null?cached.optString("id"):identityRecords.containsKey(key)?identityRecords.get(key).optString("id"):hashIds.get(hash);
+              String hash=QuickImport.quickHash(uri.toString(),size,modified);String stable=cached!=null?cached.optString("id"):identityRecords.containsKey(key)?identityRecords.get(key).optString("id"):hashIds.get(hash);
               if(stable==null||stable.isEmpty())stable="library-"+digest(key.getBytes("UTF-8")).substring(0,32);
               record.put("id",stable).put("contentHash",hash);
-              if(!metadata.readLibraryMetadata(record,uri))throw new IOException("Unsupported or corrupt audio");
+              record.put("format",QuickImport.format(name,mime));
+              if(cached!=null)for(String field:new String[]{"title","artist","album","duration"})if(cached.has(field))record.put(field,cached.get(field));
               if(record.optString("title").isEmpty())record.put("title",name.replaceFirst("\\.[^.]+$",""));
               if(record.optString("artist").isEmpty())record.put("artist","Artista desconhecido");
               if(!record.has("album"))record.put("album","");changed++;
             }
             JSONObject source=new JSONObject().put("provider","document-tree").put("uri",uri.toString()).put("treeUri",folder).put("documentId",id);
             record.put("nativeSource",source).put("sourceFolder",folder).put("sourceIdentity",key).put("availability","available").put("libraryManaged",true).put("storageVersion",3).put("scanVersion",1).put("fileName",name).put("fileSize",size).put("lastModified",modified).put("storageLabel","Pasta autorizada");
+            LibraryCatalogRepository catalog=new LibraryCatalogRepository(context,db);
+            String alias=catalog.alias(key),mapped=catalog.documentCanonical(uri);
+            if(alias!=null)record.put("id",alias);else if(mapped!=null)record.put("id",mapped);
+            catalog.bind(key,record.getString("id"));
             record.remove("readError");hashIds.putIfAbsent(record.optString("contentHash"),record.optString("id"));identityRecords.put(key,record);
             ContentValues d=new ContentValues();d.put("identity",key);d.put("record",record.toString());d.put("size",size);d.put("modified",modified);d.put("version",1);
             ContentValues member=new ContentValues();member.put("folder",folder);member.put("document",key);member.put("seen",generation);member.put("state","available");member.put("depth",depths.get(parent));
@@ -155,9 +185,22 @@ final class LibraryEngine {
     if(LibraryScanPolicy.missingAllowed(true,cancelled.get(),folderErrors))db.execSQL("UPDATE membership SET state='missing' WHERE folder=? AND seen<>?"+(recursive?"":" AND depth=0"),new Object[]{folder,generation});
     folderState(db,folder,folderErrors==0?"available":"unavailable",folderErrors==0?"":"Pasta ou subpasta indisponível. Confira a permissão e o armazenamento.",folderErrors==0?System.currentTimeMillis():0);
   }
-  private String hash(Uri uri)throws Exception{MessageDigest md=MessageDigest.getInstance("SHA-256");byte[] bytes=new byte[65536];try(InputStream in=context.getContentResolver().openInputStream(uri)){if(in==null)throw new IOException();int n;while((n=in.read(bytes))!=-1){check();md.update(bytes,0,n);}}return "sha256:"+hex(md.digest());}
   private static String hex(byte[] bytes){StringBuilder s=new StringBuilder();for(byte b:bytes)s.append(String.format(Locale.ROOT,"%02x",b&255));return s.toString();}
   private static String digest(byte[] bytes)throws Exception{return hex(MessageDigest.getInstance("SHA-256").digest(bytes));}
+  private void enrichPending(SQLiteDatabase db,String request)throws Exception{
+    List<String[]> pending=new ArrayList<>();
+    try(Cursor c=db.rawQuery("SELECT d.identity,d.record FROM documents d WHERE EXISTS(SELECT 1 FROM membership m JOIN folders f ON f.uri=m.folder WHERE m.document=d.identity AND m.state='available' AND f.state='available')",null)){
+      while(c.moveToNext()){JSONObject r=json(c.getString(1));if(!r.optBoolean("catalogMetadataAttempted"))pending.add(new String[]{c.getString(0),c.getString(1)});}
+    }
+    int batch=0;
+    for(String[] item:pending){
+      check();JSONObject r=json(item[1]);Uri uri=NativeMusicFiles.checkedUri(context,r);if(uri==null)continue;
+      metadata.readCatalogMetadata(r,uri);r.put("catalogMetadataAttempted",true);
+      ContentValues v=new ContentValues();v.put("record",r.toString());db.update("documents",v,"identity=?",new String[]{item[0]});
+      if(++batch%20==0){publishRecords(db,request);replay(db,request);}
+    }
+    if(batch%20!=0){publishRecords(db,request);replay(db,request);}
+  }
   private void publishRecords(SQLiteDatabase db,String request)throws Exception{
     Map<String,JSONObject> tracks=new LinkedHashMap<>();
     try(Cursor c=db.rawQuery("SELECT d.record,m.state,f.state FROM documents d JOIN membership m ON m.document=d.identity LEFT JOIN folders f ON f.uri=m.folder",null)){
@@ -181,10 +224,10 @@ final class LibraryEngine {
         }else if(previous==null||!"available".equals(previous.optString("availability")))tracks.put(r.optString("id"),r);
       }
     }
-    JSONArray batch=new JSONArray();for(JSONObject r:tracks.values()){
-      check();if(!NativeMusicFiles.register(context,r))throw new IOException("Cannot save reference");batch.put(r);
-      if(batch.length()>=50){emit(request,"batch","items",batch);batch=new JSONArray();}
-    }
-    if(batch.length()>0)emit(request,"batch","items",batch);
+    LibraryCatalogRepository catalog=new LibraryCatalogRepository(context,db);
+    db.beginTransaction();try{
+      for(JSONObject r:tracks.values())catalog.put("saf",r.optString("sourceIdentity"),r);
+      catalog.publish();db.setTransactionSuccessful();
+    }finally{db.endTransaction();}
   }
 }

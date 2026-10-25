@@ -125,3 +125,10 @@ test('playlist names and metadata are escaped before insertion into dynamic mark
   const h=harness();h.ui.restore([record({name:'<img src=x onerror=bad()>'})]);h.ui.render();
   assert.match(h.$('playlist-grid').innerHTML,/&lt;img/);assert.doesNotMatch(h.$('playlist-grid').innerHTML,/<img src=x/);
 });
+
+test('catalog refresh keeps temporarily unavailable playlist references on restore and rename',async()=>{
+ const h=harness();h.ui.restore([record({trackIds:['b','not-indexed-yet','a']})]);
+ assert.deepEqual(h.ui.records[0].trackIds,['b','not-indexed-yet','a']);
+ h.ui.openEditor('p');h.$('playlist-name').value='Renomeada';await h.$('playlist-form').fire('submit');
+ assert.deepEqual(h.ui.records[0].trackIds,['b','not-indexed-yet','a']);
+});

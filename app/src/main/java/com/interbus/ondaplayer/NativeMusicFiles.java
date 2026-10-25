@@ -134,6 +134,11 @@ final class NativeMusicFiles {
     boolean inUse=PlaybackService.instance!=null&&PlaybackService.instance.usesLegacySource(id);
     if(cached.isFile()&&LegacyCopyPolicy.retire(record.optBoolean("legacyVerified"),record.optBoolean("linkCommitted"),true,inUse,cached.length(),cached.lastModified(),record.optLong("legacyFileSize",-1),record.optLong("legacyFileModified",-1)))cached.delete();
   }
+  static List<JSONObject> knownRecords(Context c){
+    List<JSONObject> result=new ArrayList<>();
+    for(Object value:prefs(c).getAll().values())try{JSONObject r=new JSONObject(String.valueOf(value));if(MainActivity.validId(r.optString("id")))result.add(r);}catch(JSONException ignored){}
+    return result;
+  }
   static Map<String,List<JSONObject>> knownByHash(Context c){
     Map<String,List<JSONObject>> result=new HashMap<>();
     for(Object value:prefs(c).getAll().values())try{

@@ -94,7 +94,7 @@ export function setupPlaylists({getTracks,getFilter,persist,erase,notify,onChang
   }
   async function saveEditor(event) {
     event.preventDefault();if(!draft || busy)return;
-    const record=cleanPlaylist({...draft,name:$('playlist-name').value.trim(),updatedAt:Date.now()},new Set(getTracks().map(track=>track.id)));
+    const record=cleanPlaylist({...draft,name:$('playlist-name').value.trim(),updatedAt:Date.now()});
     if(!record){setEditorMessage('Dê um nome para a sua playlist.');$('playlist-name').focus();return;}
     const thisSession=session;setBusy(true);setEditorMessage('Salvando sua seleção…');
     try {
@@ -169,7 +169,7 @@ export function setupPlaylists({getTracks,getFilter,persist,erase,notify,onChang
   $('menu-remove-track').addEventListener('click',()=>{const id=menuTrackId;$('track-menu').close();onRemoveTrack(id);});
   return {
     get records(){return records;},get active(){return active();},get temporaryCount(){return temporary.size;},get menuTrack(){return menuTrackId;},
-    restore(values){const available=new Set(getTracks().map(track=>track.id));records=values.map(record=>cleanPlaylist(record,available)).filter(Boolean);onChange();},
+    restore(values){records=values.map(record=>cleanPlaylist(record)).filter(Boolean);onChange();},
     render,openEditor,openTrackMenu,cover:coverMarkup,tracks:query=>selectPlaylistTracks(active(),getTracks(),query),
     select(id){activeId=find(id) ? id : null;},
     withoutTrackRecords(id){return records.filter(record=>record.trackIds.includes(id)).map(record=>({...record,trackIds:record.trackIds.filter(trackId=>trackId!==id),updatedAt:Date.now()}));},

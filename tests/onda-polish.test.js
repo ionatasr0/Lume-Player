@@ -79,7 +79,7 @@ test('Explorador antigo sai da interface; boas-vindas abrem o novo Explorer',()=
   assert.doesNotMatch(welcome,/openWithDeviceScan|openFolders/);
   assert.match(welcome,/choice==='device'\)explorer\.device\?\.\(\);else explorer\.folders\?\.\(\)/);
   assert.match(app,/explorer:\{device:\(\)=>globalThis\.__ondaExplorerDevice\?\.\(\),folders:\(\)=>globalThis\.__ondaExplorerAuthorize\?\.\(\)\}/);
-  assert.match(app,/__ondaExplorerDevice=async\(\)=>\{globalThis\.__ondaOpenExplorer\(\);if\(await explorerControls\?\.permission\?\.\(\)&&state\.autoAddDevice\)musicDiscoveryControls\?\.autoScan\?\.\(\);\}/);
+  assert.match(app,/__ondaExplorerDevice=async\(\)=>\{globalThis\.__ondaOpenExplorer\(\);if\(await explorerControls\?\.permission\?\.\(\)&&state\.autoAddDevice&&!globalThis\.OndaAndroid\?\.configureCatalogDiscovery\)musicDiscoveryControls\?\.autoScan\?\.\(\);\}/);
   // A busca em segundo plano e o seletor de arquivos continuam.
   assert.match(app,/musicDiscoveryControls\?\.autoScan\?\.\(\)/);assert.match(app,/chooseNativeFiles\(\{allFormats:true\}\)/);
 });
@@ -96,12 +96,12 @@ test('Pastas abre a lista de pastas; Biblioteca sem busca nem faixa de pastas no
   assert.match(app,/state\.filter==='folders' \? \(folderSelection\?[^:]+:treeList\|\|\[\]\)/);
 });
 
-test('Nada entra sozinho: "No aparelho" toca sem adicionar e só o que for marcado vai para a biblioteca',()=>{
+test('Library 2: catálogo automático respeita opt-out e Explorer mantém reprodução temporária',()=>{
   const app=www('app.js'),welcome=www('android-welcome.js'),js=www('android-explorer.js'),html=www('index.html');
-  // Adição automática só com a chave ligada (padrão desligado).
-  assert.match(app,/autoAddDevice:saved\.autoAddDevice===true/);
+  // Novas instalações usam descoberta automática; opt-out persistido continua desligado.
+  assert.match(app,/autoAddDevice:saved\.autoAddDevice!==false/);
   assert.match(welcome,/profile\.scope!=='device'\|\|!autoAdd\(\)\|\|scanning/);
-  assert.match(app,/if\(state\.autoAddDevice\)musicDiscoveryControls\?\.autoScan\?\.\(\);/);
+  assert.match(app,/if\(state\.autoAddDevice&&!globalThis\.OndaAndroid\?\.configureCatalogDiscovery\)musicDiscoveryControls\?\.autoScan\?\.\(\);/);
   assert.match(html,/id="settings-auto-add" role="switch">/);assert.doesNotMatch(html,/id="settings-auto-add"[^>]*checked/);
   // 1.0.3: Pastas sem as abas "Na biblioteca / No aparelho" (abre direto no aparelho).
   assert.doesNotMatch(html,/id="folder-source"/);

@@ -34,3 +34,24 @@ test('bridge waits for ordered database batches before completion and surfaces w
 test('native incremental, interval, overlap and interruption decisions run on the JVM',()=>{
   assertMigrated('LibraryScanPolicy',{functions:['identity','unchanged','due','audio','unwanted','missingAllowed'],equivalence:'libraryScanPolicy'});
 });
+
+test('journal batches are acknowledged only after durable UI writes and replay failures remain unacknowledged',async()=>{
+ const acknowledgements=[];let request;
+ const native={libraryStatus(){},syncLibrary:id=>{request=id;},acknowledgeLibraryChanges:seq=>acknowledgements.push(seq)};
+ const bridge=createLibraryBridge(native);let commit;
+ const done=bridge.sync(false,false,{batch:()=>new Promise(resolve=>{commit=resolve;})});
+ globalThis.__ondaLibraryEvent({requestId:request,type:'batch',items:[entry],sequence:17});
+ globalThis.__ondaLibraryEvent({requestId:request,type:'done',skipped:true});
+ await new Promise(resolve=>setTimeout(resolve,0));assert.deepEqual(acknowledgements,[]);commit();assert.equal((await done).received,true);assert.deepEqual(acknowledgements,['17']);
+ const failed=bridge.sync(false,false,{batch:()=>{throw Error('quota');}});
+ globalThis.__ondaLibraryEvent({requestId:request,type:'batch',items:[entry],sequence:18});globalThis.__ondaLibraryEvent({requestId:request,type:'done'});
+ await assert.rejects(failed,/quota/);assert.deepEqual(acknowledgements,['17']);
+});
+test('unsolicited observer updates preserve ordering and acknowledge successful persistence',async()=>{
+ const order=[],acks=[];const native={libraryStatus(){},syncLibrary(){},acknowledgeLibraryChanges:seq=>acks.push(seq)};
+ let completed;const done=new Promise(resolve=>completed=resolve);
+ createLibraryBridge(native,{batch:async items=>{await new Promise(resolve=>setTimeout(resolve,2));order.push(items[0]);},complete:completed});
+ for(let n=1;n<=2;n++)globalThis.__ondaLibraryEvent({requestId:'catalog-auto',type:'batch',items:[n],sequence:n});
+ globalThis.__ondaLibraryEvent({requestId:'catalog-auto',type:'done'});await done;
+ assert.deepEqual(order,[1,2]);assert.deepEqual(acks,['1','2']);
+});

@@ -592,6 +592,8 @@ public final class MainActivity extends Activity {
       picker.putExtra(Intent.EXTRA_LOCAL_ONLY,true);
       try{startActivityForResult(picker,49);}catch(ActivityNotFoundException e){pendingExplorerTree=null;explorer.error(request,"Seletor de pastas indisponível neste Android.");}
     });}
+    @JavascriptInterface public void configureCatalogDiscovery(boolean enabled){libraryEngine.configureDiscovery(enabled);}
+    @JavascriptInterface public void acknowledgeLibraryChanges(String sequence){try{libraryEngine.ack(Long.parseLong(sequence));}catch(NumberFormatException ignored){}}
     @JavascriptInterface public void libraryStatus(String request){if(validId(request))libraryEngine.status(request);}
     @JavascriptInterface public void syncLibrary(String request,boolean force,boolean launch){if(validId(request))libraryEngine.sync(request,force,launch);}
     @JavascriptInterface public void configureLibrary(String request,boolean automatic,boolean recursive){if(validId(request))libraryEngine.configure(request,automatic,recursive);}
