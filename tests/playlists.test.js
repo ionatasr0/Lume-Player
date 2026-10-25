@@ -130,5 +130,5 @@ test('catalog refresh keeps temporarily unavailable playlist references on resto
  const h=harness();h.ui.restore([record({trackIds:['b','not-indexed-yet','a']})]);
  assert.deepEqual(h.ui.records[0].trackIds,['b','not-indexed-yet','a']);
  h.ui.openEditor('p');h.$('playlist-name').value='Renomeada';await h.$('playlist-form').fire('submit');
- assert.deepEqual(h.ui.records[0].trackIds,['b','not-indexed-yet','a']);
+ assert.equal(h.persisted.get('p').name,'Renomeada');assert.deepEqual(h.ui.records[0].trackIds,['b','not-indexed-yet','a']);
 });

@@ -14,7 +14,8 @@ internal class LibraryCatalogRepository(private val context: Context, private va
     companion object {
         @JvmStatic fun migrate(db: SQLiteDatabase) {
             db.execSQL("CREATE TABLE IF NOT EXISTS catalog_sources(source TEXT PRIMARY KEY,version TEXT NOT NULL,generation INTEGER NOT NULL,last_scan INTEGER NOT NULL,scope TEXT NOT NULL)")
-            db.execSQL("CREATE TABLE IF NOT EXISTS catalog_entries(source TEXT NOT NULL,identity TEXT NOT NULL,record TEXT NOT NULL,PRIMARY KEY(source,identity))")
+            db.execSQL("CREATE TABLE IF NOT EXISTS catalog_entries(source TEXT NOT NULL,identity TEXT NOT NULL,id TEXT NOT NULL,record TEXT NOT NULL,PRIMARY KEY(source,identity))")
+            db.execSQL("CREATE INDEX IF NOT EXISTS catalog_entry_id ON catalog_entries(id)")
             db.execSQL("CREATE TABLE IF NOT EXISTS catalog_aliases(alias TEXT PRIMARY KEY,id TEXT NOT NULL)")
             db.execSQL("CREATE TABLE IF NOT EXISTS catalog_journal(sequence INTEGER PRIMARY KEY AUTOINCREMENT,id TEXT UNIQUE NOT NULL,record TEXT NOT NULL)")
             db.execSQL("CREATE TABLE IF NOT EXISTS catalog_published(id TEXT PRIMARY KEY,record TEXT NOT NULL)")
@@ -65,12 +66,13 @@ internal class LibraryCatalogRepository(private val context: Context, private va
         } catch (_: Exception) { null }
     }
     fun put(source: String, identity: String, record: JSONObject) {
-        db.insertWithOnConflict("catalog_entries",null,ContentValues().apply { put("source",source); put("identity",identity); put("record",record.toString()) },SQLiteDatabase.CONFLICT_REPLACE)
+        db.insertWithOnConflict("catalog_entries",null,ContentValues().apply { put("source",source); put("identity",identity); put("id",record.getString("id")); put("record",record.toString()) },SQLiteDatabase.CONFLICT_REPLACE)
     }
     /** Coalesce by canonical ID, preferring a still-readable alias over a missing one. */
-    fun publish() {
+    fun publish() = publishIds(emptyList())
+    fun publishIds(ids: List<String>) {
         val merged=linkedMapOf<String,JSONObject>()
-        db.rawQuery("SELECT record FROM catalog_entries ORDER BY source,identity",null).use { c -> while(c.moveToNext()) {
+        db.rawQuery("SELECT record FROM catalog_entries"+(if(ids.isEmpty()) "" else " WHERE id IN (${ids.joinToString(",") { "?" }})")+" ORDER BY source,identity",if(ids.isEmpty()) null else ids.toTypedArray()).use { c -> while(c.moveToNext()) {
             val r=JSONObject(c.getString(0)); val id=r.getString("id"); val prior=merged[id]
             if(prior==null || prior.optString("availability")!="available") merged[id]=r
         } }
@@ -83,5 +85,6 @@ internal class LibraryCatalogRepository(private val context: Context, private va
             db.insertOrThrow("catalog_journal",null,ContentValues().apply { put("id",id); put("record",text) })
         }
     }
+    fun ackRange(start: Long, sequence: Long) { if(start>0 && sequence>=start) db.delete("catalog_journal","sequence>=? AND sequence<=?",arrayOf(start.toString(),sequence.toString())) }
     fun ack(sequence: Long) { if(sequence>0) db.delete("catalog_journal","sequence<=?",arrayOf(sequence.toString())) }
 }

@@ -303,7 +303,7 @@ public final class MainActivity extends Activity {
   @Override public void onRequestPermissionsResult(int request,String[] permissions,int[] grants){
     super.onRequestPermissionsResult(request,permissions,grants);
     if(request==51){notifyVideoPermission(DeviceVideos.permitted(this));return;}
-    if(request==50){String id=pendingExplorerPermission;pendingExplorerPermission=null;if(id!=null)explorer.roots(id);return;}
+    if(request==50){if(NativeMusicFiles.permitted(this))libraryEngine.storageChanged();String id=pendingExplorerPermission;pendingExplorerPermission=null;if(id!=null)explorer.roots(id);return;}
     if(request!=43||pendingMusicRequest==null)return;
     String id=pendingMusicRequest;boolean flac=pendingMusicFlac;pendingMusicRequest=null;
     if(NativeMusicFiles.permitted(this)||!NativeMusicFiles.readableTrees(this).isEmpty())musicDiscovery.scan(id,flac);
@@ -593,7 +593,7 @@ public final class MainActivity extends Activity {
       try{startActivityForResult(picker,49);}catch(ActivityNotFoundException e){pendingExplorerTree=null;explorer.error(request,"Seletor de pastas indisponível neste Android.");}
     });}
     @JavascriptInterface public void configureCatalogDiscovery(boolean enabled){libraryEngine.configureDiscovery(enabled);}
-    @JavascriptInterface public void acknowledgeLibraryChanges(String sequence){try{libraryEngine.ack(Long.parseLong(sequence));}catch(NumberFormatException ignored){}}
+    @JavascriptInterface public void acknowledgeLibraryChanges(String sequence){try{String[] range=sequence.split(":",2);if(range.length==2)libraryEngine.ack(Long.parseLong(range[0]),Long.parseLong(range[1]));}catch(NumberFormatException ignored){}}
     @JavascriptInterface public void libraryStatus(String request){if(validId(request))libraryEngine.status(request);}
     @JavascriptInterface public void syncLibrary(String request,boolean force,boolean launch){if(validId(request))libraryEngine.sync(request,force,launch);}
     @JavascriptInterface public void configureLibrary(String request,boolean automatic,boolean recursive){if(validId(request))libraryEngine.configure(request,automatic,recursive);}
@@ -612,7 +612,7 @@ public final class MainActivity extends Activity {
     }
     @JavascriptInterface public boolean musicPermitted(){return NativeMusicFiles.permitted(MainActivity.this);}
     @JavascriptInterface public String libraryScope(){return NativeMusicFiles.wholeDevice(MainActivity.this)?"device":"folders";}
-    @JavascriptInterface public boolean setLibraryScope(String scope){return NativeMusicFiles.setScope(MainActivity.this,scope);}
+    @JavascriptInterface public boolean setLibraryScope(String scope){boolean changed=!libraryScope().equals(scope);boolean saved=NativeMusicFiles.setScope(MainActivity.this,scope);if(saved&&changed)libraryEngine.storageChanged();return saved;}
     @JavascriptInterface public void scanMusic(String requestId,boolean flacOnly){
       if(!validId(requestId))return;
       main.post(()->{

@@ -24,7 +24,7 @@ final class LibraryEngine {
   private final LibrarySyncCoordinator coordinator;
   private volatile boolean closed;
   private final SharedPreferences preferences;
-  private long lastProgress;
+  private long lastProgress,journalSent;
   private volatile android.os.CancellationSignal activeQuery;
   private int examined,reused,changed,errors;
   private static final String[] COLUMNS={DocumentsContract.Document.COLUMN_DOCUMENT_ID,DocumentsContract.Document.COLUMN_DISPLAY_NAME,DocumentsContract.Document.COLUMN_MIME_TYPE,DocumentsContract.Document.COLUMN_SIZE,DocumentsContract.Document.COLUMN_LAST_MODIFIED,DocumentsContract.Document.COLUMN_FLAGS};
@@ -63,7 +63,7 @@ final class LibraryEngine {
       if("available".equals(state))availableFolders.add(uri);
       folders.put(new JSONObject().put("uri",uri).put("name",value(c,"name")).put("state",state).put("error",error).put("count",count).put("lastScan",number(c,"last_scan")));
     }}
-    Set<String> trackIds=new HashSet<>();try(Cursor n=db.rawQuery("SELECT d.record,m.folder FROM documents d JOIN membership m ON m.document=d.identity JOIN folders f ON f.uri=m.folder WHERE m.state='available' AND f.state='available'",null)){while(n.moveToNext())if(availableFolders.contains(n.getString(1)))trackIds.add(json(n.getString(0)).optString("id"));}long count=trackIds.size();
+    Set<String> trackIds=new HashSet<>();try(Cursor n=db.rawQuery("SELECT d.record,m.folder FROM documents d JOIN membership m ON m.document=d.identity JOIN folders f ON f.uri=m.folder WHERE m.state='available' AND f.state='available'",null)){while(n.moveToNext())if(availableFolders.contains(n.getString(1)))trackIds.add(json(n.getString(0)).optString("id"));}try(Cursor c=db.rawQuery("SELECT record FROM catalog_published",null)){while(c.moveToNext()){JSONObject r=json(c.getString(0));if("available".equals(r.optString("availability")))trackIds.add(r.optString("id"));}}long count=trackIds.size();
     return new JSONObject().put("folders",folders).put("automatic",preferences.getBoolean("automatic",true)).put("recursive",preferences.getBoolean("recursive",true)).put("lastSync",preferences.getLong("lastSync",0)).put("lastAttempt",preferences.getLong("lastAttempt",0)).put("count",count).put("busy",busy.get()).put("interval",LibraryScanPolicy.RESUME_INTERVAL);
   }
   void status(String request){worker.execute(()->{try{SQLiteDatabase db=index.getWritableDatabase();migrateFolders(db);emit(request,"done","status",status(db));}catch(Exception e){error(request,"Não foi possível ler o índice da biblioteca.");}});}
@@ -81,16 +81,17 @@ final class LibraryEngine {
   }catch(Exception e){error(request,"Não foi possível remover a pasta da sincronização.");}});}
   void cancel(){cancelled.set(true);android.os.CancellationSignal signal=activeQuery;if(signal!=null)signal.cancel();}
   void close(){closed=true;coordinator.close();cancel();worker.execute(()->index.close());worker.shutdown();}
+  void storageChanged(){coordinator.invalidate();}
   void configureDiscovery(boolean enabled){preferences.edit().putBoolean("deviceAutomatic",enabled).apply();if(enabled)coordinator.invalidate();}
-  void ack(long sequence){if(!closed)worker.execute(()->new LibraryCatalogRepository(context,index.getWritableDatabase()).ack(sequence));}
+  void ack(long start,long sequence){if(!closed)worker.execute(()->new LibraryCatalogRepository(context,index.getWritableDatabase()).ackRange(start,sequence));}
   private void replay(SQLiteDatabase db,String request)throws Exception{
-    try(Cursor c=db.rawQuery("SELECT sequence,record FROM catalog_journal ORDER BY sequence",null)){
-      JSONArray batch=new JSONArray();List<JSONObject> references=new ArrayList<>();long sequence=0;
+    try(Cursor c=db.rawQuery("SELECT sequence,record FROM catalog_journal WHERE sequence>? ORDER BY sequence",new String[]{String.valueOf(journalSent)})){
+      JSONArray batch=new JSONArray();List<JSONObject> references=new ArrayList<>();long sequence=0,start=0;
       while(c.moveToNext()){
-        check();sequence=c.getLong(0);JSONObject r=json(c.getString(1));batch.put(r);references.add(r);
-        if(batch.length()==50){if(!NativeMusicFiles.registerAll(context,references))throw new IOException();emit(request,"batch","items",batch,"sequence",sequence);batch=new JSONArray();references=new ArrayList<>();}
+        check();sequence=c.getLong(0);if(batch.length()==0)start=sequence;JSONObject r=json(c.getString(1));batch.put(r);references.add(r);
+        if(batch.length()==50){if(!NativeMusicFiles.registerAll(context,references))throw new IOException();emit(request,"batch","items",batch,"sequence",sequence,"startSequence",start);journalSent=sequence;batch=new JSONArray();references=new ArrayList<>();}
       }
-      if(batch.length()>0){if(!NativeMusicFiles.registerAll(context,references))throw new IOException();emit(request,"batch","items",batch,"sequence",sequence);}
+      if(batch.length()>0){if(!NativeMusicFiles.registerAll(context,references))throw new IOException();emit(request,"batch","items",batch,"sequence",sequence,"startSequence",start);journalSent=sequence;}
     }
   }
   void sync(String request,boolean force,boolean launch){
@@ -100,7 +101,7 @@ final class LibraryEngine {
     worker.execute(()->{SQLiteDatabase db=null;try{
       db=index.getWritableDatabase();migrateFolders(db);
       long now=System.currentTimeMillis();
-      replay(db,request);
+      journalSent=0;replay(db,request);
       boolean dirty=coordinator.takeDirty();int mediaExamined=0;
       if(force||preferences.getBoolean("automatic",true)&&preferences.getBoolean("deviceAutomatic",false)){
         android.os.CancellationSignal signal=new android.os.CancellationSignal();activeQuery=signal;
@@ -192,14 +193,17 @@ final class LibraryEngine {
     try(Cursor c=db.rawQuery("SELECT d.identity,d.record FROM documents d WHERE EXISTS(SELECT 1 FROM membership m JOIN folders f ON f.uri=m.folder WHERE m.document=d.identity AND m.state='available' AND f.state='available')",null)){
       while(c.moveToNext()){JSONObject r=json(c.getString(1));if(!r.optBoolean("catalogMetadataAttempted"))pending.add(new String[]{c.getString(0),c.getString(1)});}
     }
-    int batch=0;
+    LibraryCatalogRepository catalog=new LibraryCatalogRepository(context,db);List<String> enriched=new ArrayList<>();
     for(String[] item:pending){
       check();JSONObject r=json(item[1]);Uri uri=NativeMusicFiles.checkedUri(context,r);if(uri==null)continue;
       metadata.readCatalogMetadata(r,uri);r.put("catalogMetadataAttempted",true);
-      ContentValues v=new ContentValues();v.put("record",r.toString());db.update("documents",v,"identity=?",new String[]{item[0]});
-      if(++batch%20==0){publishRecords(db,request);replay(db,request);}
+      db.beginTransaction();try{
+        ContentValues v=new ContentValues();v.put("record",r.toString());db.update("documents",v,"identity=?",new String[]{item[0]});
+        catalog.put("saf",item[0],r);catalog.publishIds(Collections.singletonList(r.getString("id")));db.setTransactionSuccessful();
+      }finally{db.endTransaction();}
+      if(enriched.size()>=20){replay(db,request);enriched.clear();}enriched.add(r.getString("id"));
     }
-    if(batch%20!=0){publishRecords(db,request);replay(db,request);}
+    if(!enriched.isEmpty())replay(db,request);
   }
   private void publishRecords(SQLiteDatabase db,String request)throws Exception{
     Map<String,JSONObject> tracks=new LinkedHashMap<>();
@@ -209,7 +213,7 @@ final class LibraryEngine {
         boolean available="available".equals(state);
         r.put("availability",available?"available":state);
         JSONObject previous=tracks.get(r.optString("id"));
-        if(previous!=null&&!previous.optString("contentHash").equals(r.optString("contentHash"))){
+        if(previous!=null&&previous.optString("contentHash").startsWith("sha256:")&&r.optString("contentHash").startsWith("sha256:")&&!previous.optString("contentHash").equals(r.optString("contentHash"))){
           // Identical files may later become different music. Preserve the canonical
           // original's ID and give the other document its own stable identity.
           String key=r.optString("sourceIdentity"),id=r.optString("id");

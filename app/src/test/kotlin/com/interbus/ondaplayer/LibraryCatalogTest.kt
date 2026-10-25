@@ -38,7 +38,7 @@ class LibraryCatalogTest {
         LibraryCatalogRepository.migrate(db)
         db.rawQuery("SELECT record FROM documents",null).use { assertTrue(it.moveToFirst());assertEquals("saved",it.getString(0)) }
     }
-    @Test fun journalSurvivesReopenAndAckCannotDiscardNewerRevision() {
+    @Test fun journalIsIdempotentAndAckCannotDiscardNewerRevision() {
         repository.put("saf","doc",row());repository.publish()
         val first=sequence(); repository.put("saf","doc",row().put("title","changed"));repository.publish()
         val newer=sequence();assertTrue(newer>first);repository.ack(first);assertEquals(newer,sequence())
@@ -78,16 +78,79 @@ class LibraryCatalogTest {
         repository.put("media:external","1",row(state="missing"));repository.publish()
         db.rawQuery("SELECT record FROM catalog_journal",null).use { assertTrue(it.moveToFirst());assertEquals("missing",JSONObject(it.getString(0)).getString("availability")) }
     }
+    @Test fun safDiscoveryPublishesOriginalReferenceWithoutReadingAudioAndKeepsIdAfterRestart() {
+        val authority="com.android.externalstorage.documents"
+        val tree=android.provider.DocumentsContract.buildTreeDocumentUri(authority,"primary:Music")
+        val treeProvider=NativeExplorerTest.TreeProvider();treeProvider.attachInfo(context,android.content.pm.ProviderInfo().apply { this.authority=authority });ShadowContentResolver.registerProviderInternal(authority,treeProvider)
+        context.contentResolver.takePersistableUriPermission(tree,Intent.FLAG_GRANT_READ_URI_PERMISSION);NativeMusicFiles.rememberTree(context,tree)
+        val events=java.util.concurrent.LinkedBlockingQueue<JSONObject>()
+        val metadata=AndroidMusicDiscovery(context) { }
+        var engine=LibraryEngine(context,metadata) { events.add(it) }
+        fun done(id: String): List<JSONObject> {
+            val batches=mutableListOf<JSONObject>();val end=System.currentTimeMillis()+5000
+            while(System.currentTimeMillis()<end) {
+                val e=events.poll(100,java.util.concurrent.TimeUnit.MILLISECONDS) ?: continue
+                if(e.optString("requestId")!=id)continue
+                if(e.optString("type")=="error")fail(e.toString())
+                if(e.optString("type")=="batch") { val items=e.getJSONArray("items");for(i in 0 until items.length())batches.add(items.getJSONObject(i)) }
+                if(e.optString("type")=="done")return batches
+            };throw AssertionError("Timeout waiting for $id")
+        }
+        try {
+            engine.sync("saf-first",true,false);val first=done("saf-first").first { it.optString("fileName")=="a.flac" }
+            assertTrue(first.getString("contentHash").startsWith("quick:"));assertEquals("document-tree",first.getJSONObject("nativeSource").getString("provider"));assertFalse(first.has("file"))
+            engine.close();engine=LibraryEngine(context,metadata) { events.add(it) };engine.sync("saf-again",false,false)
+            val second=done("saf-again").first { it.optString("fileName")=="a.flac" };assertEquals(first.getString("id"),second.getString("id"))
+        }finally{engine.close();metadata.close()}
+    }
+    private fun modern(): Pair<MediaStoreCatalogSource,TestPlatform> {
+        val platform=TestPlatform(context)
+        return MediaStoreCatalogSource(context,db,platform) to platform
+    }
+    private class TestPlatform(context: Context): MediaStoreCatalogPlatform(context) {
+        var version="v1";var generation=1L;var mounted=true
+        override fun volumes()=if(mounted) setOf("external_primary") else emptySet()
+        override fun version(volume: String)=version
+        override fun generation(volume: String)=generation
+    }
+    @Test @Config(sdk=[30]) fun generationWindowFindsNewFilesWithoutFullMetadataScanAndReconcilesDeletion() {
+        val (scanner,platform)=modern();assertEquals(2,scanner.sync(false,false,CancellationSignal()))
+        var calls=provider.queries;assertEquals(0,scanner.sync(false,false,CancellationSignal()));assertEquals(calls,provider.queries)
+        provider.ids=listOf(1,2,3);provider.generations[3]=2;platform.generation=2
+        assertEquals(1,scanner.sync(false,false,CancellationSignal()));assertEquals(3,repository.records("media:external_primary").size)
+        assertEquals(2,repository.checkpoint("media:external_primary")!!.getLong("generation"))
+        provider.ids=listOf(1,3);platform.generation=3
+        assertEquals(0,scanner.sync(false,false,CancellationSignal()))
+        assertEquals("missing",repository.records("media:external_primary").toMap().getValue("2").getString("availability"));assertEquals(0,provider.opens)
+    }
+    @Test @Config(sdk=[30]) fun versionResetNeverRelinksRecycledMediaIdByName() {
+        val (scanner,platform)=modern();scanner.sync(false,false,CancellationSignal());val old=repository.records("media:external_primary").toMap().getValue("1").getString("id")
+        platform.version="reset";platform.generation=1;scanner.sync(false,false,CancellationSignal())
+        val rows=repository.records("media:external_primary").toMap();assertNotEquals(old,rows.getValue("1").getString("id"))
+        assertEquals("missing",rows.values.first { it.optString("id")==old }.getString("availability"))
+    }
+    @Test @Config(sdk=[30]) fun detachedStorageAndPendingOrTrashedFilesDoNotAppearAsPlayable() {
+        val (scanner,platform)=modern();provider.pending=setOf(1);scanner.sync(false,false,CancellationSignal());assertEquals(1,repository.records("media:external_primary").size)
+        platform.mounted=false;scanner.sync(false,true,CancellationSignal());assertEquals("unavailable",repository.records("media:external_primary").single().second.getString("availability"))
+        platform.mounted=true;provider.pending=emptySet();provider.trashed=setOf(2);scanner.sync(false,true,CancellationSignal())
+        val rows=repository.records("media:external_primary").toMap();assertEquals("available",rows.getValue("1").getString("availability"));assertEquals("excluded",rows.getValue("2").getString("availability"))
+    }
+    @Test fun acknowledgingLaterBatchCannotDiscardEarlierFailedBatch() {
+        repository.put("saf","a",row("a"));repository.put("saf","b",row("b"));repository.publish()
+        db.rawQuery("SELECT sequence FROM catalog_journal ORDER BY sequence",null).use { assertTrue(it.moveToFirst());val first=it.getLong(0);assertTrue(it.moveToNext());val last=it.getLong(0);repository.ackRange(last,last);assertEquals(first,sequence()) }
+    }
     private fun sequence(): Long=db.rawQuery("SELECT COALESCE(MAX(sequence),0) FROM catalog_journal",null).use { it.moveToFirst();it.getLong(0) }
     class Provider: ContentProvider() {
-        var ids=listOf(1L,2L);var fail=false;var opens=0;var queries=0
+        var ids=listOf(1L,2L);var fail=false;var opens=0;var queries=0;var generations=mutableMapOf(1L to 1L,2L to 1L);var pending=emptySet<Long>();var trashed=emptySet<Long>()
         override fun onCreate()=true
         override fun query(uri: Uri,projection: Array<out String>?,selection: String?,args: Array<out String>?,sort: String?): Cursor? {
             queries++;if(fail)return null
             val columns=projection!!;val cursor=MatrixCursor(columns)
             val after=if(selection?.contains("_id>?")==true) args?.firstOrNull()?.toLong() ?: -1 else -1
-            for(id in ids.filter { it>after }.sorted())cursor.addRow(columns.map { when(it){
-                "_id"->id;"_display_name"->"same.mp3";"mime_type"->"audio/mpeg";"_data"->Environment.getExternalStorageDirectory().toString()+"/Music/same.mp3";"_size"->1000L;"date_modified"->2L;"title"->"Song $id";"artist"->"Artist";"album"->"Album";else->0L
+            val upper=if(selection?.contains("generation_modified<=?")==true) args!![1].toLong() else Long.MAX_VALUE
+            val lower=if(selection?.contains("generation_modified>?")==true) args!![2].toLong() else -1L
+            for(id in ids.filter { it>after && (generations[it] ?: 0L)<=upper && (generations[it] ?: 0L)>lower }.sorted())cursor.addRow(columns.map { when(it){
+                "generation_modified"->(generations[id] ?: 0L);"is_pending"->if(id in pending)1 else 0;"is_trashed"->if(id in trashed)1 else 0;"relative_path"->"Music/";"_id"->id;"_display_name"->"same.mp3";"mime_type"->"audio/mpeg";"_data"->Environment.getExternalStorageDirectory().toString()+"/Music/same.mp3";"_size"->1000L;"date_modified"->2L;"title"->"Song $id";"artist"->"Artist";"album"->"Album";else->0L
             } }.toTypedArray())
             return cursor
         }

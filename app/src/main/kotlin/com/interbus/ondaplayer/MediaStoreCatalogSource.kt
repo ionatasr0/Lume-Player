@@ -11,13 +11,13 @@ import org.json.JSONObject
 import java.io.IOException
 
 /** Metadata queries only: never opens or copies audio. Uses generation windows on API 30+. */
-internal class MediaStoreCatalogSource(private val context: Context, private val db: SQLiteDatabase) {
+internal class MediaStoreCatalogSource @JvmOverloads constructor(private val context: Context, private val db: SQLiteDatabase, private val platform: MediaStoreCatalogPlatform=MediaStoreCatalogPlatform(context)) {
     private val repository=LibraryCatalogRepository(context,db)
     private fun Cursor.text(key: String): String = getColumnIndex(key).let { if(it<0 || isNull(it)) "" else getString(it) }
     private fun Cursor.number(key: String): Long = getColumnIndex(key).let { if(it<0 || isNull(it)) 0 else getLong(it) }
     fun sync(force: Boolean, dirty: Boolean, signal: CancellationSignal): Int {
         if(!NativeMusicFiles.permitted(context)) { unavailable("permission"); return 0 }
-        val volumes=if(Build.VERSION.SDK_INT>=29) MediaStore.getExternalVolumeNames(context) else setOf("external")
+        val volumes=platform.volumes()
         val known=NativeMusicFiles.knownRecords(context)
         var examined=0
         for(source in repository.sources()) if(source.removePrefix("media:") !in volumes) mark(source,"unavailable")
@@ -32,8 +32,8 @@ internal class MediaStoreCatalogSource(private val context: Context, private val
     }
     private fun volume(volume: String, source: String, known: List<JSONObject>, force: Boolean, dirty: Boolean, signal: CancellationSignal): Int {
         val modern=Build.VERSION.SDK_INT>=29; val generations=Build.VERSION.SDK_INT>=30
-        val version=NativeMusicFiles.storeVersion(context,volume)
-        val upper=if(generations) MediaStore.getGeneration(context,volume) else 0L
+        val version=platform.version(volume)
+        val upper=if(generations) platform.generation(volume) else 0L
         val scope=if(NativeMusicFiles.wholeDevice(context)) "device" else "folders"
         val checkpoint=repository.checkpoint(source)
         val last=checkpoint?.optLong("generation") ?: -1
@@ -85,7 +85,7 @@ internal class MediaStoreCatalogSource(private val context: Context, private val
         val present=hashSetOf<String>()
         context.contentResolver.query(collection,arrayOf("_id"),null,null,null,signal)?.use { c -> while(c.moveToNext()) { signal.throwIfCanceled(); present.add(c.getLong(0).toString()) } } ?: throw IOException("Incomplete ID reconciliation")
         signal.throwIfCanceled()
-        if(!NativeMusicFiles.permitted(context) || NativeMusicFiles.storeVersion(context,volume)!=version) throw IOException("Access/version changed")
+        if(!NativeMusicFiles.permitted(context) || platform.version(volume)!=version) throw IOException("Access/version changed")
         db.beginTransaction()
         try {
             for((id,r) in existing) if(id !in found) {
@@ -107,4 +107,11 @@ internal class MediaStoreCatalogSource(private val context: Context, private val
         db.beginTransaction(); try { for((id,r) in repository.records(source)) repository.put(source,id,r.put("availability",state)); repository.publish(); db.setTransactionSuccessful() } finally { db.endTransaction() }
     }
     private fun unavailable(state: String) { repository.sources().forEach { mark(it,state) } }
+}
+
+/** Small API boundary lets tests exercise generation windows against a controlled provider. */
+internal open class MediaStoreCatalogPlatform(private val context: Context) {
+    open fun volumes(): Set<String> = if(Build.VERSION.SDK_INT>=29) MediaStore.getExternalVolumeNames(context) else setOf("external")
+    open fun version(volume: String): String = NativeMusicFiles.storeVersion(context,volume)
+    open fun generation(volume: String): Long = if(Build.VERSION.SDK_INT>=30) MediaStore.getGeneration(context,volume) else 0
 }

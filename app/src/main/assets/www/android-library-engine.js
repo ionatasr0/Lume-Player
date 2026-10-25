@@ -31,7 +31,7 @@ export function createLibraryBridge(native=globalThis.OndaAndroid,automatic={}){
         const consume=job?.batch||automatic.batch;
         if(!consume)throw Error('Biblioteca ainda não preparada para receber atualizações.');
         await consume(message.items||[]);
-        if(message.sequence)native.acknowledgeLibraryChanges?.(String(message.sequence));
+        if(message.sequence)native.acknowledgeLibraryChanges?.(message.startSequence?`${message.startSequence}:${message.sequence}`:String(message.sequence));
       };
       const next=tail.catch(()=>{}).then(apply);next.catch(()=>{});tail=next;
       if(job){job.received=true;job.tail=job.tail.then(()=>next);job.tail.catch(()=>{});}
