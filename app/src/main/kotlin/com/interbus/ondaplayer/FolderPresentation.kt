@@ -17,3 +17,9 @@ internal object FolderPresentation {
         check(context.getSharedPreferences("onda_folder_labels",Context.MODE_PRIVATE).edit().putString(ExplorerRepository.key(item.getJSONObject("location")),clean).commit())
     }
 }
+
+/** SQLiteOpenHelper implements AutoCloseable only on newer Android runtimes. */
+internal fun <T> withExplorerRepository(context: Context,block: (ExplorerRepository)->T): T {
+    val repository=ExplorerRepository(context)
+    return try{block(repository)}finally{repository.close()}
+}

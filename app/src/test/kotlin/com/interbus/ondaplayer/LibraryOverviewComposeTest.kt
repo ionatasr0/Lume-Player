@@ -33,4 +33,32 @@ class LibraryOverviewComposeTest {
         }
         ui.onNodeWithText("Todas as músicas").performScrollTo().performClick();assertEquals("navigate:",events.last());ui.onNodeWithText("Vídeos").assertDoesNotExist()
     }
+    @Test fun nativeModeDialogPersistsOnlyConfirmedChoiceAndDoesNotForceAutomaticInclusion() {
+        val events=java.util.concurrent.LinkedBlockingQueue<JSONObject>();lateinit var host: LibraryExperienceHost
+        ui.runOnIdle {
+            val root=android.widget.FrameLayout(ui.activity);val web=android.webkit.WebView(ui.activity)
+            root.addView(web);ui.activity.setContentView(root);host=LibraryExperienceHost(ui.activity,root,web){events.add(it)};host.mode("dark")
+        }
+        ui.onNodeWithText("À sua escolha").performScrollTo().performClick()
+        ui.onNodeWithText("Confirmar escolha").performScrollTo().performClick()
+        ui.waitUntil(5000){events.any {it.optString("type")=="mode"}}
+        assertEquals("manual",LibraryModeStore(ui.activity).mode())
+        ui.runOnIdle {host.mode("light")}
+        ui.onNodeWithText("Adicionar todos os arquivos de áudio automaticamente").performScrollTo().performClick()
+        ui.onNodeWithText("Fechar").performScrollTo().performClick()
+        assertEquals("manual",LibraryModeStore(ui.activity).mode())
+        ui.runOnIdle {host.close()}
+    }
+    @Test fun nativeFolderEditorChangesOnlyDisplayNameWithoutAddingMusicOrFavorite() {
+        val events=java.util.concurrent.LinkedBlockingQueue<JSONObject>();lateinit var host: LibraryExperienceHost
+        val item=JSONObject("""{"name":"Music","location":{"kind":"media","volume":"external_primary","path":"Music/"}}""")
+        ui.runOnIdle {val root=android.widget.FrameLayout(ui.activity);val web=android.webkit.WebView(ui.activity);root.addView(web);ui.activity.setContentView(root);host=LibraryExperienceHost(ui.activity,root,web){events.add(it)};host.folder(item.toString(),"classic")}
+        ui.onNodeWithText("Editar pasta").performScrollTo().performClick()
+        ui.onNodeWithContentDescription("Nome da pasta no Onda").performTextReplacement("Forró do Jooj")
+        ui.onNodeWithText("Salvar nome").performScrollTo().performClick()
+        ui.waitUntil(5000){events.any {it.optString("type")=="folders"}}
+        assertEquals("Forró do Jooj",FolderPresentation.name(ui.activity,item));withExplorerRepository(ui.activity){assertEquals(0,it.saved().length())}
+        ui.runOnIdle {host.close()}
+    }
+
 }

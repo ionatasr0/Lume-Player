@@ -79,3 +79,8 @@ internal class AdaptiveBackdrop(private val events: Events) {
     fun cancel(){pending?.cancel()}
     fun close(){scope.cancel();cache.evictAll()}
 }
+
+internal object BackdropEnvironment {
+    @JvmStatic fun motionAllowed(context: android.content.Context): Boolean =
+        !(context.getSystemService(android.content.Context.POWER_SERVICE) as android.os.PowerManager).isPowerSaveMode && android.animation.ValueAnimator.areAnimatorsEnabled()
+}

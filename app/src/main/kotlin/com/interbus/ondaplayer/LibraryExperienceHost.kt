@@ -96,7 +96,7 @@ internal class LibraryExperienceHost(private val activity: ComponentActivity,pri
                 BasicTextField(value,{value=it.take(80)},Modifier.fillMaxWidth().border(1.dp,Color(colors.border),RoundedCornerShape(12.dp)).padding(14.dp).semantics { contentDescription="Nome da pasta no Onda" },textStyle=TextStyle(Color(colors.text),fontSize=16.sp),singleLine=true)
                 Action("Salvar nome",enabled=value.isNotBlank()) { work {
                     FolderPresentation.rename(activity,item,value)
-                    ExplorerRepository(activity).use { repo->val saved=repo.saved().objects().find { ExplorerRepository.key(it.getJSONObject("location"))==ExplorerRepository.key(item.getJSONObject("location")) };if(saved!=null)repo.change("save",saved.put("name",value)) }
+                    withExplorerRepository(activity) { repo->val saved=repo.saved().objects().find { ExplorerRepository.key(it.getJSONObject("location"))==ExplorerRepository.key(item.getJSONObject("location")) };if(saved!=null)repo.change("save",saved.put("name",value)) }
                     withContext(Dispatchers.Main){dialog?.dismiss();emit("folders",item.put("name",value))}
                 } }
                 Copy("Renomeação física de pastas não está disponível neste fluxo. Para editar um arquivo de música, use Informações / Editar na faixa.")
@@ -104,7 +104,7 @@ internal class LibraryExperienceHost(private val activity: ComponentActivity,pri
                 Action("Abrir pasta"){dialog?.dismiss();emit("folder",item)}
                 Action("Editar pasta"){rename=true}
                 Action("Favoritar / remover dos favoritos"){ work {
-                    ExplorerRepository(activity).use { repo->val exists=repo.saved().objects().any { ExplorerRepository.key(it.getJSONObject("location"))==ExplorerRepository.key(item.getJSONObject("location")) };repo.change(if(exists)"remove" else "save",item) }
+                    withExplorerRepository(activity) { repo->val exists=repo.saved().objects().any { ExplorerRepository.key(it.getJSONObject("location"))==ExplorerRepository.key(item.getJSONObject("location")) };repo.change(if(exists)"remove" else "save",item) }
                     withContext(Dispatchers.Main){dialog?.dismiss();emit("folders",item)}
                 } }
                 Action("Adicionar músicas desta pasta"){dialog?.dismiss();emit("includeFolder",item)}

@@ -51,9 +51,10 @@ const count=page=>page.evaluate(()=>new Promise((resolve,reject)=>{const request
  await page.locator('#explorer-entries .explorer-file').nth(1).click();await page.waitForFunction(()=>window.commands.some(c=>c.action==='play'));
  assert.equal(await page.evaluate(()=>document.getElementById('player-art').getAttribute('src')),'native-audio-thumb/external_primary/101.jpg');
  assert.equal((await count(page)).length,0,'playing does not import');
- // Estrela = pasta favoritada + músicas na biblioteca (leitura rápida, com subpastas).
+ // Favoritar só salva a pasta; a inclusão com subpastas é explícita.
  assert.equal(await page.locator('#explorer-favorite').getAttribute('aria-pressed'),'false');
  await page.locator('#explorer-favorite').click();
+ assert.equal(await page.evaluate(()=>window.quickCalls.length),0);await page.locator('#explorer-import-folder').click();
  await page.waitForFunction(()=>window.quickCalls.length===1);await page.waitForFunction(()=>document.getElementById('explorer-favorite').getAttribute('aria-pressed')==='true');
  const call=await page.evaluate(()=>window.quickCalls[0]);assert.equal(call.recursive,true);assert.equal(call.nodes[0].directory,true);assert.equal(call.nodes[0].location.path,'Minhas Musicas/forró/');assert.equal(await page.evaluate(()=>window.oldImports),0,'quick path used');
  await page.waitForFunction(()=>/7 músicas adicionadas/.test(document.getElementById('explorer-status').textContent));
@@ -84,5 +85,5 @@ const count=page=>page.evaluate(()=>new Promise((resolve,reject)=>{const request
  assert.equal(await page.evaluate(()=>document.getElementById('explorer-browser').hidden),true);
  await page.evaluate(()=>window.__ondaNavigateBack());assert.equal(await page.evaluate(()=>document.body.dataset.section),'home');
  assert.ok(window_thumbs.length>0,'thumbnails requested');assert.deepEqual(errors,[]);
- console.log('Pastas 1.0.3 browser passed: device rows with cover/artist/album/duration, no selection tabs, star adds quickly with subfolders, details update in place, starred folders replace genres, unstar keeps songs.');
+ console.log('Pastas 1.0.3 browser passed: device rows with cover/artist/album/duration, no selection tabs, explicit folder action adds quickly with subfolders, details update in place, starred folders replace genres, unstar keeps songs.');
 }catch(e){console.error(e);process.exitCode=1;}finally{await browser?.close();server.close();}})();

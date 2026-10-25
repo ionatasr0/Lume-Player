@@ -51,7 +51,7 @@ test('sem movimento quando as animações estão desligadas ou o sistema pede me
   assert.match(css,/@media\(prefers-reduced-motion:reduce\)/);assert.match(css,/body\.reduce-motion \.lyrics-viewport/);assert.match(css,/body\.reduce-motion dialog/);
   assert.match(js,/reduce-motion/);assert.match(js,/prefers-reduced-motion: reduce/);
   assert.match(js,/if\(reducedMotion\(\)\)return track\(element\.animate\(\[\{offset:0,opacity:0\}\]/,'reduzido: só opacidade');
-  assert.match(read('android-ambient.js'),/layer\.style\.transition=motionEnabled\(\)\?'':'none'/);
+  assert.match(read('android-ambient.js'),/layer\.style\.transition=motionEnabled\(\)&&native\?\.ambientMotionAllowed\?\.\(\)!==false\?'':'none'/);
 });
 
 test('o movimento nunca toca no áudio',()=>{

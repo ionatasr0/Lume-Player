@@ -12,3 +12,5 @@ html[data-theme] #expanded-player .ambient-layer::after{background:linear-gradie
 html[data-theme=light] #expanded-player .ambient-layer::after{background:linear-gradient(180deg,rgba(255,255,255,.35),rgba(255,255,255,.48) 48%,rgba(255,255,255,.9))}
 body.reduce-motion #expanded-player .ambient-layer{transition:none!important}
 @media(prefers-reduced-motion:reduce){#expanded-player .ambient-layer{transition:none!important}}
+/* Keep long artist names and the technical badge on the same line on 320dp screens. */
+html[data-theme] #expanded-player.is-expanded[data-kind=audio]:not([data-player-mode=lyrics]) .expanded-artist{flex:1 1 0;max-width:calc(100% - 76px);min-width:0}

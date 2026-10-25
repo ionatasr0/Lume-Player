@@ -39,24 +39,24 @@ function init(){
   const close=await geometry('#back-to-library'),eq=await geometry('.player-eq'),origin=await geometry('.player-origin');
   assert.equal(close.w,44);assert.equal(close.h,44);assert.ok(close.x<origin.x&&origin.x<eq.x,'close · origin · EQ order');
   assert.equal(await page.locator('.player-origin>span').textContent(),'TOCANDO DE');assert.ok((await page.locator('[data-player-origin]').textContent()).length>0);
-  assert.equal(await visible('.player-header-more'),landscape,'three dots only in landscape');
+  assert.equal(await visible('.player-header-more'),false,'More remains in the four-icon player row');
   assert.equal(await page.evaluate(()=>getComputedStyle(document.getElementById('expanded-art')).borderTopLeftRadius),'24px');
   const art=await geometry('#expanded-art');assert.ok(art.w<=(landscape?316:300)+.5,'cover cap '+art.w);
   const like=await geometry('#expanded-like');assert.equal(like.w,44);
   const artist=await geometry('#expanded-artist'),badge=await geometry('.quality-summary');assert.ok(Math.abs((artist.y+artist.h/2)-(badge.y+badge.h/2))<4,'artist and quality badge share a line');
   const play=await geometry('#expanded-play');assert.equal(play.w,landscape?58:66);
-  const queixoInTools=await page.evaluate(()=>!!document.querySelector('.expanded-bottom-tools #player-queixo'));assert.equal(queixoInTools,landscape);
+  const queixoInTools=await page.evaluate(()=>!!document.querySelector('.expanded-bottom-tools #player-queixo'));assert.equal(queixoInTools,false);
   const buttons=await page.locator('.expanded-bottom-tools>button:visible').evaluateAll(list=>list.map(b=>{const r=b.getBoundingClientRect();return {w:Math.round(r.width),h:Math.round(r.height),y:Math.round(r.y),more:b.hasAttribute('data-player-more'),queixo:b.id==='player-queixo'};}));
   assert.equal(buttons.length,4);assert.ok(buttons.every(b=>b.h===44&&b.y===buttons[0].y),'one row of 44dp actions');
-  if(landscape){assert.equal(buttons.some(b=>b.more),false);assert.equal(buttons.at(-1).queixo,true);assert.ok(buttons.at(-1).w>buttons[0].w);}
-  else{assert.equal(new Set(buttons.map(b=>b.w)).size<=2,true);const q=await geometry('#player-queixo');assert.equal(q.h,66);}
+  assert.equal(buttons.length,4);assert.equal(buttons.some(b=>b.more),true);assert.equal(buttons.some(b=>b.queixo),false);assert.equal(new Set(buttons.map(b=>b.w)).size<=2,true);
+
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),true);
   assert.equal(await page.evaluate(()=>JSON.stringify(window.commands)),before,'layout cannot issue playback commands');
   await page.screenshot({path:path.join(out,'player-'+theme+'-'+size.width+'.png')});results.push({size,theme});
  }
- // Header three dots opens the same tools sheet as Mais.
- await page.setViewportSize({width:844,height:390});await page.waitForTimeout(200);await page.locator('.player-header-more').click();await page.waitForTimeout(200);
- assert.equal(await page.evaluate(()=>document.getElementById('player-tools').open),true,'Mais opens from the header in landscape');await page.evaluate(()=>document.getElementById('player-tools').close());
+ // The same four icon controls remain available in landscape, without a duplicated header menu.
+ await page.setViewportSize({width:844,height:390});await page.waitForTimeout(200);await page.locator('.expanded-bottom-tools [data-player-more]').click();await page.waitForTimeout(200);
+ assert.equal(await page.evaluate(()=>document.getElementById('player-tools').open),true);await page.evaluate(()=>document.getElementById('player-tools').close());
  // Queixo still opens the queue page from inside the action row.
  await page.locator('#player-queixo').click();await page.waitForTimeout(450);assert.equal(await page.evaluate(()=>document.getElementById('expanded-player').dataset.page),'queue');
  assert.equal(await visible('#expanded-player>.expanded-header'),false,'player header leaves the queue page');assert.equal(await visible('#expanded-grabber'),false,'grabber leaves the queue page');

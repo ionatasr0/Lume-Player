@@ -166,7 +166,7 @@ final class LibraryEngine {
               if(!record.has("album"))record.put("album","");changed++;
             }
             JSONObject source=new JSONObject().put("provider","document-tree").put("uri",uri.toString()).put("treeUri",folder).put("documentId",id);
-            record.put("nativeSource",source).put("sourceFolder",folder).put("sourceIdentity",key).put("availability","available").put("libraryManaged",true).put("storageVersion",3).put("scanVersion",1).put("fileName",name).put("fileSize",size).put("lastModified",modified).put("storageLabel","Pasta autorizada");
+            record.put("nativeSource",source).put("sourceFolder",folder).put("sourceIdentity",key).put("availability","available").put("libraryManaged",true).put("quickImport",true).put("storageVersion",3).put("scanVersion",1).put("fileName",name).put("fileSize",size).put("lastModified",modified).put("storageLabel","Pasta autorizada");
             LibraryCatalogRepository catalog=new LibraryCatalogRepository(context,db);
             String alias=catalog.alias(key),mapped=catalog.documentCanonical(uri);
             if(alias!=null)record.put("id",alias);else if(mapped!=null)record.put("id",mapped);

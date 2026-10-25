@@ -57,7 +57,7 @@ const menu=(label,items)=>`<details class="onda-menu"><summary class="icon-butto
 export function createExplorerPanel(doc=globalThis.document){
   const panel=doc.createElement('section');panel.id='explorer-screen';panel.className='explorer-screen';panel.tabIndex=-1;panel.hidden=true;panel.setAttribute('aria-labelledby','explorer-title');
   panel.innerHTML=`<header class="explorer-top"><button type="button" class="icon-button" id="explorer-close" aria-label="Voltar para Pastas" hidden>${sym('i-arrow','is-back')}</button><div class="explorer-title"><h2 id="explorer-title">No aparelho</h2><p id="explorer-subtitle">Toque para ouvir. Favorite pastas ou selecione os áudios que deseja adicionar.</p></div>
-  </header><div class="explorer-actions"><button type="button" class="subtle-button" id="explorer-pick">Selecionar arquivos</button><button type="button" class="icon-button" id="explorer-refresh" aria-label="Atualizar">${sym('i-refresh')}</button></div>
+  </header><div class="explorer-actions"><button type="button" class="subtle-button" id="explorer-pick">Selecionar arquivos</button><button type="button" class="icon-button" id="explorer-refresh" aria-label="Atualizar">${sym('i-repeat')}</button></div>
   <section id="explorer-roots"><button type="button" id="explorer-permission" class="explorer-banner"><span class="folder-row-icon">${sym('i-headphones')}</span><span><strong>Permitir acesso aos áudios</strong><small>Para ver as pastas do armazenamento interno e do cartão SD.</small></span>${sym('i-arrow')}</button>
   <div id="explorer-everything" class="explorer-list"></div>
   <h3 class="explorer-label">Armazenamento</h3><div id="explorer-volumes" class="explorer-list"></div>
@@ -179,7 +179,7 @@ export function setupExplorer({panel,ready,getTracks,onBatch,onComplete,onAvaila
     $('pin-onda').closest('.explorer-folder-options').hidden=everything;
     $('pin-onda').hidden=!bridge?.saved;$('pin-android').hidden=!bridge?.pinShortcut;
     $('pin-onda').textContent=favorites.find(f=>key(f)===key(current))?.pinned?'Desafixar pasta no Onda':'Fixar pasta no Onda';
-    $('star').hidden=everything;$('favorite').hidden=everything;$('import-folder').hidden=!everything;
+    $('star').hidden=everything;$('favorite').hidden=everything;$('import-folder').hidden=false;$('import-label').textContent=everything?'Adicionar todas':'Adicionar músicas desta pasta';
     for(const id of ['star','favorite']){$(id).setAttribute('aria-pressed',String(starred));$(id).classList.toggle('liked',starred);}
     $('star').setAttribute('aria-label',starred?'Tirar a pasta das favoritas':'Favoritar a pasta e pôr as músicas na biblioteca');$('favorite-label').textContent=label;
     const list=visible(),dirs=entries.filter(e=>e.directory).length,audio=entries.filter(e=>e.audio&&!e.directory).length;
@@ -278,7 +278,8 @@ export function setupExplorer({panel,ready,getTracks,onBatch,onComplete,onAvaila
       const present=totals.duplicates+(result.skipped||0),failed=totals.failed+(result.errors||0);
       status(result.cancelled?`Adição cancelada. ${totals.added} músicas já adicionadas foram mantidas.`:[`${totals.added} ${totals.added===1?'música adicionada':'músicas adicionadas'}`,present&&`${present} já estavam na biblioteca`,failed&&`${failed} não puderam ser lidas`].filter(Boolean).join(' · ')+(result.details?'. Capas e formatos chegam em seguida.':'.'),!!failed);
       notify(result.cancelled?'Adição cancelada com segurança.':folderName?`${folderName}: ${totals.added} ${totals.added===1?'música':'músicas'} na biblioteca.`:`${totals.added} ${totals.added===1?'música adicionada':'músicas adicionadas'} à biblioteca.`);
-    }catch(e){await onComplete();status(e.message+' As músicas já adicionadas foram mantidas.',true);}
+      return !result.cancelled;
+    }catch(e){await onComplete();status(e.message+' As músicas já adicionadas foram mantidas.',true);return false;}
     finally{busy=false;controls();renderEntries();}
   }
   async function authorize(){if(!bridge||busy)return;loading=true;controls();try{const r=await bridge.choose();loading=false;roots=await bridge.roots();renderRoots();await navigate([{name:r.name,location:r.location}]);}catch(e){status(e.message,true);}finally{loading=false;controls();}}
@@ -308,7 +309,7 @@ export function setupExplorer({panel,ready,getTracks,onBatch,onComplete,onAvaila
   $('play-all').addEventListener('click',()=>playFrom());$('shuffle').addEventListener('click',()=>playFrom(null,true));
   for(const id of ['search','filter','sort'])$(id).addEventListener(id==='search'?'input':'change',()=>{limit=100;renderEntries();});
   $('more').addEventListener('click',()=>{limit+=100;renderEntries();});
-  $('import-folder').addEventListener('click',()=>{if(trail.length&&!busy&&trail.at(-1).location?.kind==='everything')importNodes(visible().filter(e=>e.audio&&!e.directory),false);});
+  $('import-folder').addEventListener('click',async()=>{if(!trail.length||busy)return;const item=trail.at(-1);if(item.location?.kind==='everything')await importNodes(visible().filter(e=>e.audio&&!e.directory),false);else if(await importNodes([{...item,directory:true}],true,item.name))native?.selectLibraryFolder?.(JSON.stringify(item));});
   bridge?.onDetails?.((items,finished)=>{if(items.length)onDetails?.(items);if(finished)status('Capas e formatos atualizados.');});
   $('cancel').addEventListener('click',()=>{bridge?.cancel();$('cancel').disabled=true;status('Cancelando… Os lotes concluídos serão mantidos.');});
   function back(){if(!trail.length)return false;if(loading){revision++;currentList?.cancel?.();loading=false;}if(trail.length===1){trail=[];entries=[];renderEntries();}else navigate(trail.slice(0,-1));return true;}
@@ -327,6 +328,6 @@ export function setupExplorer({panel,ready,getTracks,onBatch,onComplete,onAvaila
     if(migrated)localStorage.setItem('onda:explorer-saved-migrated','true');
     favorites=r.folders||[];onSavedFolders(favorites);renderRoots();
   }).catch(()=>status('Não foi possível carregar as pastas salvas.',true));
-  return {include:async item=>{await importNodes([{...item,directory:true}],true,item.name);native?.selectLibraryFolder?.(JSON.stringify(item));},shortcut:pinAndroid,refreshSaved:async item=>{if(bridge?.saved){const r=await bridge.saved();favorites=r.folders||[];onSavedFolders(favorites);}if(item?.name)for(const current of trail)if(key(current)===key(item))current.name=item.name;await refresh(true);},openShortcut,open:item=>openFolder(item),cancelQueue:()=>queue.cancel(),saved:()=>favorites,changeSaved,activate:()=>{refresh();checkLinks();},back,refresh,authorize,permission,hint,showHint:show=>{hint.hidden=dismissed||!show;},get busy(){return busy;},get depth(){return trail.length;}};
+  return {include:async item=>{if(await importNodes([{...item,directory:true}],true,item.name))native?.selectLibraryFolder?.(JSON.stringify(item));},shortcut:pinAndroid,refreshSaved:async item=>{if(bridge?.saved){const r=await bridge.saved();favorites=r.folders||[];onSavedFolders(favorites);}if(item?.name)for(const current of trail)if(key(current)===key(item))current.name=item.name;await refresh(true);},openShortcut,open:item=>openFolder(item),cancelQueue:()=>queue.cancel(),saved:()=>favorites,changeSaved,activate:()=>{refresh();checkLinks();},back,refresh,authorize,permission,hint,showHint:show=>{hint.hidden=dismissed||!show;},get busy(){return busy;},get depth(){return trail.length;}};
 }
 

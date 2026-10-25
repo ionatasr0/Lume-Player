@@ -56,6 +56,7 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
 
   @Override public void onCreate(Bundle state) {
     super.onCreate(state);
+    getOnBackPressedDispatcher().addCallback(this,new androidx.activity.OnBackPressedCallback(true){@Override public void handleOnBackPressed(){handleOndaBack();}});
     musicDiscovery=new AndroidMusicDiscovery(this,message->main.post(()->{
       if(web!=null)web.evaluateJavascript("window.__ondaMusicDiscovery && window.__ondaMusicDiscovery("+message.toString()+")",null);
     }));
@@ -131,11 +132,10 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
           if(name.startsWith("www/native-art/")){
             String id=name.substring("www/native-art/".length()).replaceFirst("\\.jpg$","");
             if(!validId(id))return blocked();
-            if(!artFile(MainActivity.this,id).isFile()){
-              // Adicionada pela leitura rápida: a capa sai da miniatura do Android e fica guardada.
-              JSONObject record=NativeMusicFiles.record(MainActivity.this,id);Uri source=record==null||!record.optBoolean("quickImport")?null:NativeMusicFiles.checkedUri(MainActivity.this,record);
-              if(source==null||AudioArt.libraryArt(MainActivity.this,source,artFile(MainActivity.this,id))==null)return blocked();
-            }
+            JSONObject artRecord=NativeMusicFiles.record(MainActivity.this,id);
+            if(artRecord!=null&&(artRecord.optBoolean("quickImport")||artRecord.optBoolean("libraryManaged"))){
+              if(AudioArt.libraryArtRevision(MainActivity.this,artRecord,artFile(MainActivity.this,id))==null)return blocked();
+            }else if(!artFile(MainActivity.this,id).isFile())return blocked();
             return new WebResourceResponse("image/jpeg",null,200,"OK",Collections.singletonMap("Cache-Control","no-store"),new FileInputStream(artFile(MainActivity.this,id)));
           }
           String mime=mime(name);
@@ -315,7 +315,7 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
   }
   // Existing per-activity manifest opt-out keeps the WebView back bridge in use.
   @android.annotation.SuppressLint("GestureBackNavigation")
-  @Override public void onBackPressed() {
+  private void handleOndaBack() {
     if(fullscreenController!=null&&fullscreenController.isShowing()){hideFullscreen();return;}
     web.evaluateJavascript("(()=>{const d=document.querySelector('dialog[open]');if(d){d.close();return true;}if(window.__ondaQueueBack?.())return true;if(document.querySelector('#expanded-player.is-expanded')){document.querySelector('#back-to-library').click();return true;}return window.__ondaNavigateBack?.()||false;})()",value->{if(!"true".equals(value))moveTaskToBack(true);});
   }
@@ -391,8 +391,8 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
       main.post(()->{if(web!=null)web.evaluateJavascript("window.__ondaSubtitle && window.__ondaSubtitle("+message.toString()+")",null);});
     }).start();
   }
-  @Override protected void onPause(){visible=false;if(libraryEngine!=null)libraryEngine.setActive(false);SpectrumTap tap=PlaybackService.audioLabSpectrumTap();if(tap!=null)tap.lease(false);super.onPause();}
-  @Override protected void onResume(){super.onResume();visible=true;if(libraryEngine!=null)libraryEngine.setActive(true);if(web!=null)web.onResume();publishState(PlaybackService.snapshot);if(web!=null)web.evaluateJavascript("window.__ondaLibraryResume && window.__ondaLibraryResume()",null);}
+  @Override protected void onPause(){visible=false;if(adaptiveBackdrop!=null)adaptiveBackdrop.cancel();if(libraryEngine!=null)libraryEngine.setActive(false);SpectrumTap tap=PlaybackService.audioLabSpectrumTap();if(tap!=null)tap.lease(false);super.onPause();}
+  @Override protected void onResume(){super.onResume();visible=true;if(libraryEngine!=null)libraryEngine.setActive(true);if(web!=null)web.onResume();publishState(PlaybackService.snapshot);if(web!=null)web.evaluateJavascript("window.__ondaLibraryResume && window.__ondaLibraryResume();window.__ondaAmbientResume && window.__ondaAmbientResume()",null);}
   @Override protected void onDestroy(){
     externalReader.shutdownNow();
     if(share!=null)share.close();
@@ -606,6 +606,7 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
     @JavascriptInterface public void libraryOverview(String json){if(json!=null&&json.length()<524288)main.post(()->{try{libraryExperience.overview(json);}catch(Exception ignored){}});}
     @JavascriptInterface public void showLibraryMode(String theme){main.post(()->libraryExperience.mode(theme));}
     @JavascriptInterface public void showFolderActions(String json,String theme){if(json!=null&&json.length()<32768)main.post(()->{try{libraryExperience.folder(json,theme);}catch(Exception ignored){}});}
+    @JavascriptInterface public boolean ambientMotionAllowed(){return BackdropEnvironment.motionAllowed(MainActivity.this);}
     @JavascriptInterface public void prepareAmbient(String request,String data,String level){if(validId(request)&&data!=null&&data.length()<400001)main.post(()->adaptiveBackdrop.prepare(request,data,level));}
     @JavascriptInterface public void cancelAmbient(){main.post(()->adaptiveBackdrop.cancel());}
     @JavascriptInterface public void libraryStatus(String request){if(validId(request))libraryEngine.status(request);}

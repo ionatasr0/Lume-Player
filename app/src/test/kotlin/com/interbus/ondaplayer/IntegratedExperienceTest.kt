@@ -39,7 +39,7 @@ class IntegratedExperienceTest {
         val item=JSONObject("""{"name":"Music","location":{"kind":"media","volume":"external_primary","path":"Music/"}}""")
         FolderPresentation.rename(context,item,"Minhas músicas")
         assertEquals("Minhas músicas",FolderPresentation.name(context,item));assertEquals("Music/",item.getJSONObject("location").getString("path"))
-        ExplorerRepository(context).use { assertEquals(0,it.saved().length()) }
+        withExplorerRepository(context) { assertEquals(0,it.saved().length()) }
     }
     @Test fun shareUsesOpaqueReadOnlyUrisAndDoesNotCopyOriginals() {
         val provider=NativeExplorerTest.Provider();provider.attachInfo(context,android.content.pm.ProviderInfo().apply {authority="media"});ShadowContentResolver.registerProviderInternal("media",provider)

@@ -49,7 +49,7 @@ export function bindMiniTransport(surface,{enabled=()=>true,onNext,onPrevious,on
  function start(p,input){
   if(!enabled()||document.querySelector('dialog[open]')||p.target.closest(blocked)||p.button>0||p.isPrimary===false)return;
   if(gesture&&!(input==='touch'&&gesture.input==='pointer'))return;
-  gesture={id:p.pointerId,input,x:p.clientX,y:p.clientY,time:p.timeStamp,axis:null};
+  suppressUntil=0;gesture={id:p.pointerId,input,x:p.clientX,y:p.clientY,time:p.timeStamp,axis:null};
  }
  function move(p,input,event){
   const g=gesture;if(!g||g.input!==input||g.id!==p.pointerId)return;

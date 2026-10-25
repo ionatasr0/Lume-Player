@@ -70,6 +70,21 @@ internal object AudioArt {
     }
 
     @JvmStatic
+    @Synchronized
+    fun libraryArtRevision(context: Context, record: org.json.JSONObject, target: File): File? {
+        val revision="${record.optLong("fileSize")}|${record.optLong("lastModified")}|${record.optLong("metadataEditedAt")}|${record.optJSONObject("nativeSource")?.optString("uri")}"
+        val stamp=File(target.parentFile,target.name+".revision")
+        if(target.isFile && stamp.isFile && stamp.readText()==revision)return target
+        val uri=NativeMusicFiles.checkedUri(context,record) ?: return target.takeIf { it.isFile && !record.optBoolean("libraryManaged") }
+        val suffix="|$uri"
+        for(key in cache.snapshot().keys)if(key.endsWith(suffix))cache.remove(key)
+        for(key in missing.snapshot().keys)if(key.endsWith(suffix))missing.remove(key)
+        val result=libraryArt(context,uri,target)
+        if(result!=null)stamp.writeText(revision)
+        return result
+    }
+
+    @JvmStatic
     fun thumb(context: Context, uri: Uri, size: Int): ByteArray? {
         val key = "$size|$uri"
         cache.get(key)?.let { return it }

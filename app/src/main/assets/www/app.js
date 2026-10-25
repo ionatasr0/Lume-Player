@@ -194,9 +194,9 @@ function dbRequest(mode, operation, storeName='tracks') {
   });
 }
 
-function materialize(record) {
+function materialize(record,old=null) {
   if(['mediastore','document-tree','document'].includes(record.nativeSource?.provider)&&record.kind==='video')return {...record,url:`native-media/${record.id}`,artwork:`native-thumb/${record.id}.jpg`};
-  if(['mediastore','document-tree','document'].includes(record.nativeSource?.provider))return {...record,url:record.kind==='video'?`native-media/${record.id}`:`native:${record.id}`,artwork:record.nativeArtwork?`native-art/${record.id}.jpg`:`assets/local-${['orbita','horizonte','mare'][(record.color||0)%3]}.svg`};
+  if(['mediastore','document-tree','document'].includes(record.nativeSource?.provider))return {...record,url:record.kind==='video'?`native-media/${record.id}`:`native:${record.id}`,artwork:record.cover instanceof Blob?(old?.cover===record.cover?old.artwork:URL.createObjectURL(record.cover)):(record.nativeArtwork||record.quickImport||record.libraryManaged)?`native-art/${record.id}.jpg?v=${record.lastModified||0}-${record.fileSize||0}`:`assets/local-${['orbita','horizonte','mare'][(record.color||0)%3]}.svg`};
   const info=mediaInfo({name:record.fileName || record.file.name || '',type:record.file.type}) || {};
   const normalized={...info,...record};
   const source=normalized.mime && record.file.type!==normalized.mime ? record.file.slice(0,record.file.size,normalized.mime) : record.file;
@@ -937,7 +937,7 @@ function setupPlayerGestures() {
       setExpanded(action!=='collapse',{focus:action==='collapse',persist:action==='collapse',fromOffset:pull.offset,fromTransform:panel.style.transform||null,fromRadius:panel.style.borderRadius||null,velocity});
     }else {releaseDrag($('player-bar'));if(action==='expand')setExpanded(true);}
   }};
-  for(const id of (globalThis.OndaAndroid?.miniGesture?['player-peek']:['player-peek']))bindVerticalSwipe($(id),options);
+  for(const id of ['player-peek'])bindVerticalSwipe($(id),options);
   bindVerticalSwipe(panel,{...options,threshold,canStart:event=>{
     if(modeAnimation||!requestedExpanded)return false;
     if(event.target.closest('#expanded-grabber,#expanded-header'))return true;
@@ -1599,7 +1599,7 @@ async function commitLibraryBatch(entries){
     tx.oncomplete=resolve;tx.onerror=tx.onabort=()=>reject(tx.error||Error('Falha ao salvar a biblioteca.'));
   });
   for(const {record,old} of updates){
-    const next=materialize(record);savedTrackIds.add(record.id);
+    const next=materialize(record,old);savedTrackIds.add(record.id);
     if(old){state.tracks[state.tracks.indexOf(old)]=next;if(old.id===state.currentId){audio.relinkTrack?.(next);updateCurrentMetadata(next);}}
     else{state.tracks.push(next);if(!deviceQueueSession){state.queue.push(next.id);state.baseQueue.push(next.id);}}
   }

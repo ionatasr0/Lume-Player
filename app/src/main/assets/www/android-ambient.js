@@ -27,7 +27,7 @@ export function setupAmbient({panel,getTrack,initial,motionEnabled}){
     layers[next].style.backgroundImage=value?`url("${value.url}")`:'none';
     // The lower-resolution raster already contains the blur and muted saturation.
     // 0.14.2: duração e easing vêm dos tokens de movimento (--dur-ambient em android-motion.css).
-    for(const layer of layers)layer.style.transition=motionEnabled()?'':'none';
+    for(const layer of layers)layer.style.transition=motionEnabled()&&native?.ambientMotionAllowed?.()!==false?'':'none';
     layers[next].classList.toggle('is-visible',!!value);layers[current].classList.remove('is-visible');current=next;
   }
   function refresh(){
@@ -62,5 +62,6 @@ export function setupAmbient({panel,getTrack,initial,motionEnabled}){
     };
     image.onerror=()=>{if(generation===serial){cache.set(next,null);apply(null);}};image.src=art;
   }
+  globalThis.__ondaAmbientResume=()=>{if(panel.classList.contains('is-expanded')){serial++;key='';refresh();}};
   return {refresh,setStyle(value){style=cleanBackground(value);if(style==='off'){serial++;key='';native?.cancelAmbient?.();apply(null);}refresh();}};
 }
