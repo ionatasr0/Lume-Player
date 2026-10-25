@@ -48,7 +48,11 @@ class OndaAudioShareProvider: ContentProvider() {
         if(mode!="r")throw FileNotFoundException("Somente leitura")
         val original=Uri.parse(record(uri).getString("uri"))
         if(original.scheme!="content"||original.authority==AUTHORITY)throw FileNotFoundException()
-        return context!!.contentResolver.openFileDescriptor(original,"r") ?: throw FileNotFoundException()
+        // Android has already checked the temporary grant to this opaque URI. Forward the
+        // read using Onda's persisted grant, rather than the recipient's provider identity.
+        val identity=android.os.Binder.clearCallingIdentity()
+        return try {context!!.contentResolver.openFileDescriptor(original,"r") ?: throw FileNotFoundException()}
+        finally {android.os.Binder.restoreCallingIdentity(identity)}
     }
     override fun insert(uri: Uri,values: ContentValues?): Uri?=throw UnsupportedOperationException()
     override fun update(uri: Uri,values: ContentValues?,selection: String?,args: Array<out String>?)=throw UnsupportedOperationException()

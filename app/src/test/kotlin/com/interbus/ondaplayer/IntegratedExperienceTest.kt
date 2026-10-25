@@ -47,7 +47,8 @@ class IntegratedExperienceTest {
         val proxy=OndaAudioShareProvider();proxy.attachInfo(context,android.content.pm.ProviderInfo().apply {authority="com.interbus.ondaplayer.audio-share"})
         val uri=OndaAudioShareProvider.publish(context,file);assertFalse(uri.toString().contains("song.mp3"));assertFalse(uri.toString().contains("audio/media/1"))
         proxy.query(uri,null,null,null,null).use { assertTrue(it.moveToFirst());assertEquals("song.mp3",it.getString(0)) }
-        proxy.openFile(uri,"r").use { assertTrue(it.fileDescriptor.valid()) }
+        val caller=android.os.Binder.getCallingUid()
+        proxy.openFile(uri,"r").use { assertTrue(it.fileDescriptor.valid()) };assertEquals(caller,android.os.Binder.getCallingUid())
         try{proxy.openFile(uri,"rw");fail()}catch(_: java.io.FileNotFoundException){}
         val chooser=AudioShareIntents.build(context,listOf(file,file.copy(name="other.mp3")))
         val send=chooser.getParcelableExtra<Intent>(Intent.EXTRA_INTENT)!!;assertEquals(Intent.ACTION_SEND_MULTIPLE,send.action);assertEquals(2,send.clipData!!.itemCount)
