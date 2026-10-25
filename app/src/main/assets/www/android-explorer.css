@@ -112,3 +112,7 @@
 .explorer-filters{grid-template-columns:minmax(120px,1fr) minmax(0,max-content) minmax(0,max-content)}
 .explorer-filters select{max-width:132px}
 
+
+/* Folder actions use the existing menu without squeezing the playback toolbar. */
+.explorer-folder-options{display:flex;justify-content:flex-end;height:44px;margin-top:-2px}
+#explorer-recovery[hidden]{display:none}

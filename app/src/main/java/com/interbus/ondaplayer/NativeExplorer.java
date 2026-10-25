@@ -110,7 +110,7 @@ final class NativeExplorer {
     for(int i=0;i<nodes.length()&&i<2000;i++){
       String id=null;
       try{JSONObject record=file(nodes.getJSONObject(i).getJSONObject("location"));
-        if(record!=null){JSONObject source=record.getJSONObject("nativeSource");id=ExternalOpen.register(Uri.parse(source.getString("uri")),record.optString("mime"),record.optString("fileName"),record.optLong("fileSize",-1));}
+        if(record!=null){JSONObject source=record.getJSONObject("nativeSource");id=ExternalOpen.register(Uri.parse(source.getString("uri")),record.optString("mime"),record.optString("fileName"),record.optLong("fileSize",-1),record);}
       }catch(Exception ignored){}
       ids.put(id==null?JSONObject.NULL:id);
     }

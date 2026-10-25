@@ -26,8 +26,9 @@ import org.json.JSONObject;
 final class ExternalOpen {
   static final String PREFIX="ext-";
   static final class Entry {
-    final Uri uri;final String mime,name;final long size;final boolean video;
-    Entry(Uri uri,String mime,String name,long size,boolean video){this.uri=uri;this.mime=mime;this.name=name;this.size=size;this.video=video;}
+    final Uri uri;final String mime,name;final long size;final boolean video;final JSONObject record;
+    Entry(Uri uri,String mime,String name,long size,boolean video){this(uri,mime,name,size,video,null);}
+    Entry(Uri uri,String mime,String name,long size,boolean video,JSONObject record){this.uri=uri;this.mime=mime;this.name=name;this.size=size;this.video=video;this.record=record;}
   }
   private static final Map<String,Entry> entries=new ConcurrentHashMap<>();
 
@@ -60,9 +61,11 @@ final class ExternalOpen {
   }
 
   /** Registra um áudio do aparelho já validado (Pastas › No aparelho) para tocar sem entrar na biblioteca. */
-  static String register(Uri uri,String mime,String name,long size){
+  static String register(Uri uri,String mime,String name,long size){return register(uri,mime,name,size,null);}
+  static String register(Uri uri,String mime,String name,long size,JSONObject record){
     if(uri==null||!isMedia(mime,name)||isVideo(mime,name))return null;
-    String id=idFor(uri);entries.put(id,new Entry(uri,mime==null||mime.isEmpty()?"audio/*":mime,name,size,false));return id;
+    JSONObject copy=null;try{if(record!=null)copy=new JSONObject(record.toString());}catch(Exception ignored){}
+    String id=idFor(uri);entries.put(id,new Entry(uri,mime==null||mime.isEmpty()?"audio/*":mime,name,size,false,copy));return id;
   }
   /** 1.0 beta: vídeo da Biblioteca › Vídeos (MediaStore, já validado em DeviceVideos) para tocar nesta sessão. */
   static String registerVideo(Uri uri,String mime,String name,long size){
@@ -72,6 +75,7 @@ final class ExternalOpen {
   static void release(String id){if(id!=null&&id.startsWith(PREFIX))entries.remove(id);}
   static boolean has(String id){return id!=null&&entries.containsKey(id);}
   static Uri uri(String id){Entry e=id==null?null:entries.get(id);return e==null?null:e.uri;}
+  static JSONObject record(String id){Entry e=entry(id);try{return e==null||e.record==null?null:new JSONObject(e.record.toString());}catch(Exception ignored){return null;}}
   static Entry entry(String id){return id==null?null:entries.get(id);}
 
   /** Lê nome, tamanho e etiquetas (título, artista, álbum, duração, capa) e devolve o registro para o app. */

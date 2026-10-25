@@ -60,8 +60,9 @@ test('Android lyrics bridge keeps validation, background IO and read-only SAF bo
   const read=name=>readFileSync(new URL('../app/src/main/java/com/interbus/ondaplayer/'+name,import.meta.url),'utf8');
   assert.match(read('MainActivity.java'),/readLyrics\(String request,String id\).*validId\(request\).*validId\(id\)/);
   const native=read('NativeLyrics.java');
-  assert.match(native,/Executors.newSingleThreadExecutor/);assert.match(native,/"document-tree"\.equals/);
-  assert.match(native,/hasTreePermission/);assert.match(native,/belongsToTree/);assert.match(native,/findDocumentPath/);
+  assert.match(native,/Executors.newSingleThreadExecutor/);assert.match(native,/LyricsRepository/);
+  const repository=readFileSync(new URL('../app/src/main/kotlin/com/interbus/ondaplayer/LyricsRepository.kt',import.meta.url),'utf8');
+  assert.match(repository,/Dispatchers.IO/);assert.match(repository,/hasTreePermission/);assert.match(repository,/belongsToTree/);assert.match(repository,/findDocumentPath/);
   assert.doesNotMatch(native,/new MediaPlayer|ContentResolver.*\.update\(|openOutputStream|setDataSource|postDelayed/);
 });
 

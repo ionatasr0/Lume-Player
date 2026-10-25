@@ -40,6 +40,7 @@ public final class MainActivity extends Activity {
   private String pendingExplorerTree,pendingExplorerPermission;
   private OndaVault vault;
   private NativeLyrics lyrics;
+  private FolderShortcuts folderShortcuts;
   private NativeShare share;
   private NativeTrimmer trimmer;
   private String pendingLyricsRequest,pendingLyricsTrack;
@@ -69,6 +70,11 @@ public final class MainActivity extends Activity {
     lyrics=new NativeLyrics(this,message->main.post(()->{
       if(web!=null)web.evaluateJavascript("window.__ondaLyricsEvent && window.__ondaLyricsEvent("+message.toString()+")",null);
     }));
+    folderShortcuts=new FolderShortcuts(this,new FolderShortcuts.Listener(){
+      public void event(JSONObject value){main.post(()->{if(web!=null)web.evaluateJavascript("window.__ondaExplorerEvent && window.__ondaExplorerEvent("+value.toString()+")",null);});}
+      public void navigationReady(){main.post(()->{if(web!=null)web.evaluateJavascript("window.__ondaFolderShortcut && window.__ondaFolderShortcut()",null);});}
+    });
+    folderShortcuts.open(getIntent());
     // 0.14.2.4: Cortar áudio (Media3 Transformer) — eventos para window.__ondaTrimEvent.
     trimmer=new NativeTrimmer(this,message->main.post(()->{if(web!=null)web.evaluateJavascript("window.__ondaTrimEvent && window.__ondaTrimEvent("+message.toString()+")",null);}));
     share=new NativeShare(this,message->main.post(()->{
@@ -323,7 +329,7 @@ public final class MainActivity extends Activity {
     });
   }
   @Override protected void onNewIntent(Intent intent){
-    super.onNewIntent(intent);setIntent(intent);handleExternal(intent);
+    super.onNewIntent(intent);setIntent(intent);handleExternal(intent);if(folderShortcuts!=null)folderShortcuts.open(intent);
     if(intent.getBooleanExtra(OndaWidgets.EXTRA_OPEN_PLAYER,false)){
       openPlayerRequested=true;
       if(web!=null)web.evaluateJavascript("window.__ondaOpenPlayer && window.__ondaOpenPlayer()",null);
@@ -388,6 +394,7 @@ public final class MainActivity extends Activity {
     if(share!=null)share.close();
     if(trimmer!=null)trimmer.cancel();
     if(lyrics!=null)lyrics.close();
+    if(folderShortcuts!=null)folderShortcuts.close();
     if(libraryEngine!=null)libraryEngine.close();
     if(explorer!=null)explorer.close();
     if(vault!=null)vault.close();
@@ -409,6 +416,7 @@ public final class MainActivity extends Activity {
       main.post(()->{try{trimmer.start(request,new JSONObject(trackJson),Math.round(start*1000),Math.round(end*1000),ringtone,name);}catch(Exception ignored){}});
     }
     @JavascriptInterface public void trimRingtone(String request){if(validId(request))main.post(()->trimmer.applyPendingRingtone(request));}
+    @JavascriptInterface public void readLyricsFresh(String request,String id){if(validId(request)&&validId(id))lyrics.read(request,id,true);}
     @JavascriptInterface public void readLyrics(String request,String id){if(validId(request)&&validId(id))lyrics.read(request,id);}
     @JavascriptInterface public void saveLyrics(String request,String id,String text){if(validId(request)&&validId(id)&&text!=null&&text.length()<=128000)lyrics.save(request,id,text,"Letra adicionada");}
     @JavascriptInterface public void chooseLyrics(String request,String id){
@@ -544,6 +552,9 @@ public final class MainActivity extends Activity {
       if(PlaybackService.instance==null)return NativeSessionStore.snapshot(MainActivity.this);
       try{return new JSONObject(PlaybackService.snapshot).put("queue",new org.json.JSONArray(PlaybackService.queueSnapshot)).toString();}catch(Exception e){return "{}";}
     }
+    @JavascriptInterface public String consumeExplorerFolder(){return folderShortcuts==null?"":folderShortcuts.consume();}
+    @JavascriptInterface public void explorerPinShortcut(String request,String item){if(validId(request)&&item!=null&&item.length()<65536)folderShortcuts.pin(request,item);}
+    @JavascriptInterface public void explorerReconnectShortcut(String request,String id,String item){if(validId(request)&&id!=null&&id.length()<80&&item!=null&&item.length()<65536)folderShortcuts.reconnect(request,id,item);}
     @JavascriptInterface public void explorerRoots(String request){if(validId(request))explorer.roots(request);}
     @JavascriptInterface public void explorerReleasePreview(String json){
       if(json==null||json.length()>100000)return;

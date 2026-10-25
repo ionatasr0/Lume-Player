@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android" xmlns:tools="http://schemas.android.com/tools" android:versionCode="40" android:versionName="1.0.3">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" xmlns:tools="http://schemas.android.com/tools" android:versionCode="41" android:versionName="1.0.3">
   <uses-sdk android:minSdkVersion="26" android:targetSdkVersion="36" />
   <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
   <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
@@ -35,6 +35,7 @@
         <data android:mimeType="application/x-flac" />
       </intent-filter>
     </activity>
+    <receiver android:name=".FolderShortcutPinnedReceiver" android:exported="false" />
     <receiver android:name=".OndaWidgetProvider" android:exported="false" android:label="@string/widget_large_name">
       <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE"/><action android:name="android.intent.action.MY_PACKAGE_REPLACED"/></intent-filter>
       <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_onda_large"/>

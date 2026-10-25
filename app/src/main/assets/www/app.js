@@ -1694,3 +1694,10 @@ explorerControls=setupExplorer({panel:explorerPanel,ready:()=>dbReady,getTracks:
 });
 updateExplorerHint();
 
+// Consume only after the Explorer module is ready; also called for singleTask onNewIntent.
+globalThis.__ondaFolderShortcut=()=>{
+  let data;try{const raw=globalThis.OndaAndroid?.consumeExplorerFolder?.();if(!raw)return;data=JSON.parse(raw);}catch{return;}
+  globalThis.__ondaOpenExplorer();explorerControls.openShortcut(data.folder,data.error||'');
+};
+dbReady.then(()=>globalThis.__ondaFolderShortcut());
+

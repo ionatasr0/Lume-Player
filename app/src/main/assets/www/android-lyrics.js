@@ -136,10 +136,10 @@ export function setupLyrics({panel,viewport,media,getTrack,seek,motionEnabled,no
   const follow=document.getElementById('lyrics-follow'),share=document.getElementById('lyrics-share');
   const list=viewport.querySelector('.lyrics-lines'),status=viewport.querySelector('.lyrics-status'),source=panel.querySelector('.lyrics-source');
   const dialog=document.getElementById('lyrics-dialog'),textarea=document.getElementById('lyrics-text'),dialogStatus=document.getElementById('lyrics-dialog-status');
-  const bridge=globalThis.OndaAndroid,request=bridge?.readLyrics?nativeClient(bridge):null,store=webStore(),cache=new Map();
+  const bridge=globalThis.OndaAndroid,request=bridge?.readLyrics?nativeClient(bridge):null,store=webStore(),cache=new Map(),cacheAt=new Map();
   let shift=0,resting=null,glideFrame=null,renders=0,shownTime=NaN,resetClock=true,trackKey='',trackId=null,data={},chosen=chooseLyricsSource(),nodes=[],active=-1,visible=false,frame=null,manualUntil=0,anchorTime=0,anchorWall=0,dialogTrack=null,loadSerial=0;
   function key(track){return track?`${track.id}|${track.lastModified||0}|${track.fileSize||0}|${track.nativeSource?.uri||''}`:'';}
-  function remember(k,value){cache.delete(k);cache.set(k,value);if(cache.size>20)cache.delete(cache.keys().next().value);}
+  function remember(k,value){cache.delete(k);cache.set(k,value);cacheAt.set(k,performance.now());if(cache.size>20){const oldest=cache.keys().next().value;cache.delete(oldest);cacheAt.delete(oldest);}}
   // 0.14: a posição do verso é medida em relação à área de rolagem (getBoundingClientRect).
   // A 0.13 subtraía o offsetTop da própria área, e a letra deixava de acompanhar a música.
   function scrollToActive(instant=false){
@@ -227,10 +227,10 @@ export function setupLyrics({panel,viewport,media,getTrack,seek,motionEnabled,no
   }
   async function load(force=false){
     const track=getTrack();if(!track)return;const k=key(track),serial=++loadSerial;if(trackKey!==k)manualUntil=0;trackId=track.id;trackKey=k;
-    if(!force&&cache.has(k)){data=cache.get(k);render();return;}
+    if(!force&&cache.has(k)&&performance.now()-(cacheAt.get(k)||0)<5000){data=cache.get(k);render();return;}
     data={};render();status.querySelector('p').textContent='Conferindo letras locais…';
     try{
-      const value=request?await request('readLyrics',track.id):{user:await store(track.id)};
+      const value=request?await request(force&&typeof bridge.readLyricsFresh==='function'?'readLyricsFresh':'readLyrics',track.id):{user:await store(track.id)};
       if(serial!==loadSerial||k!==key(getTrack()))return;
       data=value;remember(k,value);render();
       if(value.warnings?.length)source.textContent=[chosen.label,...value.warnings].filter(Boolean).join(' · ');
@@ -239,7 +239,7 @@ export function setupLyrics({panel,viewport,media,getTrack,seek,motionEnabled,no
   function refresh(value){
     const becoming=!!value&&!visible,before=renders;visible=!!value;
     if(!visible)stopGlide();
-    if(visible&&(trackKey!==key(getTrack())||becoming&&!cache.has(trackKey)))load();
+    if(visible&&(trackKey!==key(getTrack())||becoming&&(!cache.has(trackKey)||performance.now()-(cacheAt.get(trackKey)||0)>=5000)))load();
     if(becoming){manualUntil=0;sync();scrollToActive(true);if(renders===before)cascade();}schedule();
   }
   const manual=()=>{stopGlide();manualUntil=performance.now()+4500;follow.hidden=!chosen.synced;};
@@ -269,7 +269,7 @@ export function setupLyrics({panel,viewport,media,getTrack,seek,motionEnabled,no
   function openDialog(){
     dialogTrack=getTrack()?.id;if(!dialogTrack)return;
     textarea.value=data.user?.text||'';dialogStatus.textContent=chosen.source&&chosen.source!=='user'?'A letra da pasta ou embutida tem prioridade sobre a letra adicionada.':'Letras adicionadas ficam só no Onda. O arquivo de música permanece intacto.';
-    document.getElementById('lyrics-platform-note').textContent=request?'Para ler um .lrc vizinho, a música precisa vir de uma pasta autorizada em Biblioteca de músicas.':'No navegador, escolha um arquivo de letra ou cole o texto. A busca em pastas e tags embutidas fica disponível no APK.';
+    document.getElementById('lyrics-platform-note').textContent=request?'Letras embutidas funcionam offline. Para ler o .lrc com o mesmo nome da música, autorize a pasta no Explorer. Arquivos .txt precisam ser escolhidos como letra.':'No navegador, escolha um arquivo de letra ou cole o texto. A busca em pastas e tags embutidas fica disponível no APK.';
     showShift();dialog.showModal();
   }
   for(const button of document.querySelectorAll('[data-add-lyrics]'))button.addEventListener('click',openDialog);
