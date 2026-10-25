@@ -103,6 +103,37 @@ class LibraryCatalogTest {
             val second=done("saf-again").first { it.optString("fileName")=="a.flac" };assertEquals(first.getString("id"),second.getString("id"))
         }finally{engine.close();metadata.close()}
     }
+    @Test fun observerCoalescesBurstsPausesInBackgroundAndClosesWithLifecycle() {
+        val calls=java.util.concurrent.atomic.AtomicInteger()
+        val coordinator=LibrarySyncCoordinator(context) { calls.incrementAndGet() }
+        try {
+            coordinator.setActive(false)
+            repeat(5){context.contentResolver.notifyChange(Uri.parse("content://media/external/audio/media/1"),null)}
+            Shadows.shadowOf(Looper.getMainLooper()).idle();Thread.sleep(750);assertEquals(0,calls.get())
+            assertTrue(coordinator.takeDirty());coordinator.invalidate();coordinator.setActive(true)
+            val deadline=System.currentTimeMillis()+4000;while(calls.get()==0&&System.currentTimeMillis()<deadline)Thread.sleep(20)
+            assertEquals(1,calls.get());coordinator.close();coordinator.invalidate();Thread.sleep(750);assertEquals(1,calls.get())
+        }finally{coordinator.close()}
+    }
+    @Test fun journalRemainsPendingAfterDatabaseConnectionIsRecreated() {
+        db.close();val file=context.getDatabasePath("catalog-restart-test.db");file.parentFile!!.mkdirs()
+        db=SQLiteDatabase.openOrCreateDatabase(file,null);LibraryCatalogRepository.migrate(db);repository=LibraryCatalogRepository(context,db)
+        db.beginTransaction();try{repository.put("saf","persisted",row());repository.publish();repository.saveCheckpoint("saf","v",5,"folders");db.setTransactionSuccessful()}finally{db.endTransaction()}
+        val pending=sequence();db.close();db=SQLiteDatabase.openOrCreateDatabase(file,null);repository=LibraryCatalogRepository(context,db)
+        assertEquals(pending,sequence());assertEquals(5,repository.checkpoint("saf")!!.getLong("generation"));repository.ackRange(pending,pending);assertEquals(0,sequence())
+    }
+    @Test fun experimentalSchemaUpgradeBackfillsCanonicalIdsWithoutDroppingRecords() {
+        db.execSQL("DROP INDEX catalog_entry_id");db.execSQL("DROP TABLE catalog_entries")
+        db.execSQL("CREATE TABLE catalog_entries(source TEXT NOT NULL,identity TEXT NOT NULL,record TEXT NOT NULL,PRIMARY KEY(source,identity))")
+        db.execSQL("INSERT INTO catalog_entries VALUES(?,?,?)",arrayOf("saf","legacy",row("preserved").toString()))
+        LibraryCatalogRepository.migrate(db);repository.publishIds(listOf("preserved"));assertTrue(sequence()>0)
+        assertEquals("preserved",repository.records("saf").single().second.getString("id"))
+    }
+    @Test fun coroutineIoWorkerSerializesJobsOffMainAndDrainsBeforeShutdown() {
+        val worker=LibraryIoWorker();val jobs=java.util.concurrent.LinkedBlockingQueue<Int>();val offMain=java.util.concurrent.atomic.AtomicBoolean(true)
+        repeat(3){ n -> worker.execute { if(Looper.myLooper()==Looper.getMainLooper())offMain.set(false);jobs.add(n) } };worker.shutdown()
+        assertEquals(listOf(0,1,2),(0..2).map { jobs.poll(5,java.util.concurrent.TimeUnit.SECONDS) });assertTrue(offMain.get())
+    }
     private fun modern(): Pair<MediaStoreCatalogSource,TestPlatform> {
         val platform=TestPlatform(context)
         return MediaStoreCatalogSource(context,db,platform) to platform

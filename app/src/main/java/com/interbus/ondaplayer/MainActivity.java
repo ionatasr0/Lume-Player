@@ -387,8 +387,8 @@ public final class MainActivity extends Activity {
       main.post(()->{if(web!=null)web.evaluateJavascript("window.__ondaSubtitle && window.__ondaSubtitle("+message.toString()+")",null);});
     }).start();
   }
-  @Override protected void onPause(){visible=false;SpectrumTap tap=PlaybackService.audioLabSpectrumTap();if(tap!=null)tap.lease(false);super.onPause();}
-  @Override protected void onResume(){super.onResume();visible=true;if(web!=null)web.onResume();publishState(PlaybackService.snapshot);if(web!=null)web.evaluateJavascript("window.__ondaLibraryResume && window.__ondaLibraryResume()",null);}
+  @Override protected void onPause(){visible=false;if(libraryEngine!=null)libraryEngine.setActive(false);SpectrumTap tap=PlaybackService.audioLabSpectrumTap();if(tap!=null)tap.lease(false);super.onPause();}
+  @Override protected void onResume(){super.onResume();visible=true;if(libraryEngine!=null)libraryEngine.setActive(true);if(web!=null)web.onResume();publishState(PlaybackService.snapshot);if(web!=null)web.evaluateJavascript("window.__ondaLibraryResume && window.__ondaLibraryResume()",null);}
   @Override protected void onDestroy(){
     externalReader.shutdownNow();
     if(share!=null)share.close();

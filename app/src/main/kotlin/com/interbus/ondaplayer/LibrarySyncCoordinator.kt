@@ -14,6 +14,8 @@ internal class LibrarySyncCoordinator(context: Context, private val request: Run
     private val resolver=context.contentResolver
     private val scope=CoroutineScope(SupervisorJob()+Dispatchers.Default)
     private var pending: Job?=null
+    @Volatile private var active=true
+    @Volatile private var closed=false
     private val dirty=AtomicBoolean(false)
     private val safDirty=AtomicBoolean(false)
     private val trees=mutableSetOf<Uri>()
@@ -24,7 +26,7 @@ internal class LibrarySyncCoordinator(context: Context, private val request: Run
     init {
         resolver.registerContentObserver(Uri.parse("content://media"),true,observer)
         refreshTrees(context)
-        scope.launch { while(isActive) { delay(LibraryScanPolicy.RESUME_INTERVAL); request.run() } }
+        scope.launch { while(isActive) { delay(LibraryScanPolicy.RESUME_INTERVAL); if(active)request.run() } }
     }
     @Synchronized fun refreshTrees(context: Context) {
         for(tree in NativeMusicFiles.knownTrees(context)) if(trees.add(tree)) try { resolver.registerContentObserver(tree,true,treeObserver) } catch(_: SecurityException) { trees.remove(tree) }
@@ -34,9 +36,11 @@ internal class LibrarySyncCoordinator(context: Context, private val request: Run
     }
     @Synchronized private fun schedule() {
         pending?.cancel()
+        if(!active||closed)return
         pending=scope.launch { delay(650); request.run() }
     }
+    @Synchronized fun setActive(value: Boolean) { active=value;if(!value)pending?.cancel() else if(dirty.get()||safDirty.get())schedule() }
     fun takeSafDirty(): Boolean=safDirty.getAndSet(false)
     fun takeDirty(): Boolean=dirty.getAndSet(false)
-    @Synchronized fun close() { resolver.unregisterContentObserver(observer); resolver.unregisterContentObserver(treeObserver); scope.cancel() }
+    @Synchronized fun close() { closed=true;resolver.unregisterContentObserver(observer); resolver.unregisterContentObserver(treeObserver); scope.cancel() }
 }

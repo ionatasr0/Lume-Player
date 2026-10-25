@@ -15,6 +15,15 @@ internal class LibraryCatalogRepository(private val context: Context, private va
         @JvmStatic fun migrate(db: SQLiteDatabase) {
             db.execSQL("CREATE TABLE IF NOT EXISTS catalog_sources(source TEXT PRIMARY KEY,version TEXT NOT NULL,generation INTEGER NOT NULL,last_scan INTEGER NOT NULL,scope TEXT NOT NULL)")
             db.execSQL("CREATE TABLE IF NOT EXISTS catalog_entries(source TEXT NOT NULL,identity TEXT NOT NULL,id TEXT NOT NULL,record TEXT NOT NULL,PRIMARY KEY(source,identity))")
+            // Also accepts the first experimental v2 schema without dropping its journal or IDs.
+            val hasId=db.rawQuery("PRAGMA table_info(catalog_entries)",null).use { c -> var found=false;while(c.moveToNext()) if(c.getString(1)=="id")found=true;found }
+            if(!hasId) {
+                db.execSQL("ALTER TABLE catalog_entries ADD COLUMN id TEXT NOT NULL DEFAULT ''")
+                db.rawQuery("SELECT source,identity,record FROM catalog_entries",null).use { c -> while(c.moveToNext()) {
+                    val id=JSONObject(c.getString(2)).getString("id")
+                    db.execSQL("UPDATE catalog_entries SET id=? WHERE source=? AND identity=?",arrayOf(id,c.getString(0),c.getString(1)))
+                } }
+            }
             db.execSQL("CREATE INDEX IF NOT EXISTS catalog_entry_id ON catalog_entries(id)")
             db.execSQL("CREATE TABLE IF NOT EXISTS catalog_aliases(alias TEXT PRIMARY KEY,id TEXT NOT NULL)")
             db.execSQL("CREATE TABLE IF NOT EXISTS catalog_journal(sequence INTEGER PRIMARY KEY AUTOINCREMENT,id TEXT UNIQUE NOT NULL,record TEXT NOT NULL)")

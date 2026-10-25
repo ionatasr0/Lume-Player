@@ -18,7 +18,7 @@ final class LibraryEngine {
   private final Context context;
   private final Listener listener;
   private final AndroidMusicDiscovery metadata;
-  private final ExecutorService worker=Executors.newSingleThreadExecutor();
+  private final LibraryIoWorker worker=new LibraryIoWorker();
   private final AtomicBoolean cancelled=new AtomicBoolean(),busy=new AtomicBoolean();
   private final Index index;
   private final LibrarySyncCoordinator coordinator;
@@ -30,7 +30,7 @@ final class LibraryEngine {
   private static final String[] COLUMNS={DocumentsContract.Document.COLUMN_DOCUMENT_ID,DocumentsContract.Document.COLUMN_DISPLAY_NAME,DocumentsContract.Document.COLUMN_MIME_TYPE,DocumentsContract.Document.COLUMN_SIZE,DocumentsContract.Document.COLUMN_LAST_MODIFIED,DocumentsContract.Document.COLUMN_FLAGS};
   LibraryEngine(Context c,AndroidMusicDiscovery m,Listener l){context=c.getApplicationContext();metadata=m;listener=l;index=new Index(context);preferences=context.getSharedPreferences("onda_library_engine",Context.MODE_PRIVATE);coordinator=new LibrarySyncCoordinator(context,()->sync("catalog-auto",false,false));}
   private static final class Index extends SQLiteOpenHelper {
-    Index(Context c){super(c,"onda-library-index.db",null,2);}
+    Index(Context c){super(c,"onda-library-index.db",null,3);}
     @Override public void onCreate(SQLiteDatabase d){
       d.execSQL("CREATE TABLE folders(uri TEXT PRIMARY KEY,name TEXT NOT NULL,state TEXT NOT NULL DEFAULT 'pending',error TEXT NOT NULL DEFAULT '',last_scan INTEGER NOT NULL DEFAULT 0)");
       d.execSQL("CREATE TABLE documents(identity TEXT PRIMARY KEY,record TEXT NOT NULL,size INTEGER NOT NULL,modified INTEGER NOT NULL,version INTEGER NOT NULL DEFAULT 1)");
@@ -38,7 +38,7 @@ final class LibraryEngine {
       d.execSQL("CREATE INDEX member_document ON membership(document)");
       LibraryCatalogRepository.migrate(d);
     }
-    @Override public void onUpgrade(SQLiteDatabase d,int old,int current){if(old<2)LibraryCatalogRepository.migrate(d);}
+    @Override public void onUpgrade(SQLiteDatabase d,int old,int current){if(old<3)LibraryCatalogRepository.migrate(d);}
   }
   private void emit(String request,String type,Object... pairs){try{JSONObject o=new JSONObject().put("requestId",request).put("type",type);for(int i=0;i<pairs.length;i+=2)o.put((String)pairs[i],pairs[i+1]);listener.send(o);}catch(JSONException ignored){}}
   void error(String request,String message){emit(request,"error","message",message);}
@@ -81,6 +81,7 @@ final class LibraryEngine {
   }catch(Exception e){error(request,"Não foi possível remover a pasta da sincronização.");}});}
   void cancel(){cancelled.set(true);android.os.CancellationSignal signal=activeQuery;if(signal!=null)signal.cancel();}
   void close(){closed=true;coordinator.close();cancel();worker.execute(()->index.close());worker.shutdown();}
+  void setActive(boolean active){coordinator.setActive(active);if(!active)cancel();}
   void storageChanged(){coordinator.invalidate();}
   void configureDiscovery(boolean enabled){preferences.edit().putBoolean("deviceAutomatic",enabled).apply();if(enabled)coordinator.invalidate();}
   void ack(long start,long sequence){if(!closed)worker.execute(()->new LibraryCatalogRepository(context,index.getWritableDatabase()).ackRange(start,sequence));}
@@ -122,7 +123,7 @@ final class LibraryEngine {
       enrichPending(db,request);
       preferences.edit().putLong("lastSync",System.currentTimeMillis()).commit();
       busy.set(false);emit(request,"done","status",status(db),"examined",examined+mediaExamined,"reused",reused,"changed",changed,"errors",errors);
-    }catch(InterruptedIOException e){error(request,"Atualização interrompida. As músicas e os vínculos existentes foram mantidos.");}
+    }catch(InterruptedIOException|android.os.OperationCanceledException e){error(request,"Atualização interrompida. As músicas e os vínculos existentes foram mantidos.");}
     catch(Exception e){error(request,"Não foi possível concluir a atualização. Os arquivos originais e suas playlists foram mantidos.");}
     finally{busy.set(false);}});
   }
