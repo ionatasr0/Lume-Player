@@ -141,6 +141,11 @@ class LibraryCatalogTest {
         assertNull(repository.mappedMediaCanonical(Uri.parse("content://media/external/file/999")))
         assertEquals(0,provider.opens)
     }
+    @Test fun explicitRestoreRebuildsPreviouslyAcknowledgedProjectionWithoutChangingIds() {
+        repository.put("saf","a",row("retained"));repository.publish();val seq=sequence();repository.ackRange(seq,seq);repository.publish();assertEquals(0,sequence())
+        repository.forceSnapshot();assertTrue(sequence()>seq)
+        db.rawQuery("SELECT record FROM catalog_journal",null).use { assertTrue(it.moveToFirst());assertEquals("retained",JSONObject(it.getString(0)).getString("id")) }
+    }
     private fun modern(): Pair<MediaStoreCatalogSource,TestPlatform> {
         val platform=TestPlatform(context)
         return MediaStoreCatalogSource(context,db,platform) to platform

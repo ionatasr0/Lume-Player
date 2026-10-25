@@ -83,7 +83,7 @@ final class LibraryEngine {
   void close(){closed=true;coordinator.close();cancel();worker.execute(()->index.close());worker.shutdown();}
   void setActive(boolean active){coordinator.setActive(active);if(!active)cancel();}
   void storageChanged(){coordinator.invalidate();}
-  void configureDiscovery(boolean enabled){preferences.edit().putBoolean("deviceAutomatic",enabled).apply();if(enabled)coordinator.invalidate();}
+  void configureDiscovery(boolean enabled){boolean previous=preferences.getBoolean("deviceAutomatic",false);preferences.edit().putBoolean("deviceAutomatic",enabled).apply();if(enabled&&!previous)coordinator.invalidate();}
   void ack(long start,long sequence){if(!closed)worker.execute(()->new LibraryCatalogRepository(context,index.getWritableDatabase()).ackRange(start,sequence));}
   private void replay(SQLiteDatabase db,String request)throws Exception{
     try(Cursor c=db.rawQuery("SELECT sequence,record FROM catalog_journal WHERE sequence>? ORDER BY sequence",new String[]{String.valueOf(journalSent)})){
@@ -119,7 +119,7 @@ final class LibraryEngine {
       // The native reference table may lag a previous interrupted scan; the index remains authoritative for its IDs.
       try(Cursor c=db.rawQuery("SELECT identity,record FROM documents",null)){while(c.moveToNext()){JSONObject r=json(c.getString(1));identityRecords.put(c.getString(0),r);hashIds.putIfAbsent(r.optString("contentHash"),r.optString("id"));}}
       for(String folder:folders){check();scanFolder(db,request,Uri.parse(folder),generation,hashIds,identityRecords);}
-      check();publishRecords(db,request);replay(db,request);check();
+      check();publishRecords(db,request);if(force)new LibraryCatalogRepository(context,db).forceSnapshot();replay(db,request);check();
       enrichPending(db,request);
       preferences.edit().putLong("lastSync",System.currentTimeMillis()).commit();
       busy.set(false);emit(request,"done","status",status(db),"examined",examined+mediaExamined,"reused",reused,"changed",changed,"errors",errors);

@@ -105,6 +105,11 @@ internal class LibraryCatalogRepository(private val context: Context, private va
             db.insertOrThrow("catalog_journal",null,ContentValues().apply { put("id",id); put("record",text) })
         }
     }
+    /** Explicit refresh/restore can rebuild a lost UI projection even after previous acknowledgements. */
+    fun forceSnapshot() {
+        db.beginTransaction()
+        try { db.delete("catalog_published",null,null);publish();db.setTransactionSuccessful() } finally { db.endTransaction() }
+    }
     fun ackRange(start: Long, sequence: Long) { if(start>0 && sequence>=start) db.delete("catalog_journal","sequence>=? AND sequence<=?",arrayOf(start.toString(),sequence.toString())) }
     fun ack(sequence: Long) { if(sequence>0) db.delete("catalog_journal","sequence<=?",arrayOf(sequence.toString())) }
 }
