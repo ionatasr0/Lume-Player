@@ -97,7 +97,7 @@ jobs:
           npm install --no-audit --no-fund --package-lock=false
           npm install --no-save --no-audit --no-fund --package-lock=false playwright@1.56.1
           npx playwright install --with-deps chromium
-      - name: Build 44: Home, Explorer, temas, player e dados preservados
+      - name: "Build 44: Home, Explorer, temas, player e dados preservados"
         env:
           ONDA_QA_OUTPUT: app/build/reports/browser-stage5
           ONDA_EXPLORER_REPORT: app/build/reports/browser-stage5/explorer3-performance.json
