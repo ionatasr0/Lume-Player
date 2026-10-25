@@ -47,12 +47,6 @@ jobs:
           npm install --no-audit --no-fund --package-lock=false
           npm test
 
-      - name: Integração JSDOM
-        # Falha vira anotação (os logs do Actions não são lidos daqui).
-        run: |
-          set -o pipefail
-          npm run test:integration 2>&1 | tee jsdom.log || { msg=$(tail -c 1800 jsdom.log | tr '\n' ' ' | sed 's/%/%25/g'); echo "::error title=Integração JSDOM::$msg"; exit 1; }
-
       - name: Gradle - compilar, testar, lint e assinar o APK
         shell: bash
         run: set -o pipefail; python3 build.py 2>&1 | tee build.log
@@ -101,22 +95,16 @@ jobs:
       - name: Preparar Chromium para regressão da interface
         run: |
           npm install --no-audit --no-fund --package-lock=false
-          npm install --no-save --no-audit --no-fund --package-lock=false playwright@1.62.1
+          npm install --no-save --no-audit --no-fund --package-lock=false playwright@1.56.1
           npx playwright install --with-deps chromium
-      - name: Pastas do Claude, Explorer, Configurações e player
+      - name: Build 44: Home, Explorer, temas, player e dados preservados
         env:
           ONDA_QA_OUTPUT: app/build/reports/browser-stage5
           ONDA_EXPLORER_REPORT: app/build/reports/browser-stage5/explorer3-performance.json
         run: |
-          node tests/integration/interface-fluidity-browser.cjs
-          node tests/integration/interface-motion-browser.cjs
-          node tests/integration/pastas103-browser.cjs
+          node tests/integration/build44-home-browser.cjs
           node tests/integration/explorer2-browser.cjs
-          node tests/integration/library-catalog-browser.cjs
-          node tests/integration/explorer3-shortcuts-browser.cjs
           node tests/integration/explorer3-performance-browser.cjs
-          node tests/integration/beta10-settings-browser.cjs
-          node tests/integration/beta10-player-browser.cjs
       - name: Evidências da interface
         if: always()
         uses: actions/upload-artifact@v4

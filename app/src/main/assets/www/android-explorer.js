@@ -2,7 +2,7 @@ import {createExplorerQueue,explorerThumb} from './explorer-queue.js';
 export {explorerThumb};
 // Onda Explorer: native read-only browsing, explicit imports, persistent quick access.
 import {NUMERIC} from './text-compare.js';
-import {mergeLibraryRecord} from './android-library-engine.js';
+import {mergePreservedRecord} from './preserved-media.js';
 import {isRemoved,loadRemoved} from './android-removed.js';
 const FAVORITES='onda:explorer-favorites',HINT='onda:explorer-hint-dismissed';
 export const locationKey=location=>JSON.stringify(Object.fromEntries(Object.entries(location||{}).sort(([a],[b])=>a.localeCompare(b))));
@@ -33,7 +33,7 @@ export async function commitExplorerRecords(entries,{getTracks,persist,apply,lin
   for(const entry of entries){try{
     const old=getTracks().find(t=>!t.demo&&(t.id===entry.id||t.nativeSource?.uri===entry.nativeSource?.uri||t.contentHash&&t.contentHash===entry.contentHash));
     if(old&&old.contentHash===entry.contentHash&&old.nativeSource?.uri===entry.nativeSource?.uri&&(!old.availability||old.availability==='available')){result.duplicates++;continue;}
-    const record=mergeLibraryRecord(entry,old);if(!record)throw Error('Referência incompatível');
+    const record=mergePreservedRecord(entry,old);if(!record)throw Error('Referência incompatível');
     if(!link(record.id,entry.id,entry.contentHash))throw Error('Não foi possível manter o vínculo do original');
     await persist(record);await apply(record,old);result[old?'updated':'added']++;
     // Only a successful explicit import may undo a removal. Failed/cancelled work never clears tombstones.
@@ -77,7 +77,7 @@ export function createExplorerPanel(doc=globalThis.document){
   <div id="explorer-recovery" class="explorer-actions" hidden><button type="button" id="explorer-reconnect" class="subtle-button">Reconectar pasta do atalho</button></div>
   <div class="explorer-progress"><progress id="explorer-progress" aria-label="Importação em andamento" hidden></progress><button type="button" id="explorer-cancel" class="subtle-button" hidden>Cancelar importação</button><p id="explorer-status" role="status" aria-live="polite"></p></div>`;
   // Lives inside the Pastas screen: Pastas › No aparelho.
-  doc.getElementById('files-screen').append(panel);return panel;
+  doc.getElementById('explorer-host').append(panel);return panel;
 }
 export function setupExplorer({panel,ready,getTracks,onBatch,onComplete,onAvailability,chooseFiles,notify,onClose=()=>{},onPlay=null,onSavedFolders=()=>{},onDetails=null,doc=globalThis.document,native=globalThis.OndaAndroid}){
   const $=id=>doc.getElementById('explorer-'+id),bridge=createExplorerBridge(native);
@@ -301,7 +301,7 @@ export function setupExplorer({panel,ready,getTracks,onBatch,onComplete,onAvaila
   function back(){if(!trail.length)return false;if(loading){revision++;currentList?.cancel?.();loading=false;}if(trail.length===1){trail=[];entries=[];renderEntries();}else navigate(trail.slice(0,-1));return true;}
   // Suggestion card for a small library (the app decides when it shows).
   const hint=doc.createElement('aside');hint.className='explorer-hint';hint.innerHTML='<span class="folder-row-icon"><svg aria-hidden="true"><use href="#i-folder"/></svg></span><div><strong>Faltou alguma música?</strong><p>Veja tudo o que está no aparelho.</p></div><button type="button" class="primary-button" data-explore>Ver</button><button type="button" class="icon-button" data-dismiss aria-label="Dispensar esta sugestão"><svg aria-hidden="true"><use href="#i-close"/></svg></button>';
-  let dismissed=false;try{dismissed=localStorage.getItem(HINT)==='true';}catch{}hint.hidden=dismissed;doc.getElementById('files-screen').prepend(hint);
+  let dismissed=false;try{dismissed=localStorage.getItem(HINT)==='true';}catch{}hint.hidden=dismissed;doc.getElementById('explorer-host').prepend(hint);
   hint.querySelector('[data-explore]').addEventListener('click',()=>globalThis.__ondaOpenExplorer?.());hint.querySelector('[data-dismiss]').addEventListener('click',()=>{dismissed=true;hint.hidden=true;try{localStorage.setItem(HINT,'true');}catch{}});
   renderRoots();controls();if(!bridge)status('O Explorer precisa do APK Android para acessar arquivos reais.',true);
   let validation=null,lastValidation=0;
@@ -316,4 +316,3 @@ export function setupExplorer({panel,ready,getTracks,onBatch,onComplete,onAvaila
   }).catch(()=>status('Não foi possível carregar as pastas salvas.',true));
   return {openShortcut,open:item=>openFolder(item),cancelQueue:()=>queue.cancel(),saved:()=>favorites,changeSaved,activate:()=>{refresh();checkLinks();},back,refresh,authorize,permission,hint,showHint:show=>{hint.hidden=dismissed||!show;},get busy(){return busy;},get depth(){return trail.length;}};
 }
-

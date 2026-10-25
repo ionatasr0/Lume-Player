@@ -96,10 +96,10 @@ test('tela e estilos: Playlist e Mais no player, diálogos novos, Labs no Iníci
   assert.match(html,/<div class="expanded-bottom-tools"><button type="button" data-lyrics-toggle[^]*?data-sleep-timer[^]*?data-player-playlist[^]*?data-player-more/);
   for(const id of ['player-tools','story-dialog','trim-dialog'])assert.match(html,new RegExp(`<dialog id="${id}"`));
   for(const v of ['0.5','0.75','1','1.25','1.5','2'])assert.match(html,new RegExp(`data-speed="${v}"`));
-  assert.match(html,/<div class="home-cards" id="home-cards" data-no-section-swipe><div id="home-labs" class="home-labs" hidden><\/div><div id="home-sua-onda" class="home-sua-onda" hidden><\/div><\/div>/);
+  assert.match(html,/id="home-labs"/);
   for(const icon of ['share','scissors','speed','flask'])assert.match(html,new RegExp(`<symbol id="i-${icon}"`));
   const links=[...html.matchAll(/<link rel="stylesheet" href="([^"]+)">/g)].map(m=>m[1]);
-  assert.ok(links.indexOf('android-player-tools.css')>links.indexOf('android-player-extras.css'));assert.equal(links.at(-2),'android-motion.css');assert.equal(links.at(-1),'design-tokens.css');
+  assert.ok(links.indexOf('android-player-tools.css')>links.indexOf('android-player-extras.css'));assert.ok(links.indexOf('android-motion.css')<links.indexOf('design-tokens.css'));assert.equal(links.at(-1),'home44.css');
   const app=www('app.js');
   for(const name of ['setupStory','setupTrim','setupPlayerTools','bindLongPress','setupLabs'])assert.match(app,new RegExp(`import \\{[^}]*${name}`));
   assert.match(www('queue-ui.js'),/is-played/);assert.match(www('queue-ui.js'),/revealCurrent/);
@@ -135,17 +135,8 @@ test('música removida não volta sozinha (id, conteúdo ou endereço), e dá pa
   clearRemoved(storage);assert.deepEqual(loadRemoved(storage),[]);
   data.set('onda:removed','{quebrado');assert.deepEqual(loadRemoved(storage),[],'dado ruim não quebra');
   const app=www('app.js');
-  assert.match(app,/async function applyLibraryBatch\(entries\)\{\n  entries=withoutRemoved\(entries,loadRemoved\(\)\);/,'atualização das pastas pula as removidas');
+  assert.doesNotMatch(app,/setupLibraryEngine/);
   assert.match(app,/if\(automatic\)entries=withoutRemoved\(entries,removed\);/,'"Todo o aparelho" automático pula as removidas');
   assert.match(www('music-discovery-ui.js'),/onConfirm\(resolved\.items,\{automatic:true\}\)/);
   assert.match(app,/rememberRemoved\(track\);updateRemovedSetting\(\);/);
 });
-
-test('Início: playlists em fileira no lugar dos cartões grandes; Últimas tocadas em duas colunas',()=>{
-  const html=www('index.html'),shell=www('android-shell.js'),css=www('android-card-art.css');
-  assert.doesNotMatch(html,/home-favorite-playlist|home-favorite-artist/);assert.doesNotMatch(shell,/highlight-card/);
-  assert.ok(html.indexOf('id="home-cards"')<html.indexOf('id="home-playlists"')&&html.indexOf('id="home-playlists"')<html.indexOf('id="home-recent"'));
-  assert.match(html,/<h2 id="home-playlists-title">Suas playlists favoritas<\/h2>/);
-  assert.match(css,/#home-recent\.recent-grid\{grid-template-columns:repeat\(2,minmax\(0,1fr\)\)/);
-});
-

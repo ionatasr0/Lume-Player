@@ -4,7 +4,7 @@ import {JSDOM} from 'jsdom';
 import {createExplorerPanel,setupExplorer} from '../app/src/main/assets/www/android-explorer.js';
 
 test('Fixar pasta no Onda and Android shortcuts are independent of importing and recover lost access',async()=>{
- const dom=new JSDOM('<main id="files-screen"></main>',{url:'https://appassets.androidplatform.net/'}),doc=dom.window.document,before=globalThis.localStorage;
+ const dom=new JSDOM('<main id="explorer-host"></main>',{url:'https://appassets.androidplatform.net/'}),doc=dom.window.document,before=globalThis.localStorage;
  globalThis.localStorage=dom.window.localStorage;
  const location={kind:'media',volume:'external_primary',path:'Music/Rock/'},item={name:'Rock',location},saved=[],pins=[],repairs=[],notices=[];let imports=0,latest=[];
  const send=(id,data)=>queueMicrotask(()=>globalThis.__ondaExplorerEvent({requestId:id,...data}));

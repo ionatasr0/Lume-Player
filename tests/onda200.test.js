@@ -45,8 +45,7 @@ test('pastas: caminho do arquivo vira pasta (aparelho, cartão SD, MediaStore an
   assert.deepEqual(groupFolders([t('1','primary:Music/Rock/1.mp3'),t('2','primary:Music/Pop/2.mp3')],{},'rock').map(g=>g.name),['Rock']);
   assert.deepEqual(missingFolderIds([{id:'m',nativeSource:{provider:'mediastore'}},{id:'n',nativeSource:{provider:'mediastore',relativePath:'Music/'}},{id:'o',demo:true}]),['m']);
   // 2026: Pastas virou aba da barra de baixo; 1.0.3: a Biblioteca troca Gêneros por Pastas favoritadas.
-  assert.match(www('app.js'),/const libraryFilters=\['all','albums','artists','starred','favorites','playlists','imports'\];/);
-  assert.match(www('index.html'),/<button id="section-folders" class="nav-tab" data-section="folders" role="tab" aria-controls="files-screen"/);
+  assert.match(www('index.html'),/<button id="section-folders" class="nav-tab" data-section="folders" role="tab" aria-controls="explorer-host"/);
   assert.match(java('AndroidMusicDiscovery.java'),/put\("relativePath"/,'músicas novas já guardam a pasta');
   assert.match(java('NativeFolders.java'),/RELATIVE_PATH/);assert.doesNotMatch(java('NativeFolders.java'),/\.(delete|update|insert)\(/,'só leitura');
 });
@@ -83,8 +82,6 @@ test('b2 — pastas: ordem escolhida, mover e fixar no Início',async()=>{
   saveFolderPrefs({order:['x'],pinned:['y']},storage);assert.deepEqual(loadFolderPrefs(storage),{order:['x'],pinned:['y']});
   data.set('onda:folder-prefs','{ruim');assert.deepEqual(loadFolderPrefs(storage),{order:[],pinned:[]});
   const html=www('index.html');
-  assert.ok(html.indexOf('id="tab-folders"')<html.indexOf('id="tab-favorites"'),'aba Pastas logo depois de Todas');
-  assert.match(html,/id="library-folder-strip"/);assert.match(html,/id="folder-organize"/);assert.match(html,/id="folder-pin"/);assert.match(html,/id="home-folders-section"/);
 });
 
 test('b2 — fade só na saída',()=>{
@@ -97,9 +94,8 @@ test('b2 — fade só na saída',()=>{
 
 test('b2 — desempenho: trocar de música e abrir/fechar o player não refazem a página inteira',()=>{
   const app=www('app.js');
-  const playing=app.slice(app.indexOf('function updatePlaying()'),app.indexOf('function patchLibraryPlayback()'));
-  assert.doesNotMatch(playing,/renderLibrary\(\)/,'play/pausa/troca só corrige as linhas que mudaram');assert.match(playing,/patchLibraryPlayback\(\)/);
-  assert.match(app,/if\(state\.expanded&&libraryLoaded\)\{libraryDirty=true;return;\}/,'biblioteca escondida atrás do player não é redesenhada');
+  const playing=app.slice(app.indexOf('function updatePlaying()'),app.indexOf('function renderEmptyPlayer()'));
+  assert.doesNotMatch(playing,/renderLibrary\(\)/,'play/pausa/troca só corrige as linhas que mudaram');assert.doesNotMatch(playing,/refreshDataViews\(\)/);
   assert.match(app,/function renderHome\(\) \{if\(state\.expanded\|\|state\.section!=='home'\)\{homeDirty=true;return;\}/,'o Início também espera enquanto outra aba está visível');
   const expanded=app.slice(app.indexOf('function applyExpanded('),app.indexOf('function setExpanded('));
   assert.doesNotMatch(expanded,/el\.inert=true/,'sem inert no fundo (recalculava o estilo de tudo)');
@@ -108,4 +104,3 @@ test('b2 — desempenho: trocar de música e abrir/fechar o player não refazem 
   assert.match(www('track-metadata.js'),/const albumKeys=new WeakMap\(\);/);
   assert.match(www('android-motion.js'),/tokensAt>3000/);
 });
-

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {explorerEntries,locationKey,loadExplorerFavorites,toggleExplorerFavorite,createExplorerBridge,commitExplorerRecords,createExplorerPanel,setupExplorer,createLibraryMutationQueue} from '../app/src/main/assets/www/android-explorer.js';
-import {visibleLibraryTracks} from '../app/src/main/assets/www/android-library-engine.js';
+import {availableMedia} from '../app/src/main/assets/www/preserved-media.js';
 import {rememberRemoved,loadRemoved} from '../app/src/main/assets/www/android-removed.js';
 import {JSDOM} from 'jsdom';
 const storage=()=>{const m=new Map();return {getItem:k=>m.get(k)||null,setItem:(k,v)=>m.set(k,String(v)),removeItem:k=>m.delete(k)};};
@@ -36,7 +36,7 @@ test('canonical imports avoid duplicates and restore missing originals without b
 });
 test('unavailable originals are hidden while playlist membership and metadata remain recoverable',()=>{
  const tracks=[ref('a'),{...ref('b'),availability:'missing'},{...ref('c'),availability:'permission'}],ids=tracks.map(t=>t.id);
- assert.deepEqual(visibleLibraryTracks(tracks,false).map(t=>t.id),['a']);assert.deepEqual(tracks.map(t=>t.id),ids);
+ assert.deepEqual(availableMedia(tracks,false).map(t=>t.id),['a']);assert.deepEqual(tracks.map(t=>t.id),ids);
 });
 test('bridge commits batches in order before done/cancel and propagates a failed transaction',async()=>{
  const native={explorerRoots(){},explorerImport(id){queueMicrotask(()=>{for(const n of [1,2])globalThis.__ondaExplorerEvent({requestId:id,type:'batch',items:[n]});globalThis.__ondaExplorerEvent({requestId:id,type:'done',cancelled:true});});}};
@@ -46,7 +46,7 @@ test('bridge commits batches in order before done/cancel and propagates a failed
 });
 const tick=()=>new Promise(r=>setTimeout(r,5));
 test('functional UI: real bridge rows, search, filters, single add, star = recursive add, unstar keeps songs, cancel twice and revoked access',async()=>{
- const dom=new JSDOM('<div id="files-screen"></div>',{url:'https://appassets.androidplatform.net/'}),doc=dom.window.document;
+ const dom=new JSDOM('<div id="explorer-host"></div>',{url:'https://appassets.androidplatform.net/'}),doc=dom.window.document;
  const beforeStorage=globalThis.localStorage;globalThis.localStorage=dom.window.localStorage;
  dom.window.HTMLDialogElement.prototype.showModal=function(){this.open=true;};dom.window.HTMLDialogElement.prototype.close=function(){this.open=false;};
  const loc={kind:'media',volume:'external_primary',path:'Music/'},tree={name:'Music',location:loc};
@@ -85,7 +85,7 @@ test('automatic scan, Explorer and explicit imports share a serial mutation queu
 
 
 test('progressive rows appear before done; star adds the folder once, play actions never import music',async()=>{
- const dom=new JSDOM('<div id="files-screen"></div>',{url:'https://appassets.androidplatform.net/'}),doc=dom.window.document,previous=globalThis.localStorage;globalThis.localStorage=dom.window.localStorage;
+ const dom=new JSDOM('<div id="explorer-host"></div>',{url:'https://appassets.androidplatform.net/'}),doc=dom.window.document,previous=globalThis.localStorage;globalThis.localStorage=dom.window.localStorage;
  const loc={kind:'media',volume:'external_primary',path:'Music/'},saved=[],played=[],events=[];let pending=null,imports=0;
  const send=(id,data)=>queueMicrotask(()=>globalThis.__ondaExplorerEvent({requestId:id,...data}));
  const entries=[{name:'a.flac',audio:true,uri:'content://media/1',location:{...loc,id:1}},{name:'b.mp3',audio:true,uri:'content://media/2',location:{...loc,id:2}}];

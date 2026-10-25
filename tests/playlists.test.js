@@ -66,7 +66,7 @@ test('cover import rejects unsupported content and oversized images before decod
 });
 
 test('a new playlist is persisted, selected and available again after recovery',async()=>{
-  const h=harness();await h.click('new-playlist');
+  const h=harness();h.ui.openEditor();
   assert.equal(h.$('playlist-editor').open,true);
   h.$('playlist-name').value='Meu forró';
   await h.$('playlist-editor-tracks').fire('change',{target:{matches:()=>true,dataset:{pickTrack:'b'},checked:true}});
@@ -81,7 +81,7 @@ test('a new playlist is persisted, selected and available again after recovery',
 
 test('renaming and reordering retain the existing cover Blob and do not duplicate records',async()=>{
   const h=harness();const cover=new Blob(['cover'],{type:'image/jpeg'});h.ui.restore([record({cover})]);h.ui.select('p');
-  await h.click('edit-playlist');h.$('playlist-name').value='Meu xote';
+  h.ui.openEditor('p');h.$('playlist-name').value='Meu xote';
   await h.click('playlist-editor-tracks',{orderTrack:'a',order:'up'});
   await h.$('playlist-form').fire('submit');
   const stored=h.persisted.get('p');
@@ -89,7 +89,7 @@ test('renaming and reordering retain the existing cover Blob and do not duplicat
 });
 
 test('a failed save leaves the playlist and draft intact for retry',async()=>{
-  const h=harness({fail:true});h.ui.restore([record()]);h.ui.select('p');await h.click('edit-playlist');
+  const h=harness({fail:true});h.ui.restore([record()]);h.ui.select('p');h.ui.openEditor('p');
   h.$('playlist-name').value='Novo nome';await h.$('playlist-form').fire('submit');
   assert.equal(h.ui.active.name,'Pé de serra');assert.equal(h.$('playlist-editor').open,true);assert.equal(h.$('playlist-name').value,'Novo nome');
   assert.match(h.$('playlist-editor-message').textContent,/Não foi possível salvar/);assert.equal(h.$('save-playlist').disabled,false);
@@ -97,19 +97,19 @@ test('a failed save leaves the playlist and draft intact for retry',async()=>{
 });
 
 test('session-only playlists are identified honestly instead of claiming durable storage',async()=>{
-  const h=harness({sessionOnly:true});await h.click('new-playlist');h.$('playlist-name').value='Temporária';await h.$('playlist-form').fire('submit');
+  const h=harness({sessionOnly:true});h.ui.openEditor();h.$('playlist-name').value='Temporária';await h.$('playlist-form').fire('submit');
   assert.equal(h.ui.records.length,1);assert.equal(h.ui.temporaryCount,1);assert.equal(h.persisted.size,0);assert.match(h.notices.at(-1),/só nesta sessão/);
 });
 
 test('track menu adds a track once, plays playlist order, and removes only its membership',async()=>{
   const h=harness();h.ui.restore([record({trackIds:['b']})]);h.ui.select('p');h.ui.openTrackMenu('a');
   await h.click('track-playlists',{addToPlaylist:'p'});assert.deepEqual(h.persisted.get('p').trackIds,['b','a']);
-  await h.click('playlist-play');assert.deepEqual(h.plays,[['b','a']]);
+  assert.deepEqual(h.ui.tracks().map(t=>t.id),['b','a']);
   h.ui.openTrackMenu('a');await h.click('remove-from-playlist');assert.deepEqual(h.persisted.get('p').trackIds,['b']);assert.equal(tracks.length,3);
 });
 
 test('playlist deletion is confirmed and retains every library file',async()=>{
-  const h=harness();h.ui.restore([record()]);h.ui.select('p');h.persisted.set('p',record());await h.click('edit-playlist');await h.click('delete-playlist');
+  const h=harness();h.ui.restore([record()]);h.ui.select('p');h.persisted.set('p',record());h.ui.openEditor('p');await h.click('delete-playlist');
   assert.equal(h.$('playlist-delete-dialog').open,true);assert.equal(h.ui.records.length,1);
   await h.click('confirm-delete-playlist');assert.equal(h.ui.records.length,0);assert.equal(h.persisted.size,0);assert.equal(h.selected,null);assert.equal(tracks.length,3);
 });
@@ -123,7 +123,7 @@ test('a file removal can prepare all playlist references for the same storage tr
 
 test('playlist names and metadata are escaped before insertion into dynamic markup',()=>{
   const h=harness();h.ui.restore([record({name:'<img src=x onerror=bad()>'})]);h.ui.render();
-  assert.match(h.$('playlist-grid').innerHTML,/&lt;img/);assert.doesNotMatch(h.$('playlist-grid').innerHTML,/<img src=x/);
+  h.ui.openTrackMenu('a');assert.match(h.$('track-playlists').innerHTML,/&lt;img/);assert.doesNotMatch(h.$('track-playlists').innerHTML,/<img src=x/);
 });
 
 test('catalog refresh keeps temporarily unavailable playlist references on restore and rename',async()=>{

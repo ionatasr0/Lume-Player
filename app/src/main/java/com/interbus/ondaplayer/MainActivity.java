@@ -35,7 +35,6 @@ public final class MainActivity extends Activity {
   private volatile String pendingExternal;
   private final java.util.concurrent.ExecutorService externalReader=java.util.concurrent.Executors.newSingleThreadExecutor();
   private AndroidMusicDiscovery musicDiscovery;
-  private LibraryEngine libraryEngine;
   private NativeExplorer explorer;
   private String pendingExplorerTree,pendingExplorerPermission;
   private OndaVault vault;
@@ -44,7 +43,6 @@ public final class MainActivity extends Activity {
   private NativeShare share;
   private NativeTrimmer trimmer;
   private String pendingLyricsRequest,pendingLyricsTrack;
-  private String pendingLibraryFolder;
   private String pendingMusicRequest;
   private boolean pendingMusicFlac;
   private String pendingFolderRequest;
@@ -56,9 +54,6 @@ public final class MainActivity extends Activity {
     super.onCreate(state);
     musicDiscovery=new AndroidMusicDiscovery(this,message->main.post(()->{
       if(web!=null)web.evaluateJavascript("window.__ondaMusicDiscovery && window.__ondaMusicDiscovery("+message.toString()+")",null);
-    }));
-    libraryEngine=new LibraryEngine(this,musicDiscovery,message->main.post(()->{
-      if(web!=null)web.evaluateJavascript("window.__ondaLibraryEvent && window.__ondaLibraryEvent("+message.toString()+")",null);
     }));
     explorer=new NativeExplorer(this,musicDiscovery,message->main.post(()->{
       if(web!=null)web.evaluateJavascript("window.__ondaExplorerEvent && window.__ondaExplorerEvent("+message.toString()+")",null);
@@ -250,20 +245,6 @@ public final class MainActivity extends Activity {
       if(result==RESULT_OK&&data!=null&&data.getData()!=null)lyrics.selected(id,track,data.getData());else lyrics.cancelled(id,track);
       return;
     }
-    if(request==46){
-      String id=pendingLibraryFolder;pendingLibraryFolder=null;if(id==null)return;
-      if(result!=RESULT_OK||data==null||data.getData()==null){libraryEngine.error(id,"Seleção cancelada. As pastas existentes foram mantidas.");return;}
-      Uri tree=data.getData();
-      try{
-        if(!NativeMusicFiles.validTree(tree))throw new SecurityException();
-        int read=data.getFlags()&Intent.FLAG_GRANT_READ_URI_PERMISSION;
-        if(read==0)throw new SecurityException();
-        getContentResolver().takePersistableUriPermission(tree,Intent.FLAG_GRANT_READ_URI_PERMISSION);
-        if(!NativeMusicFiles.hasTreePermission(this,tree)||!NativeMusicFiles.rememberTree(this,tree))throw new IOException();
-        libraryEngine.addFolder(id,tree);
-      }catch(Exception e){libraryEngine.error(id,"Não foi possível manter a leitura desta pasta. Selecione uma pasta permitida pelo Android e autorize o acesso.");}
-      return;
-    }
     if(request==45){
       String id=pendingDocumentsRequest;boolean flac=pendingDocumentsFlac,videos=pendingDocumentsVideos;pendingDocumentsRequest=null;if(id==null)return;
       if(result!=RESULT_OK||data==null){musicDiscovery.error(id,"cancelled","Seleção cancelada. Sua biblioteca foi preservada.");return;}
@@ -303,7 +284,7 @@ public final class MainActivity extends Activity {
   @Override public void onRequestPermissionsResult(int request,String[] permissions,int[] grants){
     super.onRequestPermissionsResult(request,permissions,grants);
     if(request==51){notifyVideoPermission(DeviceVideos.permitted(this));return;}
-    if(request==50){if(NativeMusicFiles.permitted(this))libraryEngine.storageChanged();String id=pendingExplorerPermission;pendingExplorerPermission=null;if(id!=null)explorer.roots(id);return;}
+    if(request==50){String id=pendingExplorerPermission;pendingExplorerPermission=null;if(id!=null)explorer.roots(id);return;}
     if(request!=43||pendingMusicRequest==null)return;
     String id=pendingMusicRequest;boolean flac=pendingMusicFlac;pendingMusicRequest=null;
     if(NativeMusicFiles.permitted(this)||!NativeMusicFiles.readableTrees(this).isEmpty())musicDiscovery.scan(id,flac);
@@ -387,15 +368,14 @@ public final class MainActivity extends Activity {
       main.post(()->{if(web!=null)web.evaluateJavascript("window.__ondaSubtitle && window.__ondaSubtitle("+message.toString()+")",null);});
     }).start();
   }
-  @Override protected void onPause(){visible=false;if(libraryEngine!=null)libraryEngine.setActive(false);SpectrumTap tap=PlaybackService.audioLabSpectrumTap();if(tap!=null)tap.lease(false);super.onPause();}
-  @Override protected void onResume(){super.onResume();visible=true;if(libraryEngine!=null)libraryEngine.setActive(true);if(web!=null)web.onResume();publishState(PlaybackService.snapshot);if(web!=null)web.evaluateJavascript("window.__ondaLibraryResume && window.__ondaLibraryResume()",null);}
+  @Override protected void onPause(){visible=false;SpectrumTap tap=PlaybackService.audioLabSpectrumTap();if(tap!=null)tap.lease(false);super.onPause();}
+  @Override protected void onResume(){super.onResume();visible=true;if(web!=null)web.onResume();publishState(PlaybackService.snapshot);}
   @Override protected void onDestroy(){
     externalReader.shutdownNow();
     if(share!=null)share.close();
     if(trimmer!=null)trimmer.cancel();
     if(lyrics!=null)lyrics.close();
     if(folderShortcuts!=null)folderShortcuts.close();
-    if(libraryEngine!=null)libraryEngine.close();
     if(explorer!=null)explorer.close();
     if(vault!=null)vault.close();
     if(musicDiscovery!=null)musicDiscovery.close();
@@ -592,27 +572,9 @@ public final class MainActivity extends Activity {
       picker.putExtra(Intent.EXTRA_LOCAL_ONLY,true);
       try{startActivityForResult(picker,49);}catch(ActivityNotFoundException e){pendingExplorerTree=null;explorer.error(request,"Seletor de pastas indisponível neste Android.");}
     });}
-    @JavascriptInterface public void configureCatalogDiscovery(boolean enabled){libraryEngine.configureDiscovery(enabled);}
-    @JavascriptInterface public void acknowledgeLibraryChanges(String sequence){try{String[] range=sequence.split(":",2);if(range.length==2)libraryEngine.ack(Long.parseLong(range[0]),Long.parseLong(range[1]));}catch(NumberFormatException ignored){}}
-    @JavascriptInterface public void libraryStatus(String request){if(validId(request))libraryEngine.status(request);}
-    @JavascriptInterface public void syncLibrary(String request,boolean force,boolean launch){if(validId(request))libraryEngine.sync(request,force,launch);}
-    @JavascriptInterface public void configureLibrary(String request,boolean automatic,boolean recursive){if(validId(request))libraryEngine.configure(request,automatic,recursive);}
-    @JavascriptInterface public void removeLibraryFolder(String request,String uri){if(validId(request)&&uri!=null&&uri.length()<8192)libraryEngine.removeFolder(request,uri);}
-    @JavascriptInterface public void cancelLibrarySync(){libraryEngine.cancel();}
-    @JavascriptInterface public void addLibraryFolder(String request){
-      if(!validId(request))return;
-      main.post(()->{
-        if(pendingLibraryFolder!=null){libraryEngine.error(request,"Conclua a seleção de pasta anterior.");return;}
-        pendingLibraryFolder=request;
-        Intent picker=new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE);
-        picker.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION|Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION|Intent.FLAG_GRANT_PREFIX_URI_PERMISSION);
-        picker.putExtra(Intent.EXTRA_LOCAL_ONLY,true);
-        try{startActivityForResult(picker,46);}catch(ActivityNotFoundException e){pendingLibraryFolder=null;libraryEngine.error(request,"O seletor nativo de pastas não está disponível neste Android.");}
-      });
-    }
     @JavascriptInterface public boolean musicPermitted(){return NativeMusicFiles.permitted(MainActivity.this);}
     @JavascriptInterface public String libraryScope(){return NativeMusicFiles.wholeDevice(MainActivity.this)?"device":"folders";}
-    @JavascriptInterface public boolean setLibraryScope(String scope){boolean changed=!libraryScope().equals(scope);boolean saved=NativeMusicFiles.setScope(MainActivity.this,scope);if(saved&&changed)libraryEngine.storageChanged();return saved;}
+    @JavascriptInterface public boolean setLibraryScope(String scope){return NativeMusicFiles.setScope(MainActivity.this,scope);}
     @JavascriptInterface public void scanMusic(String requestId,boolean flacOnly){
       if(!validId(requestId))return;
       main.post(()->{
@@ -727,4 +689,3 @@ public final class MainActivity extends Activity {
     }
   }
 }
-

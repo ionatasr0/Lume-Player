@@ -27,19 +27,7 @@ export function setupPlaylists({getTracks,getFilter,persist,erase,notify,onChang
     return art.length>1?`<span class="playlist-mosaic">${Array.from({length:4},(_,i)=>`<img src="${escape(art[i%art.length])}" alt="" loading="lazy">`).join('')}</span>`:art.length?`<img src="${escape(art[0])}" alt="">`:icon('logo');
   }
   function render(query='') {
-    $('playlist-count').textContent=records.length;
-    const selected=active();
-    $('playlist-detail').hidden=!selected;
-    $('playlist-grid').hidden=!!selected;
-    const filtered=records.filter(record=>normalize(record.name).includes(normalize(query).trim()));
-    $('playlist-grid').innerHTML=filtered.map(record=>`<article class="playlist-card"><button class="playlist-open" data-open-playlist="${escape(record.id)}" aria-label="Abrir playlist ${escape(record.name)}"><span class="playlist-cover">${coverMarkup(record)}</span><span class="playlist-card-text"><strong class="playlist-card-name">${escape(record.name)}</strong><small class="playlist-card-by">por você</small><span class="playlist-card-count">${count(record)} ${count(record)===1?'música':'músicas'}${temporary.has(record.id) ? ' · nesta sessão' : ''}</span></span></button><button class="playlist-card-edit" data-edit-playlist="${escape(record.id)}" aria-label="Editar playlist ${escape(record.name)}">${icon('more')}</button></article>`).join('');
-    if(selected) {
-      $('playlist-detail-cover').innerHTML=coverMarkup(selected);
-      $('playlist-detail-name').textContent=selected.name;
-      $('playlist-detail-count').textContent=`${plural(count(selected))}${temporary.has(selected.id) ? ' · Salva só nesta sessão' : ''}`;
-      $('playlist-play').disabled=count(selected)===0;
-    }
-    return {selected,overview:!selected,empty:!selected && !filtered.length};
+    const selected=active();return {selected,overview:!selected,empty:!selected};
   }
   function updateRecord(record,saved) {
     const index=records.findIndex(item=>item.id===record.id);
@@ -107,15 +95,6 @@ export function setupPlaylists({getTracks,getFilter,persist,erase,notify,onChang
   $('playlist-form').addEventListener('submit',saveEditor);
   $('playlist-editor').addEventListener('cancel',event=>{if(busy)event.preventDefault();});
   $('playlist-editor').addEventListener('close',()=>{session++;draft=null;if(coverPreview)URL.revokeObjectURL(coverPreview);coverPreview=null;});
-  $('new-playlist').addEventListener('click',()=>openEditor());
-  $('empty-create').addEventListener('click',()=>openEditor(activeId));
-  $('playlist-grid').addEventListener('click',event=>{
-    const edit=event.target.closest('[data-edit-playlist]');if(edit){openEditor(edit.dataset.editPlaylist);return;}
-    const open=event.target.closest('[data-open-playlist]');if(open){activeId=open.dataset.openPlaylist;onSelect(activeId);}
-  });
-  $('playlist-back').addEventListener('click',()=>{activeId=null;onSelect(null);});
-  $('edit-playlist').addEventListener('click',()=>openEditor(activeId));
-  $('playlist-play').addEventListener('click',()=>{const selected=active();if(selected){const ids=selectPlaylistTracks(selected,getTracks()).map(track=>track.id);if(ids.length)onPlay(ids);}});
   $('playlist-track-search').addEventListener('input',renderEditorTracks);
   $('playlist-editor-tracks').addEventListener('change',event=>{
     if(!draft || busy || !event.target.matches('[data-pick-track]'))return;

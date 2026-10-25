@@ -1,0 +1,31 @@
+{
+  "version": "1.0.3",
+  "versionCode": 44,
+  "base": "a7431834efef5b35ee346b30f9780be94f14b690",
+  "compiledBuild42": "67ea9d656501a308f79cee9204f965b65a78eb0b",
+  "branch": "labs/build44-home",
+  "javascript": {
+    "tests": 285,
+    "failures": 0,
+    "skipped": 0
+  },
+  "native": {
+    "tests": 207,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+  },
+  "lint": {
+    "errors": 0,
+    "warnings": 67
+  },
+  "apk": {
+    "name": "Onda-Player-1.0.3-Build44.apk",
+    "size": 13919891,
+    "sha256": "81eba029998931002f0e0232e1d2c31c771bf0f1c3ec52b0029db14b6d2c84bc",
+    "signature": "v2 verified",
+    "zipalign": "verified"
+  },
+  "assetsMatchWorkingTree": true,
+  "physicalDeviceTest": "pending"
+}

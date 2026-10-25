@@ -1,0 +1,151 @@
+{
+  "browser": "141.0.7390.37",
+  "nativeTransport": "mocked",
+  "layouts": [
+    {
+      "size": {
+        "width": 320,
+        "height": 740
+      },
+      "theme": "dark",
+      "width": 320,
+      "scroll": 320,
+      "background": "rgb(0, 0, 0)",
+      "cols": "136px 136px"
+    },
+    {
+      "size": {
+        "width": 320,
+        "height": 740
+      },
+      "theme": "classic",
+      "width": 320,
+      "scroll": 320,
+      "background": "rgb(16, 27, 22)",
+      "cols": "136px 136px"
+    },
+    {
+      "size": {
+        "width": 320,
+        "height": 740
+      },
+      "theme": "light",
+      "width": 320,
+      "scroll": 320,
+      "background": "rgb(255, 255, 255)",
+      "cols": "136px 136px"
+    },
+    {
+      "size": {
+        "width": 390,
+        "height": 844
+      },
+      "theme": "dark",
+      "width": 390,
+      "scroll": 390,
+      "background": "rgb(0, 0, 0)",
+      "cols": "171px 171px"
+    },
+    {
+      "size": {
+        "width": 390,
+        "height": 844
+      },
+      "theme": "classic",
+      "width": 390,
+      "scroll": 390,
+      "background": "rgb(16, 27, 22)",
+      "cols": "171px 171px"
+    },
+    {
+      "size": {
+        "width": 390,
+        "height": 844
+      },
+      "theme": "light",
+      "width": 390,
+      "scroll": 390,
+      "background": "rgb(255, 255, 255)",
+      "cols": "171px 171px"
+    },
+    {
+      "size": {
+        "width": 780,
+        "height": 1000
+      },
+      "theme": "dark",
+      "width": 780,
+      "scroll": 780,
+      "background": "rgb(0, 0, 0)",
+      "cols": "346px 346px"
+    },
+    {
+      "size": {
+        "width": 780,
+        "height": 1000
+      },
+      "theme": "classic",
+      "width": 780,
+      "scroll": 780,
+      "background": "rgb(16, 27, 22)",
+      "cols": "346px 346px"
+    },
+    {
+      "size": {
+        "width": 780,
+        "height": 1000
+      },
+      "theme": "light",
+      "width": 780,
+      "scroll": 780,
+      "background": "rgb(255, 255, 255)",
+      "cols": "346px 346px"
+    },
+    {
+      "size": {
+        "width": 844,
+        "height": 390
+      },
+      "theme": "dark",
+      "width": 844,
+      "scroll": 844,
+      "background": "rgb(0, 0, 0)",
+      "cols": "338px 338px"
+    },
+    {
+      "size": {
+        "width": 844,
+        "height": 390
+      },
+      "theme": "classic",
+      "width": 844,
+      "scroll": 844,
+      "background": "rgb(16, 27, 22)",
+      "cols": "338px 338px"
+    },
+    {
+      "size": {
+        "width": 844,
+        "height": 390
+      },
+      "theme": "light",
+      "width": 844,
+      "scroll": 844,
+      "background": "rgb(255, 255, 255)",
+      "cols": "338px 338px"
+    }
+  ],
+  "checks": [
+    "empty Home",
+    "real record grid",
+    "Home pins",
+    "library reconstruction",
+    "Explorer navigation",
+    "MP3 and FLAC command routing",
+    "expanded player",
+    "same media node",
+    "three themes",
+    "persistent playlists/favorites/old pins"
+  ],
+  "errors": []
+}

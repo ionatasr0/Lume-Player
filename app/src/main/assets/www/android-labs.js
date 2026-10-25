@@ -37,12 +37,7 @@ export function setupLabs({escape=v=>String(v),icon=()=>'',notify=()=>{},doc=doc
   function renderCard(){
     if(!card)return;card.hidden=false;
     const list=sortExperiments([...registry.values()]);
-    card.innerHTML=`<button class="labs-card" type="button" id="labs-open" aria-haspopup="dialog">
-      <span class="labs-eyebrow">${icon('flask')}EXPERIMENTOS</span>
-      <strong class="labs-card-title">Onda Labs</strong>
-      <span class="labs-card-detail">Laboratório do Onda. Mixagens, cortes, EQ, loops e muito mais.</span>
-      <span class="labs-card-chips">${list.slice(0,2).map(x=>`<span>${escape(x.title)}${x.status==='soon'?' · em breve':x.status==='beta'?' · beta':''}</span>`).join('')}</span>
-      <span class="labs-card-more">Abrir o Labs ${icon('arrow')}</span>${labsArt()}</button>`;
+    card.innerHTML=`<button class="labs-card" type="button" id="labs-open" aria-haspopup="dialog"><span class="home44-lab-icon">${icon('flask')}</span><span><strong>Onda Labs</strong><small>Fade de saída e Audio Lab · beta</small></span>${icon('arrow')}</button>`;
     $('labs-open').addEventListener('click',()=>open());
   }
 

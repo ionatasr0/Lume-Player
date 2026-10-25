@@ -70,50 +70,11 @@ test('Explorer: cores só pelo tema, uma ação principal, resto no "⋯"',()=>{
   assert.match(js,/id="explorer-play-all" class="primary-button"/);assert.match(js,/id="explorer-favorite" class="subtle-button explorer-favorite"/);
   assert.match(js,/menu\('Mais opções do Explorer','<button[^']*id="explorer-pick"/,'Selecionar arquivos fica no menu');
   assert.match(js,/<summary>Saiba mais<\/summary>/,'explicação longa recolhida');
-  assert.match(js,/getElementById\('files-screen'\)\.append\(panel\)/,'Explorer mora dentro de Pastas');
+  assert.match(js,/getElementById\('explorer-host'\)\.append\(panel\)/,'Explorer mora dentro de Pastas');
 });
 
-test('Explorador antigo sai da interface; boas-vindas abrem o novo Explorer',()=>{
-  const html=www('index.html'),app=www('app.js'),welcome=www('android-welcome.js');
-  assert.doesNotMatch(html,/data-identify-music|class="identify-music"/);
-  assert.doesNotMatch(welcome,/openWithDeviceScan|openFolders/);
-  assert.match(welcome,/choice==='device'\)explorer\.device\?\.\(\);else explorer\.folders\?\.\(\)/);
-  assert.match(app,/explorer:\{device:\(\)=>globalThis\.__ondaExplorerDevice\?\.\(\),folders:\(\)=>globalThis\.__ondaExplorerAuthorize\?\.\(\)\}/);
-  assert.match(app,/__ondaExplorerDevice=async\(\)=>\{globalThis\.__ondaOpenExplorer\(\);if\(await explorerControls\?\.permission\?\.\(\)&&state\.autoAddDevice&&!globalThis\.OndaAndroid\?\.configureCatalogDiscovery\)musicDiscoveryControls\?\.autoScan\?\.\(\);\}/);
-  // A busca em segundo plano e o seletor de arquivos continuam.
-  assert.match(app,/musicDiscoveryControls\?\.autoScan\?\.\(\)/);assert.match(app,/chooseNativeFiles\(\{allFormats:true\}\)/);
-});
 
-test('Pastas abre a lista de pastas; Biblioteca sem busca nem faixa de pastas no topo',()=>{
-  const app=www('app.js'),html=www('index.html'),css=www('android-design.css');
-  assert.match(app,/panels:\{home:\$\('home-screen'\),folders:\$\('files-screen'\)/);
-  assert.match(app,/const strip=false;\$\('library-folder-strip'\)\.hidden=true;/);
-  assert.match(app,/folderShelf\(libraryFolders\(\),\{pinned:folderPrefs\.pinned,recent:loadRecentFolders\(\)\}\)/);
-  assert.match(html,/id="home-folders-all"/);assert.match(html,/id="folder-menu"/);assert.match(html,/id="folder-search"/);
-  assert.match(html,/<details class="onda-menu library-filter-menu"[\s\S]*?id="library-engine-flac"/,'Somente FLAC no menu');
-  assert.match(css,/body\[data-section=files\] #library \.library-toolbar/);
-  // Tocar uma música na pasta: a fila é a pasta.
-  assert.match(app,/state\.filter==='folders' \? \(folderSelection\?[^:]+:treeList\|\|\[\]\)/);
-});
 
-test('Library 2: catálogo automático respeita opt-out e Explorer mantém reprodução temporária',()=>{
-  const app=www('app.js'),welcome=www('android-welcome.js'),js=www('android-explorer.js'),html=www('index.html');
-  // Novas instalações usam descoberta automática; opt-out persistido continua desligado.
-  assert.match(app,/autoAddDevice:saved\.autoAddDevice!==false/);
-  assert.match(welcome,/profile\.scope!=='device'\|\|!autoAdd\(\)\|\|scanning/);
-  assert.match(app,/if\(state\.autoAddDevice&&!globalThis\.OndaAndroid\?\.configureCatalogDiscovery\)musicDiscoveryControls\?\.autoScan\?\.\(\);/);
-  assert.match(html,/id="settings-auto-add" role="switch">/);assert.doesNotMatch(html,/id="settings-auto-add"[^>]*checked/);
-  // 1.0.3: Pastas sem as abas "Na biblioteca / No aparelho" (abre direto no aparelho).
-  assert.doesNotMatch(html,/id="folder-source"/);
-  // Tocar do aparelho: registro temporário no nativo, faixas externas (fora das contagens e da biblioteca).
-  assert.match(js,/preview:typeof native\.explorerPreview==='function'/);
-  assert.match(js,/kind:'everything'/);assert.match(js,/all:true/);
-  assert.match(app,/const track=\{\.\.\.record,url:`native:\$\{record\.id\}`,artwork:[^;]*?external:true/);
-  assert.match(app,/set\('collection-all',state\.tracks\.filter\(t=>!t\.external&&t\.kind!=='video'\)\.length\)/);
-  const native=readFileSync(path.join(root,'app/src/main/java/com/interbus/ondaplayer/NativeExplorer.java'),'utf8');
-  assert.match(native,/void preview\(String request,String json\)/);assert.match(native,/JSONObject record=file\(/,'só locais validados tocam');
-  assert.doesNotMatch(native.slice(native.indexOf('void preview'),native.indexOf('void list(')),/register\(context/,'tocar não grava referência na biblioteca');
-});
 
 test('Abertura 2026.2: fone cai, onda como água, frase e assinatura JoojDevs; sem flash azul ao tocar',()=>{
   const html=www('index.html'),css=www('android-launch.css'),design=www('android-design.css');

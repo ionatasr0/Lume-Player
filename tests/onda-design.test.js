@@ -42,7 +42,7 @@ test('gêneros: códigos ID3 viram nomes e listas ficam no primeiro gênero',()=
   assert.equal(cleanGenre('(17)'),'Rock');assert.equal(cleanGenre('17'),'Rock');assert.equal(cleanGenre('(17)Rock Nacional'),'Rock Nacional');
   assert.equal(cleanGenre('MPB; Samba'),'MPB');assert.equal(cleanGenre('Pop/Rock'),'Pop');assert.equal(cleanGenre(''),'');assert.equal(cleanGenre('(999)'),'');
   const www=f=>readFileSync(path.join(root,'app/src/main/assets/www',f),'utf8');
-  assert.match(www('core.js'),/TCON:'genre'/);assert.match(www('core.js'),/GENRE:'genre'/);assert.match(www('android-library-engine.js'),/'genre'\]/);
+  assert.match(www('core.js'),/TCON:'genre'/);assert.match(www('core.js'),/GENRE:'genre'/);assert.match(www('preserved-media.js'),/'genre'\]/);
   const java=readFileSync(path.join(root,'app/src/main/java/com/interbus/ondaplayer/AndroidMusicDiscovery.java'),'utf8');
   assert.match(java,/AudioColumns\.GENRE/);assert.match(java,/METADATA_KEY_GENRE/);
 });

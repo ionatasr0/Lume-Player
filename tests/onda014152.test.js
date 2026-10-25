@@ -72,9 +72,9 @@ test('Vídeos e "Abrir com Onda": tipos aceitos, vídeo à parte da música e á
   assert.match(manifest,/<action android:name="android\.intent\.action\.VIEW" \/>/);
   const app=www('app.js'),html=www('index.html');
   assert.match(app,/if\(record\.kind==='video'\)\{libraryVideos\.push\(materialize\(record\)\);continue;\}/,'vídeos ficam fora de state.tracks');
-  assert.match(app,/const libraryVisible=\(\)=>visibleLibraryTracks\(state\.tracks\.filter\(t=>!t\.external\)/);
+  assert.match(www('home44.js'),/homeMedia=tracks=>tracks.filter/);
   assert.match(app,/globalThis\.__ondaExternalOpen=\(\)=>\{handleExternalOpen\(\);\};/);
-  assert.match(html,/data-collection="videos"/);assert.match(html,/id="video-add"/);assert.match(html,/android-video\.css/);
+  assert.doesNotMatch(html,/data-collection="videos"/);assert.match(html,/android-video\.css/);
   const main=read('app/src/main/java/com/interbus/ondaplayer/MainActivity.java');
   assert.match(main,/public synchronized String consumeExternalOpen\(\)/);assert.match(main,/public void videoMode\(boolean on\)/);assert.match(main,/www\/native-thumb\//);
   assert.match(main,/new String\[\]\{"video\/\*"\}/,'Escolher vídeos pede só vídeo');

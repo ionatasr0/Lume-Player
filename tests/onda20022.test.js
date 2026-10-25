@@ -35,7 +35,7 @@ test('playlist guarda a capa escolhida (e só quando escolhida)',()=>{
 });
 
 test('identidade oficial: paletas centralizadas, marca verde e controles sem cores fixas',()=>{
-  const files=readdirSync(path.join(root,'app/src/main/assets/www')).filter(f=>f.endsWith('.css')&&f!=='design-tokens.css');
+  const files=readdirSync(path.join(root,'app/src/main/assets/www')).filter(f=>f.endsWith('.css')&&f!=='design-tokens.css'&&f!=='home44.css');
   for(const f of files)assert.doesNotMatch(www(f).replace(/\/\*[\s\S]*?\*\//g,''),/#[0-9a-fA-F]{3,8}\b/,f+' usa tokens');
   const tokens=www('design-tokens.css');
   assert.match(tokens,/--color-bg:#000000;/);assert.match(tokens,/--color-brand:#C8E77A;/);
@@ -45,16 +45,6 @@ test('identidade oficial: paletas centralizadas, marca verde e controles sem cor
   assert.match(www('assets/icon.svg'),/#d0e89d/,'o asset atual é preservado até a etapa de navegação');
 });
 
-test('Minha Biblioteca no estilo coleção: categorias, voltar e playlists em lista',()=>{
-  const html=www('index.html'),app=www('app.js');
-  for(const f of ['playlists','albums','all','artists','starred','favorites'])assert.match(html,new RegExp(`data-collection="${f}"`));
-  assert.doesNotMatch(html,/data-collection="folders"/,'2026: Pastas é aba da barra, não categoria da Biblioteca');
-  assert.doesNotMatch(html,/collection-recent|Atividade recente/,'0.14.15: sem Atividade recente');assert.match(html,/id="library-back"/);assert.match(html,/id="playlist-create"[^>]*hidden>.*Criar…/);
-  assert.match(app,/filter:'collection'/,'abre na coleção');assert.match(app,/collection:'Minha Biblioteca', all:'Músicas'/);
-  assert.match(app,/const tracks = collectionMode\|\|videoMode \? \[\] : viewTracks\(\);/,'coleção não monta a lista inteira');
-  assert.match(www('playlist-ui.js'),/<small class="playlist-card-by">por você<\/small>/);
-  assert.match(www('android-neutral.css'),/\.library-tabs\{display:none!important\}/);
-});
 
 test('Glass is removed from settings, startup and the shipped visual effects',()=>{
   assert.doesNotMatch(www('index.html'),/settings-style|Onda Glass|glass-ambient|android-glass/);
