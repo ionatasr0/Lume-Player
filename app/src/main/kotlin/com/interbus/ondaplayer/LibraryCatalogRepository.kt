@@ -70,10 +70,21 @@ internal class LibraryCatalogRepository(private val context: Context, private va
         if(Build.VERSION.SDK_INT<29 || !NativeMusicFiles.permitted(context)) return null
         return try {
             val media=MediaStore.getMediaUri(context,uri) ?: return null
-            val volume=media.pathSegments.firstOrNull() ?: return null
-            alias("media:${NativeMusicFiles.storeVersion(context,volume)}:$media")
+            mappedMediaCanonical(media)
         } catch (_: Exception) { null }
     }
+    internal fun mappedMediaCanonical(media: Uri): String? { return try {
+        val volume=media.pathSegments.firstOrNull() ?: return null
+            // getMediaUri may return the Files table or the aggregate external volume.
+            // Prove that the mapped row is audio, then resolve its specific volume.
+            val audio=android.content.ContentUris.withAppendedId(MediaStore.Audio.Media.getContentUri(volume),android.content.ContentUris.parseId(media))
+            context.contentResolver.query(audio,arrayOf("_id","volume_name"),null,null,null)?.use { c ->
+                if(!c.moveToFirst() || c.isNull(1)) return null
+                val actual=c.getString(1)
+                val canonical=android.content.ContentUris.withAppendedId(MediaStore.Audio.Media.getContentUri(actual),c.getLong(0))
+                alias("media:${NativeMusicFiles.storeVersion(context,actual)}:$canonical")
+            }
+    } catch (_: Exception) { null } }
     fun put(source: String, identity: String, record: JSONObject) {
         db.insertWithOnConflict("catalog_entries",null,ContentValues().apply { put("source",source); put("identity",identity); put("id",record.getString("id")); put("record",record.toString()) },SQLiteDatabase.CONFLICT_REPLACE)
     }

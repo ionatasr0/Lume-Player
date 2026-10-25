@@ -134,6 +134,13 @@ class LibraryCatalogTest {
         repeat(3){ n -> worker.execute { if(Looper.myLooper()==Looper.getMainLooper())offMain.set(false);jobs.add(n) } };worker.shutdown()
         assertEquals(listOf(0,1,2),(0..2).map { jobs.poll(5,java.util.concurrent.TimeUnit.SECONDS) });assertTrue(offMain.get())
     }
+    @Test @Config(sdk=[30]) fun officialMappedFileUriResolvesAudioTableAndSpecificVolumeWithoutNameMatching() {
+        repository.bind("media::content://media/external_primary/audio/media/1","canonical-one")
+        assertEquals("canonical-one",repository.mappedMediaCanonical(Uri.parse("content://media/external/file/1")))
+        assertNull(repository.mappedMediaCanonical(Uri.parse("content://media/external/file/2")))
+        assertNull(repository.mappedMediaCanonical(Uri.parse("content://media/external/file/999")))
+        assertEquals(0,provider.opens)
+    }
     private fun modern(): Pair<MediaStoreCatalogSource,TestPlatform> {
         val platform=TestPlatform(context)
         return MediaStoreCatalogSource(context,db,platform) to platform
@@ -180,8 +187,9 @@ class LibraryCatalogTest {
             val after=if(selection?.contains("_id>?")==true) args?.firstOrNull()?.toLong() ?: -1 else -1
             val upper=if(selection?.contains("generation_modified<=?")==true) args!![1].toLong() else Long.MAX_VALUE
             val lower=if(selection?.contains("generation_modified>?")==true) args!![2].toLong() else -1L
-            for(id in ids.filter { it>after && (generations[it] ?: 0L)<=upper && (generations[it] ?: 0L)>lower }.sorted())cursor.addRow(columns.map { when(it){
-                "generation_modified"->(generations[id] ?: 0L);"is_pending"->if(id in pending)1 else 0;"is_trashed"->if(id in trashed)1 else 0;"relative_path"->"Music/";"_id"->id;"_display_name"->"same.mp3";"mime_type"->"audio/mpeg";"_data"->Environment.getExternalStorageDirectory().toString()+"/Music/same.mp3";"_size"->1000L;"date_modified"->2L;"title"->"Song $id";"artist"->"Artist";"album"->"Album";else->0L
+            val target=uri.lastPathSegment?.toLongOrNull()
+            for(id in ids.filter { (target==null || it==target) && it>after && (generations[it] ?: 0L)<=upper && (generations[it] ?: 0L)>lower }.sorted())cursor.addRow(columns.map { when(it){
+                "volume_name"->"external_primary";"generation_modified"->(generations[id] ?: 0L);"is_pending"->if(id in pending)1 else 0;"is_trashed"->if(id in trashed)1 else 0;"relative_path"->"Music/";"_id"->id;"_display_name"->"same.mp3";"mime_type"->"audio/mpeg";"_data"->Environment.getExternalStorageDirectory().toString()+"/Music/same.mp3";"_size"->1000L;"date_modified"->2L;"title"->"Song $id";"artist"->"Artist";"album"->"Album";else->0L
             } }.toTypedArray())
             return cursor
         }
