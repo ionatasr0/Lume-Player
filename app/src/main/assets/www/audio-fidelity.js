@@ -20,9 +20,19 @@ export function normalizationText(n){
 }
 const mimeName=mime=>({'audio/flac':'FLAC','audio/mpeg':'MP3','audio/mp4a-latm':'AAC','audio/opus':'Opus','audio/vorbis':'Vorbis','audio/raw':'PCM','audio/alac':'ALAC'})[mime]||String(mime||'').replace(/^audio\//,'').toUpperCase();
 
+/** Process-only timing, from separate JS/native clocks; never a physical-output claim. */
+export function explorerLatencyRows(d){
+  const samples=d?.explorerLatency?.samples;if(!samples?.length)return [];
+  const last=samples.at(-1),n=last.nativeMs||{},rows=[['Explorer · amostras',String(samples.length)]];
+  if(Number.isFinite(last.webTapToCommandMs))rows.push(['Explorer · toque → comando',`${decimal(last.webTapToCommandMs)} ms (WebView)`]);
+  if(Number.isFinite(n.previewReady)&&Number.isFinite(n.previewStart))rows.push(['Explorer · resolver arquivo',`${decimal(n.previewReady-n.previewStart)} ms`]);
+  rows.push(['Explorer · ponte → áudio',Number.isFinite(n.audioAdvancing)?`${decimal(n.audioAdvancing)} ms (Media3; sem medir saída física)`:n.error!==undefined?'Falha nesta tentativa':'Ainda sem evento de áudio']);
+  return rows;
+}
+
 /** Linhas do diagnóstico [rótulo, valor] a partir do JSON de playbackDiagnostics(). */
 export function diagnosticRows(d){
-  if(!d||d.idle||!d.source)return [['Reprodução','Toque uma música para ver o diagnóstico']];
+  if(!d||d.idle||!d.source)return [['Reprodução','Toque uma música para ver o diagnóstico'],...explorerLatencyRows(d)];
   const s=d.source,o=d.output||{},rows=[];
   rows.push(['Arquivo',[mimeName(s.mime),khz(s.sampleRate),s.bits?`${s.bits} bits`:'',s.channels?`${s.channels} ${s.channels===1?'canal':'canais'}`:'',!s.bits&&s.bitrate>0?`${Math.round(s.bitrate/1000)} kbps`:''].filter(Boolean).join(' · ')]);
   rows.push(['Decodificador',d.decoder||'—']);
@@ -41,6 +51,7 @@ export function diagnosticRows(d){
     if(dv.bitPerfectAvailable!==undefined)rows.push(['Bit-perfect do Android',dv.bitPerfectAvailable?'Disponível nesta saída (o Onda ainda não usa)':'Não disponível nesta saída']);
   }
   rows.push(['Resultado',d.verdict||'—']);
+  rows.push(...explorerLatencyRows(d));
   return rows;
 }
 

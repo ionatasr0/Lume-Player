@@ -5,8 +5,8 @@ import org.json.JSONObject
 /** Objetivo 2 — linhas do "Diagnóstico da reprodução", iguais às da interface web (audio-fidelity.js). */
 internal data class DiagnosticsRow(val label: String, val value: String)
 
-internal data class PlaybackDiagnosticsState(val rows: List<DiagnosticsRow>) {
-    fun report(): String = "Onda — diagnóstico da reprodução\n" + rows.joinToString("\n") { "${it.label}: ${it.value}" }
+internal data class PlaybackDiagnosticsState(val rows: List<DiagnosticsRow>, val explorerReport: String = "") {
+    fun report(): String = "Onda — diagnóstico da reprodução\n" + rows.joinToString("\n") { "${it.label}: ${it.value}" } + if (explorerReport.isNotEmpty()) "\n\nExplorer (amostras brutas):\n$explorerReport" else ""
 
     companion object {
         private val MIME = mapOf("audio/flac" to "FLAC", "audio/mpeg" to "MP3", "audio/mp4a-latm" to "AAC", "audio/opus" to "Opus",
@@ -38,10 +38,24 @@ internal data class PlaybackDiagnosticsState(val rows: List<DiagnosticsRow>) {
             return "Sem ganho"
         }
 
+        private fun explorerRows(d: JSONObject): List<DiagnosticsRow> {
+            val samples = d.optJSONObject("explorerLatency")?.optJSONArray("samples") ?: return emptyList()
+            if (samples.length() == 0) return emptyList()
+            val last = samples.optJSONObject(samples.length() - 1) ?: return emptyList()
+            val n = last.optJSONObject("nativeMs") ?: JSONObject()
+            val rows = arrayListOf(DiagnosticsRow("Explorer · amostras", samples.length().toString()))
+            if (last.has("webTapToCommandMs")) rows += DiagnosticsRow("Explorer · toque → comando", "${decimal(last.optDouble("webTapToCommandMs"))} ms (WebView)")
+            if (n.has("previewReady") && n.has("previewStart")) rows += DiagnosticsRow("Explorer · resolver arquivo", "${decimal(n.optDouble("previewReady") - n.optDouble("previewStart"))} ms")
+            rows += DiagnosticsRow("Explorer · ponte → áudio", if (n.has("audioAdvancing")) "${decimal(n.optDouble("audioAdvancing"))} ms (Media3; sem medir saída física)" else if (n.has("error")) "Falha nesta tentativa" else "Ainda sem evento de áudio")
+            return rows
+        }
+
         @JvmStatic fun fromJson(json: String?): PlaybackDiagnosticsState {
             val d = try { JSONObject(json ?: "{}") } catch (_: org.json.JSONException) { JSONObject() }
             val s = d.optJSONObject("source")
-            if (d.optBoolean("idle") || s == null) return PlaybackDiagnosticsState(listOf(DiagnosticsRow("Reprodução", "Toque uma música para ver o diagnóstico")))
+            val explorer = explorerRows(d)
+            val raw = d.optJSONObject("explorerLatency")?.takeIf { explorer.isNotEmpty() }?.toString(2).orEmpty()
+            if (d.optBoolean("idle") || s == null) return PlaybackDiagnosticsState(listOf(DiagnosticsRow("Reprodução", "Toque uma música para ver o diagnóstico")) + explorer, raw)
             val o = d.optJSONObject("output") ?: JSONObject()
             val rows = ArrayList<DiagnosticsRow>()
             val bits = s.optInt("bits", 0); val channels = s.optInt("channels", 0); val bitrate = s.optLong("bitrate", 0)
@@ -72,7 +86,7 @@ internal data class PlaybackDiagnosticsState(val rows: List<DiagnosticsRow>) {
                     if (dv.optBoolean("bitPerfectAvailable")) "Disponível nesta saída (o Onda ainda não usa)" else "Não disponível nesta saída")
             }
             rows += DiagnosticsRow("Resultado", d.text("verdict").ifEmpty { "—" })
-            return PlaybackDiagnosticsState(rows)
+            return PlaybackDiagnosticsState(rows + explorer, raw)
         }
     }
 }

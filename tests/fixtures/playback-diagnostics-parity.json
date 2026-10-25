@@ -1085,5 +1085,45 @@
     "Entregue ao Android sem reduzir bits"
    ]
   ]
+ },
+ {
+  "input": {
+   "idle": true,
+   "explorerLatency": {
+    "samples": [
+     {
+      "token": "xp-parity",
+      "webTapToCommandMs": 12.5,
+      "nativeMs": {
+       "previewStart": 2,
+       "previewReady": 9,
+       "audioAdvancing": 45
+      }
+     }
+    ]
+   }
+  },
+  "rows": [
+   [
+    "Reprodução",
+    "Toque uma música para ver o diagnóstico"
+   ],
+   [
+    "Explorer · amostras",
+    "1"
+   ],
+   [
+    "Explorer · toque → comando",
+    "12,5 ms (WebView)"
+   ],
+   [
+    "Explorer · resolver arquivo",
+    "7 ms"
+   ],
+   [
+    "Explorer · ponte → áudio",
+    "45 ms (Media3; sem medir saída física)"
+   ]
+  ]
  }
 ]

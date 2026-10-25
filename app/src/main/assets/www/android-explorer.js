@@ -25,7 +25,7 @@ export function createExplorerBridge(native=globalThis.OndaAndroid){
     if(['done','error'].includes(m.type)){jobs.delete(m.requestId);j.tail.then(()=>m.type==='error'?j.reject(Error(m.message)):j.resolve(m),j.reject);}
   };
   const request=(method,args=[],handlers={})=>{const id='explorer-'+Date.now().toString(36)+'-'+(++serial);const promise=new Promise((resolve,reject)=>{jobs.set(id,{resolve,reject,tail:Promise.resolve(),...handlers});try{native[method](id,...args);}catch(e){jobs.delete(id);reject(e);}});promise.cancel=()=>{native.explorerCancelList?.(id);};return promise;};
-  return {roots:()=>request('explorerRoots'),permission:()=>request('explorerPermission'),choose:()=>request('explorerChooseTree'),list:(loc,handlers={})=>request('explorerList',[JSON.stringify(loc)],handlers),saved:typeof native.explorerSavedFolders==='function'?(action='list',item={})=>request('explorerSavedFolders',[action,JSON.stringify(item)]):null,import:(nodes,recursive,flac,handlers)=>request(typeof native.explorerAddQuick==='function'?'explorerAddQuick':'explorerImport',[JSON.stringify(nodes),recursive,flac],handlers),quick:typeof native.explorerAddQuick==='function',onDetails:fn=>{detailsHandler=fn;},validate:ids=>request('explorerValidate',[JSON.stringify(ids)]),preview:typeof native.explorerPreview==='function'?nodes=>request('explorerPreview',[JSON.stringify(nodes)]):null,cancel:()=>native.explorerCancel?.()};
+  return {beginPlayback:token=>native.explorerPlaybackStart?.(token),roots:()=>request('explorerRoots'),permission:()=>request('explorerPermission'),choose:()=>request('explorerChooseTree'),list:(loc,handlers={})=>request('explorerList',[JSON.stringify(loc)],handlers),saved:typeof native.explorerSavedFolders==='function'?(action='list',item={})=>request('explorerSavedFolders',[action,JSON.stringify(item)]):null,import:(nodes,recursive,flac,handlers)=>request(typeof native.explorerAddQuick==='function'?'explorerAddQuick':'explorerImport',[JSON.stringify(nodes),recursive,flac],handlers),quick:typeof native.explorerAddQuick==='function',onDetails:fn=>{detailsHandler=fn;},validate:ids=>request('explorerValidate',[JSON.stringify(ids)]),preview:typeof native.explorerPreview==='function'?(nodes,token='')=>typeof native.explorerPreviewTimed==='function'?request('explorerPreviewTimed',[JSON.stringify(nodes),token]):request('explorerPreview',[JSON.stringify(nodes)]):null,cancel:()=>native.explorerCancel?.()};
 }
 /** Keep the canonical ID and edited tags so playlists remain linked after URI repair. */
 export async function commitExplorerRecords(entries,{getTracks,persist,apply,link=()=>true,storage=globalThis.localStorage}){
@@ -79,7 +79,7 @@ export function createExplorerPanel(doc=globalThis.document){
 }
 export function setupExplorer({panel,ready,getTracks,onBatch,onComplete,onAvailability,chooseFiles,notify,onClose=()=>{},onPlay=null,onSavedFolders=()=>{},onDetails=null,doc=globalThis.document,native=globalThis.OndaAndroid}){
   const $=id=>doc.getElementById('explorer-'+id),bridge=createExplorerBridge(native);
-  let currentList=null;
+  let currentList=null,playSerial=0,renderedRows=new Map();
   let trail=[],entries=[],favorites=loadExplorerFavorites(),busy=false,loading=false,revision=0,limit=100,roots={roots:[],folders:[]};
   const size=n=>n>=0?(n/1048576).toLocaleString('pt-BR',{maximumFractionDigits:1})+' MB':'';
   const status=(message,error=false)=>{$('status').textContent=message;$('status').classList.toggle('is-error',error);};
@@ -148,9 +148,11 @@ export function setupExplorer({panel,ready,getTracks,onBatch,onComplete,onAvaila
     $('star').setAttribute('aria-label',starred?'Tirar a pasta das favoritas':'Favoritar a pasta e pôr as músicas na biblioteca');$('favorite-label').textContent=label;
     const list=visible(),dirs=entries.filter(e=>e.directory).length,audio=entries.filter(e=>e.audio&&!e.directory).length;
     $('summary').textContent=[dirs&&`${dirs} ${dirs===1?'pasta':'pastas'}`,`${audio} ${audio===1?'áudio':'áudios'}`].filter(Boolean).join(' · ');
-    $('entries').replaceChildren();
+    const target=$('entries'),nextRows=new Map(),wanted=[];
     const tracks=trackMap(getTracks());
     for(const e of list.slice(0,limit)){
+      const rowKey=key(e),signature=[!!tracks.get(e.uri),everything,e.directory&&favorites.some(f=>key(f)===key(e))].join('|'),cached=renderedRows.get(rowKey);
+      if(cached?.entry===e&&cached.signature===signature){wanted.push(cached.node);nextRows.set(rowKey,cached);continue;}
       const r=doc.createElement('div');r.className='explorer-row';
       if(e.directory){
         r.append(openRow(e,{detail:'Pasta',onOpen:()=>{openFolder(e);}}));
@@ -171,8 +173,12 @@ export function setupExplorer({panel,ready,getTracks,onBatch,onComplete,onAvaila
         if(imported)r.classList.add('is-imported');
         if(e.audio){const add=iconButton(imported?'i-check':'i-plus',imported?(e.title||e.name)+' já está na biblioteca':'Adicionar '+(e.title||e.name)+' à biblioteca',()=>{if(!busy&&!loading&&!imported)importNodes([e],false);});add.classList.remove('explorer-star');add.classList.add('explorer-add');if(imported)add.setAttribute('aria-disabled','true');r.append(add);}
       }
-      $('entries').append(r);
+      wanted.push(r);nextRows.set(rowKey,{entry:e,signature,node:r});
     }
+    // Keep unchanged rows (and their image, focus and touch target) across streamed batches.
+    for(let i=0;i<wanted.length;i++)if(target.children[i]!==wanted[i])target.insertBefore(wanted[i],target.children[i]||null);
+    while(target.children.length>wanted.length)target.lastChild.remove();
+    renderedRows=nextRows;
     if(!list.length)empty($('entries'),entries.length?'Nada com essa busca e esse filtro.':'Esta pasta está vazia ou não tem arquivos acessíveis.');
     $('more').hidden=list.length<=limit;
   }
@@ -192,6 +198,8 @@ export function setupExplorer({panel,ready,getTracks,onBatch,onComplete,onAvaila
   const queue=createExplorerQueue({preview:bridge?.preview,native:!!bridge,release:ids=>native?.explorerReleasePreview?.(JSON.stringify(ids)),getTracks,onPlay:(list,start,options)=>onPlay?.(list,start,options),onError:message=>status(message,true)});
   function playFrom(e=null,shuffle=false){
     if(!onPlay||!trail.length)return;
+    const trace={token:'xp-'+Date.now().toString(36)+'-'+(++playSerial),startedAt:performance.now()};
+    bridge?.beginPlayback(trace.token);
     const current={...trail.at(-1)},options={query:$('search').value,filter:$('filter').value,sort:$('sort').value};
     const snapshot=explorerEntries(entries,options),wasLoading=loading;
     const full=async()=>{
@@ -199,10 +207,10 @@ export function setupExplorer({panel,ready,getTracks,onBatch,onComplete,onAvaila
       for(const loc of targets){const r=await bridge.list(loc,{batch:batch=>rows.push(...batch)});if(r.complete===false)throw Error('A pasta não terminou de carregar. Tente novamente.');rows.push(...(r.items||[]));}
       return explorerEntries(rows,options);
     };
-    return queue.play({entries:snapshot,chosen:e,shuffle,origin:current.name,loadEntries:wasLoading?full:null});
+    return queue.play({entries:snapshot,chosen:e,shuffle,origin:current.name,loadEntries:wasLoading?full:null,trace});
   }
   async function navigate(next,force=false){
-    if(!bridge)return;const generation=++revision;currentList?.cancel?.();loading=true;trail=next;entries=[];$('search').value='';limit=100;renderEntries();status('Lendo pasta…');
+    if(!bridge)return;const generation=++revision;currentList?.cancel?.();loading=true;trail=next;entries=[];renderedRows.clear();$('search').value='';limit=100;renderEntries();status('Lendo pasta…');
     const accept=batch=>{if(generation!==revision)return;entries.push(...batch);status(`${entries.length} itens encontrados · lendo…`);renderEntries();};
     try{
       const target=next.at(-1).location;

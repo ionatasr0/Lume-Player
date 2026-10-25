@@ -565,6 +565,8 @@ public final class MainActivity extends Activity {
       if(!target.equals(candidate)&&(old==null||!hash.equals(old.optString("contentHash"))))return false;
       try{r.put("id",target);return NativeMusicFiles.register(MainActivity.this,r);}catch(Exception e){return false;}
     }
+    @JavascriptInterface public void explorerPlaybackStart(String token){if(token!=null&&token.length()<=68)ExplorerPlaybackTrace.begin(token);}
+    @JavascriptInterface public void explorerPreviewTimed(String request,String nodes,String token){if(validId(request)&&nodes!=null&&nodes.length()<4000000)explorer.preview(request,nodes,token==null?"":token);}
     @JavascriptInterface public void explorerPreview(String request,String nodes){if(validId(request)&&nodes!=null&&nodes.length()<4000000)explorer.preview(request,nodes);}
     @JavascriptInterface public void explorerCancel(){explorer.cancel();}
     @JavascriptInterface public void explorerPermission(String request){if(!validId(request))return;main.post(()->{
@@ -675,6 +677,7 @@ public final class MainActivity extends Activity {
     }
     @JavascriptInterface public void command(String json) {
       if(json==null)return;
+      try{if(json.contains("\"explorerTrace\"")){JSONObject trace=new JSONObject(json);if("play".equals(trace.optString("action")))ExplorerPlaybackTrace.command(trace.optString("explorerTrace"),trace.optDouble("webTapToCommandMs",Double.NaN));}}catch(org.json.JSONException ignored){}
       main.post(()->{
         try {
           JSONObject data=new JSONObject(json);String action=data.optString("action");

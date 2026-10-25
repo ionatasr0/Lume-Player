@@ -22,6 +22,17 @@ function setup(snapshot={}){
 const a={id:'demo-orbita',title:'Órbita',artist:'ONDA',album:'Teste',url:'audio/orbita.mp3',duration:32,demo:true};
 const b={...a,id:'demo-mare',title:'Maré',url:'audio/mare.mp3'};
 
+test('Explorer timing is sent once with the intended Play and never serialized into queue metadata',async()=>{
+  const {media,bridge,commands}=setup();bridge.hasTrack=()=>true;
+  media.restoreNativeSession();media.beginExplorerTrace(a.id,{token:'xp-test',startedAt:performance.now()});
+  media.setTrack(a);media.setQueue([a,b],'off');await media.play();
+  const first=commands.find(c=>c.action==='play');assert.equal(first.explorerTrace,'xp-test');assert.ok(first.webTapToCommandMs>=0);
+  assert.ok(first.queue.every(t=>!('explorerTrace' in t)));assert.ok(!('explorerTrace' in first.track));
+  await media.play();assert.ok(!('explorerTrace' in commands.filter(c=>c.action==='play').at(-1)));
+  media.beginExplorerTrace(a.id,{token:'xp-obsolete',startedAt:performance.now()});media.setTrack(b);await media.play();
+  assert.ok(!('explorerTrace' in commands.filter(c=>c.action==='play').at(-1)));
+});
+
 test('identified device audio uses the existing native player without copying the audio bytes',async()=>{
   const {media,bridge,commands}=setup();let copies=0;
   bridge.hasTrack=id=>id==='device-reference';bridge.beginTrack=()=>{copies++;throw Error('Native references must not be copied');};

@@ -104,7 +104,8 @@ final class NativeExplorer {
    * Plays device songs without adding them to the library: each validated location is registered
    * like "Abrir com Onda" (ExternalOpen, process lifetime only). Nothing is copied or persisted.
    */
-  void preview(String request,String json){previewWorker.execute(()->{try{
+  void preview(String request,String json){preview(request,json,"");}
+  void preview(String request,String json,String token){ExplorerPlaybackTrace.mark(token,"previewQueued");previewWorker.execute(()->{ExplorerPlaybackTrace.mark(token,"previewStart");try{
     JSONArray nodes=new JSONArray(json),ids=new JSONArray();
     for(int i=0;i<nodes.length()&&i<2000;i++){
       String id=null;
@@ -113,8 +114,8 @@ final class NativeExplorer {
       }catch(Exception ignored){}
       ids.put(id==null?JSONObject.NULL:id);
     }
-    emit(request,"done","ids",ids);
-  }catch(Exception e){error(request,"Não foi possível tocar estas músicas agora.");}});}
+    ExplorerPlaybackTrace.mark(token,"previewReady");emit(request,"done","ids",ids);
+  }catch(Exception e){ExplorerPlaybackTrace.mark(token,"error");error(request,"Não foi possível tocar estas músicas agora.");}});}
   void list(String request,String json){
     Listing job=new Listing(request);listings.put(request,job);
     browser.execute(()->{listing.set(job);try{

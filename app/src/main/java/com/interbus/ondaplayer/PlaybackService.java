@@ -103,6 +103,7 @@ public final class PlaybackService extends MediaSessionService {
     // Operação FLAC nativo: caminho do áudio (processado ou fiel) e o diagnóstico do que está tocando.
     OndaAudioController.Fidelity fidelity=controller.fidelity();if(fidelity!=null)fidelity.speed=speed(this);
     diagnostics=new PlaybackDiagnostics(this,controller,()->normalizer!=null?normalizer.snapshot():null);if(player instanceof ExoPlayer)((ExoPlayer)player).addAnalyticsListener(diagnostics);
+    if(player instanceof ExoPlayer)((ExoPlayer)player).addAnalyticsListener(new ExplorerPlaybackAnalytics());
     DefaultMediaNotificationProvider provider=new DefaultMediaNotificationProvider.Builder(this).setNotificationId(NOTIFICATION).setChannelId("onda_playback").build();
     provider.setSmallIcon(R.drawable.ic_wave);setMediaNotificationProvider(provider);
     SessionTransport transport=new SessionTransport(player,new SessionTransport.Commands(){
@@ -189,6 +190,8 @@ public final class PlaybackService extends MediaSessionService {
       }
       case "equalizer":equalizer.configure(data.optJSONObject("settings"));applyVolume();break;
       case "play":
+        JSONObject traceTrack=data.optJSONObject("track");
+        ExplorerPlaybackTrace.select(data.optString("explorerTrace"),traceTrack==null?"":traceTrack.optString("id"));
         setQueue(data);
         volume=(float)Math.max(0,Math.min(1,data.optDouble("volume",volume)));muted=data.optBoolean("muted",muted);
         JSONObject track=data.optJSONObject("track");
@@ -300,6 +303,7 @@ public final class PlaybackService extends MediaSessionService {
     loading=true;
     try{
       controller.synchronize(queue,current);controller.repeat(repeat);controller.shuffle(shuffle);controller.pauseAtEnd(sleepAfterTrack);
+      ExplorerPlaybackTrace.current(id,"timeline",SystemClock.elapsedRealtime());
       controller.select(id,WidgetPlaybackPolicy.resumePosition(bookmarked,TrackInfo.durationMs(track)),autoplay);applyVolume();
     }catch(Exception error){fail("Esta música está sem acesso. Confira a permissão, o cartão ou escolha outra faixa.");}
     finally{loading=false;}
@@ -518,8 +522,8 @@ public final class PlaybackService extends MediaSessionService {
   /** Diagnóstico da reprodução para Configurações (JSON). Sem serviço ativo, só o ajuste salvo. */
   static String playbackDiagnostics(Context context){
     PlaybackService service=instance;
-    if(service!=null&&service.diagnostics!=null&&!service.closing)return service.diagnostics.snapshot().toString();
-    try{return new org.json.JSONObject().put("idle",true).toString();}catch(org.json.JSONException e){return "{}";}
+    try{JSONObject result=service!=null&&service.diagnostics!=null&&!service.closing?service.diagnostics.snapshot():new JSONObject().put("idle",true);
+      result.put("explorerLatency",ExplorerPlaybackTrace.snapshot());return result.toString();}catch(org.json.JSONException e){return "{}";}
   }
   static float speed(Context context){return AudioPreferences.speed(context);}
   static void setSpeed(Context context,float value){AudioPreferences.setSpeed(context,value);}

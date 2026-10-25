@@ -8,19 +8,19 @@ export function createExplorerQueue({preview,native=true,getTracks,onPlay,onErro
   const record=(e,id)=>({id,title:e.title||String(e.name).replace(/\.[^.]+$/,''),artist:e.artist||'Artista desconhecido',album:e.album||'',duration:Number(e.duration)||0,fileName:e.name,format:String(e.name).split('.').pop().toUpperCase(),mime:e.mime,fileSize:e.size,kind:'audio',preview:true,storageLabel:'No aparelho',artwork:explorerThumb(e,native)||undefined});
   return {
     cancel(){revision++;},
-    async play({entries,chosen=null,shuffle=false,origin='Pasta',loadEntries=null}){
+    async play({entries,chosen=null,shuffle=false,origin='Pasta',loadEntries=null,trace=null}){
       const mine=++revision,sessionId='folder-'+mine,live=()=>mine===revision;
       let ordered=entries.filter(e=>e.audio&&!e.directory),resolved=new Map(),pendingIds=new Set(),first=chosen||(!loadEntries&&shuffle?shuffled(ordered,random)[0]:ordered[0]);
       const library=new Map(getTracks().filter(t=>!t.demo&&!t.external&&t.nativeSource?.uri&&(!t.availability||t.availability==='available')).map(t=>[t.nativeSource.uri,t]));
       const resolve=async rows=>{
         const missing=rows.filter(e=>!library.has(e.uri)&&!resolved.has(key(e)));
-        if(missing.length){if(!preview)throw Error('Atualize o APK para ouvir sem adicionar.');const response=await preview(missing.map(e=>({location:e.location})));for(const id of response.ids||[])if(id)pendingIds.add(id);if(!live()){release([...pendingIds]);pendingIds.clear();return;}missing.forEach((e,i)=>{if(response.ids?.[i])resolved.set(key(e),record(e,response.ids[i]));});}
+        if(missing.length){if(!preview)throw Error('Atualize o APK para ouvir sem adicionar.');const response=await preview(missing.map(e=>({location:e.location})),trace?.token||'');for(const id of response.ids||[])if(id)pendingIds.add(id);if(!live()){release([...pendingIds]);pendingIds.clear();return;}missing.forEach((e,i)=>{if(response.ids?.[i])resolved.set(key(e),record(e,response.ids[i]));});}
         for(const e of rows)if(library.has(e.uri))resolved.set(key(e),library.get(e.uri));
       };
       const publish=(initial=false)=>{
         if(!live())return false;
         const list=ordered.map(e=>resolved.get(key(e))).filter(Boolean),baseOrder=base.map(e=>resolved.get(key(e))?.id).filter(Boolean);
-        if(onPlay(list,resolved.get(key(first))?.id,{sessionId,initial,shuffle,origin,baseOrder})===false){revision++;release([...pendingIds]);pendingIds.clear();return false;}pendingIds.clear();return true;
+        if(onPlay(list,resolved.get(key(first))?.id,{sessionId,initial,shuffle,origin,baseOrder,...(initial&&trace?{trace}:{})})===false){revision++;release([...pendingIds]);pendingIds.clear();return false;}pendingIds.clear();return true;
       };
       let base=ordered;
       try{

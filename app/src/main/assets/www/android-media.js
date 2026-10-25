@@ -13,7 +13,8 @@ export function createNativeMedia(element) {
   const releaseRetired=()=>{for(const url of retiredUrls)URL.revokeObjectURL(url);retiredUrls.clear();};
   let track=null,queue=[],repeat='off',src='',video=false,syncing=false;
   let paused=true,ended=false,duration=NaN,position=0,volume=.75,muted=false,error=null;
-  let pendingId=null,serial=0,restoring=true;
+  let pendingId=null,serial=0,restoring=true,explorerTrace=null;
+  media.beginExplorerTrace=(id,trace)=>{explorerTrace=trace?{id,...trace}:null;};
   // 0.14.2.1: aleatório (com a ordem original) e favoritas vão junto para a notificação; temporizador nativo.
   let modes={shuffle:false,order:[],temporary:false},sleep=null,sleepAt=0;
   let equalizerState=null,audioLabState=null;
@@ -133,7 +134,8 @@ export function createNativeMedia(element) {
     await media.cacheTrack(selected);
     if(version!==serial||track?.id!==selected.id)throw new DOMException('Faixa alterada','AbortError');
     pendingId=selected.id;paused=false;ended=false;error=null;
-    command({action:'play',track:entry(selected),queue,repeat,...modes,volume,muted,position:Math.round(position*1000)});emit('play');
+    const trace=explorerTrace?.id===selected.id?explorerTrace:null;explorerTrace=null;
+    command({action:'play',track:entry(selected),queue,repeat,...modes,volume,muted,position:Math.round(position*1000),...(trace?{explorerTrace:trace.token,webTapToCommandMs:performance.now()-trace.startedAt}:{})});emit('play');
   };
   media.pause=()=>{serial++;if(video)element.pause();else{command({action:'pause'});paused=true;emit('pause');}};
   function receive(state,{restore=false}={}){

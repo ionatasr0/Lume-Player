@@ -4,6 +4,11 @@ import {createExplorerQueue,shuffled} from '../app/src/main/assets/www/explorer-
 const rows=n=>Array.from({length:n},(_,i)=>({name:`song ${i}.flac`,uri:`content://media/${i}`,audio:true,location:{kind:'media',volume:'external_primary',path:'Music/',id:i}}));
 const deferred=()=>{let resolve;const promise=new Promise(r=>resolve=r);return {promise,resolve};};
 const tick=()=>new Promise(r=>setTimeout(r,0));
+test('timed preview preserves correlation only for the initial publish, without importing',async()=>{
+ const files=rows(45),seen=[],tokens=[],trace={token:'xp-test',startedAt:1};
+ const q=createExplorerQueue({getTracks:()=>[],preview:async(ns,token)=>{tokens.push(token);return {ids:ns.map(n=>'ext-'+n.location.id)};},onPlay:(list,start,options)=>seen.push(options)});
+ await q.play({entries:files,trace});assert.ok(tokens.every(t=>t==='xp-test'));assert.equal(seen[0].trace,trace);assert.ok(seen.slice(1).every(o=>!o.trace));
+});
 test('chosen track plays after one lookup while the next batch is still pending; folders over 1000 remain complete',async()=>{
  const files=rows(1205),gate=deferred(),calls=[],played=[];
  const q=createExplorerQueue({getTracks:()=>[],preview:async nodes=>{calls.push(nodes);if(calls.length===2)await gate.promise;return {ids:nodes.map(n=>'ext-'+n.location.id)};},onPlay:(list,start,opts)=>played.push({list,start,opts})});

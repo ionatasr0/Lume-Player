@@ -1631,6 +1631,7 @@ function playFromDevice(list,startId,options={}){
   });
   if(options.initial){
     deviceQueueSession=options.sessionId;state.shuffle=!!options.shuffle;
+    audio.beginExplorerTrace?.(startId,options.trace);
     chooseTrack(startId,ids,false,{allowDemos:true,device:true});
     const retained=new Set(ids);state.tracks=state.tracks.filter(t=>!t.external||retained.has(t.id));
     if(list.some(t=>t.preview)&&!sessionStorageFlag('onda:device-preview-tip'))toast('Tocando do aparelho. Só entra na biblioteca o que você adicionar.',5000);

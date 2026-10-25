@@ -93,7 +93,8 @@ test('progressive rows appear before done; star adds the folder once, play actio
  try{
   const panel=createExplorerPanel(doc),ui=setupExplorer({panel,doc,native,ready:async()=>{},getTracks:()=>[],onBatch:()=>{throw Error('must not import');},onComplete:()=>{},chooseFiles:()=>{},notify:()=>{},onPlay:(list,start,options)=>played.push({list,start,options})});
   ui.activate();await tick();doc.querySelector('#explorer-volumes button').click();await tick();assert.equal(doc.querySelectorAll('#explorer-entries .explorer-file').length,1);assert.equal(events[0][0],'ack');assert.equal(doc.getElementById('explorer-play-all').disabled,true);
-  send(pending,{type:'done',items:[entries[1]],complete:true});await tick();assert.equal(doc.querySelectorAll('#explorer-entries .explorer-file').length,2);assert.equal(doc.getElementById('explorer-play-all').disabled,false);
+  panel.hidden=false;const focused=doc.querySelector('.explorer-file');focused.focus();
+  send(pending,{type:'done',items:[entries[1]],complete:true});await tick();assert.equal(doc.querySelectorAll('#explorer-entries .explorer-file').length,2);assert.equal(doc.getElementById('explorer-play-all').disabled,false);assert.equal(doc.querySelector('.explorer-file'),focused);assert.equal(doc.activeElement,focused,'streaming preserves keyboard focus');
   doc.getElementById('explorer-star').click();await tick();assert.equal(saved.length,1);assert.deepEqual(saved[0].location,loc);assert.equal(imports,1,'1.0.3: star adds the folder');
   doc.getElementById('explorer-play-all').click();await tick();await tick();assert.equal(played.at(-1).list.length,2);assert.equal(played[0].options.origin,'Music');
   doc.getElementById('explorer-shuffle').click();await tick();await tick();assert.equal(played.at(-1).options.shuffle,true);assert.equal(imports,1,'playing never imports');assert.equal(ui.back(),true);assert.ok(doc.getElementById('explorer-favorites').textContent.includes('Music'));
