@@ -6,7 +6,7 @@
 - Base aprovada conferida por fetch: `feat/library-experience-2`, `a7431834efef5b35ee346b30f9780be94f14b690` (código validado da build 42: `67ea9d656501a308f79cee9204f965b65a78eb0b`). Nenhuma branch funcional mais recente foi encontrada na preparação.
 - Branch experimental: `feat/library-player-refinement`. PR: https://github.com/ionatasr0/Onda-Player/pull/33.
 - Versão: Android **1.0.3, build 43**; shell **1.9.7**.
-- Código e CI finais: serão registrados após a rodada que inclui a proteção dos limites da superfície Compose e o teste legado recuperado.
+- Código validado: `07d6f21d5517fdb71ca7d9d4795eba48c374378c`. CI final aprovada: https://github.com/ionatasr0/Onda-Player/actions/runs/40226603819.
 - A versão estável não foi modificada nem houve merge automático.
 
 ## Auditoria e decisões
@@ -42,7 +42,7 @@ O fundo anterior já utilizava um raster e duas camadas. A solução aproveita a
 - Favoritar/remover atualiza os acessos e cartões. Favoritar não inclui músicas implicitamente; a inclusão da pasta tem ação própria.
 - O menu preserva abertura, inclusão explícita e atalho Android; os controles de reprodução/aleatório e a fila temporária continuam no Explorer.
 - Compartilhamento prepara **os áudios diretamente na pasta, sem subpastas**, em I/O com progresso e cancelamento. Não abre os bytes do áudio para enumerar, nem cria cópias de música.
-- URIs opacas do provider privado de compartilhamento encaminham leitura ao original. Grants temporários são somente de leitura, com ClipData e ACTION_SEND/ACTION_SEND_MULTIPLE.
+- URIs opacas do provider privado de compartilhamento encaminham leitura ao original. Grants temporários são somente de leitura, com ClipData e ACTION_SEND/ACTION_SEND_MULTIPLE. O encaminhamento usa a identidade do provider e restaura a do chamador, sem exigir que o destino possua os grants originais do Onda.
 - Lotes de até **80 arquivos** evitam payloads muito grandes. O usuário escolhe cada lote; não há corte silencioso nem envio automático a destinatários. Tokens expiram em 24 horas, com limite explícito de 20 mil referências ativas.
 - Até 20 mil filhos podem ser preparados por pasta; acima disso o fluxo pede uma subpasta. A preparação informa falhas e não altera o armazenamento.
 - Abertura do chooser não é tratada como comprovação de entrega ao aplicativo de destino.
@@ -89,7 +89,7 @@ Media3/ExoPlayer, MediaSession, DSP, Audio Lab, normalização e o motor de repr
 ## Testes e problemas corrigidos
 
 - **297 testes JS**, integração JSDOM e scripts de navegador passam localmente.
-- CI intermediária do código nativo: **236 testes**, zero falhas/ignorados; incluindo 7 IntegratedExperienceTest e 4 LibraryOverviewComposeTest. A rodada final será registrada abaixo.
+- **CI final: 236 testes nativos**, zero falhas/ignorados; incluindo 7 IntegratedExperienceTest, 4 LibraryOverviewComposeTest e 20 LibraryCatalogTest. Debug e release compilados. Os 297 testes JS, JSDOM e a seleção completa de navegador passaram. Lint: **0 erros, 92 avisos, 1 hint**.
 - Compose real/Robolectric: renderização e ações nos três temas, ordem das seções, IDs de playlist, confirmação/cancelamento do modo, nome visual de pasta e informações técnicas.
 - Compartilhamento: leitura dos filhos autorizados, filtro de áudios, cancelamento, URIs opacas, abertura de leitura, rejeição de escrita, ClipData, flags e limite de lote. O recebimento por apps reais não é simulado como se estivesse comprovado.
 - Blur: fixtures vermelhas, azuis, verdes, multicoloridas e escuras; níveis distintos e preservação da distribuição de cores.
@@ -98,7 +98,12 @@ Media3/ExoPlayer, MediaSession, DSP, Audio Lab, normalização e o motor de repr
 - O teste standalone legado de biblioteca foi recuperado: abre o menu antes de interagir com o filtro, respeita a ocultação de originais indisponíveis e a barra de progresso aprovada de 4px. Passou o fluxo completo de sincronização, metadados, fila, seek, animações e redução de movimento. Foi incluído novamente na seleção da CI.
 - Durante o desenvolvimento, corrigidos: AutoCloseable incompatível com SQLiteOpenHelper no Android antigo; integração do Voltar com ComponentActivity; disputa dos gestos; atualização do timer sem span visual; alinhamento de artista/selo em telas estreitas; limites da área Compose; seletores/expectativas antigas dos testes.
 
-A CI final será conferida para debug/release, lint e navegador; não se usa uma compilação intermediária como aprovação de código posterior.
+O APK final foi extraído do artefato da CI acima, verificando tanto o digest do ZIP quanto SHA256SUMS.txt:
+
+- Arquivo: `Onda-Player-1.0.3-Library-Player-Refinement-build43.apk`.
+- Tamanho: **14.038.737 bytes**.
+- SHA-256: `a9a538d9c5cf06d578b47345e2c18469a7caac9f6de94c8ff029c93d995c14e7`.
+- Resultado: implementação experimental validada automaticamente. A validação física permanece pendente conforme a seção abaixo.
 
 ## Desempenho disponível
 
