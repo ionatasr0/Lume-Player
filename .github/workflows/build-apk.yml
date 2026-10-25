@@ -114,6 +114,7 @@ jobs:
           node tests/integration/explorer2-browser.cjs
           node tests/integration/integrated-refinement-browser.cjs
           node tests/integration/library-catalog-browser.cjs
+          node tests/integration/library-engine-browser.cjs
           node tests/integration/explorer3-shortcuts-browser.cjs
           node tests/integration/explorer3-performance-browser.cjs
           node tests/integration/beta10-settings-browser.cjs

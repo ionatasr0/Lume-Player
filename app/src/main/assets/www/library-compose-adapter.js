@@ -7,7 +7,7 @@ export function setupLibraryCompose({getModel,onAction,native=globalThis.OndaAnd
     const active=model.visible&&!doc.hidden&&!doc.querySelector('dialog[open]');
     if(active){
       placeholder.classList.add('is-compose-placeholder');
-      const top=placeholder.getBoundingClientRect().top,bottom=Math.min(innerHeight,...[...doc.querySelectorAll('.bottom-nav,#player-bar:not([hidden])')].map(n=>n.getBoundingClientRect()).filter(r=>r.width&&r.height&&r.top>top).map(r=>r.top));
+      const top=placeholder.getBoundingClientRect().top,bottom=Math.min(innerHeight,...[...doc.querySelectorAll('#onda-navigation,.bottom-nav,#player-bar:not([hidden])')].map(n=>n.getBoundingClientRect()).filter(r=>r.width&&r.height&&r.top>top).map(r=>r.top));
       placeholder.style.height=`${Math.max(150,bottom-top-8)}px`;
     }else placeholder?.classList.remove('is-compose-placeholder');
     const rect=placeholder?.getBoundingClientRect();

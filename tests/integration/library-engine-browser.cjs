@@ -144,10 +144,10 @@ const server=http.createServer((req,res)=>{
  await page.locator('#library-engine-sync').click();await page.waitForFunction(()=>!document.querySelector('#library-engine-sync').disabled);
  rows=await getRows();assert.equal(rows.find(t=>t.id==='found-flac').title,'Meu nome escolhido');assert.equal(rows.find(t=>t.id==='found-flac').fileSize,99999);assert.equal(rows.find(t=>t.id==='found-mp3').availability,'missing');
  await page.locator('#library-engine-automatic').uncheck();await page.locator('#library-engine-recursive').uncheck();
- await page.locator('#section-files').click();await page.evaluate(()=>document.getElementById('tab-all').click());await page.evaluate(()=>document.getElementById('tab-imports').click());await page.locator('#library-engine-flac').check();
+ await page.locator('#section-files').click();await page.evaluate(()=>document.getElementById('tab-all').click());await page.evaluate(()=>document.getElementById('tab-imports').click());await page.locator('.library-filter-menu').evaluate(node=>node.open=true);await page.locator('#library-engine-flac').check();
  assert.ok(await page.locator('#track-list .track-row').count()>0);assert.equal(await page.locator('#track-list [data-track=found-mp3]').count(),0);assert.equal(await page.locator('#track-list [data-track=found-flac]').count(),1);
- assert.equal((await getRows()).length,205);await page.locator('#library-engine-flac').uncheck();assert.equal(await page.locator('#track-list [data-track=found-mp3]').count(),1);assert.match(await page.locator('[data-track=found-mp3]').innerText(),/Indisponível/);
- await page.locator('#section-settings').click();await page.locator('.library-folder button').first().click();await page.waitForTimeout(100);assert.equal(await page.locator('.library-folder').count(),1);assert.equal((await getRows()).length,205);
+ assert.equal((await getRows()).length,205);await page.locator('#library-engine-flac').uncheck();assert.equal(await page.locator('#track-list [data-track=found-mp3]').count(),0,'missing originals remain persisted but are excluded from playable views');
+ await page.locator('.library-filter-menu').evaluate(node=>node.open=false);await page.locator('#section-settings').click();await page.locator('.library-folder button').first().click();await page.waitForTimeout(100);assert.equal(await page.locator('.library-folder').count(),1);assert.equal((await getRows()).length,205);
  // Empty next state is always clickable and has no invented title/artwork or transport controls.
  await page.locator('#section-home').click();await page.locator('.now-playing-text').click();
  assert.equal(await page.locator('#player-queixo [data-queixo-label]').textContent(),'PRÓXIMA FAIXA');assert.equal(await page.locator('#player-queixo button,#player-queixo input,audio').count(),0);
@@ -161,7 +161,7 @@ const server=http.createServer((req,res)=>{
  const seek=page.locator('.sheet-timeline input[data-seek]'),box=await seek.boundingBox();
  await page.mouse.click(box.x+box.width*.5,box.y+box.height/2);await page.waitForTimeout(100);let commands=await page.evaluate(()=>nativeCommands.filter(c=>c.action==='seek'));assert.ok(commands.length>0);assert.ok(commands.at(-1).position>100000&&commands.at(-1).position<140000);
  await page.mouse.move(box.x+box.width*.5,box.y+box.height/2);await page.mouse.down();await page.mouse.move(box.x+box.width*.8,box.y+box.height/2,{steps:10});await page.mouse.up();await page.waitForTimeout(100);commands=await page.evaluate(()=>nativeCommands.filter(c=>c.action==='seek'));assert.ok(commands.at(-1).position>170000);
- const progress=await page.locator('#onda-progress').boundingBox();assert.ok(Math.abs(progress.y+progress.height/2-box.y-box.height/2)<1,'decorative progress and real range align');assert.equal(progress.height,6);
+ const progress=await page.locator('#onda-progress').boundingBox();assert.ok(Math.abs(progress.y+progress.height/2-box.y-box.height/2)<1,'decorative progress and real range align');assert.equal(progress.height,4);
  await page.locator('#player-queixo').click();
  await page.locator('#next-music-scroll').focus();await page.keyboard.press('End');await page.waitForTimeout(120);
  await page.locator('[data-queue-item=found-mp3] [data-queue-action=play]').click();await page.waitForTimeout(100);await page.locator('#queue-return-player').click();

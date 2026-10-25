@@ -40,7 +40,9 @@ const server=http.createServer((req,res)=>{const file=path.resolve(root,'.'+(req
  }
  await page.setViewportSize({width:390,height:844});await page.waitForFunction(()=>ambientRequests.length>0&&document.querySelector('.ambient-layer.is-visible')?.style.backgroundImage.includes('data:image/'));
  await page.locator('#back-to-library').click();await page.locator('#onda-navigation [data-section="files"]').click();await page.waitForFunction(()=>overviewMessages.some(m=>m.visible&&m.playlists.some(p=>p.id==='playlist-keep')));
- const overview=await page.evaluate(()=>overviewMessages.filter(m=>m.visible).at(-1));assert.ok(overview.rect.height>100&&overview.rect.top>=0);assert.equal(overview.playlists[0].name,'Minha playlist');assert.equal(await page.locator('[data-collection="videos"]').count(),0);
+ const overview=await page.evaluate(()=>overviewMessages.filter(m=>m.visible).at(-1));assert.ok(overview.rect.height>100&&overview.rect.top>=0);
+ await page.evaluate(()=>{document.getElementById('player-bar').hidden=true;dispatchEvent(new Event('resize'));});await page.waitForTimeout(80);
+ const bounds=await page.evaluate(()=>({native:overviewMessages.filter(m=>m.visible).at(-1).rect,navigation:document.getElementById('onda-navigation').getBoundingClientRect().top}));assert.ok(bounds.native.top+bounds.native.height<=bounds.navigation,'Compose surface leaves the main navigation reachable even without a miniplayer');assert.equal(overview.playlists[0].name,'Minha playlist');assert.equal(await page.locator('[data-collection="videos"]').count(),0);
  await page.evaluate(()=>__ondaIntegratedEvent({type:'navigate',item:{filter:'all'}}));await page.waitForFunction(()=>overviewMessages.at(-1).visible===false);
  await page.evaluate(()=>document.getElementById('video-add').click());assert.equal(await page.locator('#video-browser').isVisible(),false);
  const navAfter=await page.locator('#onda-navigation').evaluate(n=>[...n.querySelectorAll('[data-section]')].map(b=>b.dataset.section));assert.deepEqual(navAfter,['home','folders','files','settings','search']);

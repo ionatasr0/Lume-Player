@@ -1,0 +1,47 @@
+{
+  "code_sha": "dc9b96ac9462f201d7fbd1b42bb1837751e77f12",
+  "script": "tests/integration/interface-fluidity-browser.cjs",
+  "environment": "Chromium headless; native transport/storage doubles; this script exercises the legacy WebView lists, not the embedded Compose overview",
+  "result": {
+    "baseline": false,
+    "browser": "153.0.8010.0",
+    "viewport": {
+      "width": 390,
+      "height": 844
+    },
+    "tracks": 2000,
+    "queueSize": 1000,
+    "navigationMs": {
+      "files": 12.600000000558794,
+      "search": 17.299999999813735,
+      "query": 16.90000000037253
+    },
+    "queueToggleMs": 0.7000000001862645,
+    "queueIdentity": {
+      "pause": true,
+      "track": true,
+      "focus": true
+    },
+    "drag": {
+      "rectReads": 0,
+      "heightReads": 1,
+      "styleMutations": 24,
+      "moves": 60,
+      "moved": true,
+      "intervals": [
+        16.600000000000364,
+        16.699999999999818,
+        16.699999999999818,
+        16.600000000000364,
+        16.699999999999818,
+        16.59999999999991,
+        16.700000000000273,
+        16.699999999999818,
+        16.699999999999818,
+        16.600000000000364,
+        16.699999999999818,
+        16.59999999999991
+      ]
+    }
+  }
+}
