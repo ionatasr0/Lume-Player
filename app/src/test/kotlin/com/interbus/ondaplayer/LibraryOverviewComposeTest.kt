@@ -41,7 +41,7 @@ class LibraryOverviewComposeTest {
         }
         ui.onNodeWithText("À sua escolha").performScrollTo().performClick()
         ui.onNodeWithText("Confirmar escolha").performScrollTo().performClick()
-        ui.waitUntil(5000){events.any {it.optString("type")=="mode"}}
+        ui.waitUntil(5000){org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle();events.any {it.optString("type")=="mode"}}
         assertEquals("manual",LibraryModeStore(ui.activity).mode())
         ui.runOnIdle {host.mode("light")}
         ui.onNodeWithText("Adicionar todos os arquivos de áudio automaticamente").performScrollTo().performClick()
@@ -56,8 +56,15 @@ class LibraryOverviewComposeTest {
         ui.onNodeWithText("Editar pasta").performScrollTo().performClick()
         ui.onNodeWithContentDescription("Nome da pasta no Onda").performTextReplacement("Forró do Jooj")
         ui.onNodeWithText("Salvar nome").performScrollTo().performClick()
-        ui.waitUntil(5000){events.any {it.optString("type")=="folders"}}
+        ui.waitUntil(5000){org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle();events.any {it.optString("type")=="folders"}}
         assertEquals("Forró do Jooj",FolderPresentation.name(ui.activity,item));withExplorerRepository(ui.activity){assertEquals(0,it.saved().length())}
+        ui.runOnIdle {host.close()}
+    }
+
+    @Test fun nativeTrackInformationShowsRealFieldsAndLeavesUnknownTechnicalValuesUnknown() {
+        lateinit var host: LibraryExperienceHost
+        ui.runOnIdle {val root=android.widget.FrameLayout(ui.activity);val web=android.webkit.WebView(ui.activity);root.addView(web);ui.activity.setContentView(root);host=LibraryExperienceHost(ui.activity,root,web){};host.information("""{"id":"song","title":"Minha faixa","artist":"Artista","album":"Álbum","duration":125,"format":"FLAC","sampleRate":96000,"bitDepth":24,"nativeSource":{"uri":"content://media/external/audio/media/1"}}""","dark")}
+        ui.onNodeWithText("Minha faixa").assertExists();ui.onNodeWithText("2:05").assertExists();ui.onNodeWithText("96 kHz").performScrollTo().assertExists();ui.onNodeWithText("24 bits").performScrollTo().assertExists()
         ui.runOnIdle {host.close()}
     }
 

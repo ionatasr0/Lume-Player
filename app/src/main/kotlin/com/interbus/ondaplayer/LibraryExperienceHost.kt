@@ -39,6 +39,7 @@ internal class LibraryExperienceHost(private val activity: ComponentActivity,pri
     private var task: Job?=null
     private var signal: CancellationSignal?=null
     private var status by mutableStateOf("")
+    private var favorite by mutableStateOf(false)
     private var sharing by mutableStateOf(false)
     private var shareFiles by mutableStateOf(emptyList<ShareAudio>())
     private var sentBatches by mutableStateOf(setOf<Int>())
@@ -86,7 +87,8 @@ internal class LibraryExperienceHost(private val activity: ComponentActivity,pri
     }
     fun folder(raw: String,theme: String) {this.theme=OndaTheme.clean(theme);folder(JSONObject(raw))}
     private fun folder(item: JSONObject) {
-        shareFiles=emptyList();sentBatches=emptySet();sharing=false;status=""
+        shareFiles=emptyList();sentBatches=emptySet();sharing=false;status="";favorite=false
+        scope.launch { favorite=withContext(Dispatchers.IO){withExplorerRepository(activity){repo->repo.saved().objects().any {ExplorerRepository.key(it.getJSONObject("location"))==ExplorerRepository.key(item.getJSONObject("location"))}}}
         show {
             Title(FolderPresentation.name(activity,item))
             var rename by remember { mutableStateOf(false) };var value by remember { mutableStateOf(FolderPresentation.name(activity,item)) }
@@ -103,7 +105,7 @@ internal class LibraryExperienceHost(private val activity: ComponentActivity,pri
             }else{
                 Action("Abrir pasta"){dialog?.dismiss();emit("folder",item)}
                 Action("Editar pasta"){rename=true}
-                Action("Favoritar / remover dos favoritos"){ work {
+                Action(if(favorite)"Remover dos favoritos" else "Favoritar pasta"){ work {
                     withExplorerRepository(activity) { repo->val exists=repo.saved().objects().any { ExplorerRepository.key(it.getJSONObject("location"))==ExplorerRepository.key(item.getJSONObject("location")) };repo.change(if(exists)"remove" else "save",item) }
                     withContext(Dispatchers.Main){dialog?.dismiss();emit("folders",item)}
                 } }
@@ -122,6 +124,17 @@ internal class LibraryExperienceHost(private val activity: ComponentActivity,pri
                     }
                 }
             }
+        }
+    }
+    fun information(raw: String,theme: String) {
+        this.theme=OndaTheme.clean(theme)
+        val track=JSONObject(raw);val info=TrackInfo.from(track)
+        show {
+            Title("Informações da faixa")
+            val rows=listOf("Título" to info.titleOr("Não informado"),"Artista" to info.artistOr("Não informado"),"Álbum" to info.albumOr("Não informado"),"Duração" to (if(info.durationMs>0)info.durationLabel() else "Não informada"),"Formato" to (info.format ?: "Não informado"),"Taxa de amostragem" to AudioText.khz(info.sampleRate).ifEmpty { "Não informada" },"Profundidade de bits" to (if(info.bitDepth>0)"${info.bitDepth} bits" else "Não informada"),"Arquivo" to (info.fileName ?: "Não informado"),"Localização / URI" to track.optJSONObject("nativeSource")?.optString("uri").orEmpty().ifEmpty { "Não disponível" })
+            for((label,value) in rows){Copy(label);BasicText(value,style=TextStyle(Color(OndaPalette.forTheme(this.theme).text),fontSize=15.sp))}
+            Copy(if(track.optBoolean("formatVerified"))"Formato técnico verificado pelo leitor do arquivo." else "Somente dados disponíveis; valores técnicos ausentes não são estimados.")
+            if(!track.optBoolean("demo")&&!track.optBoolean("external"))Action("Editar informações / arquivo"){dialog?.dismiss();emit("editTrack",JSONObject().put("id",info.id))}
         }
     }
     private fun prepareShare(item: JSONObject) {
@@ -145,7 +158,7 @@ internal class LibraryExperienceHost(private val activity: ComponentActivity,pri
                 content();if(status.isNotEmpty())Copy(status);Action("Fechar"){window.dismiss()}
             }
         }
-        window.setOnDismissListener { task?.cancel();signal?.cancel() }
+        window.setOnDismissListener { task?.cancel();signal?.cancel();shareFiles=emptyList();sentBatches=emptySet() }
         window.show();window.window?.setBackgroundDrawableResource(android.R.color.transparent)
         window.window?.setLayout((activity.resources.displayMetrics.widthPixels*.94f).toInt(),ViewGroup.LayoutParams.WRAP_CONTENT)
     }

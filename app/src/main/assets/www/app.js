@@ -1152,7 +1152,7 @@ function setupWorkspace() {
   });
   // Objetivo 3: no APK, "Editar arquivo" abre a tela nativa (informações no arquivo, renomear, excluir).
   musicFile=setupMusicFile({getTracks:()=>state.tracks});
-  $('track-edit').addEventListener('click',()=>{const id=playlists.menuTrack;$('track-menu').close();if(musicFile.open(state.tracks.find(track=>track.id===id)))return;trackEditor.open(id);});
+  $('track-edit').addEventListener('click',()=>{const id=playlists.menuTrack;$('track-menu').close();const track=state.tracks.find(track=>track.id===id);if(globalThis.OndaAndroid?.showTrackInformation&&track){const {url,artwork,file,cover,...data}=track;globalThis.OndaAndroid.showTrackInformation(JSON.stringify(data),document.documentElement.dataset.theme||'dark');return;}if(musicFile.open(track))return;trackEditor.open(id);});
   globalThis.__ondaFileManager=async result=>{
     const track=state.tracks.find(t=>t.id===result?.id);if(!track)return;
     if(result.deleted){
@@ -1614,7 +1614,7 @@ $('settings-removed')?.addEventListener('click',restoreRemoved);updateRemovedSet
 libraryEngine=setupLibraryEngine({ready:()=>dbReady,onBatch:applyLibraryBatch,onComplete:finishLibrarySync,onFilter:value=>{libraryFlacOnly=value;renderLibrary();},notify:toast});
 // The native catalog replaces silent legacy scans; retain explicit opt-outs from older builds.
 globalThis.OndaAndroid?.configureCatalogDiscovery?.(state.autoAddDevice);
-if(globalThis.OndaAndroid?.configureCatalogDiscovery&&saved.autoAddDevice===false&&!localStorage.getItem('onda:catalog-preference-notice')){
+if(globalThis.OndaAndroid?.configureCatalogDiscovery&&saved.autoAddDevice===false&&!globalThis.OndaAndroid?.libraryMode&&!localStorage.getItem('onda:catalog-preference-notice')){
   localStorage.setItem('onda:catalog-preference-notice','1');
   dbReady.then(()=>toast('Atualização automática mantida desativada. Você pode ativar “Adicionar músicas novas sozinho” nas Configurações.',7000));
 }
@@ -1715,7 +1715,7 @@ dbReady.then(()=>globalThis.__ondaFolderShortcut());
 
 
 // Integrated library presentation: all new surfaces/policies are native Kotlin/Compose.
-libraryCompose=setupLibraryCompose({getModel:()=>({visible:state.section==='files'&&state.filter==='collection'&&!state.expanded&&!explorerOpen,theme:document.documentElement.dataset.theme,folders:savedExplorerFolders,playlists:(playlists?.records||[]).map(p=>({id:p.id,name:p.name,count:p.trackIds.length}))}),onAction:async event=>{
+libraryCompose=setupLibraryCompose({getModel:()=>({visible:state.section==='files'&&state.filter==='collection'&&!state.expanded&&!explorerOpen,theme:document.documentElement.dataset.theme,folders:savedExplorerFolders.map(({name,location,pinned})=>({name,location,pinned})),playlists:(playlists?.records||[]).map(p=>({id:p.id,name:p.name,count:p.trackIds.length}))}),onAction:async event=>{
   const item=event.item||{};
   if(event.type==='navigate'){state.query='';$('search').value='';setFilter(item.filter);}
   if(event.type==='explorer')globalThis.__ondaOpenExplorer();
@@ -1728,6 +1728,7 @@ libraryCompose=setupLibraryCompose({getModel:()=>({visible:state.section==='file
   if(event.type==='editPlaylist')playlists.openEditor(item.id);
   if(event.type==='playPlaylist'){const p=playlists.records.find(p=>p.id===item.id);const ids=p?.trackIds.filter(id=>state.tracks.some(t=>t.id===id&&(!t.availability||t.availability==='available')))||[];if(ids.length)chooseTrack(ids[0],ids,false);else toast('Nenhuma faixa desta playlist está disponível agora.');}
   if(event.type==='deselectFolder')globalThis.OndaAndroid?.deselectLibraryFolder?.(JSON.stringify(item));
+  if(event.type==='editTrack'){const track=state.tracks.find(t=>t.id===item.id);if(!musicFile.open(track))trackEditor.open(item.id);}
   if(event.type==='modePicker')libraryCompose?.mode();
   if(event.type==='mode'){
     state.autoAddDevice=item.mode==='automatic';saveSettings();updateSettingsPanel();

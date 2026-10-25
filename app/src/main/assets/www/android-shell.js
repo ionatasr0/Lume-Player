@@ -61,6 +61,7 @@ export function setupAndroidShell({getTracks,getPlaylists,getPreferredPlaylist,s
   }
   function showInfo(){
     const t=current();if(!t){notify('Escolha uma música primeiro.');return;}
+    if(globalThis.OndaAndroid?.showTrackInformation){const {id,title,artist,album,duration,format,sampleRate,bitDepth,channels,fileName,nativeSource,demo,external,formatVerified}=t;globalThis.OndaAndroid.showTrackInformation(JSON.stringify({id,title,artist,album,duration,format,sampleRate,bitDepth,channels,fileName,nativeSource,demo,external,formatVerified}),document.documentElement.dataset.theme||'dark');return;}
     $('track-info-title').textContent=t.title;
     const rows=[['Artista',t.artist||'Artista desconhecido'],['Álbum',t.album||'—'],['Duração',t.duration?formatTime(t.duration):'—'],['Formato',t.format||'Não identificado'],['Qualidade',formatTechnical(t)||'Não informada pelo arquivo'],['Arquivo',t.fileName||'Instrumental ONDA'],['Origem',t.demo?'Sessão ONDA':t.storageLabel||'Arquivo no aparelho'],...(sourceFolder(t)?[['Pasta',sourceFolder(t)]]:[]),['Identificação',t.formatVerified?'Cabeçalho do arquivo verificado':t.demo?'Demonstração incluída no app':'Dados disponíveis do arquivo']];
     $('track-info-fields').innerHTML=rows.map(([key,value])=>`<div><dt>${escape(key)}</dt><dd>${escape(value)}</dd></div>`).join('');

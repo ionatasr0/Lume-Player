@@ -147,6 +147,15 @@ class LibraryCatalogTest {
         repository.forceSnapshot();assertTrue(sequence()>seq)
         db.rawQuery("SELECT record FROM catalog_journal",null).use { assertTrue(it.moveToFirst());assertEquals("retained",JSONObject(it.getString(0)).getString("id")) }
     }
+    @Test fun manualModeKeepsExistingTracksAndRequiresSelectedFolderForNewInclusions() {
+        sync();LibraryModeStore(context).choose("manual");provider.ids=listOf(1,2,3);sync(force=true)
+        assertEquals(2,repository.records("media:external").size)
+        val directory=java.io.File(android.os.Environment.getExternalStorageDirectory(),"Music");directory.mkdirs()
+        LibrarySelectionStore(context).select(JSONObject().put("name","Music").put("location",NativeExplorer.mediaLocation("external","Music/")))
+        sync(force=true);assertEquals(3,repository.records("media:external").size)
+        LibrarySelectionStore(context).remove(NativeExplorer.mediaLocation("external","Music/"));provider.ids=listOf(1,2,3,4);sync(force=true)
+        assertEquals(3,repository.records("media:external").size);assertEquals(0,provider.opens)
+    }
     private fun modern(): Pair<MediaStoreCatalogSource,TestPlatform> {
         val platform=TestPlatform(context)
         return MediaStoreCatalogSource(context,db,platform) to platform

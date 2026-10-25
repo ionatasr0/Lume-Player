@@ -62,7 +62,7 @@ internal object AudioShareIntents {
     const val BATCH=80
     fun build(context: Context,files: List<ShareAudio>): Intent {
         require(files.isNotEmpty()&&files.size<=BATCH)
-        val uris=ArrayList(files.map { OndaAudioShareProvider.publish(context,it) })
+        val uris=ArrayList(OndaAudioShareProvider.publishAll(context,files))
         val send=Intent(if(uris.size==1)Intent.ACTION_SEND else Intent.ACTION_SEND_MULTIPLE).setType("audio/*").addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         if(uris.size==1)send.putExtra(Intent.EXTRA_STREAM,uris[0]) else send.putParcelableArrayListExtra(Intent.EXTRA_STREAM,uris)
         send.clipData=ClipData.newUri(context.contentResolver,"Áudios do Onda",uris[0]).apply { uris.drop(1).forEach { addItem(ClipData.Item(it)) } }

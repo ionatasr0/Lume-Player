@@ -15,15 +15,21 @@ class OndaAudioShareProvider: ContentProvider() {
     companion object {
         private const val AUTHORITY="com.interbus.ondaplayer.audio-share"
         private const val TTL=24*60*60*1000L
-        internal fun publish(context: Context,file: ShareAudio): Uri {
-            require(file.uri.scheme=="content")
+        internal fun publish(context: Context,file: ShareAudio): Uri=publishAll(context,listOf(file)).single()
+        internal fun publishAll(context: Context,files: List<ShareAudio>): List<Uri> {
+            require(files.all {it.uri.scheme=="content"})
             val prefs=context.getSharedPreferences("onda_audio_share_tokens",Context.MODE_PRIVATE)
-            val now=System.currentTimeMillis();val edit=prefs.edit()
-            for((key,value) in prefs.all)try { if(now-JSONObject(value.toString()).getLong("time")>TTL)edit.remove(key) }catch(_: Exception){edit.remove(key)}
-            val token=UUID.randomUUID().toString()
-            edit.putString(token,JSONObject().put("uri",file.uri.toString()).put("name",file.name).put("size",file.size).put("mime",file.mime).put("time",now).toString())
-            check(edit.commit());return Uri.parse("content://$AUTHORITY/$token")
+            val now=System.currentTimeMillis();val edit=prefs.edit();var live=0
+            for((key,value) in prefs.all)try {if(now-JSONObject(value.toString()).getLong("time")>TTL)edit.remove(key) else live++}catch(_: Exception){edit.remove(key)}
+            require(live+files.size<=20000){"Limite temporário de compartilhamento atingido. Aguarde os compartilhamentos anteriores expirarem."}
+            val uris=files.map {file->
+                val token=UUID.randomUUID().toString()
+                edit.putString(token,JSONObject().put("uri",file.uri.toString()).put("name",file.name).put("size",file.size).put("mime",file.mime).put("time",now).toString())
+                Uri.parse("content://$AUTHORITY/$token")
+            }
+            check(edit.commit());return uris
         }
+
     }
     override fun onCreate()=true
     private fun record(uri: Uri): JSONObject {

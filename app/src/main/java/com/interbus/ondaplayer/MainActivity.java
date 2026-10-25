@@ -605,6 +605,7 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
     @JavascriptInterface public String miniGesture(double dx,double dy,double elapsed,double width){return MiniGesturePolicy.decide(dx,dy,elapsed,width);}
     @JavascriptInterface public void libraryOverview(String json){if(json!=null&&json.length()<524288)main.post(()->{try{libraryExperience.overview(json);}catch(Exception ignored){}});}
     @JavascriptInterface public void showLibraryMode(String theme){main.post(()->libraryExperience.mode(theme));}
+    @JavascriptInterface public void showTrackInformation(String json,String theme){if(json!=null&&json.length()<32768)main.post(()->{try{libraryExperience.information(json,theme);}catch(Exception ignored){}});}
     @JavascriptInterface public void showFolderActions(String json,String theme){if(json!=null&&json.length()<32768)main.post(()->{try{libraryExperience.folder(json,theme);}catch(Exception ignored){}});}
     @JavascriptInterface public boolean ambientMotionAllowed(){return BackdropEnvironment.motionAllowed(MainActivity.this);}
     @JavascriptInterface public void prepareAmbient(String request,String data,String level){if(validId(request)&&data!=null&&data.length()<400001)main.post(()->adaptiveBackdrop.prepare(request,data,level));}
