@@ -68,6 +68,8 @@ internal class MediaStoreCatalogSource @JvmOverloads constructor(private val con
                     var relative=c.text(pathColumn)
                     if(!modern) relative=MusicScanPolicy.relativePath(relative,MusicStorage.roots(context),scope=="device") ?: ""
                     val path=if(modern) relative+name else relative
+                    val candidateUri=ContentUris.withAppendedId(collection,after)
+                    if(LibraryModeStore(context).mode()=="manual" && key !in existing && !LibrarySelectionStore(context).accepts(volume,relative) && known.none { it.optJSONObject("nativeSource")?.optString("uri")==candidateUri.toString() })continue
                     val accepted=MusicScanPolicy.allowed(path,scope=="device") && LibraryScanPolicy.audio(name,mime) && !mime.startsWith("video/") && c.number("_size")>0 && c.number("is_pending")==0L && c.number("is_trashed")==0L && c.number("is_ringtone")==0L && c.number("is_alarm")==0L && c.number("is_notification")==0L
                     if(!accepted) { existing[key]?.let { found[key]=JSONObject(it.toString()).put("availability","excluded") }; continue }
                     val uri=ContentUris.withAppendedId(collection,after)

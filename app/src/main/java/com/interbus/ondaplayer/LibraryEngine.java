@@ -47,8 +47,8 @@ final class LibraryEngine {
   private static String value(Cursor c,String column){int i=c.getColumnIndex(column);return i<0||c.isNull(i)?"":c.getString(i);}
   private static long number(Cursor c,String column){int i=c.getColumnIndex(column);return i<0||c.isNull(i)?0:c.getLong(i);}
   private void migrateFolders(SQLiteDatabase db){
-    if(preferences.getBoolean("foldersMigrated",false))return;
-    for(Uri tree:NativeMusicFiles.knownTrees(context))putFolder(db,tree,tree.getLastPathSegment());
+    if(preferences.getBoolean("foldersMigrated",false)||new LibraryModeStore(context).mode().isEmpty())return;
+    if(!"manual".equals(new LibraryModeStore(context).mode()))for(Uri tree:NativeMusicFiles.knownTrees(context))putFolder(db,tree,tree.getLastPathSegment());
     preferences.edit().putBoolean("foldersMigrated",true).commit();
   }
   private void putFolder(SQLiteDatabase db,Uri tree,String name){
@@ -58,7 +58,7 @@ final class LibraryEngine {
     JSONArray folders=new JSONArray();Set<String> availableFolders=new HashSet<>();
     try(Cursor c=db.rawQuery("SELECT * FROM folders ORDER BY name COLLATE NOCASE",null)){while(c.moveToNext()){
       String uri=value(c,"uri"),state=value(c,"state"),error=value(c,"error");
-      if(!NativeMusicFiles.hasTreePermission(context,Uri.parse(uri))){state="permission";error="Permissão de leitura revogada. Adicione esta pasta novamente.";}
+      if(!NativeMusicFiles.hasTreePermission(context,LibrarySelectionStore.tree(Uri.parse(uri)))){state="permission";error="Permissão de leitura revogada. Adicione esta pasta novamente.";}
       long count=0;try(Cursor n=db.rawQuery("SELECT COUNT(*) FROM membership WHERE folder=? AND state='available'",new String[]{uri})){if(n.moveToFirst())count=n.getLong(0);}
       if("available".equals(state))availableFolders.add(uri);
       folders.put(new JSONObject().put("uri",uri).put("name",value(c,"name")).put("state",state).put("error",error).put("count",count).put("lastScan",number(c,"last_scan")));
@@ -70,7 +70,7 @@ final class LibraryEngine {
   void configure(String request,boolean automatic,boolean recursive){worker.execute(()->{try{preferences.edit().putBoolean("automatic",automatic).putBoolean("recursive",recursive).commit();emit(request,"done","status",status(index.getWritableDatabase()));}catch(Exception e){error(request,"Não foi possível salvar as opções da biblioteca.");}});}
   void addFolder(String request,Uri tree){worker.execute(()->{try{
     SQLiteDatabase db=index.getWritableDatabase();migrateFolders(db);String name="Pasta de músicas";
-    Uri root=DocumentsContract.buildDocumentUriUsingTree(tree,DocumentsContract.getTreeDocumentId(tree));
+    Uri root=DocumentsContract.buildDocumentUriUsingTree(LibrarySelectionStore.tree(tree),LibrarySelectionStore.root(tree));
     try(Cursor c=context.getContentResolver().query(root,new String[]{DocumentsContract.Document.COLUMN_DISPLAY_NAME},null,null,null)){if(c!=null&&c.moveToFirst())name=c.getString(0);}
     putFolder(db,tree,name);coordinator.refreshTrees(context);emit(request,"done","status",status(db));
   }catch(Exception e){error(request,"A pasta foi autorizada, mas não pôde ser lida. Confira o cartão ou selecione a pasta novamente.");}});}
@@ -103,8 +103,9 @@ final class LibraryEngine {
       db=index.getWritableDatabase();migrateFolders(db);
       long now=System.currentTimeMillis();
       journalSent=0;replay(db,request);
+      if(new LibraryModeStore(context).mode().isEmpty()&&!force){emit(request,"done","skipped",true,"status",status(db));return;}
       boolean dirty=coordinator.takeDirty();int mediaExamined=0;
-      if(force||preferences.getBoolean("automatic",true)&&preferences.getBoolean("deviceAutomatic",false)){
+      if(force||preferences.getBoolean("automatic",true)&&(preferences.getBoolean("deviceAutomatic",false)||"manual".equals(new LibraryModeStore(context).mode()))){
         android.os.CancellationSignal signal=new android.os.CancellationSignal();activeQuery=signal;
         try{mediaExamined=new MediaStoreCatalogSource(context,db).sync(force,dirty,signal);}finally{activeQuery=null;}
         replay(db,request);
@@ -130,9 +131,9 @@ final class LibraryEngine {
   private void progress(String request,String folder){long now=android.os.SystemClock.elapsedRealtime();if(now-lastProgress<120)return;lastProgress=now;emit(request,"progress","folder",folder,"processed",examined,"reused",reused,"changed",changed,"errors",errors);}
   private void folderState(SQLiteDatabase db,String folder,String state,String error,long time){ContentValues v=new ContentValues();v.put("state",state);v.put("error",error);if(time>0)v.put("last_scan",time);db.update("folders",v,"uri=?",new String[]{folder});}
   private void scanFolder(SQLiteDatabase db,String request,Uri tree,long generation,Map<String,String> hashIds,Map<String,JSONObject> identityRecords)throws Exception{
-    String folder=tree.toString();int folderErrors=0;
+    String folder=tree.toString(),selectedRoot=LibrarySelectionStore.root(tree);tree=LibrarySelectionStore.tree(tree);int folderErrors=0;
     if(!NativeMusicFiles.hasTreePermission(context,tree)){errors++;folderState(db,folder,"permission","Permissão revogada. Adicione esta pasta novamente.",0);return;}
-    String root=DocumentsContract.getTreeDocumentId(tree);Deque<String> pending=new ArrayDeque<>();Set<String> visited=new HashSet<>();Map<String,Integer> depths=new HashMap<>();depths.put(root,0);pending.add(root);
+    String root=selectedRoot;Deque<String> pending=new ArrayDeque<>();Set<String> visited=new HashSet<>();Map<String,Integer> depths=new HashMap<>();depths.put(root,0);pending.add(root);
     boolean recursive=preferences.getBoolean("recursive",true);
     while(!pending.isEmpty()){
       check();String parent=pending.removeFirst();if(!visited.add(parent))continue;

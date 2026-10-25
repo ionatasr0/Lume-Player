@@ -16,7 +16,7 @@ import java.lang.ref.WeakReference;
 import java.util.*;
 import org.json.JSONObject;
 
-public final class MainActivity extends Activity {
+public final class MainActivity extends androidx.activity.ComponentActivity {
   static boolean hasPlayableTrack(Context context,String id){
     return validId(id)&&(ExternalOpen.has(id)||NativeMusicFiles.uri(context,id)!=null||(!NativeMusicFiles.referenced(context,id)||NativeMusicFiles.legacyFallback(context,id))&&musicFile(context,id).isFile()||OndaVault.has(context,id));
   }
@@ -36,6 +36,8 @@ public final class MainActivity extends Activity {
   private final java.util.concurrent.ExecutorService externalReader=java.util.concurrent.Executors.newSingleThreadExecutor();
   private AndroidMusicDiscovery musicDiscovery;
   private LibraryEngine libraryEngine;
+  private LibraryExperienceHost libraryExperience;
+  private AdaptiveBackdrop adaptiveBackdrop;
   private NativeExplorer explorer;
   private String pendingExplorerTree,pendingExplorerPermission;
   private OndaVault vault;
@@ -176,6 +178,8 @@ public final class MainActivity extends Activity {
     });
     root.addView(web,new FrameLayout.LayoutParams(-1,-1));
     setContentView(root);
+    libraryExperience=new LibraryExperienceHost(this,root,web,event->main.post(()->{if(web!=null)web.evaluateJavascript("window.__ondaIntegratedEvent && window.__ondaIntegratedEvent("+event.toString()+")",null);}));
+    adaptiveBackdrop=new AdaptiveBackdrop(event->main.post(()->{if(web!=null)web.evaluateJavascript("window.__ondaAmbientResult && window.__ondaAmbientResult("+event.toString()+")",null);}));
     web.loadUrl(ORIGIN+"assets/www/index.html");
   }
 
@@ -395,6 +399,7 @@ public final class MainActivity extends Activity {
     if(trimmer!=null)trimmer.cancel();
     if(lyrics!=null)lyrics.close();
     if(folderShortcuts!=null)folderShortcuts.close();
+    if(libraryExperience!=null)libraryExperience.close();if(adaptiveBackdrop!=null)adaptiveBackdrop.close();
     if(libraryEngine!=null)libraryEngine.close();
     if(explorer!=null)explorer.close();
     if(vault!=null)vault.close();
@@ -594,6 +599,15 @@ public final class MainActivity extends Activity {
     });}
     @JavascriptInterface public void configureCatalogDiscovery(boolean enabled){libraryEngine.configureDiscovery(enabled);}
     @JavascriptInterface public void acknowledgeLibraryChanges(String sequence){try{String[] range=sequence.split(":",2);if(range.length==2)libraryEngine.ack(Long.parseLong(range[0]),Long.parseLong(range[1]));}catch(NumberFormatException ignored){}}
+    @JavascriptInterface public void deselectLibraryFolder(String json){if(json!=null&&json.length()<32768)externalReader.execute(()->{try{JSONObject loc=new JSONObject(json).getJSONObject("location");new LibrarySelectionStore(MainActivity.this).remove(loc);if("tree".equals(loc.optString("kind")))libraryEngine.removeFolder("catalog-selection",LibrarySelectionStore.descriptor(loc).toString());}catch(Exception ignored){}});}
+    @JavascriptInterface public void selectLibraryFolder(String json){if(json!=null&&json.length()<32768)externalReader.execute(()->{try{JSONObject item=new JSONObject(json);new LibrarySelectionStore(MainActivity.this).select(item);JSONObject loc=item.getJSONObject("location");if("tree".equals(loc.optString("kind")))libraryEngine.addFolder("catalog-selection",LibrarySelectionStore.descriptor(loc));libraryEngine.storageChanged();}catch(Exception ignored){}});}
+    @JavascriptInterface public String libraryMode(){return new LibraryModeStore(MainActivity.this).snapshot().toString();}
+    @JavascriptInterface public String miniGesture(double dx,double dy,double elapsed,double width){return MiniGesturePolicy.decide(dx,dy,elapsed,width);}
+    @JavascriptInterface public void libraryOverview(String json){if(json!=null&&json.length()<524288)main.post(()->{try{libraryExperience.overview(json);}catch(Exception ignored){}});}
+    @JavascriptInterface public void showLibraryMode(String theme){main.post(()->libraryExperience.mode(theme));}
+    @JavascriptInterface public void showFolderActions(String json,String theme){if(json!=null&&json.length()<32768)main.post(()->{try{libraryExperience.folder(json,theme);}catch(Exception ignored){}});}
+    @JavascriptInterface public void prepareAmbient(String request,String data,String level){if(validId(request)&&data!=null&&data.length()<400001)main.post(()->adaptiveBackdrop.prepare(request,data,level));}
+    @JavascriptInterface public void cancelAmbient(){main.post(()->adaptiveBackdrop.cancel());}
     @JavascriptInterface public void libraryStatus(String request){if(validId(request))libraryEngine.status(request);}
     @JavascriptInterface public void syncLibrary(String request,boolean force,boolean launch){if(validId(request))libraryEngine.sync(request,force,launch);}
     @JavascriptInterface public void configureLibrary(String request,boolean automatic,boolean recursive){if(validId(request))libraryEngine.configure(request,automatic,recursive);}

@@ -13,8 +13,11 @@ export function setupAmbient({panel,getTrack,initial,motionEnabled}){
   const host=document.createElement('div');host.className='player-ambient';host.setAttribute('aria-hidden','true');
   const layers=[0,1].map(()=>{const layer=document.createElement('div');layer.className='ambient-layer';host.append(layer);return layer;});
   panel.prepend(host);
+  const native=globalThis.OndaAndroid;
   let style=cleanBackground(initial),key='',serial=0,current=0;
-  const cache=new Map();
+  const cache=new Map();let nativePending=null;
+  globalThis.__ondaAmbientResult=result=>{if(result.requestId!==nativePending?.request)return;const {generation,next}=nativePending;nativePending=null;if(generation!==serial)return;const value=result.missing?null:{url:result.url,rgb:result.rgb};cache.set(next,value);if(cache.size>12)cache.delete(cache.keys().next().value);apply(value);};
+  document.addEventListener('visibilitychange',()=>{if(document.hidden){native?.cancelAmbient?.();serial++;key='';}});
   function apply(value){
     panel.dataset.hasArt=String(!!value);panel.dataset.background=style;
     if(value)panel.style.setProperty('--art-rgb',value.rgb.join(' '));else panel.style.removeProperty('--art-rgb');
@@ -38,6 +41,12 @@ export function setupAmbient({panel,getTrack,initial,motionEnabled}){
     image.onload=()=>{
       if(generation!==serial)return;
       try{
+        if(native?.prepareAmbient){
+          // Only serialize a bounded artwork sample. Palette, blur and color processing are Kotlin.
+          const source=document.createElement('canvas');source.width=source.height=256;
+          source.getContext('2d').drawImage(image,0,0,256,256);
+          const request='ambient-'+generation+'-'+Date.now().toString(36);nativePending={request,generation,next};native.prepareAmbient(request,source.toDataURL('image/jpeg',.88),'INTENSE');return;
+        }
         const sample=document.createElement('canvas');sample.width=sample.height=32;
         const ctx=sample.getContext('2d',{willReadFrequently:true});ctx.drawImage(image,0,0,32,32);
         const rgb=averageColor(ctx.getImageData(0,0,32,32).data);
@@ -53,5 +62,5 @@ export function setupAmbient({panel,getTrack,initial,motionEnabled}){
     };
     image.onerror=()=>{if(generation===serial){cache.set(next,null);apply(null);}};image.src=art;
   }
-  return {refresh,setStyle(value){style=cleanBackground(value);if(style==='off'){serial++;key='';apply(null);}refresh();}};
+  return {refresh,setStyle(value){style=cleanBackground(value);if(style==='off'){serial++;key='';native?.cancelAmbient?.();apply(null);}refresh();}};
 }

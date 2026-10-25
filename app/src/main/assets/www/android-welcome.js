@@ -77,7 +77,7 @@ export function setupWelcome({getTracks,discovery,explorer={},autoAdd=()=>false,
 
   // Recepção: aparece uma vez (também para quem atualiza, para escolher o nome e a biblioteca).
   const dialog=doc.createElement('dialog');dialog.id='welcome';dialog.className='welcome';dialog.setAttribute('aria-labelledby','welcome-title');
-  const libraryStep=nativeScope?`
+  const libraryStep=nativeScope&&!bridge?.showLibraryMode?`
     <section class="welcome-step" data-step="library" hidden>
       <p class="welcome-eyebrow">SUA BIBLIOTECA</p><h2>Onde estão suas músicas?</h2>
       <p class="welcome-text">Você pode mudar isso depois em Configurações.</p>
@@ -157,6 +157,7 @@ export function setupWelcome({getTracks,discovery,explorer={},autoAdd=()=>false,
     profile.welcomed=true;save();renderGreeting();
     if(dialog.open)dialog.close();
     if(skipped||!nativeScope||keepLibrary)return;
+    if(bridge?.showLibraryMode){bridge.showLibraryMode(doc.documentElement.dataset.theme||'dark');return;}
     setScope(choice);
     // A ação só começa depois de fechar a recepção: o Android pode pedir permissão.
     // 2026: as duas escolhas abrem o Onda Explorer (Pastas › Adicionar músicas), não o diálogo antigo.

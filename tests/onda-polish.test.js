@@ -68,8 +68,8 @@ test('Explorer: cores só pelo tema, uma ação principal, resto no "⋯"',()=>{
   // 1.0.3: a seleção saiu; a ação da pasta é a estrela (favoritar = pôr na biblioteca).
   assert.doesNotMatch(js,/explorer-select-all|explorer-import-selected/,'sem seleção por caixas');
   assert.match(js,/id="explorer-play-all" class="primary-button"/);assert.match(js,/id="explorer-favorite" class="subtle-button explorer-favorite"/);
-  assert.match(js,/menu\('Mais opções do Explorer','<button[^']*id="explorer-pick"/,'Selecionar arquivos fica no menu');
-  assert.match(js,/<summary>Saiba mais<\/summary>/,'explicação longa recolhida');
+  assert.doesNotMatch(js,/menu\('Mais opções do Explorer'/);assert.match(js,/id="explorer-pick"/,'Seleção de arquivos continua acessível');
+  assert.match(js,/<summary>Não encontrou uma pasta\?<\/summary>/,'explicação longa recolhida');
   assert.match(js,/getElementById\('files-screen'\)\.append\(panel\)/,'Explorer mora dentro de Pastas');
 });
 

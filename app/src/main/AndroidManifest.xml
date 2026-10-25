@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android" xmlns:tools="http://schemas.android.com/tools" android:versionCode="42" android:versionName="1.0.3">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" xmlns:tools="http://schemas.android.com/tools" android:versionCode="43" android:versionName="1.0.3">
   <uses-sdk android:minSdkVersion="26" android:targetSdkVersion="36" />
   <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
   <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
@@ -44,6 +44,7 @@
       <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE"/></intent-filter>
       <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_onda_compact"/>
     </receiver>
+    <provider android:name=".OndaAudioShareProvider" android:authorities="com.interbus.ondaplayer.audio-share" android:exported="false" android:grantUriPermissions="true" />
     <provider android:name=".OndaShareFileProvider" android:authorities="com.interbus.ondaplayer.share" android:exported="false" android:grantUriPermissions="true" />
     <service android:name=".PlaybackService" android:exported="true" android:foregroundServiceType="mediaPlayback" android:stopWithTask="false"><intent-filter><action android:name="androidx.media3.session.MediaSessionService" /></intent-filter></service>
   </application>

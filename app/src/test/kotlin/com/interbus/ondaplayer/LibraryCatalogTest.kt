@@ -25,6 +25,7 @@ class LibraryCatalogTest {
     @Before fun setup() {
         context=RuntimeEnvironment.getApplication()
         Shadows.shadowOf(context as android.app.Application).grantPermissions(android.Manifest.permission.READ_EXTERNAL_STORAGE,android.Manifest.permission.READ_MEDIA_AUDIO)
+        LibraryModeStore(context).choose("automatic")
         NativeMusicFiles.setScope(context,"device")
         db=SQLiteDatabase.create(null); LibraryCatalogRepository.migrate(db); repository=LibraryCatalogRepository(context,db)
         provider=Provider(); provider.attachInfo(context,android.content.pm.ProviderInfo().apply { authority="media" })

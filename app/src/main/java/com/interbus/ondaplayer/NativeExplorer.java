@@ -32,7 +32,7 @@ final class NativeExplorer {
     void check()throws InterruptedIOException{if(cancelled.get()||Thread.currentThread().isInterrupted())throw new InterruptedIOException();}
     void add(JSONObject row)throws Exception{check();batch.put(row);if(batch.length()>=100||batch.toString().length()>131072){while(!slots.tryAcquire(100,TimeUnit.MILLISECONDS))check();check();emit(request,"batch","items",batch,"sequence",sequence++);batch=new JSONArray();}}
   }
-  private void listed(JSONObject row)throws Exception{Listing l=listing.get();if(l!=null)l.add(row);}
+  private void listed(JSONObject row)throws Exception{FolderPresentation.label(context,row);Listing l=listing.get();if(l!=null)l.add(row);}
   private void listingCheck()throws InterruptedIOException{Listing l=listing.get();if(l!=null)l.check();else if(Thread.currentThread().isInterrupted())throw new InterruptedIOException();}
   void acknowledgeList(String request){Listing l=listings.get(request);if(l!=null&&l.slots.availablePermits()<2)l.slots.release();}
   void cancelList(String request){Listing l=listings.get(request);if(l!=null){l.cancelled.set(true);l.signal.cancel();}}
@@ -48,7 +48,7 @@ final class NativeExplorer {
   private static final String[] DOCUMENT_COLUMNS={DocumentsContract.Document.COLUMN_DOCUMENT_ID,DocumentsContract.Document.COLUMN_DISPLAY_NAME,DocumentsContract.Document.COLUMN_MIME_TYPE,DocumentsContract.Document.COLUMN_SIZE,DocumentsContract.Document.COLUMN_LAST_MODIFIED,DocumentsContract.Document.COLUMN_FLAGS};
   NativeExplorer(Context c,AndroidMusicDiscovery m,Listener l){this(c,m::readLibraryMetadata,l);}
   NativeExplorer(Context c,MetadataReader m,Listener l){context=c.getApplicationContext();metadata=m;listener=l;repository=new ExplorerRepository(context);}
-  private void emit(String request,String type,Object... fields){try{JSONObject o=new JSONObject().put("requestId",request).put("type",type);for(int i=0;i<fields.length;i+=2)o.put((String)fields[i],fields[i+1]);listener.send(o);}catch(JSONException ignored){}}
+  private void emit(String request,String type,Object... fields){try{JSONObject o=new JSONObject().put("requestId",request).put("type",type);for(int i=0;i<fields.length;i+=2){Object value=fields[i+1];if(value instanceof JSONArray){JSONArray rows=(JSONArray)value;for(int n=0;n<rows.length();n++)if(rows.optJSONObject(n)!=null)FolderPresentation.label(context,rows.optJSONObject(n));}o.put((String)fields[i],value);}listener.send(o);}catch(JSONException ignored){}}
   void error(String request,String message){emit(request,"error","message",message);}
   void selectedTree(String request,Uri tree){worker.execute(()->{try{emit(request,"done","location",treeLocation(tree,DocumentsContract.getTreeDocumentId(tree)),"name",documentName(tree));}catch(Exception e){error(request,"Pasta indisponível. Selecione-a novamente.");}});}
   static JSONObject treeLocation(Uri tree,String id)throws JSONException{return new JSONObject().put("kind","tree").put("treeUri",tree.toString()).put("documentId",id);}

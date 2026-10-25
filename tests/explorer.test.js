@@ -45,7 +45,7 @@ test('bridge commits batches in order before done/cancel and propagates a failed
  await assert.rejects(bridge.import([],false,false,{batch:()=>{throw Error('storage failure');}}),/storage failure/);
 });
 const tick=()=>new Promise(r=>setTimeout(r,5));
-test('functional UI: real bridge rows, search, filters, single add, star = recursive add, unstar keeps songs, cancel twice and revoked access',async()=>{
+test('functional UI: real bridge rows, search, filters, single add, star saves, explicit action adds recursively, unstar keeps songs, cancel twice and revoked access',async()=>{
  const dom=new JSDOM('<div id="files-screen"></div>',{url:'https://appassets.androidplatform.net/'}),doc=dom.window.document;
  const beforeStorage=globalThis.localStorage;globalThis.localStorage=dom.window.localStorage;
  dom.window.HTMLDialogElement.prototype.showModal=function(){this.open=true;};dom.window.HTMLDialogElement.prototype.close=function(){this.open=false;};
@@ -66,7 +66,7 @@ test('functional UI: real bridge rows, search, filters, single add, star = recur
    send(pending,{type:'batch',items:[ref('a')]});send(pending,{type:'done'});await tick();assert.equal(batches.length,1);assert.match(doc.getElementById('explorer-status').textContent,/1 música adicionada/);
    for(let n=0;n<2;n++){
      // Star = favorite folder + add its songs with subfolders.
-     doc.getElementById('explorer-star').click();await tick();assert.equal(loadExplorerFavorites(globalThis.localStorage).length,1);assert.equal(imports.at(-1).recursive,true);assert.equal(imports.at(-1).nodes[0].directory,true);assert.equal(ui.busy,true);
+     doc.getElementById('explorer-star').click();await tick();assert.equal(loadExplorerFavorites(globalThis.localStorage).length,1);assert.equal(ui.busy,false);const inclusion=ui.include(tree);await tick();assert.equal(imports.at(-1).recursive,true);assert.equal(imports.at(-1).nodes[0].directory,true);assert.equal(ui.busy,true);
      assert.equal(ui.back(),true);assert.equal(doc.getElementById('explorer-roots').hidden,false,'navigation remains available during import');doc.getElementById('explorer-cancel').click();await tick();assert.equal(ui.busy,false);assert.equal(doc.getElementById('explorer-cancel').disabled,false);doc.querySelector('#explorer-volumes button').click();await tick();
      if(n===0){const count=imports.length;doc.getElementById('explorer-favorite').click();await tick();assert.equal(loadExplorerFavorites(globalThis.localStorage).length,0,'unstar removes only the folder');assert.equal(imports.length,count,'unstar never imports');}
    }
@@ -84,7 +84,7 @@ test('automatic scan, Explorer and explicit imports share a serial mutation queu
 });
 
 
-test('progressive rows appear before done; star adds the folder once, play actions never import music',async()=>{
+test('progressive rows appear before done; star saves without adding, play actions never import music',async()=>{
  const dom=new JSDOM('<div id="files-screen"></div>',{url:'https://appassets.androidplatform.net/'}),doc=dom.window.document,previous=globalThis.localStorage;globalThis.localStorage=dom.window.localStorage;
  const loc={kind:'media',volume:'external_primary',path:'Music/'},saved=[],played=[],events=[];let pending=null,imports=0;
  const send=(id,data)=>queueMicrotask(()=>globalThis.__ondaExplorerEvent({requestId:id,...data}));
@@ -95,8 +95,8 @@ test('progressive rows appear before done; star adds the folder once, play actio
   ui.activate();await tick();doc.querySelector('#explorer-volumes button').click();await tick();assert.equal(doc.querySelectorAll('#explorer-entries .explorer-file').length,1);assert.equal(events[0][0],'ack');assert.equal(doc.getElementById('explorer-play-all').disabled,true);
   panel.hidden=false;const focused=doc.querySelector('.explorer-file');focused.focus();
   send(pending,{type:'done',items:[entries[1]],complete:true});await tick();assert.equal(doc.querySelectorAll('#explorer-entries .explorer-file').length,2);assert.equal(doc.getElementById('explorer-play-all').disabled,false);assert.equal(doc.querySelector('.explorer-file'),focused);assert.equal(doc.activeElement,focused,'streaming preserves keyboard focus');
-  doc.getElementById('explorer-star').click();await tick();assert.equal(saved.length,1);assert.deepEqual(saved[0].location,loc);assert.equal(imports,1,'1.0.3: star adds the folder');
+  doc.getElementById('explorer-star').click();await tick();assert.equal(saved.length,1);assert.deepEqual(saved[0].location,loc);assert.equal(imports,0,'favorite never imports music');
   doc.getElementById('explorer-play-all').click();await tick();await tick();assert.equal(played.at(-1).list.length,2);assert.equal(played[0].options.origin,'Music');
-  doc.getElementById('explorer-shuffle').click();await tick();await tick();assert.equal(played.at(-1).options.shuffle,true);assert.equal(imports,1,'playing never imports');assert.equal(ui.back(),true);assert.ok(doc.getElementById('explorer-favorites').textContent.includes('Music'));
+  doc.getElementById('explorer-shuffle').click();await tick();await tick();assert.equal(played.at(-1).options.shuffle,true);assert.equal(imports,0,'playing never imports');assert.equal(ui.back(),true);assert.ok(doc.getElementById('explorer-favorites').textContent.includes('Music'));
  }finally{globalThis.localStorage=previous;dom.window.close();}
 });

@@ -37,8 +37,8 @@ export function setupPlayerBeta({player,storage=globalThis.localStorage,landscap
   const place=()=>{
     if(!tools||!queixo||!home)return;
     const wide=!!landscape?.matches;
-    if(wide&&queixo.parentNode!==tools)tools.append(queixo);
-    else if(!wide&&queixo.parentNode!==home)home.insertBefore(queixo,anchor&&anchor.parentNode===home?anchor:null);
+    if(false&&wide&&queixo.parentNode!==tools)tools.append(queixo);
+    else if(queixo.parentNode!==home)home.insertBefore(queixo,anchor&&anchor.parentNode===home?anchor:null);
     player.dataset.betaLayout=wide?'landscape':'portrait';
   };
   place();

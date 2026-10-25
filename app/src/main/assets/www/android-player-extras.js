@@ -115,7 +115,7 @@ export function setupSleepTimer({media,buttons,dialog,notify}){
     if(text===label&&active===wasActive)return;
     label=text;
     for(const button of buttons){
-      button.querySelector('span').textContent=text;
+      const label=button.querySelector('span');if(label)label.textContent=text;
       button.setAttribute('aria-pressed',String(active));
       button.setAttribute('aria-label',active?`Temporizador: ${state.mode==='track'?'para no fim da música':`para em ${text}`}. Toque para mudar.`:'Temporizador');
     }

@@ -56,15 +56,15 @@ const sym=(id,cls='')=>`<svg aria-hidden="true"${cls?` class="${cls}"`:''}><use 
 const menu=(label,items)=>`<details class="onda-menu"><summary class="icon-button" aria-label="${label}">${sym('i-more')}</summary><div class="onda-menu-list" role="menu">${items}</div></details>`;
 export function createExplorerPanel(doc=globalThis.document){
   const panel=doc.createElement('section');panel.id='explorer-screen';panel.className='explorer-screen';panel.tabIndex=-1;panel.hidden=true;panel.setAttribute('aria-labelledby','explorer-title');
-  panel.innerHTML=`<header class="explorer-top"><button type="button" class="icon-button" id="explorer-close" aria-label="Voltar para Pastas" hidden>${sym('i-arrow','is-back')}</button><div class="explorer-title"><h2 id="explorer-title">No aparelho</h2><p id="explorer-subtitle">Toque para ouvir. A estrela põe a pasta na biblioteca.</p></div>
-  ${menu('Mais opções do Explorer','<button type="button" role="menuitem" id="explorer-pick">Selecionar arquivos…</button><button type="button" role="menuitem" id="explorer-refresh">Atualizar</button>')}</header>
+  panel.innerHTML=`<header class="explorer-top"><button type="button" class="icon-button" id="explorer-close" aria-label="Voltar para Pastas" hidden>${sym('i-arrow','is-back')}</button><div class="explorer-title"><h2 id="explorer-title">No aparelho</h2><p id="explorer-subtitle">Toque para ouvir. Favorite pastas ou selecione os áudios que deseja adicionar.</p></div>
+  </header><div class="explorer-actions"><button type="button" class="subtle-button" id="explorer-pick">Selecionar arquivos</button><button type="button" class="icon-button" id="explorer-refresh" aria-label="Atualizar">${sym('i-refresh')}</button></div>
   <section id="explorer-roots"><button type="button" id="explorer-permission" class="explorer-banner"><span class="folder-row-icon">${sym('i-headphones')}</span><span><strong>Permitir acesso aos áudios</strong><small>Para ver as pastas do armazenamento interno e do cartão SD.</small></span>${sym('i-arrow')}</button>
   <div id="explorer-everything" class="explorer-list"></div>
   <h3 class="explorer-label">Armazenamento</h3><div id="explorer-volumes" class="explorer-list"></div>
   <h3 class="explorer-label">Pastas autorizadas</h3><div id="explorer-trees" class="explorer-list"></div>
-  <div class="explorer-actions"><button type="button" id="explorer-authorize" class="subtle-button">${sym('i-plus')} Autorizar outra pasta</button></div>
+
   <h3 class="explorer-label">Pastas favoritadas</h3><div id="explorer-favorites" class="explorer-list"></div>
-  <details class="explorer-more-info"><summary>Saiba mais</summary><p>Aqui aparece tudo o que o Android indexou no armazenamento interno e no cartão SD. Tocar daqui não muda sua biblioteca: só entra o que você favoritar com a estrela. Para ver outros arquivos e pastas vazias, autorize uma pasta. O Onda guarda só a referência: os originais continuam no mesmo lugar e nunca são apagados.</p></details></section>
+  <details class="explorer-more-info"><summary>Não encontrou uma pasta?</summary><button type="button" id="explorer-authorize" class="subtle-button">Escolher pasta no Android</button><p>Aqui aparece tudo o que o Android indexou no armazenamento interno e no cartão SD. Tocar daqui não muda sua biblioteca: o modo de biblioteca controla o que será incluído. Favoritar apenas salva o acesso à pasta. Para ver outros arquivos e pastas vazias, autorize uma pasta. O Onda guarda só a referência: os originais continuam no mesmo lugar e nunca são apagados.</p></details></section>
   <section id="explorer-browser" hidden><div class="explorer-browser-top"><button type="button" id="explorer-back" class="icon-button" aria-label="Voltar uma pasta">${sym('i-arrow','is-back')}</button><nav id="explorer-path" aria-label="Caminho atual"></nav>
   <button type="button" id="explorer-star" class="icon-button explorer-star" aria-pressed="false" aria-label="Favoritar pasta">${sym('i-star')}</button></div>
   <div class="explorer-folder-options">${menu('Opções da pasta aberta','<button type="button" role="menuitem" id="explorer-pin-onda">Fixar pasta no Onda</button><button type="button" role="menuitem" id="explorer-pin-android">Adicionar à tela inicial</button>')}</div>
@@ -106,12 +106,23 @@ export function setupExplorer({panel,ready,getTracks,onBatch,onComplete,onAvaila
   }
   function starFor(item,stored){const on=favorites.some(f=>key(f)===key(item));return iconButton('i-star',on?'Tirar '+humanName(item.name)+' das favoritas':'Favoritar '+humanName(item.name),()=>{saveFavorite(stored)},on);}
   function folderMenu(item){
+    if(native?.showFolderActions)return iconButton('i-more','Opções da pasta',()=>native.showFolderActions(JSON.stringify(item),doc.documentElement.dataset.theme||'dark'));
     const saved=favorites.find(f=>key(f)===key(item)),box=doc.createElement('div');
     box.innerHTML=menu('Opções da pasta',`<button type="button" role="menuitem" data-pin-onda>${saved?.pinned?'Desafixar pasta no Onda':'Fixar pasta no Onda'}</button><button type="button" role="menuitem" data-pin-android>Adicionar à tela inicial</button>`);
     const node=box.firstElementChild;node.querySelector('[data-pin-onda]').hidden=!bridge?.saved;
     node.querySelector('[data-pin-onda]').addEventListener('click',()=>fixFolder(item));
     node.querySelector('[data-pin-android]').hidden=!bridge?.pinShortcut;
     node.querySelector('[data-pin-android]').addEventListener('click',()=>pinAndroid(item));return node;
+  }
+  function bindFolderHold(node,item){
+    if(!native?.showFolderActions)return;
+    let press=null,held=false;
+    const cancel=()=>{if(press)clearTimeout(press.timer);press=null;};
+    node.addEventListener('pointerdown',event=>{if(event.button>0||event.target.closest('button:not(.explorer-open)'))return;held=false;press={x:event.clientX,y:event.clientY,timer:setTimeout(()=>{press=null;held=true;native.showFolderActions(JSON.stringify(item),doc.documentElement.dataset.theme||'dark');},500)};});
+    node.addEventListener('pointermove',event=>{if(press&&Math.hypot(event.clientX-press.x,event.clientY-press.y)>10)cancel();},{passive:true});
+    for(const type of ['pointerup','pointercancel','scroll'])node.addEventListener(type,cancel,{passive:true});
+    node.addEventListener('click',event=>{if(held){held=false;event.preventDefault();event.stopImmediatePropagation();}},true);
+    node.addEventListener('contextmenu',event=>{event.preventDefault();cancel();if(!held){held=true;native.showFolderActions(JSON.stringify(item),doc.documentElement.dataset.theme||'dark');}});
   }
   async function fixFolder(item){
     const saved=favorites.find(f=>key(f)===key(item));
@@ -128,6 +139,7 @@ export function setupExplorer({panel,ready,getTracks,onBatch,onComplete,onAvaila
     r.append(openRow(shown,{iconId:volume?(sd?'n-sd':'n-phone'):'i-folder',detail:error||(volume?'Pastas com áudio':favorite?'Pasta favoritada':'tree'===item.location.kind?'Pasta autorizada':'Pasta'),onOpen:()=>{if(loading)return;if(error){status(error,true);return;}openFolder(item);}}));
     if(error)r.classList.add('is-error');
     if(!volume)r.append(starFor(item,item));
+    if(item.location?.kind!=='everything')bindFolderHold(r,item);
     if(!favorite&&!volume)r.append(folderMenu(item));
     if(favorite)r.lastChild.setAttribute('aria-label','Tirar '+shown.name+' das favoritas');
     // 1.0.3: "Fixar no Início" morava na página "Na biblioteca"; agora fica no ⋯ da pasta favoritada.
@@ -181,7 +193,7 @@ export function setupExplorer({panel,ready,getTracks,onBatch,onComplete,onAvaila
       if(e.directory){
         r.append(openRow(e,{detail:'Pasta',onOpen:()=>{openFolder(e);}}));
         const stored={...e,trail:[...trail,{name:e.name,location:e.location}]};
-        r.append(starFor(e,stored),folderMenu(stored));
+        r.append(starFor(e,stored),folderMenu(stored));bindFolderHold(r,stored);
       }else{
         // 1.0.3: capa, título, artista, álbum e duração na hora, como nos outros players.
         const library=tracks.get(e.uri),imported=!!library;
@@ -217,7 +229,7 @@ export function setupExplorer({panel,ready,getTracks,onBatch,onComplete,onAvaila
     }catch{status('Não foi possível favoritar a pasta. Confira sua autorização.',true);return;}
     if(exists){notify(`${name} saiu das favoritas. As músicas continuam na biblioteca.`);return;}
     if(busy){notify(`${name} favoritada. Aguarde a adição atual terminar e toque na estrela de novo.`);return;}
-    await importNodes([{name:item.name,location:item.location,directory:true}],true,name);
+    notify(`${name} favoritada. Para incluir músicas, use Adicionar músicas desta pasta nas opções.`);
   }
   async function changeSaved(action,item){if(!bridge?.saved)throw Error('Atualize o APK.');const r=await bridge.saved(action,item);favorites=r.folders||[];onSavedFolders(favorites);renderRoots();renderEntries();}
   const queue=createExplorerQueue({preview:bridge?.preview,native:!!bridge,release:ids=>native?.explorerReleasePreview?.(JSON.stringify(ids)),getTracks,onPlay:(list,start,options)=>onPlay?.(list,start,options),onError:message=>status(message,true)});
@@ -282,6 +294,7 @@ export function setupExplorer({panel,ready,getTracks,onBatch,onComplete,onAvaila
     try{const r=await bridge.choose(),item={name:r.name,location:r.location};const repaired=await bridge.reconnectShortcut(target.shortcutId,item);shortcutTarget={...item,shortcutId:target.shortcutId};$('recovery').hidden=true;await refresh();await openFolder(item);notify(repaired.message);}
     catch(e){status(e.message,true);}finally{$('reconnect').disabled=false;}
   });
+  $('path').addEventListener('contextmenu',event=>{if(trail.length&&native?.showFolderActions){event.preventDefault();native.showFolderActions(JSON.stringify(trail.at(-1)),doc.documentElement.dataset.theme||'dark');}});
   $('pin-onda').addEventListener('click',()=>{if(trail.length)fixFolder({...trail.at(-1),trail:[...trail]});});
   $('pin-android').addEventListener('click',()=>{if(trail.length)pinAndroid(trail.at(-1));});
   $('close').addEventListener('click',()=>{if(!back())onClose();});
@@ -314,6 +327,6 @@ export function setupExplorer({panel,ready,getTracks,onBatch,onComplete,onAvaila
     if(migrated)localStorage.setItem('onda:explorer-saved-migrated','true');
     favorites=r.folders||[];onSavedFolders(favorites);renderRoots();
   }).catch(()=>status('Não foi possível carregar as pastas salvas.',true));
-  return {openShortcut,open:item=>openFolder(item),cancelQueue:()=>queue.cancel(),saved:()=>favorites,changeSaved,activate:()=>{refresh();checkLinks();},back,refresh,authorize,permission,hint,showHint:show=>{hint.hidden=dismissed||!show;},get busy(){return busy;},get depth(){return trail.length;}};
+  return {include:async item=>{await importNodes([{...item,directory:true}],true,item.name);native?.selectLibraryFolder?.(JSON.stringify(item));},shortcut:pinAndroid,refreshSaved:async item=>{if(bridge?.saved){const r=await bridge.saved();favorites=r.folders||[];onSavedFolders(favorites);}if(item?.name)for(const current of trail)if(key(current)===key(item))current.name=item.name;await refresh(true);},openShortcut,open:item=>openFolder(item),cancelQueue:()=>queue.cancel(),saved:()=>favorites,changeSaved,activate:()=>{refresh();checkLinks();},back,refresh,authorize,permission,hint,showHint:show=>{hint.hidden=dismissed||!show;},get busy(){return busy;},get depth(){return trail.length;}};
 }
 

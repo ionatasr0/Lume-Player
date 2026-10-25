@@ -1,0 +1,14 @@
+/* Existing player only; the main hotbar retains its approved structure and tokens. */
+.is-compose-placeholder{position:relative;min-height:150px;contain:layout}
+.is-compose-placeholder>*{visibility:hidden;pointer-events:none}
+#player-bar{touch-action:none}
+#expanded-player .expanded-bottom-tools{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:0;height:48px;min-height:48px;padding:0;align-items:center}
+#expanded-player .expanded-bottom-tools>button{display:flex;align-items:center;justify-content:center;min-width:44px;min-height:44px;height:44px;padding:10px;border-radius:12px;gap:0}
+#expanded-player .expanded-bottom-tools>button svg{width:24px;height:24px;flex:none}
+#expanded-player .expanded-bottom-tools>button:active{background:var(--surface-2,rgba(127,127,127,.12))}
+#expanded-player .expanded-bottom-tools [data-player-more]{display:flex!important}
+#expanded-player .player-header-more{display:none!important}
+html[data-theme] #expanded-player .ambient-layer::after{background:linear-gradient(180deg,rgba(8,8,8,.08),rgba(8,8,8,.18) 45%,rgba(8,8,8,.72))}
+html[data-theme=light] #expanded-player .ambient-layer::after{background:linear-gradient(180deg,rgba(255,255,255,.35),rgba(255,255,255,.48) 48%,rgba(255,255,255,.9))}
+body.reduce-motion #expanded-player .ambient-layer{transition:none!important}
+@media(prefers-reduced-motion:reduce){#expanded-player .ambient-layer{transition:none!important}}
