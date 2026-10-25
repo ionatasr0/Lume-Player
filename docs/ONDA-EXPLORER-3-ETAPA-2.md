@@ -42,7 +42,10 @@ O token de correlação acompanha apenas o primeiro Play da fila. Não é gravad
 - Integração JSDOM do fluxo nativo passou.
 - Regressão real no Chromium: Explorer com 1.105 faixas, navegação durante reprodução, fila completa, favoritos e reinício, sem importação ou reinício indevido do transporte.
 - Testes novos: correlação enviada apenas no primeiro Play; amostras limitadas, relógio monotônico e eventos obsoletos; fixture de paridade das linhas WebView/Compose; foco durante listagem.
-- Compilação Android/Gradle, testes nativos, lint e demais regressões serão conferidos na CI deste commit. Não tratar a declaração de um teste como prova de sua aprovação; consultar a execução associada ao SHA.
+- CI do código `62f138e0bb0235818a597afe00f5546e3907bc1c`: https://github.com/ionatasr0/Onda-Player/actions/runs/40200448167 — jobs APK e browser aprovados.
+- Gradle: 195 testes nativos passaram, 0 falhas e 0 ignorados, incluindo os 3 novos do registrador; compilação e empacotamento concluídos.
+- Lint debug: 0 erros, 68 avisos e 1 nota. Os avisos não foram tratados como ausência de problemas nem ampliaram o escopo desta etapa.
+- APK build 40: SHA-256 `2642c077f5d7d77a48a1d2c1578134522d42962f841627f4d7d0990d56e3962c`; hash conferido após baixar o artefato da CI. A validação documentada aqui corresponde ao SHA de código acima; este relatório pode ter um commit posterior de documentação.
 
 **Medição física pendente:** não há aparelho/emulador disponível neste ambiente. Ainda não medimos toque → som no M34 nem comparativo cronometrado com Musicolet. Por isso não foram feitas alterações no decoder, nas consultas de validação ou na reconciliação Media3 com base em hipóteses. Esta é uma build experimental de fluidez e instrumentação; o aceite de latência da Etapa 2 depende do teste físico previsto na auditoria.
 
