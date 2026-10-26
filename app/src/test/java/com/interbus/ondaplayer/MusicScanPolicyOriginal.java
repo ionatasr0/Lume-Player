@@ -4,7 +4,7 @@ import java.text.Normalizer;
 import java.util.Locale;
 
 /** Scope and exclusions are shared by queries, review and playback references. */
-final class MusicScanPolicy {
+final class MusicScanPolicyOriginal {
   static boolean allowedPath(String relative){
     if(relative==null)return false;
     String path=relative.replace('\\','/');

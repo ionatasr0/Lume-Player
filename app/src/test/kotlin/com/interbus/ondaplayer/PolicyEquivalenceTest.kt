@@ -15,6 +15,21 @@ import java.util.Random
  * congelados em app/src/test/java) para entradas aleatórias e de borda. Tudo na JVM, sem Android.
  */
 class PolicyEquivalenceTest {
+    @Test fun musicScanPolicy() {
+        val paths = listOf<String?>(null, "", "Music/Álbum/a.flac", "Download/a.mp3", "Music/../x", "Android/media/a.opus", "Music/.hidden/a.flac", "primary:Music", "Music/Telegram/a.mp3", "Music/a.flac.part", "Music/", "faixa.FLAC", "Music/a\\b.mp3")
+        val generated = (0..1000).map { "${listOf("Music", "Download", "Música", "Recordings")[it % 4]}/${listOf("Álbum", ".hidden", "WhatsApp Audio", "Forró")[it % 4]}/$it.${listOf("flac", "mp3", "part")[it % 3]}" }
+        for (p in paths + generated) {
+            assertEquals(MusicScanPolicyOriginal.allowedPath(p), MusicScanPolicy.allowedPath(p))
+            assertEquals(MusicScanPolicyOriginal.devicePath(p), MusicScanPolicy.devicePath(p))
+            assertEquals(MusicScanPolicyOriginal.documentPath(p), MusicScanPolicy.documentPath(p))
+            for (scope in listOf(false, true)) {
+                assertEquals(MusicScanPolicyOriginal.allowed(p, scope), MusicScanPolicy.allowed(p, scope))
+                assertEquals(MusicScanPolicyOriginal.relativePath(p, listOf("/storage/sd", "/storage/emulated/0"), scope), MusicScanPolicy.relativePath(p, listOf("/storage/sd", "/storage/emulated/0"), scope))
+                for (mime in listOf<String?>(null, "audio/flac", "audio/mpeg", "video/mp4")) assertEquals(MusicScanPolicyOriginal.audio(p, mime, scope), MusicScanPolicy.audio(p, mime, scope))
+            }
+            for (tree in listOf<String?>(null, "primary:Music", "sd:Download")) assertEquals(MusicScanPolicyOriginal.withinTree(tree, p), MusicScanPolicy.withinTree(tree, p))
+        }
+    }
     private val random = Random(2026)
     private val longs = longArrayOf(Long.MIN_VALUE, -1, 0, 1, 499, 500, 501, 2999, 3000, 3001, 12_000, 15_000, 240_000, 1L shl 40, Long.MAX_VALUE)
     private fun anyLong(): Long = if (random.nextInt(4) == 0) longs[random.nextInt(longs.size)] else random.nextInt(600_000).toLong() - 10_000

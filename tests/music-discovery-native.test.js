@@ -1,3 +1,4 @@
+import {assertMigrated} from './kotlin-migrated.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {mkdtemp,readFile,rm} from 'node:fs/promises';
@@ -7,11 +8,7 @@ import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 const root=fileURLToPath(new URL('../',import.meta.url));
 test('native scope and exclusion rules reject sibling roots, traversal, recordings and messaging audio',async()=>{
-  const target=await mkdtemp(path.join(tmpdir(),'onda-scan-test-'));
-  try{
-    execFileSync('java',['-m','jdk.compiler/com.sun.tools.javac.Main','--release','8','-d',target,path.join(root,'app/src/main/java/com/interbus/ondaplayer/MusicScanPolicy.java'),path.join(root,'tests/java/MusicScanPolicyTest.java')],{stdio:'pipe'});
-    assert.match(execFileSync('java',['-cp',target,'com.interbus.ondaplayer.MusicScanPolicyTest'],{encoding:'utf8'}),/passed/);
-  }finally{await rm(target,{recursive:true,force:true});}
+  assertMigrated('MusicScanPolicy',{functions:['allowedPath','devicePath','allowed','documentPath','withinTree','relativePath','audio'],equivalence:'musicScanPolicy'});
 });
 test('native integration requests read-only audio access and retains scoped references across sessions',async()=>{
   const [manifest,scan,registry,player]=await Promise.all(['app/src/main/AndroidManifest.xml','app/src/main/java/com/interbus/ondaplayer/AndroidMusicDiscovery.java','app/src/main/java/com/interbus/ondaplayer/NativeMusicFiles.java','app/src/main/java/com/interbus/ondaplayer/PlaybackService.java'].map(file=>readFile(path.join(root,file),'utf8')));
