@@ -29,7 +29,7 @@ const server=http.createServer((req,res)=>{
  });
  const page=await context.newPage(),errors=[];page.on('pageerror',error=>{errors.push(error.message);console.error('UI error:',error.stack);});
  const url='http://127.0.0.1:'+server.address().port;
- await page.goto(url);await page.locator('#home-personal-summary').waitFor();
+ await page.goto(url);await page.locator('#home-folders-title').waitFor();
  await page.evaluate(async()=>{
    localStorage.setItem('qa-seeded','true');localStorage.setItem('onda:settings',JSON.stringify({currentId:'a',queue:['a','b','c'],baseQueue:['a','b','c'],favorites:['b'],homePlaylistId:'p',volume:.65,theme:'amoled',glass:false,animations:false,equalizer:{enabled:false,gains:[0,0,0,0,0,0,0,0,0,0]},futurePreference:'preserved'}));
    const request=indexedDB.open('onda-music',2),db=await new Promise(resolve=>request.onsuccess=()=>resolve(request.result));

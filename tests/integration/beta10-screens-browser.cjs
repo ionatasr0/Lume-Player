@@ -34,9 +34,20 @@ function init(){
   await page.setViewportSize(size);await page.evaluate(t=>{const s=document.getElementById('settings-theme');s.value=t;s.dispatchEvent(new Event('change'));},theme);await page.waitForTimeout(100);const landscape=size.width>size.height,before=await page.evaluate(()=>JSON.stringify(window.commands));
   for(const section of ['home','files','folders','search']){
    await click(section);await page.waitForTimeout(80);await page.evaluate(()=>window.scrollTo({top:0,behavior:'instant'}));
-   const brand=await geometry('.topbar .mobile-brand');assert.equal(brand.y,landscape?22:46,'brand '+section+' '+size.width);assert.ok(brand.x>=(landscape?96:20));
+   const brand=await geometry('.topbar .mobile-brand');assert.equal(brand.y,section==='home'?27:landscape?22:46,'brand '+section+' '+size.width);assert.ok(brand.x>=(landscape?96:20));
    assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),true,'no horizontal page overflow '+section+' '+size.width);
-   if(section==='home'&&landscape){const a=await geometry('#home-labs'),b=await geometry('#home-sua-onda');assert.equal(a.y,b.y);assert.ok(b.x>a.x);assert.equal(Math.round(b.x-a.x-a.w),10);assert.ok(a.h>=196);}
+   if(section==='home'){
+    assert.equal(await page.locator('#home-heading,#home-personal-summary,#home-preferences,#home-sua-onda').count(),0);
+    assert.equal(await page.locator('#home-legacy').isHidden(),true);
+    assert.equal(await page.locator('#home-folder-total').textContent(),'2');
+    assert.deepEqual(await page.locator('#home-folder-items .v2-folder-name').allTextContents(),['Forró','Rock']);
+    const a=await geometry('#home-folder-items button'),b=await geometry('#home-folder-items button:nth-child(2)');
+    assert.equal(a.h,96);assert.equal(a.y,b.y);assert.equal(Math.round(b.x-a.x-a.w),10);
+    assert.equal((await geometry('#home-device')).h,96);assert.equal((await geometry('#home-search')).h,44);
+    assert.ok((await geometry('#home-labs')).h<196);assert.equal((await geometry('.v2-labs-flask')).w,76);
+    assert.equal(await page.locator('#home-labs').evaluate(e=>getComputedStyle(e.querySelector('button')).backdropFilter),'none');
+    assert.deepEqual(await page.locator('#home-labs .labs-card-chips>span').allTextContents(),['Fade de saída · beta','Audio Lab · beta']);
+   }
    if(section==='files'){
     assert.equal(await page.locator('.collection-row').count(),7);assert.equal(await page.locator('#library-pins .pin-tile').count(),4);
     const a=await geometry('.collection-row'),b=await geometry('.collection-row:nth-child(2)');assert.equal(a.h,landscape?48:54);assert.equal(landscape?a.y===b.y:a.x===b.x,true);
@@ -57,6 +68,11 @@ function init(){
   assert.equal(await page.evaluate(()=>JSON.stringify(window.commands)),before,'layout/navigation cannot issue playback commands');assert.equal(await page.evaluate(()=>audioNode===document.getElementById('audio')&&searchNode===document.getElementById('search')),true);results.push({size,theme});
  }
 
+ // Real Labs and Sua Onda entry points remain available after removing the carousel.
+ await click('home');await page.locator('#labs-open').click();await page.locator('#onda-labs').waitFor({state:'visible'});
+ assert.ok(await page.locator('#labs-grid button').count()>0);await page.locator('#labs-back').click();
+ await page.locator('#nav-sua-onda').click();await page.locator('#sua-onda').waitFor({state:'visible'});await page.keyboard.press('Escape');
+ assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('onda:profile')).name),'Jooj');
  const beforeControls=await page.evaluate(()=>JSON.stringify(window.commands));
  // Exercise real controls and preserve live search, folder and scroll state across rotation.
  await page.setViewportSize({width:390,height:844});await click('search');await page.locator('#search').fill('Numb');assert.equal(await page.locator('#track-list .track-row').count(),1);

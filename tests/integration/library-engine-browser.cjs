@@ -47,7 +47,7 @@ const server=http.createServer((req,res)=>{
  });
  const page=await context.newPage(),errors=[];page.on('pageerror',error=>{errors.push(error.message);console.error('UI error:',error.stack);});
  const url='http://127.0.0.1:'+server.address().port;
- await page.goto(url);await page.locator('#home-personal-summary').waitFor();
+ await page.goto(url);await page.locator('#home-folders-title').waitFor();
  await page.evaluate(async()=>{
    localStorage.setItem('qa-seeded','true');localStorage.setItem('onda:settings',JSON.stringify({currentId:'a',queue:['a','b','c'],baseQueue:['a','b','c'],favorites:['b'],homePlaylistId:'p',volume:.65,theme:'amoled',glass:false,animations:false,equalizer:{enabled:false,gains:[0,0,0,0,0,0,0,0,0,0]},futurePreference:'preserved'}));
    const request=indexedDB.open('onda-music',2),db=await new Promise(resolve=>request.onsuccess=()=>resolve(request.result));
@@ -66,7 +66,8 @@ const server=http.createServer((req,res)=>{
  assert.equal(await page.locator('#home-screen').isVisible(),true);
  assert.equal(await page.locator('#player-bar').isVisible(),true);
  assert.equal((await dbRecords()).find(t=>t.id==='a').format,'FLAC','verified native format repair still works');
- assert.equal(await page.locator('#home-history-empty').isVisible(),true,'do not invent listening history');
+ assert.equal(await page.locator('#home-legacy').isHidden(),true,'V2 hides the old history shelf');
+ assert.equal(await page.evaluate(()=>Object.keys(JSON.parse(localStorage.getItem('onda:listening')||'{"entries":{}}').entries).length),0,'do not invent listening history');
  const geometry={};
  const checkDock=async label=>{
    const result=await page.evaluate(()=>{const dock=document.querySelector('.bottom-dock').getBoundingClientRect();return {height:innerHeight,width:innerWidth,scroll:document.documentElement.scrollWidth,dock:dock.toJSON(),gap:innerHeight-dock.bottom,bg:getComputedStyle(document.body).backgroundColor};});

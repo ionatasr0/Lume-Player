@@ -1,4 +1,4 @@
-// Onda 0.14.2.4 — Início (playlists em fileira, Últimas tocadas em duas colunas) e a correção de
+// Onda 0.14.2.4 — Início (Início V2, dados preservados) e a correção de
 // "música removida volta (sem capa)". A atualização da biblioteca do Android é dublê.
 const path=require('node:path'),fs=require('node:fs'),http=require('node:http'),assert=require('node:assert/strict');
 let chromium;try{({chromium}=require('playwright'));}catch{({chromium}=require(path.join(process.env.CODEX_PRIMARY_RUNTIME_NODE_MODULES,'playwright')));}
@@ -30,24 +30,22 @@ const server=http.createServer((req,res)=>{const target=path.resolve(base,'.'+de
  const page=await context.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.stack));
  const shot=name=>page.screenshot({path:path.join(out,name+'.png'),fullPage:false});
  const closeDialogs=()=>page.evaluate(()=>document.querySelectorAll('dialog[open]').forEach(d=>d.close()));
- const inLibrary=()=>page.evaluate(()=>!!document.querySelector('[data-track="lib-a"]')||[...document.querySelectorAll('#home-recent [data-recent-track]')].some(e=>e.dataset.recentTrack==='lib-a'));
+ const inLibrary=()=>page.evaluate(()=>new Promise((resolve,reject)=>{const request=indexedDB.open('onda-music',2);request.onsuccess=()=>{const db=request.result,tx=db.transaction('tracks'),get=tx.objectStore('tracks').get('lib-a');get.onsuccess=()=>resolve(!!get.result);get.onerror=()=>reject(get.error);tx.oncomplete=()=>db.close();};request.onerror=()=>reject(request.error);}));
  const syncNow=async()=>{const before=await page.evaluate(()=>syncs);await page.evaluate(()=>document.getElementById('library-engine-sync').click());await page.waitForFunction(n=>syncs>n,before);await page.waitForTimeout(400);};
  await page.goto('http://127.0.0.1:'+server.address().port);await page.waitForTimeout(800);await closeDialogs();
  if(!(await inLibrary()))await syncNow();
  assert.equal(await inLibrary(),true,'a pasta trouxe a música');
 
- // Início: sem os cartões grandes de playlist/artista; Labs/Sua Onda → playlists → Últimas tocadas.
- assert.equal(await page.locator('#home-favorite-playlist,#home-favorite-artist,.highlight-card').count(),0,'cartões grandes saíram');
- const order=await page.evaluate(()=>['home-cards','home-playlists','home-recent'].map(id=>document.getElementById(id).getBoundingClientRect().top));
- assert.ok(order[0]<order[1]&&order[1]<order[2],'Labs → playlists → Últimas tocadas');
- assert.equal(await page.locator('#home-playlists-title').innerText(),'Suas playlists favoritas');
- assert.match(await page.locator('#home-playlists .home-playlist-new').innerText(),/Crie sua primeira/);
- // Últimas tocadas: duas colunas, sem o botão de play ocupando a direita.
- const recent=await page.evaluate(()=>[...document.querySelectorAll('#home-recent .recent-card')].slice(0,4).map(e=>{const r=e.getBoundingClientRect();return {left:Math.round(r.left),top:Math.round(r.top),right:r.right,play:getComputedStyle(e.querySelector('svg')).display};}));
- assert.ok(recent.length>=4);assert.equal(recent[0].top,recent[1].top,'duas por linha');assert.ok(recent[1].left>recent[0].left);
- assert.equal(recent[2].left,recent[0].left);for(const r of recent){assert.equal(r.play,'none');assert.ok(r.right<=361);}
+ // V2 hides the old shelves, keeping their data and all library removal regressions.
+ assert.equal(await page.locator('#home-legacy').isHidden(),true);
+ assert.equal(await page.locator('#home-personal-summary,#home-preferences,#home-sua-onda').count(),0);
+ assert.equal(await page.locator('#home-folders-title').innerText(),'Pastas');
+ assert.equal(await page.locator('#home-device').innerText(),'No aparelho');
+ assert.equal(await page.locator('#home-folders-all').innerText(),'Todas as pastas');
+ assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('onda:profile')).name),'Jooj');
+ assert.ok(await page.evaluate(()=>Object.keys(JSON.parse(localStorage.getItem('onda:listening')).entries).length>0));
  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),360,'sem rolagem lateral');
- await page.evaluate(()=>document.getElementById('home-playlists').scrollIntoView({block:'start'}));await page.waitForTimeout(150);await shot('12-home-playlists-recent');
+ await shot('12-home-v2');
 
  // Remover a música da biblioteca.
  await page.locator('#section-files').click();await page.evaluate(()=>document.getElementById('tab-all').click());await page.waitForTimeout(250);
@@ -69,5 +67,5 @@ const server=http.createServer((req,res)=>{const target=path.resolve(base,'.'+de
  const fallback=await page.evaluate(()=>new Promise(resolve=>{const img=document.createElement('img');img.src='/nao-existe.jpg';img.onload=()=>resolve(img.getAttribute('src'));document.getElementById('home-recent').append(img);setTimeout(()=>resolve(img.getAttribute('src')),1500);}));
  assert.equal(fallback,'assets/local-orbita.svg');
  assert.deepEqual(errors,[],'sem erros na página');
- await browser.close();server.close();console.log('onda 0.14.2.4 home QA passed: playlists em fileira, Últimas tocadas em duas colunas, removida não volta (pastas e reabrir), restaurar nas Configurações, capa reserva');
+ await browser.close();server.close();console.log('onda 0.14.2.4 home QA passed: Início V2, dados preservados, removida não volta (pastas e reabrir), restaurar nas Configurações, capa reserva');
 })().catch(error=>{console.error(error);process.exit(1);});

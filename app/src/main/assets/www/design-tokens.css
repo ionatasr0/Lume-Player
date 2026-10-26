@@ -175,3 +175,6 @@ html[data-theme] .bottom-dock.has-standalone-nav #player-bar{background:var(--co
 /* Cartões do Início: poção azul (Onda Labs) e onda verde com o fone (Sua Onda). */
 :root[data-theme]{--color-card-potion:#6E8BFF;--color-card-wave:var(--color-brand)}
 :root[data-theme=light]{--color-card-potion:#1E63D6;--color-card-wave:#2F8F3C}
+/* V2 Home surfaces, keeping readable counterparts in Clássico and Branco. */
+:root[data-theme]{--color-folder-dashed:#3A3A40;--color-home-chip:#232327}
+:root[data-theme=classic],:root[data-theme=light]{--color-folder-dashed:var(--color-border-strong);--color-home-chip:var(--color-active)}

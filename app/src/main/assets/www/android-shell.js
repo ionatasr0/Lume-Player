@@ -1,5 +1,41 @@
 import {formatTime,formatTechnical} from './core.js';
 import {cleanHistory,recordListen,homeHighlights,mostPlayed,createListeningObserver,mergeListeningHistory} from './listening-history.js';
+import {starredScope} from './starred-folders.js';
+import {BASE_NUMERIC} from './text-compare.js';
+
+/** Presentation of known folders only: no scan, import, file mutation or invented storage totals. */
+export function homeFolderCards({folders=[],favorites=[],pinned=[]}={}){
+  const key=scope=>scope.storage+'\u0000'+String(scope.path||'').replace(/^\/+|\/+$/g,'');
+  const all=new Map();
+  for(const folder of folders){
+    all.set(key(folder),{key:key(folder),name:folder.label||folder.name||'Pasta',count:folder.tracks?.length||0,favorite:false,pinned:pinned.includes(folder.id),folderId:folder.id,item:null});
+  }
+  for(const group of favorites){
+    const scope=starredScope(group.item),id=scope?key(scope):'saved:'+group.id,previous=all.get(id);
+    all.set(id,{...previous,key:id,name:previous?.name||group.name||'Pasta',count:group.tracks?.length||0,favorite:true,pinned:!!previous?.pinned||!!group.item?.pinned,item:group.item});
+  }
+  const ordered=[...all.values()].sort((a,b)=>Number(b.favorite)-Number(a.favorite)||Number(b.pinned)-Number(a.pinned)||BASE_NUMERIC.compare(a.name,b.name));
+  return {total:ordered.length,cards:ordered.slice(0,4)};
+}
+
+/** Bounded rendering; playback ticks keep existing cards and their keyboard focus intact. */
+export function renderHomeFolderCards({grid,counter,folders=[],favorites=[],pinned=[],onOpen=()=>{},icon=()=>''}){
+  const view=homeFolderCards({folders,favorites,pinned});
+  if(counter&&counter.textContent!==String(view.total))counter.textContent=String(view.total);
+  if(!grid)return view;
+  const signature=JSON.stringify(view.cards.map(c=>[c.key,c.name,c.count,c.favorite,c.folderId,c.item?.location]));
+  if(grid.dataset.signature===signature)return view;
+  grid.dataset.signature=signature;const doc=grid.ownerDocument;
+  grid.replaceChildren(...view.cards.map(card=>{
+    const button=doc.createElement('button');button.type='button';button.className='v2-folder-card';button.dataset.homeFolderKey=card.key;
+    button.setAttribute('aria-label',`Abrir pasta ${card.name}, ${card.count} faixas${card.favorite?', na biblioteca':''}`);
+    const top=doc.createElement('span');top.className='v2-folder-top';
+    const count=doc.createElement('strong');count.className='v2-folder-count';count.textContent=String(card.count);top.append(count);
+    if(card.favorite){const star=doc.createElement('span');star.className='v2-folder-star';star.setAttribute('aria-hidden','true');star.innerHTML=icon('star');top.append(star);}
+    const name=doc.createElement('span');name.className='v2-folder-name';name.textContent=card.name;button.append(top,name);
+    button.addEventListener('click',()=>onOpen(card));return button;
+  }));return view;
+}
 
 export function setupAndroidShell({getTracks,getPlaylists,getPreferredPlaylist,setPreferredPlaylist,cover,play,openPlaylist,openArtist,current,media,escape,icon,notify}){
   const $=id=>document.getElementById(id);
@@ -19,6 +55,7 @@ export function setupAndroidShell({getTracks,getPlaylists,getPreferredPlaylist,s
   const countLabel=n=>`${n} ${n===1?'faixa':'faixas'}`;
   const playsLabel=n=>`${n} ${n===1?'vez':'vezes'}`;
   function render(){
+    if($('home-screen')?.classList.contains('home-v2'))return;
     const tracks=getTracks(),records=getPlaylists(),top=mostPlayed(tracks,history,6);
     // 0.14.15: Mais tocadas (as que você mais repete), no máximo 3 linhas de 2.
     $('home-recent').innerHTML=top.map(t=>`<button class="recent-card" data-recent-track="${escape(t.id)}">${art(t)}<span><strong>${escape(t.title)}</strong><small>${escape(t.artist)}</small></span><span class="recent-plays" aria-label="Tocou ${playsLabel(t.plays)}">${t.plays}×</span>${icon('play')}</button>`).join('');
@@ -36,7 +73,7 @@ export function setupAndroidShell({getTracks,getPlaylists,getPreferredPlaylist,s
     $('home-artist-select').value=history.preferredArtist;
   }
   function preferences(){$('home-preferences-dialog').showModal();}
-  $('home-preferences').addEventListener('click',preferences);
+  $('home-preferences')?.addEventListener('click',preferences);
   $('home-preferences-save').addEventListener('click',()=>{setPreferredPlaylist($('home-playlist-select').value);history.preferredArtist=$('home-artist-select').value;save();$('home-preferences-dialog').close();render();});
   $('home-screen').addEventListener('click',event=>{
     const button=event.target.closest('button');if(!button)return;
@@ -67,5 +104,5 @@ export function setupAndroidShell({getTracks,getPlaylists,getPreferredPlaylist,s
     $('track-info-dialog').showModal();
   }
   document.querySelectorAll('[data-track-info]').forEach(button=>button.addEventListener('click',showInfo));
-  render();return {render,preferences,recent:()=>homeHighlights(getTracks(),getPlaylists(),history,getPreferredPlaylist()).recent};
+  render();return {render,preferences,renderFolders:options=>renderHomeFolderCards({grid:$('home-folder-items'),counter:$('home-folder-total'),icon,...options}),recent:()=>homeHighlights(getTracks(),getPlaylists(),history,getPreferredPlaylist()).recent};
 }

@@ -41,7 +41,7 @@ const server=http.createServer((req,res)=>{const target=path.resolve(base,'.'+de
  assert.equal(profile.name,'Jooj');assert.equal(profile.welcomed,true);assert.equal(profile.scope,'device');
  await page.evaluate(()=>document.querySelector('dialog[open]')?.close());
  await page.locator('#section-home').click();
- assert.match(await page.locator('#home-screen .home-heading h1').textContent(),/^(Bom dia|Boa tarde|Boa noite|Boa madrugada), Jooj!$/,'saudação com nome');
+ assert.equal(await page.locator('#home-screen .home-heading').count(),0,'V2: sem saudação no Início');
  await shot('inicio-saudacao');
  // Nome editável nas Configurações; a recepção não volta.
  await page.locator('#section-settings').click();await page.fill('#settings-name','Jonatas');
@@ -49,7 +49,8 @@ const server=http.createServer((req,res)=>{const target=path.resolve(base,'.'+de
  await page.reload();await page.waitForTimeout(500);
  assert.equal(await page.locator('#welcome[open]').count(),0,'recepção só uma vez');
  await page.locator('#section-home').click();
- assert.match(await page.locator('#home-screen .home-heading h1').textContent(),/, Jonatas!$/);
+ assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('onda:profile')).name),'Jonatas');
+ assert.equal(await page.locator('#home-folders-title').textContent(),'Pastas');
  assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('onda:settings')).futurePreference),'preserved','configurações antigas preservadas');
 
  // 0.13 guardava playerMode:'vinyl' → vira Capa no player = Vinil.
@@ -87,6 +88,6 @@ const server=http.createServer((req,res)=>{const target=path.resolve(base,'.'+de
  assert.ok(await page.evaluate(()=>{const p=document.getElementById('expanded-player');return p.scrollHeight<=p.clientHeight+1&&p.scrollWidth<=p.clientWidth+1;}),'fundo desfocado não cria rolagem');
  await shot('player');
  assert.deepEqual(errors,[],'sem erros de JavaScript');
- console.log('Onda 0.14 browser QA passed: recepção uma vez (nome e Todo o aparelho), saudação com nome, migração do vinil, botão Letras sem comandos de áudio, letra acompanha o verso, espaçamento compacto, fundo da capa sem rolagem.');
+ console.log('Onda 0.14 browser QA passed: recepção uma vez (nome e Todo o aparelho), Início sem saudação e perfil preservado, migração do vinil, botão Letras sem comandos de áudio, letra acompanha o verso, espaçamento compacto, fundo da capa sem rolagem.');
  await browser.close();server.close();
 })().catch(error=>{console.error(error);process.exit(1);});

@@ -48,7 +48,7 @@ const server=http.createServer((req,res)=>{
    }
  });
  const page=await context.newPage(),errors=[];page.on('pageerror',error=>errors.push(error.message));
- const url='http://127.0.0.1:'+server.address().port;await page.goto(url);await page.locator('#home-personal-summary').waitFor();
+ const url='http://127.0.0.1:'+server.address().port;await page.goto(url);await page.locator('#home-folders-title').waitFor();
  const records=()=>page.evaluate(async()=>{const r=indexedDB.open('onda-music',2);const db=await new Promise(resolve=>r.onsuccess=()=>resolve(r.result));const q=db.transaction('tracks').objectStore('tracks').getAll();const rows=await new Promise(resolve=>q.onsuccess=()=>resolve(q.result));db.close();return rows;});
  await page.waitForFunction(()=>typeof window.__ondaLibraryEvent==='function'&&window.catalogEnabled===true);
  const deliver=async(items,start,end)=>page.evaluate(({items,start,end})=>{

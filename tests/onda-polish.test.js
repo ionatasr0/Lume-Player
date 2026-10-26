@@ -88,7 +88,7 @@ test('Pastas abre a lista de pastas; Biblioteca sem busca nem faixa de pastas no
   const app=www('app.js'),html=www('index.html'),css=www('android-design.css');
   assert.match(app,/panels:\{home:\$\('home-screen'\),folders:\$\('files-screen'\)/);
   assert.match(app,/const strip=false;\$\('library-folder-strip'\)\.hidden=true;/);
-  assert.match(app,/folderShelf\(libraryFolders\(\),\{pinned:folderPrefs\.pinned,recent:loadRecentFolders\(\)\}\)/);
+  assert.match(app,/homeShell\?\.renderFolders\(\{folders,favorites,pinned:folderPrefs\.pinned/); // V2 prioriza favoritas na grade.
   assert.match(html,/id="home-folders-all"/);assert.match(html,/id="folder-menu"/);assert.match(html,/id="folder-search"/);
   assert.match(html,/<details class="onda-menu library-filter-menu"[\s\S]*?id="library-engine-flac"/,'Somente FLAC no menu');
   assert.match(css,/body\[data-section=files\] #library \.library-toolbar/);

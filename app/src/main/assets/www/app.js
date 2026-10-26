@@ -362,13 +362,11 @@ function renderFolders(){
   }
   return {overview,selected,treeTracks:!!treeList?.length};
 }
-/** Estante "Suas pastas" no Início: fixadas, depois as tocadas há pouco (abrem em Pastas). */
+/** V2: pastas conhecidas, favoritas primeiro; ações usam o Explorer existente. */
 function renderHomeFolders(){
   const section=$('home-folders-section');if(!section)return;
-  const pinned=folderShelf(libraryFolders(),{pinned:folderPrefs.pinned,recent:loadRecentFolders()});
-  const savedPins=savedExplorerFolders.filter(f=>f.pinned);section.hidden=false;
-  $('home-folders').innerHTML=pinned.map(folder=>`<button class="home-playlist-tile home-folder-tile" type="button" data-home-folder="${escape(folder.id)}"><span class="home-playlist-cover"><img src="${escape(folder.artwork+(folder.artwork.startsWith('native-art/')?'&size=192':''))}" alt="" loading="lazy"><span class="home-folder-badge">${icon('library')}</span></span><strong>${escape(folder.label)}</strong><small>${folder.tracks.length} ${folder.tracks.length===1?'música':'músicas'}</small></button>`).join('');
-  for(const item of savedPins){const button=document.createElement('button');button.type='button';button.className='home-playlist-tile home-folder-tile';button.innerHTML='<span class="home-playlist-cover"><img src="assets/local-orbita.svg" alt="" loading="lazy"></span>';const name=document.createElement('strong');name.textContent=item.name;const detail=document.createElement('small');detail.textContent='Pasta salva';button.append(name,detail);button.addEventListener('click',()=>openSavedExplorerFolder(item));$('home-folders').append(button);}
+  const folders=libraryFolders(),favorites=starredGroups(libraryVisible(),savedExplorerFolders,knownFolders);section.hidden=false;
+  homeShell?.renderFolders({folders,favorites,pinned:folderPrefs.pinned,onOpen:card=>card.item?openSavedExplorerFolder(card.item):openFolder(card.folderId)});
 }
 function openFolder(id){
   // 1.0.3: a pasta abre em Pastas, direto no aparelho (a página "Na biblioteca" saiu).
@@ -1222,7 +1220,7 @@ function setupWorkspace() {
   $('folder-strip').addEventListener('click',event=>{const chip=event.target.closest('[data-open-folder]');if(chip)openFolder(chip.dataset.openFolder);});
   $('folder-strip-all').addEventListener('click',()=>{folderSelection=null;setFilter('folders',true);});
   $('folder-pin').addEventListener('click',()=>{if(!folderSelection)return;folderPrefs=togglePin(folderPrefs,folderSelection);saveFolderPrefs(folderPrefs);renderLibrary();renderHome();toast(folderPrefs.pinned.includes(folderSelection)?'Pasta fixada no Início.':'Pasta tirada do Início.');});
-  $('home-folders').addEventListener('click',event=>{const tile=event.target.closest('[data-home-folder]');if(tile)openFolder(tile.dataset.homeFolder);});
+  $('home-device').addEventListener('click',()=>globalThis.__ondaOpenExplorer?.());
   $('home-folders-all')?.addEventListener('click',()=>{folderSelection=null;navigation.show('folders',{resetScroll:true});});
   $('folder-back').addEventListener('click',()=>{folderSelection=null;renderLibrary();$('folder-grid').querySelector('button')?.focus({preventScroll:true});});
   // Ouvir só a pasta: a fila passa a ser as músicas dela (na ordem ou aleatória).
@@ -1307,6 +1305,7 @@ function setupWorkspace() {
     openPlaylist:id=>{playlists.select(id);state.query='';$('search').value='';$('playlist-search').value='';setFilter('playlists',true);},
     openArtist:name=>{state.query=name;$('search').value=name;setFilter('all',true);}
   });
+  renderHomeFolders();
   // 0.14.15.2: player de vídeo (abre por cima; pausa a música) e a seção Vídeos.
   videoPlayer=setupVideoPlayer({notify:toast,pauseMusic:()=>{if(isPlaying())audio.pause();},resolve:resolveVideo,listenAudio:listenVideoAudio});
   deviceVideos=setupDeviceVideos({browser:$('video-browser'),notify:toast,open:(item,list)=>videoPlayer.open(deviceVideoEntry(item),{related:list.map(deviceVideoEntry)}),onChange:()=>{if(libraryLoaded)renderLibrary();}});
