@@ -1,7 +1,8 @@
 import {horizontalDirection} from './interface-motion.js';
 
-// 2026: barra de 5 abas. Pastas, Biblioteca e Pesquisar usam a mesma tela (files-screen) com filtros próprios.
-export const sectionOrder=['home','folders','files','settings','search'];
+// V2: only the three main pages participate in swipes. Folder/search routes remain addressable.
+export const sectionOrder=['home','files','settings'];
+export const sectionTab=section=>sectionOrder.includes(section)?section:'home';
 export function miniPlayerVisible({section='home',expanded=false,hasTrack=false}={}) {
   return !expanded && hasTrack;
 }
@@ -50,16 +51,17 @@ export function setupSectionNavigation({panels,buttons,initial='home',motionEnab
   const root=document.documentElement,previous=root.style.scrollBehavior;
   root.style.scrollBehavior='auto';window.scrollTo({top,left:0,behavior:'instant'});root.style.scrollBehavior=previous;
 }}) {
-  let active=sectionOrder.includes(initial)?initial:'home',animation=null;
-  const scroll=new Map(sectionOrder.map(id=>[id,0]));
+  const routes=Object.keys(panels);
+  let active=routes.includes(initial)?initial:'home',animation=null;
+  const scroll=new Map(routes.map(id=>[id,0]));
   function render(){
     // Uma tela pode servir a mais de uma aba: some só quando nenhuma aba ativa a usa.
-    for(const panel of new Set(sectionOrder.map(id=>panels[id]).filter(Boolean))){
+    for(const panel of new Set(Object.values(panels).filter(Boolean))){
       const shown=panel===panels[active];
       panel.hidden=!shown;panel.inert=!shown;panel.setAttribute('aria-hidden',String(!shown));
     }
     for(const button of buttons){
-      const selected=button.dataset.section===active;
+      const selected=button.dataset.section===sectionTab(active);
       button.classList.toggle('active',selected);
       if(button.getAttribute('role')==='tab'){
         button.setAttribute('aria-selected',String(selected));button.tabIndex=selected?0:-1;
@@ -68,10 +70,10 @@ export function setupSectionNavigation({panels,buttons,initial='home',motionEnab
     onChange(active);
   }
   function show(section,{focus=false,resetScroll=false,dragged=0}={}){
-    if(!sectionOrder.includes(section))return false;
+    if(!routes.includes(section))return false;
     if(active===section){if(resetScroll)writeScroll(0);return false;}
     const hiddenFocus=panels[active].contains?.(globalThis.document?.activeElement);
-    const direction=sectionOrder.indexOf(section)>sectionOrder.indexOf(active)?1:-1;
+    const direction=sectionOrder.indexOf(sectionTab(section))>sectionOrder.indexOf(sectionTab(active))?1:-1;
     scroll.set(active,readScroll());
     if(animation){animation.cancel();animation=null;}
     active=section;render();writeScroll(resetScroll?0:scroll.get(active)||0);
@@ -91,7 +93,7 @@ export function setupSectionNavigation({panels,buttons,initial='home',motionEnab
       const offset=['ArrowRight','ArrowDown'].includes(event.key)?1:['ArrowLeft','ArrowUp'].includes(event.key)?-1:0;
       if(!offset && !['Home','End'].includes(event.key))return;
       event.preventDefault();
-      const index=event.key==='Home'?0:event.key==='End'?sectionOrder.length-1:Math.max(0,Math.min(sectionOrder.length-1,sectionOrder.indexOf(active)+offset));
+      const index=event.key==='Home'?0:event.key==='End'?sectionOrder.length-1:Math.max(0,Math.min(sectionOrder.length-1,sectionOrder.indexOf(sectionTab(active))+offset));
       show(sectionOrder[index]);buttons.find(item=>item.dataset.section===sectionOrder[index] && item.getAttribute('role')==='tab')?.focus({preventScroll:true});
     });
   }
@@ -99,7 +101,7 @@ export function setupSectionNavigation({panels,buttons,initial='home',motionEnab
   // A tela atual segue o dedo; sem vizinha naquele lado, resiste (efeito de borda).
   function drag(dx){
     const panel=panels[active];if(!panel?.style)return;
-    const target=sectionOrder.indexOf(active)+(dx<0?1:-1),edge=target<0||target>=sectionOrder.length;
+    const target=sectionOrder.indexOf(sectionTab(active))+(dx<0?1:-1),edge=target<0||target>=sectionOrder.length;
     const width=globalThis.innerWidth||390,move=edge?dx*.16:dx*.55;
     panel.classList?.add('is-dragging');panel.style.transform=`translateX(${move.toFixed(1)}px)`;panel.style.opacity=String(edge?1:Math.max(.55,1-Math.abs(dx)/width*.45));
   }
@@ -110,7 +112,7 @@ export function setupSectionNavigation({panels,buttons,initial='home',motionEnab
     if(animateBack&&transform&&typeof panel.animate==='function'&&motionEnabled())panel.animate([{transform,opacity:opacity||1},{transform:'translateX(0)',opacity:1}],{duration:240,easing:'cubic-bezier(.16,1,.3,1)'});
   }
   function step(direction,{dragged=0}={}){
-    const target=sectionOrder[Math.max(0,Math.min(sectionOrder.length-1,sectionOrder.indexOf(active)+direction))];
+    const target=sectionOrder[Math.max(0,Math.min(sectionOrder.length-1,sectionOrder.indexOf(sectionTab(active))+direction))];
     if(dragged)release(target===active);
     return show(target,{dragged});
   }

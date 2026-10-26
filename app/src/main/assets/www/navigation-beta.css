@@ -1,40 +1,45 @@
-/* Etapa 2: um componente, barra no retrato e trilho na paisagem. Sem animação ao mudar de orientação. */
+/* V2: floating navigation in portrait; the original left rail stays in landscape. */
 html[data-theme] nav#onda-navigation{
  position:fixed;z-index:43;inset:auto calc(var(--nav-side) + var(--safe-right)) calc(var(--nav-bottom) + var(--safe-bottom)) calc(var(--nav-side) + var(--safe-left));
- display:flex;flex-direction:row;align-items:center;gap:4px;box-sizing:border-box;width:auto;max-width:none;height:var(--nav-height);min-height:var(--nav-height);
- margin:0;padding:4px 6px;border:var(--border-width) solid var(--color-border);border-radius:var(--radius-hotbar);background:var(--color-surface-2);color:var(--color-text);
- box-shadow:var(--shadow-none);transform:none;transition:none;animation:none;isolation:isolate;
+ display:flex;flex-direction:row;align-items:center;justify-content:space-between;gap:2px;box-sizing:border-box;width:auto;max-width:none;height:var(--nav-height);min-height:var(--nav-height);
+ margin:0;padding:9px 8px;border:var(--border-width) solid var(--color-border);border-radius:var(--radius-hotbar);background:var(--color-surface);color:var(--color-text);
+ box-shadow:var(--shadow-none);filter:none;backdrop-filter:none;-webkit-backdrop-filter:none;transform:none;transition:none;animation:none;isolation:isolate;
 }
-#onda-navigation .nav-identity{display:grid;place-items:center;flex:0 0 40px;width:40px;height:var(--touch-target)}
-#onda-navigation .nav-app-icon{display:grid;place-items:center;box-sizing:border-box;width:var(--nav-logo);height:var(--nav-logo);border:var(--border-width) solid var(--color-border);border-radius:var(--nav-logo-radius);background:var(--color-media-bg);overflow:hidden}
-#onda-navigation .nav-app-icon img{display:block;width:100%;height:100%;object-fit:contain}
-#onda-navigation .nav-divider{flex:0 0 var(--border-width);width:var(--border-width);height:22px;background:var(--color-border)}
+#onda-navigation .nav-identity{display:grid;place-items:center;flex:0 0 56px;box-sizing:border-box;width:56px;height:48px;min-height:var(--touch-target);padding:0;border:1px solid var(--color-border);border-radius:var(--nav-logo-radius);background:var(--color-bg);color:var(--color-brand);cursor:pointer}
+#onda-navigation .nav-identity>svg{width:var(--nav-logo);height:var(--nav-logo);pointer-events:none}
+#onda-navigation .nav-identity.is-active{background:var(--color-brand);color:var(--color-on-brand);border-color:var(--color-brand)}
 html[data-theme] #onda-navigation>button.nav-tab{
- position:relative;display:grid;place-items:center;flex:1 1 0;box-sizing:border-box;min-width:var(--touch-target);width:auto;height:var(--touch-target);min-height:var(--touch-target);
- margin:0;padding:0;border:0;border-radius:var(--nav-active-radius);background:transparent;color:var(--color-text-2);font-size:0;line-height:1;transition:none;animation:none;outline-offset:-2px;
+ position:relative;display:grid;place-items:center;flex:0 1 72px;box-sizing:border-box;min-width:var(--touch-target);width:72px;height:48px;min-height:var(--touch-target);
+ margin:0;padding:0;border:0;border-radius:var(--nav-active-radius);background:transparent;color:var(--color-icon-inactive);font-size:0;line-height:1;transition:none;animation:none;outline-offset:-2px;
 }
 #onda-navigation>button.nav-tab::before{content:'';position:absolute;inset:0;border-radius:inherit;background:var(--color-active);opacity:0;z-index:-1;pointer-events:none}
-html[data-theme] #onda-navigation>button.nav-tab.active{background:transparent;color:var(--color-text)}
+html[data-theme] #onda-navigation>button.nav-tab.active{background:transparent;color:var(--color-brand)}
 #onda-navigation>button.nav-tab.active::before{opacity:1}
-#onda-navigation>button.nav-tab:focus-visible{outline:2px solid var(--color-text)}
+#onda-navigation:has(.nav-identity.is-active)>button.nav-tab.active{color:var(--color-icon-inactive)}
+#onda-navigation:has(.nav-identity.is-active)>button.nav-tab.active::before{opacity:0}
+#onda-navigation>button:focus-visible{outline:2px solid var(--color-brand);outline-offset:-2px}
 #onda-navigation>button.nav-tab>svg{width:var(--nav-icon);height:var(--nav-icon);margin:0;color:inherit;pointer-events:none}
 #onda-navigation .nav-label{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
-html[data-theme] .bottom-dock.has-standalone-nav{bottom:calc(82px + var(--safe-bottom));background:transparent;border:0;box-shadow:var(--shadow-none)}
-html body:not(.bar-hidden):not(.expanded-view){--player-clearance:calc(174px + var(--safe-bottom))}
-html body.bar-hidden:not(.expanded-view){--player-clearance:calc(98px + var(--safe-bottom))}
+html[data-theme] .bottom-dock.has-standalone-nav{bottom:calc(96px + var(--safe-bottom));background:transparent;border:0;box-shadow:var(--shadow-none)}
+html body:not(.bar-hidden):not(.expanded-view){--player-clearance:calc(176px + var(--safe-bottom))}
+html body.bar-hidden:not(.expanded-view){--player-clearance:calc(100px + var(--safe-bottom))}
 .expanded-view #onda-navigation{visibility:hidden;pointer-events:none}
-@media(orientation:portrait) and (max-width:340px){html[data-theme] nav#onda-navigation{gap:2px}}
+#home-search{flex:0 0 var(--touch-target);box-sizing:border-box;width:var(--touch-target);height:var(--touch-target);padding:0;border:1px solid var(--color-border);border-radius:var(--radius-circle);background:var(--color-surface);color:var(--color-text)}
+#home-search[hidden]{display:none}
+#home-search>svg{width:20px;height:20px}
+#home-search:focus-visible{outline:2px solid var(--color-brand);outline-offset:2px}
+.home-see-all{min-height:var(--touch-target)}
 @media(orientation:landscape){
  html[data-theme] nav#onda-navigation{
-  inset:calc(var(--nav-rail-top) + var(--safe-top)) auto auto calc(var(--nav-side) + var(--safe-left));
-  flex-direction:column;gap:clamp(2px,calc((100dvh - var(--safe-top) - var(--safe-bottom) - 330px)/6),10px);
+  inset:calc(var(--nav-rail-top) + var(--safe-top)) auto auto calc(var(--nav-rail-side) + var(--safe-left));
+  flex-direction:column;justify-content:flex-start;gap:clamp(2px,calc((100dvh - var(--safe-top) - var(--safe-bottom) - 330px)/6),10px);
   width:var(--nav-rail-width);height:auto;min-height:0;max-height:calc(100dvh - var(--nav-rail-top) - var(--safe-top) - var(--safe-bottom) - 8px);
   padding:4px 0 6px;border-radius:var(--radius-rail);overflow-x:hidden;overflow-y:auto;scrollbar-width:none;overscroll-behavior:contain;
  }
  #onda-navigation::-webkit-scrollbar{display:none}
- #onda-navigation .nav-identity{flex:0 0 36px;width:var(--touch-target);height:36px}
- #onda-navigation .nav-divider{flex:0 0 var(--border-width);width:22px;height:var(--border-width)}
- html[data-theme] #onda-navigation>button.nav-tab{flex:0 0 var(--touch-target);width:var(--touch-target);border-radius:var(--nav-rail-active-radius)}
+ #onda-navigation .nav-identity{flex:0 0 var(--touch-target);width:var(--touch-target);height:var(--touch-target)}
+ html[data-theme] #onda-navigation>button.nav-tab{flex:0 0 var(--touch-target);width:var(--touch-target);height:var(--touch-target);border-radius:var(--nav-rail-active-radius)}
+ #onda-navigation>button.nav-tab>svg{width:20px;height:20px}
  #onda-navigation>button.nav-tab::before{inset:0 2px}
  html[data-theme] .app-shell{margin-left:calc(var(--nav-content-start) + var(--safe-left));margin-right:0;padding-right:var(--safe-right)}
  html[data-theme] .app-shell>main,html[data-theme] .app-shell main,html[data-theme] .app-shell>.topbar{padding-left:0;padding-right:0}

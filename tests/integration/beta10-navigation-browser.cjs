@@ -19,6 +19,7 @@ function init(){
       else if(d.settings)window.labState={...window.labState,...d.settings};
       window.labState.status=window.labState.enabled?'PENDING':'OFF';publish();setTimeout(()=>{window.labState.status=window.labState.enabled?'ACTIVE':'OFF';publish();},12);
     }},libraryStatus:emitLibrary,configureLibrary:emitLibrary,syncLibrary:emitLibrary,cancelLibrarySync(){},resolveFolders(){},scanMusic(){},resolveMusic(){},cancelMusicScan(){},inspectMusicFormats(){},readLyrics(){},saveLyrics(){},chooseLyrics(){},removeTrack(){},
+    listeningStats:period=>JSON.stringify({period,totalMs:0,plays:0,tracks:[],totals:{},series:[]}),
     explorerRoots:id=>setTimeout(()=>window.__ondaExplorerEvent?.({requestId:id,type:'done',volumes:[],trees:[]}),0),explorerCancel(){},explorerValidate:id=>setTimeout(()=>window.__ondaExplorerEvent?.({requestId:id,type:'done',items:[]}),0)};
 }
 // Checks the real HTML/CSS/JS. Android playback and insets are explicit doubles.
@@ -28,23 +29,32 @@ function init(){
  const page=await context.newPage(),errors=[],results=[];page.on('pageerror',e=>errors.push(e.message));
  await page.goto(`http://127.0.0.1:${server.address().port}/`);await page.waitForFunction(()=>window.OndaLabs?.list().some(x=>x.id==='audio-lab-pro'));
  await page.evaluate(()=>{document.querySelectorAll('dialog[open]').forEach(d=>d.close());window.__ondaNativeState({id:'demo-orbita',playing:true,position:13.2,duration:32,volume:.75});window.navNode=document.getElementById('onda-navigation');window.audioNode=document.getElementById('audio');});
- assert.equal(await page.locator('#onda-navigation button').count(),5);assert.equal(await page.locator('#onda-navigation').count(),1);
- assert.equal(await page.locator('#onda-navigation .nav-identity button,#onda-navigation .nav-identity a').count(),0);
- assert.deepEqual(await page.locator('#onda-navigation button').evaluateAll(es=>es.map(e=>e.getAttribute('aria-label'))),['Início','Pastas','Biblioteca','Configurações','Pesquisar']);
+ assert.equal(await page.locator('#onda-navigation button').count(),4);assert.equal(await page.locator('#onda-navigation').count(),1);
+ assert.equal(await page.locator('#section-folders,#section-search').count(),0);
+ assert.deepEqual(await page.locator('#onda-navigation button').evaluateAll(es=>es.map(e=>e.getAttribute('aria-label'))),['Sua Onda','Início','Biblioteca','Ajustes']);
  for(const size of [{width:390,height:844},{width:844,height:390},{width:320,height:740},{width:740,height:320}]){
   await page.setViewportSize(size);await page.waitForTimeout(120);
   for(const theme of ['dark','classic','light']){
    await page.evaluate(t=>{const s=document.getElementById('settings-theme');s.value=t;s.dispatchEvent(new Event('change'));},theme);
    const before=await page.evaluate(()=>JSON.stringify(window.commands));
-   for(const section of ['home','folders','files','settings','search']){
+   for(const section of ['home','files','settings']){
     await page.locator('#onda-navigation [data-section="'+section+'"]').click();
     assert.equal(await page.locator('#onda-navigation [data-section="'+section+'"]').getAttribute('aria-selected'),'true');
     assert.equal(await page.locator('body').getAttribute('data-section'),section);
    }
+   // The former tabs remain reachable through actual Home controls, including an empty library.
+   for(const route of ['folders','search']){
+    await page.locator('#section-home').click();await page.locator(route==='folders'?'#home-folders-all':'#home-search').click();
+    assert.equal(await page.locator('body').getAttribute('data-section'),route);
+    assert.equal(await page.locator('#section-home').getAttribute('aria-selected'),'true');
+    assert.equal(await page.locator('#files-screen').evaluate(e=>!e.hidden&&!e.inert),true);
+    if(route==='search')assert.equal(await page.locator('#search').evaluate(e=>e===document.activeElement),true);
+   }
    const dims=await page.locator('#onda-navigation').evaluate(e=>{const r=e.getBoundingClientRect();return {x:r.x,y:r.y,w:r.width,h:r.height,orientation:e.getAttribute('aria-orientation'),buttons:[...e.querySelectorAll('button')].map(b=>{const q=b.getBoundingClientRect();const c=getComputedStyle(b.querySelector('svg'));return {w:q.width,h:q.height,icon:c.width}})};});
-   assert.ok(dims.buttons.every(b=>b.w>=43.99&&b.h>=43.99&&b.icon==='20px'),JSON.stringify(dims));
+   assert.ok(dims.buttons.every(b=>b.w>=43.99&&b.h>=43.99),JSON.stringify(dims));
+   assert.equal(dims.buttons[0].icon,'28px');assert.ok(dims.buttons.slice(1).every(b=>b.icon===(size.width>size.height?'20px':'24px')));
    if(size.width>size.height){assert.equal(dims.orientation,'vertical');assert.equal(dims.x,16);assert.equal(dims.y,28);assert.equal(dims.w,46);assert.ok(dims.y+dims.h<=size.height-1);}
-   else {assert.equal(dims.orientation,'horizontal');assert.equal(dims.x,16);assert.equal(dims.w,size.width-32);assert.equal(dims.h,54);assert.equal(dims.y+dims.h,size.height-22);}
+   else {assert.equal(dims.orientation,'horizontal');assert.equal(dims.x,12);assert.equal(dims.w,size.width-24);assert.equal(dims.h,68);assert.equal(dims.y+dims.h,size.height-16);}
    assert.equal(await page.evaluate(()=>JSON.stringify(window.commands)),before,'navigation cannot issue playback commands');
    assert.equal(await page.locator('#play').getAttribute('aria-label'),'Pausar');
    await page.screenshot({path:path.join(out,`${size.width}-${theme}.png`)});results.push({size,theme,dims});
@@ -67,8 +77,12 @@ function init(){
  }
  await page.evaluate(()=>{document.documentElement.style.removeProperty('--safe-left');document.documentElement.style.removeProperty('--safe-right');});
  // Rail keyboard navigation and global no-blue-tap rule from the authoritative base.
- await page.locator('#section-home').focus();await page.keyboard.press('ArrowDown');assert.equal(await page.locator('#section-folders').getAttribute('aria-selected'),'true');
- await page.keyboard.press('End');assert.equal(await page.locator('#section-search').getAttribute('aria-selected'),'true');
+ await page.locator('#section-home').focus();await page.keyboard.press('ArrowDown');assert.equal(await page.locator('#section-files').getAttribute('aria-selected'),'true');
+ await page.keyboard.press('End');assert.equal(await page.locator('#section-settings').getAttribute('aria-selected'),'true');
+ await page.locator('#nav-sua-onda').focus();await page.keyboard.press('Enter');await page.locator('#sua-onda').waitFor({state:'visible'});
+ assert.equal(await page.locator('#nav-sua-onda').getAttribute('aria-expanded'),'true');
+ assert.equal(await page.locator('#nav-sua-onda').evaluate(e=>e.classList.contains('is-active')),true);
+ await page.keyboard.press('Escape');await page.waitForFunction(()=>document.getElementById('nav-sua-onda').getAttribute('aria-expanded')==='false');
  assert.equal(await page.locator('#track-list').evaluate(e=>getComputedStyle(e).webkitTapHighlightColor),'rgba(0, 0, 0, 0)');
  await page.locator('.player-art-button').click();await page.waitForTimeout(400);assert.equal(await page.locator('#onda-navigation').isVisible(),false);
  await page.locator('#back-to-library').click();await page.waitForTimeout(400);assert.equal(await page.locator('#onda-navigation').isVisible(),true);

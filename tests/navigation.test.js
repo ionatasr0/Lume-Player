@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {miniPlayerVisible,mainPlaylist,bindSectionSwipe,setupSectionNavigation,setupResponsiveNavigation} from '../app/src/main/assets/www/navigation.js';
+import {miniPlayerVisible,mainPlaylist,bindSectionSwipe,setupSectionNavigation,setupResponsiveNavigation,sectionOrder,sectionTab} from '../app/src/main/assets/www/navigation.js';
 
 test('the mini-player follows the section and active track, including compact mode',()=>{
   assert.equal(miniPlayerVisible({section:'settings',hasTrack:true}),true);
@@ -69,17 +69,27 @@ test('switching screens restores independent scroll and keeps hidden panels iner
 });
 
 test('visible navigation works with keyboard and section swipes stop at the boundaries',()=>{
-  // 2026: Início · Pastas · Biblioteca · Configurações · Pesquisar; Pastas, Biblioteca e Pesquisar dividem a mesma tela.
+  assert.deepEqual(sectionOrder,['home','files','settings']);
   const library=element(),panels={home:element(),folders:library,files:library,settings:element(),search:library};
-  const buttons=['home','folders','files','settings','search'].map(id=>element(id,'tab'));
+  const buttons=sectionOrder.map(id=>element(id,'tab'));
   const nav=setupSectionNavigation({panels,buttons,motionEnabled:()=>false,onChange(){},readScroll:()=>0,writeScroll(){}});
   nav.step(-1);assert.equal(nav.active,'home');assert.equal(panels.home.hidden,false);assert.equal(library.hidden,true);
-  buttons[0].send('keydown',{key:'ArrowRight'});assert.equal(nav.active,'folders');assert.equal(buttons[1].focused,true);
-  assert.equal(library.hidden,false,'a tela da biblioteca aparece para Pastas');assert.equal(panels.home.hidden,true);
-  nav.step(1);assert.equal(nav.active,'files');assert.equal(library.hidden,false,'continua visível ao ir para Biblioteca');
+  buttons[0].send('keydown',{key:'ArrowRight'});assert.equal(nav.active,'files');assert.equal(buttons[1].focused,true);
+  assert.equal(library.hidden,false);assert.equal(panels.home.hidden,true);
   nav.step(1);assert.equal(nav.active,'settings');assert.equal(library.hidden,true);
-  nav.step(1);assert.equal(nav.active,'search');assert.equal(library.hidden,false);nav.step(1);assert.equal(nav.active,'search');
-  buttons[4].send('keydown',{key:'Home'});assert.equal(nav.active,'home');
+  nav.step(1);assert.equal(nav.active,'settings');
+  buttons[2].send('keydown',{key:'Home'});assert.equal(nav.active,'home');
+});
+
+test('folder/search routes keep independent scroll and select Home without joining the swipe order',()=>{
+ const library=element(),panels={home:element(),folders:library,files:library,settings:element(),search:library};
+ const buttons=sectionOrder.map(id=>element(id,'tab'));let position=0;
+ const nav=setupSectionNavigation({panels,buttons,motionEnabled:()=>false,onChange(){},readScroll:()=>position,writeScroll:p=>{position=p;}});
+ position=90;assert.equal(nav.show('folders'),true);assert.equal(position,0);assert.equal(library.hidden,false);assert.equal(buttons[0].getAttribute('aria-selected'),'true');
+ position=140;nav.show('search');assert.equal(position,0);assert.equal(library.hidden,false);assert.equal(buttons[0].getAttribute('aria-selected'),'true');
+ position=220;nav.show('folders');assert.equal(position,140);nav.show('search');assert.equal(position,220);
+ nav.step(1);assert.equal(nav.active,'files');nav.step(1);assert.equal(nav.active,'settings');nav.step(-1);assert.equal(nav.active,'files');
+ nav.show('home');assert.equal(position,90);assert.equal(sectionTab('folders'),'home');assert.equal(sectionTab('search'),'home');
 });
 
 
@@ -95,8 +105,8 @@ test('rotation restores the pre-resize scroll, changes only aria orientation and
 });
 
 test('rail keyboard supports Up/Down without a separate navigation state',()=>{
- const library=element(),panels={home:element(),folders:library,files:library,settings:element(),search:library},buttons=['home','folders','files','settings','search'].map(id=>element(id,'tab'));
+ const library=element(),panels={home:element(),folders:library,files:library,settings:element(),search:library},buttons=sectionOrder.map(id=>element(id,'tab'));
  const nav=setupSectionNavigation({panels,buttons,motionEnabled:()=>false,onChange(){},readScroll:()=>0,writeScroll(){}});
- buttons[0].send('keydown',{key:'ArrowDown'});assert.equal(nav.active,'folders');assert.equal(buttons[1].focused,true);
+ buttons[0].send('keydown',{key:'ArrowDown'});assert.equal(nav.active,'files');assert.equal(buttons[1].focused,true);
  buttons[1].send('keydown',{key:'ArrowUp'});assert.equal(nav.active,'home');assert.equal(buttons[0].focused,true);
 });

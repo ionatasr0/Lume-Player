@@ -70,7 +70,7 @@ function inspectTextContrast(){
    assert.equal(await page.evaluate(()=>document.querySelector('#play').getAttribute('aria-label')),'Pausar');
    const contrast=[];
    for(const section of ['home','folders','files','settings','search']){
-    await page.evaluate(section=>document.querySelector('.section-navigation [data-section="'+section+'"]').click(),section);
+    await page.evaluate(section=>{if(section==='folders'||section==='search'){document.getElementById('section-home').click();document.getElementById(section==='folders'?'home-folders-all':'home-search').click();}else document.querySelector('.section-navigation [data-section="'+section+'"]').click();},section);
     await page.waitForTimeout(400);contrast.push(...(await page.evaluate(inspectTextContrast)).map(x=>({...x,section})));
     if(section==='home')await page.screenshot({path:path.join(out,`${size.width}-${theme}.png`)});
    }

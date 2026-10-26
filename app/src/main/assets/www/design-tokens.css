@@ -25,6 +25,7 @@
   /* Só decorativo/desabilitado: o cinza do exemplar não chega a 4.5:1 nos cartões. */
   --color-icon-muted:#71717A;--color-icon-muted-rgb:113,113,122;
   --color-brand:#C5F06A;--color-brand-rgb:197,240,106;
+  --color-on-brand:#0B0B0C;--color-on-brand-rgb:11,11,12;
   --color-player-bg:#0B0B0C;--color-player-bg-rgb:11,11,12;
   --color-player-surface:#1C1C1F;--color-player-surface-rgb:28,28,31;
   --color-player-chip:#26262A;--color-player-chip-rgb:38,38,42;
@@ -52,6 +53,7 @@
   --color-icon-inactive:#D4D4D8;--color-icon-inactive-rgb:212,212,216;
   --color-icon-muted:#71717A;--color-icon-muted-rgb:113,113,122;
   --color-brand:#C5F06A;--color-brand-rgb:197,240,106;
+  --color-on-brand:#0B0B0C;--color-on-brand-rgb:11,11,12;
   --color-player-bg:#101B16;--color-player-bg-rgb:16,27,22;
   --color-player-surface:#20382A;--color-player-surface-rgb:32,56,42;
   --color-player-chip:#1A2F23;--color-player-chip-rgb:26,47,35;
@@ -79,6 +81,7 @@
   --color-icon-inactive:#525252;--color-icon-inactive-rgb:82,82,82;
   --color-icon-muted:#71717A;--color-icon-muted-rgb:113,113,122;
   --color-brand:#47651B;--color-brand-rgb:71,101,27;
+  --color-on-brand:#FFFFFF;--color-on-brand-rgb:255,255,255;
   --color-player-bg:#FFFFFF;--color-player-bg-rgb:255,255,255;
   --color-player-surface:#F2F2F2;--color-player-surface-rgb:242,242,242;
   --color-player-chip:#E8E8E8;--color-player-chip-rgb:232,232,232;
@@ -109,8 +112,8 @@
   --card-surface:var(--color-surface);
   --track-line:var(--color-border);
   --radius-none:0;--radius-detail:4px;--radius-cover-mini:12px;--radius-control:14px;--radius-row:20px;
-  --radius-card:24px;--radius-card-large:26px;--radius-hotbar:27px;--radius-rail:23px;
-  --radius-miniplayer:30px;--radius-miniplayer-wide:33px;--radius-cover-player:24px;
+  --radius-card:24px;--radius-card-large:26px;--radius-hotbar:26px;--radius-rail:23px;
+  --radius-miniplayer:22px;--radius-miniplayer-wide:22px;--radius-cover-player:24px;
   --radius-circle:50%;--radius-pill:999px;
   --font-family:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
   --font-family-title:"Inter Tight",Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
@@ -119,7 +122,7 @@
   --font-secondary:13px;--font-secondary-large:13px;--font-label:11px;--font-format:11px;
   --weight-title:800;--weight-row:600;--weight-body:400;--weight-label:600;
   --tracking-greeting:-1.5px;--tracking-section:-1px;--tracking-player:-1px;--tracking-card:-.5px;--tracking-label:2px;
-  --shadow-none:none;--shadow-miniplayer:0 12px 32px rgba(var(--color-shadow-rgb),.6);
+  --shadow-none:none;--shadow-miniplayer:none;
   --touch-target:44px;--border-width:1px;
 }
 @media(orientation:landscape){:root[data-theme]{--font-greeting:42px;--font-player:28px;--radius-miniplayer:var(--radius-miniplayer-wide)}}
@@ -145,7 +148,7 @@ html[data-theme] #expanded-player.is-expanded #expanded-play>svg{color:var(--col
 
 /* Etapa 2: geometria da navegação; as áreas seguras da WebView já são consumidas pelo Android. */
 :root[data-theme]{--safe-top:env(safe-area-inset-top,0px);--safe-right:env(safe-area-inset-right,0px);--safe-bottom:env(safe-area-inset-bottom,0px);--safe-left:env(safe-area-inset-left,0px);
---nav-side:16px;--nav-bottom:22px;--nav-height:54px;--nav-rail-width:46px;--nav-rail-top:28px;--nav-content-start:96px;--nav-icon:20px;--nav-logo:36px;--nav-logo-radius:11px;--nav-active-radius:18px;--nav-rail-active-radius:16px;
+--nav-side:12px;--nav-bottom:16px;--nav-height:68px;--nav-rail-width:46px;--nav-rail-side:16px;--nav-rail-top:28px;--nav-content-start:96px;--nav-icon:24px;--nav-logo:28px;--nav-logo-radius:16px;--nav-active-radius:16px;--nav-rail-active-radius:16px;
 --font-launch-word:44px;--font-launch-message:22px;--font-launch-sign:12.5px;}
 
 :root[data-theme]{--color-mini-surface:var(--color-surface-3);--color-mini-border:var(--color-border-strong);--color-mini-icon:var(--color-icon-inactive);--color-mini-track:var(--color-border-strong);--color-mini-handle:#3A3A40}

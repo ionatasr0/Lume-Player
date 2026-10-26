@@ -125,6 +125,7 @@
       <a class="mobile-brand" href="#" aria-label="ONDA"><svg viewBox="0 0 32 32" aria-hidden="true"><path data-logo-wave d="M3 17c3-13 7-13 10 0s7 13 10 0 5-13 6-4" fill="none" stroke="currentColor" stroke-width="3.8" stroke-linecap="round"/></svg><span>onda.</span></a>
       <div class="breadcrumb">SEU PLAYER PESSOAL <span>/</span> <b id="section-breadcrumb">Início</b></div>
       <span class="topbar-spacer"></span>
+      <button type="button" id="home-search" class="icon-button" aria-label="Pesquisar" aria-controls="files-screen"><svg aria-hidden="true"><use href="#i-search"/></svg></button>
       
       
     </header>
@@ -202,7 +203,12 @@
 
 
   </div>
-  <nav id="onda-navigation" class="section-navigation is-icon-bar onda-navigation" aria-orientation="horizontal" role="tablist" aria-label="Telas do Onda"><span class="nav-identity" aria-hidden="true"><span class="nav-app-icon"><img src="assets/icon.svg" alt="" width="36" height="36"></span></span><span class="nav-divider" aria-hidden="true"></span><button id="section-home" class="nav-tab active" data-section="home" role="tab" aria-controls="home-screen" aria-selected="true" aria-label="Início" title="Início"><svg><use href="#n-home"/></svg><span class="nav-label">Início</span></button><button id="section-folders" class="nav-tab" data-section="folders" role="tab" aria-controls="files-screen" aria-selected="false" tabindex="-1" aria-label="Pastas" title="Pastas"><svg><use href="#n-folder"/></svg><span class="nav-label">Pastas</span></button><button id="section-files" class="nav-tab" data-section="files" role="tab" aria-controls="files-screen" aria-selected="false" tabindex="-1" aria-label="Biblioteca" title="Biblioteca"><svg><use href="#n-library"/></svg><span class="nav-label">Biblioteca</span></button><button id="section-settings" class="nav-tab" data-section="settings" role="tab" aria-controls="settings-screen" aria-selected="false" tabindex="-1" aria-label="Configurações" title="Configurações"><svg><use href="#n-settings"/></svg><span class="nav-label">Configurações</span></button><button id="section-search" class="nav-tab" data-section="search" role="tab" aria-controls="files-screen" aria-selected="false" tabindex="-1" aria-label="Pesquisar" title="Pesquisar"><svg><use href="#n-search"/></svg><span class="nav-label">Pesquisar</span></button></nav>
+  <nav id="onda-navigation" class="section-navigation is-icon-bar onda-navigation" aria-orientation="horizontal" role="tablist" aria-label="Telas do Onda">
+    <button id="nav-sua-onda" class="nav-identity" type="button" aria-label="Sua Onda" aria-haspopup="dialog" aria-controls="sua-onda" aria-expanded="false"><svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 19v-3a11 11 0 0 1 22 0v3M5 19v5a2 2 0 0 0 2 2h1v-8H6M27 19v5a2 2 0 0 1-2 2h-1v-8h2M11 21l2.5-4 3 7 3-7 1.5 4"/></svg></button>
+    <button id="section-home" class="nav-tab active" data-section="home" role="tab" aria-controls="home-screen" aria-selected="true" aria-label="Início" title="Início"><svg aria-hidden="true"><use href="#n-home"/></svg><span class="nav-label">Início</span></button>
+    <button id="section-files" class="nav-tab" data-section="files" role="tab" aria-controls="files-screen" aria-selected="false" tabindex="-1" aria-label="Biblioteca" title="Biblioteca"><svg aria-hidden="true"><use href="#n-library"/></svg><span class="nav-label">Biblioteca</span></button>
+    <button id="section-settings" class="nav-tab" data-section="settings" role="tab" aria-controls="settings-screen" aria-selected="false" tabindex="-1" aria-label="Ajustes" title="Ajustes"><svg aria-hidden="true"><use href="#n-settings"/></svg><span class="nav-label">Ajustes</span></button>
+  </nav>
 
   <div class="collapsed-player" id="collapsed-player" hidden><button id="restore-player" aria-label="Mostrar player"><svg aria-hidden="true"><use href="#i-arrow"/></svg></button></div>
 

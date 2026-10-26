@@ -52,7 +52,7 @@ import {hashBlob} from './content-hash.js';
 import {applyAppearance,cleanAppearance} from './appearance.js';
 import {EQ_FREQUENCIES,cleanEqualizer,frequencyLabel} from './equalizer.js';
 import {setupEqualizer} from './android-equalizer.js';
-import {setupSectionNavigation,setupResponsiveNavigation,bindSectionSwipe,miniPlayerVisible,mainPlaylist} from './navigation.js';
+import {setupSectionNavigation,setupResponsiveNavigation,bindSectionSwipe,miniPlayerVisible,mainPlaylist,sectionTab} from './navigation.js';
 import {setupLibraryPins} from './android-library-pins.js';
 import {bindMarquee} from './android-marquee.js';
 import {setupVideoPlayer,formatClock} from './android-video.js';
@@ -366,7 +366,7 @@ function renderFolders(){
 function renderHomeFolders(){
   const section=$('home-folders-section');if(!section)return;
   const pinned=folderShelf(libraryFolders(),{pinned:folderPrefs.pinned,recent:loadRecentFolders()});
-  const savedPins=savedExplorerFolders.filter(f=>f.pinned);section.hidden=!pinned.length&&!savedPins.length;if(section.hidden){$('home-folders').innerHTML='';return;}
+  const savedPins=savedExplorerFolders.filter(f=>f.pinned);section.hidden=false;
   $('home-folders').innerHTML=pinned.map(folder=>`<button class="home-playlist-tile home-folder-tile" type="button" data-home-folder="${escape(folder.id)}"><span class="home-playlist-cover"><img src="${escape(folder.artwork+(folder.artwork.startsWith('native-art/')?'&size=192':''))}" alt="" loading="lazy"><span class="home-folder-badge">${icon('library')}</span></span><strong>${escape(folder.label)}</strong><small>${folder.tracks.length} ${folder.tracks.length===1?'música':'músicas'}</small></button>`).join('');
   for(const item of savedPins){const button=document.createElement('button');button.type='button';button.className='home-playlist-tile home-folder-tile';button.innerHTML='<span class="home-playlist-cover"><img src="assets/local-orbita.svg" alt="" loading="lazy"></span>';const name=document.createElement('strong');name.textContent=item.name;const detail=document.createElement('small');detail.textContent='Pasta salva';button.append(name,detail);button.addEventListener('click',()=>openSavedExplorerFolder(item));$('home-folders').append(button);}
 }
@@ -860,7 +860,7 @@ function applyExpanded(expanded, {focus=true,persist=true}={}) {
     if (focus) $('back-to-library').focus({preventScroll:true});
   } else {
     if(homeDirty||libraryDirty)setTimeout(()=>whenIdle(flushHidden),420); // depois da animação de descer
-    if (focus) (viewReturnFocus?.isConnected && !viewReturnFocus.closest('#expanded-player') ? viewReturnFocus : $('section-'+state.section)).focus({preventScroll:true});
+    if (focus) (viewReturnFocus?.isConnected && !viewReturnFocus.closest('#expanded-player') ? viewReturnFocus : $('section-'+sectionTab(state.section))).focus({preventScroll:true});
     updatePresentation();
   }
   if (persist) saveSettings();
@@ -868,9 +868,9 @@ function applyExpanded(expanded, {focus=true,persist=true}={}) {
   playerModes?.refresh();
 }
 
-function setExpanded(expanded,{focus=true,persist=true,animate=true,fromOffset=null,fromTransform=null,fromRadius=null,velocity=0}={}) {
+function setExpanded(expanded,{focus=true,persist=true,animate=true,fromOffset=null,fromTransform=null,fromRadius=null,velocity=0,nativePlayer=true}={}) {
   const next=!!expanded;
-  if(next && current() && current().kind!=='video' && !globalThis.__ondaLegacyPlayer && globalThis.OndaAndroid?.openNativePlayer?.(state.theme,playerBeta?.origin()||'Onda Player'))return;
+  if(nativePlayer && next && current() && current().kind!=='video' && !globalThis.__ondaLegacyPlayer && globalThis.OndaAndroid?.openNativePlayer?.(state.theme,playerBeta?.origin()||'Onda Player'))return;
   if(next&&!current()){navigation?.show('files');toast('Escolha uma música para abrir o player.');return;}
   const panel=$('expanded-player');
   const visible=panel.classList.contains('is-expanded');
@@ -960,7 +960,7 @@ function showMediaProblem(error=null) {
 
 function queueIsOpen(){return state.expanded&&playerPages?.active==='queue';}
 function setQueueOpen(open){
-  if(open&&!state.expanded)setExpanded(true,{animate:false});
+  if(open&&!state.expanded)setExpanded(true,{animate:false,nativePlayer:false});
   playerPages?.show(open?'queue':'player',{focus:true});
   $('toggle-queue').setAttribute('aria-expanded',String(open));
 }
@@ -1123,6 +1123,7 @@ function updateSettingsPanel() {
 
 function focusSearch() {
   if(state.expanded)setExpanded(false,{focus:false,animate:false});
+  navigation?.show('search',{resetScroll:true});
   state.query='';$('search').value='';setFilter('all');
   $('library').scrollIntoView({behavior:motionAllowed()?'smooth':'instant',block:'start'});
   $('search').focus({preventScroll:true});
@@ -1244,6 +1245,7 @@ function setupWorkspace() {
     panels:{home:$('home-screen'),folders:$('files-screen'),files:$('files-screen'),settings:$('settings-screen'),search:$('files-screen')},buttons:[...document.querySelectorAll('button[data-section]')],motionEnabled:motionAllowed,
     onChange:section=>{
       state.section=section;document.body.dataset.section=section;
+      $('home-search').hidden=section!=='home';
       if(section==='settings')updateSettingsPanel();
       $('section-breadcrumb').textContent=({settings:'Configurações',home:'Início',files:'Minha Biblioteca',folders:'Pastas',search:'Pesquisar'})[section];
       // Cada aba que usa a tela da Biblioteca abre no filtro dela.
@@ -1267,6 +1269,8 @@ function setupWorkspace() {
   document.querySelectorAll('[data-current-favorite]').forEach(button=>button.addEventListener('click',()=>toggleFavorite(state.currentId)));
   document.querySelectorAll('[data-seek]').forEach(slider=>slider.addEventListener('input',event=>seekTo(Number(event.target.value)/100*audio.duration)));
   $('player-search').addEventListener('click',focusSearch);
+  $('home-search').addEventListener('click',focusSearch);
+  $('player-bar').addEventListener('click',event=>{if(!event.target.closest('button,input,a'))setExpanded(true);});
   bindMiniplayerDrag($('player-bar'),{canStart:()=>!state.expanded&&!state.barCollapsed,onCommit:()=>{state.barCollapsed=true;setVolumePopover(false,{focus:false});updatePlayerBar();saveSettings();}});
   bindMiniplayerDrag($('collapsed-player'),{restore:true,onCommit:()=>{state.barCollapsed=false;updatePlayerBar();saveSettings();$('play').focus({preventScroll:true});}});
   $('hide-player').addEventListener('click',()=>{state.barCollapsed=true;setVolumePopover(false,{focus:false});updatePlayerBar();saveSettings();});
@@ -1322,7 +1326,11 @@ function setupWorkspace() {
   libraryPins=setupLibraryPins({getTracks:()=>state.tracks,getPlaylists:()=>playlists.records,cover:record=>playlists.cover(record),escape,icon,notify:toast,
     play:ids=>chooseTrack(ids[0],ids,false,{allowDemos:true})});
   setupVault({getTracks:()=>state.tracks,notify:toast,escape,icon});
-  setupSuaOnda({getTracks:()=>state.tracks,play:ids=>{if(ids.length)chooseTrack(ids[0],ids,false);},escape,icon,notify:toast});
+  const suaOnda=setupSuaOnda({getTracks:()=>state.tracks,play:ids=>{if(ids.length)chooseTrack(ids[0],ids,false);},escape,icon,notify:toast});
+  $('nav-sua-onda').addEventListener('click',()=>{if(typeof globalThis.OndaAndroid?.listeningStats==='function')suaOnda.open();else toast('Suas estatísticas estão disponíveis no app Android.');});
+  const syncSuaOnda=()=>{const open=suaOnda.page.open;$('nav-sua-onda').classList.toggle('is-active',open);$('nav-sua-onda').setAttribute('aria-expanded',String(open));};
+  new MutationObserver(syncSuaOnda).observe(suaOnda.page,{attributes:true,attributeFilter:['open']});
+  suaOnda.page.addEventListener('close',syncSuaOnda);
   document.addEventListener('onda:vault-changed',()=>{if(libraryLoaded)renderLibrary();});
   $('playlist-shuffle').addEventListener('click',()=>{const record=playlists.active;if(!record?.trackIds.length)return;const ids=shuffleArray(record.trackIds);state.shuffle=true;state.baseQueue=[...record.trackIds];state.queue=ids;updateModes();markPlaybackOrigin();chooseTrack(ids[0],null,false);});
   $('playlist-pin').addEventListener('click',()=>{if(!playlists.active)return;state.homePlaylistId=state.homePlaylistId===playlists.active.id?'@queue':playlists.active.id;saveSettings();renderLibrary();});

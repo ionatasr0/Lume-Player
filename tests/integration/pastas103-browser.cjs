@@ -34,7 +34,7 @@ const count=page=>page.evaluate(()=>new Promise((resolve,reject)=>{const request
  await new Promise(r=>server.listen(0,'127.0.0.1',r));browser=await chromium.launch({headless:true});const context=await browser.newContext({viewport:{width:390,height:844},isMobile:true,hasTouch:true});await context.addInitScript({content:`${initSource}\ninit();(${storageDouble})();`});const page=await context.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));
  await page.goto(`http://127.0.0.1:${server.address().port}`);await page.waitForFunction(()=>!!window.__ondaNativeState);await page.evaluate(()=>document.querySelectorAll('dialog[open]').forEach(d=>d.close()));
  // Pastas abre direto no aparelho: sem as abas "Na biblioteca / No aparelho".
- await page.locator('#onda-navigation [data-section="folders"]').click();
+ await page.locator('#section-home').click();await page.locator('#home-folders-all').click();
  assert.equal(await page.locator('#folder-source').count(),0,'tabs Na biblioteca/No aparelho are gone');
  await page.locator('#explorer-screen').waitFor({state:'visible'});
  await page.locator('#explorer-volumes .explorer-open').first().click();await page.locator('#explorer-entries .explorer-open').first().click();await page.locator('#explorer-entries .explorer-open').first().click();
@@ -74,12 +74,12 @@ const count=page=>page.evaluate(()=>new Promise((resolve,reject)=>{const request
  await page.locator('#group-list .group-row').first().click();await page.waitForFunction(()=>document.querySelectorAll('#track-list .track-row').length===7);
  await page.screenshot({path:path.join(out,'biblioteca-favoritada-aberta.png')});
  // Tirar a estrela: a pasta sai, as músicas ficam.
- await page.locator('#onda-navigation [data-section="folders"]').click();await page.locator('#explorer-favorite').waitFor({state:'visible'});
+ await page.locator('#section-home').click();await page.locator('#home-folders-all').click();await page.locator('#explorer-favorite').waitFor({state:'visible'});
  await page.locator('#explorer-favorite').click();await page.waitForFunction(()=>document.getElementById('explorer-favorite').getAttribute('aria-pressed')==='false');
  assert.equal((await count(page)).length,7,'unstarring keeps the songs');assert.equal(await page.evaluate(()=>window.quickCalls.length),1,'unstarring does not import');
  await page.locator('#onda-navigation [data-section="files"]').click();await page.waitForFunction(()=>document.getElementById('collection-starred').textContent==='0');
  // Voltar do Android em Pastas: sobe as pastas e depois vai para o Início (não existe mais "Na biblioteca").
- await page.locator('#onda-navigation [data-section="folders"]').click();await page.locator('#explorer-browser').waitFor({state:'visible'});
+ await page.locator('#section-home').click();await page.locator('#home-folders-all').click();await page.locator('#explorer-browser').waitFor({state:'visible'});
  for(let i=0;i<3;i++)await page.evaluate(()=>window.__ondaNavigateBack());
  assert.equal(await page.evaluate(()=>document.getElementById('explorer-browser').hidden),true);
  await page.evaluate(()=>window.__ondaNavigateBack());assert.equal(await page.evaluate(()=>document.body.dataset.section),'home');

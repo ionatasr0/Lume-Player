@@ -19,7 +19,7 @@ const median=a=>[...a].sort((a,b)=>a-b)[Math.floor(a.length/2)];
  const audio=await page.locator('#audio').elementHandle();
  const navigation=await page.evaluate(async()=>{
   const times={files:[],search:[],query:[]};
-  const click=id=>document.getElementById('section-'+id).click();
+  const click=id=>{if(id==='search'){document.getElementById('section-home').click();document.getElementById('home-search').click();}else document.getElementById('section-'+id).click();};
   for(let i=0;i<7;i++){
    click('home');let at=performance.now();click('files');times.files.push(performance.now()-at);
    at=performance.now();click('search');times.search.push(performance.now()-at);
