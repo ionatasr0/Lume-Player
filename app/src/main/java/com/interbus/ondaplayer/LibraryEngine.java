@@ -64,7 +64,7 @@ final class LibraryEngine {
       folders.put(new JSONObject().put("uri",uri).put("name",value(c,"name")).put("state",state).put("error",error).put("count",count).put("lastScan",number(c,"last_scan")));
     }}
     Set<String> trackIds=new HashSet<>();try(Cursor n=db.rawQuery("SELECT d.record,m.folder FROM documents d JOIN membership m ON m.document=d.identity JOIN folders f ON f.uri=m.folder WHERE m.state='available' AND f.state='available'",null)){while(n.moveToNext())if(availableFolders.contains(n.getString(1)))trackIds.add(json(n.getString(0)).optString("id"));}try(Cursor c=db.rawQuery("SELECT record FROM catalog_published",null)){while(c.moveToNext()){JSONObject r=json(c.getString(0));if("available".equals(r.optString("availability")))trackIds.add(r.optString("id"));}}long count=trackIds.size();
-    return new JSONObject().put("folders",folders).put("automatic",preferences.getBoolean("automatic",true)).put("recursive",preferences.getBoolean("recursive",true)).put("lastSync",preferences.getLong("lastSync",0)).put("lastAttempt",preferences.getLong("lastAttempt",0)).put("count",count).put("busy",busy.get()).put("interval",LibraryScanPolicy.RESUME_INTERVAL);
+    return new JSONObject().put("folders",folders).put("automatic",preferences.getBoolean("automatic",true)).put("recursive",preferences.getBoolean("recursive",true)).put("lastSync",preferences.getLong("lastSync",0)).put("lastAttempt",preferences.getLong("lastAttempt",0)).put("count",count).put("busy",busy.get()).put("interval",LibraryScanPolicy.RESUME_INTERVAL).put("diagnostics",LibraryDiagnostics.snapshot());
   }
   void status(String request){worker.execute(()->{try{SQLiteDatabase db=index.getWritableDatabase();migrateFolders(db);emit(request,"done","status",status(db));}catch(Exception e){error(request,"Não foi possível ler o índice da biblioteca.");}});}
   void configure(String request,boolean automatic,boolean recursive){worker.execute(()->{try{preferences.edit().putBoolean("automatic",automatic).putBoolean("recursive",recursive).commit();emit(request,"done","status",status(index.getWritableDatabase()));}catch(Exception e){error(request,"Não foi possível salvar as opções da biblioteca.");}});}
@@ -99,7 +99,7 @@ final class LibraryEngine {
     if(closed)return;
     if(!busy.compareAndSet(false,true)){if("catalog-auto".equals(request))coordinator.invalidate();emit(request,"done","skipped",true);return;}
     cancelled.set(false);
-    worker.execute(()->{SQLiteDatabase db=null;try{
+    worker.execute(()->{SQLiteDatabase db=null;long started=LibraryDiagnostics.start();LibraryDiagnostics.Outcome outcome=LibraryDiagnostics.Outcome.OK;try{
       db=index.getWritableDatabase();migrateFolders(db);
       long now=System.currentTimeMillis();
       journalSent=0;replay(db,request);
@@ -123,9 +123,9 @@ final class LibraryEngine {
       enrichPending(db,request);
       preferences.edit().putLong("lastSync",System.currentTimeMillis()).commit();
       busy.set(false);emit(request,"done","status",status(db),"examined",examined+mediaExamined,"reused",reused,"changed",changed,"errors",errors);
-    }catch(InterruptedIOException|android.os.OperationCanceledException e){error(request,"Atualização interrompida. As músicas e os vínculos existentes foram mantidos.");}
-    catch(Exception e){error(request,"Não foi possível concluir a atualização. Os arquivos originais e suas playlists foram mantidos.");}
-    finally{busy.set(false);}});
+    }catch(InterruptedIOException|android.os.OperationCanceledException e){outcome=LibraryDiagnostics.Outcome.CANCELLED;error(request,"Atualização interrompida. As músicas e os vínculos existentes foram mantidos.");}
+    catch(Exception e){outcome=LibraryDiagnostics.failure(e);error(request,"Não foi possível concluir a atualização. Os arquivos originais e suas playlists foram mantidos.");}
+    finally{busy.set(false);LibraryDiagnostics.finish(LibraryDiagnostics.Operation.SYNC,started,outcome);}});
   }
   private void progress(String request,String folder){long now=android.os.SystemClock.elapsedRealtime();if(now-lastProgress<120)return;lastProgress=now;emit(request,"progress","folder",folder,"processed",examined,"reused",reused,"changed",changed,"errors",errors);}
   private void folderState(SQLiteDatabase db,String folder,String state,String error,long time){ContentValues v=new ContentValues();v.put("state",state);v.put("error",error);if(time>0)v.put("last_scan",time);db.update("folders",v,"uri=?",new String[]{folder});}
@@ -138,6 +138,7 @@ final class LibraryEngine {
       check();String parent=pending.removeFirst();if(!visited.add(parent))continue;
       Uri children=DocumentsContract.buildChildDocumentsUriUsingTree(tree,parent);
       android.os.CancellationSignal signal=new android.os.CancellationSignal();activeQuery=signal;
+      long queryStarted=LibraryDiagnostics.start();LibraryDiagnostics.Outcome queryOutcome=LibraryDiagnostics.Outcome.OK;
       try(Cursor c=context.getContentResolver().query(children,COLUMNS,null,null,null,signal)){
         if(c==null)throw new IOException();
         while(c.moveToNext()){
@@ -180,7 +181,7 @@ final class LibraryEngine {
           }
           progress(request,folder);
         }
-      }catch(InterruptedIOException e){throw e;}catch(Exception e){folderErrors++;errors++;}finally{activeQuery=null;}
+      }catch(InterruptedIOException|android.os.OperationCanceledException e){queryOutcome=LibraryDiagnostics.Outcome.CANCELLED;throw e;}catch(Exception e){queryOutcome=LibraryDiagnostics.failure(e);folderErrors++;errors++;}finally{activeQuery=null;LibraryDiagnostics.finish(LibraryDiagnostics.Operation.SAF_QUERY,queryStarted,queryOutcome);}
     }
     check();
     // Incomplete enumeration or cancellation never proves a file was deleted.

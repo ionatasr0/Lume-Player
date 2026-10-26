@@ -12,7 +12,7 @@ internal class LibraryIoWorker {
             try {
                 for(job in jobs) try { job.run() }
                 catch(e: CancellationException) { throw e }
-                catch(e: Exception) { android.util.Log.w("OndaLibrary","Library I/O task failed: ${e.javaClass.simpleName}") }
+                catch(e: Exception) { LibraryDiagnostics.finish(LibraryDiagnostics.Operation.WORKER, LibraryDiagnostics.start(), LibraryDiagnostics.failure(e)) }
             } finally { scope.cancel() }
         }
     }

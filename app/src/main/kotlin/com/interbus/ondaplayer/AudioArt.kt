@@ -59,13 +59,18 @@ internal object AudioArt {
     @JvmStatic
     fun libraryArt(context: Context, uri: Uri, target: File): File? {
         val bytes = thumb(context, uri, LIBRARY_SIZE) ?: return null
+        val started = LibraryDiagnostics.start()
+        var outcome = LibraryDiagnostics.Outcome.OK
         return try {
             target.parentFile?.mkdirs()
             val temp = File(target.parentFile, target.name + ".part")
             FileOutputStream(temp).use { it.write(bytes) }
-            if (temp.renameTo(target)) target else null
+            if (temp.renameTo(target)) target else { outcome = LibraryDiagnostics.Outcome.IO_ERROR; null }
         } catch (e: Exception) {
+            outcome = LibraryDiagnostics.failure(e)
             null
+        } finally {
+            LibraryDiagnostics.finish(LibraryDiagnostics.Operation.ART_WRITE, started, outcome)
         }
     }
 
@@ -90,25 +95,35 @@ internal object AudioArt {
 
     private fun system(context: Context, uri: Uri, size: Int): Bitmap? {
         if (Build.VERSION.SDK_INT < 29) return null
+        val started = LibraryDiagnostics.start()
+        var outcome = LibraryDiagnostics.Outcome.OK
         return try {
-            context.contentResolver.loadThumbnail(uri, Size(size, size), null)
+            context.contentResolver.loadThumbnail(uri, Size(size, size), null).also { if (it == null) outcome = LibraryDiagnostics.Outcome.NOT_AVAILABLE }
         } catch (e: Exception) {
+            outcome = LibraryDiagnostics.thumbnailFailure(e)
             null
+        } finally {
+            LibraryDiagnostics.finish(LibraryDiagnostics.Operation.ART_SYSTEM, started, outcome)
         }
     }
 
     private fun embedded(context: Context, uri: Uri, size: Int): Bitmap? {
+        val started = LibraryDiagnostics.start()
+        var outcome = LibraryDiagnostics.Outcome.OK
         val reader = MediaMetadataRetriever()
         return try {
             reader.setDataSource(context, uri)
-            val bytes = reader.embeddedPicture ?: return null
-            decode(bytes, size)
+            val bytes = reader.embeddedPicture ?: run { outcome = LibraryDiagnostics.Outcome.NO_ART; return null }
+            decode(bytes, size).also { if (it == null) outcome = LibraryDiagnostics.Outcome.INVALID_IMAGE }
         } catch (e: Exception) {
+            outcome = LibraryDiagnostics.failure(e)
             null
         } catch (e: OutOfMemoryError) {
+            outcome = LibraryDiagnostics.Outcome.RESOURCE_LIMIT
             null
         } finally {
             try { reader.release() } catch (e: Exception) { }
+            LibraryDiagnostics.finish(LibraryDiagnostics.Operation.ART_EMBEDDED, started, outcome)
         }
     }
 

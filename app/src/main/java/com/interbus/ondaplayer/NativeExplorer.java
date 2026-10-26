@@ -216,7 +216,7 @@ final class NativeExplorer {
       while(!pending.isEmpty()){
         check();JSONObject node=pending.removeFirst(),loc=node.getJSONObject("location");String key=loc.toString();if(!visited.add(key))continue;
         if(node.optBoolean("directory")){
-          try{JSONArray entries=children(loc);for(int i=0;i<entries.length();i++){check();JSONObject e=entries.getJSONObject(i);if(e.optBoolean("directory")){if(recursive)pending.addLast(e);}else if(e.optBoolean("audio"))pending.addLast(e);}}catch(InterruptedIOException e){throw e;}catch(Exception e){errors++;lastError=e.getClass().getSimpleName()+": "+String.valueOf(e.getMessage());}
+          try{JSONArray entries=children(loc);for(int i=0;i<entries.length();i++){check();JSONObject e=entries.getJSONObject(i);if(e.optBoolean("directory")){if(recursive)pending.addLast(e);}else if(e.optBoolean("audio"))pending.addLast(e);}}catch(InterruptedIOException e){throw e;}catch(Exception e){errors++;lastError=LibraryDiagnostics.publicError(e);LibraryDiagnostics.finish(LibraryDiagnostics.Operation.EXPLORER_IMPORT,LibraryDiagnostics.start(),LibraryDiagnostics.failure(e));}
         }else{
           processed++;emit(request,"progress","processed",processed,"errors",errors,"file",node.optString("name"));
           try{
@@ -234,7 +234,7 @@ final class NativeExplorer {
             check();if(NativeMusicFiles.checkedUri(context,record)==null)throw new IOException("Source validation failed");if(!NativeMusicFiles.register(context,record))throw new IOException("Reference persistence failed");batch.put(record);
             // Batches are committed independently. Cancel keeps finished batches and all originals intact.
             if(batch.length()>=20){emit(request,"batch","items",batch);batch=new JSONArray();}
-          }catch(InterruptedIOException e){throw e;}catch(Exception e){errors++;lastError=e.getClass().getSimpleName()+": "+String.valueOf(e.getMessage());}
+          }catch(InterruptedIOException e){throw e;}catch(Exception e){errors++;lastError=LibraryDiagnostics.publicError(e);LibraryDiagnostics.finish(LibraryDiagnostics.Operation.EXPLORER_IMPORT,LibraryDiagnostics.start(),LibraryDiagnostics.failure(e));}
         }
       }
       check();if(batch.length()>0)emit(request,"batch","items",batch);importing.set(false);emit(request,"done","processed",processed,"errors",errors,"skipped",skipped,"cancelled",false,"lastError",lastError);
@@ -255,7 +255,7 @@ final class NativeExplorer {
         check();JSONObject node=pending.removeFirst(),loc=node.getJSONObject("location");String key=loc.toString();if(!visited.add(key))continue;
         if(node.optBoolean("directory")){
           // Linhas vindas da leitura nativa desta tarefa: as tags do índice podem ser usadas direto.
-          try{JSONArray entries=children(loc);for(int i=0;i<entries.length();i++){check();JSONObject e=entries.getJSONObject(i);if(e.optBoolean("directory")){if(recursive)pending.addLast(e);}else if(e.optBoolean("audio")){trusted.add(e.getJSONObject("location").toString());pending.addLast(e);}}}catch(InterruptedIOException e){throw e;}catch(Exception e){errors++;lastError=e.getClass().getSimpleName()+": "+String.valueOf(e.getMessage());}
+          try{JSONArray entries=children(loc);for(int i=0;i<entries.length();i++){check();JSONObject e=entries.getJSONObject(i);if(e.optBoolean("directory")){if(recursive)pending.addLast(e);}else if(e.optBoolean("audio")){trusted.add(e.getJSONObject("location").toString());pending.addLast(e);}}}catch(InterruptedIOException e){throw e;}catch(Exception e){errors++;lastError=LibraryDiagnostics.publicError(e);LibraryDiagnostics.finish(LibraryDiagnostics.Operation.EXPLORER_IMPORT,LibraryDiagnostics.start(),LibraryDiagnostics.failure(e));}
           continue;
         }
         processed++;if(processed%25==1)emit(request,"progress","processed",processed,"errors",errors,"file",node.optString("name"));
@@ -279,7 +279,7 @@ final class NativeExplorer {
           if(NativeMusicFiles.checkedUri(context,record)==null)throw new IOException("Source validation failed");
           pendingRefs.add(record);batch.put(record);added.add(id);
           if(batch.length()>=QuickImport.BATCH){if(!NativeMusicFiles.registerAll(context,pendingRefs))throw new IOException("Reference persistence failed");pendingRefs.clear();emit(request,"batch","items",batch);batch=new JSONArray();}
-        }catch(InterruptedIOException e){throw e;}catch(Exception e){errors++;lastError=e.getClass().getSimpleName()+": "+String.valueOf(e.getMessage());}
+        }catch(InterruptedIOException e){throw e;}catch(Exception e){errors++;lastError=LibraryDiagnostics.publicError(e);LibraryDiagnostics.finish(LibraryDiagnostics.Operation.EXPLORER_IMPORT,LibraryDiagnostics.start(),LibraryDiagnostics.failure(e));}
       }
       check();
       if(batch.length()>0){if(!NativeMusicFiles.registerAll(context,pendingRefs))throw new IOException("Reference persistence failed");emit(request,"batch","items",batch);}

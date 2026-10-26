@@ -286,6 +286,7 @@ final class AndroidMusicDiscovery {
     });
   }
   private void enrich(JSONObject record,Uri uri,boolean includeArtwork){
+    long started=LibraryDiagnostics.start();LibraryDiagnostics.Outcome outcome=LibraryDiagnostics.Outcome.OK;
     Bitmap art=null;
     MediaMetadataRetriever reader=new MediaMetadataRetriever();
     try{
@@ -295,7 +296,7 @@ final class AndroidMusicDiscovery {
       String duration=reader.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION);if(duration!=null)record.put("duration",Long.parseLong(duration)/1000.0);
       byte[] bytes=includeArtwork?reader.getEmbeddedPicture():null;
       if(bytes!=null){BitmapFactory.Options bounds=new BitmapFactory.Options();bounds.inJustDecodeBounds=true;BitmapFactory.decodeByteArray(bytes,0,bytes.length,bounds);BitmapFactory.Options options=new BitmapFactory.Options();options.inSampleSize=1;while(Math.max(bounds.outWidth,bounds.outHeight)/options.inSampleSize>768)options.inSampleSize*=2;art=BitmapFactory.decodeByteArray(bytes,0,bytes.length,options);}
-    }catch(Exception|OutOfMemoryError ignored){}finally{try{reader.release();}catch(Exception ignored){}}
+    }catch(Exception|OutOfMemoryError error){outcome=LibraryDiagnostics.failure(error);}finally{try{reader.release();}catch(Exception ignored){}LibraryDiagnostics.finish(LibraryDiagnostics.Operation.METADATA,started,outcome);}
     if(includeArtwork&&art==null&&Build.VERSION.SDK_INT>=29)try{art=context.getContentResolver().loadThumbnail(uri,new Size(512,512),null);}catch(Exception ignored){}
     if(art!=null){
       try{Bitmap scaled=art;int max=Math.max(art.getWidth(),art.getHeight());if(max>512)scaled=Bitmap.createScaledBitmap(art,Math.max(1,art.getWidth()*512/max),Math.max(1,art.getHeight()*512/max),true);

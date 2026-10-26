@@ -24,9 +24,12 @@ internal class MediaStoreCatalogSource @JvmOverloads constructor(private val con
         for(volume in volumes.sorted()) {
             signal.throwIfCanceled()
             val source="media:$volume"
+            val started=LibraryDiagnostics.start()
+            var outcome=LibraryDiagnostics.Outcome.OK
             try { examined+=volume(volume,source,known,force,dirty,signal) }
-            catch(e: android.os.OperationCanceledException) { throw e }
-            catch(_: Exception) { mark(source,"unavailable") } // Never infer deletion from permission/provider failures.
+            catch(e: android.os.OperationCanceledException) { outcome=LibraryDiagnostics.Outcome.CANCELLED;throw e }
+            catch(e: Exception) { outcome=LibraryDiagnostics.failure(e);mark(source,"unavailable") } // Never infer deletion from permission/provider failures.
+            finally { LibraryDiagnostics.finish(LibraryDiagnostics.Operation.MEDIASTORE,started,outcome) }
         }
         return examined
     }
