@@ -45,9 +45,24 @@ O aplicativo usa somente os arquivos locais. Nenhum acesso a Google Fonts foi in
 - Inspeção da captura de Início em AMOLED: fontes e cores aplicadas; estrutura antiga preservada para a etapa de Início.
 - `git diff --check`: aprovado.
 
-Esses testes não representam validação física em Android. Compilação Android será registrada pelo resultado da CI do commit publicado.
+Esses testes não representam validação física em Android. O resultado da compilação Android está registrado abaixo.
 
 A primeira CI (`40414275305`) compilou debug/release e aprovou as dez regressões de navegador, mas falhou em 1 dos 236 testes nativos: outro teste de paleta, `DeviceInfoStateTest`, ainda comparava os valores nativos com o novo CSS. Esse contrato foi atualizado para preservar a paleta nativa; nenhum código de produção foi alterado para contornar a falha.
+
+## Resultado final da CI
+
+Commit validado: `bea9e78d41556cde34b3da1713fa7f3fa080e653`.
+Execução aprovada: https://github.com/ionatasr0/Onda-Player/actions/runs/40415128683.
+
+- JavaScript e integração JSDOM: aprovados.
+- As dez regressões de navegador do workflow: aprovadas.
+- Gradle debug/release, testes nativos e lint: aprovados. Build concluído em 3 min 7 s.
+- Lint registra 86 avisos; não se declara uma execução sem avisos.
+- Verificação de assinatura APK v2 aprovada, com um signatário; alinhamento verificado pelo build existente.
+- APK de teste, com versão e chave existentes da base: https://github.com/ionatasr0/Onda-Player/actions/runs/40415128683/artifacts/12695107422.
+- SHA-256 do APK: `4f8fd24cf3278bf4fcbfc9939592dd181df90dbaba79dbfa684c4b8f27b1e88b`.
+
+Esta etapa entrega 15 arquivos novos/alterados, listados acima, incluindo fontes, licenças, testes e este relatório. A atualização final deste relatório não modifica os arquivos de implementação validados.
 
 ## Limites e continuidade
 
