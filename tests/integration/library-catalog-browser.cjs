@@ -5,6 +5,7 @@ let chromium;try{({chromium}=require('playwright'));}catch{({chromium}=require(p
 const base=path.resolve(__dirname,'../../app/src/main/assets/www'),out=process.env.ONDA_QA_OUTPUT||path.resolve(__dirname,'../../build/player-layout-qa');fs.mkdirSync(out,{recursive:true});
 const types={'.html':'text/html','.js':'application/javascript','.css':'text/css','.svg':'image/svg+xml','.png':'image/png','.mp3':'audio/mpeg','.woff2':'font/woff2'};
 const server=http.createServer((req,res)=>{
+ if(req.url.startsWith('/native-art/')){res.writeHead(200,{'Content-Type':'image/svg+xml'});res.end('<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64"><rect width="64" height="64" fill="blue"/></svg>');return;}
  const target=path.resolve(base,'.'+decodeURIComponent(req.url.split('?')[0]==='/'?'/index.html':req.url.split('?')[0]));
  if(!target.startsWith(base+'/')){res.writeHead(403).end();return;}
  fs.readFile(target,(error,bytes)=>{if(error){res.writeHead(404).end();return;}res.writeHead(200,{'Content-Type':types[path.extname(target)]||'application/octet-stream'});res.end(bytes);});
@@ -72,6 +73,7 @@ const server=http.createServer((req,res)=>{
  await page.waitForFunction(()=>catalogAcks.includes('7:8'));rows=await records();assert.equal(rows.length,3);assert.equal(rows.find(t=>t.id==='three').title,'Última atualização');
  await page.locator('#section-files').click();await page.evaluate(()=>document.getElementById('tab-all').click());
  assert.equal(await page.locator('[data-track="three"] .track-details strong').textContent(),'Última atualização');
+ const cover=await page.locator('[data-track="three"] img').getAttribute('src');assert.match(cover,/native-art\/three\.jpg\?v=/);assert.match(cover,/size=192/,'list requests bounded artwork even without nativeArtwork/quickImport flags');
  await page.reload();await page.waitForFunction(()=>window.catalogEnabled===true);assert.equal((await records()).find(t=>t.id==='three').title,'Última atualização');
  const playlist=await page.evaluate(async()=>{const r=indexedDB.open('onda-music',2),db=await new Promise(resolve=>r.onsuccess=()=>resolve(r.result)),q=db.transaction('playlists').objectStore('playlists').get('keep');return new Promise(resolve=>q.onsuccess=()=>resolve(q.result));});
  assert.deepEqual(playlist.trackIds,['two','not-indexed-yet','one']);

@@ -33,7 +33,9 @@ internal object AudioArt {
         override fun sizeOf(key: String, value: ByteArray): Int = value.size
     }
     /** Músicas sem capa: não tenta de novo a cada rolagem. */
-    private val missing = LruCache<String, Boolean>(2048)
+    private val missing = ArtworkMissCache({ android.os.SystemClock.elapsedRealtime() })
+    private val stripes = Array(8) { Any() }
+    private val decoders = java.util.concurrent.Semaphore(2)
 
     @JvmStatic
     fun validVolume(volume: String?): Boolean = volume != null && VOLUME.matches(volume)
@@ -43,13 +45,13 @@ internal object AudioArt {
 
     /** Rota "native-audio-thumb/<volume>/<id>.jpg": miniatura de uma música do índice do Android. */
     @JvmStatic
-    fun listThumb(context: Context, volume: String, mediaId: String): WebResourceResponse {
+    fun listThumb(context: Context, volume: String, mediaId: String, revision: String?): WebResourceResponse {
         if (!validVolume(volume) || !validMediaId(mediaId)) return notFound()
         if (!NativeMusicFiles.permitted(context) || !MusicStorage.volumes(context).contains(volume)) return notFound()
         val collection = if (Build.VERSION.SDK_INT >= 29) MediaStore.Audio.Media.getContentUri(volume)
         else MediaStore.Audio.Media.EXTERNAL_CONTENT_URI
         val uri = ContentUris.withAppendedId(collection, mediaId.toLong())
-        return jpeg(thumb(context, uri, LIST_SIZE))
+        return jpeg(thumb(context, uri, LIST_SIZE, revision.orEmpty()))
     }
 
     /**
@@ -74,23 +76,44 @@ internal object AudioArt {
         }
     }
 
-    @JvmStatic
-    fun thumb(context: Context, uri: Uri, size: Int): ByteArray? {
-        val key = "$size|$uri"
-        cache.get(key)?.let { return it }
-        if (missing.get(key) != null) return null
-        val bitmap = system(context, uri, size) ?: embedded(context, uri, size)
-        if (bitmap == null) {
-            missing.put(key, true)
-            return null
+    @JvmStatic @JvmOverloads
+    fun thumb(context: Context, uri: Uri, size: Int, revision: String = ""): ByteArray? {
+        val bounded = size.coerceIn(64, 1024)
+        val key = "$bounded|$uri|$revision"
+        synchronized(stripes[(key.hashCode() and Int.MAX_VALUE) % stripes.size]) {
+            cache.get(key)?.let { return it }
+            if (missing.blocked(key)) return null
+            decoders.acquireUninterruptibly()
+            try {
+                val bitmap = if (bounded >= 512) embedded(context, uri, bounded) ?: system(context, uri, bounded)
+                    else system(context, uri, bounded) ?: embedded(context, uri, bounded)
+                if (bitmap == null) { missing.record(key); return null }
+                return try {
+                    val out = ByteArrayOutputStream()
+                    val max = maxOf(bitmap.width, bitmap.height)
+                    val scaled = if (max > bounded) Bitmap.createScaledBitmap(bitmap, maxOf(1, bitmap.width * bounded / max), maxOf(1, bitmap.height * bounded / max), true) else bitmap
+                    try { scaled.compress(Bitmap.CompressFormat.JPEG, 90, out) } finally { if (scaled !== bitmap) scaled.recycle() }
+                    out.toByteArray().also { cache.put(key, it) }
+                } finally { bitmap.recycle() }
+            } catch (error: OutOfMemoryError) {
+                missing.record(key)
+                LibraryDiagnostics.finish(LibraryDiagnostics.Operation.ART_EMBEDDED, LibraryDiagnostics.start(), LibraryDiagnostics.Outcome.RESOURCE_LIMIT)
+                return null
+            } finally { decoders.release() }
         }
-        return try {
-            val out = ByteArrayOutputStream()
-            bitmap.compress(Bitmap.CompressFormat.JPEG, 85, out)
-            out.toByteArray().also { cache.put(key, it) }
-        } finally {
-            bitmap.recycle()
+    }
+
+    @JvmStatic fun open(context: Context, id: String, requested: String?, requestedRevision: String?): WebResourceResponse {
+        val record = NativeMusicFiles.record(context, id)
+        val source = ExternalOpen.uri(id) ?: record?.let { NativeMusicFiles.checkedUri(context, it) }
+        if (source != null) {
+            val revision = "${requestedRevision.orEmpty().take(200)}|${record?.optLong("fileSize")}|${record?.optLong("lastModified")}|${record?.optString("contentHash")}"
+            val size = requested?.toIntOrNull()?.coerceIn(64, 1024) ?: 1024
+            return jpeg(thumb(context, source, size, revision))
         }
+        val legacy = MainActivity.artFile(context, id)
+        if (!legacy.isFile) return notFound()
+        return WebResourceResponse("image/jpeg", null, 200, "OK", mapOf("Cache-Control" to "no-store"), legacy.inputStream())
     }
 
     private fun system(context: Context, uri: Uri, size: Int): Bitmap? {
@@ -114,6 +137,7 @@ internal object AudioArt {
         return try {
             reader.setDataSource(context, uri)
             val bytes = reader.embeddedPicture ?: run { outcome = LibraryDiagnostics.Outcome.NO_ART; return null }
+            if (bytes.size > 16 * 1024 * 1024) { outcome = LibraryDiagnostics.Outcome.RESOURCE_LIMIT; return null }
             decode(bytes, size).also { if (it == null) outcome = LibraryDiagnostics.Outcome.INVALID_IMAGE }
         } catch (e: Exception) {
             outcome = LibraryDiagnostics.failure(e)
@@ -151,8 +175,19 @@ internal object AudioArt {
 
     private fun jpeg(bytes: ByteArray?): WebResourceResponse {
         if (bytes == null) return notFound()
-        return WebResourceResponse("image/jpeg", null, 200, "OK", mapOf("Cache-Control" to "private, max-age=86400"), ByteArrayInputStream(bytes))
+        return WebResourceResponse("image/jpeg", null, 200, "OK", mapOf("Cache-Control" to "no-store"), ByteArrayInputStream(bytes))
     }
 
     private fun notFound() = WebResourceResponse("text/plain", "UTF-8", 404, "Not Found", emptyMap(), ByteArrayInputStream(ByteArray(0)))
+}
+
+/** Short backoff, not a permanent assertion that a file has no artwork. */
+internal class ArtworkMissCache(private val now: () -> Long, capacity: Int = 2048) {
+    private val entries = LruCache<String, Long>(capacity)
+    fun record(key: String) { entries.put(key, now()) }
+    fun blocked(key: String): Boolean {
+        val at = entries.get(key) ?: return false
+        if (now() - at in 0L until 5000L) return true
+        entries.remove(key); return false
+    }
 }

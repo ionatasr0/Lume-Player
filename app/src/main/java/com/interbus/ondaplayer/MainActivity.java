@@ -124,17 +124,12 @@ public final class MainActivity extends Activity {
             // 1.0.3: capa de uma música do aparelho em Pastas, sem adicioná-la (miniatura do Android).
             String[] parts=name.substring("www/native-audio-thumb/".length()).replaceFirst("\\.jpg$","").split("/");
             if(parts.length!=2)return blocked();
-            return AudioArt.listThumb(MainActivity.this,parts[0],parts[1]);
+            return AudioArt.listThumb(MainActivity.this,parts[0],parts[1],uri.getQueryParameter("v"));
           }
           if(name.startsWith("www/native-art/")){
             String id=name.substring("www/native-art/".length()).replaceFirst("\\.jpg$","");
             if(!validId(id))return blocked();
-            if(!artFile(MainActivity.this,id).isFile()){
-              // Adicionada pela leitura rápida: a capa sai da miniatura do Android e fica guardada.
-              JSONObject record=NativeMusicFiles.record(MainActivity.this,id);Uri source=record==null||!record.optBoolean("quickImport")?null:NativeMusicFiles.checkedUri(MainActivity.this,record);
-              if(source==null||AudioArt.libraryArt(MainActivity.this,source,artFile(MainActivity.this,id))==null)return blocked();
-            }
-            return new WebResourceResponse("image/jpeg",null,200,"OK",Collections.singletonMap("Cache-Control","no-store"),new FileInputStream(artFile(MainActivity.this,id)));
+            return AudioArt.open(MainActivity.this,id,uri.getQueryParameter("size"),uri.getQueryParameter("v"));
           }
           String mime=mime(name);
           Map<String,String> headers=new HashMap<>();
