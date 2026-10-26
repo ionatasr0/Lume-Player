@@ -23,6 +23,7 @@ O fundo neutro V2 é usado no token de fundo do player web; a exceção AMOLED f
 - `tests/offline.test.js`: distingue as fontes empacotadas no APK dos recursos do service worker web, que permanece fixado.
 - `tests/integration/beta10-tokens-browser.cjs`: carregamento real das fontes e expectativa do novo fundo neutro do player web.
 - `app/src/test/kotlin/com/interbus/ondaplayer/OndaPaletteTest.kt`: substitui a exigência de igualdade entre todas as cores web e nativas por uma verificação explícita de preservação da paleta nativa inteira. Os fundos de inicialização continuam iguais entre web e nativo.
+- `app/src/test/kotlin/com/interbus/ondaplayer/DeviceInfoStateTest.kt`: verifica a projeção da paleta nativa na tela nativa de informações, mantendo os testes de dados existentes. A paleta inteira continua protegida por `OndaPaletteTest`.
 
 O cinza `#71717A` é reservado para elementos decorativos/desabilitados. Textos auxiliares e ícones funcionais usam cores com contraste adequado. A cor de marca do Branco conserva o verde escurecido para legibilidade.
 
@@ -45,6 +46,8 @@ O aplicativo usa somente os arquivos locais. Nenhum acesso a Google Fonts foi in
 - `git diff --check`: aprovado.
 
 Esses testes não representam validação física em Android. Compilação Android será registrada pelo resultado da CI do commit publicado.
+
+A primeira CI (`40414275305`) compilou debug/release e aprovou as dez regressões de navegador, mas falhou em 1 dos 236 testes nativos: outro teste de paleta, `DeviceInfoStateTest`, ainda comparava os valores nativos com o novo CSS. Esse contrato foi atualizado para preservar a paleta nativa; nenhum código de produção foi alterado para contornar a falha.
 
 ## Limites e continuidade
 

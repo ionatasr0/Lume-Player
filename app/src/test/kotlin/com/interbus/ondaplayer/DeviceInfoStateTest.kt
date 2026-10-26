@@ -26,13 +26,12 @@ class DeviceInfoStateTest {
         assertEquals(DeviceInfoState.fromJson("{}", 0), DeviceInfoState.fromJson("{broken", -5))
         assertEquals(DeviceInfoState.fromJson("{}", 0), DeviceInfoState.fromJson(null, 0))
     }
-    @Test fun allPaletteValuesMatchTheOfficialCss() {
-        val css = File(System.getProperty("onda.projectDir"), "app/src/main/assets/www/design-tokens.css").readText()
+    @Test fun informationScreenKeepsTheNativePaletteDuringWebViewOnlyV2() {
+        // V2 styles the WebView only. Native constants are independently locked by OndaPaletteTest.
         for (theme in listOf("dark", "classic", "light")) {
-            val block = Regex(":root\\[data-theme=$theme\\]\\{([^}]+)").find(css)!!.groupValues[1]
-            fun token(name: String): Int = (0xFF000000L or Regex("--color-$name:#([0-9a-fA-F]{6});").find(block)!!.groupValues[1].toLong(16)).toInt()
+            val native = OndaPalette.forTheme(theme)
             val palette = DeviceInfoPalette.forTheme(theme)
-            assertEquals(listOf(token("bg"), token("surface"), token("text"), token("text-2"), token("border")),
+            assertEquals(listOf(native.background, native.surface, native.text, native.text2, native.border),
                 listOf(palette.background, palette.surface, palette.text, palette.secondary, palette.border))
         }
     }
