@@ -1717,8 +1717,15 @@ globalThis.__ondaNativePlayerAction=(action,id)=>{
   if(action==='playlist'){playlists.openTrackMenu(id);return;}
   if(action==='folder'){
     const folder=libraryFolders().find(f=>f.tracks.some(t=>t.id===id));
+    const source=track.nativeSource;
+    let item=deviceLocationOf({tracks:[track]});
+    if(source?.provider==='document-tree'&&source.treeUri&&source.documentId?.includes('/')){
+      const parent=source.documentId.slice(0,source.documentId.lastIndexOf('/'));
+      item={name:parent.split('/').at(-1).split(':').at(-1)||'Pasta',location:{kind:'tree',treeUri:source.treeUri,documentId:parent}};
+    }
+    if(item){globalThis.__ondaOpenExplorer?.();explorerControls?.openShortcut(item);return;}
     if(folder){openFolder(folder.id);return;}
-    globalThis.__ondaOpenExplorer?.();return;
+    toast('A pasta de origem não está disponível. Confira a autorização do arquivo.');return;
   }
   if(action==='artist'){state.query=track.artist||'';$('search').value=state.query;setFilter('all',true);return;}
   globalThis.__ondaLegacyPlayer=true;

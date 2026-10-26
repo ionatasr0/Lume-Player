@@ -37,6 +37,11 @@ import org.json.JSONArray
 
 /** Presentation only. The existing foreground service remains the sole audio owner. */
 class OndaPlayerActivity : ComponentActivity() {
+    companion object {
+        private val artwork = object:android.util.LruCache<String,Pair<ImageBitmap,Color>>(12*1024*1024) {
+            override fun sizeOf(key:String,value:Pair<ImageBitmap,Color>)=value.first.width*value.first.height*4
+        }
+    }
     private fun command(action: String, extra: JSONObject = JSONObject()) {
         extra.put("action", action)
         startService(PlaybackIntents.command(this, action).putExtra("payload", extra.toString()))
@@ -83,11 +88,13 @@ class OndaPlayerActivity : ComponentActivity() {
         LaunchedEffect(id) {
             if(MainActivity.validId(id)) {
                 val result = withContext(Dispatchers.IO) {
+                    val key="$id|${track.optString("lastModified")}|${track.optString("fileSize")}"
+                    artwork.get(key)?.let{return@withContext it}
                     try { AudioArt.open(this@OndaPlayerActivity,id,"1024",track.optString("lastModified")).data?.use { stream ->
                         BitmapFactory.decodeStream(stream)?.let { bitmap ->
                             val sample = android.graphics.Bitmap.createScaledBitmap(bitmap,1,1,true)
                             val color = Color(sample.getPixel(0,0)); sample.recycle()
-                            bitmap.asImageBitmap() to color
+                            (bitmap.asImageBitmap() to color).also{artwork.put(key,it)}
                         }
                     } } catch (_: Exception) { null }
                 }
@@ -106,12 +113,12 @@ class OndaPlayerActivity : ComponentActivity() {
             Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal=20.dp),horizontalAlignment=Alignment.CenterHorizontally) {
                 Box(Modifier.padding(top=10.dp,bottom=14.dp).size(36.dp,4.dp).background(text.copy(alpha=.3f),RoundedCornerShape(4.dp)))
                 Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
-                    Button("⌄","Minimizar",text){ finish() }
+                    Button("⌄","Minimizar",text,true){ finish() }
                     Column(Modifier.weight(1f),horizontalAlignment=Alignment.CenterHorizontally) {
                         Label("TOCANDO DE",text.copy(alpha=.7f),11)
                         Label(intent.getStringExtra("origin") ?: "Onda Player",text,16,true)
                     }
-                    Button("EQ","Audio Lab",text){route("eq",id)}
+                    Button("EQ","Audio Lab",text,true){route("eq",id)}
                 }
                 Spacer(Modifier.height(30.dp))
                 Box(Modifier.widthIn(max=420.dp).fillMaxWidth(.89f).aspectRatio(1f).clip(RoundedCornerShape(28.dp)).background(background),contentAlignment=Alignment.Center) {
@@ -205,9 +212,10 @@ class OndaPlayerActivity : ComponentActivity() {
     }
     @Composable private fun Label(value:String,color:Color,size:Int,bold:Boolean=false){BasicText(value,style=TextStyle(color=color,fontSize=size.sp,fontWeight=if(bold)FontWeight.Bold else FontWeight.Normal))}
     @Composable private fun Button(value:String,description:String,color:Color,selected:Boolean=false,size:Int=44,onClick:()->Unit){
-        Box(Modifier.size(size.dp).clip(RoundedCornerShape(100.dp)).background(if(selected)color.copy(alpha=.2f) else Color.Transparent).clickable(onClickLabel=description,onClick=onClick),contentAlignment=Alignment.Center){
+        Box(Modifier.size(size.dp).clip(RoundedCornerShape(100.dp)).background(if(size>60)color else if(selected)color.copy(alpha=.2f) else Color.Transparent).clickable(onClickLabel=description,onClick=onClick),contentAlignment=Alignment.Center){
             if(value=="EQ"||value=="◎")Label(value,color,if(size>60)32 else 16,true)
             else Canvas(Modifier.size(if(size>60)30.dp else 22.dp)) {
+                val color=if(size>60)Color(0xff102330) else color
                 val w=this.size.width;val h=this.size.height;val stroke=2.dp.toPx()
                 fun line(x:Float,y:Float,a:Float,b:Float)=drawLine(color,Offset(x*w,y*h),Offset(a*w,b*h),stroke,StrokeCap.Round)
                 fun triangle(left:Float,right:Float){drawPath(Path().apply{moveTo(left*w,.15f*h);lineTo(right*w,.5f*h);lineTo(left*w,.85f*h);close()},color)}
