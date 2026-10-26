@@ -38,7 +38,7 @@ test('identidade oficial: paletas centralizadas, marca verde e controles sem cor
   const files=readdirSync(path.join(root,'app/src/main/assets/www')).filter(f=>f.endsWith('.css')&&f!=='design-tokens.css');
   for(const f of files)assert.doesNotMatch(www(f).replace(/\/\*[\s\S]*?\*\//g,''),/#[0-9a-fA-F]{3,8}\b/,f+' usa tokens');
   const tokens=www('design-tokens.css');
-  assert.match(tokens,/--color-bg:#000000;/);assert.match(tokens,/--color-brand:#C8E77A;/);
+  assert.match(tokens,/--color-bg:#000000;/);assert.match(tokens,/--color-brand:#C5F06A;/,'V2 atualiza o verde da marca e preserva o fundo AMOLED');
   assert.match(tokens,/:root\[data-theme=classic\]/);assert.match(tokens,/--color-bg:#FFFFFF;/);
   assert.match(tokens,/--color-action:#FFFFFF;/);assert.match(tokens,/--color-action:#111111;/);
   assert.match(www('android-neutral.css'),/svg:has\(>\[data-logo-wave\]\)/);

@@ -32,3 +32,43 @@ test('first paint and module hydration agree on saved, legacy, missing and malfo
  }
  assert.equal(cleanAppearance({theme:'classic'},'light').theme,'classic');
 });
+
+test('V2 keeps persisted theme IDs and the approved AMOLED, green and white backgrounds',()=>{
+ assert.deepEqual(OFFICIAL_THEMES,['dark','classic','light']);
+ assert.equal(palette('dark').bg,'000000');
+ assert.equal(palette('classic').bg,'101B16');
+ assert.equal(palette('light').bg,'FFFFFF');
+ const p=palette('dark');
+ assert.deepEqual(['surface','surface-2','surface-3','border','border-strong','text','text-2','brand'].map(k=>p[k]),
+  ['161618','1C1C1F','1A1A1D','26262A','2A2A2F','F4F4F5','A1A1AA','C5F06A']);
+ for(const theme of OFFICIAL_THEMES){const p=palette(theme);
+  for(const surface of ['bg','surface','surface-2','surface-3'])assert.ok(ratio(p['icon-inactive'],p[surface])>=4.5,theme+' usable inactive icon');
+ }
+});
+
+test('hex and RGB tokens agree so translucent controls use the same palette',()=>{
+ for(const theme of OFFICIAL_THEMES){
+  const block=tokens.match(new RegExp(':root\\[data-theme='+theme+'\\]\\{([^}]+)'))[1];
+  for(const [name,hex] of Object.entries(palette(theme))){
+   const rgb=block.match(new RegExp('--color-'+name+'-rgb:([\\d,]+);'))?.[1];
+   assert.equal(rgb,[0,2,4].map(i=>parseInt(hex.slice(i,i+2),16)).join(','),theme+'/'+name);
+  }
+ }
+});
+
+test('Inter and Inter Tight use packaged variable WOFF2 fonts, including local licenses',()=>{
+ const faces=[...tokens.matchAll(/@font-face\{([^}]+)\}/g)].map(m=>m[1]);
+ assert.equal(faces.length,2);
+ for(const [i,family] of ['Inter','"Inter Tight"'].entries()){
+  const face=faces[i];assert.ok(face.includes('font-family:'+family+';'));
+  assert.match(face,/font-weight:100 900;/);assert.match(face,/font-display:swap;/);
+  const file=face.match(/src:url\("([^"]+)"\)/)?.[1];
+  assert.ok(file?.startsWith('assets/fonts/'));assert.ok(file.endsWith('.woff2'));
+  const data=readFileSync(new URL(file,web));assert.equal(data.toString('ascii',0,4),'wOF2');assert.ok(data.length>10000);
+  const license=readFileSync(new URL('assets/fonts/OFL-'+(i?'inter-tight':'inter')+'.txt',web),'utf8');
+  assert.match(license,/SIL OPEN FONT LICENSE/);
+ }
+ assert.doesNotMatch(tokens,/@import|https?:\/\/|fonts\.googleapis|fonts\.gstatic/);
+ assert.match(tokens,/--font-family-title:"Inter Tight",Inter,/);
+ assert.match(tokens,/--font-section:30px;/);assert.match(tokens,/--weight-title:800;/);
+});

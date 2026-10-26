@@ -50,6 +50,20 @@ function inspectTextContrast(){
    await page.evaluate(()=>document.querySelectorAll('dialog[open]').forEach(d=>d.close()));
    const before=await page.evaluate(()=>JSON.stringify(window.commands));
    await page.evaluate(theme=>{const s=document.getElementById('settings-theme');s.value=theme;s.dispatchEvent(new Event('change'));},theme);
+   const typography=await page.evaluate(async()=>{
+    await Promise.all([400,500,600].map(w=>document.fonts.load(w+' 15px Inter','Ação, músicas, João')));
+    await Promise.all([700,800].map(w=>document.fonts.load(w+' 30px "Inter Tight"','Álbuns, reprodução')));
+    await document.fonts.ready;
+    return {loaded:[...document.fonts].map(f=>({family:f.family,status:f.status})),
+     body:getComputedStyle(document.body).fontFamily,title:getComputedStyle(document.querySelector('h2')).fontFamily,
+     resources:performance.getEntriesByType('resource').filter(r=>/\.woff2(?:$|\?)/.test(r.name)).map(r=>r.name)};
+   });
+   assert.ok(typography.body.startsWith('Inter'),'body uses Inter');
+   assert.ok(typography.title.startsWith('"Inter Tight"'),'headings use Inter Tight');
+   assert.ok(typography.loaded.some(f=>f.family==='Inter'&&f.status==='loaded'));
+   assert.ok(typography.loaded.some(f=>f.family==='Inter Tight'&&f.status==='loaded'));
+   assert.ok(typography.resources.length>=2,'both fonts are loaded from packaged files');
+   assert.ok(typography.resources.every(url=>url.startsWith(`http://127.0.0.1:${server.address().port}/assets/fonts/`)),'fonts need no external connection');
    assert.equal(await page.evaluate(()=>JSON.stringify(window.commands)),before,'theme changes must not emit audio commands');
    assert.equal(await page.evaluate(()=>getComputedStyle(document.body).backgroundColor),expected[theme]);
    assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('onda:settings')).theme),theme);
@@ -64,7 +78,7 @@ function inspectTextContrast(){
    // The expanded player can also be opened from its existing artwork button.
    await page.waitForTimeout(400);if(await page.locator('#expanded-player.is-expanded').count()){
     contrast.push(...(await page.evaluate(inspectTextContrast)).map(x=>({...x,section:'player'})));
-    assert.equal(await page.locator('#expanded-player').evaluate(e=>getComputedStyle(e).backgroundColor),theme==='dark'?'rgb(17, 14, 12)':expected[theme]);
+    assert.equal(await page.locator('#expanded-player').evaluate(e=>getComputedStyle(e).backgroundColor),theme==='dark'?'rgb(11, 11, 12)':expected[theme]);
     assert.equal(await page.locator('#expanded-play').evaluate(e=>getComputedStyle(e).backgroundColor),theme==='dark'?'rgb(255, 255, 255)':theme==='classic'?'rgb(243, 247, 239)':'rgb(17, 17, 17)');
     assert.equal(await page.locator('#expanded-play>svg').evaluate(e=>getComputedStyle(e).color),theme==='light'?'rgb(255, 255, 255)':theme==='classic'?'rgb(16, 27, 22)':'rgb(10, 10, 10)');
     await page.screenshot({path:path.join(out,`${size.width}-${theme}-player.png`)});

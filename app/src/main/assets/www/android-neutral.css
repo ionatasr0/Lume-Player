@@ -1,17 +1,5 @@
-/* Onda 0.200.22 — identidade neutra (cinza), no estilo de players como o Tidal.
-   Escuro = preto profundo com superfícies cinza; destaque branco (botões cheios brancos com texto preto).
-   Claro = cinzas claros com destaque preto. O verde fica só na marca: logo, ícone e o ponto de "onda.". */
-:root,:root[data-theme=dark],:root[data-theme=amoled]{
-
-
-
-
-}
-:root[data-theme=light]{
-
-
-
-}
+/* Compatibilidade dos componentes atuais com os tokens V2.
+   As paletas ficam exclusivamente em design-tokens.css; não sobrescrever o tema aqui. */
 html:not([data-theme=light]) :is(body,.app-shell,.app-shell>.topbar){background:var(--color-bg)}
 html[data-theme=light] :is(.sidebar,.topbar,.app-shell>.topbar){background:var(--color-surface)!important;border-color:var(--border)}
 
