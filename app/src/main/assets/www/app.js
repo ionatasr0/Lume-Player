@@ -668,7 +668,7 @@ function updateProgress() {
 function updateCurrentMetadata(track=current()) {
   if(!track)return;
   updatePresentation();
-  $('player-art').src=track.artwork;$('player-art').alt=`Capa de ${track.title}`;
+  $('player-art').src=track.artwork+(track.artwork.startsWith('native-art/')?'&size=192':'');$('player-art').alt=`Capa de ${track.title}`;
   $('player-title').textContent=track.title;$('player-artist').textContent=track.artist;
   if (!audio.nativeBacked && 'mediaSession' in navigator && 'MediaMetadata' in window) {
     try { navigator.mediaSession.metadata = new MediaMetadata({ title:track.title, artist:track.artist, album:track.album, artwork:[{src:new URL(track.artwork,location.href).href}] }); } catch {}
@@ -809,7 +809,7 @@ function updatePresentation() {
   const video=track.kind==='video';
   document.querySelectorAll('[data-current-title]').forEach(element=>element.textContent=track.title);
   document.querySelectorAll('[data-current-artist]').forEach(element=>element.textContent=track.artist);
-  document.querySelectorAll('[data-current-art]').forEach(element=>{element.src=track.artwork;element.alt=`Capa de ${track.title}`;});
+  document.querySelectorAll('[data-current-art]').forEach(element=>{element.src=track.artwork+(track.artwork.startsWith('native-art/')?'&size=192':'');element.alt=`Capa de ${track.title}`;});
   $('expanded-player').dataset.kind=video ? 'video' : 'audio';
   playerLayout?.refresh();
   $('expanded-art').src=track.artwork;
