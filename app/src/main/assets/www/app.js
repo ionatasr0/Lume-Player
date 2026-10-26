@@ -1,3 +1,4 @@
+import {reconcileLibraryRows,appendLibraryRows} from './library-rows.js';
 import {trackFormatLabel,setupFolderSourceKeys} from './main-screens.js';
 import {bindMiniplayerDrag} from './miniplayer.js';
 import {setupPlayerBeta,playbackOrigin} from './player-beta.js';
@@ -469,13 +470,15 @@ function renderTrackRows(list,row){
   const job=++trackRowsJob,target=$('track-list');
   trackRowsObserver?.disconnect();trackRowsObserver=null;
   const first=Math.max(FIRST_TRACK_ROWS,Math.ceil(((globalThis.scrollY||0)+(globalThis.innerHeight||800)*2)/TRACK_ROW_ESTIMATE));
-  let at=Math.min(list.length,first);
-  target.innerHTML=list.slice(0,at).map((track,i)=>row(track,i)).join('');
+  const retained=target.children.length;
+  const samePrefix=retained>0&&target.firstElementChild?.dataset.track===String(list[0]?.id)&&target.lastElementChild?.dataset.track===String(list[retained-1]?.id);
+  let at=Math.min(list.length,samePrefix?Math.max(first,retained):first);
+  reconcileLibraryRows(target,list.slice(0,at),row);
   if(at>=list.length)return;
   const more=()=>{
     if(job!==trackRowsJob||at>=list.length)return;
     const end=Math.min(list.length,at+TRACK_ROW_BATCH),start=at;
-    target.insertAdjacentHTML('beforeend',list.slice(start,end).map((track,i)=>row(track,start+i)).join(''));
+    appendLibraryRows(target,list.slice(start,end),row,start);
     at=end;watch();
   };
   const watch=()=>{

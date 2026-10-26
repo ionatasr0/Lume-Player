@@ -30,6 +30,14 @@ const median=a=>[...a].sort((a,b)=>a-b)[Math.floor(a.length/2)];
   }
   return times;
  });
+ const libraryIdentity=await page.evaluate(()=>{
+  document.getElementById('section-files').click();document.getElementById('tab-all').click();
+  const list=document.getElementById('track-list'),before=[...list.children],focus=before[1].querySelector('[data-track-action="menu"]');focus.focus({preventScroll:true});
+  before[0].querySelector('[data-track-action="favorite"]').click();
+  const retained=before.filter(n=>[...list.children].includes(n)).length;
+  return {before:before.length,retained,focused:document.activeElement===focus};
+ });
+ assert.equal(libraryIdentity.retained,libraryIdentity.before-1,'favoriting changes only the affected row');assert.ok(libraryIdentity.focused,'unaffected library focus survives');
  await page.evaluate(()=>document.getElementById('section-home').click());
  await page.locator('#now-playing').click();await page.waitForSelector('#expanded-player.is-expanded');await page.waitForTimeout(600);
  // 60 pointer moves in 12 real frames, through the shipped drag handler.
