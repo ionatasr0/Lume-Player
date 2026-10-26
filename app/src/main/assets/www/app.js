@@ -1347,259 +1347,364 @@ function setupWorkspace() {
     if(state.section==='files'&&groupMode()&&groupSelection!==null){groupSelection=null;renderLibrary();return true;}if(state.section==='files'&&state.filter!=='collection'&&!folderSelection&&!(state.filter==='playlists'&&playlists.active)&&!(state.filter==='albums'&&albumSelection)){setFilter('collection');return true;}if((state.section==='files'||state.section==='folders')&&state.filter==='folders'&&folderSelection){folderSelection=null;renderLibrary();return true;}if(state.section==='files'&&state.filter==='playlists'&&playlists.active){playlists.select(null);state.query='';$('search').value='';renderLibrary();window.scrollTo({top:0,behavior:'instant'});return true;}if(state.section!=='home'){navigation.show('home');return true;}return false;};
   playerLayout=setupPlayerLayout({panel:$('expanded-player'),space:$('player-art-space'),stage:$('media-stage'),greeting:$('player-greeting-text'),motionEnabled:motionAllowed});
   // Gestos de faixa: capa do player (Capa/Vinil/capinha das Letras) e mini player.
-  const swipeNext=()=>{if(!current())return;markDirection(1);next();},swipePrevious=()=>{if(!curr…12290 tokens truncated…shSet<>();
-    final Set<String> locations=new LinkedHashSet<>();
-    JSONArray batch=new JSONArray();
-    int examined,excluded,unreadable,duplicates,sourceErrors,volumes,folders;
-    ScanWork(String id,boolean flac,AtomicBoolean flag){request=id;flacOnly=flac;cancelled=flag;}
-    void progress(){emit(request,"progress","processed",examined);}
-    void accept(JSONObject track)throws InterruptedIOException {
-      check(cancelled);
-      try{
-        JSONObject source=track.getJSONObject("nativeSource");Uri uri=Uri.parse(source.getString("uri"));
-        if(!uris.add(uri.toString()))return;
-        probe(track,uri);
-        if(flacOnly&&!"FLAC".equals(track.optString("format"))){excluded++;progress();return;}
-        String contentHash=hash(uri,cancelled);if(!hashes.add(contentHash)){duplicates++;return;}
-        String token=UUID.randomUUID().toString(),id="device-"+hex(MessageDigest.getInstance("SHA-256").digest(uri.toString().getBytes("UTF-8"))).substring(0,32);
-        track.put("id",id).put("token",token).put("contentHash",contentHash);if(!track.has("kind"))track.put("kind","audio");
-        if(!"mediastore".equals(source.optString("provider")))enrich(track,uri,false);
-        check(cancelled);NativeMusicFiles.refreshKnown(context,track,known);
-        candidates.put(token,track);batch.put(track);
-        if(batch.length()>=50){emit(request,"batch","items",batch);batch=new JSONArray();}
-      }catch(InterruptedIOException e){throw e;}catch(Exception e){unreadable++;}
-      progress();
-    }
-    void finish()throws Exception {
-      check(cancelled);if(batch.length()>0)emit(request,"batch","items",batch);
-      emit(request,"done","stats",new JSONObject().put("examined",examined).put("excluded",excluded).put("unreadable",unreadable).put("duplicates",duplicates).put("sourceErrors",sourceErrors),"volumes",volumes,"folders",folders,"locations",new JSONArray(locations));
-    }
+  const swipeNext=()=>{if(!current())return;markDirection(1);next();},swipePrevious=()=>{if(!current())return;markDirection(-1);previousTrack();};
+  const showTrackInfo=()=>document.querySelector('#expanded-player [data-track-info]')?.click();
+  for(const id of ['media-stage','vinyl-scene'])bindTrackSwipe($(id),{changeSignal:$('expanded-art'),onNext:swipeNext,onPrevious:swipePrevious,onTap:showTrackInfo,enabled:()=>state.expanded&&current()?.kind!=='video',motionEnabled:motionAllowed});
+  const compact=document.querySelector('#expanded-player .lyrics-compact-cover');
+  if(compact)bindTrackSwipe(compact,{changeSignal:compact,onNext:swipeNext,onPrevious:swipePrevious,onTap:showTrackInfo,enabled:()=>state.expanded,motionEnabled:motionAllowed});
+  bindTrackSwipe($('now-playing'),{target:document.querySelector('#now-playing .player-art-button'),changeSignal:$('player-title'),onNext:swipeNext,onPrevious:swipePrevious,enabled:()=>!state.expanded&&!!current(),motionEnabled:motionAllowed});
+  setupHoldSeek({media:audio,buttons:{back:[...document.querySelectorAll('[data-previous]'),$('previous')],forward:[...document.querySelectorAll('[data-next]'),$('next')]},onSeek:updateProgress});
+  setupSleepTimer({media:audio,buttons:[...document.querySelectorAll('[data-sleep-timer]')],dialog:$('sleep-dialog'),hasTrack:()=>!!current(),notify:toast});
+  // 0.14.2.4: compartilhar (cartão story), cortar áudio, velocidade, playlist pelo player, segurar faixa e Onda Labs.
+  const artAccent=()=>{const v=getComputedStyle($('expanded-player')).getPropertyValue('--art-rgb').trim().split(/\s+/).map(Number);return v.length===3&&v.every(Number.isFinite)?v:null;};
+  const story=setupStory({dialog:$('story-dialog'),getTrack:current,media:audio,notify:toast,accent:artAccent});
+  const trim=setupTrim({dialog:$('trim-dialog'),getTrack:current,media:audio,seek:seekTo,play:playAudio,pause:()=>audio.pause(),entry:track=>audio.entry?audio.entry(track):track,notify:toast});
+  setupPlayerTools({sheet:$('player-tools'),more:document.querySelector('[data-player-more]'),playlist:document.querySelector('[data-player-playlist]'),getTrack:current,media:audio,notify:toast,actions:{
+    share:()=>story?.open(),trim:()=>trim?.open(),info:showTrackInfo,playlist:track=>playlists.openTrackMenu(track.id)
+  }});
+  bindLongPress(document.body,{onHold:id=>{if(state.tracks.some(t=>t.id===id))playlists.openTrackMenu(id);}});
+  const labs=setupLabs({escape,icon,notify:toast});
+  registerAudioLabPro({labs,media:audio,notify:toast});
+  registerAudioLab({labs,media:audio,notify:toast});
+  eqLabs=labs;
+  labs.register({id:'onda-explorer',title:'Onda Explorer',description:'Explore pastas reais e adicione suas músicas à biblioteca.',icon:'library',status:'beta',order:4,open:(stage,{close})=>{close();globalThis.__ondaOpenExplorer?.();}});
+  registerFade({labs,media:audio,notify:toast}); // Onda Labs: primeiro experimento
+  playerModes=setupPlayerModes({panel:$('expanded-player'),media:audio,getTrack:current,initial:playerView,onChange:value=>{playerView=value;saveSettings();},seek:seekTo,motionEnabled:motionAllowed,notify:toast,layout:playerLayout,background:state.dynamicBackground});
+  logoGreeting.greet();
+  let lastGreeting=Date.now();
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden && Date.now()-lastGreeting>5000){lastGreeting=Date.now();logoGreeting.greet();}});
+  window.addEventListener('pageshow',event=>{if(event.persisted)logoGreeting.greet();});
+}
+
+// 0.14.2.4: capa que não carrega (arquivo de capa apagado, cartão SD fora) vira uma capa neutra em vez do ícone quebrado.
+document.addEventListener('error',event=>{const img=event.target;if(img instanceof HTMLImageElement&&!img.src.endsWith('/assets/local-orbita.svg')&&!img.closest('#story-dialog')){img.dataset.ondaFallback='1';img.src='assets/local-orbita.svg';}},true);
+// Player aberto: o foco do teclado fica nele (o fundo não usa mais "inert", que custava caro).
+document.addEventListener('focusin',event=>{
+  if(!state.expanded||event.target.closest?.('#expanded-player,dialog,.toast'))return;
+  if(event.target.closest?.('.sidebar,.topbar,.page-heading,.bottom-dock,#navigation-swipe'))$('back-to-library')?.focus({preventScroll:true});
+});
+// 2026: o miniplayer ganha um toque da cor da capa: média de 8×8 pixels, uma vez por capa carregada.
+{const art=document.getElementById('player-art'),bar=document.getElementById('player-bar');
+ if(art&&bar)art.addEventListener('load',()=>{try{const c=document.createElement('canvas');c.width=c.height=8;const g=c.getContext('2d',{willReadFrequently:true});g.drawImage(art,0,0,8,8);
+   const rgb=averageColor(g.getImageData(0,0,8,8).data);if(rgb)bar.style.setProperty('--mini-art',rgb.join(' '));else bar.style.removeProperty('--mini-art');}catch{bar.style.removeProperty('--mini-art');}});
+ if(art?.complete&&art.naturalWidth)art.dispatchEvent(new Event('load'));}
+// Bind the UI once. Track lists use event delegation when their content changes.
+document.querySelectorAll('[data-import]').forEach(button=>button.addEventListener('click',()=>{ if(!state.importing) importFiles([]); }));
+$('file-input').addEventListener('change',event=>importFiles(event.target.files));
+$('play').addEventListener('click',togglePlay);
+$('expanded-play').addEventListener('click',togglePlay);
+document.querySelectorAll('[data-toggle-view]').forEach(button=>button.addEventListener('click',()=>setExpanded(!requestedExpanded)));
+$('player-peek').addEventListener('click',()=>setExpanded(!requestedExpanded));
+$('expanded-grabber').addEventListener('click',()=>setExpanded(false));
+$('back-to-library').addEventListener('click',()=>setExpanded(false));
+$('expanded-like').addEventListener('click',()=>toggleFavorite(state.currentId));
+$('retry-media').addEventListener('click',()=>{ $('media-problem').hidden=true; audio.load(); playAudio(); });
+$('next').addEventListener('click',()=>next());
+$('previous').addEventListener('click',previous);
+$('player-like').addEventListener('click',()=>toggleFavorite(state.currentId));
+$('search').addEventListener('input',event=>{ state.query=event.target.value; renderLibrary(); });
+$('sort').addEventListener('change',event=>{ state.sort=event.target.value; renderLibrary(); });
+document.querySelectorAll('[data-filter]').forEach(button=>button.addEventListener('click',()=>setFilter(button.dataset.filter)));
+document.querySelectorAll('[data-view]').forEach(button=>button.addEventListener('click',()=>{ state.query=''; $('search').value=''; if(button.dataset.view==='playlists')playlists.select(null);setFilter(button.dataset.view,true); }));
+$('demo-collection').addEventListener('click',()=>{ state.query=''; $('search').value=''; setFilter('demos',true); });
+document.querySelectorAll('a.brand, a.mobile-brand').forEach(link=>link.addEventListener('click',event=>{ event.preventDefault(); navigation?.show('home'); window.scrollTo({top:0,behavior:motionAllowed() ? 'smooth' : 'instant'}); }));
+$('track-list').addEventListener('click',event=>{
+  const button = event.target.closest('[data-track-action]');
+  if (!button) return;
+  const id=button.dataset.id;
+  if (button.dataset.trackAction==='play'){chooseTrack(id,viewTracks().map(t=>t.id));if(state.filter==='folders'){const folder=folderSelection||treeNodeNow?.group?.id;if(folder)rememberFolder(folder);}}
+  if (button.dataset.trackAction==='favorite') toggleFavorite(id);
+  if (button.dataset.trackAction==='menu')playlists.openTrackMenu(id);
+  if (button.dataset.trackAction==='album'){albumSelection=albumKey(state.tracks.find(track=>track.id===id));state.query='';$('search').value='';setFilter('albums');}
+  if (button.dataset.trackAction==='remove')requestRemoveTrack(id);
+});
+
+$('seek').addEventListener('input',event=>seekTo(Number(event.target.value)/100*audio.duration));
+document.querySelectorAll('[data-volume-control]').forEach(slider=>slider.addEventListener('input',event=>userVolume(()=>audioEngine.setVolume(Number(event.target.value)))));
+document.querySelectorAll('[data-volume-step]').forEach(button=>button.addEventListener('click',()=>userVolume(()=>audioEngine.changeVolume(Number(button.dataset.volumeStep)))));
+document.querySelectorAll('[data-mute]').forEach(button=>button.addEventListener('click',()=>userVolume(()=>audioEngine.toggleMute())));
+$('volume-toggle').addEventListener('click',()=>setVolumePopover($('volume-popover').hidden));
+$('close-volume').addEventListener('click',()=>setVolumePopover(false));
+document.addEventListener('pointerdown',event=>{if(!$('volume-popover').hidden && !event.target.closest('#volume-popover,#volume-toggle,[data-volume-popup]'))setVolumePopover(false,{focus:false});});
+$('shuffle').addEventListener('click',()=>{
+  explorerControls?.cancelQueue?.();
+  if(!state.queue.length){toast('Adicione músicas à fila para embaralhar.');return;}
+  state.shuffle=!state.shuffle;
+  state.queue=state.shuffle?(state.queue.includes(state.currentId)?[state.currentId,...shuffleArray(state.queue.filter(id=>id!==state.currentId))]:shuffleArray(state.queue)):[...state.baseQueue];
+  updateModes();renderQueue();saveSettings();toast(state.shuffle?'Fila embaralhada.':'Sua ordem foi restaurada.');
+});
+$('repeat').addEventListener('click',()=>{ state.repeat={off:'all',all:'one',one:'off'}[state.repeat]; updateModes(); renderQueue(); saveSettings(); toast({off:'Repetição desativada.',all:'Repetindo a fila inteira.',one:'Essa merece bis. Repetindo a música.'}[state.repeat]); });
+$('toggle-queue').addEventListener('click',()=>setQueueOpen(!queueIsOpen()));
+$('nav-queue').addEventListener('click',()=>setQueueOpen(true));
+$('about-button').addEventListener('click',()=>$('about-dialog').showModal());
+$('close-about').addEventListener('click',()=>$('about-dialog').close());
+$('cancel-remove').addEventListener('click',()=>$('remove-dialog').close());
+$('confirm-remove').addEventListener('click',removeTrack);
+document.querySelectorAll('dialog').forEach(dialog=>dialog.addEventListener('click',event=>{ if(event.target===dialog && !dialog.hasAttribute('data-busy')) { const r=dialog.getBoundingClientRect(); if(event.clientX<r.left || event.clientX>r.right || event.clientY<r.top || event.clientY>r.bottom) dialog.close(); } }));
+document.querySelector('.library-tabs').addEventListener('keydown',event=>{ if(!['ArrowLeft','ArrowRight','Home','End'].includes(event.key)) return; event.preventDefault(); const tabs=[...document.querySelectorAll('[data-filter]')]; let index=tabs.indexOf(document.activeElement); index=event.key==='Home' ? 0 : event.key==='End' ? tabs.length-1 : (index+(event.key==='ArrowRight' ? 1 : -1)+tabs.length)%tabs.length; tabs[index].focus(); setFilter(tabs[index].dataset.filter); });
+document.addEventListener('keydown',event=>{
+  if(event.key==='Escape' && !$('volume-popover').hidden) {event.preventDefault();setVolumePopover(false);return;}
+  if (event.key==='Escape' && queueIsOpen()) { setQueueOpen(false); return; }
+  if(state.expanded&&event.key==='Tab'&&!document.querySelector('dialog[open]')){
+    const container=queueIsOpen()?$('expanded-queue-page'):$('expanded-player');
+    const targets=[...container.querySelectorAll('button:not([disabled]),input:not([disabled]),[tabindex="0"]')].filter(e=>e.offsetParent!==null&&!e.closest('[inert]'));
+    if(event.shiftKey&&document.activeElement===targets[0]){event.preventDefault();targets.at(-1)?.focus();}
+    else if(!event.shiftKey&&document.activeElement===targets.at(-1)){event.preventDefault();targets[0]?.focus();}
   }
-  void scan(String request,boolean flacOnly){runScan(request,flacOnly,null);}
-  void scanFolder(String request,boolean flacOnly,Uri tree){runScan(request,flacOnly,tree);}
-  void selectedFiles(String request,boolean flacOnly,boolean videos,List<Uri> uris,int unavailable){
-    AtomicBoolean cancelled=new AtomicBoolean();jobs.put(request,cancelled);
-    worker.execute(()->{
-      candidates.clear();ScanWork work=new ScanWork(request,flacOnly,cancelled);work.unreadable=unavailable;
-      try{
-        for(Uri uri:uris){
-          check(cancelled);work.examined++;
-          try(Cursor cursor=context.getContentResolver().query(uri,new String[]{android.provider.OpenableColumns.DISPLAY_NAME,android.provider.OpenableColumns.SIZE},null,null,null)){
-            if(cursor==null||!cursor.moveToFirst()){work.unreadable++;continue;}
-            String name=string(cursor,android.provider.OpenableColumns.DISPLAY_NAME),mime=context.getContentResolver().getType(uri);if(mime==null)mime="";
-            boolean video=videos&&(mime.startsWith("video/")||name.toLowerCase(Locale.ROOT).matches(".*\\.(mp4|m4v|webm|mkv|mov|avi|ogv|3gp)$"));
-            if(!(video&&!flacOnly)&&!MusicScanPolicy.audio(name,mime,false)){work.excluded++;continue;}
-            JSONObject source=new JSONObject().put("provider","document").put("uri",uri.toString());
-            JSONObject track=new JSONObject().put("nativeSource",source).put("fileName",name).put("fileSize",number(cursor,android.provider.OpenableColumns.SIZE)).put("mime",mime).put("kind",video?"video":"audio").put("storageLabel","Arquivo original").put("path",name);
-            work.accept(track);
-          }catch(InterruptedIOException e){throw e;}catch(Exception e){work.unreadable++;}
-        }
-        work.locations.add("Arquivos escolhidos no Android");work.finish();
-      }catch(InterruptedIOException e){error(request,"cancelled","Seleção cancelada.");}catch(Exception e){error(request,"document_read","Não foi possível ler os originais selecionados. Escolha arquivos locais e mantenha a autorização de leitura.");}
-      finally{jobs.remove(request);}
-    });
+  if(document.querySelector('dialog[open]') || event.ctrlKey || event.metaKey || event.altKey) return;
+  if(event.key==='Escape' && state.expanded && !document.fullscreenElement && !audio.webkitDisplayingFullscreen) { setExpanded(false); return; }
+  if(event.target.closest('input,textarea,select,button,a,[contenteditable="true"]')) return;
+  if(event.code==='Space') { event.preventDefault(); togglePlay(); }
+  if(event.key==='/') { event.preventDefault(); focusSearch(); }
+  if(event.key==='ArrowRight' || event.key==='ArrowLeft') { event.preventDefault(); if(event.shiftKey) { event.key==='ArrowRight' ? next() : previous(); } else if(Number.isFinite(audio.duration)) { audio.currentTime=Math.max(0,Math.min(audio.duration,audio.currentTime+(event.key==='ArrowRight' ? 5 : -5))); updateProgress(); } }
+});
+document.addEventListener('dragenter',event=>{ if([...event.dataTransfer.types].includes('Files')) { event.preventDefault(); dragDepth++; $('drop-overlay').hidden=false; } });
+document.addEventListener('dragover',event=>{ if([...event.dataTransfer.types].includes('Files')) { event.preventDefault(); event.dataTransfer.dropEffect='copy'; } });
+document.addEventListener('dragleave',event=>{ event.preventDefault(); if(--dragDepth<=0) { dragDepth=0; $('drop-overlay').hidden=true; } });
+document.addEventListener('drop',event=>{ event.preventDefault(); dragDepth=0; $('drop-overlay').hidden=true; if(event.dataTransfer.files.length) importFiles(event.dataTransfer.files); });
+window.addEventListener('blur',()=>{ dragDepth=0; $('drop-overlay').hidden=true; });
+window.addEventListener('resize',()=>{playerPages?.refresh(); if(modeAnimation){const next=requestedExpanded;modeAnimation.cancel();modeAnimation=null;modeSerial++;applyExpanded(next,{focus:false});} });
+audio.addEventListener('play',()=>{updatePlaying();audioEngine.activate().then(()=>waveVisualizer?.refresh());});
+audio.addEventListener('pause',updatePlaying);
+audio.addEventListener('ended',()=>next(true));
+audio.addEventListener('timeupdate',updateProgress);
+audio.addEventListener('durationchange',updateProgress);
+audio.addEventListener('loadedmetadata',()=>{ const track=current(); if(track && Number.isFinite(audio.duration)) { track.duration=audio.duration; if(audio.videoWidth>0) {track.kind='video';track.width=audio.videoWidth;track.height=audio.videoHeight;} updatePresentation(); renderLibrary(); renderQueue(); updateProgress(); } });
+audio.addEventListener('volumechange',()=>{updateVolume();saveSettings();});
+audio.addEventListener('error',()=>{ if(audio.error && audio.error.code!==1 && audio.getAttribute('src')) { showMediaProblem(); updatePlaying(); } });
+if (!audio.nativeBacked && 'mediaSession' in navigator) {
+  const handlers={ play:playAudio, pause:()=>audio.pause(), previoustrack:previous, nexttrack:()=>next(), seekbackward:({seekOffset=5})=>{audio.currentTime=Math.max(0,audio.currentTime-seekOffset);}, seekforward:({seekOffset=5})=>{if(Number.isFinite(audio.duration))audio.currentTime=Math.min(audio.duration,audio.currentTime+seekOffset);}, seekto:({seekTime})=>{if(Number.isFinite(seekTime)&&Number.isFinite(audio.duration))audio.currentTime=Math.max(0,Math.min(seekTime,audio.duration));} };
+  for(const [action,handler] of Object.entries(handlers)) try { navigator.mediaSession.setActionHandler(action,handler); } catch {}
+}
+// 0.14.2.1: Favoritar e Aleatório tocados na notificação (inclusive com o app fechado).
+audio.favoriteOf=id=>state.favorites.has(id);
+audio.onNativeModes=changes=>{
+  let changed=false;
+  for(const [id,favorite] of Object.entries(changes.favorites||{})){
+    if(typeof favorite!=='boolean'||state.favorites.has(id)===favorite)continue;
+    if(favorite)state.favorites.add(id);else state.favorites.delete(id);changed=true;
   }
-  private void runScan(String request,boolean flacOnly,Uri selectedTree){
-    AtomicBoolean cancelled=new AtomicBoolean();jobs.put(request,cancelled);
-    worker.execute(()->{
-      candidates.clear();ScanWork work=new ScanWork(request,flacOnly,cancelled);
-      try{
-        check(cancelled);work.progress();
-        List<Uri> trees=selectedTree==null?NativeMusicFiles.readableTrees(context):Collections.singletonList(selectedTree);
-        if(selectedTree==null&&NativeMusicFiles.permitted(context)){
-          // Query every concrete mounted volume, including each removable SD card.
-          for(String volume:MusicStorage.volumes(context)){
-            check(cancelled);try{scanVolume(work,volume);work.volumes++;work.locations.add(Build.VERSION.SDK_INT>=29&&!MediaStore.VOLUME_EXTERNAL_PRIMARY.equals(volume)?"Cartão SD":"Armazenamento interno");}catch(InterruptedIOException e){throw e;}catch(Exception e){work.sourceErrors++;}
-          }
-        }else if(selectedTree==null&&trees.isEmpty())throw new SecurityException();
-        for(Uri tree:trees){
-          check(cancelled);try{scanTree(work,tree);work.folders++;work.locations.add(DocumentsContract.getTreeDocumentId(tree).startsWith("primary:")?"Pasta autorizada no aparelho":"Pasta autorizada no SD");}catch(InterruptedIOException e){throw e;}catch(Exception e){work.sourceErrors++;}
-        }
-        if(work.volumes==0&&work.folders==0&&work.sourceErrors>0)error(request,"source_unavailable","Não foi possível acessar as pastas. Toque em Escolher pasta do SD e autorize Music ou uma subpasta de Download novamente.");
-        else work.finish();
-      }catch(InterruptedIOException e){error(request,"cancelled","Busca cancelada.");}catch(SecurityException e){error(request,"permission","Permita o acesso a músicas e áudios ou toque em Escolher pasta do SD para autorizar Music ou uma subpasta de Download.");}catch(Exception e){error(request,"scan_failed","O Android não conseguiu consultar suas músicas. Tente Escolher pasta do SD ou a seleção manual.");}
-      finally{jobs.remove(request);}
-    });
-  }
-  private void scanVolume(ScanWork work,String volume)throws Exception {
-    boolean modern=Build.VERSION.SDK_INT>=29;
-    String pathColumn=modern?MediaStore.MediaColumns.RELATIVE_PATH:MediaStore.MediaColumns.DATA;
-    List<String> columns=new ArrayList<>(Arrays.asList(MediaStore.Audio.Media._ID,MediaStore.Audio.Media.DISPLAY_NAME,MediaStore.Audio.Media.MIME_TYPE,pathColumn,MediaStore.Audio.Media.TITLE,MediaStore.Audio.Media.ARTIST,MediaStore.Audio.Media.ALBUM,MediaStore.Audio.Media.ALBUM_ID,MediaStore.Audio.Media.DURATION,MediaStore.Audio.Media.SIZE,MediaStore.Audio.Media.DATE_MODIFIED,MediaStore.Audio.Media.TRACK,MediaStore.Audio.Media.IS_RINGTONE,MediaStore.Audio.Media.IS_ALARM,MediaStore.Audio.Media.IS_NOTIFICATION));
-    if(Build.VERSION.SDK_INT>=31)columns.add(MediaStore.Audio.Media.IS_RECORDING);
-    if(Build.VERSION.SDK_INT>=30)columns.add(MediaStore.Audio.AudioColumns.GENRE); // 2026: Biblioteca por gênero
-    List<String> roots=modern?Collections.emptyList():MusicStorage.roots(context),args=new ArrayList<>(),pathTests=new ArrayList<>();
-    boolean wholeDevice=NativeMusicFiles.wholeDevice(context);
-    if(wholeDevice){/* 0.14: todo o aparelho. As exclusões ficam em MusicScanPolicy.devicePath. */}
-    else if(modern){pathTests.add(pathColumn+" LIKE ? OR "+pathColumn+" LIKE ?");args.add("Music/%");args.add("Download/%");}
-    else for(String root:roots){pathTests.add(pathColumn+" LIKE ? OR "+pathColumn+" LIKE ?");args.add(root+"/Music/%");args.add(root+"/Download/%");}
-    String selection=(pathTests.isEmpty()?"":"("+String.join(" OR ",pathTests)+") AND ")+MediaStore.MediaColumns.SIZE+">0";
-    if(modern)selection+=" AND "+MediaStore.MediaColumns.IS_PENDING+"=0";
-    if(Build.VERSION.SDK_INT>=30)selection+=" AND "+MediaStore.MediaColumns.IS_TRASHED+"=0";
-    // Probe compatible audio inside these roots before applying FLAC-only. Providers
-    // sometimes index a FLAC stream as audio/mpeg or keep a misleading extension.
-    Uri collection=modern?MediaStore.Audio.Media.getContentUri(volume):MediaStore.Audio.Media.EXTERNAL_CONTENT_URI;
-    try(Cursor cursor=context.getContentResolver().query(collection,columns.toArray(new String[0]),selection,args.toArray(new String[0]),MediaStore.Audio.Media.DISPLAY_NAME+" COLLATE NOCASE ASC")){
-      if(cursor==null)throw new IOException("MediaStore unavailable");
-      while(cursor.moveToNext()){
-        check(work.cancelled);work.examined++;
-        String name=string(cursor,MediaStore.Audio.Media.DISPLAY_NAME),mime=string(cursor,MediaStore.Audio.Media.MIME_TYPE),relative=string(cursor,pathColumn);
-        if(!modern)relative=MusicScanPolicy.relativePath(relative,roots,wholeDevice);
-        String path=modern?relative+name:relative;
-        if(!MusicScanPolicy.allowed(path,wholeDevice)||!MusicScanPolicy.audio(name,mime,false)||number(cursor,MediaStore.Audio.Media.IS_RINGTONE)>0||number(cursor,MediaStore.Audio.Media.IS_ALARM)>0||number(cursor,MediaStore.Audio.Media.IS_NOTIFICATION)>0||(Build.VERSION.SDK_INT>=31&&number(cursor,MediaStore.Audio.Media.IS_RECORDING)>0)){work.excluded++;continue;}
-        Uri uri=ContentUris.withAppendedId(collection,number(cursor,MediaStore.Audio.Media._ID));
-        JSONObject source=new JSONObject().put("provider","mediastore").put("uri",uri.toString()).put("volume",volume).put("relativePath",relative==null?"":relative).put("mediaStoreVersion",NativeMusicFiles.storeVersion(context,volume));
-        JSONObject track=new JSONObject().put("nativeSource",source).put("storageLabel",modern&&!MediaStore.VOLUME_EXTERNAL_PRIMARY.equals(volume)?"Cartão SD":"Armazenamento interno").put("fileName",name).put("fileSize",number(cursor,MediaStore.MediaColumns.SIZE)).put("lastModified",number(cursor,MediaStore.MediaColumns.DATE_MODIFIED)*1000).put("path",path).put("mime",mime).put("title",text(string(cursor,MediaStore.Audio.Media.TITLE))).put("artist",text(string(cursor,MediaStore.Audio.Media.ARTIST))).put("album",text(string(cursor,MediaStore.Audio.Media.ALBUM))).put("albumId",number(cursor,MediaStore.Audio.Media.ALBUM_ID)).put("duration",number(cursor,MediaStore.Audio.Media.DURATION)/1000.0).put("trackNumber",number(cursor,MediaStore.Audio.Media.TRACK)%1000);
-        if(Build.VERSION.SDK_INT>=30){String genre=text(string(cursor,MediaStore.Audio.AudioColumns.GENRE));if(!genre.isEmpty())track.put("genre",genre);}
-        work.accept(track);
-      }
-    }
-  }
-  private void scanTree(ScanWork work,Uri tree)throws Exception {
-    if(!NativeMusicFiles.readableTrees(context).contains(tree))throw new SecurityException();
-    String rootId=DocumentsContract.getTreeDocumentId(tree);
-    if(MusicScanPolicy.documentPath(rootId)==null)throw new SecurityException();
-    Deque<String> pending=new ArrayDeque<>();Set<String> visited=new HashSet<>();pending.add(rootId);
-    String[] columns={DocumentsContract.Document.COLUMN_DOCUMENT_ID,DocumentsContract.Document.COLUMN_DISPLAY_NAME,DocumentsContract.Document.COLUMN_MIME_TYPE,DocumentsContract.Document.COLUMN_SIZE,DocumentsContract.Document.COLUMN_LAST_MODIFIED,DocumentsContract.Document.COLUMN_FLAGS};
-    while(!pending.isEmpty()){
-      check(work.cancelled);String parent=pending.removeFirst();if(!visited.add(parent))continue;
-      Uri children=DocumentsContract.buildChildDocumentsUriUsingTree(tree,parent);
-      try(Cursor cursor=context.getContentResolver().query(children,columns,null,null,null)){
-        if(cursor==null)throw new IOException("Folder unavailable");
-        while(cursor.moveToNext()){
-          check(work.cancelled);String id=string(cursor,DocumentsContract.Document.COLUMN_DOCUMENT_ID),mime=string(cursor,DocumentsContract.Document.COLUMN_MIME_TYPE),path=MusicScanPolicy.documentPath(id),name=string(cursor,DocumentsContract.Document.COLUMN_DISPLAY_NAME);
-          if(!MusicScanPolicy.withinTree(rootId,id)){work.excluded++;continue;}
-          if(DocumentsContract.Document.MIME_TYPE_DIR.equals(mime)){if(path!=null&&MusicScanPolicy.allowedPath(path+"/"))pending.addLast(id);continue;}
-          work.examined++;
-          if(path==null||!MusicScanPolicy.allowedPath(path)||!MusicScanPolicy.audio(name,mime,false)||(number(cursor,DocumentsContract.Document.COLUMN_FLAGS)&DocumentsContract.Document.FLAG_VIRTUAL_DOCUMENT)!=0){work.excluded++;continue;}
-          Uri uri=DocumentsContract.buildDocumentUriUsingTree(tree,id);
-          JSONObject source=new JSONObject().put("provider","document-tree").put("uri",uri.toString()).put("treeUri",tree.toString());
-          JSONObject track=new JSONObject().put("nativeSource",source).put("storageLabel",rootId.startsWith("primary:")?"Armazenamento interno":"Cartão SD").put("fileName",name).put("fileSize",number(cursor,DocumentsContract.Document.COLUMN_SIZE)).put("lastModified",number(cursor,DocumentsContract.Document.COLUMN_LAST_MODIFIED)).put("path",path).put("mime",mime);
-          work.accept(track);
-        }
-      }catch(InterruptedIOException e){throw e;}catch(Exception e){if(parent.equals(rootId))throw e;work.sourceErrors++;}
-    }
-  }
-  void resolve(String request,String json){
-    AtomicBoolean cancelled=new AtomicBoolean();jobs.put(request,cancelled);
-    worker.execute(()->{
-      JSONArray batch=new JSONArray();int failed=0;
-      try{
-        JSONArray tokens=new JSONArray(json);Set<String> used=new HashSet<>();
-        for(int i=0;i<tokens.length();i++){
-          check(cancelled);JSONObject link=tokens.optJSONObject(i);String token=link!=null?link.optString("token"):tokens.optString(i);JSONObject candidate=candidates.get(token);
-          String target=link!=null?link.optString("id"):"";
-          if(candidate==null||!used.add(token+":"+target)){failed++;continue;}
-          try{
-            JSONObject record=new JSONObject(candidate.toString());Uri uri=NativeMusicFiles.checkedUri(context,record);if(uri==null)throw new IOException();
-            if(link!=null){
-              String expected=link.optString("expectedHash");
-              if(!MainActivity.validId(target)||!expected.matches("sha256:[a-f0-9]{64}")||!expected.equals(record.optString("contentHash")))throw new IOException("Original mismatch");
-              if(!expected.equals(hash(uri,cancelled)))throw new IOException("Original changed during review");
-              JSONObject previous=NativeMusicFiles.record(context,target);
-              if(previous!=null&&previous.has("contentHash")&&!expected.equals(previous.optString("contentHash")))throw new IOException("Reference mismatch");
-              File legacy=MainActivity.musicFile(context,target);
-              if(legacy.isFile()){
-                MessageDigest digest=MessageDigest.getInstance("SHA-256");byte[] bytes=new byte[64*1024];
-                long size=legacy.length(),modified=legacy.lastModified();
-                try(InputStream input=new FileInputStream(legacy)){int n;while((n=input.read(bytes))!=-1){check(cancelled);digest.update(bytes,0,n);}}
-                if(!expected.equals("sha256:"+hex(digest.digest()))||legacy.length()!=size||legacy.lastModified()!=modified)throw new IOException("Legacy mismatch");
-                record.put("legacyFileSize",size).put("legacyFileModified",modified);
-              }
-              record.put("id",target).put("legacyLink",true).put("legacyVerified",true).put("linkCommitted",false);
-            }
-            enrich(record,uri);if(!NativeMusicFiles.register(context,record))throw new IOException();batch.put(record);
-          }catch(InterruptedIOException e){throw e;}catch(Exception e){failed++;}
-          emit(request,"progress","stage","metadata","processed",i+1,"total",tokens.length());
-          if(batch.length()>=50){emit(request,"batch","items",batch);batch=new JSONArray();}
-        }
-        if(batch.length()>0)emit(request,"batch","items",batch);emit(request,"done","failed",failed);
-      }catch(InterruptedIOException e){error(request,"cancelled","Operação cancelada.");}catch(Exception e){error(request,"confirm_failed","Não foi possível preparar as músicas selecionadas. Tente identificar novamente.");}
-      finally{jobs.remove(request);}
-    });
-  }
-  /** 1.0.3: a lista de decodificadores do aparelho não muda; montá-la a cada música custava caro. */
-  private static volatile android.media.MediaCodecList codecList;
-  private static android.media.MediaCodecList codecs(){android.media.MediaCodecList list=codecList;if(list==null){list=new android.media.MediaCodecList(android.media.MediaCodecList.REGULAR_CODECS);codecList=list;}return list;}
-  boolean readLibraryMetadata(JSONObject record,Uri uri){
-    android.media.MediaExtractor extractor=new android.media.MediaExtractor();
-    try{
-      probe(record,uri);extractor.setDataSource(context,uri,null);
-      android.media.MediaFormat audio=null;
-      for(int i=0;i<extractor.getTrackCount();i++){
-        android.media.MediaFormat f=extractor.getTrackFormat(i);
-        if(f.getString(android.media.MediaFormat.KEY_MIME).startsWith("audio/")){audio=f;break;}
-      }
-      if(audio==null)return false;
-      String codec=audio.getString(android.media.MediaFormat.KEY_MIME);
-      if(!"audio/raw".equals(codec)&&codecs().findDecoderForFormat(audio)==null)return false;
-      if(audio.containsKey(android.media.MediaFormat.KEY_SAMPLE_RATE))record.put("sampleRate",audio.getInteger(android.media.MediaFormat.KEY_SAMPLE_RATE));
-      if(audio.containsKey(android.media.MediaFormat.KEY_CHANNEL_COUNT))record.put("channels",audio.getInteger(android.media.MediaFormat.KEY_CHANNEL_COUNT));
-      if(audio.containsKey(android.media.MediaFormat.KEY_DURATION))record.put("duration",audio.getLong(android.media.MediaFormat.KEY_DURATION)/1000000.0);
-      if(!record.has("format")){
-        String format=codec.contains("flac")?"FLAC":codec.contains("mpeg")?"MP3":codec.contains("mp4a")?record.optString("fileName").toLowerCase(Locale.ROOT).endsWith(".aac")?"AAC":"M4A":codec.contains("opus")?"OPUS":codec.contains("vorbis")?"OGG":codec.contains("raw")?"WAV":record.optString("fileName").replaceFirst("^.*\\.","").toUpperCase(Locale.ROOT);
-        record.put("format",format).put("mime",codec);
-      }
-      record.put("formatVerified",true).put("nativeFormatVersion",1);
-      enrich(record,uri);return true;
-    }catch(Exception e){return false;}finally{extractor.release();}
-  }
-  void readCatalogMetadata(JSONObject record,Uri uri){enrich(record,uri,false);}
-  private void enrich(JSONObject record,Uri uri){enrich(record,uri,true);}
-  private static void applyProbe(JSONObject record,AudioFileProbe.Result info)throws JSONException {
-    if(info==null)return;
-    for(String key:new String[]{"sampleRate","channels","bitDepth"})record.remove(key);
-    record.put("format",info.format).put("mime",info.mime).put("kind","audio").put("formatVerified",true).put("nativeFormatVersion",1);
-    if(info.sampleRate>0)record.put("sampleRate",info.sampleRate);
-    if(info.channels>0)record.put("channels",info.channels);
-    if(info.bitDepth>0)record.put("bitDepth",info.bitDepth);
-    if(info.duration>0)record.put("duration",info.duration);
-  }
-  private void probe(JSONObject record,Uri uri)throws Exception {
-    try(InputStream input=context.getContentResolver().openInputStream(uri)){
-      if(input==null)throw new FileNotFoundException();applyProbe(record,AudioFileProbe.inspect(input));
+  if(typeof changes.shuffle==='boolean'&&Array.isArray(changes.queue)){
+    explorerControls?.cancelQueue?.();
+    const queue=changes.queue.filter(id=>state.tracks.some(track=>track.id===id));
+    if(queue.length){
+      const order=(changes.order||[]).filter(id=>queue.includes(id));
+      state.shuffle=changes.shuffle;state.queue=queue;
+      state.baseQueue=changes.shuffle?[...order,...queue.filter(id=>!order.includes(id))]:[...queue];
+      changed=true;
     }
   }
-  /** Repairs labels of existing entries without changing their IDs, files or playback. */
-  void inspectFormats(String request,String json){
-    AtomicBoolean cancelled=new AtomicBoolean();jobs.put(request,cancelled);
-    worker.execute(()->{
-      JSONArray batch=new JSONArray();
-      try{
-        JSONArray ids=new JSONArray(json);
-        for(int i=0;i<Math.min(ids.length(),10000);i++){
-          check(cancelled);String id=ids.optString(i);if(!MainActivity.validId(id))continue;
-          try{
-            JSONObject record=NativeMusicFiles.record(context,id),result=new JSONObject().put("id",id);
-            Uri uri=record==null?null:NativeMusicFiles.checkedUri(context,record);
-            if(uri!=null)probe(result,uri);
-            else if(MainActivity.musicFile(context,id).isFile())try(InputStream input=new FileInputStream(MainActivity.musicFile(context,id))){applyProbe(result,AudioFileProbe.inspect(input));}
-            if(!result.optBoolean("formatVerified"))continue;
-            if(record!=null){for(String key:new String[]{"sampleRate","channels","bitDepth"})record.remove(key);for(String key:new String[]{"format","mime","kind","sampleRate","channels","bitDepth","formatVerified","nativeFormatVersion"})if(result.has(key))record.put(key,result.get(key));NativeMusicFiles.register(context,record);}
-            batch.put(result);if(batch.length()>=50){emit(request,"batch","items",batch);batch=new JSONArray();}
-          }catch(Exception ignored){}
-        }
-        if(batch.length()>0)emit(request,"batch","items",batch);emit(request,"done");
-      }catch(InterruptedIOException e){error(request,"cancelled","Conferência cancelada.");}catch(Exception e){error(request,"format_read","Não foi possível conferir os formatos agora.");}
-      finally{jobs.remove(request);}
-    });
+  if(changed){updateFavorites();updateModes();renderQueue();renderLibrary();saveSettings();}
+};
+audio.onNativeTrack=(id,nativeState,restored)=>{
+  if(restored&&Array.isArray(nativeState.queue)&&(nativeState.temporary||id.startsWith('ext-'))){
+    deviceQueueSession='restored-folder-session';
+    for(const record of nativeState.queue)if(record.id?.startsWith('ext-')&&!state.tracks.some(t=>t.id===record.id))state.tracks.push({...record,kind:'audio',external:true,url:`native:${record.id}`,artwork:'assets/local-orbita.svg'});
   }
-  private void enrich(JSONObject record,Uri uri,boolean includeArtwork){
-    long started=LibraryDiagnostics.start();LibraryDiagnostics.Outcome outcome=LibraryDiagnostics.Outcome.OK;
-    Bitmap art=null;
-    MediaMetadataRetriever reader=new MediaMetadataRetriever();
-    try{
-      reader.setDataSource(context,uri);
-      String[][] fields={{"title",String.valueOf(MediaMetadataRetriever.METADATA_KEY_TITLE)},{"artist",String.valueOf(MediaMetadataRetriever.METADATA_KEY_ARTIST)},{"album",String.valueOf(MediaMetadataRetriever.METADATA_KEY_ALBUM)},{"albumArtist",String.valueOf(MediaMetadataRetriever.METADATA_KEY_ALBUMARTIST)},{"genre",String.valueOf(MediaMetadataRetriever.METADATA_KEY_GENRE)}};
-      for(String[] field:fields){String value=text(reader.extractMetadata(Integer.parseInt(field[1])));if(!value.isEmpty())record.put(field[0],value);}
-      String duration=reader.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION);if(duration!=null)record.put("duration",Long.parseLong(duration)/1000.0);
-      byte[] bytes=includeArtwork?reader.getEmbeddedPicture():null;
-      if(bytes!=null){BitmapFactory.Options bounds=new BitmapFactory.Options();bounds.inJustDecodeBounds=true;BitmapFactory.decodeByteArray(bytes,0,bytes.length,bounds);BitmapFactory.Options options=new BitmapFactory.Options();options.inSampleSize=1;options.inSampleSize=AudioArt.sampleSize(bounds.outWidth,bounds.outHeight,1024);art=BitmapFactory.decodeByteArray(bytes,0,bytes.length,options);}
-    }catch(Exception|OutOfMemoryError error){outcome=LibraryDiagnostics.failure(error);}finally{try{reader.release();}catch(Exception ignored){}LibraryDiagnostics.finish(LibraryDiagnostics.Operation.METADATA,started,outcome);}
-    if(includeArtwork&&art==null&&Build.VERSION.SDK_INT>=29)try{art=context.getContentResolver().loadThumbnail(uri,new Size(512,512),null);}catch(Exception ignored){}
-    if(art!=null){
-      try{Bitmap scaled=art;int max=Math.max(art.getWidth(),art.getHeight());if(max>1024)scaled=Bitmap.createScaledBitmap(art,Math.max(1,art.getWidth()*1024/max),Math.max(1,art.getHeight()*1024/max),true);
-        File target=MainActivity.artFile(context,record.optString("id"));target.getParentFile().mkdirs();try(FileOutputStream out=new FileOutputStream(target)){scaled.compress(Bitmap.CompressFormat.JPEG,86,out);}record.put("nativeArtwork",true);if(scaled!=art)scaled.recycle();
-      }catch(Exception ignored){}finally{art.recycle();}
+  const selected=state.tracks.find(t=>t.id===id);
+  if(!selected)return false;
+  if(restored && Array.isArray(nativeState.queue)) {
+    const ids=nativeState.queue.map(track=>track.id).filter(id=>state.tracks.some(track=>track.id===id));
+    if(ids.length){state.queue=ids;state.baseQueue=[...ids];}
+    if(['off','all','one'].includes(nativeState.repeat))state.repeat=nativeState.repeat;
+    updateModes();
+  }
+  state.currentId=id;audio.adoptTrack?.(selected);loadCurrent();return true;
+};
+waveVisualizer=setupWaveform({media:audio,engine:audioEngine,paths:[...document.querySelectorAll('[data-wave-path]')],isExpanded:()=>state.expanded,motionEnabled:()=>state.animations});
+setupPlayerGestures();
+setupWorkspace();
+setQueueOpen(false);
+updateVolume(); updateModes(); loadCurrent(); renderLibrary(); renderQueue();
+setExpanded(state.expanded,{focus:false,persist:false,animate:false});
+// loadCurrent increments the interaction version; reset before the async restore.
+loadingVersion=0;
+offlineControls=setupOffline({notify:toast,getLibrarySummary:()=>({loaded:libraryLoaded,saved:savedTrackIds.size,linked:state.tracks.filter(track=>track.nativeSource).length,temporary:state.tracks.filter(track=>!track.demo && !savedTrackIds.has(track.id)).length})});
+// 0.14.15.2: nome da música numa linha; se for longo, rola e espera 6,5 s no começo.
+bindMarquee($('expanded-title'),{active:()=>state.expanded,motion:motionAllowed,watch:$('expanded-player')});
+const cascadeAllowed=()=>motionAllowed()&&state.iconCascade;
+const launchIntro=setupLaunchIntro({dialog:$('launch-intro'),button:$('launch-enter'),motionEnabled:()=>motionAllowed()&&state.launchAnimation,systemMotion,
+  // O app aparece por baixo enquanto a abertura sai (só transform/opacity): em cascata, ou num único movimento.
+  reveal:()=>{if(!cascadeAllowed()||!cascadeIn())$('navigation-swipe').animate?.([{opacity:0,transform:'translateY(18px) scale(.985)'},{opacity:1,transform:'none'}],{duration:520,easing:'cubic-bezier(.16,1,.3,1)'});}});
+// Sem abertura, a entrada dos ícones acontece sozinha no primeiro quadro.
+if(!launchIntro.active&&cascadeAllowed()&&!document.hidden)(globalThis.requestAnimationFrame||setTimeout)(()=>cascadeIn());
+dbReady=restoreLibrary();
+// 0.14.15.2: "Abrir com Onda" — o Android entrega o arquivo; áudio toca no player, vídeo no player de vídeo.
+async function handleExternalOpen(){
+  let raw='';try{raw=globalThis.OndaAndroid?.consumeExternalOpen?.()||'';}catch{}
+  if(!raw)return;let record;try{record=JSON.parse(raw);}catch{return;}
+  if(record.error){toast(record.error);return;}
+  await dbReady;
+  launchIntro?.finish?.();
+  if(record.kind==='video'){openVideo({id:record.id,title:record.title||record.fileName,url:`native-media/${record.id}`,artwork:`native-thumb/${record.id}.jpg`,duration:record.duration,format:record.format,fileSize:record.fileSize,storageLabel:'Aberto de outro app'});return;}
+  const track={...record,title:record.title||record.fileName||'Arquivo',artist:record.artist||'Aberto de outro app',album:record.album||'',url:`native:${record.id}`,artwork:record.hasArt?`native-art/${record.id}.jpg`:'assets/local-orbita.svg',external:true};
+  const index=state.tracks.findIndex(t=>t.id===track.id);if(index>=0)state.tracks[index]=track;else state.tracks.push(track);
+  chooseTrack(track.id,[track.id],false,{allowDemos:true});setExpanded(true);
+  toast('Tocando o arquivo aberto de outro app. Ele não entra na sua biblioteca.');
+}
+globalThis.__ondaExternalOpen=()=>{handleExternalOpen();};
+globalThis.__ondaOpenPlayer=async()=>{await dbReady;if(globalThis.OndaAndroid?.consumeOpenPlayer?.()&&current())setExpanded(true);};
+dbReady.then(()=>{audio.restoreNativeSession?.();globalThis.__ondaOpenPlayer();handleExternalOpen();});
+for(const kind of ['compact','large'])document.getElementById('pin-widget-'+kind)?.addEventListener('click',()=>{
+  if(!globalThis.OndaAndroid?.requestWidget?.(kind))toast('Na tela inicial do Android, abra Widgets e procure ONDA Player.',6500);
+});
+musicDiscoveryControls=setupMusicDiscovery({ready:()=>dbReady,getTracks:()=>state.tracks,fingerprint:trackFingerprint,onConfirm:addIdentifiedTracks,notify:toast});
+welcomeControls=setupWelcome({getTracks:()=>state.tracks,discovery:musicDiscoveryControls,autoAdd:()=>state.autoAddDevice,explorer:{device:()=>globalThis.__ondaExplorerDevice?.(),folders:()=>globalThis.__ondaExplorerAuthorize?.()},notify:toast,launch:launchIntro});
+
+globalThis.__ondaChooseNativeFiles=()=>musicDiscoveryControls?.chooseNativeFiles({allFormats:true});
+document.getElementById('android-link-originals')?.addEventListener('click',()=>{
+  musicDiscoveryControls.dialog.showModal();
+});
+
+async function refreshOriginalFormats(){
+  if(!globalThis.OndaAndroid?.inspectMusicFormats)return;
+  const ids=state.tracks.filter(t=>!t.demo&&t.kind!=='video'&&t.nativeFormatVersion!==1).map(t=>t.id);
+  if(!ids.length)return;
+  try{
+    const result=await musicDiscoveryControls.inspectFormats(ids);
+    for(const metadata of result.items||[]){
+      const old=state.tracks.find(t=>t.id===metadata.id);if(!old)continue;
+      const next=mergeNativeFormat(old,metadata);if(next===old)continue;
+      if(isDirectTrack(next))try{await dbRequest('readwrite',store=>store.put(toRecord(next)));}catch{}
+      state.tracks[state.tracks.indexOf(old)]=next;
     }
+    updateCurrentMetadata();renderLibrary();
+  }catch{ /* An unavailable SD can be inspected after the next authorized scan. */ }
+}
+dbReady.then(refreshOriginalFormats);
+dbReady.then(()=>setTimeout(learnFolders,1500)); // Pastas: completa as músicas antigas sem pasta
+
+async function applyLibraryBatch(entries){
+  entries=withoutRemoved(entries,loadRemoved()); // removidas não voltam pela atualização das pastas
+  return serializeLibraryMutation(()=>commitLibraryBatch(entries));
+}
+async function commitLibraryBatch(entries){
+  entries=withoutRemoved(entries,loadRemoved());
+  await dbReady;if(!db)throw Error('O armazenamento da biblioteca está indisponível.');
+  const updates=planLibraryBatch(entries,state.tracks,toRecord);
+  if(!updates.length)return;
+  await new Promise((resolve,reject)=>{
+    const tx=db.transaction('tracks','readwrite'),store=tx.objectStore('tracks');
+    for(const {record} of updates)store.put(record);
+    tx.oncomplete=resolve;tx.onerror=tx.onabort=()=>reject(tx.error||Error('Falha ao salvar a biblioteca.'));
+  });
+  // Refresh positions after the async transaction: never reuse an index across an await.
+  const positions=new Map(updates.filter(({old})=>old).map(({old})=>[old,undefined]));
+  state.tracks.forEach((track,index)=>{if(positions.has(track))positions.set(track,index);});
+  for(const {record,old} of updates){
+    const index=old?positions.get(old):undefined;
+    if(old&&index===undefined)continue;
+    const next=materialize(record);savedTrackIds.add(record.id);
+    if(old){state.tracks[index]=next;if(old.id===state.currentId){audio.relinkTrack?.(next);updateCurrentMetadata(next);}}
+    else{state.tracks.push(next);if(!deviceQueueSession){state.queue.push(next.id);state.baseQueue.push(next.id);}}
   }
 }
+function finishLibrarySync(){
+  setTimeout(learnFolders,500);
+  if(!state.currentId&&state.queue.length){state.currentId=state.queue[0];loadCurrent();}
+  saveSettings();renderLibrary();renderQueue();updateSettingsPanel();offlineControls?.refreshLibrary();
+}
+globalThis.__ondaOpenLibraryFolders=()=>{navigation.show('settings');$('library-engine-title').scrollIntoView({block:'start',behavior:'instant'});$('library-engine-add').click();};
+$('settings-removed')?.addEventListener('click',restoreRemoved);updateRemovedSetting();
+libraryEngine=setupLibraryEngine({ready:()=>dbReady,onBatch:applyLibraryBatch,onComplete:finishLibrarySync,onFilter:value=>{libraryFlacOnly=value;renderLibrary();},notify:toast});
+// The native catalog replaces silent legacy scans; retain explicit opt-outs from older builds.
+globalThis.OndaAndroid?.configureCatalogDiscovery?.(state.autoAddDevice);
+if(globalThis.OndaAndroid?.configureCatalogDiscovery&&saved.autoAddDevice===false&&!localStorage.getItem('onda:catalog-preference-notice')){
+  localStorage.setItem('onda:catalog-preference-notice','1');
+  dbReady.then(()=>toast('Atualização automática mantida desativada. Você pode ativar “Adicionar músicas novas sozinho” nas Configurações.',7000));
+}
+
+// Explorer updates canonical records without replacing playlists or the player engine.
+// Pastas › Adicionar músicas: o Explorer abre dentro da aba Pastas, no lugar da lista.
+function setExplorerOpen(open){
+  explorerOpen=!!open;explorerPanel.hidden=!explorerOpen;$('library').hidden=false;document.body.classList.toggle('explorer-active',explorerOpen); // 1.0.3: "explorer-open" também é a classe das linhas e deixava o body flex com padding
+  updateExplorerHint();renderSavedExplorerFolders();if(explorerOpen)explorerControls?.activate();
+  window.scrollTo({top:0,behavior:'instant'});
+}
+globalThis.__ondaOpenExplorer=()=>{navigation.show('folders',{resetScroll:true});setExplorerOpen(true);explorerPanel.focus({preventScroll:true});};
+// 1.0.3: sem as abas "Na biblioteca / No aparelho": Pastas abre sempre no aparelho.
+// Operação FLAC nativo / Objetivo 3: diagnóstico da reprodução, logo abaixo de Normalização de volume.
+setupAudioFidelity({root:$('settings-normalize')?.closest('.settings-row')});
+setupSettingsBeta({root:document.querySelector('#settings-screen .settings-content'),trackCount:()=>state.tracks.filter(t=>!t.external&&t.kind!=='video').length,toast});
+// Ouvir do aparelho sem adicionar: as faixas ficam só na fila desta sessão (como "Abrir com Onda").
+function playFromDevice(list,startId,options={}){
+  if(!options.initial&&deviceQueueSession!==options.sessionId)return false;
+  const colors=['orbita','horizonte','mare'];
+  const ids=list.map((record,i)=>{
+    if(!record.preview)return record.id;
+    const track={...record,url:`native:${record.id}`,artwork:record.artwork||`assets/local-${colors[i%3]}.svg`,external:true,color:i%3};
+    const index=state.tracks.findIndex(t=>t.id===track.id);if(index>=0)state.tracks[index]=track;else state.tracks.push(track);
+    return track.id;
+  });
+  if(options.initial){
+    deviceQueueSession=options.sessionId;state.shuffle=!!options.shuffle;
+    audio.beginExplorerTrace?.(startId,options.trace);
+    chooseTrack(startId,ids,false,{allowDemos:true,device:true});
+    const retained=new Set(ids);state.tracks=state.tracks.filter(t=>!t.external||retained.has(t.id));
+    if(list.some(t=>t.preview)&&!sessionStorageFlag('onda:device-preview-tip'))toast('Tocando do aparelho. Só entra na biblioteca o que você adicionar.',5000);
+  }else{
+    state.queue=cleanQueue(ids,state.tracks);state.baseQueue=cleanQueue(options.baseOrder||ids,state.tracks);
+    updateModes();renderQueue();saveSettings();
+  }
+  playerBeta?.setOrigin(options.origin||'No aparelho');
+  return true;
+}
+function openSavedExplorerFolder(item){globalThis.__ondaOpenExplorer();explorerControls?.open(item);}
+function renderSavedExplorerFolders(){
+  const grid=$('folder-grid');if(!grid)return;
+  let section=$('saved-explorer-folders');
+  if(!section){section=document.createElement('section');section.id='saved-explorer-folders';section.className='explorer-list';grid.before(section);}
+  section.hidden=state.filter!=='folders'||explorerOpen||!savedExplorerFolders.length;
+  section.replaceChildren();
+  const title=document.createElement('h3');title.className='explorer-label';title.textContent='Pastas salvas';section.append(title);
+  for(const item of savedExplorerFolders){
+    const row=document.createElement('div');row.className='folder-row-wrap';
+    const open=document.createElement('button');open.type='button';open.className='folder-row';
+    open.innerHTML='<span class="folder-row-icon">'+icon('folder')+'</span>';const label=document.createElement('span');label.textContent=item.name;open.append(label);open.addEventListener('click',()=>openSavedExplorerFolder(item));
+    const pin=document.createElement('button');pin.type='button';pin.className='subtle-button';pin.textContent=item.pinned?'Tirar do Início':'Fixar no Início';pin.setAttribute('aria-pressed',String(!!item.pinned));pin.addEventListener('click',()=>explorerControls.changeSaved('pin',{...item,pinned:!item.pinned}).catch(()=>toast('Não foi possível fixar a pasta.')));
+    const remove=document.createElement('button');remove.type='button';remove.className='subtle-button';remove.textContent='Remover';remove.setAttribute('aria-label','Remover pasta salva '+item.name);remove.addEventListener('click',()=>explorerControls.changeSaved('remove',item).catch(()=>toast('Não foi possível remover o atalho.')));
+    const menu=document.createElement('details');menu.className='onda-menu';const summary=document.createElement('summary');summary.className='icon-button';summary.setAttribute('aria-label','Opções de '+item.name);summary.innerHTML='<svg aria-hidden="true"><use href="#i-more"/></svg>';const actions=document.createElement('div');actions.className='onda-menu-list';actions.setAttribute('role','menu');for(const action of [pin,remove]){action.setAttribute('role','menuitem');action.addEventListener('click',()=>{menu.open=false;});}actions.append(pin,remove);menu.append(summary,actions);row.append(open,menu);section.append(row);
+  }
+}
+function sessionStorageFlag(key){try{if(sessionStorage.getItem(key))return true;sessionStorage.setItem(key,'1');}catch{}return false;}
+// Boas-vindas: "Todo o aparelho" abre Pastas › No aparelho e pede o acesso aos áudios (nada entra na biblioteca sozinho);
+// "Pastas que eu escolher" abre o seletor de pasta do Android.
+globalThis.__ondaExplorerDevice=async()=>{globalThis.__ondaOpenExplorer();if(await explorerControls?.permission?.()&&state.autoAddDevice&&!globalThis.OndaAndroid?.configureCatalogDiscovery)musicDiscoveryControls?.autoScan?.();};
+globalThis.__ondaExplorerAuthorize=()=>{globalThis.__ondaOpenExplorer();return explorerControls?.authorize?.();};
+explorerControls=setupExplorer({panel:explorerPanel,ready:()=>dbReady,getTracks:()=>state.tracks,
+  chooseFiles:()=>musicDiscoveryControls?.chooseNativeFiles({allFormats:true}),notify:toast,onClose:()=>navigation.show('home'),onPlay:playFromDevice,
+  onSavedFolders:folders=>{savedExplorerFolders=folders;renderSavedExplorerFolders();renderHomeFolders();if(state.section==='files')renderLibrary();else{$('starred-count').textContent=savedExplorerFolders.length;}},
+  // 1.0.3: detalhes da leitura rápida (formato real, tags, capa). Mantém id, playlists e edições.
+  onDetails:entries=>serializeLibraryMutation(async()=>{
+    const changes=[];
+    for(const entry of entries){const old=state.tracks.find(t=>t.id===entry.id&&!t.demo);if(!old)continue;const record=mergeLibraryRecord(entry,old);if(record)changes.push({record,old});}
+    if(!changes.length)return;await dbReady;if(!db)return;
+    await new Promise((resolve,reject)=>{const tx=db.transaction('tracks','readwrite'),store=tx.objectStore('tracks');for(const {record} of changes)store.put(record);tx.oncomplete=resolve;tx.onerror=tx.onabort=()=>reject(tx.error);});
+    for(const {record,old} of changes){const next=materialize(record);const at=state.tracks.indexOf(old);if(at>=0)state.tracks[at]=next;if(old.id===state.currentId){audio.relinkTrack?.(next);updateCurrentMetadata(next);}}
+    renderLibrary();
+  }),
+  onBatch:entries=>serializeLibraryMutation(()=>commitExplorerRecords(entries,{getTracks:()=>state.tracks,link:(target,candidate,hash)=>globalThis.OndaAndroid?.explorerLink?.(target,candidate,hash)===true,
+    persist:record=>dbRequest('readwrite',store=>store.put(record)),
+    apply:(record,old)=>{
+      const next=materialize(record);savedTrackIds.add(next.id);
+      if(old){state.tracks[state.tracks.indexOf(old)]=next;if(old.id===state.currentId){audio.relinkTrack?.(next);updateCurrentMetadata(next);}}
+      else{state.tracks.push(next);if(!deviceQueueSession){state.queue.push(next.id);state.baseQueue.push(next.id);}}
+    }})),onComplete:()=>{finishLibrarySync();updateRemovedSetting();},
+  onAvailability:results=>serializeLibraryMutation(async()=>{
+    const changes=results.map(r=>({old:state.tracks.find(t=>t.id===r.id),availability:r.availability,uri:r.uri,hash:r.contentHash})).filter(x=>x.old&&x.old.availability!==x.availability&&(!x.uri||x.uri===x.old.nativeSource?.uri)&&(!x.hash||x.hash===x.old.contentHash));
+    if(!changes.length)return;
+    await dbReady;if(!db)return;
+    await new Promise((resolve,reject)=>{const tx=db.transaction('tracks','readwrite'),store=tx.objectStore('tracks');for(const x of changes)store.put({...toRecord(x.old),availability:x.availability});tx.oncomplete=resolve;tx.onerror=tx.onabort=()=>reject(tx.error);});
+    for(const x of changes)x.old.availability=x.availability;
+    renderLibrary();
+  })
+});
+updateExplorerHint();
+
+// Consume only after the Explorer module is ready; also called for singleTask onNewIntent.
+globalThis.__ondaFolderShortcut=()=>{
+  let data;try{const raw=globalThis.OndaAndroid?.consumeExplorerFolder?.();if(!raw)return;data=JSON.parse(raw);}catch{return;}
+  globalThis.__ondaOpenExplorer();explorerControls.openShortcut(data.folder,data.error||'');
+};
+dbReady.then(()=>globalThis.__ondaFolderShortcut());
+

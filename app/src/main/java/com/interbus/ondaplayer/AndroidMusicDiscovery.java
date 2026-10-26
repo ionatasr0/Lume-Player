@@ -295,11 +295,11 @@ final class AndroidMusicDiscovery {
       for(String[] field:fields){String value=text(reader.extractMetadata(Integer.parseInt(field[1])));if(!value.isEmpty())record.put(field[0],value);}
       String duration=reader.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION);if(duration!=null)record.put("duration",Long.parseLong(duration)/1000.0);
       byte[] bytes=includeArtwork?reader.getEmbeddedPicture():null;
-      if(bytes!=null){BitmapFactory.Options bounds=new BitmapFactory.Options();bounds.inJustDecodeBounds=true;BitmapFactory.decodeByteArray(bytes,0,bytes.length,bounds);BitmapFactory.Options options=new BitmapFactory.Options();options.inSampleSize=1;while(Math.max(bounds.outWidth,bounds.outHeight)/options.inSampleSize>768)options.inSampleSize*=2;art=BitmapFactory.decodeByteArray(bytes,0,bytes.length,options);}
+      if(bytes!=null){BitmapFactory.Options bounds=new BitmapFactory.Options();bounds.inJustDecodeBounds=true;BitmapFactory.decodeByteArray(bytes,0,bytes.length,bounds);BitmapFactory.Options options=new BitmapFactory.Options();options.inSampleSize=1;options.inSampleSize=AudioArt.sampleSize(bounds.outWidth,bounds.outHeight,1024);art=BitmapFactory.decodeByteArray(bytes,0,bytes.length,options);}
     }catch(Exception|OutOfMemoryError error){outcome=LibraryDiagnostics.failure(error);}finally{try{reader.release();}catch(Exception ignored){}LibraryDiagnostics.finish(LibraryDiagnostics.Operation.METADATA,started,outcome);}
     if(includeArtwork&&art==null&&Build.VERSION.SDK_INT>=29)try{art=context.getContentResolver().loadThumbnail(uri,new Size(512,512),null);}catch(Exception ignored){}
     if(art!=null){
-      try{Bitmap scaled=art;int max=Math.max(art.getWidth(),art.getHeight());if(max>512)scaled=Bitmap.createScaledBitmap(art,Math.max(1,art.getWidth()*512/max),Math.max(1,art.getHeight()*512/max),true);
+      try{Bitmap scaled=art;int max=Math.max(art.getWidth(),art.getHeight());if(max>1024)scaled=Bitmap.createScaledBitmap(art,Math.max(1,art.getWidth()*1024/max),Math.max(1,art.getHeight()*1024/max),true);
         File target=MainActivity.artFile(context,record.optString("id"));target.getParentFile().mkdirs();try(FileOutputStream out=new FileOutputStream(target)){scaled.compress(Bitmap.CompressFormat.JPEG,86,out);}record.put("nativeArtwork",true);if(scaled!=art)scaled.recycle();
       }catch(Exception ignored){}finally{art.recycle();}
     }
