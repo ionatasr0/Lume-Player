@@ -62,7 +62,21 @@ Nenhum novo arquivo de produção CSS/JS foi criado. Os módulos existentes cont
 - Capturas de retrato AMOLED e horizontal Branco inspecionadas. A estrutura antiga do Início permanece para a Etapa 3.
 - `git diff --check`: aprovado.
 
-A compilação Android e o resultado final da CI serão registrados após a publicação.
+As dez regressões do job de navegador do workflow também passaram localmente, incluindo os sete cenários adicionais: animação da interface, catálogo, motor de biblioteca (regressão sem alteração de implementação), atalhos de pasta, desempenho do Explorer, Configurações e player web.
+
+## Compilação Android e entrega
+
+Commit validado: `8c3e5a51a45442a580b1809a48ca7b6c717499ab`.
+Execução: https://github.com/ionatasr0/Onda-Player/actions/runs/40419416340.
+
+- Job Android aprovado: JavaScript, integração JSDOM, debug/release, testes nativos, lint, assinatura e alinhamento do APK.
+- Gradle: `BUILD SUCCESSFUL`, em 4 min 32 s.
+- Lint: 86 avisos. Não se declara lint sem avisos.
+- Assinatura APK v2 verificada, com um signatário. A versão e a chave existentes foram preservadas.
+- APK de teste: https://github.com/ionatasr0/Onda-Player/actions/runs/40419416340/artifacts/12696968042.
+- SHA-256 do APK: `cdc55eaaffd7b5e55a743b167824751b60f77d6fa8e6dc993bfc0e447be9bb01`.
+
+O job remoto `browser` ainda estava na preparação de Chromium na conferência de entrega; seu resultado não é contado como aprovado. Seus dez scripts foram executados e aprovados localmente. O resultado remoto posterior pode ser consultado na execução acima. A atualização final deste relatório não altera os arquivos de implementação compilados.
 
 ## Limites, imagens recebidas e continuidade
 
