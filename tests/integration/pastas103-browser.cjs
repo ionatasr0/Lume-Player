@@ -26,7 +26,7 @@ function storageDouble(){
  base.explorerValidate=(id)=>send(id,{type:'done',items:[]});
 }
 const server=http.createServer((req,res)=>{const url=decodeURIComponent(req.url.split('?')[0]);
- if(url.startsWith('/native-audio-thumb/')){window_thumbs.push(url);res.writeHead(200,{'Content-Type':'image/jpeg'}).end(process.env.ONDA_QA_THUMB?fs.readFileSync(process.env.ONDA_QA_THUMB):JPEG);return;}
+ if((url.startsWith('/native-audio-thumb/')||url.startsWith('/native-art/'))){window_thumbs.push(url);res.writeHead(200,{'Content-Type':'image/jpeg'}).end(process.env.ONDA_QA_THUMB?fs.readFileSync(process.env.ONDA_QA_THUMB):JPEG);return;}
  const file=path.resolve(root,'.'+(url==='/'?'/index.html':url));if(!file.startsWith(root+'/')){res.writeHead(403).end();return;}fs.readFile(file,(err,data)=>{if(err){res.writeHead(404).end();return;}res.setHeader('Content-Type',{'.html':'text/html','.css':'text/css','.js':'application/javascript','.svg':'image/svg+xml','.png':'image/png'}[path.extname(file)]||'application/octet-stream');res.end(data);});});
 const window_thumbs=[];
 const count=page=>page.evaluate(()=>new Promise((resolve,reject)=>{const request=indexedDB.open('onda-music',2);request.onsuccess=()=>{const db=request.result,q=db.transaction('tracks').objectStore('tracks').getAll();q.onsuccess=()=>{resolve(q.result.filter(t=>!t.demo));db.close();};q.onerror=()=>reject(q.error);};}));
@@ -41,7 +41,7 @@ const count=page=>page.evaluate(()=>new Promise((resolve,reject)=>{const request
  await page.locator('#explorer-entries .explorer-file').first().waitFor();
  // Capa, título, artista, álbum e duração na hora.
  const first=await page.locator('#explorer-entries .explorer-row').first().evaluate(r=>({img:r.querySelector('.explorer-art img')?.getAttribute('src'),title:r.querySelector('strong').textContent,lines:[...r.querySelectorAll('small')].map(s=>s.textContent),time:r.querySelector('.explorer-time')?.textContent}));
- assert.equal(first.img,'native-audio-thumb/external_primary/100.jpg');assert.equal(first.title,'A Árvore da Cruz');assert.deepEqual(first.lines,['Shirley Carvalhaes','Renúncia']);assert.equal(first.time,'4:05');
+ assert.equal(first.img,'native-audio-thumb/external_primary/100.jpg?v=5000000%7C1000000000000');assert.equal(first.title,'A Árvore da Cruz');assert.deepEqual(first.lines,['Shirley Carvalhaes','Renúncia']);assert.equal(first.time,'4:05');
  await page.waitForFunction(()=>[...document.querySelectorAll('#explorer-entries .explorer-art img')].some(i=>i.complete&&i.naturalWidth>0));
  assert.equal(await page.locator('#explorer-entries input[type=checkbox]').count(),0,'no selection checkboxes');
  assert.equal(await page.locator('#explorer-select-all').count(),0);
@@ -49,7 +49,7 @@ const count=page=>page.evaluate(()=>new Promise((resolve,reject)=>{const request
  await page.screenshot({path:path.join(out,'pastas-forro.png')});
  // Tocar sem adicionar leva a capa do Android para o player.
  await page.locator('#explorer-entries .explorer-file').nth(1).click();await page.waitForFunction(()=>window.commands.some(c=>c.action==='play'));
- assert.equal(await page.evaluate(()=>document.getElementById('player-art').getAttribute('src')),'native-audio-thumb/external_primary/101.jpg');
+ assert.equal(await page.evaluate(()=>document.getElementById('player-art').getAttribute('src')),'native-art/ext-101.jpg?v=5000000%7C1000000000000&size=192');
  assert.equal((await count(page)).length,0,'playing does not import');
  // Estrela = pasta favoritada + músicas na biblioteca (leitura rápida, com subpastas).
  assert.equal(await page.locator('#explorer-favorite').getAttribute('aria-pressed'),'false');
