@@ -222,6 +222,7 @@ public final class MainActivity extends Activity {
   @Override protected void onActivityResult(int request,int result,Intent data) {
     super.onActivityResult(request,result,data);
     if(request==81){
+      web.evaluateJavascript("window.__ondaNativePlayerResume?.()",null);
       if(result==RESULT_OK&&data!=null){
         String action=data.getStringExtra("player_action"),id=data.getStringExtra("track_id");
         if(action!=null&&validId(id))web.evaluateJavascript("window.__ondaNativePlayerAction?.("+JSONObject.quote(action)+","+JSONObject.quote(id)+")",null);

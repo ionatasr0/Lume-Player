@@ -6,6 +6,8 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.compose.animation.*
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.activity.OnBackPressedCallback
@@ -93,7 +95,7 @@ class OndaPlayerActivity : ComponentActivity() {
                     try { AudioArt.open(this@OndaPlayerActivity,id,"1024",track.optString("lastModified")).data?.use { stream ->
                         BitmapFactory.decodeStream(stream)?.let { bitmap ->
                             val sample = android.graphics.Bitmap.createScaledBitmap(bitmap,1,1,true)
-                            val color = Color(sample.getPixel(0,0)); sample.recycle()
+                            val color = Color(sample.getPixel(0,0)); if(sample!==bitmap)sample.recycle()
                             (bitmap.asImageBitmap() to color).also{artwork.put(key,it)}
                         }
                     } } catch (_: Exception) { null }
@@ -109,6 +111,14 @@ class OndaPlayerActivity : ComponentActivity() {
         val all = (0 until queue.length()).mapNotNull { queue.optJSONObject(it) }
         val index = all.indexOfFirst { it.optString("id") == id }
         val next = when { snapshot.optString("repeat")=="one" -> track; index+1 < all.size -> all.getOrNull(index+1); snapshot.optString("repeat")=="all" -> all.firstOrNull(); else -> null }
+        val nextArt by produceState<ImageBitmap?>(null,next?.optString("id")) {
+            val nextId=next?.optString("id").orEmpty()
+            value=withContext(Dispatchers.IO){
+                if(!MainActivity.validId(nextId))null else try {
+                    AudioArt.open(this@OndaPlayerActivity,nextId,"192",next?.optString("lastModified")).data?.use{BitmapFactory.decodeStream(it)?.asImageBitmap()}
+                }catch(_:Exception){null}
+            }
+        }
         Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(background,base))).systemBarsPadding()) {
             Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal=20.dp),horizontalAlignment=Alignment.CenterHorizontally) {
                 Box(Modifier.padding(top=10.dp,bottom=14.dp).size(36.dp,4.dp).background(text.copy(alpha=.3f),RoundedCornerShape(4.dp)))
@@ -147,10 +157,15 @@ class OndaPlayerActivity : ComponentActivity() {
                     Button("|▶","Próxima",text){command("next")}
                     Button(if(snapshot.optString("repeat")=="one") "↻1" else "↻","Repetir",text,snapshot.optString("repeat")!="off") { command("queue",JSONObject().put("repeat",when(snapshot.optString("repeat")){"off"->"all";"all"->"one";else->"off"})) }
                 }
-                Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(text.copy(alpha=.07f)).clickable {queueOpen=true}.padding(16.dp)) {
+                Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(text.copy(alpha=.07f)).clickable {queueOpen=true}.padding(12.dp),verticalAlignment=Alignment.CenterVertically) {
+                    Box(Modifier.size(52.dp).clip(RoundedCornerShape(14.dp)).background(background),contentAlignment=Alignment.Center){if(nextArt!=null)Image(nextArt!!,"Capa da próxima faixa",Modifier.fillMaxSize(),contentScale=androidx.compose.ui.layout.ContentScale.Crop)}
+                    Spacer(Modifier.width(12.dp))
+                    Column(Modifier.weight(1f)) {
                     Label("A SEGUIR",text.copy(alpha=.7f),11,true)
                     Label(next?.optString("title") ?: "Fim da fila",text,17,true)
                     Label(next?.optString("artist").orEmpty(),text.copy(alpha=.7f),14)
+                    }
+                    Button("|▶","Abrir fila",text){queueOpen=true}
                 }
                 Spacer(Modifier.height(26.dp))
             }
@@ -172,13 +187,21 @@ class OndaPlayerActivity : ComponentActivity() {
             }
             if(menu) Dialog(onDismissRequest={menu=false},properties=DialogProperties(usePlatformDefaultWidth=false)) {
                 Box(Modifier.fillMaxSize(),contentAlignment=Alignment.BottomCenter) {
-                    var drag by remember { mutableStateOf(0f) }
-                    Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).clip(RoundedCornerShape(topStart=28.dp,topEnd=28.dp)).background(if(light)Color.White else Color(0xff161618)).pointerInput(Unit){detectVerticalDragGestures(onVerticalDrag={_,dy->drag+=dy},onDragEnd={if(drag>100)menu=false;drag=0f})}.padding(20.dp)) {
-                        Label(track.optString("title"),text,20,true);Label(track.optString("artist"),text.copy(alpha=.7f),15)
+                    val scope=rememberCoroutineScope()
+                    val density=LocalDensity.current.density
+                    var sheetOffset by remember { mutableStateOf(600f) }
+                    val sheetY by animateFloatAsState(sheetOffset,tween(180),label="options sheet")
+                    LaunchedEffect(Unit){sheetOffset=0f}
+                    val dismiss:()->Unit={scope.launch{sheetOffset=900f;delay(180);menu=false};Unit}
+                    Column(Modifier.offset{IntOffset(0,(sheetY*density).toInt())}.fillMaxWidth().verticalScroll(rememberScrollState()).clip(RoundedCornerShape(topStart=28.dp,topEnd=28.dp)).background(if(light)Color.White else Color(0xff161618)).pointerInput(Unit){detectVerticalDragGestures(onVerticalDrag={_,dy->sheetOffset=(sheetOffset+dy/density).coerceAtLeast(0f)},onDragEnd={if(sheetOffset>90)dismiss() else sheetOffset=0f})}.padding(20.dp)) {
+                        Row(Modifier.fillMaxWidth().padding(bottom=14.dp),verticalAlignment=Alignment.CenterVertically){
+                            Box(Modifier.size(48.dp).clip(RoundedCornerShape(12.dp)).background(background)){if(art!=null)Image(art!!,"Capa atual",Modifier.fillMaxSize(),contentScale=androidx.compose.ui.layout.ContentScale.Crop)}
+                            Spacer(Modifier.width(12.dp));Column{Label(track.optString("title"),text,20,true);Label(track.optString("artist"),text.copy(alpha=.7f),15)}
+                        }
                         listOf("lyrics" to "Letras da música","sleep" to "Timer de sono","playlist" to "Adicionar à playlist","folder" to "Abrir pasta de origem","artist" to "Ver artista","info" to "Detalhes do arquivo","legacy" to "Mais ferramentas").forEach { (action,title) ->
                             Box(Modifier.fillMaxWidth().clickable {menu=false;if(action=="lyrics")lyrics=true else if(action=="sleep")timer=true else route(action,id)}.padding(vertical=15.dp)){Label(title,text,16)}
                         }
-                        Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(text.copy(alpha=.08f)).clickable{menu=false}.padding(18.dp),contentAlignment=Alignment.Center){Label("Fechar",text,16,true)}
+                        Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(text.copy(alpha=.08f)).clickable{dismiss()}.padding(18.dp),contentAlignment=Alignment.Center){Label("Fechar",text,16,true)}
                     }
                 }
             }

@@ -1711,6 +1711,13 @@ dbReady.then(()=>globalThis.__ondaFolderShortcut());
 
 
 // Experimental native presentation; actions keep the existing collection/navigation owners.
+globalThis.__ondaNativePlayerResume=()=>{
+  try{
+    const snapshot=JSON.parse(globalThis.OndaAndroid.snapshot());
+    globalThis.__ondaNativeState?.(snapshot);
+    if(['off','all','one'].includes(snapshot.repeat)){state.repeat=snapshot.repeat;updateModes();saveSettings();}
+  }catch{}
+};
 globalThis.__ondaNativePlayerAction=(action,id)=>{
   if(current()?.id!==id)return;
   const track=current();
@@ -1728,9 +1735,6 @@ globalThis.__ondaNativePlayerAction=(action,id)=>{
     toast('A pasta de origem não está disponível. Confira a autorização do arquivo.');return;
   }
   if(action==='artist'){state.query=track.artist||'';$('search').value=state.query;setFilter('all',true);return;}
-  globalThis.__ondaLegacyPlayer=true;
-  setExpanded(true,{animate:false});
-  globalThis.__ondaLegacyPlayer=false;
   requestAnimationFrame(()=>{
     if(action==='queue')setQueueOpen(true);
     else document.querySelector(action==='eq'?'[data-open-equalizer]':action==='sleep'?'[data-sleep-timer]':action==='info'?'#expanded-player [data-track-info]':'[data-player-more]')?.click();
