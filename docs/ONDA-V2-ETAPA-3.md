@@ -64,7 +64,21 @@ As medições de navegador usam dublês explícitos de armazenamento e áudio na
 
 ## Compilação e entrega
 
-A compilação Android e os links do APK serão registrados após o workflow desta branch. Este trecho não afirma uma compilação ainda não concluída.
+Commit de implementação validado: `ac2889bb11e214e8cb1d6f3e54495c3cda3abee4`.
+Execução: https://github.com/ionatasr0/Onda-Player/actions/runs/40422558491.
+
+- Job `browser` remoto: aprovado, incluindo os dez scripts de regressão do workflow.
+- Job `apk`: aprovado, incluindo JavaScript, integração JSDOM, debug/release, testes nativos, lint, assinatura e alinhamento.
+- Gradle: `BUILD SUCCESSFUL in 3m 8s`.
+- Lint: 86 avisos em 22 tipos; não se declara lint sem avisos.
+- Assinatura APK v2 verificada, um signatário; versão e chave existentes preservadas.
+- APK de teste (ZIP): https://github.com/ionatasr0/Onda-Player/actions/runs/40422558491/artifacts/12698381088.
+- SHA-256 do APK: `a08370dbcc054f7e7eb4c6ca04b2db733af57c91d3a20724a982e332304d0ada`.
+- Relatórios de navegador: https://github.com/ionatasr0/Onda-Player/actions/runs/40422558491/artifacts/12697951854.
+
+O cenário `onda012-browser.cjs sua-onda` também passou localmente: entrada pelo logo, períodos, rankings, reprodução e confirmação de apagar histórico. O texto antigo de saída do script ainda chama o atalho de cartão; suas verificações agora usam o logo.
+
+A atualização final deste relatório não altera nenhum arquivo de implementação compilado. Não houve teste físico no Android.
 
 ## Área preservada e continuidade
 
