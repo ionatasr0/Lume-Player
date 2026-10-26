@@ -211,8 +211,10 @@ class OndaPlayerActivity : ComponentActivity() {
     @Composable private fun Lyrics(id:String,position:Float,text:Color,background:Color,close:()->Unit) {
         var content by remember(id) { mutableStateOf<String?>(null) }
         DisposableEffect(id) {
-            val repository = LyricsRepository(this@OndaPlayerActivity)
-            repository.read(id,false) { value -> runOnUiThread { content = value.optString("sidecar").ifBlank{value.optString("synced")}.ifBlank{value.optString("plain")} } }
+            val repository = NativeLyrics(this@OndaPlayerActivity) { value -> runOnUiThread {
+                if(value.optString("id")==id)content = value.optJSONObject("user")?.optString("text").orEmpty().ifBlank{value.optString("sidecar")}.ifBlank{value.optString("synced")}.ifBlank{value.optString("plain")}
+            } }
+            repository.read("native-player",id)
             onDispose { repository.close() }
         }
         val lines=remember(content){PlayerLyrics.parse(content.orEmpty())}

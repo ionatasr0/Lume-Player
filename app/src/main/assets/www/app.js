@@ -1735,6 +1735,9 @@ globalThis.__ondaNativePlayerAction=(action,id)=>{
     toast('A pasta de origem não está disponível. Confira a autorização do arquivo.');return;
   }
   if(action==='artist'){state.query=track.artist||'';$('search').value=state.query;setFilter('all',true);return;}
+  if(action==='legacy'){
+    globalThis.__ondaLegacyPlayer=true;setExpanded(true,{animate:false});globalThis.__ondaLegacyPlayer=false;
+  }
   requestAnimationFrame(()=>{
     if(action==='queue')setQueueOpen(true);
     else document.querySelector(action==='eq'?'[data-open-equalizer]':action==='sleep'?'[data-sleep-timer]':action==='info'?'#expanded-player [data-track-info]':'[data-player-more]')?.click();
