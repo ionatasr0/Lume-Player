@@ -870,6 +870,7 @@ function applyExpanded(expanded, {focus=true,persist=true}={}) {
 
 function setExpanded(expanded,{focus=true,persist=true,animate=true,fromOffset=null,fromTransform=null,fromRadius=null,velocity=0}={}) {
   const next=!!expanded;
+  if(next && current() && current().kind!=='video' && !globalThis.__ondaLegacyPlayer && globalThis.OndaAndroid?.openNativePlayer?.(state.theme,playerBeta?.origin()||'Onda Player'))return;
   if(next&&!current()){navigation?.show('files');toast('Escolha uma música para abrir o player.');return;}
   const panel=$('expanded-player');
   const visible=panel.classList.contains('is-expanded');
@@ -1708,3 +1709,23 @@ globalThis.__ondaFolderShortcut=()=>{
 };
 dbReady.then(()=>globalThis.__ondaFolderShortcut());
 
+
+// Experimental native presentation; actions keep the existing collection/navigation owners.
+globalThis.__ondaNativePlayerAction=(action,id)=>{
+  if(current()?.id!==id)return;
+  const track=current();
+  if(action==='playlist'){playlists.openTrackMenu(id);return;}
+  if(action==='folder'){
+    const folder=libraryFolders().find(f=>f.tracks.some(t=>t.id===id));
+    if(folder){openFolder(folder.id);return;}
+    globalThis.__ondaOpenExplorer?.();return;
+  }
+  if(action==='artist'){state.query=track.artist||'';$('search').value=state.query;setFilter('all',true);return;}
+  globalThis.__ondaLegacyPlayer=true;
+  setExpanded(true,{animate:false});
+  globalThis.__ondaLegacyPlayer=false;
+  requestAnimationFrame(()=>{
+    if(action==='queue')setQueueOpen(true);
+    else document.querySelector(action==='eq'?'[data-open-equalizer]':action==='sleep'?'[data-sleep-timer]':action==='info'?'#expanded-player [data-track-info]':'[data-player-more]')?.click();
+  });
+};

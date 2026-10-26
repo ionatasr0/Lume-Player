@@ -221,6 +221,12 @@ public final class MainActivity extends Activity {
 
   @Override protected void onActivityResult(int request,int result,Intent data) {
     super.onActivityResult(request,result,data);
+    if(request==81){
+      if(result==RESULT_OK&&data!=null){
+        String action=data.getStringExtra("player_action"),id=data.getStringExtra("track_id");
+        if(action!=null&&validId(id))web.evaluateJavascript("window.__ondaNativePlayerAction?.("+JSONObject.quote(action)+","+JSONObject.quote(id)+")",null);
+      }return;
+    }
     if(request==OndaMusicFileActivity.REQUEST){
       String json=data!=null?data.getStringExtra(OndaMusicFileActivity.EXTRA_RESULT):null;
       if(result==RESULT_OK&&json!=null&&json.length()<200000){
@@ -499,6 +505,10 @@ public final class MainActivity extends Activity {
       if(text==null||text.isEmpty()||text.length()>4000)return false;
       final String value=text;
       main.post(()->{ClipboardManager clip=(ClipboardManager)getSystemService(Context.CLIPBOARD_SERVICE);if(clip!=null)clip.setPrimaryClip(ClipData.newPlainText("Onda",value));});
+      return true;
+    }
+    @JavascriptInterface public boolean openNativePlayer(String theme,String origin){
+      main.post(()->startActivityForResult(new Intent(MainActivity.this,OndaPlayerActivity.class).putExtra("theme",OndaTheme.clean(theme)).putExtra("origin",origin==null?"Onda Player":origin.substring(0,Math.min(origin.length(),120))),81));
       return true;
     }
     @JavascriptInterface public String listeningHistory(){return NativeSessionStore.listeningHistory(MainActivity.this).toString();}
