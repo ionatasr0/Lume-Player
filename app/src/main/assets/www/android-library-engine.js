@@ -20,6 +20,7 @@ export const visibleLibraryTracks=(tracks,flacOnly)=>!flacOnly&&tracks.every(tra
 
 /** One pass, indexing only this batch's keys; memory follows batch size, not collection size. */
 export function planLibraryBatch(entries,tracks,toRecord){
+  if(!entries.length)return [];
   const byId=new Map(),byHash=new Map(),seen=new Set(),updates=[];
   const requestedIds=new Set(entries.map(entry=>entry.id)),requestedHashes=new Set(entries.map(entry=>entry.contentHash).filter(Boolean));
   for(const track of tracks){

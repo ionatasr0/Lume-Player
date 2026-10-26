@@ -8,6 +8,10 @@ import {mergeLibraryRecord,visibleLibraryTracks,createLibraryBridge,planLibraryB
 import {assertMigrated} from './kotlin-migrated.js';
 const entry={id:'a',title:'Nome da tag',artist:'Artista',album:'Álbum',kind:'audio',format:'FLAC',fileName:'a.flac',fileSize:8000,lastModified:3,contentHash:'same',nativeSource:{provider:'document-tree',uri:'content://sd/a',treeUri:'content://sd/tree/Music'},sampleRate:96000,bitDepth:24,availability:'available'};
 const recordOf=({url,artwork,...record})=>record;
+test('an empty or fully filtered catalog batch never enumerates the collection',()=>{
+ const tracks={*[Symbol.iterator](){throw Error('empty updates must not enumerate stored tracks');}};
+ assert.deepEqual(planLibraryBatch([],tracks,recordOf),[]);
+});
 test('batch lookup preserves ID precedence, first hash identity, duplicate order and legacy protection',()=>{
  const first=mergeLibraryRecord(entry),second=mergeLibraryRecord({...entry,id:'b'}),legacy={id:'legacy',file:new Blob(['original'])};
  const tracks=[first,second,legacy];
