@@ -18,6 +18,24 @@ export function mergeLibraryRecord(entry,old=null){
 }
 export const visibleLibraryTracks=(tracks,flacOnly)=>!flacOnly&&tracks.every(track=>!track.availability||track.availability==='available')?tracks:tracks.filter(track=>(!track.availability||track.availability==='available')&&(!flacOnly||track.format==='FLAC'));
 
+/** One pass, indexing only this batch's keys; memory follows batch size, not collection size. */
+export function planLibraryBatch(entries,tracks,toRecord){
+  const byId=new Map(),byHash=new Map(),seen=new Set(),updates=[];
+  const requestedIds=new Set(entries.map(entry=>entry.id)),requestedHashes=new Set(entries.map(entry=>entry.contentHash).filter(Boolean));
+  for(const track of tracks){
+    if(requestedIds.has(track.id)&&!byId.has(track.id))byId.set(track.id,track);
+    if(!track.demo&&track.contentHash&&requestedHashes.has(track.contentHash)&&!byHash.has(track.contentHash))byHash.set(track.contentHash,track);
+  }
+  for(const entry of entries){
+    if(seen.has(entry.id))continue;seen.add(entry.id);
+    const old=byId.get(entry.id)||byHash.get(entry.contentHash);
+    const record=mergeLibraryRecord(entry,old);if(!record)continue;
+    if(old&&JSON.stringify(toRecord(old))===JSON.stringify(record))continue;
+    updates.push({record,old});
+  }
+  return updates;
+}
+
 export function createLibraryBridge(native=globalThis.OndaAndroid,automatic={}){
   if(!native||typeof native.libraryStatus!=='function'||typeof native.syncLibrary!=='function')return null;
   const jobs=new Map();let serial=0,tail=Promise.resolve(),autoTail=Promise.resolve();

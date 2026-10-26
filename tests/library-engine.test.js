@@ -4,9 +4,24 @@ import {execFileSync} from 'node:child_process';
 import {mkdtemp,rm} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import path from 'node:path';
-import {mergeLibraryRecord,visibleLibraryTracks,createLibraryBridge} from '../app/src/main/assets/www/android-library-engine.js';
+import {mergeLibraryRecord,visibleLibraryTracks,createLibraryBridge,planLibraryBatch} from '../app/src/main/assets/www/android-library-engine.js';
 import {assertMigrated} from './kotlin-migrated.js';
 const entry={id:'a',title:'Nome da tag',artist:'Artista',album:'Álbum',kind:'audio',format:'FLAC',fileName:'a.flac',fileSize:8000,lastModified:3,contentHash:'same',nativeSource:{provider:'document-tree',uri:'content://sd/a',treeUri:'content://sd/tree/Music'},sampleRate:96000,bitDepth:24,availability:'available'};
+const recordOf=({url,artwork,...record})=>record;
+test('batch lookup preserves ID precedence, first hash identity, duplicate order and legacy protection',()=>{
+ const first=mergeLibraryRecord(entry),second=mergeLibraryRecord({...entry,id:'b'}),legacy={id:'legacy',file:new Blob(['original'])};
+ const tracks=[first,second,legacy];
+ const updates=planLibraryBatch([{...entry,id:'b',title:'by ID'},{...entry,id:'alias',title:'by hash'},{...entry,id:'alias',title:'discard duplicate'},{...entry,id:'legacy',title:'do not relink'}],tracks,recordOf);
+ assert.deepEqual(updates.map(x=>x.record.id),['b','a']);assert.equal(updates[0].old,second);assert.equal(updates[1].old,first);
+ assert.equal(updates[1].record.title,'by hash');assert.equal(tracks[0].title,'Nome da tag');assert.equal(tracks.length,3);
+});
+test('batch planning preserves personal edits and omits unchanged replayed records',()=>{
+ const old=mergeLibraryRecord(entry),edited={...old,title:'Meu título',metadataEditedAt:7,cover:new Blob(['my cover'])};
+ assert.deepEqual(planLibraryBatch([entry],[old],recordOf),[]);
+ const [update]=planLibraryBatch([{...entry,title:'new tag',fileSize:9000}],[edited],recordOf);
+ assert.equal(update.record.id,'a');assert.equal(update.record.title,'Meu título');assert.equal(update.record.cover,edited.cover);assert.equal(update.old,edited);
+ assert.equal(edited.fileSize,8000);assert.equal(update.record.fileSize,9000);
+});
 test('incremental updates retain stable IDs, personal edits and storage references without media copies',()=>{
  const first=mergeLibraryRecord(entry);assert.equal(first.title,entry.title);assert.equal(first.file,undefined);assert.equal(first.url,undefined);
  const edited={...first,title:'Meu nome',metadataEditedAt:7,addedAt:5};

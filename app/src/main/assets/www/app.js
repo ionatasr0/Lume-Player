@@ -24,7 +24,7 @@ import {STARRED_KIND,starredGroups,starredMembers,deviceLocationOf} from './star
 import {loadRemoved,rememberRemoved,withoutRemoved,clearRemoved} from './android-removed.js';
 import {bindTrackSwipe} from './android-track-gestures.js';
 import {markDirection} from './android-motion.js';
-import {setupLibraryEngine,mergeLibraryRecord,visibleLibraryTracks} from './android-library-engine.js';
+import {setupLibraryEngine,mergeLibraryRecord,visibleLibraryTracks,planLibraryBatch} from './android-library-engine.js';
 import {setupPlayerLayout} from './android-player-layout.js';
 import {setupAndroidShell} from './android-shell.js';
 import {setupVault} from './android-vault.js';
@@ -1578,23 +1578,21 @@ async function applyLibraryBatch(entries){
 async function commitLibraryBatch(entries){
   entries=withoutRemoved(entries,loadRemoved());
   await dbReady;if(!db)throw Error('O armazenamento da biblioteca está indisponível.');
-  const updates=[],seen=new Set();
-  for(const entry of entries){
-    if(seen.has(entry.id))continue;seen.add(entry.id);
-    const old=state.tracks.find(t=>t.id===entry.id)||state.tracks.find(t=>!t.demo&&t.contentHash&&t.contentHash===entry.contentHash);
-    const record=mergeLibraryRecord(entry,old);if(!record)continue;
-    if(old&&JSON.stringify(toRecord(old))===JSON.stringify(record))continue;
-    updates.push({record,old});
-  }
+  const updates=planLibraryBatch(entries,state.tracks,toRecord);
   if(!updates.length)return;
   await new Promise((resolve,reject)=>{
     const tx=db.transaction('tracks','readwrite'),store=tx.objectStore('tracks');
     for(const {record} of updates)store.put(record);
     tx.oncomplete=resolve;tx.onerror=tx.onabort=()=>reject(tx.error||Error('Falha ao salvar a biblioteca.'));
   });
+  // Refresh positions after the async transaction: never reuse an index across an await.
+  const positions=new Map(updates.filter(({old})=>old).map(({old})=>[old,undefined]));
+  state.tracks.forEach((track,index)=>{if(positions.has(track))positions.set(track,index);});
   for(const {record,old} of updates){
+    const index=old?positions.get(old):undefined;
+    if(old&&index===undefined)continue;
     const next=materialize(record);savedTrackIds.add(record.id);
-    if(old){state.tracks[state.tracks.indexOf(old)]=next;if(old.id===state.currentId){audio.relinkTrack?.(next);updateCurrentMetadata(next);}}
+    if(old){state.tracks[index]=next;if(old.id===state.currentId){audio.relinkTrack?.(next);updateCurrentMetadata(next);}}
     else{state.tracks.push(next);if(!deviceQueueSession){state.queue.push(next.id);state.baseQueue.push(next.id);}}
   }
 }

@@ -53,7 +53,7 @@ const server=http.createServer((req,res)=>{
  const deliver=async(items,start,end)=>page.evaluate(({items,start,end})=>{
    __ondaLibraryEvent({requestId:'catalog-auto',type:'batch',items,startSequence:start,sequence:end});__ondaLibraryEvent({requestId:'catalog-auto',type:'done',examined:items.length});
  },{items,start,end});
- const track=(id,extra={})=>({id,title:'Música '+id,artist:'Artista',album:'Álbum',fileName:id+'.mp3',fileSize:1000,lastModified:2000,kind:'audio',format:'MP3',mime:'audio/mpeg',nativeSource:{provider:'mediastore',uri:'content://media/external_primary/audio/media/'+id,volume:'external_primary'},storageVersion:3,availability:'available',...extra});
+ const track=(id,extra={})=>({id,title:'Música '+id,artist:'Artista',album:'Álbum',fileName:id+'.mp3',fileSize:1000,lastModified:2000,contentHash:'content-'+id,kind:'audio',format:'MP3',mime:'audio/mpeg',nativeSource:{provider:'mediastore',uri:'content://media/external_primary/audio/media/'+id,volume:'external_primary'},storageVersion:3,availability:'available',...extra});
  await deliver([track('one'),track('two',{format:'FLAC',fileName:'two.flac',mime:'audio/flac'})],1,2);
  await page.waitForFunction(()=>catalogAcks.includes('1:2'));assert.equal((await records()).length,2);
  // Store personal edits and an orphan reference. Refresh must preserve both across restart.
@@ -67,6 +67,12 @@ const server=http.createServer((req,res)=>{
  await page.waitForFunction(()=>catalogAcks.includes('3:4'));let rows=await records();assert.equal(rows.length,3);assert.equal(rows.find(t=>t.id==='one').availability,'missing');assert.equal(rows.find(t=>t.id==='one').title,'Meu título');
  await deliver([track('one',{title:'Nova tag',availability:'available'}),track('three')],5,6);await page.waitForFunction(()=>catalogAcks.includes('5:6'));assert.equal((await records()).length,3);
  await page.reload();await page.waitForFunction(()=>window.catalogEnabled===true);rows=await records();assert.equal(rows.length,3);assert.equal(rows.find(t=>t.id==='one').title,'Meu título');
+ // Two aliases may update one canonical record in a batch. UI and durable storage must agree.
+ await deliver([track('alias-first',{contentHash:'content-three',title:'Primeira atualização'}),track('alias-last',{contentHash:'content-three',title:'Última atualização'})],7,8);
+ await page.waitForFunction(()=>catalogAcks.includes('7:8'));rows=await records();assert.equal(rows.length,3);assert.equal(rows.find(t=>t.id==='three').title,'Última atualização');
+ await page.locator('#section-files').click();await page.evaluate(()=>document.getElementById('tab-all').click());
+ assert.equal(await page.locator('[data-track="three"] .track-details strong').textContent(),'Última atualização');
+ await page.reload();await page.waitForFunction(()=>window.catalogEnabled===true);assert.equal((await records()).find(t=>t.id==='three').title,'Última atualização');
  const playlist=await page.evaluate(async()=>{const r=indexedDB.open('onda-music',2),db=await new Promise(resolve=>r.onsuccess=()=>resolve(r.result)),q=db.transaction('playlists').objectStore('playlists').get('keep');return new Promise(resolve=>q.onsuccess=()=>resolve(q.result));});
  assert.deepEqual(playlist.trackIds,['two','not-indexed-yet','one']);
  assert.equal(await page.evaluate(()=>nativeCommands.filter(c=>['play','pause','seek'].includes(c.action)).length),0,'discovery must not change playback transport');
