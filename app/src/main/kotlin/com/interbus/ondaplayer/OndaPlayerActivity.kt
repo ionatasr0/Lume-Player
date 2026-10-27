@@ -65,8 +65,23 @@ class OndaPlayerActivity : ComponentActivity() {
     @Composable private fun Player() {
         var snapshotRaw by remember { mutableStateOf(PlaybackService.snapshot) }
         var queueRaw by remember { mutableStateOf(PlaybackService.queueSnapshot) }
-        val snapshot=remember(snapshotRaw){JSONObject(snapshotRaw)}
-        val queue=remember(queueRaw){JSONArray(queueRaw)}
+        // The service may not exist when reopening a paused, persisted session.
+        // Read the bookmark once on I/O, rather than doing preferences I/O on each tick.
+        val bookmark by produceState<NativeSessionStore.State?>(null) {
+            value=withContext(Dispatchers.IO){NativeSessionStore.read(this@OndaPlayerActivity)}
+        }
+        val live=remember(snapshotRaw){runCatching{JSONObject(snapshotRaw)}.getOrDefault(JSONObject())}
+        val queue=remember(queueRaw){runCatching{JSONArray(queueRaw)}.getOrDefault(JSONArray())}
+        val identity=remember(live.optString("id"),queueRaw,bookmark){
+            val saved=bookmark
+            PlayerPresentation.read(live,queue,saved?.track,saved?.queue?:JSONArray(),
+                saved?.position?:0,saved?.duration?:0)
+        }
+        val snapshot=remember(snapshotRaw,identity){
+            if(live.optString("id").isBlank())identity.snapshot else JSONObject(live.toString()).also {
+                if(it.optDouble("duration",0.0)<=0.0)it.put("duration",identity.snapshot.optDouble("duration",0.0))
+            }
+        }
         var menu by remember { mutableStateOf(false) }
         var lyrics by remember { mutableStateOf(false) }
         var timer by remember { mutableStateOf(false) }
@@ -88,9 +103,8 @@ class OndaPlayerActivity : ComponentActivity() {
             }
         }
         val id = snapshot.optString("id")
-        val all = remember(queue) { (0 until queue.length()).mapNotNull { queue.optJSONObject(it) } }
-        val track = remember(all,id) { all.find { it.optString("id") == id }
-            ?: NativeSessionStore.read(this).track ?: JSONObject() }
+        val all = remember(identity) { (0 until identity.queue.length()).mapNotNull { identity.queue.optJSONObject(it) } }
+        val track = identity.track
         var art by remember { mutableStateOf<ImageBitmap?>(null) }
         var accent by remember { mutableStateOf(base) }
         LaunchedEffect(id,track.optString("lastModified"),track.optString("fileSize")) {
