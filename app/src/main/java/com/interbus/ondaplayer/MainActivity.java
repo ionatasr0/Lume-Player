@@ -28,6 +28,7 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
   private final Handler main = new Handler(Looper.getMainLooper());
   private WebView web;
   private ComposeHomeHost composeHome;
+  private volatile boolean nativePlayerOpen;
   private ValueCallback<Uri[]> fileCallback;
   private WebFullscreenController fullscreenController;
   private FrameLayout root;
@@ -227,6 +228,7 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
   @Override protected void onActivityResult(int request,int result,Intent data) {
     super.onActivityResult(request,result,data);
     if(request==81){
+      nativePlayerOpen=false;
       web.evaluateJavascript("window.__ondaNativePlayerResume?.()",null);
       if(result==RESULT_OK&&data!=null){
         String action=data.getStringExtra("player_action"),id=data.getStringExtra("track_id");
@@ -517,9 +519,24 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
       main.post(()->{ClipboardManager clip=(ClipboardManager)getSystemService(Context.CLIPBOARD_SERVICE);if(clip!=null)clip.setPrimaryClip(ClipData.newPlainText("Onda",value));});
       return true;
     }
-    @JavascriptInterface public boolean openNativePlayer(String theme,String origin){
-      main.post(()->startActivityForResult(new Intent(MainActivity.this,OndaPlayerActivity.class).putExtra("theme",OndaTheme.clean(theme)).putExtra("origin",origin==null?"Onda Player":origin.substring(0,Math.min(origin.length(),120))),81));
-      return true;
+    @JavascriptInterface public boolean composePlayerAvailable(){return (getApplicationInfo().flags & android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE)!=0;}
+    @JavascriptInterface public boolean openNativePlayer(String theme,String origin){return launchNativePlayer(theme,origin,"{}");}
+    @JavascriptInterface public boolean openComposePlayer(String theme,String origin,String options){
+      if(!composePlayerAvailable())return false;
+      return launchNativePlayer(theme,origin,options);
+    }
+    private synchronized boolean launchNativePlayer(String theme,String origin,String options){
+      if(nativePlayerOpen)return true;
+      final JSONObject prefs;
+      try{prefs=new JSONObject(options!=null&&options.length()<2048?options:"{}");}catch(org.json.JSONException e){return false;}
+      nativePlayerOpen=true;
+      main.post(()->{
+        try{startActivityForResult(new Intent(MainActivity.this,OndaPlayerActivity.class)
+          .putExtra("theme",OndaTheme.clean(theme)).putExtra("motion",prefs.optBoolean("motion",true))
+          .putExtra("background",prefs.optString("background","dynamic"))
+          .putExtra("origin",origin==null?"Onda Player":origin.substring(0,Math.min(origin.length(),120))),81);}
+        catch(ActivityNotFoundException|SecurityException e){nativePlayerOpen=false;web.evaluateJavascript("window.__ondaComposePlayerFailed?.()",null);}
+      });return true;
     }
     @JavascriptInterface public String listeningHistory(){return NativeSessionStore.listeningHistory(MainActivity.this).toString();}
     @JavascriptInterface public void inspectMusicFormats(String requestId,String ids){if(validId(requestId)&&ids!=null&&ids.length()<1000000)musicDiscovery.inspectFormats(requestId,ids);}

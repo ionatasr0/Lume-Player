@@ -1,0 +1,210 @@
+package com.interbus.ondaplayer
+
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.*
+import androidx.compose.foundation.gestures.*
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.runtime.*
+import androidx.compose.ui.*
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.*
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.input.pointer.positionChange
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.util.VelocityTracker
+import androidx.compose.ui.layout.positionInRoot
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.*
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.*
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.*
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import org.json.JSONObject
+import kotlin.math.roundToLong
+
+/** Presentation snapshot only: transport remains in PlaybackService. All times are seconds. */
+internal data class ExpandedPlayerState(
+    val id:String="",val title:String="",val artist:String="",val quality:String="",
+    val playing:Boolean=false,val favorite:Boolean=false,val shuffle:Boolean=false,val repeat:String="off",
+    val position:Float=0f,val duration:Float=0f,val nextTitle:String="Fim da fila",val nextArtist:String=""
+) {
+    companion object {
+        fun read(snapshot:JSONObject,track:JSONObject,next:JSONObject?)=ExpandedPlayerState(
+            snapshot.optString("id"),track.optString("title"),track.optString("artist"),listOf(track.optString("format").uppercase(),track.optInt("sampleRate").takeIf{it>0}?.let{"%.1f kHz".format(java.util.Locale.forLanguageTag("pt-BR"),it/1000.0)}.orEmpty()).filter{it.isNotBlank()}.joinToString(" · "),
+            (snapshot.optBoolean("playing")||snapshot.optBoolean("buffering")),snapshot.optBoolean("favorite"),snapshot.optBoolean("shuffle"),snapshot.optString("repeat","off"),
+            snapshot.optDouble("position",0.0).toFloat().takeIf{it.isFinite()}?.coerceAtLeast(0f)?:0f,
+            snapshot.optDouble("duration",0.0).toFloat().takeIf{it.isFinite()}?.coerceAtLeast(0f)?:0f,
+            next?.optString("title")?:"Fim da fila",next?.optString("artist").orEmpty())
+    }
+}
+internal fun playerSeekMillis(fraction:Float,duration:Float):Long =
+    if(!fraction.isFinite()||!duration.isFinite()||duration<=0f)0 else (fraction.coerceIn(0f,1f)*duration*1000.0).roundToLong()
+internal fun playerShouldDismiss(distance:Float,height:Float,velocity:Float,minDistance:Float):Boolean =
+    distance>=maxOf(minDistance,height*.18f)||(distance>=minDistance/3f&&velocity>1000f)
+
+private val PlayerFont=FontFamily(Font(R.font.inter))
+private val PlayerTitleFont=FontFamily(Font(R.font.inter_tight))
+
+/** Fixed viewport: only explicit overlays such as lyrics and queue may scroll. */
+@Composable internal fun ExpandedPlayerScreen(
+    state:ExpandedPlayerState,art:ImageBitmap?,nextArt:ImageBitmap?,background:Color,base:Color,text:Color,
+    origin:String,motion:Boolean=true,onAction:(String)->Unit,onSeek:(Long)->Unit,onClose:()->Unit
+) {
+    val density=LocalDensity.current
+    val scope=rememberCoroutineScope()
+    var drag by remember {mutableFloatStateOf(0f)}
+    var dragging by remember {mutableStateOf(false)}
+    var closing by remember {mutableStateOf(false)}
+    var seekBounds by remember {mutableStateOf(Rect.Zero)}
+    var rootPosition by remember {mutableStateOf(Offset.Zero)}
+    var height by remember {mutableFloatStateOf(1f)}
+    val displacement by animateFloatAsState(drag,tween(if(dragging||!motion)0 else 220),label="Player dismiss")
+    val close:()->Unit={if(!closing){closing=true;dragging=false;drag=height;scope.launch{if(motion)delay(220);onClose()}}}
+    BoxWithConstraints(Modifier.fillMaxSize().testTag("compose-expanded").onGloballyPositioned {height=it.size.height.toFloat();rootPosition=it.positionInRoot()}
+        .offset {IntOffset(0,displacement.toInt())}
+        .background(Brush.verticalGradient(listOf(background,base)))
+        .pointerInput(state.id,motion){
+            val velocity=VelocityTracker()
+            awaitEachGesture {
+                val down=awaitFirstDown(requireUnconsumed=false)
+                // Decide ownership at the initial contact, before touch slop can leave the rail.
+                if(seekBounds.contains(down.position)||closing)return@awaitEachGesture
+                velocity.resetTracking();velocity.addPosition(down.uptimeMillis,down.position)
+                val start=awaitVerticalTouchSlopOrCancellation(down.id){change,overSlop->
+                    change.consume();dragging=true;drag=(drag+overSlop).coerceAtLeast(0f)
+                    velocity.addPosition(change.uptimeMillis,change.position)
+                }
+                if(start!=null){
+                    val completed=verticalDrag(start.id){change->
+                        drag=(drag+change.positionChange().y).coerceAtLeast(0f)
+                        velocity.addPosition(change.uptimeMillis,change.position);change.consume()
+                    }
+                    dragging=false
+                    if(completed&&playerShouldDismiss(drag,height,velocity.calculateVelocity().y,96*density.density))close() else drag=0f
+                }
+            }
+        }) {
+        val availableWidth=maxWidth
+        val availableHeight=maxHeight
+        val landscape=availableWidth>availableHeight
+        val compact=availableHeight<400.dp
+        Column(Modifier.fillMaxSize().padding(horizontal=20.dp)) {
+            PlayerHeader(origin,text,onAction,close,compact)
+            if(landscape){
+                Row(Modifier.weight(1f).fillMaxWidth().padding(bottom=12.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(28.dp)) {
+                    PlayerArtwork(art,state.title,Modifier.weight(1f).fillMaxHeight(),minOf(300.dp,availableHeight-76.dp),text)
+                    PlayerDetails(state,nextArt,text,background,compact,Modifier.weight(1.15f),onAction,onSeek){seekBounds=it.translate(-rootPosition)}
+                }
+            } else {
+                PlayerArtwork(art,state.title,Modifier.weight(1f).fillMaxWidth(),minOf(300.dp,availableWidth-40.dp,(availableHeight-340.dp).coerceAtLeast(64.dp)),text)
+                PlayerDetails(state,nextArt,text,background,false,Modifier.fillMaxWidth().padding(bottom=16.dp),onAction,onSeek){seekBounds=it.translate(-rootPosition)}
+            }
+        }
+    }
+}
+@Composable private fun PlayerHeader(origin:String,text:Color,action:(String)->Unit,close:()->Unit,compact:Boolean=false) {
+    Column(horizontalAlignment=Alignment.CenterHorizontally) {
+        Box(Modifier.padding(top=8.dp).size(36.dp,4.dp).background(text.copy(alpha=.3f),RoundedCornerShape(2.dp)))
+        Row(Modifier.fillMaxWidth().height(if(compact)44.dp else 52.dp),verticalAlignment=Alignment.CenterVertically){
+            PlayerIcon("down","Minimizar",text,onClick=close)
+            Column(Modifier.weight(1f),horizontalAlignment=Alignment.CenterHorizontally){
+                PlayerText("TOCANDO DE",text.copy(alpha=.65f),10)
+                PlayerText(origin,text,13)
+            }
+            Box(Modifier.size(48.dp,44.dp).clip(RoundedCornerShape(22.dp)).background(text.copy(alpha=.12f)).clickable(role=Role.Button,onClickLabel="Audio Lab"){action("eq")}.semantics{contentDescription="Audio Lab"},contentAlignment=Alignment.Center){PlayerText("EQ",text,13,true)}
+        }
+    }
+}
+@Composable internal fun PlayerArtwork(art:ImageBitmap?,title:String,modifier:Modifier=Modifier,side:Dp=300.dp,tint:Color=Color.White) {
+    Box(modifier,contentAlignment=Alignment.Center){
+        Box(Modifier.size(side).clip(RoundedCornerShape(24.dp)).background(tint.copy(alpha=.04f)),contentAlignment=Alignment.Center){
+            if(art!=null)Image(art,"Capa de $title",Modifier.fillMaxSize(),contentScale=ContentScale.Crop)
+            else Canvas(Modifier.size(80.dp)){val p=Path().apply{moveTo(0f,size.height*.5f);cubicTo(size.width*.25f,-size.height*.4f,size.width*.25f,size.height*1.4f,size.width*.5f,size.height*.5f);cubicTo(size.width*.7f,-size.height*.3f,size.width*.8f,size.height*.2f,size.width,size.height*.3f)};drawPath(p,tint.copy(alpha=.5f),style=Stroke(6.dp.toPx(),cap=StrokeCap.Round))}
+        }
+    }
+}
+@Composable private fun PlayerDetails(s:ExpandedPlayerState,nextArt:ImageBitmap?,text:Color,background:Color,compact:Boolean,modifier:Modifier,action:(String)->Unit,seek:(Long)->Unit,bounds:(Rect)->Unit) {
+    Column(modifier) {
+        Row(Modifier.fillMaxWidth().height(if(compact)52.dp else 44.dp),verticalAlignment=Alignment.CenterVertically){
+            Column(Modifier.weight(1f)) {
+                PlayerText(s.title,text,if(compact)22 else 27,true)
+                if(compact)PlayerText(listOf(s.artist,s.quality).filter{it.isNotBlank()}.joinToString(" · "),text.copy(alpha=.75f),13)
+            }
+            PlayerIcon(if(s.favorite)"heart-filled" else "heart","Favorito",text){action("favorite")}
+            PlayerIcon("more","Mais opções",text){action("more")}
+        }
+        if(!compact)Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){
+            PlayerText(s.artist,text.copy(alpha=.75f),15,modifier=Modifier.weight(1f,false))
+            if(s.quality.isNotBlank())Box(Modifier.background(text.copy(alpha=.1f),RoundedCornerShape(20.dp)).padding(horizontal=8.dp,vertical=3.dp)){PlayerText(s.quality,text.copy(alpha=.8f),10)}
+        }
+        Spacer(Modifier.height(if(compact)4.dp else 12.dp))
+        PlayerProgress(s.id,s.position,s.duration,text,seek,bounds)
+        Row(Modifier.fillMaxWidth().height(if(compact)54.dp else 86.dp),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=Alignment.CenterVertically){
+            PlayerIcon("shuffle","Aleatório",if(s.shuffle)text else text.copy(alpha=.55f)){action("shuffle")}
+            PlayerIcon("previous","Anterior",text){action("previous")}
+            PlayerIcon(if(s.playing)"pause" else "play",if(s.playing)"Pausar" else "Reproduzir",text,if(compact)54 else 66,true){action(if(s.playing)"pause" else "play")}
+            PlayerIcon("next","Próxima",text){action("next")}
+            PlayerIcon(if(s.repeat=="one")"repeat-one" else "repeat","Repetir",if(s.repeat!="off")text else text.copy(alpha=.55f)){action("repeat")}
+        }
+        PlayerNext(s,nextArt,text,background,if(compact)44 else 66){action("queue")}
+    }
+}
+@Composable internal fun PlayerProgress(id:String,position:Float,duration:Float,text:Color,onSeek:(Long)->Unit,bounds:(Rect)->Unit={}) {
+    var scrubbing by remember(id){mutableStateOf(false)}
+    var fraction by remember(id){mutableFloatStateOf(0f)}
+    val progress=if(scrubbing)fraction else if(duration>0)(position/duration).coerceIn(0f,1f) else 0f
+    Column {
+        Box(Modifier.fillMaxWidth().height(28.dp).onGloballyPositioned{bounds(it.boundsInRoot())}
+            .semantics {contentDescription="Progresso";progressBarRangeInfo=ProgressBarRangeInfo(progress,0f..1f);setProgress{onSeek(playerSeekMillis(it,duration));true}}
+            .pointerInput(id,duration){detectHorizontalDragGestures(onDragStart={fraction=(it.x/size.width).coerceIn(0f,1f);scrubbing=true},onHorizontalDrag={change,_->fraction=(change.position.x/size.width).coerceIn(0f,1f)},onDragCancel={scrubbing=false},onDragEnd={onSeek(playerSeekMillis(fraction,duration));scrubbing=false})}
+            .pointerInput(id,duration){detectTapGestures{onSeek(playerSeekMillis(it.x/size.width,duration))}},contentAlignment=Alignment.CenterStart){
+            Box(Modifier.fillMaxWidth().height(4.dp).background(text.copy(alpha=.25f),RoundedCornerShape(2.dp)))
+            Box(Modifier.fillMaxWidth(progress).height(4.dp).background(text,RoundedCornerShape(2.dp)))
+        }
+        Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween){PlayerText(clock(if(scrubbing)fraction*duration else position),text.copy(alpha=.65f),11);PlayerText(clock(duration),text.copy(alpha=.65f),11)}
+    }
+}
+@Composable internal fun PlayerNext(s:ExpandedPlayerState,art:ImageBitmap?,text:Color,bg:Color,height:Int,onClick:()->Unit) {
+    Row(Modifier.fillMaxWidth().height(height.dp).clip(RoundedCornerShape(22.dp)).background(text.copy(alpha=.08f)).clickable(role=Role.Button,onClickLabel="Próximas músicas",onClick=onClick).padding(horizontal=10.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)){
+        Box(Modifier.size(if(height==44)28.dp else 44.dp).clip(RoundedCornerShape(10.dp)).background(bg)){if(art!=null)Image(art,null,Modifier.fillMaxSize(),contentScale=ContentScale.Crop)}
+        Column(Modifier.weight(1f)){PlayerText("PRÓXIMA FAIXA",text.copy(alpha=.6f),10);PlayerText(s.nextTitle,text,13,true)}
+        PlayerIcon("queue","Abrir fila",text){onClick()}
+    }
+}
+@Composable private fun PlayerText(value:String,color:Color,size:Int,bold:Boolean=false,modifier:Modifier=Modifier) {
+    BasicText(value,modifier,style=TextStyle(color=color,fontSize=size.sp,fontFamily=if(bold)PlayerTitleFont else PlayerFont,fontWeight=if(bold)FontWeight.ExtraBold else FontWeight.Normal,lineHeight=(size+4).sp),maxLines=1,overflow=TextOverflow.Ellipsis)
+}
+@Composable private fun PlayerIcon(kind:String,label:String,color:Color,size:Int=44,filled:Boolean=false,onClick:()->Unit) {
+    Box(Modifier.size(size.dp).clip(RoundedCornerShape(100.dp)).background(if(filled)color else Color.Transparent).clickable(role=Role.Button,onClickLabel=label,onClick=onClick).semantics{contentDescription=label},contentAlignment=Alignment.Center){
+        val ink=if(filled){if(color.luminance()>.5f)Color.Black else Color.White}else color
+        Canvas(Modifier.size(if(filled)26.dp else 22.dp)){
+            val w=this.size.width;val h=this.size.height;val stroke=2.dp.toPx()
+            fun line(x:Float,y:Float,a:Float,b:Float)=drawLine(ink,Offset(x*w,y*h),Offset(a*w,b*h),stroke,StrokeCap.Round)
+            fun triangle(left:Float,right:Float){drawPath(Path().apply{moveTo(left*w,.15f*h);lineTo(right*w,.5f*h);lineTo(left*w,.85f*h);close()},ink)}
+            when(kind){
+                "play"->triangle(.2f,.85f)
+                "pause"->{line(.35f,.2f,.35f,.8f);line(.65f,.2f,.65f,.8f)}
+                "down"->{line(.2f,.35f,.5f,.65f);line(.5f,.65f,.8f,.35f)}
+                "more"->listOf(.15f,.5f,.85f).forEach{drawCircle(ink,stroke,Offset(it*w,.5f*h))}
+                "next"->{triangle(.1f,.75f);line(.85f,.15f,.85f,.85f)}
+                "previous"->{triangle(.8f,.2f);line(.1f,.15f,.1f,.85f)}
+                "heart","heart-filled"->{val p=Path().apply{moveTo(.5f*w,.9f*h);cubicTo(-.4f*w,.25f*h,.25f*w,-.1f*h,.5f*w,.25f*h);cubicTo(.75f*w,-.1f*h,1.4f*w,.25f*h,.5f*w,.9f*h)};if(kind=="heart-filled")drawPath(p,ink)else drawPath(p,ink,style=Stroke(stroke))}
+                "shuffle"->{line(.1f,.2f,.85f,.8f);line(.1f,.8f,.85f,.2f);line(.65f,.2f,.85f,.2f);line(.85f,.2f,.85f,.4f);line(.65f,.8f,.85f,.8f);line(.85f,.8f,.85f,.6f)}
+                "queue"->{line(.1f,.2f,.9f,.2f);line(.1f,.5f,.9f,.5f);line(.1f,.8f,.6f,.8f)}
+                else->{line(.15f,.3f,.85f,.3f);line(.85f,.3f,.7f,.15f);line(.15f,.7f,.85f,.7f);line(.15f,.7f,.3f,.85f);line(.85f,.3f,.85f,.55f);line(.15f,.7f,.15f,.45f);if(kind=="repeat-one")drawCircle(ink,2.dp.toPx(),Offset(w*.5f,h*.5f))}
+            }
+        }
+    }
+}
+private fun clock(seconds:Float):String {val s=seconds.toInt().coerceAtLeast(0);return "%d:%02d".format(s/60,s%60)}

@@ -1,3 +1,4 @@
+import {composePlayerEnabled,setupComposePlayer} from './android-compose-player.js';
 import {setupComposeHome} from './android-compose-home.js';
 import {setupLibraryV2} from './android-library-v2.js';
 import {reconcileLibraryRows,appendLibraryRows} from './library-rows.js';
@@ -880,9 +881,9 @@ function applyExpanded(expanded, {focus=true,persist=true}={}) {
   playerModes?.refresh();
 }
 
-function setExpanded(expanded,{focus=true,persist=true,animate=true,fromOffset=null,fromTransform=null,fromRadius=null,velocity=0,nativePlayer=false}={}) {
+function setExpanded(expanded,{focus=true,persist=true,animate=true,fromOffset=null,fromTransform=null,fromRadius=null,velocity=0,nativePlayer=composePlayerEnabled()}={}) {
   const next=!!expanded;
-  if(nativePlayer && next && current() && current().kind!=='video' && !globalThis.__ondaLegacyPlayer && globalThis.OndaAndroid?.openNativePlayer?.(state.theme,playerBeta?.origin()||'Onda Player'))return;
+  if(nativePlayer && next && current() && current().kind!=='video' && playerView.coverStyle!=='vinyl' && !globalThis.__ondaLegacyPlayer && globalThis.OndaAndroid?.openComposePlayer?.(state.theme,playerBeta?.origin()||'Onda Player',JSON.stringify({motion:motionAllowed(),background:state.dynamicBackground})))return;
   if(next&&!current()){navigation?.show('files');toast('Escolha uma música para abrir o player.');return;}
   const panel=$('expanded-player');
   const visible=panel.classList.contains('is-expanded');
@@ -1439,6 +1440,7 @@ function setupWorkspace() {
   globalThis.__ondaComposeFolderMenu=target=>{const f=resolveFolder(target);if(f)folderMenu.open(f);};
   const labs=setupLabs({escape,icon,notify:toast});
   setupComposeHome();
+  setupComposePlayer();
   registerAudioLabPro({labs,media:audio,notify:toast});
   registerAudioLab({labs,media:audio,notify:toast});
   eqLabs=labs;
@@ -1786,6 +1788,7 @@ dbReady.then(()=>globalThis.__ondaFolderShortcut());
 
 
 // Experimental native presentation; actions keep the existing collection/navigation owners.
+globalThis.__ondaComposePlayerFailed=()=>setExpanded(true,{nativePlayer:false});
 globalThis.__ondaNativePlayerResume=()=>{
   try{
     const snapshot=JSON.parse(globalThis.OndaAndroid.snapshot());
