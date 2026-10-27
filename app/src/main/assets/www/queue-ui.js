@@ -3,7 +3,7 @@ import {queuePresentation} from './android-queue-pages.js';
 
 export function setupQueueView(surface,{getIds,getTracks,getCurrentId,isPlaying,onPlay,onRemove,onMove,escape,icon,motion=()=>true,announce=()=>{},visible=()=>true,onClear=null,getManualIds=()=>[]}){
   let drag=null,suppressUntil=0,lastMarkup='',pendingPositions=null,scrollFrame=0,dirty=false;
-  let lastTracks=null,lastCurrentIndex=-1,lastPlaying=false,lastCurrentId=null,fullQueue=false,lastGroups='',manualIds=new Set();
+  let lastTracks=null,lastCurrentIndex=-1,lastPlaying=false,lastCurrentId=null,fullQueue=false,lastGroups='',automaticContext='',manualIds=new Set();
   const v2=surface.dataset.queueView==='v2',section=surface.closest('.expanded-queue-section');
   const clear=section?.querySelector('[data-queue-clear]'),history=section?.querySelector('[data-queue-history]');
   clear?.addEventListener('click',()=>{if(!clear.disabled)onClear?.();});
@@ -22,6 +22,7 @@ export function setupQueueView(surface,{getIds,getTracks,getCurrentId,isPlaying,
       const art=track.artwork||'assets/icon-512.png';if(img.getAttribute('src')!==art)img.src=art;
       card.dataset.playing=String(isPlaying());
     }
+    automaticContext=model.folder?`da pasta ${model.folder} · ${model.automatic.length} faixas`:`${model.automatic.length} faixas`;
     section.querySelector('[data-queue-upcoming-title]').textContent=fullQueue?'Fila completa':manualIds.has(model.next[0])?'Adicionadas por você':'A seguir';
     section.querySelector('[data-queue-context]').textContent=!fullQueue&&manualIds.has(model.next[0])?`${model.manual.length} ${model.manual.length===1?'faixa adicionada':'faixas adicionadas'} · na ordem da fila`:model.folder?`da pasta ${model.folder} · ${model.automatic.length} faixas`:`${model.next.length} próximas faixas`;
     section.querySelector('[data-queue-no-next]').hidden=fullQueue?ids.length>0:model.next.length>0;
@@ -31,7 +32,7 @@ export function setupQueueView(surface,{getIds,getTracks,getCurrentId,isPlaying,
   }
   function updateGroups(ids){
     if(!v2)return;
-    const signature=JSON.stringify([fullQueue,ids,ids.filter(id=>manualIds.has(id))]);
+    const signature=JSON.stringify([fullQueue,ids,ids.filter(id=>manualIds.has(id)),automaticContext]);
     if(signature===lastGroups)return;lastGroups=signature;
     [...surface.querySelectorAll('[data-queue-item]')].forEach((row,index)=>{
       const id=row.dataset.queueItem,manual=manualIds.has(id),boundary=!fullQueue&&index>0&&manual!==manualIds.has(ids[index-1]);
@@ -41,6 +42,11 @@ export function setupQueueView(surface,{getIds,getTracks,getCurrentId,isPlaying,
         if(!heading){heading=surface.ownerDocument.createElement('h3');heading.className='queue-group-heading';row.prepend(heading);}
         heading.textContent=manual?'Adicionadas por você':'A seguir';
       }else heading?.remove();
+      let context=row.querySelector('.queue-group-context');
+      if(boundary&&!manual){
+        if(!context){context=surface.ownerDocument.createElement('p');context.className='queue-group-context';heading.after(context);}
+        context.textContent=automaticContext;
+      }else context?.remove();
     });
   }
   const rows=()=>[...surface.querySelectorAll('[data-queue-item]')];

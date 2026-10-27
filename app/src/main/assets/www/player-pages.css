@@ -97,3 +97,5 @@ html[data-theme] #expanded-queue-page .next-music-header{border-bottom:0}
 /* Provenance labels follow the real queue order, including interleaved manual entries. */
 html[data-theme] #expanded-queue-page .queue-group-heading{grid-column:1/-1;margin:16px 0 6px;font-size:17px;font-weight:700;color:var(--color-text);line-height:1.3}
 html[data-theme] #expanded-queue-page .queue-edit-row:has(.queue-group-heading){row-gap:4px}
+
+html[data-theme] #expanded-queue-page .queue-group-context{grid-column:1/-1;font-size:12px;line-height:1.4;color:var(--color-text-3);margin:-4px 0 6px}
