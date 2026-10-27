@@ -178,3 +178,7 @@ html[data-theme] .bottom-dock.has-standalone-nav #player-bar{background:var(--co
 /* V2 Home surfaces, keeping readable counterparts in Clássico and Branco. */
 :root[data-theme]{--color-folder-dashed:#3A3A40;--color-home-chip:#232327}
 :root[data-theme=classic],:root[data-theme=light]{--color-folder-dashed:var(--color-border-strong);--color-home-chip:var(--color-active)}
+
+/* Queue revision: screenshot-approved destructive action and lifted row. */
+:root[data-theme]{--color-queue-remove-bg:#3A1515;--color-queue-remove-text:#FCA5A5;--shadow-queue-lift:0 6px 20px rgba(var(--color-bg-rgb),.32)}
+:root[data-theme=light]{--color-queue-remove-bg:#FEE2E2;--color-queue-remove-text:#991B1B}

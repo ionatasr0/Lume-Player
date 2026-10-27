@@ -4,7 +4,7 @@ let chromium;try{({chromium}=require('playwright'));}catch{({chromium}=require(p
 const base=path.resolve(__dirname,'../../app/src/main/assets/www'),out=process.env.ONDA_QA_OUTPUT||'/tmp/onda-player-qa';fs.mkdirSync(out,{recursive:true});
 const server=http.createServer((req,res)=>{const url=decodeURIComponent(req.url.split('?')[0]),file=path.resolve(base,'.'+(url==='/'?'/index.html':url));if(!file.startsWith(base+'/')){res.writeHead(403).end();return;}fs.readFile(file,(err,data)=>{if(err){res.writeHead(404).end();return;}res.writeHead(200,{'Content-Type':{'.html':'text/html','.css':'text/css','.js':'application/javascript','.svg':'image/svg+xml','.png':'image/png','.mp3':'audio/mpeg'}[path.extname(file)]||'application/octet-stream','Content-Security-Policy':"default-src 'self' blob: data:; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; media-src 'self' blob:; connect-src 'self' blob:; frame-src 'none'; object-src 'none'"});res.end(data);});});
 function init(){
-  localStorage.setItem('onda:profile',JSON.stringify({welcomed:true,name:'Jooj'}));localStorage.setItem('onda-launch-seen','1');if(!localStorage.getItem('onda:settings'))localStorage.setItem('onda:settings',JSON.stringify({theme:'dark',themeVersion:2,queue:['qa-0','qa-1','qa-2','qa-3'],baseQueue:['qa-0','qa-1','qa-2','qa-3'],currentId:'qa-0',glass:false,animations:false,launchAnimation:false,iconCascade:false}));
+  localStorage.setItem('onda:profile',JSON.stringify({welcomed:true,name:'Jooj'}));localStorage.setItem('onda-launch-seen','1');if(!localStorage.getItem('onda:settings'))localStorage.setItem('onda:settings',JSON.stringify({theme:'dark',themeVersion:2,queue:['qa-0','qa-1','qa-2','qa-3'],baseQueue:['qa-0','qa-1','qa-2','qa-3'],currentId:'qa-0',queueProvenance:{version:1,queue:['qa-0','qa-1','qa-2','qa-3'],manual:['qa-1']},glass:false,animations:false,launchAnimation:false,iconCascade:false}));
   let frame=0,sequence=0,presets=[],activeSlot='A';const slots={};window.commands=[];window.nativePlayerOpens=0;window.spectrumPulls=0;window.spectrumStops=0;
   window.labState={version:3,pro:true,mode:'graphic',enabled:false,bandCount:16,gains:Array(16).fill(0),filters:[],effects:{reverb:0,crossfeed:0},bassDb:0,preampDb:0,experimental64:false,status:'OFF',activeSlot,sampleRate:48000,bands:16};
   const publish=()=>window.__ondaAudioLabState?.({...window.labState,activeSlot});
@@ -27,9 +27,19 @@ function init(){
  await new Promise(r=>server.listen(0,'127.0.0.1',r));browser=await chromium.launch({headless:true});const context=await browser.newContext({viewport:{width:390,height:844},hasTouch:true,isMobile:true});await context.addInitScript(init);const page=await context.newPage(),errors=[],results=[];page.on('pageerror',e=>errors.push(e.message));
  await page.goto(`http://127.0.0.1:${server.address().port}`);await page.waitForFunction(()=>!!window.__ondaNativeState);
  await page.evaluate(()=>new Promise((resolve,reject)=>{const r=indexedDB.open('onda-music',2);r.onsuccess=()=>{const db=r.result,tx=db.transaction('tracks','readwrite');for(let i=0;i<48;i++)tx.objectStore('tracks').put({id:'qa-'+i,title:i===0?'With No Shoes':i===1?"Tellin’ Stories":i===2?'Numb':'Faixa '+String(i).padStart(2,'0'),artist:i<2?'The Charlatans UK':i===2?'Linkin Park':'Artista '+i%5,album:'Álbum '+i%3,format:['FLAC','MP3','AAC','OGG'][i%4],kind:'audio',duration:180+i,fileName:'faixa'+i+'.'+['flac','mp3','aac','ogg'][i%4],nativeSource:{provider:'mediastore',uri:'content://media/external/audio/media/'+i,relativePath:'Music/'+(i<24?'Forró':'Rock')+'/',volume:'external_primary'},addedAt:1000-i,availability:'available'});tx.oncomplete=()=>{db.close();resolve();};tx.onerror=()=>reject(tx.error);};}));
- await page.evaluate(()=>{localStorage.removeItem('qa-native-queue');localStorage.removeItem('qa-native-current');});
+ await page.evaluate(()=>{localStorage.removeItem('qa-native-queue');localStorage.removeItem('qa-native-current');const settings=JSON.parse(localStorage.getItem('onda:settings'));settings.queueProvenance={version:1,queue:['qa-0','qa-1','qa-2','qa-3'],manual:['qa-1']};localStorage.setItem('onda:settings',JSON.stringify(settings));});
  await page.reload();await page.waitForFunction(()=>!!window.__ondaNativeState);await page.waitForTimeout(350);await page.evaluate(()=>{document.querySelectorAll('dialog[open]').forEach(d=>d.close());window.__ondaNativeState({id:'qa-0',playing:true,position:13.2,duration:180,volume:.75});window.audioNode=document.getElementById('audio');window.searchNode=document.getElementById('search');window.sourceNode=document.getElementById('folder-source');});
  const geometry=selector=>page.locator(selector).first().evaluate(e=>{const r=e.getBoundingClientRect();return {x:r.x,y:r.y,w:r.width,h:r.height};});
+ const queueTouch=await context.newCDPSession(page);
+ async function revealRemoval(id,{cancel=false}={}){
+   const main=page.locator(`#expanded-queue-list [data-queue-item="${id}"] .queue-edit-main`);await main.scrollIntoViewIfNeeded();
+   const r=await main.boundingBox(),x=r.x+Math.min(r.width-10,170),y=r.y+r.height/2;
+   await queueTouch.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x,y,id:1}]});
+   for(let i=1;i<=8;i++){await queueTouch.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x:x-90*i/8,y,id:1}]});await page.waitForTimeout(16);}
+   await queueTouch.send('Input.dispatchTouchEvent',{type:cancel?'touchCancel':'touchEnd',touchPoints:[]});await page.waitForTimeout(400);
+ }
+ async function removeQueue(id){await revealRemoval(id);assert.equal(await page.locator(`[data-queue-item="${id}"]`).evaluate(e=>e.classList.contains('is-swipe-open')),true);await page.screenshot({path:path.join(out,'queue-swipe-remove.png')});await page.locator(`[data-queue-action="remove"][data-id="${id}"]`).click();}
+
  const visible=selector=>page.locator(selector).first().isVisible();
  const expand=async()=>{if(!await page.evaluate(()=>document.getElementById('expanded-player').classList.contains('is-expanded'))){await page.locator('#now-playing').click();await page.waitForFunction(()=>document.getElementById('expanded-player').classList.contains('is-expanded'));await page.waitForTimeout(450);}};
  await expand();
@@ -61,33 +71,46 @@ function init(){
  // Queixo still opens the queue page from inside the action row.
  await page.locator('#player-queixo').click();await page.waitForTimeout(450);assert.equal(await page.evaluate(()=>document.getElementById('expanded-player').dataset.page),'queue');
  assert.equal(await visible('#expanded-player>.expanded-header'),false,'player header leaves the queue page');assert.equal(await visible('#expanded-grabber'),false,'grabber leaves the queue page');
- // V2 queue controls use the actual queue; no manual provenance is invented.
+ // V2 uses the real queue; the fixture explicitly marks qa-1 as manually added.
  assert.equal(await page.locator('#expanded-queue-title').textContent(),'Fila');
  assert.equal(await page.locator('[data-queue-now-title]').textContent(),'With No Shoes');
  assert.match(await page.locator('[data-queue-context]').textContent(),/da pasta Forró/);
+ assert.equal(await page.locator('[data-queue-upcoming-title]').textContent(),'Adicionadas por você');assert.equal(await page.locator('[data-queue-upcoming-title]').getAttribute('data-count'),'1');assert.match(await page.locator('.queue-group-heading').textContent(),/A seguir de Forró/);
  assert.deepEqual(await page.locator('#expanded-queue-list [data-queue-item]').evaluateAll(rows=>rows.map(r=>r.dataset.queueItem)),['qa-1','qa-2','qa-3']);
  for(const size of [{width:390,height:844},{width:844,height:390},{width:320,height:740},{width:740,height:320}])for(const theme of ['dark','classic','light']){
    await page.setViewportSize(size);await page.evaluate(t=>{const el=document.getElementById('settings-theme');el.value=t;el.dispatchEvent(new Event('change'));},theme);await page.waitForTimeout(120);
    const bounds=await page.evaluate(()=>{const list=document.getElementById('next-music-scroll'),clear=document.querySelector('[data-queue-clear]');return {scrollWidth:document.documentElement.scrollWidth,width:innerWidth,scrollHeight:document.getElementById('expanded-queue-page').scrollHeight,pageHeight:document.getElementById('expanded-queue-page').clientHeight,clear:clear.getBoundingClientRect().toJSON(),height:innerHeight,listOverflow:getComputedStyle(list).overflowY};});
    assert.ok(bounds.scrollWidth<=bounds.width+1);assert.ok(bounds.scrollHeight<=bounds.pageHeight+1);assert.ok(bounds.clear.right<=bounds.width&&bounds.clear.bottom<=bounds.height);assert.equal(bounds.listOverflow,'auto');
+   const footer=await geometry('.queue-fixed-transport'),back=await geometry('#queue-return-player'),heading=await geometry('#expanded-queue-title');
+   assert.ok(footer.y+footer.h<=size.height+1);assert.ok(back.x>heading.x,'close button is on the right');
+   assert.equal(await page.locator('#expanded-queue-page [data-play-toggle]').count(),1);
+   assert.equal(await page.locator('#expanded-queue-page [data-shuffle-toggle]').count(),1);
+   assert.equal(await page.locator('#expanded-queue-page').getByRole('button',{name:'Salvar',exact:true}).count(),0);
+   const main=await geometry('#expanded-queue-list .queue-edit-main'),handle=await geometry('#expanded-queue-list .queue-drag');assert.ok(handle.x>main.x);assert.ok(handle.w>=44&&handle.h>=44);
    await page.screenshot({path:path.join(out,'queue-v2-'+theme+'-'+size.width+'.png')});
  }
  await page.setViewportSize({width:390,height:844});await page.waitForTimeout(150);
  const playbackCount=()=>page.evaluate(()=>window.commands.filter(c=>['play','pause','seek','stop'].includes(c.action)).length);
  const beforeQueueEdits=await playbackCount();
- await page.locator('#expanded-queue-list [data-queue-action=remove][data-id="qa-2"]').click();
+ await revealRemoval('qa-2',{cancel:true});assert.equal(await page.locator('[data-queue-item="qa-2"]').evaluate(e=>e.classList.contains('is-swipe-open')),false,'cancelled swipe keeps the song');
+ await removeQueue('qa-2');
  await page.locator('#expanded-queue-list [data-queue-drag][data-id="qa-3"]').focus();await page.keyboard.press('ArrowUp');
  assert.deepEqual(await page.locator('#expanded-queue-list [data-queue-item]').evaluateAll(rows=>rows.map(r=>r.dataset.queueItem)),['qa-3','qa-1']);
  const first=await geometry('#expanded-queue-list [data-queue-drag][data-id="qa-3"]'),last=await geometry('#expanded-queue-list [data-queue-drag][data-id="qa-1"]');
- await page.mouse.move(first.x+first.w/2,first.y+first.h/2);await page.mouse.down();await page.mouse.move(last.x+last.w/2,last.y+last.h+16,{steps:10});await page.mouse.up();await page.waitForTimeout(450);
+ await queueTouch.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:first.x+first.w/2,y:first.y+first.h/2,id:1}]});
+ for(let i=1;i<=10;i++){await queueTouch.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x:first.x+first.w/2,y:first.y+first.h/2+(last.y+last.h+16-first.y-first.h/2)*i/10,id:1}]});await page.waitForTimeout(16);}
+ assert.equal(await page.locator('.queue-is-dragging').count(),1);assert.match(await page.locator('.queue-is-dragging small').textContent(),/arrastando/);await page.screenshot({path:path.join(out,'queue-dragging.png')});
+ await queueTouch.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});await page.waitForTimeout(450);
  assert.deepEqual(await page.locator('#expanded-queue-list [data-queue-item]').evaluateAll(rows=>rows.map(r=>r.dataset.queueItem)),['qa-1','qa-3']);
- await page.locator('[data-queue-clear]').click();
+ await removeQueue('qa-1');await removeQueue('qa-3');
  assert.equal(await page.locator('#expanded-queue-list [data-queue-item]').count(),0);
  assert.equal(await page.locator('[data-queue-now-title]').textContent(),'With No Shoes');
  assert.equal(await page.locator('[data-queue-clear]').isDisabled(),true);
  assert.equal(await playbackCount(),beforeQueueEdits,'queue edits must not interrupt the current song');
  assert.deepEqual(await page.evaluate(()=>window.commands.filter(c=>c.action==='queue').at(-1).queue.map(t=>t.id)),['qa-0']);
  await page.screenshot({path:path.join(out,'queue-v2-cleared.png')});
+ const beforeFooter=await playbackCount();await page.locator('.queue-footer-buttons [data-play-toggle]').click();await page.locator('.queue-footer-buttons [data-play-toggle]').click();assert.ok(await playbackCount()>=beforeFooter+2,'footer uses the existing play/pause transport');
+
  // Vinyl stays black in every theme.
  for(const theme of ['dark','classic','light']){await page.evaluate(t=>{const s=document.getElementById('settings-theme');s.value=t;s.dispatchEvent(new Event('change'));},theme);
   const bg=await page.evaluate(()=>{const d=document.createElement('div');d.className='vinyl-disc';document.body.append(d);const v=getComputedStyle(d).backgroundImage;d.remove();return v;});
@@ -147,7 +170,7 @@ function init(){
  await page.screenshot({path:path.join(out,'queue-manual-restored.png')});
  await page.locator('#queue-return-player').click();await page.locator('#shuffle').click();await page.locator('#player-queixo').click();
  assert.equal(await page.locator('[data-queue-item="qa-1"]').getAttribute('data-manual'),'true','shuffle keeps origin');
- await page.locator('[data-queue-action="remove"][data-id="qa-1"]').click();
+ await removeQueue('qa-1');
  assert.deepEqual(await page.evaluate(()=>JSON.parse(localStorage.getItem('onda:settings')).queueProvenance.manual),[]);
  await page.locator('#queue-return-player').click();await page.locator('#back-to-library').click();
  await trackMenuFromArtist('The Charlatans UK','qa-1');await page.locator('#track-queue-next').click();await expand();await page.locator('#player-queixo').click();
