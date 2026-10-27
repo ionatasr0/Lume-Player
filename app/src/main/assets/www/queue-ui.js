@@ -3,7 +3,7 @@ import {queuePresentation} from './android-queue-pages.js';
 
 export function setupQueueView(surface,{getIds,getTracks,getCurrentId,isPlaying,onPlay,onRemove,onMove,escape,icon,motion=()=>true,announce=()=>{},visible=()=>true,onClear=null}){
   let drag=null,suppressUntil=0,lastMarkup='',pendingPositions=null,scrollFrame=0,dirty=false;
-  let lastTracks=null,lastCurrentIndex=-1,lastPlaying=false,fullQueue=false;
+  let lastTracks=null,lastCurrentIndex=-1,lastPlaying=false,lastCurrentId=null,fullQueue=false;
   const v2=surface.dataset.queueView==='v2',section=surface.closest('.expanded-queue-section');
   const clear=section?.querySelector('[data-queue-clear]'),history=section?.querySelector('[data-queue-history]');
   clear?.addEventListener('click',()=>{if(!clear.disabled)onClear?.();});
@@ -13,6 +13,7 @@ export function setupQueueView(surface,{getIds,getTracks,getCurrentId,isPlaying,
     const model=queuePresentation(ids,tracks,getCurrentId()),card=section.querySelector('[data-queue-now]');
     card.hidden=!model.current;
     if(model.current){
+      card.dataset.trackId=model.current.id;
       const track=model.current,img=card.querySelector('img');
       card.querySelector('[data-queue-now-title]').textContent=track.title;
       card.querySelector('[data-queue-now-artist]').textContent=track.artist||'';
@@ -44,6 +45,7 @@ export function setupQueueView(surface,{getIds,getTracks,getCurrentId,isPlaying,
     if(!force&&!visible()){dirty=true;pendingPositions=null;return;}
     dirty=false;
     const sourceTracks=getTracks(),byId=new Map(sourceTracks.map(track=>[track.id,track])),ids=presentation(getIds().filter(id=>byId.has(id)),sourceTracks),currentIndex=ids.indexOf(getCurrentId());
+    const trackChanged=lastCurrentId!==getCurrentId();lastCurrentId=getCurrentId();
     const playing=isPlaying(),tracks=ids.map(id=>byId.get(id));
     const sameRows=lastTracks?.length===tracks.length&&tracks.every((track,i)=>{
       const old=lastTracks[i];return old.id===track.id&&old.title===track.title&&old.artist===track.artist&&old.artwork===track.artwork&&old.duration===track.duration;
@@ -63,19 +65,41 @@ export function setupQueueView(surface,{getIds,getTracks,getCurrentId,isPlaying,
       }
       lastCurrentIndex=currentIndex;lastPlaying=playing;pendingPositions=null;return;
     }
-    const markup=ids.map((id,index)=>{
+    const previousTracks=new Map((lastTracks||[]).map(t=>[t.id,t]));
+    const rowMarkup=ids.map((id,index)=>{
       const track=byId.get(id),active=id===getCurrentId();
       // 0.14.2.4: as que já tocaram ficam mais apagadas; a atual vira um cartão em destaque.
       const played=currentIndex>=0&&index<currentIndex;
       return `<div class="queue-edit-row${active?' is-current':''}${played?' is-played':''}" data-queue-item="${escape(id)}"${active?' aria-current="true"':''}><button class="queue-drag" data-queue-drag data-no-section-swipe data-queue-action="drag" data-id="${escape(id)}" aria-label="Mover ${escape(track.title)}. Arraste ou use as setas do teclado.">${icon('grip')}</button><button class="queue-edit-main" data-queue-action="play" data-id="${escape(id)}" aria-label="Reproduzir ${escape(track.title)}"><img src="${escape(track.artwork)}" alt="" loading="lazy"><span><strong>${escape(track.title)}</strong><small>${active?(playing?'Tocando agora · ':'Selecionada · '):''}${escape(track.artist)}</small></span></button><span class="queue-edit-duration">${formatTime(track.duration)}</span><div class="queue-edit-actions" data-no-section-swipe><button data-queue-action="up" data-id="${escape(id)}" aria-label="Mover ${escape(track.title)} para cima"${index===0?' disabled':''}>${icon('up')}</button><button data-queue-action="down" data-id="${escape(id)}" aria-label="Mover ${escape(track.title)} para baixo"${index===ids.length-1?' disabled':''}>${icon('down')}</button><button data-queue-action="remove" data-id="${escape(id)}" aria-label="Remover ${escape(track.title)} da fila">${icon('close')}</button></div></div>`;
-    }).join('');
+    });
+    const markup=rowMarkup.join('');
     lastTracks=tracks.map(({id,title,artist,artwork,duration})=>({id,title,artist,artwork,duration}));
     lastCurrentIndex=currentIndex;lastPlaying=playing;
     if(markup===lastMarkup){pendingPositions=null;return;}
-    const before=pendingPositions?.boxes||(motion()?positions():null),lifted=pendingPositions?.lifted;
+    const before=pendingPositions?.boxes||(motion()&&ids.length>1&&!(v2&&trackChanged)?positions():null),lifted=pendingPositions?.lifted;
     pendingPositions=null;
     const focus=document.activeElement?.closest?.('[data-queue-action]'),focusId=focus?.dataset.id,focusAction=focus?.dataset.queueAction,hadFocus=!!focus&&surface.contains(focus);
-    surface.innerHTML=markup;lastMarkup=markup;
+    if(v2){
+      // Advancing removes played entries from this view. Keep all surviving rows,
+      // artwork and focused controls rather than rebuilding a long queue.
+      const existing=new Map(rows().map(row=>[row.dataset.queueItem,row])),wanted=new Set(ids);
+      for(const [id,row] of existing)if(!wanted.has(id))row.remove();
+      ids.forEach((id,index)=>{
+        let row=existing.get(id);const old=previousTracks.get(id),track=byId.get(id);
+        if(!row||!old||['title','artist','artwork','duration'].some(key=>old[key]!==track[key])){
+          const template=surface.ownerDocument.createElement('template');template.innerHTML=rowMarkup[index];
+          const next=template.content.firstElementChild;if(row)row.replaceWith(next);row=next;
+        }
+        const active=index===currentIndex,played=currentIndex>=0&&index<currentIndex;
+        row.classList.toggle('is-current',active);row.classList.toggle('is-played',played);
+        if(active)row.setAttribute('aria-current','true');else row.removeAttribute('aria-current');
+        row.querySelector('small').textContent=(active?(playing?'Tocando agora · ':'Selecionada · '):'')+(track.artist||'');
+        row.querySelector('[data-queue-action=up]').disabled=index===0;
+        row.querySelector('[data-queue-action=down]').disabled=index===ids.length-1;
+        const at=surface.children[index];if(at!==row)surface.insertBefore(row,at||null);
+      });
+    }else surface.innerHTML=markup;
+    lastMarkup=markup;
     animatePositions(before,lifted);
     if(focusId&&hadFocus){
       const buttons=[...surface.querySelectorAll('[data-queue-action]')];
