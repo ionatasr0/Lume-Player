@@ -1,5 +1,9 @@
 package com.interbus.ondaplayer
 
+import androidx.compose.animation.Crossfade
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.*
@@ -53,6 +57,7 @@ internal fun playerSeekMillis(fraction:Float,duration:Float):Long =
 internal fun playerShouldDismiss(distance:Float,height:Float,velocity:Float,minDistance:Float):Boolean =
     distance>=maxOf(minDistance,height*.18f)||(distance>=minDistance/3f&&velocity>1000f)
 
+private val LocalPlayerMotion=staticCompositionLocalOf{true}
 private val PlayerFont=FontFamily(Font(R.font.inter))
 private val PlayerTitleFont=FontFamily(Font(R.font.inter_tight))
 
@@ -62,6 +67,9 @@ private val PlayerTitleFont=FontFamily(Font(R.font.inter_tight))
     origin:String,motion:Boolean=true,onAction:(String)->Unit,onSeek:(Long)->Unit,onClose:()->Unit
 ) {
     val density=LocalDensity.current
+    var entered by remember {mutableStateOf(!motion)}
+    LaunchedEffect(Unit){entered=true}
+    val entrance by animateFloatAsState(if(entered)1f else 0f,tween(if(motion)280 else 0),label="Player entry")
     val scope=rememberCoroutineScope()
     var drag by remember {mutableFloatStateOf(0f)}
     var dragging by remember {mutableStateOf(false)}
@@ -71,8 +79,10 @@ private val PlayerTitleFont=FontFamily(Font(R.font.inter_tight))
     var height by remember {mutableFloatStateOf(1f)}
     val displacement by animateFloatAsState(drag,tween(if(dragging||!motion)0 else 220),label="Player dismiss")
     val close:()->Unit={if(!closing){closing=true;dragging=false;drag=height;scope.launch{if(motion)delay(220);onClose()}}}
+    CompositionLocalProvider(LocalPlayerMotion provides motion) {
     BoxWithConstraints(Modifier.fillMaxSize().testTag("compose-expanded").onGloballyPositioned {height=it.size.height.toFloat();rootPosition=it.positionInRoot()}
-        .offset {IntOffset(0,displacement.toInt())}
+        .offset {IntOffset(0,(displacement+(1f-entrance)*48*density.density).toInt())}
+        .graphicsLayer{alpha=.3f+.7f*entrance}
         .background(Brush.verticalGradient(listOf(background,base)))
         .pointerInput(state.id,motion){
             val velocity=VelocityTracker()
@@ -113,6 +123,8 @@ private val PlayerTitleFont=FontFamily(Font(R.font.inter_tight))
         }
     }
 }
+}
+
 @Composable private fun PlayerHeader(origin:String,text:Color,action:(String)->Unit,close:()->Unit,compact:Boolean=false) {
     Column(horizontalAlignment=Alignment.CenterHorizontally) {
         Box(Modifier.padding(top=8.dp).size(36.dp,4.dp).background(text.copy(alpha=.3f),RoundedCornerShape(2.dp)))
@@ -129,8 +141,11 @@ private val PlayerTitleFont=FontFamily(Font(R.font.inter_tight))
 @Composable internal fun PlayerArtwork(art:ImageBitmap?,title:String,modifier:Modifier=Modifier,side:Dp=300.dp,tint:Color=Color.White) {
     Box(modifier,contentAlignment=Alignment.Center){
         Box(Modifier.size(side).clip(RoundedCornerShape(24.dp)).background(tint.copy(alpha=.04f)),contentAlignment=Alignment.Center){
-            if(art!=null)Image(art,"Capa de $title",Modifier.fillMaxSize(),contentScale=ContentScale.Crop)
+            val motion=LocalPlayerMotion.current
+            Crossfade(art,animationSpec=tween(if(motion)300 else 0),label="Artwork transition"){image->
+            if(image!=null)Image(image,"Capa de $title",Modifier.fillMaxSize(),contentScale=ContentScale.Crop)
             else Canvas(Modifier.size(80.dp)){val p=Path().apply{moveTo(0f,size.height*.5f);cubicTo(size.width*.25f,-size.height*.4f,size.width*.25f,size.height*1.4f,size.width*.5f,size.height*.5f);cubicTo(size.width*.7f,-size.height*.3f,size.width*.8f,size.height*.2f,size.width,size.height*.3f)};drawPath(p,tint.copy(alpha=.5f),style=Stroke(6.dp.toPx(),cap=StrokeCap.Round))}
+            }
         }
     }
 }
@@ -138,7 +153,7 @@ private val PlayerTitleFont=FontFamily(Font(R.font.inter_tight))
     Column(modifier) {
         Row(Modifier.fillMaxWidth().height(if(compact)52.dp else 44.dp),verticalAlignment=Alignment.CenterVertically){
             Column(Modifier.weight(1f)) {
-                PlayerText(s.title,text,if(compact)22 else 27,true)
+                Crossfade(s.title,animationSpec=tween(if(LocalPlayerMotion.current)180 else 0),label="Track title"){title->PlayerText(title,text,if(compact)22 else 27,true)}
                 if(compact)PlayerText(listOf(s.artist,s.quality).filter{it.isNotBlank()}.joinToString(" · "),text.copy(alpha=.75f),13)
             }
             PlayerIcon(if(s.favorite)"heart-filled" else "heart","Favorito",text){action("favorite")}
@@ -186,25 +201,31 @@ private val PlayerTitleFont=FontFamily(Font(R.font.inter_tight))
     BasicText(value,modifier,style=TextStyle(color=color,fontSize=size.sp,fontFamily=if(bold)PlayerTitleFont else PlayerFont,fontWeight=if(bold)FontWeight.ExtraBold else FontWeight.Normal,lineHeight=(size+4).sp),maxLines=1,overflow=TextOverflow.Ellipsis)
 }
 @Composable private fun PlayerIcon(kind:String,label:String,color:Color,size:Int=44,filled:Boolean=false,onClick:()->Unit) {
-    Box(Modifier.size(size.dp).clip(RoundedCornerShape(100.dp)).background(if(filled)color else Color.Transparent).clickable(role=Role.Button,onClickLabel=label,onClick=onClick).semantics{contentDescription=label},contentAlignment=Alignment.Center){
+    val interaction=remember{MutableInteractionSource()}
+    val pressed by interaction.collectIsPressedAsState()
+    val motion=LocalPlayerMotion.current
+    val scale by animateFloatAsState(if(pressed&&motion).92f else 1f,tween(if(motion)140 else 0),label="Control press")
+    Box(Modifier.size(size.dp).graphicsLayer{scaleX=scale;scaleY=scale}.clip(RoundedCornerShape(100.dp)).background(if(filled)color else Color.Transparent).clickable(interactionSource=interaction,indication=null,role=Role.Button,onClickLabel=label,onClick=onClick).semantics{contentDescription=label},contentAlignment=Alignment.Center){
         val ink=if(filled){if(color.luminance()>.5f)Color.Black else Color.White}else color
+        Crossfade(kind,animationSpec=tween(if(motion)140 else 0),label="Control state"){symbol->
         Canvas(Modifier.size(if(filled)26.dp else 22.dp)){
             val w=this.size.width;val h=this.size.height;val stroke=2.dp.toPx()
             fun line(x:Float,y:Float,a:Float,b:Float)=drawLine(ink,Offset(x*w,y*h),Offset(a*w,b*h),stroke,StrokeCap.Round)
             fun triangle(left:Float,right:Float){drawPath(Path().apply{moveTo(left*w,.15f*h);lineTo(right*w,.5f*h);lineTo(left*w,.85f*h);close()},ink)}
-            when(kind){
+            when(symbol){
                 "play"->triangle(.2f,.85f)
                 "pause"->{line(.35f,.2f,.35f,.8f);line(.65f,.2f,.65f,.8f)}
                 "down"->{line(.2f,.35f,.5f,.65f);line(.5f,.65f,.8f,.35f)}
                 "more"->listOf(.15f,.5f,.85f).forEach{drawCircle(ink,stroke,Offset(it*w,.5f*h))}
                 "next"->{triangle(.1f,.75f);line(.85f,.15f,.85f,.85f)}
                 "previous"->{triangle(.8f,.2f);line(.1f,.15f,.1f,.85f)}
-                "heart","heart-filled"->{val p=Path().apply{moveTo(.5f*w,.9f*h);cubicTo(-.4f*w,.25f*h,.25f*w,-.1f*h,.5f*w,.25f*h);cubicTo(.75f*w,-.1f*h,1.4f*w,.25f*h,.5f*w,.9f*h)};if(kind=="heart-filled")drawPath(p,ink)else drawPath(p,ink,style=Stroke(stroke))}
+                "heart","heart-filled"->{val p=Path().apply{moveTo(.5f*w,.9f*h);cubicTo(-.4f*w,.25f*h,.25f*w,-.1f*h,.5f*w,.25f*h);cubicTo(.75f*w,-.1f*h,1.4f*w,.25f*h,.5f*w,.9f*h)};if(symbol=="heart-filled")drawPath(p,ink)else drawPath(p,ink,style=Stroke(stroke))}
                 "shuffle"->{line(.1f,.2f,.85f,.8f);line(.1f,.8f,.85f,.2f);line(.65f,.2f,.85f,.2f);line(.85f,.2f,.85f,.4f);line(.65f,.8f,.85f,.8f);line(.85f,.8f,.85f,.6f)}
                 "queue"->{line(.1f,.2f,.9f,.2f);line(.1f,.5f,.9f,.5f);line(.1f,.8f,.6f,.8f)}
-                else->{line(.15f,.3f,.85f,.3f);line(.85f,.3f,.7f,.15f);line(.15f,.7f,.85f,.7f);line(.15f,.7f,.3f,.85f);line(.85f,.3f,.85f,.55f);line(.15f,.7f,.15f,.45f);if(kind=="repeat-one")drawCircle(ink,2.dp.toPx(),Offset(w*.5f,h*.5f))}
+                else->{line(.15f,.3f,.85f,.3f);line(.85f,.3f,.7f,.15f);line(.15f,.7f,.85f,.7f);line(.15f,.7f,.3f,.85f);line(.85f,.3f,.85f,.55f);line(.15f,.7f,.15f,.45f);if(symbol=="repeat-one")drawCircle(ink,2.dp.toPx(),Offset(w*.5f,h*.5f))}
             }
         }
+    }
     }
 }
 private fun clock(seconds:Float):String {val s=seconds.toInt().coerceAtLeast(0);return "%d:%02d".format(s/60,s%60)}

@@ -71,3 +71,15 @@ O teste de gestos inclui explicitamente um arrasto vertical que começa na barra
 Assinatura v2 e zipalign verificados. Assets app.js, android-compose-player.js e android-compose-home.js no APK comparados byte a byte com as fontes. A classe ExpandedPlayerScreen está presente no DEX.
 
 Arquivo: `Onda-Player-Compose-Player-Etapa1.apk`. SHA-256: `61a0cd24f455a014fbf49bc5b3b089955234dc09b87a535f47526a522fdd1364`. Mantidos o applicationId, versionCode e chave de teste da base. A aprovação definitiva continua dependente dos testes no aparelho listados acima.
+
+## Refinamento de movimento e retorno ao Compose — 27/10/2026
+
+Base aprovada em aparelho pelo usuário: c5d75b6. O retorno da fila chamava a página player da WebView; Mais ferramentas também forçava sua expansão. Agora a fila delegada oculta a página musical antiga e seu cabeçalho; botão de retorno e Voltar do Android restauram o Compose. A navegação explícita para outra seção cancela o retorno automático. Ferramentas abrem os diálogos existentes diretamente e restauram Compose quando o último diálogo fecha, sem expandir a página antiga. Ao abrir o nativo, uma expansão web que ainda estivesse ativa é desfeita.
+
+Movimento: entrada com deslocamento/fade de 280 ms, crossfade de capa de 300 ms, título de 180 ms, estado dos ícones de 140 ms e resposta de pressão dos controles. Fechamento continua acompanhando o dedo e concluindo em 220 ms; fundo adaptativo mantém sua transição. Não foram adicionadas animações contínuas. Animações desativadas ou redução de movimento continuam sendo respeitadas.
+
+324 testes JavaScript e 243 Android aprovados; integração JSDOM e regressão da Home aprovadas. O teste de navegador cobre abertura/retorno da fila, página antiga invisível, ferramentas sem expansão, retorno após fechamento de ferramentas, fallback por falha e preferência desligada. O navegador simula o host Android; o componente Compose continua testado em Robolectric. Compilação/lint aprovados, zero erros de lint, 79 avisos e 1 hint(s). Assinatura e zipalign aprovados; assets modificados no APK comparados às fontes. Não houve novo teste físico ou benchmark.
+
+Vinil, vídeos, preferência experimental desligada e falha de lançamento continuam podendo usar o caminho web por projeto; não se declara remoção absoluta do player original. O motor e os dados de reprodução não foram alterados.
+
+APK: Onda-Player-Compose-Player-Animacoes.apk. SHA-256: ce999459f3de325507e92c3020bd507ee8de2cd3bde612b141b34c22cb02c67c.

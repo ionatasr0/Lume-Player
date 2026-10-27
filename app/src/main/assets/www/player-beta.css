@@ -119,3 +119,7 @@ html[data-theme] #expanded-player.is-expanded .expanded-details>#player-queixo{w
 html[data-theme] #expanded-player.is-expanded .expanded-details>#player-queixo>img{width:32px;height:32px;flex-basis:32px}
 html[data-theme] #expanded-player.is-expanded .expanded-details>#player-queixo small{display:none}
 @media(orientation:landscape){html[data-theme] #expanded-player.is-expanded .now-title-row>[data-player-more]{display:none}}
+
+/* Queue delegated by Compose: never reveal the underlying legacy music page. */
+body.compose-player-queue #expanded-main-page{visibility:hidden!important;pointer-events:none!important}
+body.compose-player-queue #expanded-player>:is(.expanded-header,#expanded-grabber){visibility:hidden!important}
