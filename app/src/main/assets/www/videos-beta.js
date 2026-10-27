@@ -73,7 +73,7 @@ export function setupDeviceVideos({browser,bridge=()=>globalThis.OndaAndroid,ope
     const thumb=doc.createElement('span');thumb.className='video-thumb';
     const img=doc.createElement('img');img.src=item.poster;img.alt='';img.loading='lazy';img.decoding='async';img.addEventListener('error',()=>img.remove(),{once:true});thumb.append(img);
     if(item.duration){const time=doc.createElement('span');time.className='video-duration';time.textContent=formatClock(item.duration);thumb.append(time);}
-    const text=doc.createElement('span');text.className='video-text';const strong=doc.createElement('strong');strong.textContent=item.title;const small=doc.createElement('small');small.textContent=item.folder||deviceVideoMeta(item);
+    const text=doc.createElement('span');text.className='video-text';const strong=doc.createElement('strong');strong.textContent=item.title;const small=doc.createElement('small');small.textContent=[item.duration?formatClock(item.duration):'',deviceVideoMeta(item)].filter(Boolean).join(' · ');
     text.append(strong,small);button.append(thumb,text);
     button.addEventListener('click',()=>open(item,list.filter(v=>v.folder===item.folder)));
     return button;

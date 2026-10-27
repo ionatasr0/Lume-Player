@@ -43,8 +43,8 @@ function init(){
  for(const theme of ['dark','classic','light'])for(const size of [{width:390,height:844},{width:844,height:390}]){
   await page.evaluate(t=>{const s=document.getElementById('settings-theme');s.value=t;s.dispatchEvent(new Event('change'));},theme);await page.setViewportSize(size);await page.waitForTimeout(150);
   const cards=page.locator('.device-videos-grid .device-video');assert.equal(await cards.count(),5);
-  const a=await geometry('.device-videos-grid .device-video'),b=await geometry('.device-videos-grid .device-video:nth-child(2)');assert.equal(a.y,b.y,'cards side by side');
-  const cols=await page.locator('.device-videos-grid').evaluate(g=>getComputedStyle(g).gridTemplateColumns.split(' ').length);assert.equal(cols,size.width>size.height?4:2);
+  const a=await geometry('.device-videos-grid .device-video'),b=await geometry('.device-videos-grid .device-video:nth-child(2)');assert.ok(b.y>a.y,'V2 videos use rows');assert.equal(a.x,b.x);
+  assert.equal(await page.locator('.device-videos-grid').evaluate(g=>getComputedStyle(g).display),'flex');assert.equal((await geometry('.device-videos-grid .video-thumb')).w,128);
   assert.equal(await page.locator('.device-videos-grid .video-duration').first().textContent(),'4:00');
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),true);
   await page.screenshot({path:path.join(out,'gallery-'+theme+'-'+size.width+'.png')});

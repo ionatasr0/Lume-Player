@@ -45,7 +45,7 @@ test('pastas: caminho do arquivo vira pasta (aparelho, cartão SD, MediaStore an
   assert.deepEqual(groupFolders([t('1','primary:Music/Rock/1.mp3'),t('2','primary:Music/Pop/2.mp3')],{},'rock').map(g=>g.name),['Rock']);
   assert.deepEqual(missingFolderIds([{id:'m',nativeSource:{provider:'mediastore'}},{id:'n',nativeSource:{provider:'mediastore',relativePath:'Music/'}},{id:'o',demo:true}]),['m']);
   // V2: Pastas abre pelo Início; a categoria Pastas favoritadas permanece na Biblioteca.
-  assert.match(www('app.js'),/const libraryFilters=\['all','albums','artists','starred','favorites','playlists','imports'\];/);
+  assert.match(www('app.js'),/const libraryFilters=\['all','albums','artists','starred','favorites','playlists','videos','imports'\];/);
   assert.doesNotMatch(www('index.html'),/id="section-(folders|search)"/);
   assert.match(www('index.html'),/id="home-folders-all"/);
   assert.match(java('AndroidMusicDiscovery.java'),/put\("relativePath"/,'músicas novas já guardam a pasta');

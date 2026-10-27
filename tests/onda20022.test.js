@@ -50,7 +50,7 @@ test('Minha Biblioteca no estilo coleção: categorias, voltar e playlists em li
   for(const f of ['playlists','albums','all','artists','starred','favorites'])assert.match(html,new RegExp(`data-collection="${f}"`));
   assert.doesNotMatch(html,/data-collection="folders"/,'2026: Pastas é aba da barra, não categoria da Biblioteca');
   assert.doesNotMatch(html,/collection-recent|Atividade recente/,'0.14.15: sem Atividade recente');assert.match(html,/id="library-back"/);assert.match(html,/id="playlist-create"[^>]*hidden>.*Criar…/);
-  assert.match(app,/filter:'collection'/,'abre na coleção');assert.match(app,/collection:'Minha Biblioteca', all:'Músicas'/);
+  assert.match(app,/filter:'collection'/,'abre na coleção');assert.match(app,/collection:'Biblioteca', all:'Músicas'/);
   assert.match(app,/const tracks = collectionMode\|\|videoMode \? \[\] : viewTracks\(\);/,'coleção não monta a lista inteira');
   assert.match(www('playlist-ui.js'),/<small class="playlist-card-by">por você<\/small>/);
   assert.match(www('android-neutral.css'),/\.library-tabs\{display:none!important\}/);

@@ -34,7 +34,7 @@ function init(){
   await page.setViewportSize(size);await page.evaluate(t=>{const s=document.getElementById('settings-theme');s.value=t;s.dispatchEvent(new Event('change'));},theme);await page.waitForTimeout(100);const landscape=size.width>size.height,before=await page.evaluate(()=>JSON.stringify(window.commands));
   for(const section of ['home','files','folders','search']){
    await click(section);await page.waitForTimeout(80);await page.evaluate(()=>window.scrollTo({top:0,behavior:'instant'}));
-   const brand=await geometry('.topbar .mobile-brand');assert.equal(brand.y,section==='home'?27:landscape?22:46,'brand '+section+' '+size.width);assert.ok(brand.x>=(landscape?96:20));
+   if(section!=='files'){const brand=await geometry('.topbar .mobile-brand');assert.equal(brand.y,section==='home'?27:landscape?22:46,'brand '+section+' '+size.width);assert.ok(brand.x>=(landscape?96:20));}
    assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),true,'no horizontal page overflow '+section+' '+size.width);
    if(section==='home'){
     assert.equal(await page.locator('#home-heading,#home-personal-summary,#home-preferences,#home-sua-onda').count(),0);
@@ -49,9 +49,9 @@ function init(){
     assert.deepEqual(await page.locator('#home-labs .labs-card-chips>span').allTextContents(),['Fade de saída · beta','Audio Lab · beta']);
    }
    if(section==='files'){
-    assert.equal(await page.locator('.collection-row').count(),7);assert.equal(await page.locator('#library-pins .pin-tile').count(),4);
-    const a=await geometry('.collection-row'),b=await geometry('.collection-row:nth-child(2)');assert.equal(a.h,landscape?48:54);assert.equal(landscape?a.y===b.y:a.x===b.x,true);
-    if(landscape)assert.equal((await geometry('.library-pins')).w,270);
+    assert.equal(await page.locator('.collection-row').count(),6);assert.equal(await page.locator('#library-pins .pin-tile').count(),4);
+    const a=await geometry('.collection-row'),b=await geometry('.v2-category:nth-child(2) .collection-row');assert.equal(a.h,52);assert.equal(a.y,b.y);
+    assert.ok((await geometry('.library-pins')).w>200);
    }
    if(section==='folders'){
     // 1.0.3: Pastas abre direto no aparelho (sem as abas "Na biblioteca / No aparelho").

@@ -182,3 +182,5 @@ html[data-theme] .bottom-dock.has-standalone-nav #player-bar{background:var(--co
 /* Queue revision: screenshot-approved destructive action and lifted row. */
 :root[data-theme]{--color-queue-remove-bg:#3A1515;--color-queue-remove-text:#FCA5A5;--shadow-queue-lift:0 6px 20px rgba(var(--color-bg-rgb),.32)}
 :root[data-theme=light]{--color-queue-remove-bg:#FEE2E2;--color-queue-remove-text:#991B1B}
+
+:root[data-theme]{--color-library-playing:color-mix(in srgb,var(--color-brand) 13%,var(--color-surface))}
