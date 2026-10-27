@@ -315,7 +315,7 @@ public final class MainActivity extends Activity {
   @android.annotation.SuppressLint("GestureBackNavigation")
   @Override public void onBackPressed() {
     if(fullscreenController!=null&&fullscreenController.isShowing()){hideFullscreen();return;}
-    web.evaluateJavascript("(()=>{const d=document.querySelector('dialog[open]');if(d){d.close();return true;}if(window.__ondaQueueBack?.())return true;if(document.querySelector('#expanded-player.is-expanded')){document.querySelector('#back-to-library').click();return true;}return window.__ondaNavigateBack?.()||false;})()",value->{if(!"true".equals(value))moveTaskToBack(true);});
+    web.evaluateJavascript("(()=>{if(window.__ondaMenuBack?.())return true;const d=document.querySelector('dialog[open]');if(d){d.close();return true;}if(window.__ondaQueueBack?.())return true;if(document.querySelector('#expanded-player.is-expanded')){document.querySelector('#back-to-library').click();return true;}return window.__ondaNavigateBack?.()||false;})()",value->{if(!"true".equals(value))moveTaskToBack(true);});
   }
   /** Arquivo de áudio/vídeo aberto por outro app: lê as etiquetas fora da tela principal e avisa o app. */
   private void handleExternal(Intent intent){
@@ -458,6 +458,8 @@ public final class MainActivity extends Activity {
     @JavascriptInterface public boolean openPlaybackDiagnostics(String theme){return OndaPlaybackDiagnosticsActivity.open(MainActivity.this,theme);}
     /** Objetivo 3: editar informações dentro do arquivo, renomear e excluir (tela Compose). */
     @JavascriptInterface public boolean openMusicFile(String track,String theme){return OndaMusicFileActivity.open(MainActivity.this,track,theme);}
+    /** V2: called only after the WebView deletion confirmation. Android retains permission control. */
+    @JavascriptInterface public boolean deleteMusicFile(String track,String theme){return OndaMusicFileActivity.deleteFromMenu(MainActivity.this,track,theme);}
     @JavascriptInterface public String deviceInfo(){
       return DeviceInfoSnapshot.read(MainActivity.this);
     }

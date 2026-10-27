@@ -19,13 +19,13 @@ test('folder source tabs support arrow, home and end keys through the existing c
 });
 
 import {homeFolderCards,renderHomeFolderCards} from '../app/src/main/assets/www/android-shell.js';
-test('V2 Home merges favorite paths, prioritizes them and caps real cards at four without changing input',()=>{
+test('V2 Home merges favorite paths, prioritizes explicit pins then favorites and caps real cards at four without changing input',()=>{
  const folders=Array.from({length:6},(_,i)=>({id:String(i),storage:'Armazenamento interno',path:'Music/'+i,label:'Pasta '+i,tracks:[{id:i}]}));
  const item={name:'Pasta 5',location:{kind:'media',volume:'external_primary',path:'Music/5/'}};
  const favorites=[{id:'favorite',name:'Pasta 5',tracks:[{id:5}],item}],before=JSON.stringify({folders,favorites});
  const view=homeFolderCards({folders,favorites,pinned:['2']});assert.equal(view.total,6);assert.equal(view.cards.length,4);
- assert.equal(view.cards[0].name,'Pasta 5');assert.equal(view.cards[0].favorite,true);assert.equal(view.cards[0].count,1);assert.equal(view.cards[0].item,item);
- assert.equal(view.cards[1].folderId,'2');assert.equal(JSON.stringify({folders,favorites}),before);
+ assert.equal(view.cards[1].name,'Pasta 5');assert.equal(view.cards[1].favorite,true);assert.equal(view.cards[1].count,1);assert.equal(view.cards[1].item,item);
+ assert.equal(view.cards[0].folderId,'2');assert.equal(JSON.stringify({folders,favorites}),before);
  assert.deepEqual(homeFolderCards(),{total:0,cards:[]});
 });
 test('V2 folder rendering escapes names, preserves focus on unchanged data and uses the existing open action',()=>{

@@ -184,3 +184,10 @@ html[data-theme] .bottom-dock.has-standalone-nav #player-bar{background:var(--co
 :root[data-theme=light]{--color-queue-remove-bg:#FEE2E2;--color-queue-remove-text:#991B1B}
 
 :root[data-theme]{--color-library-playing:color-mix(in srgb,var(--color-brand) 13%,var(--color-surface))}
+
+/* Etapa 8: menu and destructive confirmation colors, shared by the three themes. */
+:root[data-theme]{--color-menu-track:color-mix(in srgb,var(--color-card-potion) 16%,var(--color-surface-2));--color-menu-danger:#FF4D65;--color-on-menu-danger:#0B0B0C;--color-menu-danger-bg:#351B20;--color-menu-danger-border:#702B37}
+:root[data-theme=light]{--color-menu-danger:#BA1635;--color-on-menu-danger:#FFFFFF;--color-menu-danger-bg:#FDEBF0;--color-menu-danger-border:#D38193}
+
+:root[data-theme]{--color-menu-art-rgb:52 118 168}
+:root[data-theme] .v2-action-menu{--color-menu-track:color-mix(in srgb,rgb(var(--menu-art-rgb,var(--color-menu-art-rgb))) 24%,var(--color-surface-2))}

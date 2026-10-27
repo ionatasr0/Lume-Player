@@ -6,7 +6,7 @@ import {setupPlayerBeta,playbackOrigin} from './player-beta.js';
 import {setupSettingsBeta} from './settings-beta.js';
 import {setupAudioFidelity} from './audio-fidelity.js';
 import {setupDeviceVideos,deviceVideoMeta} from './videos-beta.js';
-import {createExplorerPanel,setupExplorer,commitExplorerRecords,createLibraryMutationQueue} from './android-explorer.js';
+import {createExplorerPanel,setupExplorer,commitExplorerRecords,createLibraryMutationQueue,explorerThumb as explorerThumbForMenu} from './android-explorer.js';
 import {cleanBackground,averageColor} from './android-ambient.js';
 import {setupLaunchIntro} from './android-launch.js';
 import {cascadeIn} from './android-cascade.js';
@@ -15,14 +15,15 @@ import {setupHoldSeek,setupSleepTimer} from './android-player-extras.js';
 import {setupStory} from './android-story.js';
 import {setupTrim} from './android-trim.js';
 import {setupPlayerTools,queueSummary} from './android-player-tools.js';
-import {bindLongPress} from './android-long-press.js';
+import {setupFolderMenu} from './android-folder-menu.js';
+import {bindLongPress,setupTrackMenuV2} from './android-long-press.js';
 import {setupLabs} from './android-labs.js';
 import {registerFade} from './android-labs-fade.js';
 import {registerAudioLab} from './android-labs-audio.js';
 import {registerAudioLabPro} from './android-labs-audio-pro.js';
 import {groupFolders,loadKnownFolders,saveKnownFolders,missingFolderIds,resolveFolders,loadFolderPrefs,saveFolderPrefs,orderFolders,moveFolder,togglePin,folderTree,treeNode,treeChildren,parentPath,subtreeTracks,FOLDER_SORTS,sortFolderTracks,totalDuration,loadRecentFolders,rememberFolder,folderShelf} from './android-folders.js';
 import {GROUP_KINDS,groupTracks,groupMembers} from './android-groups.js';
-import {STARRED_KIND,starredGroups,starredMembers,deviceLocationOf} from './starred-folders.js';
+import {STARRED_KIND,starredGroups,starredMembers,deviceLocationOf,starredKey} from './starred-folders.js';
 import {loadRemoved,rememberRemoved,withoutRemoved,clearRemoved} from './android-removed.js';
 import {bindTrackSwipe} from './android-track-gestures.js';
 import {markDirection} from './android-motion.js';
@@ -369,6 +370,7 @@ function renderFolders(){
 function renderHomeFolders(){
   const section=$('home-folders-section');if(!section)return;
   const folders=libraryFolders(),favorites=starredGroups(libraryVisible(),savedExplorerFolders,knownFolders);section.hidden=false;
+  for(const g of favorites)if(g.item?.pinned&&!localStorage.getItem('onda:pin-migrated:'+g.id)){folderPrefs={...folderPrefs,pinned:[...new Set([...folderPrefs.pinned,'saved:'+g.id])]};saveFolderPrefs(folderPrefs);localStorage.setItem('onda:pin-migrated:'+g.id,'true');}
   homeShell?.renderFolders({folders,favorites,pinned:folderPrefs.pinned,onOpen:card=>card.item?openSavedExplorerFolder(card.item):openFolder(card.folderId)});
 }
 function openFolder(id){
@@ -1392,6 +1394,47 @@ function setupWorkspace() {
     share:()=>story?.open(),trim:()=>trim?.open(),info:showTrackInfo,playlist:track=>playlists.openTrackMenu(track.id)
   }});
   bindLongPress(document.body,{onHold:id=>{if(state.tracks.some(t=>t.id===id))playlists.openTrackMenu(id);}});
+  setupTrackMenuV2({getTrack:id=>state.tracks.find(t=>t.id===id),isFavorite:id=>state.favorites.has(id),toggleFavorite,notify:toast,
+    canDelete:t=>!t.demo&&!t.external&&t.kind!=='video'&&typeof globalThis.OndaAndroid?.deleteMusicFile==='function',
+    onDelete:t=>globalThis.OndaAndroid.deleteMusicFile(JSON.stringify({id:t.id,title:t.title,fileName:t.fileName,demo:!!t.demo,video:t.kind==='video'}),state.theme),
+    onAlbum:t=>{albumSelection=albumKey(t);state.query='';$('search').value='';setFilter('albums',true);renderLibrary();},
+    onArtist:t=>{const artist=groupTracks([t],'artists')[0];if(!artist){toast('Artista sem informações.');return;}state.query='';$('search').value='';setFilter('artists',true);groupSelection=artist.id;renderLibrary();},
+    onFolder:t=>{let item=deviceLocationOf({tracks:[t]});const source=t.nativeSource;
+      if(source?.provider==='document-tree'&&source.treeUri&&source.documentId?.includes('/')){const parent=source.documentId.slice(0,source.documentId.lastIndexOf('/'));item={name:parent.split('/').at(-1).split(':').at(-1)||'Pasta',location:{kind:'tree',treeUri:source.treeUri,documentId:parent}};}
+      if(item){globalThis.__ondaOpenExplorer();explorerControls?.openShortcut(item);}else{const group=libraryFolders().find(g=>g.tracks.some(x=>x.id===t.id));if(group)openFolder(group.id);else toast('Pasta de origem indisponível.');}}
+  });
+  const menuGroup=f=>f.folderId?libraryFolders().find(g=>g.id===f.folderId):null;
+  const pinKey=f=>f.item?'saved:'+starredKey(f.item):f.folderId;
+  const favorite=f=>!!f.item&&savedExplorerFolders.some(x=>starredKey(x)===starredKey(f.item));
+  const resolveFolder=target=>{
+    if(target.dataset.menuFolder){try{return JSON.parse(target.dataset.menuFolder);}catch{return null;}}
+    const id=target.dataset.v2FolderMenu||target.dataset.v2Folder||target.dataset.openGroup;
+    if(id){const g=starredGroups(libraryVisible(),savedExplorerFolders,knownFolders).find(g=>g.id===id);return g?{name:g.name,item:g.item}:null;}
+    if(target.dataset.openFolder){const g=libraryFolders().find(g=>g.id===target.dataset.openFolder);return g?{name:g.label,folderId:g.id,item:deviceLocationOf(g)}:null;}
+    if(target.dataset.treeChild){const node=treeNodeNow?.children.get(target.dataset.treeChild);if(node?.group)return {name:node.name,folderId:node.group.id,item:deviceLocationOf(node.group)};}
+    return null;
+  };
+  const folderMenu=setupFolderMenu({notify:toast,
+    describe:async f=>{const group=menuGroup(f),item=f.item||deviceLocationOf(group);let entries=null,tracks=group?.tracks||[];
+      if(item){entries=await explorerControls.menuEntries(item);const known=new Map(state.tracks.filter(t=>t.nativeSource?.uri).map(t=>[t.nativeSource.uri,t]));tracks=entries.map(e=>known.get(e.uri)||{title:e.title||e.name,artist:e.artist,duration:e.duration,fileName:e.name,artwork:explorerThumbForMenu(e)});}
+      return {item,entries,tracks,path:item?.location?.path||item?.location?.documentId||group?.path||'',favorite:favorite({...f,item}),pinned:folderPrefs.pinned.includes(pinKey({...f,item}))};},
+    onAction:async(action,f)=>{
+      if(action==='pin'){folderPrefs=togglePin(folderPrefs,pinKey(f));saveFolderPrefs(folderPrefs);renderHomeFolders();return {pinned:folderPrefs.pinned.includes(pinKey(f))};}
+      if(action==='favorite'){if(!f.item)throw Error('A pasta não tem uma referência disponível no aparelho.');await explorerControls.toggleMenuFavorite(f.item);return {favorite:favorite(f)};}
+      if(action==='play'||action==='shuffle'){if(f.entries)await explorerControls.playMenuFolder(f.item,f.entries,action==='shuffle');else playTracks(f.tracks,{shuffled:action==='shuffle',folderId:f.folderId});return;}
+      const tracks=f.entries?await explorerControls.prepareMenuEntries(f.entries):f.tracks;
+      for(const t of tracks)if(!state.tracks.some(x=>x.id===t.id))state.tracks.push(t);
+      const ids=tracks.map(t=>t.id);if(!ids.length)throw Error('Esta pasta não tem músicas disponíveis.');
+      explorerControls?.cancelQueue();let queue=state.queue;
+      for(const id of action==='next'?[...ids].reverse():ids)queue=addToQueue(queue,id,{currentId:state.currentId,next:action==='next'});
+      commitQueue(queue,{manual:true,addedIds:ids,message:'Pasta adicionada à fila.'});if(!current()){state.currentId=ids[0];loadCurrent();}
+    }
+  });
+  globalThis.__ondaMenuBack=()=>{for(const id of ['delete-device-dialog','v2-menu-details','track-menu','folder-action-menu']){const d=$(id);if(d?.open){d.close();return true;}}return false;};
+  const folderSelector='[data-menu-folder],[data-v2-folder-menu],[data-v2-folder],.is-starred-folder[data-open-group],[data-open-folder],[data-tree-child]';
+  bindLongPress(document.body,{selector:folderSelector,idOf:target=>resolveFolder(target)?'folder':null,onHold:(_,target)=>{const f=resolveFolder(target);if(f)folderMenu.open(f);}});
+  document.addEventListener('click',event=>{const trigger=event.target.closest('[data-v2-folder-menu],summary[data-menu-folder]');if(!trigger)return;const f=resolveFolder(trigger);if(!f)return;event.preventDefault();event.stopImmediatePropagation();folderMenu.open(f);},true);
+
   const labs=setupLabs({escape,icon,notify:toast});
   registerAudioLabPro({labs,media:audio,notify:toast});
   registerAudioLab({labs,media:audio,notify:toast});
