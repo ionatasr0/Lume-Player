@@ -44,6 +44,27 @@ function init(){
  assert.equal(await page.locator('#onda-labs').evaluate(e=>e.open),true);
  await page.locator('#labs-back').click();await page.waitForFunction(()=>window.nativeHomes.at(-1).active);
  }}
+ // Geometry must describe layout, not the translated/scaled visual box of a web transition.
+ await page.setViewportSize({width:390,height:844});await page.waitForTimeout(100);
+ const stableRect=await page.evaluate(()=>window.nativeHomes.at(-1).rect);
+ for(const transform of ['translateX(-34px)','translateX(56px)','translateY(12px) scale(.97)']){
+   await page.locator('#home-screen').evaluate((e,t)=>{e.style.transform=t;},transform);
+   await page.waitForTimeout(80);
+   const actual=await page.evaluate(()=>window.nativeHomes.at(-1).rect);
+   assert.deepEqual(actual,stableRect,'native viewport must ignore web transition: '+transform);
+ }
+ await page.locator('#home-screen').evaluate(e=>{e.style.transform='';});
+ // Exercise real navigation with animations enabled, repeatedly in both orientations.
+ await page.evaluate(()=>{const e=document.getElementById('settings-animations');e.checked=true;e.dispatchEvent(new Event('change'));});
+ for(const size of [{width:390,height:844},{width:844,height:390}]){
+   await page.setViewportSize(size);await page.waitForTimeout(100);
+   const expected=await page.evaluate(()=>window.nativeHomes.at(-1).rect);
+   for(let i=0;i<3;i++){
+     await page.locator('#section-files').click();await page.locator('#section-home').click();
+     await page.waitForTimeout(400);
+     assert.deepEqual(await page.evaluate(()=>window.nativeHomes.at(-1).rect),expected,'stable after animated return');
+   }
+ }
  const transport=await page.evaluate(()=>JSON.stringify(window.commands));
  await page.evaluate(()=>window.__ondaComposeHomeAction('files',''));await page.waitForFunction(()=>!window.nativeHomes.at(-1).active);
  assert.equal(await page.locator('body').getAttribute('data-section'),'files');
@@ -53,5 +74,5 @@ function init(){
  await page.waitForFunction(()=>!document.body.classList.contains('compose-home-active'));
  assert.equal(await page.locator('#home-screen').evaluate(e=>getComputedStyle(e).visibility),'visible');
  assert.equal(await page.evaluate(()=>JSON.stringify(window.commands)),transport);
- assert.deepEqual(errors,[]);console.log(JSON.stringify({cases:9,defaultOff:true,acknowledgedHandoff:true,staleAckIgnored:true,labsReturn:true,htmlFallback:true,transportChanges:0,errors}));
+ assert.deepEqual(errors,[]);console.log(JSON.stringify({cases:9,transformCases:3,animatedReturns:6,defaultOff:true,acknowledgedHandoff:true,staleAckIgnored:true,labsReturn:true,htmlFallback:true,transportChanges:0,errors}));
  }finally{await browser?.close();await new Promise(r=>server.close(r));}})().catch(e=>{console.error(e);process.exitCode=1;});

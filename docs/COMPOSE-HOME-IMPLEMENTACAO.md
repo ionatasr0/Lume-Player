@@ -56,3 +56,13 @@ Os conflitos iniciais de intermediários Kotlin/DEX foram resolvidos com build l
 Antes de tornar o modo padrão, testar no celular: habilitar/desabilitar; rotação com e sem faixa tocando; miniplayer expandido/recolhido; navegação e swipe iniciados no cartão; toque longo; menus e diálogos; Labs/Fade/Audio Lab/Pro; player expandido; retorno de outro aplicativo; TalkBack; escala de fonte; permissões e seleção de pastas. Conferir que não aparece duplicação, corte ou sobreposição no dispositivo. Ajustes de paridade fina e migração de Sua Onda/hotbar/cabeçalho ficam para uma etapa posterior. Não há alegação de ganho de desempenho.
 
 A publicação remota continua pendente: o envio foi bloqueado na etapa anterior e esta continuação não foi tratada como autorização explícita para repetir o push.
+
+## Correção do deslocamento intermitente — 27/10/2026
+
+Os prints do usuário mostraram uma Home sem margem esquerda e mais estreita, enquanto o cabeçalho/miniplayer/hotbar mantinham suas posições. Reproduzido no Chromium: ao aplicar a translação de entrada de -34 CSS px, o contrato antigo mudava x de 20 para zero e largura de 350 para 336. `getBoundingClientRect` da Home incluía a transformação visual temporária e a ponte retinha essa geometria após o fim da animação.
+
+A medição agora usa o stage estacionário com offsets e largura de layout da Home, sem suas transformações de entrada/arraste. Um ResizeObserver atualiza a região quando o stage muda de tamanho. Âncora não suportada mantém o fallback HTML. Não houve alteração de áudio, estilo dos cartões ou implementação Kotlin nesta correção.
+
+O teste novo falhou na versão anterior e passou após a mudança. Cobre três transformações (translação nos dois sentidos e escala/translação vertical), seis retornos reais com animações ligadas em duas orientações, mais as nove combinações de tema/dimensão e os fluxos existentes de Labs/fallback. 322 testes JavaScript e 239 testes Android passaram; assembleDebug/testDebugUnitTest/lintDebug concluíram com BUILD SUCCESSFUL. Assinatura, zipalign e correspondência do asset corrigido dentro do APK verificados. Sem novo teste físico: o teste automatizado reproduz o mecanismo, mas o APK deve ser confirmado no aparelho do usuário.
+
+Pacote: `Onda-Player-Compose-Home-Correcao-Layout.apk`. SHA-256: `1c1b43e0c744b68b9b4b034b77909b1e2dcb2437ed46cdbde2293e95f3136b8d`.
