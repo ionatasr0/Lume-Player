@@ -21,7 +21,7 @@ export function setupAmbient({panel,getTrack,initial,motionEnabled}){
     const next=1-current;
     // Primeira capa (fundo ainda vazio): aparece rápido. Troca de capa: crossfade longo (--dur-ambient).
     host.dataset.swap=layers[current].classList.contains('is-visible')?'crossfade':'first';
-    layers[next].style.backgroundImage=value?`url("${value.url}")`:'none';
+    layers[next].style.backgroundImage=value?`linear-gradient(165deg,rgb(${value.rgb.join(" ")}),var(--color-bg))`:'none';
     // The lower-resolution raster already contains the blur and muted saturation.
     // 0.14.2: duração e easing vêm dos tokens de movimento (--dur-ambient em android-motion.css).
     for(const layer of layers)layer.style.transition=motionEnabled()?'':'none';
@@ -41,13 +41,8 @@ export function setupAmbient({panel,getTrack,initial,motionEnabled}){
         const sample=document.createElement('canvas');sample.width=sample.height=32;
         const ctx=sample.getContext('2d',{willReadFrequently:true});ctx.drawImage(image,0,0,32,32);
         const rgb=averageColor(ctx.getImageData(0,0,32,32).data);
-        const raster=document.createElement('canvas');raster.width=raster.height=128;
-        const paint=raster.getContext('2d');paint.fillStyle=`rgb(${(rgb||[32,38,30]).join(',')})`;paint.fillRect(0,0,128,128);
-        // 1.0 beta: capa viva, como nos players de referência (antes saturate 70% deixava o fundo barrento).
-        paint.filter='blur(16px) saturate(150%)';
-        const scale=Math.max(176/image.naturalWidth,176/image.naturalHeight),w=image.naturalWidth*scale,h=image.naturalHeight*scale;
-        paint.drawImage(image,(128-w)/2,(128-h)/2,w,h);
-        const value=rgb?{rgb,url:raster.toDataURL('image/jpeg',.8)}:null;
+        // V2: retain only a small palette; no blurred artwork raster or data URL.
+        const value=rgb?{rgb}:null;
         cache.set(next,value);if(cache.size>12)cache.delete(cache.keys().next().value);apply(value);
       }catch{apply(null);}
     };

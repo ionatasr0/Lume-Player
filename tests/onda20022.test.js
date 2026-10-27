@@ -38,7 +38,7 @@ test('identidade oficial: paletas centralizadas, marca verde e controles sem cor
   const files=readdirSync(path.join(root,'app/src/main/assets/www')).filter(f=>f.endsWith('.css')&&f!=='design-tokens.css');
   for(const f of files)assert.doesNotMatch(www(f).replace(/\/\*[\s\S]*?\*\//g,''),/#[0-9a-fA-F]{3,8}\b/,f+' usa tokens');
   const tokens=www('design-tokens.css');
-  assert.match(tokens,/--color-bg:#000000;/);assert.match(tokens,/--color-brand:#C8E77A;/);
+  assert.match(tokens,/--color-bg:#000000;/);assert.match(tokens,/--color-brand:#C5F06A;/,'V2 atualiza o verde da marca e preserva o fundo AMOLED');
   assert.match(tokens,/:root\[data-theme=classic\]/);assert.match(tokens,/--color-bg:#FFFFFF;/);
   assert.match(tokens,/--color-action:#FFFFFF;/);assert.match(tokens,/--color-action:#111111;/);
   assert.match(www('android-neutral.css'),/svg:has\(>\[data-logo-wave\]\)/);
@@ -50,7 +50,7 @@ test('Minha Biblioteca no estilo coleção: categorias, voltar e playlists em li
   for(const f of ['playlists','albums','all','artists','starred','favorites'])assert.match(html,new RegExp(`data-collection="${f}"`));
   assert.doesNotMatch(html,/data-collection="folders"/,'2026: Pastas é aba da barra, não categoria da Biblioteca');
   assert.doesNotMatch(html,/collection-recent|Atividade recente/,'0.14.15: sem Atividade recente');assert.match(html,/id="library-back"/);assert.match(html,/id="playlist-create"[^>]*hidden>.*Criar…/);
-  assert.match(app,/filter:'collection'/,'abre na coleção');assert.match(app,/collection:'Minha Biblioteca', all:'Músicas'/);
+  assert.match(app,/filter:'collection'/,'abre na coleção');assert.match(app,/collection:'Biblioteca', all:'Músicas'/);
   assert.match(app,/const tracks = collectionMode\|\|videoMode \? \[\] : viewTracks\(\);/,'coleção não monta a lista inteira');
   assert.match(www('playlist-ui.js'),/<small class="playlist-card-by">por você<\/small>/);
   assert.match(www('android-neutral.css'),/\.library-tabs\{display:none!important\}/);

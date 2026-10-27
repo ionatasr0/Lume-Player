@@ -1,8 +1,8 @@
-/* Onda 2026 — design: barra de 5 abas só com ícones, Pastas em árvore, Biblioteca por artista/gênero e miniplayer.
+/* Onda 2026 — design: barra V2 só com ícones, Pastas em árvore, Biblioteca por artista/gênero e miniplayer.
    Carregado por último. Cores só por variáveis do tema; tudo que anima usa transform/opacity. */
 
-/* Barra de baixo: Início · Pastas · Biblioteca · Configurações · Pesquisar. Os nomes ficam para leitores de tela. */
-.section-navigation.is-icon-bar{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:2px;min-height:0;padding:6px 8px}
+/* Barra de baixo: Sua Onda · Início · Biblioteca · Ajustes. Os nomes ficam para leitores de tela. */
+.section-navigation.is-icon-bar{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:2px;min-height:0;padding:6px 8px}
 .section-navigation.is-icon-bar>button{flex-direction:column;justify-content:center;align-items:center;gap:0;min-width:0;min-height:44px;height:44px;padding:0;border-radius:var(--radius-control);font-size:0;color:var(--muted)}
 .section-navigation.is-icon-bar>button>svg,.section-navigation.is-icon-bar>button:first-child>svg{width:24px;height:24px;margin:0}
 .section-navigation.is-icon-bar>button.active{background:var(--accent-dark);color:var(--text)}
@@ -33,8 +33,8 @@
 /* Miniplayer 2026: dois cartões no dock (miniplayer e barra), fundo com um toque da cor da capa,
    progresso numa linha fina sem bolinha. A cor muda uma vez por capa; nada é recalculado por quadro. */
 .bottom-dock.has-standalone-nav{display:flex;flex-direction:column;gap:6px;padding:0;overflow:visible;background:transparent;border-color:transparent;box-shadow:var(--shadow-none);-webkit-backdrop-filter:none;backdrop-filter:none}
-.bottom-dock.has-standalone-nav #player-bar{border:1px solid color-mix(in srgb,rgb(var(--mini-art,128 128 128)) 22%,var(--onda-surface-border));border-radius:var(--radius-card);
-  background:linear-gradient(100deg,color-mix(in srgb,rgb(var(--mini-art,128 128 128)) 20%,var(--dock-surface)),var(--dock-surface) 70%);box-shadow:var(--shadow-none);overflow:hidden}
+.bottom-dock.has-standalone-nav #player-bar{border:1px solid var(--color-mini-border);border-radius:var(--radius-card);
+  background:var(--color-mini-surface);box-shadow:var(--shadow-none);overflow:hidden}
 .bottom-dock .section-navigation.is-icon-bar{border:1px solid var(--onda-surface-border);border-radius:var(--radius-card);background:var(--dock-surface);box-shadow:var(--shadow-none)}
 .bottom-dock.has-standalone-nav .player .player-art-button,.bottom-dock.has-standalone-nav .player .player-art-button>img{border-radius:var(--radius-cover-mini)}
 .bottom-dock.has-standalone-nav .now-playing-text strong,.bottom-dock.has-standalone-nav .now-playing-text span{display:block;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}

@@ -55,14 +55,20 @@ class OndaPlayerActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         val view = OndaComposeExperiment.createHostView(this, R.id.onda_player_native)
         setContentView(view)
+        androidx.core.view.WindowCompat.setDecorFitsSystemWindows(window,false)
+        androidx.core.view.WindowCompat.getInsetsController(window,view).apply {
+            isAppearanceLightStatusBars=OndaTheme.clean(intent.getStringExtra("theme"))=="light"
+            isAppearanceLightNavigationBars=isAppearanceLightStatusBars
+        }
         view.setContent { Player() }
     }
     @Composable private fun Player() {
-        var snapshot by remember { mutableStateOf(JSONObject(PlaybackService.snapshot)) }
-        var queue by remember { mutableStateOf(JSONArray(PlaybackService.queueSnapshot)) }
+        var snapshotRaw by remember { mutableStateOf(PlaybackService.snapshot) }
+        var queueRaw by remember { mutableStateOf(PlaybackService.queueSnapshot) }
+        val snapshot=remember(snapshotRaw){JSONObject(snapshotRaw)}
+        val queue=remember(queueRaw){JSONArray(queueRaw)}
         var menu by remember { mutableStateOf(false) }
         var lyrics by remember { mutableStateOf(false) }
-        var queueOpen by remember { mutableStateOf(false) }
         var timer by remember { mutableStateOf(false) }
         DisposableEffect(lyrics) {
             val callback=object:OnBackPressedCallback(lyrics){override fun handleOnBackPressed(){lyrics=false}}
@@ -76,26 +82,27 @@ class OndaPlayerActivity : ComponentActivity() {
         LaunchedEffect(Unit) {
             while(isActive) {
                 if(!lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)){delay(250);continue}
-                snapshot = JSONObject(PlaybackService.snapshot)
-                val raw = PlaybackService.queueSnapshot
-                if(raw != queue.toString()) queue = JSONArray(raw)
-                delay(250)
+                snapshotRaw = PlaybackService.snapshot
+                queueRaw = PlaybackService.queueSnapshot
+                delay(500)
             }
         }
         val id = snapshot.optString("id")
-        val track = (0 until queue.length()).mapNotNull { queue.optJSONObject(it) }.find { it.optString("id") == id }
-            ?: remember(id) { NativeSessionStore.read(this).track ?: JSONObject() }
-        var art by remember(id) { mutableStateOf<ImageBitmap?>(null) }
-        var accent by remember(id) { mutableStateOf(base) }
-        LaunchedEffect(id) {
+        val all = remember(queue) { (0 until queue.length()).mapNotNull { queue.optJSONObject(it) } }
+        val track = remember(all,id) { all.find { it.optString("id") == id }
+            ?: NativeSessionStore.read(this).track ?: JSONObject() }
+        var art by remember { mutableStateOf<ImageBitmap?>(null) }
+        var accent by remember { mutableStateOf(base) }
+        LaunchedEffect(id,track.optString("lastModified"),track.optString("fileSize")) {
             if(MainActivity.validId(id)) {
                 val result = withContext(Dispatchers.IO) {
                     val key="$id|${track.optString("lastModified")}|${track.optString("fileSize")}"
                     artwork.get(key)?.let{return@withContext it}
                     try { AudioArt.open(this@OndaPlayerActivity,id,"1024",track.optString("lastModified")).data?.use { stream ->
                         BitmapFactory.decodeStream(stream)?.let { bitmap ->
-                            val sample = android.graphics.Bitmap.createScaledBitmap(bitmap,1,1,true)
-                            val color = Color(sample.getPixel(0,0)); if(sample!==bitmap)sample.recycle()
+                            val sample = android.graphics.Bitmap.createScaledBitmap(bitmap,32,32,true)
+                            val pixels=IntArray(1024);sample.getPixels(pixels,0,32,0,0,32,32)
+                            val color=Color(PlayerArtworkPalette.average(pixels));if(sample!==bitmap)sample.recycle()
                             (bitmap.asImageBitmap() to color).also{artwork.put(key,it)}
                         }
                     } } catch (_: Exception) { null }
@@ -104,14 +111,19 @@ class OndaPlayerActivity : ComponentActivity() {
                 accent = result?.second ?: base
             }
         }
-        val background by animateColorAsState(if(light) base else Color(android.graphics.Color.rgb(
-            (accent.red*90).toInt(),(accent.green*90).toInt(),(accent.blue*90).toInt())),label="art palette")
+        val backgroundStyle=intent.getStringExtra("background")?:"dynamic"
+        val intensity=if(backgroundStyle=="off")0f else if(backgroundStyle=="reduced") .3f else if(light).35f else .75f
+        val paletteTarget=remember(base,accent,intensity,light){
+            var value=androidx.compose.ui.graphics.lerp(base,accent,intensity)
+            if(!light)while(value.luminance()>.16f)value=androidx.compose.ui.graphics.lerp(Color.Black,value,.9f)
+            value
+        }
+        val background by animateColorAsState(paletteTarget,tween(if(intent.getBooleanExtra("motion",true))380 else 0),label="art palette")
         val position = snapshot.optDouble("position",0.0).toFloat()
         val duration = snapshot.optDouble("duration",0.0).toFloat().coerceAtLeast(0f)
-        val all = (0 until queue.length()).mapNotNull { queue.optJSONObject(it) }
-        val index = all.indexOfFirst { it.optString("id") == id }
+        val index = remember(all,id){all.indexOfFirst { it.optString("id") == id }}
         val next = when { snapshot.optString("repeat")=="one" -> track; index+1 < all.size -> all.getOrNull(index+1); snapshot.optString("repeat")=="all" -> all.firstOrNull(); else -> null }
-        val nextArt by produceState<ImageBitmap?>(null,next?.optString("id")) {
+        val nextArt by produceState<ImageBitmap?>(null,next?.optString("id"),next?.optString("lastModified")) {
             val nextId=next?.optString("id").orEmpty()
             value=withContext(Dispatchers.IO){
                 if(!MainActivity.validId(nextId))null else try {
@@ -120,64 +132,17 @@ class OndaPlayerActivity : ComponentActivity() {
             }
         }
         Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(background,base))).systemBarsPadding()) {
-            Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal=20.dp),horizontalAlignment=Alignment.CenterHorizontally) {
-                Box(Modifier.padding(top=10.dp,bottom=14.dp).size(36.dp,4.dp).background(text.copy(alpha=.3f),RoundedCornerShape(4.dp)))
-                Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
-                    Button("⌄","Minimizar",text,true){ finish() }
-                    Column(Modifier.weight(1f),horizontalAlignment=Alignment.CenterHorizontally) {
-                        Label("TOCANDO DE",text.copy(alpha=.7f),11)
-                        Label(intent.getStringExtra("origin") ?: "Onda Player",text,16,true)
-                    }
-                    Button("EQ","Audio Lab",text,true){route("eq",id)}
-                }
-                Spacer(Modifier.height(30.dp))
-                Box(Modifier.widthIn(max=420.dp).fillMaxWidth(.89f).aspectRatio(1f).clip(RoundedCornerShape(28.dp)).background(background),contentAlignment=Alignment.Center) {
-                    if(art!=null) Image(art!!,"Capa de "+track.optString("title"),Modifier.fillMaxSize(),contentScale=androidx.compose.ui.layout.ContentScale.Crop)
-                    else Canvas(Modifier.size(110.dp)){val path=Path().apply{moveTo(0f,size.height*.5f);cubicTo(size.width*.25f,-size.height*.4f,size.width*.25f,size.height*1.4f,size.width*.5f,size.height*.5f);cubicTo(size.width*.7f,-size.height*.3f,size.width*.8f,size.height*.2f,size.width,size.height*.3f)};drawPath(path,text.copy(alpha=.6f),style=Stroke(9.dp.toPx(),cap=StrokeCap.Round))}
-                }
-                Spacer(Modifier.height(30.dp))
-                Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
-                    Box(Modifier.weight(1f).basicMarquee()) { Label(track.optString("title"),text,27,true) }
-                    Button(if(snapshot.optBoolean("favorite")) "♥" else "♡","Favorito",text){command("favorite_toggle")}
-                    Button("•••","Mais opções",text){menu=true}
-                }
-                Label(listOf(track.optString("artist"),track.optString("format"),track.optInt("sampleRate").takeIf{it>0}?.let{ "%.1f kHz".format(java.util.Locale.forLanguageTag("pt-BR"),it/1000.0) }.orEmpty()).filter{it.isNotBlank()}.joinToString(" · "),text.copy(alpha=.75f),16)
-                Spacer(Modifier.height(24.dp))
-                Box(Modifier.fillMaxWidth().height(30.dp).pointerInput(duration) { detectHorizontalDragGestures { change,_ ->
-                    change.consume();command("seek",JSONObject().put("position",(change.position.x/size.width*duration*1000).toLong().coerceAtLeast(0)))
-                } }.pointerInput(duration) { detectTapGestures { command("seek",JSONObject().put("position",(it.x/size.width*duration*1000).toLong())) } },contentAlignment=Alignment.CenterStart) {
-                    Box(Modifier.fillMaxWidth().height(4.dp).background(text.copy(alpha=.25f),RoundedCornerShape(4.dp)))
-                    Box(Modifier.fillMaxWidth(if(duration>0)(position/duration).coerceIn(0f,1f) else 0f).height(4.dp).background(text,RoundedCornerShape(4.dp)))
-                }
-                Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween){Label(clock(position),text,12);Label(clock(duration),text,12)}
-                Row(Modifier.fillMaxWidth().padding(vertical=18.dp),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=Alignment.CenterVertically) {
-                    Button("⤨","Aleatório",text, snapshot.optBoolean("shuffle")){command("shuffle_toggle")}
-                    Button("◀|","Anterior",text){command("previous")}
-                    Button(if(snapshot.optBoolean("playing")) "Ⅱ" else "▶","Reproduzir ou pausar",text,true,76){command(if(snapshot.optBoolean("playing"))"pause" else "play")}
-                    Button("|▶","Próxima",text){command("next")}
-                    Button(if(snapshot.optString("repeat")=="one") "↻1" else "↻","Repetir",text,snapshot.optString("repeat")!="off") { command("queue",JSONObject().put("repeat",when(snapshot.optString("repeat")){"off"->"all";"all"->"one";else->"off"})) }
-                }
-                Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(text.copy(alpha=.07f)).clickable {queueOpen=true}.padding(12.dp),verticalAlignment=Alignment.CenterVertically) {
-                    Box(Modifier.size(52.dp).clip(RoundedCornerShape(14.dp)).background(background),contentAlignment=Alignment.Center){if(nextArt!=null)Image(nextArt!!,"Capa da próxima faixa",Modifier.fillMaxSize(),contentScale=androidx.compose.ui.layout.ContentScale.Crop)}
-                    Spacer(Modifier.width(12.dp))
-                    Column(Modifier.weight(1f)) {
-                    Label("A SEGUIR",text.copy(alpha=.7f),11,true)
-                    Label(next?.optString("title") ?: "Fim da fila",text,17,true)
-                    Label(next?.optString("artist").orEmpty(),text.copy(alpha=.7f),14)
-                    }
-                    Button("|▶","Abrir fila",text){queueOpen=true}
-                }
-                Spacer(Modifier.height(26.dp))
-            }
-            if(queueOpen) Dialog(onDismissRequest={queueOpen=false}) {
-                Column(Modifier.fillMaxWidth().heightIn(max=600.dp).background(base,RoundedCornerShape(24.dp)).padding(20.dp)) {
-                    Label("Fila de reprodução",text,20,true)
-                    LazyColumn(Modifier.weight(1f,false)) {itemsIndexed(all){_,item->
-                        Column(Modifier.fillMaxWidth().clickable {command("play",JSONObject().put("track",item));queueOpen=false}.padding(vertical=14.dp)) {Label(item.optString("title"),text,17,item.optString("id")==id);Label(item.optString("artist"),text.copy(alpha=.7f),14)}
-                    }}
-                    Button("⌄","Fechar fila",text){queueOpen=false}
-                }
-            }
+            ExpandedPlayerScreen(
+                ExpandedPlayerState.read(snapshot,track,next),art,nextArt,background,base,text,
+                intent.getStringExtra("origin")?:"Onda Player",intent.getBooleanExtra("motion",true),
+                onAction={ action -> when(action) {
+                    "more"->menu=true
+                    "eq","queue"->route(action,id)
+                    "favorite"->command("favorite_toggle")
+                    "shuffle"->command("shuffle_toggle")
+                    "repeat"->command("queue",JSONObject().put("repeat",when(snapshot.optString("repeat")){"off"->"all";"all"->"one";else->"off"}))
+                    else->command(action)
+                } },onSeek={command("seek",JSONObject().put("position",it))},onClose={finish()})
             if(timer) Dialog(onDismissRequest={timer=false}) {
                 Column(Modifier.fillMaxWidth().background(base,RoundedCornerShape(24.dp)).padding(20.dp)) {
                     Label("Timer de sono",text,20,true)

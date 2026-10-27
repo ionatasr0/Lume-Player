@@ -72,8 +72,12 @@ export function setupPlayerTools({sheet,more,playlist,getTrack,media,actions={},
   for(const chip of sheet.querySelectorAll('[data-boost]'))chip.addEventListener('click',()=>{media.setBoost?.(Number(chip.dataset.boost));render();});
   media.addEventListener?.('audioextraschange',render);
   for(const button of sheet.querySelectorAll('[data-player-option]'))button.addEventListener('click',()=>{
-    const action=actions[button.dataset.playerOption];if(!action)return;
-    sheet.close();action(getTrack());
+    const key=button.dataset.playerOption,track=getTrack();
+    const shortcuts={lyrics:'[data-lyrics-toggle]',sleep:'[data-sleep-timer]',playlist:'[data-player-playlist]'};
+    if(shortcuts[key]){sheet.close();document.querySelector('#expanded-player '+shortcuts[key])?.click();return;}
+    if(key==='folder'||key==='artist'){sheet.close();if(track)globalThis.__ondaNativePlayerAction?.(key,track.id);return;}
+    const action=actions[key];if(!action)return;
+    sheet.close();action(track);
   });
   media.addEventListener?.('ratechange',render);
   render();

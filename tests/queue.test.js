@@ -46,3 +46,33 @@ test('the active equalizer keeps exactly ten bounded independent gains and valid
   const eq=cleanEqualizer({enabled:true,gains:[99,-99,2.5,'invalid',Infinity]});assert.equal(eq.enabled,true);assert.equal(eq.gains.length,10);assert.deepEqual(eq.gains.slice(0,5),[12,-12,2.5,0,0]);
   assert.equal(cleanEqualizer({enabled:'true'}).enabled,false);assert.equal(cleanEqualizer(null).enabled,false);
 });
+
+
+// Presentation must never label a mixed or unknown source as a single folder.
+import {queuePresentation,manualQueueSnapshot,restoreManualQueue} from '../app/src/main/assets/www/android-queue-pages.js';
+test('queue presentation separates current, future and previous without changing order',()=>{
+ const ids=['a','b','c'],tracks=ids.map(id=>({id,title:id,nativeSource:{provider:'mediastore',volume:'external_primary',relativePath:'Music/Forró/'}}));
+ const value=queuePresentation(ids,tracks,'b');assert.equal(value.current.id,'b');assert.deepEqual(value.next,['c']);assert.deepEqual(value.previous,['a']);assert.equal(value.folder,'Forró');assert.deepEqual(ids,['a','b','c']);
+ assert.deepEqual(queuePresentation(ids,tracks,'c').next,[]);
+});
+test('queue presentation refuses invented folder provenance for mixed or missing sources',()=>{
+ const tracks=[{id:'a',nativeSource:{provider:'mediastore',relativePath:'Music/A/'}},{id:'b',nativeSource:{provider:'mediastore',relativePath:'Music/B/'}}];
+ assert.equal(queuePresentation(['a','b'],tracks,null).folder,null);assert.equal(queuePresentation(['a','x'],[{id:'a'}],null).folder,null);
+});
+
+
+test('manual queue provenance records only explicit members and survives a reordered bookmark',()=>{
+ const record=manualQueueSnapshot(['a','b','c'],['c','c','missing']);assert.deepEqual(record.manual,['c']);assert.deepEqual(restoreManualQueue(record,['c','a','b']),['c']);
+ assert.deepEqual(restoreManualQueue(record,['a','b']),[]);assert.deepEqual(restoreManualQueue(null,['a']),[]);
+});
+test('manual provenance does not infer additions in legacy or malformed settings',()=>{
+ for(const record of [{manual:['a']},{version:2,queue:['a'],manual:['a']},{version:1,queue:['a','a'],manual:['a']},{version:1,queue:['a'],manual:[4]}])assert.deepEqual(restoreManualQueue(record,['a']),[]);
+});
+test('queue presentation labels explicit manual songs without reordering playback or borrowing their folder',()=>{
+ const tracks=[{id:'a'},{id:'b',nativeSource:{provider:'mediastore',relativePath:'Music/Manual/'}},{id:'c',nativeSource:{provider:'mediastore',relativePath:'Music/Base/'}}];
+ const ids=['a','b','c'],model=queuePresentation(ids,tracks,'a',['b']);assert.deepEqual(model.next,['b','c']);assert.deepEqual(model.manual,['b']);assert.deepEqual(model.automatic,['c']);assert.equal(model.folder,'Base');assert.deepEqual(ids,['a','b','c']);
+});
+test('removal and clearing prune provenance while playback advancement does not relabel other tracks',()=>{
+ const record=manualQueueSnapshot(['a','b','c'],['b']);assert.deepEqual(manualQueueSnapshot(['a','c'],record.manual).manual,[]);assert.deepEqual(manualQueueSnapshot(['a'],[]).manual,[]);
+ assert.deepEqual(queuePresentation(['a','b','c'],[{id:'a'},{id:'b'},{id:'c'}],'b',record.manual).manual,[]);
+});

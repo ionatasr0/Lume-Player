@@ -38,6 +38,10 @@ class OndaMusicFileActivity : ComponentActivity() {
     private var fields by mutableStateOf(MusicFileFields())
     private var pending: (() -> Unit)? = null
     private val result = JSONObject()
+    private var deleteOnly = false
+    private var deleteWasPlaying = false
+    private var deleteHeld = false
+    private var deletedSuccessfully = false
 
     private val systemRequest = registerForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) { answer ->
         val next = pending; pending = null
@@ -56,6 +60,22 @@ class OndaMusicFileActivity : ComponentActivity() {
         val id = track.optString("id")
         result.put("id", id)
         access = MusicFileAccess(applicationContext, id)
+        deleteOnly = intent.getBooleanExtra(EXTRA_DELETE, false)
+        if (deleteOnly) {
+            if (savedInstanceState != null) { show("Exclusão interrompida. Tente novamente pelo menu.", true); return }
+            // This mode has no editor/Compose screen. The WebView already confirmed the action.
+            if (!MainActivity.validId(id) || track.optBoolean("demo") || track.optBoolean("video")) { show("Arquivo inválido para exclusão.", true); return }
+            worker.execute {
+                val found = try { access.target() } catch (_: Exception) { null }
+                main.post {
+                    if (isFinishing || isDestroyed) return@post
+                    if (found == null) { show("O arquivo não está acessível. Confira a permissão.", true); return@post }
+                    target = found
+                    try { delete() } catch (e: RuntimeException) { show(e.message ?: "Não foi possível excluir o arquivo.", true) }
+                }
+            }
+            return
+        }
         val root = FrameLayout(this).apply { setBackgroundColor(palette.background) }
         val view = OndaComposeExperiment.createHostView(this, R.id.onda_music_file)
         root.addView(view, FrameLayout.LayoutParams(-1, -1))
@@ -152,12 +172,12 @@ class OndaMusicFileActivity : ComponentActivity() {
         val current = target ?: return
         if (current is MusicFileAccess.Target.Plain && current.owned) { finishDeleted(false); return }
         if (current is MusicFileAccess.Target.Media && access.trashAvailable(current) && android.os.Build.VERSION.SDK_INT >= 30) {
-            PlaybackService.holdForFile(access.id)
+            holdForDelete()
             pending = { finishDeleted(true) }
             launch(access.trashRequest(current)); return
         }
         authorize(current) {
-            PlaybackService.holdForFile(access.id)
+            holdForDelete()
             perform("Excluindo…", { access.delete(current) }, retry = ::deleteAgain) { finishDeleted(false) }
         }
     }
@@ -165,6 +185,7 @@ class OndaMusicFileActivity : ComponentActivity() {
     private fun deleteAgain() { state = state.copy(confirmDelete = false); delete() }
 
     private fun finishDeleted(trash: Boolean) {
+        deletedSuccessfully = true
         result.put("deleted", true).put("trash", trash); publish()
         Toast.makeText(this, if (trash) "Arquivo enviado para a lixeira do Android." else "Arquivo excluído.", Toast.LENGTH_SHORT).show()
         finish()
@@ -182,7 +203,7 @@ class OndaMusicFileActivity : ComponentActivity() {
 
     private fun launch(sender: IntentSender) {
         try { systemRequest.launch(IntentSenderRequest.Builder(sender).build()) }
-        catch (_: ActivityNotFoundException) { pending = null; show("O Android não mostrou o pedido de autorização.", true) }
+        catch (_: RuntimeException) { pending = null; show("O Android não mostrou o pedido de autorização.", true) }
     }
 
     /** Executa no fundo; pausa a música se for a que está tocando e a reabre no mesmo ponto depois. */
@@ -197,7 +218,7 @@ class OndaMusicFileActivity : ComponentActivity() {
                 val value = outcome.getOrNull()
                 val request = value?.request
                 if (request != null) { pending = retry; launch(request); return@post }
-                PlaybackService.reopenAfterFile(access.id, wasPlaying)
+                if (!deleteOnly) PlaybackService.reopenAfterFile(access.id, wasPlaying)
                 if (value != null) done(value.record)
                 else show(outcome.exceptionOrNull()?.message?.takeIf { it.isNotBlank() } ?: "Não foi possível alterar o arquivo. Nada foi mudado.", true)
             }
@@ -217,20 +238,38 @@ class OndaMusicFileActivity : ComponentActivity() {
 
     private fun publish() { setResult(Activity.RESULT_OK, Intent().putExtra(EXTRA_RESULT, result.toString())) }
 
-    private fun show(message: String, error: Boolean = false) { state = state.copy(message = message, error = error, busy = false) }
+    private fun holdForDelete() {
+        if (deleteOnly && !deleteHeld) { deleteWasPlaying = PlaybackService.holdForFile(access.id); deleteHeld = true }
+        else if (!deleteOnly) PlaybackService.holdForFile(access.id)
+    }
 
-    override fun onDestroy() { worker.shutdown(); super.onDestroy() }
+    private fun show(message: String, error: Boolean = false) {
+        state = state.copy(message = message, error = error, busy = false)
+        if (deleteOnly && error) { Toast.makeText(this, message, Toast.LENGTH_LONG).show(); finish() }
+    }
+
+    override fun onDestroy() {
+        if (deleteOnly && deleteHeld && !deletedSuccessfully) PlaybackService.reopenAfterFile(access.id, deleteWasPlaying)
+        worker.shutdown(); super.onDestroy()
+    }
 
     companion object {
+        const val EXTRA_DELETE = "deleteFromMenu"
         const val EXTRA_TRACK = "track"
         const val EXTRA_THEME = "theme"
         const val EXTRA_RESULT = "result"
         const val REQUEST = 63
 
         /** Ponte Java/WebView. true = abertura agendada. */
-        @JvmStatic fun open(activity: Activity, track: String?, theme: String?): Boolean {
+        @JvmStatic fun open(activity: Activity, track: String?, theme: String?): Boolean = start(activity, track, theme, false)
+
+        @JvmStatic fun deleteFromMenu(activity: Activity, track: String?, theme: String?): Boolean = start(activity, track, theme, true)
+
+        private fun start(activity: Activity, track: String?, theme: String?, delete: Boolean): Boolean {
             if (activity.isFinishing || activity.isDestroyed || track == null || track.length > 65536) return false
-            val intent = Intent(activity, OndaMusicFileActivity::class.java).putExtra(EXTRA_TRACK, track).putExtra(EXTRA_THEME, OndaTheme.clean(theme))
+            val payload = try { JSONObject(track) } catch (_: org.json.JSONException) { return false }
+            if (!MainActivity.validId(payload.optString("id")) || payload.optBoolean("demo") || payload.optBoolean("video")) return false
+            val intent = Intent(activity, OndaMusicFileActivity::class.java).putExtra(EXTRA_TRACK, track).putExtra(EXTRA_THEME, OndaTheme.clean(theme)).putExtra(EXTRA_DELETE, delete)
             activity.runOnUiThread {
                 if (!activity.isFinishing && !activity.isDestroyed) {
                     try { activity.startActivityForResult(intent, REQUEST) }

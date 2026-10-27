@@ -28,8 +28,12 @@ export function setupPlayerBeta({player,storage=globalThis.localStorage,landscap
   const more=doc.createElement('button');more.type='button';more.className='player-header-more';
   more.setAttribute('aria-label','Mais opções');more.setAttribute('data-no-player-swipe','');
   more.innerHTML='<svg aria-hidden="true"><use href="#i-more"/></svg>';
-  more.addEventListener('click',()=>player.querySelector('.expanded-bottom-tools [data-player-more]')?.click());
+  more.addEventListener('click',()=>player.querySelector('[data-player-more]')?.click());
   actions?.append(more);
+  // Reuse the original button and its listeners; only its presentation changes.
+  const trackMore=player.querySelector('[data-player-more]');
+  player.querySelector('.now-title-row')?.append(trackMore);
+
 
   // Na horizontal, a próxima faixa vira o quarto botão da fileira; o nó é o mesmo, então os listeners continuam.
   const tools=player.querySelector('.expanded-bottom-tools'),queixo=player.querySelector('#player-queixo');
@@ -37,7 +41,7 @@ export function setupPlayerBeta({player,storage=globalThis.localStorage,landscap
   const place=()=>{
     if(!tools||!queixo||!home)return;
     const wide=!!landscape?.matches;
-    if(wide&&queixo.parentNode!==tools)tools.append(queixo);
+    if(wide&&queixo.parentNode!==player.querySelector('.expanded-details'))player.querySelector('.expanded-details').append(queixo);
     else if(!wide&&queixo.parentNode!==home)home.insertBefore(queixo,anchor&&anchor.parentNode===home?anchor:null);
     player.dataset.betaLayout=wide?'landscape':'portrait';
   };

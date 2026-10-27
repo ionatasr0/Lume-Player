@@ -16,7 +16,7 @@ import java.lang.ref.WeakReference;
 import java.util.*;
 import org.json.JSONObject;
 
-public final class MainActivity extends Activity {
+public final class MainActivity extends androidx.activity.ComponentActivity {
   static boolean hasPlayableTrack(Context context,String id){
     return validId(id)&&(ExternalOpen.has(id)||NativeMusicFiles.uri(context,id)!=null||(!NativeMusicFiles.referenced(context,id)||NativeMusicFiles.legacyFallback(context,id))&&musicFile(context,id).isFile()||OndaVault.has(context,id));
   }
@@ -27,6 +27,8 @@ public final class MainActivity extends Activity {
   static volatile boolean visible;
   private final Handler main = new Handler(Looper.getMainLooper());
   private WebView web;
+  private ComposeHomeHost composeHome;
+  private volatile boolean nativePlayerOpen;
   private ValueCallback<Uri[]> fileCallback;
   private WebFullscreenController fullscreenController;
   private FrameLayout root;
@@ -171,6 +173,10 @@ public final class MainActivity extends Activity {
     });
     root.addView(web,new FrameLayout.LayoutParams(-1,-1));
     setContentView(root);
+    getOnBackPressedDispatcher().addCallback(this,new androidx.activity.OnBackPressedCallback(true){
+      @Override public void handleOnBackPressed(){handleBack();}
+    });
+    if((getApplicationInfo().flags & android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE)!=0) composeHome=new ComposeHomeHost(this,root,web);
     web.loadUrl(ORIGIN+"assets/www/index.html");
   }
 
@@ -222,6 +228,7 @@ public final class MainActivity extends Activity {
   @Override protected void onActivityResult(int request,int result,Intent data) {
     super.onActivityResult(request,result,data);
     if(request==81){
+      nativePlayerOpen=false;
       web.evaluateJavascript("window.__ondaNativePlayerResume?.()",null);
       if(result==RESULT_OK&&data!=null){
         String action=data.getStringExtra("player_action"),id=data.getStringExtra("track_id");
@@ -312,10 +319,9 @@ public final class MainActivity extends Activity {
     else musicDiscovery.error(id,"permission","Permita o acesso a músicas e áudios para buscar em Music e Download, ou escolha os arquivos manualmente.");
   }
   // Existing per-activity manifest opt-out keeps the WebView back bridge in use.
-  @android.annotation.SuppressLint("GestureBackNavigation")
-  @Override public void onBackPressed() {
+  private void handleBack() {
     if(fullscreenController!=null&&fullscreenController.isShowing()){hideFullscreen();return;}
-    web.evaluateJavascript("(()=>{const d=document.querySelector('dialog[open]');if(d){d.close();return true;}if(window.__ondaQueueBack?.())return true;if(document.querySelector('#expanded-player.is-expanded')){document.querySelector('#back-to-library').click();return true;}return window.__ondaNavigateBack?.()||false;})()",value->{if(!"true".equals(value))moveTaskToBack(true);});
+    web.evaluateJavascript("(()=>{if(window.__ondaMenuBack?.())return true;const d=document.querySelector('dialog[open]');if(d){d.close();return true;}if(window.__ondaQueueBack?.())return true;if(document.querySelector('#expanded-player.is-expanded')){document.querySelector('#back-to-library').click();return true;}return window.__ondaNavigateBack?.()||false;})()",value->{if(!"true".equals(value))moveTaskToBack(true);});
   }
   /** Arquivo de áudio/vídeo aberto por outro app: lê as etiquetas fora da tela principal e avisa o app. */
   private void handleExternal(Intent intent){
@@ -392,6 +398,7 @@ public final class MainActivity extends Activity {
   @Override protected void onPause(){visible=false;if(libraryEngine!=null)libraryEngine.setActive(false);SpectrumTap tap=PlaybackService.audioLabSpectrumTap();if(tap!=null)tap.lease(false);super.onPause();}
   @Override protected void onResume(){super.onResume();visible=true;if(libraryEngine!=null)libraryEngine.setActive(true);if(web!=null)web.onResume();publishState(PlaybackService.snapshot);if(web!=null)web.evaluateJavascript("window.__ondaLibraryResume && window.__ondaLibraryResume()",null);}
   @Override protected void onDestroy(){
+    if(composeHome!=null)composeHome.destroy();
     externalReader.shutdownNow();
     if(share!=null)share.close();
     if(trimmer!=null)trimmer.cancel();
@@ -409,6 +416,8 @@ public final class MainActivity extends Activity {
   }
 
   private final class Bridge {
+    @JavascriptInterface public boolean composeHomeAvailable(){return composeHome!=null;}
+    @JavascriptInterface public void composeHomeUpdate(String json){if(composeHome!=null)composeHome.update(json);}
     @JavascriptInterface public void shareLyricsImage(String request,String png){if(validId(request))share.share(request,png);}
     // 0.14.2.4: cartão story do que está tocando (compartilhar ou salvar em Imagens/Onda).
     @JavascriptInterface public void shareStory(String request,String jpeg,boolean save,String title){if(validId(request))share.story(request,jpeg,save,title);}
@@ -458,6 +467,8 @@ public final class MainActivity extends Activity {
     @JavascriptInterface public boolean openPlaybackDiagnostics(String theme){return OndaPlaybackDiagnosticsActivity.open(MainActivity.this,theme);}
     /** Objetivo 3: editar informações dentro do arquivo, renomear e excluir (tela Compose). */
     @JavascriptInterface public boolean openMusicFile(String track,String theme){return OndaMusicFileActivity.open(MainActivity.this,track,theme);}
+    /** V2: called only after the WebView deletion confirmation. Android retains permission control. */
+    @JavascriptInterface public boolean deleteMusicFile(String track,String theme){return OndaMusicFileActivity.deleteFromMenu(MainActivity.this,track,theme);}
     @JavascriptInterface public String deviceInfo(){
       return DeviceInfoSnapshot.read(MainActivity.this);
     }
@@ -508,9 +519,24 @@ public final class MainActivity extends Activity {
       main.post(()->{ClipboardManager clip=(ClipboardManager)getSystemService(Context.CLIPBOARD_SERVICE);if(clip!=null)clip.setPrimaryClip(ClipData.newPlainText("Onda",value));});
       return true;
     }
-    @JavascriptInterface public boolean openNativePlayer(String theme,String origin){
-      main.post(()->startActivityForResult(new Intent(MainActivity.this,OndaPlayerActivity.class).putExtra("theme",OndaTheme.clean(theme)).putExtra("origin",origin==null?"Onda Player":origin.substring(0,Math.min(origin.length(),120))),81));
-      return true;
+    @JavascriptInterface public boolean composePlayerAvailable(){return (getApplicationInfo().flags & android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE)!=0;}
+    @JavascriptInterface public boolean openNativePlayer(String theme,String origin){return launchNativePlayer(theme,origin,"{}");}
+    @JavascriptInterface public boolean openComposePlayer(String theme,String origin,String options){
+      if(!composePlayerAvailable())return false;
+      return launchNativePlayer(theme,origin,options);
+    }
+    private synchronized boolean launchNativePlayer(String theme,String origin,String options){
+      if(nativePlayerOpen)return true;
+      final JSONObject prefs;
+      try{prefs=new JSONObject(options!=null&&options.length()<2048?options:"{}");}catch(org.json.JSONException e){return false;}
+      nativePlayerOpen=true;
+      main.post(()->{
+        try{startActivityForResult(new Intent(MainActivity.this,OndaPlayerActivity.class)
+          .putExtra("theme",OndaTheme.clean(theme)).putExtra("motion",prefs.optBoolean("motion",true))
+          .putExtra("background",prefs.optString("background","dynamic"))
+          .putExtra("origin",origin==null?"Onda Player":origin.substring(0,Math.min(origin.length(),120))),81);}
+        catch(ActivityNotFoundException|SecurityException e){nativePlayerOpen=false;web.evaluateJavascript("window.__ondaComposePlayerFailed?.()",null);}
+      });return true;
     }
     @JavascriptInterface public String listeningHistory(){return NativeSessionStore.listeningHistory(MainActivity.this).toString();}
     @JavascriptInterface public void inspectMusicFormats(String requestId,String ids){if(validId(requestId)&&ids!=null&&ids.length()<1000000)musicDiscovery.inspectFormats(requestId,ids);}

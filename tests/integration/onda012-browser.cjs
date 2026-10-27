@@ -138,11 +138,8 @@ const stage=process.argv[2]||'all';
  }
  if(run('sua-onda')){
   await page.locator('#section-home').click();await page.waitForTimeout(300);
-  const card=page.locator('#home-sua-onda');assert.ok(await card.isVisible(),'cartão Sua Onda no Início');
-  assert.ok((await card.textContent()).includes('Sua Onda neste mês'));
-  assert.ok((await card.textContent()).includes('42 horas e 18 minutos'),'formato amigável');
-  await card.scrollIntoViewIfNeeded();await shot('sua-onda-inicio');
-  await page.locator('#sua-onda-open').click();await page.locator('#sua-onda[open]').waitFor();
+  assert.equal(await page.locator('#home-sua-onda').count(),0,'V2: Sua Onda abre pelo logo');
+  await page.locator('#nav-sua-onda').click();await page.locator('#sua-onda[open]').waitFor();
   assert.equal(await page.locator('#sua-onda-title').textContent(),'Sua Onda.');
   assert.equal(await page.locator('.sua-onda-subtitle').textContent(),'Cada minuto tem uma trilha sonora.');
   assert.deepEqual(await page.locator('[data-sua-period]').allTextContents(),['Hoje','Semana','Mês','Ano','Tudo']);
@@ -165,13 +162,13 @@ const stage=process.argv[2]||'all';
   assert.ok(await page.evaluate(b=>nativeCommands.slice(b).some(c=>c.action==='play'&&c.track?.id==='demo-horizonte'),before),'tocou pelo player existente');
   // Apagar exige confirmação explícita.
   await page.locator('.bottom-dock').waitFor();await page.evaluate(()=>document.querySelector('#expanded-player.is-expanded')&&document.querySelector('#back-to-library')?.click());await page.waitForTimeout(200);
-  await page.locator('#section-home').click();await page.locator('#sua-onda-open').click();await page.locator('#sua-onda[open]').waitFor();
+  await page.locator('#section-home').click();await page.locator('#nav-sua-onda').click();await page.locator('#sua-onda[open]').waitFor();
   await page.locator('#sua-onda-clear').click();await page.locator('#sua-onda-confirm[open]').waitFor();await shot('sua-onda-apagar');
   await page.locator('#sua-onda-keep').click();assert.equal(await page.evaluate(()=>localStorage.getItem('qa-stats-cleared')),null,'Manter não apaga');
   await page.locator('#sua-onda-clear').click();await page.locator('#sua-onda-erase').click();await page.waitForTimeout(150);
   assert.ok((await page.locator('#sua-onda-body').textContent()).includes('0 minutos'),'estatísticas zeradas');
   await page.locator('#sua-onda-back').click();
-  assert.ok((await page.locator('#home-sua-onda').textContent()).includes('Cada minuto tem uma trilha sonora.'));
+  assert.equal(await page.locator('#nav-sua-onda').getAttribute('aria-expanded'),'false');
   console.log('Sua Onda ok: cartão no Início com formato amigável, filtros Hoje/Semana/Mês/Ano/Tudo, seções, gráfico discreto, tocar pelo ranking, apagar só com confirmação.');
  }
  if(typeof globalThis.onda012Extra==='function')await globalThis.onda012Extra({page,shot,assert,run});

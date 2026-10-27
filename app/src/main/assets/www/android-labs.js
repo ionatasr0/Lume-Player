@@ -3,7 +3,7 @@
 // palco vazio (stage) dentro da página para montar a própria interface. Tudo offline, no aparelho.
 // Como criar um experimento: docs/ONDA-LABS.md.
 
-import {labsArt,watchCardArt} from './android-card-art.js';
+import {compactLabsArt,watchCardArt} from './android-card-art.js';
 
 export const LAB_STATUS={ready:'Pronto',beta:'Beta',soon:'Em breve'};
 const ID=/^[a-z0-9][a-z0-9-]{1,39}$/;
@@ -32,17 +32,15 @@ export function setupLabs({escape=v=>String(v),icon=()=>'',notify=()=>{},doc=doc
   const $=id=>doc.getElementById(id);
   const registry=new Map();let active=null;
 
-  // Atalho no Início (logo depois de Sua Onda).
+  // Compact Home shortcut. The experiment registry and its execution paths stay unchanged.
   const card=$('home-labs');
   function renderCard(){
     if(!card)return;card.hidden=false;
     const list=sortExperiments([...registry.values()]);
     card.innerHTML=`<button class="labs-card" type="button" id="labs-open" aria-haspopup="dialog">
-      <span class="labs-eyebrow">${icon('flask')}EXPERIMENTOS</span>
-      <strong class="labs-card-title">Onda Labs</strong>
-      <span class="labs-card-detail">Laboratório do Onda. Mixagens, cortes, EQ, loops e muito mais.</span>
-      <span class="labs-card-chips">${list.slice(0,2).map(x=>`<span>${escape(x.title)}${x.status==='soon'?' · em breve':x.status==='beta'?' · beta':''}</span>`).join('')}</span>
-      <span class="labs-card-more">Abrir o Labs ${icon('arrow')}</span>${labsArt()}</button>`;
+      <span class="v2-labs-copy"><strong class="labs-card-title">Onda Labs</strong>
+      <span class="labs-card-chips">${['fade','audio-lab'].map(id=>list.find(x=>x.id===id)).filter(Boolean).map(x=>`<span>${escape(x.title)}${x.status==='soon'?' · em breve':x.status==='beta'?' · beta':''}</span>`).join('')}</span></span>
+      ${compactLabsArt()}</button>`;
     $('labs-open').addEventListener('click',()=>open());
   }
 

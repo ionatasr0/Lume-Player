@@ -29,18 +29,29 @@ function init(){
  await page.evaluate(()=>new Promise((resolve,reject)=>{const r=indexedDB.open('onda-music',2);r.onsuccess=()=>{const db=r.result,tx=db.transaction('tracks','readwrite');for(let i=0;i<48;i++)tx.objectStore('tracks').put({id:'qa-'+i,title:i===0?'With No Shoes':i===1?"Tellin’ Stories":i===2?'Numb':'Faixa '+String(i).padStart(2,'0'),artist:i<2?'The Charlatans UK':i===2?'Linkin Park':'Artista '+i%5,album:'Álbum '+i%3,format:['FLAC','MP3','AAC','OGG'][i%4],kind:'audio',duration:180+i,fileName:'faixa'+i+'.'+['flac','mp3','aac','ogg'][i%4],nativeSource:{provider:'mediastore',uri:'content://media/external/audio/media/'+i,relativePath:'Music/'+(i<24?'Forró':'Rock')+'/',volume:'external_primary'},addedAt:1000-i,availability:'available'});tx.oncomplete=()=>{db.close();resolve();};tx.onerror=()=>reject(tx.error);};}));
  await page.reload();await page.waitForFunction(()=>!!window.__ondaNativeState);await page.waitForTimeout(350);await page.evaluate(()=>{document.querySelectorAll('dialog[open]').forEach(d=>d.close());window.__ondaNativeState({id:'qa-0',playing:true,position:13.2,duration:180,volume:.75});window.audioNode=document.getElementById('audio');window.searchNode=document.getElementById('search');window.sourceNode=document.getElementById('folder-source');});
  const geometry=selector=>page.locator(selector).first().evaluate(e=>{const r=e.getBoundingClientRect();return {x:r.x,y:r.y,w:r.width,h:r.height};});
- const click=section=>page.locator('#onda-navigation [data-section="'+section+'"]').click();
+ const click=async section=>{if(section==='folders'||section==='search'){await page.locator('#section-home').click();await page.locator(section==='folders'?'#home-folders-all':'#home-search').click();}else await page.locator('#onda-navigation [data-section="'+section+'"]').click();};
  for(const size of [{width:390,height:844},{width:844,height:390},{width:320,height:740},{width:740,height:320}])for(const theme of ['dark','classic','light']){
   await page.setViewportSize(size);await page.evaluate(t=>{const s=document.getElementById('settings-theme');s.value=t;s.dispatchEvent(new Event('change'));},theme);await page.waitForTimeout(100);const landscape=size.width>size.height,before=await page.evaluate(()=>JSON.stringify(window.commands));
   for(const section of ['home','files','folders','search']){
    await click(section);await page.waitForTimeout(80);await page.evaluate(()=>window.scrollTo({top:0,behavior:'instant'}));
-   const brand=await geometry('.topbar .mobile-brand');assert.equal(brand.y,landscape?22:46,'brand '+section+' '+size.width);assert.ok(brand.x>=(landscape?96:20));
+   if(section!=='files'){const brand=await geometry('.topbar .mobile-brand');assert.equal(brand.y,section==='home'?27:landscape?22:46,'brand '+section+' '+size.width);assert.ok(brand.x>=(landscape?96:20));}
    assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),true,'no horizontal page overflow '+section+' '+size.width);
-   if(section==='home'&&landscape){const a=await geometry('#home-labs'),b=await geometry('#home-sua-onda');assert.equal(a.y,b.y);assert.ok(b.x>a.x);assert.equal(Math.round(b.x-a.x-a.w),10);assert.ok(a.h>=196);}
+   if(section==='home'){
+    assert.equal(await page.locator('#home-heading,#home-personal-summary,#home-preferences,#home-sua-onda').count(),0);
+    assert.equal(await page.locator('#home-legacy').isHidden(),true);
+    assert.equal(await page.locator('#home-folder-total').textContent(),'2');
+    assert.deepEqual(await page.locator('#home-folder-items .v2-folder-name').allTextContents(),['Forró','Rock']);
+    const a=await geometry('#home-folder-items button'),b=await geometry('#home-folder-items button:nth-child(2)');
+    assert.equal(a.h,96);assert.equal(a.y,b.y);assert.equal(Math.round(b.x-a.x-a.w),10);
+    assert.equal((await geometry('#home-device')).h,96);assert.equal((await geometry('#home-search')).h,44);
+    assert.ok((await geometry('#home-labs')).h<196);assert.equal((await geometry('.v2-labs-flask')).w,76);
+    assert.equal(await page.locator('#home-labs').evaluate(e=>getComputedStyle(e.querySelector('button')).backdropFilter),'none');
+    assert.deepEqual(await page.locator('#home-labs .labs-card-chips>span').allTextContents(),['Fade de saída · beta','Audio Lab · beta']);
+   }
    if(section==='files'){
-    assert.equal(await page.locator('.collection-row').count(),7);assert.equal(await page.locator('#library-pins .pin-tile').count(),4);
-    const a=await geometry('.collection-row'),b=await geometry('.collection-row:nth-child(2)');assert.equal(a.h,landscape?48:54);assert.equal(landscape?a.y===b.y:a.x===b.x,true);
-    if(landscape)assert.equal((await geometry('.library-pins')).w,270);
+    assert.equal(await page.locator('.collection-row').count(),6);assert.equal(await page.locator('#library-pins .pin-tile').count(),4);
+    const a=await geometry('.collection-row'),b=await geometry('.v2-category:nth-child(2) .collection-row');assert.equal(a.h,52);assert.equal(a.y,b.y);
+    assert.ok((await geometry('.library-pins')).w>200);
    }
    if(section==='folders'){
     // 1.0.3: Pastas abre direto no aparelho (sem as abas "Na biblioteca / No aparelho").
@@ -57,6 +68,11 @@ function init(){
   assert.equal(await page.evaluate(()=>JSON.stringify(window.commands)),before,'layout/navigation cannot issue playback commands');assert.equal(await page.evaluate(()=>audioNode===document.getElementById('audio')&&searchNode===document.getElementById('search')),true);results.push({size,theme});
  }
 
+ // Real Labs and Sua Onda entry points remain available after removing the carousel.
+ await click('home');await page.locator('#labs-open').click();await page.locator('#onda-labs').waitFor({state:'visible'});
+ assert.ok(await page.locator('#labs-grid button').count()>0);await page.locator('#labs-back').click();
+ await page.locator('#nav-sua-onda').click();await page.locator('#sua-onda').waitFor({state:'visible'});await page.keyboard.press('Escape');
+ assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('onda:profile')).name),'Jooj');
  const beforeControls=await page.evaluate(()=>JSON.stringify(window.commands));
  // Exercise real controls and preserve live search, folder and scroll state across rotation.
  await page.setViewportSize({width:390,height:844});await click('search');await page.locator('#search').fill('Numb');assert.equal(await page.locator('#track-list .track-row').count(),1);

@@ -30,6 +30,15 @@ export function labsArt(){
   </svg>`;
 }
 
+/** Compact V2 flask; deliberately static, without glow, blur or continuous animation. */
+export function compactLabsArt(){
+  return `<svg class="v2-labs-flask" width="76" height="84" viewBox="0 0 100 110" aria-hidden="true" focusable="false">
+    <path class="v2-labs-liquid" d="M27 68Q38 61 50 68T73 68L82 92Q85 99 76 99H24Q15 99 18 92Z"/>
+    <g class="v2-labs-bubbles"><circle cx="44" cy="82" r="3"/><circle cx="56" cy="76" r="4"/><circle cx="38" cy="90" r="2"/></g>
+    <path class="v2-labs-glass" d="M34 8H66M40 8V42L16 92Q12 102 24 102H76Q88 102 84 92L60 42V8"/>
+  </svg>`;
+}
+
 export function ondaArt(){
   // A onda atravessa o cartão inteiro (dois períodos a mais à direita): desliza um período e recomeça, sem emenda.
   const wave=(y,amp)=>`M0 ${y}`+Array.from({length:12},(_,i)=>`q20 ${i%2?amp:-amp} 40 0`).join('')+`V160H0Z`;

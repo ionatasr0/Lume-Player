@@ -112,7 +112,7 @@ export function setupLibraryPins({getTracks,getPlaylists,cover,play,escape,icon,
     const button=event.target.closest('[data-pin-play]');if(!button)return;
     const type=button.dataset.pinPlay,item=resolvePin(type,pins[type],data());
     if(!item?.ids.length){notify(type==='playlist'?'Essa playlist ainda está vazia.':'Nada para tocar aqui.');return;}
-    play(item.ids);
+    play(item.ids,item);
   });
   $('pin-options').addEventListener('click',event=>{const b=event.target.closest('[data-pin-choice]');if(b)choose(b.dataset.pinChoice);});
   $('pin-search').addEventListener('input',renderChoices);

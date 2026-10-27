@@ -23,29 +23,44 @@ function init(){
 }
 
 (async()=>{let browser;try{
- await new Promise(r=>server.listen(0,'127.0.0.1',r));browser=await chromium.launch({headless:true});const context=await browser.newContext({viewport:{width:390,height:844}});await context.addInitScript(init);const page=await context.newPage(),errors=[];page.on('pageerror',e=>errors.push(String(e)));
+ await new Promise(r=>server.listen(0,'127.0.0.1',r));browser=await chromium.launch({headless:true,...(process.env.ONDA_CHROMIUM?{executablePath:process.env.ONDA_CHROMIUM}:{}),args:['--no-sandbox']});const context=await browser.newContext({viewport:{width:390,height:844}});await context.addInitScript(init);const page=await context.newPage(),errors=[];page.on('pageerror',e=>errors.push(String(e)));
  await page.goto(`http://127.0.0.1:${server.address().port}`);await page.waitForFunction(()=>!!window.__ondaNativeState);await page.waitForTimeout(500);
  await page.evaluate(()=>{document.querySelectorAll('dialog[open]').forEach(d=>d.close());window.__ondaNativeState({id:'demo-orbita',playing:true,position:13.2,duration:32,volume:.75});window.audioNode=document.getElementById('audio');});
  async function drag(locator,dx,dy=0){const b=await locator.boundingBox();const x=b.x+b.width/2,y=b.y+b.height/2;await page.mouse.move(x,y);await page.mouse.down();await page.mouse.move(x+dx,y+dy,{steps:10});await page.waitForTimeout(140);await page.mouse.up();await page.waitForTimeout(360);}
  for(const theme of ['dark','classic','light'])for(const size of [{width:390,height:844},{width:844,height:390}]){
   await page.setViewportSize(size);await page.evaluate(t=>{const s=document.getElementById('settings-theme');s.value=t;s.dispatchEvent(new Event('change'));},theme);await page.waitForTimeout(150);
   const before=await page.evaluate(()=>JSON.stringify(window.commands));
-  const b=await page.locator('#player-bar').boundingBox();assert.equal(b.height,size.width>size.height?66:70);assert.equal(b.width,size.width>size.height?470:358);
-  const cover=await page.locator('#player-art').boundingBox();assert.equal(cover.width,size.width>size.height?50:44);
+  const b=await page.locator('#player-bar').boundingBox();assert.equal(b.height,size.width>size.height?66:64);assert.equal(b.width,size.width>size.height?470:366);
+  if(size.width<size.height)assert.equal(size.height-b.y-b.height,96);
+  const cover=await page.locator('#player-art').boundingBox();assert.equal(cover.width,size.width>size.height?50:46);
+  for(const id of ['play','next','toggle-queue']){const control=await page.locator('#'+id).boundingBox();assert.ok(control.width>=44&&control.height>=44,id);}
+  const surface=await page.locator('#player-bar').evaluate(e=>({filter:getComputedStyle(e).filter,blur:getComputedStyle(e).backdropFilter,shadow:getComputedStyle(e).boxShadow}));
+  assert.deepEqual(surface,{filter:'none',blur:'none',shadow:'none'});
+  assert.equal(await page.locator('#player-bar').evaluate(e=>getComputedStyle(e).transitionDuration),'0s','app animation preference is respected');
   assert.equal(await page.locator('#play').getAttribute('aria-label'),'Pausar');
   await drag(page.locator('.now-playing-text'),-50);assert.equal(await page.locator('body').evaluate(e=>e.classList.contains('mini-stored')),false);
   await drag(page.locator('.now-playing-text'),60);assert.equal(await page.locator('body').evaluate(e=>e.classList.contains('mini-stored')),false,'short drag returns');
   await drag(page.locator('.now-playing-text'),b.width*.45);assert.equal(await page.locator('body').evaluate(e=>e.classList.contains('mini-stored')),true);await page.locator('#restore-player').waitFor({state:'visible'});
   assert.equal(await page.locator('#player-bar').evaluate(e=>e.inert),true);
-  for(const section of ['folders','files','settings','search','home'])await page.locator('#onda-navigation [data-section="'+section+'"]').click();
+  for(const section of ['files','settings','home'])await page.locator('#onda-navigation [data-section="'+section+'"]').click();
   await page.setViewportSize({width:size.height,height:size.width});await page.waitForTimeout(120);assert.equal(await page.locator('#restore-player').isVisible(),true);
-  await page.setViewportSize(size);await page.waitForTimeout(120);const tab=await page.locator('#collapsed-player').boundingBox();assert.equal(tab.width,30);assert.equal(tab.height,62);assert.equal(tab.x+tab.width,size.width);
+  await page.setViewportSize(size);await page.waitForTimeout(120);const tab=await page.locator('#collapsed-player').boundingBox();assert.equal(tab.width,44);assert.equal(tab.height,64);assert.equal(tab.x+tab.width,size.width);
   await page.screenshot({path:path.join(out,theme+'-'+size.width+'-stored.png')});
   await drag(page.locator('#restore-player'),-60);assert.equal(await page.locator('body').evaluate(e=>e.classList.contains('mini-stored')),false);assert.equal(await page.locator('#player-bar').evaluate(e=>e.inert),false);
-  await page.locator('#hide-player').focus();await page.keyboard.press('Enter');await page.waitForTimeout(350);await page.locator('#restore-player').focus();await page.keyboard.press('Enter');await page.waitForTimeout(350);
+  await page.locator('#section-settings').click();await page.locator('#settings-bar').focus();await page.keyboard.press('Space');await page.waitForTimeout(350);await page.locator('#restore-player').focus();await page.keyboard.press('Enter');await page.waitForTimeout(350);await page.locator('#section-home').click();
   assert.equal(await page.evaluate(()=>JSON.stringify(window.commands)),before,'gestures/navigation do not issue playback commands');assert.equal(await page.evaluate(()=>audioNode===document.getElementById('audio')),true);
   await page.screenshot({path:path.join(out,theme+'-'+size.width+'.png')});
  }
+ // Queue opens the existing web queue even when the Android native-player route is available.
+ await page.evaluate(()=>{window.nativePlayerOpens=0;window.OndaAndroid.openNativePlayer=()=>{window.nativePlayerOpens++;return true;};});
+ const beforeQueue=await page.evaluate(()=>JSON.stringify(window.commands));await page.locator('#toggle-queue').click();
+ assert.equal(await page.locator('#expanded-player').getAttribute('data-page'),'queue');assert.equal(await page.evaluate(()=>window.nativePlayerOpens),0);
+ assert.equal(await page.evaluate(()=>JSON.stringify(window.commands)),beforeQueue,'opening a queue does not play, pause or seek');
+ await page.locator('#queue-return-player').click();await page.locator('#back-to-library').click();
+ await page.locator('.now-playing-text').click();assert.equal(await page.evaluate(()=>window.nativePlayerOpens),1,'body keeps the existing native player route');
+ await page.evaluate(()=>delete window.OndaAndroid.openNativePlayer);
+ await page.emulateMedia({reducedMotion:'reduce'});await page.evaluate(()=>{const toggle=document.getElementById('settings-animations');toggle.checked=true;toggle.dispatchEvent(new Event('change'));});
+ assert.equal(await page.locator('#player-bar').evaluate(e=>getComputedStyle(e).transitionDuration),'0s','Android reduced motion is respected even when app animations are enabled');
  await page.locator('.now-playing-text').click();await page.waitForTimeout(400);assert.equal(await page.locator('#expanded-player').evaluate(e=>e.classList.contains('is-expanded')),true);
  assert.deepEqual(errors,[]);console.log('Miniplayer: 6 theme/orientation cases; gestures, keyboard, global state, audio identity and command continuity passed');
  }catch(e){console.error(e);process.exitCode=1;}finally{await browser?.close();server.close();}})();

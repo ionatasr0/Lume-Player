@@ -124,6 +124,9 @@ test('the base web shell stays consistent and Android-specific modules are bundl
   assert.ok(html.includes(`<meta name="onda-version" content="${pkg.version}">`));
   for(const [,asset] of html.matchAll(/(?:src|href)="([^"#]+)"/g)) {
     if(asset.startsWith('android-'))assert.ok((await readFile(path.join(root,asset))).length>0,asset);
+    // Android bundles fonts in the APK; its offline adapter does not register sw.js.
+    // Keep the frozen browser service-worker manifest separate from Android font preloads.
+    else if(asset.startsWith('assets/fonts/'))assert.equal((await readFile(path.join(root,asset))).toString('ascii',0,4),'wOF2',asset);
     else assert.ok(urls.has(new URL(asset,origin).href),asset);
   }
   for(const [,module] of app.matchAll(/from\s+['"]([^'"]+)['"]/g)) {
