@@ -1,3 +1,4 @@
+import {setupComposeHome} from './android-compose-home.js';
 import {setupLibraryV2} from './android-library-v2.js';
 import {reconcileLibraryRows,appendLibraryRows} from './library-rows.js';
 import {trackFormatLabel,setupFolderSourceKeys} from './main-screens.js';
@@ -1435,7 +1436,9 @@ function setupWorkspace() {
   bindLongPress(document.body,{selector:folderSelector,idOf:target=>resolveFolder(target)?'folder':null,onHold:(_,target)=>{const f=resolveFolder(target);if(f)folderMenu.open(f);}});
   document.addEventListener('click',event=>{const trigger=event.target.closest('[data-v2-folder-menu],summary[data-menu-folder]');if(!trigger)return;const f=resolveFolder(trigger);if(!f)return;event.preventDefault();event.stopImmediatePropagation();folderMenu.open(f);},true);
 
+  globalThis.__ondaComposeFolderMenu=target=>{const f=resolveFolder(target);if(f)folderMenu.open(f);};
   const labs=setupLabs({escape,icon,notify:toast});
+  setupComposeHome();
   registerAudioLabPro({labs,media:audio,notify:toast});
   registerAudioLab({labs,media:audio,notify:toast});
   eqLabs=labs;

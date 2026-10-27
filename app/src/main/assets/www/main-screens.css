@@ -205,3 +205,6 @@ html[data-theme] #home-screen.home-v2 #home-cards .v2-labs-flask{position:static
  html[data-theme] body[data-section=home] .app-shell>.topbar{padding-left:0}
  html[data-theme] #home-screen.home-v2 #home-cards{display:block}
 }
+
+/* The experimental Home has one native scroll owner; other routes keep web scrolling. */
+body.compose-home-active{overflow:hidden!important}

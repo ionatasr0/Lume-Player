@@ -1,5 +1,7 @@
 # Operação Compose Home — Etapa 1/3
 
+Continuação posterior: ver [implementação experimental](COMPOSE-HOME-IMPLEMENTACAO.md). O diagnóstico abaixo registra o estado anterior à autorização de continuar.
+
 Data: 27/10/2026. Resultado: auditoria concluída; migração isolada interrompida pelo critério de segurança da operação. Nenhum componente de produção foi migrado. Esta etapa não autoriza iniciar a Home completa.
 
 ## Base e histórico verificados antes de editar código
