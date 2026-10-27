@@ -1,13 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {composePlayerEnabled} from '../app/src/main/assets/www/android-compose-player.js';
-test('Compose player requires both native capability and explicit opt-in',()=>{
- const localStorage={getItem:()=> '1'};
- assert.equal(composePlayerEnabled({localStorage}),false);
- assert.equal(composePlayerEnabled({localStorage,OndaAndroid:{composePlayerAvailable:()=>false}}),false);
- assert.equal(composePlayerEnabled({localStorage,OndaAndroid:{composePlayerAvailable:()=>true}}),true);
- assert.equal(composePlayerEnabled({localStorage:{getItem:()=> '0'},OndaAndroid:{composePlayerAvailable:()=>true}}),false);
+test('Compose player is automatic whenever this build exposes native capability',()=>{
+ assert.equal(composePlayerEnabled({}),false);
+ assert.equal(composePlayerEnabled({OndaAndroid:{composePlayerAvailable:()=>false}}),false);
+ for(const value of ['0','1',null])assert.equal(composePlayerEnabled({localStorage:{getItem:()=>value},OndaAndroid:{composePlayerAvailable:()=>true}}),true);
 });
-test('Unavailable storage leaves the original player accessible',()=>{
- assert.equal(composePlayerEnabled({localStorage:{getItem(){throw Error('unavailable');}},OndaAndroid:{composePlayerAvailable:()=>true}}),false);
+test('Storage cannot disable the migrated native player',()=>{
+ assert.equal(composePlayerEnabled({localStorage:{getItem(){throw Error('unavailable');}},OndaAndroid:{composePlayerAvailable:()=>true}}),true);
 });

@@ -68,11 +68,36 @@ bridge.resolveMusic=(id,json)=>{
   registered.set(record.id,record);rows.push(record);
  }deliver(id,rows);
 };
+const composeCheck=process.argv.includes('--compose-player'),nativeLaunches=[];
+if(composeCheck){
+ bridge.composePlayerAvailable=()=>true;
+ bridge.openComposePlayer=(...args)=>{nativeLaunches.push(args);return true;};
+ localStorage.setItem('onda:compose-player','0');
+}
 await import(pathToFileURL(root+'/app.js').href+'?alpha9-first');document.getElementById('launch-enter')?.click();await wait();await wait();
 const $=id=>document.getElementById(id),click=id=>{clock+=500;$(id).click();},settings=()=>JSON.parse(localStorage.getItem('onda:settings'));
 const readStore=async(name='tracks')=>{const database=await open(),tx=database.transaction(name,'readonly'),r=tx.objectStore(name).getAll();const result=await new Promise(resolve=>r.onsuccess=()=>resolve(r.result));database.close();return result;};
 const until=async predicate=>{for(let i=0;i<100&&!predicate();i++)await wait();assert.ok(predicate());};
 click('play');await wait();globalThis.__ondaNativeState({id:'a',playing:true,position:41.2,duration:120,volume:.42,muted:false});
+if(composeCheck){
+ const previousCommands=JSON.stringify(commands);
+ assert.equal($('settings-compose-player'),null,'no activation switch');
+ document.querySelector('.player-art-button').click();await wait();
+ assert.equal(nativeLaunches.length,1,'native player opens even with the old preference disabled');
+ assert.equal($('expanded-player').classList.contains('is-expanded'),false);
+ assert.equal(JSON.stringify(commands),previousCommands,'opening presentation cannot issue transport commands');
+ globalThis.__ondaComposePlayerFailed();await wait();
+ assert.equal($('expanded-player').classList.contains('is-expanded'),false,'failure callback cannot open old player');
+ bridge.openComposePlayer=()=>false;
+ document.querySelector('.player-art-button').click();await wait();
+ assert.equal($('expanded-player').classList.contains('is-expanded'),false,'rejected launch cannot open old player');
+ bridge.openComposePlayer=()=>{throw Error('launch failed');};
+ document.querySelector('.player-art-button').click();await wait();
+ assert.equal($('expanded-player').classList.contains('is-expanded'),false,'exception cannot open old player');
+ console.log('Compose player JSDOM passed: automatic native entry, no switch, no old-player fallback on callback/rejection/exception, no transport side effects.');
+ dom.window.close();process.exit(0);
+}
+
 const transport=()=>({loads,plays,pauses,commands:commands.filter(c=>['play','pause','seek'].includes(c.action)).length}),before=transport();
 const untouched=()=>{assert.deepEqual(transport(),before);assert.ok(Math.abs(Number($('seek').value)*120/100-41.2)<.001);assert.deepEqual(settings().favorites,['a']);};
 // Every normal add button opens the native picker; no WebView File/Blob is created.

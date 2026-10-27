@@ -30,10 +30,7 @@ function init(){
  const page=await context.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));
  await page.goto(`http://127.0.0.1:${server.address().port}/`);await page.waitForFunction(()=>window.OndaLabs?.list().some(x=>x.id==='audio-lab-pro'));
  await page.evaluate(()=>{document.querySelectorAll('dialog[open]').forEach(d=>d.close());window.__ondaNativeState({id:'demo-orbita',playing:true,position:13,duration:32});});
- assert.equal(await page.locator('#settings-compose-player').isChecked(),false);
- await page.locator('.player-art-button').click();await page.waitForTimeout(400);assert.equal(await page.locator('#expanded-player').evaluate(e=>e.classList.contains('is-expanded')),true);
- await page.locator('#back-to-library').click();await page.waitForTimeout(400);
- await page.locator('#section-settings').click();await page.locator('#settings-compose-player').check();await page.locator('#section-home').click();
+ assert.equal(await page.locator('#settings-compose-player').count(),0);
  const before=await page.evaluate(()=>JSON.stringify(window.commands));
  await page.locator('.player-art-button').click();await page.waitForTimeout(100);
  assert.equal(await page.evaluate(()=>window.playerLaunches.length),1);
@@ -50,10 +47,10 @@ function init(){
  await page.evaluate(()=>document.querySelectorAll('dialog[open]').forEach(d=>d.close()));
  await page.waitForTimeout(100);assert.equal(await page.evaluate(()=>window.playerLaunches.length),3,'tool close must restore Compose');
  await page.evaluate(()=>window.__ondaComposePlayerFailed());await page.waitForTimeout(400);
- assert.equal(await page.locator('#expanded-player').evaluate(e=>e.classList.contains('is-expanded')),true,'failed native launch restores web UI');
- await page.locator('#back-to-library').click();await page.waitForTimeout(400);
- await page.locator('#section-settings').click();await page.locator('#settings-compose-player').uncheck();await page.locator('#section-home').click();
- await page.locator('.player-art-button').click();await page.waitForTimeout(400);assert.equal(await page.locator('#expanded-player').evaluate(e=>e.classList.contains('is-expanded')),true);
- assert.equal(await page.evaluate(()=>window.playerLaunches.length),3);assert.deepEqual(errors,[]);
- console.log(JSON.stringify({defaultOff:true,optInLaunch:true,noDuplicateWebPlayer:true,queueReturnsToCompose:true,toolsDoNotExpandLegacy:true,failedLaunchFallback:true,disableRestoresWeb:true,transportChangesOnOpen:0,errors}));
+ assert.equal(await page.locator('#expanded-player').evaluate(e=>e.classList.contains('is-expanded')),false,'failed native launch must never reveal the old player');
+ await page.evaluate(()=>{localStorage.setItem('onda:compose-player','0');window.OndaAndroid.openComposePlayer=()=>false;});
+ await page.locator('.player-art-button').click();await page.waitForTimeout(100);
+ assert.equal(await page.locator('#expanded-player').evaluate(e=>e.classList.contains('is-expanded')),false,'a rejected launch cannot open the old player');
+ assert.deepEqual(errors,[]);
+ console.log(JSON.stringify({automaticCompose:true,noToggle:true,noDuplicateWebPlayer:true,queueReturnsToCompose:true,toolsDoNotExpandLegacy:true,noOldPlayerFallback:true,transportChangesOnOpen:0,errors}));
  }finally{await browser?.close();await new Promise(r=>server.close(r));}})().catch(e=>{console.error(e);process.exitCode=1;});

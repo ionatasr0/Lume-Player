@@ -52,6 +52,7 @@ jobs:
         run: |
           set -o pipefail
           npm run test:integration 2>&1 | tee jsdom.log || { msg=$(tail -c 1800 jsdom.log | tr '\n' ' ' | sed 's/%/%25/g'); echo "::error title=Integração JSDOM::$msg"; exit 1; }
+          node tests/integration/alpha9.mjs --native --compose-player
 
       - name: Gradle - compilar, testar, lint e assinar o APK
         shell: bash
@@ -118,6 +119,7 @@ jobs:
           node tests/integration/explorer3-performance-browser.cjs
           node tests/integration/beta10-settings-browser.cjs
           node tests/integration/beta10-player-browser.cjs
+          node tests/integration/compose-player-browser.cjs
       - name: Evidências da interface
         if: always()
         uses: actions/upload-artifact@v4
