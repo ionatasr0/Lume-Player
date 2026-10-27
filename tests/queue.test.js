@@ -46,3 +46,16 @@ test('the active equalizer keeps exactly ten bounded independent gains and valid
   const eq=cleanEqualizer({enabled:true,gains:[99,-99,2.5,'invalid',Infinity]});assert.equal(eq.enabled,true);assert.equal(eq.gains.length,10);assert.deepEqual(eq.gains.slice(0,5),[12,-12,2.5,0,0]);
   assert.equal(cleanEqualizer({enabled:'true'}).enabled,false);assert.equal(cleanEqualizer(null).enabled,false);
 });
+
+
+// Presentation must never label a mixed or unknown source as a single folder.
+import {queuePresentation} from '../app/src/main/assets/www/android-queue-pages.js';
+test('queue presentation separates current, future and previous without changing order',()=>{
+ const ids=['a','b','c'],tracks=ids.map(id=>({id,title:id,nativeSource:{provider:'mediastore',volume:'external_primary',relativePath:'Music/Forró/'}}));
+ const value=queuePresentation(ids,tracks,'b');assert.equal(value.current.id,'b');assert.deepEqual(value.next,['c']);assert.deepEqual(value.previous,['a']);assert.equal(value.folder,'Forró');assert.deepEqual(ids,['a','b','c']);
+ assert.deepEqual(queuePresentation(ids,tracks,'c').next,[]);
+});
+test('queue presentation refuses invented folder provenance for mixed or missing sources',()=>{
+ const tracks=[{id:'a',nativeSource:{provider:'mediastore',relativePath:'Music/A/'}},{id:'b',nativeSource:{provider:'mediastore',relativePath:'Music/B/'}}];
+ assert.equal(queuePresentation(['a','b'],tracks,null).folder,null);assert.equal(queuePresentation(['a','x'],[{id:'a'}],null).folder,null);
+});

@@ -165,7 +165,7 @@ const server=http.createServer((req,res)=>{
  assert.equal(await page.locator('#expanded-queue-page').count(),1);assert.equal(await page.locator('#audio').count(),1);
  for(const point of ['edge','cover','text','right']){
   const b=await page.locator('#player-queixo').boundingBox();const p=point==='edge'?{x:b.x+2,y:b.y+b.height/2}:point==='right'?{x:b.x+b.width-3,y:b.y+b.height/2}:point==='cover'?{x:b.x+25,y:b.y+25}:{x:b.x+120,y:b.y+b.height/2};
-  const before=await nativeTransport();await page.mouse.click(p.x,p.y);assert.equal(await page.locator('#expanded-player').getAttribute('data-page'),'queue');assert.equal(await page.locator('.next-music-header button').count(),1);await page.locator('#queue-return-player').click();assert.equal(await nativeTransport(),before);
+  const before=await nativeTransport();await page.mouse.click(p.x,p.y);assert.equal(await page.locator('#expanded-player').getAttribute('data-page'),'queue');assert.equal(await page.locator('#queue-return-player').count(),1);assert.equal(await page.locator('[data-queue-clear]').count(),1);await page.locator('#queue-return-player').click();assert.equal(await nativeTransport(),before);
  }
  await page.locator('.expanded-actions [data-next]').click();await page.waitForTimeout(100);assert.equal(await page.locator('#player-queixo [data-queixo-title]').textContent(),'Uma faixa com título bem comprido para testar a interface');
  const seek=page.locator('.sheet-timeline input[data-seek]'),box=await seek.boundingBox();
@@ -174,6 +174,7 @@ const server=http.createServer((req,res)=>{
  const progress=await page.locator('#onda-progress').boundingBox();assert.ok(Math.abs(progress.y+progress.height/2-box.y-box.height/2)<1,'decorative progress and real range align');assert.equal(progress.height,4,'the build-42 themed player uses a 4px progress track');
  await page.locator('#player-queixo').click();
  await page.locator('#next-music-scroll').focus();await page.keyboard.press('End');await page.waitForTimeout(120);
+ if(!await page.locator('[data-queue-item=found-mp3] [data-queue-action=play]').isVisible())await page.locator('[data-queue-history]').click();
  await page.locator('[data-queue-item=found-mp3] [data-queue-action=play]').click();await page.waitForTimeout(100);await page.locator('#queue-return-player').click();
  assert.equal(await page.locator('[data-queixo-label]').textContent(),'FIM DA FILA');assert.equal(await page.locator('#player-queixo img').isVisible(),false);assert.equal(await page.locator('[data-queixo-title]').isVisible(),false);
  await page.locator('#player-queixo').click();await page.locator('#queue-return-player').click();

@@ -1,8 +1,32 @@
 import {formatTime} from './core.js';
+import {queuePresentation} from './android-queue-pages.js';
 
-export function setupQueueView(surface,{getIds,getTracks,getCurrentId,isPlaying,onPlay,onRemove,onMove,escape,icon,motion=()=>true,announce=()=>{},visible=()=>true}){
+export function setupQueueView(surface,{getIds,getTracks,getCurrentId,isPlaying,onPlay,onRemove,onMove,escape,icon,motion=()=>true,announce=()=>{},visible=()=>true,onClear=null}){
   let drag=null,suppressUntil=0,lastMarkup='',pendingPositions=null,scrollFrame=0,dirty=false;
-  let lastTracks=null,lastCurrentIndex=-1,lastPlaying=false;
+  let lastTracks=null,lastCurrentIndex=-1,lastPlaying=false,fullQueue=false;
+  const v2=surface.dataset.queueView==='v2',section=surface.closest('.expanded-queue-section');
+  const clear=section?.querySelector('[data-queue-clear]'),history=section?.querySelector('[data-queue-history]');
+  clear?.addEventListener('click',()=>{if(!clear.disabled)onClear?.();});
+  history?.addEventListener('click',()=>{fullQueue=!fullQueue;history.setAttribute('aria-pressed',String(fullQueue));history.textContent=fullQueue?'Somente próximas':'Ver fila completa';lastTracks=null;render(true);});
+  function presentation(ids,tracks){
+    if(!v2)return ids;
+    const model=queuePresentation(ids,tracks,getCurrentId()),card=section.querySelector('[data-queue-now]');
+    card.hidden=!model.current;
+    if(model.current){
+      const track=model.current,img=card.querySelector('img');
+      card.querySelector('[data-queue-now-title]').textContent=track.title;
+      card.querySelector('[data-queue-now-artist]').textContent=track.artist||'';
+      card.querySelector('[data-queue-now-status]').textContent=isPlaying()?'TOCANDO AGORA':'PAUSADA';
+      const art=track.artwork||'assets/icon-512.png';if(img.getAttribute('src')!==art)img.src=art;
+      card.dataset.playing=String(isPlaying());
+    }
+    section.querySelector('[data-queue-upcoming-title]').textContent=fullQueue?'Fila completa':'A seguir';
+    section.querySelector('[data-queue-context]').textContent=model.folder?`da pasta ${model.folder} · ${model.next.length} faixas`:`${model.next.length} próximas faixas`;
+    section.querySelector('[data-queue-no-next]').hidden=fullQueue?ids.length>0:model.next.length>0;
+    if(clear)clear.disabled=!onClear||!ids.some(id=>id!==getCurrentId());
+    if(history)history.hidden=!model.previous.length&&!fullQueue;
+    return fullQueue?ids:model.next;
+  }
   const rows=()=>[...surface.querySelectorAll('[data-queue-item]')];
   const positions=()=>new Map(rows().map(row=>[row.dataset.queueItem,row.getBoundingClientRect()]));
   function animatePositions(before,lifted=null){
@@ -19,7 +43,7 @@ export function setupQueueView(surface,{getIds,getTracks,getCurrentId,isPlaying,
     // 0.200 b2: fila escondida não é redesenhada (nem medida) a cada troca de música; desenha ao abrir.
     if(!force&&!visible()){dirty=true;pendingPositions=null;return;}
     dirty=false;
-    const byId=new Map(getTracks().map(track=>[track.id,track])),ids=getIds().filter(id=>byId.has(id)),currentIndex=ids.indexOf(getCurrentId());
+    const sourceTracks=getTracks(),byId=new Map(sourceTracks.map(track=>[track.id,track])),ids=presentation(getIds().filter(id=>byId.has(id)),sourceTracks),currentIndex=ids.indexOf(getCurrentId());
     const playing=isPlaying(),tracks=ids.map(id=>byId.get(id));
     const sameRows=lastTracks?.length===tracks.length&&tracks.every((track,i)=>{
       const old=lastTracks[i];return old.id===track.id&&old.title===track.title&&old.artist===track.artist&&old.artwork===track.artwork&&old.duration===track.duration;

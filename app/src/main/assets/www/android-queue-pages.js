@@ -36,3 +36,18 @@ export function renderQueixo(root,track){
   if(track){cover.src=track.artwork||'assets/icon-512.png';}else cover.removeAttribute('src');
   root.dataset.empty=String(!track);root.setAttribute('aria-label',track?`PRÓXIMA FAIXA: ${track.title}, ${track.artist}. Abrir Próximas músicas.`:'FIM DA FILA. Abrir Próximas músicas.');
 }
+
+/** Read-only view of the queue. Order and provenance are never inferred or rewritten. */
+export function queuePresentation(ids,tracks,currentId){
+  const byId=new Map(tracks.map(t=>[t.id,t])),valid=ids.filter(id=>byId.has(id));
+  const index=valid.indexOf(currentId),next=index<0?valid:valid.slice(index+1);
+  const folders=next.map(id=>{
+    const source=byId.get(id)?.nativeSource;
+    if(source?.provider==='mediastore'&&typeof source.relativePath==='string')return `${source.volume||''}|${source.relativePath.replace(/\/+$/,'')}`;
+    if(source?.provider==='document-tree'&&source.documentId?.includes('/'))return `${source.treeUri||''}|${source.documentId.slice(0,source.documentId.lastIndexOf('/'))}`;
+    return null;
+  });
+  const common=folders.length&&folders[0]&&folders.every(f=>f===folders[0])?folders[0]:null;
+  const path=common?.slice(common.indexOf('|')+1),folder=path?.split('/').filter(Boolean).at(-1)?.split(':').at(-1)||null;
+  return {current:byId.get(currentId)||null,next,previous:index>0?valid.slice(0,index):[],folder};
+}

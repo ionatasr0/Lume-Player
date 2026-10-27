@@ -4,12 +4,12 @@ let chromium;try{({chromium}=require('playwright'));}catch{({chromium}=require(p
 const base=path.resolve(__dirname,'../../app/src/main/assets/www'),out=process.env.ONDA_QA_OUTPUT||'/tmp/onda-player-qa';fs.mkdirSync(out,{recursive:true});
 const server=http.createServer((req,res)=>{const url=decodeURIComponent(req.url.split('?')[0]),file=path.resolve(base,'.'+(url==='/'?'/index.html':url));if(!file.startsWith(base+'/')){res.writeHead(403).end();return;}fs.readFile(file,(err,data)=>{if(err){res.writeHead(404).end();return;}res.writeHead(200,{'Content-Type':{'.html':'text/html','.css':'text/css','.js':'application/javascript','.svg':'image/svg+xml','.png':'image/png','.mp3':'audio/mpeg'}[path.extname(file)]||'application/octet-stream','Content-Security-Policy':"default-src 'self' blob: data:; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; media-src 'self' blob:; connect-src 'self' blob:; frame-src 'none'; object-src 'none'"});res.end(data);});});
 function init(){
-  localStorage.setItem('onda:profile',JSON.stringify({welcomed:true,name:'Jooj'}));localStorage.setItem('onda-launch-seen','1');if(!localStorage.getItem('onda:settings'))localStorage.setItem('onda:settings',JSON.stringify({theme:'dark',themeVersion:2,glass:false,animations:false,launchAnimation:false,iconCascade:false}));
+  localStorage.setItem('onda:profile',JSON.stringify({welcomed:true,name:'Jooj'}));localStorage.setItem('onda-launch-seen','1');if(!localStorage.getItem('onda:settings'))localStorage.setItem('onda:settings',JSON.stringify({theme:'dark',themeVersion:2,queue:['qa-0','qa-1','qa-2','qa-3'],baseQueue:['qa-0','qa-1','qa-2','qa-3'],currentId:'qa-0',glass:false,animations:false,launchAnimation:false,iconCascade:false}));
   let frame=0,sequence=0,presets=[],activeSlot='A';const slots={};window.commands=[];window.nativePlayerOpens=0;window.spectrumPulls=0;window.spectrumStops=0;
   window.labState={version:3,pro:true,mode:'graphic',enabled:false,bandCount:16,gains:Array(16).fill(0),filters:[],effects:{reverb:0,crossfeed:0},bassDb:0,preampDb:0,experimental64:false,status:'OFF',activeSlot,sampleRate:48000,bands:16};
   const publish=()=>window.__ondaAudioLabState?.({...window.labState,activeSlot});
   const emitLibrary=id=>setTimeout(()=>window.__ondaLibraryEvent?.({requestId:id,type:'done',status:{folders:[],automatic:false,recursive:true,count:0,busy:false}}),0);
-  window.OndaAndroid={version:()=>'0.200.22.10b2',openNativePlayer(){window.nativePlayerOpens++;return true;},hasTrack:()=>true,consumeOpenPlayer:()=>false,requestWidget:()=>false,setAppearance(){},systemTheme:()=>'dark',storageReport:()=>'{}',snapshot:()=>'{}',listeningHistory:()=>'{}',consumeNativeModes:()=>'{}',pendingSleep:()=>'null',playbackSpeed:()=>1,audioExtras:()=>JSON.stringify({boost:1,fade:false,fadeMs:3000}),equalizerSettings:()=>JSON.stringify({version:1,enabled:false,gains:Array(10).fill(0),status:'off'}),
+  window.OndaAndroid={version:()=>'0.200.22.10b2',openNativePlayer(){window.nativePlayerOpens++;return true;},hasTrack:()=>true,consumeOpenPlayer:()=>false,requestWidget:()=>false,setAppearance(){},systemTheme:()=>'dark',storageReport:()=>'{}',snapshot:()=>JSON.stringify({id:'qa-0',playing:true,position:13.2,duration:180,repeat:'off',volume:.75,queue:['qa-0','qa-1','qa-2','qa-3'].map(id=>({id}))}),listeningHistory:()=>'{}',consumeNativeModes:()=>'{}',pendingSleep:()=>'null',playbackSpeed:()=>1,audioExtras:()=>JSON.stringify({boost:1,fade:false,fadeMs:3000}),equalizerSettings:()=>JSON.stringify({version:1,enabled:false,gains:Array(10).fill(0),status:'off'}),
     audioLabSettings:()=>JSON.stringify(window.labState),audioLabSpectrum(on){if(!on){window.spectrumStops++;return 'null';}window.spectrumPulls++;return JSON.stringify({rate:48000,frame:frame+=4800,samples:Array.from({length:2048},(_,i)=>Math.round(16384*Math.sin(2*Math.PI*32*Math.floor(i/2)/1024))*(i%2?-1:1))});},
     audioLabPresets(op,raw){const value=JSON.parse(raw);if(op==='save')presets.push({id:String(++sequence),name:value.name,settings:{...value.settings,enabled:false}});if(op==='delete')presets=presets.filter(p=>p.id!==value.id);return JSON.stringify({presets});},
     command(raw){const d=JSON.parse(raw);window.commands.push(d);if(d.action==='audioLab'){
@@ -60,6 +60,33 @@ function init(){
  // Queixo still opens the queue page from inside the action row.
  await page.locator('#player-queixo').click();await page.waitForTimeout(450);assert.equal(await page.evaluate(()=>document.getElementById('expanded-player').dataset.page),'queue');
  assert.equal(await visible('#expanded-player>.expanded-header'),false,'player header leaves the queue page');assert.equal(await visible('#expanded-grabber'),false,'grabber leaves the queue page');
+ // V2 queue controls use the actual queue; no manual provenance is invented.
+ assert.equal(await page.locator('#expanded-queue-title').textContent(),'Fila');
+ assert.equal(await page.locator('[data-queue-now-title]').textContent(),'With No Shoes');
+ assert.match(await page.locator('[data-queue-context]').textContent(),/da pasta Forró/);
+ assert.deepEqual(await page.locator('#expanded-queue-list [data-queue-item]').evaluateAll(rows=>rows.map(r=>r.dataset.queueItem)),['qa-1','qa-2','qa-3']);
+ for(const size of [{width:390,height:844},{width:844,height:390},{width:320,height:740},{width:740,height:320}])for(const theme of ['dark','classic','light']){
+   await page.setViewportSize(size);await page.evaluate(t=>{const el=document.getElementById('settings-theme');el.value=t;el.dispatchEvent(new Event('change'));},theme);await page.waitForTimeout(120);
+   const bounds=await page.evaluate(()=>{const list=document.getElementById('next-music-scroll'),clear=document.querySelector('[data-queue-clear]');return {scrollWidth:document.documentElement.scrollWidth,width:innerWidth,scrollHeight:document.getElementById('expanded-queue-page').scrollHeight,pageHeight:document.getElementById('expanded-queue-page').clientHeight,clear:clear.getBoundingClientRect().toJSON(),height:innerHeight,listOverflow:getComputedStyle(list).overflowY};});
+   assert.ok(bounds.scrollWidth<=bounds.width+1);assert.ok(bounds.scrollHeight<=bounds.pageHeight+1);assert.ok(bounds.clear.right<=bounds.width&&bounds.clear.bottom<=bounds.height);assert.equal(bounds.listOverflow,'auto');
+   await page.screenshot({path:path.join(out,'queue-v2-'+theme+'-'+size.width+'.png')});
+ }
+ await page.setViewportSize({width:390,height:844});await page.waitForTimeout(150);
+ const playbackCount=()=>page.evaluate(()=>window.commands.filter(c=>['play','pause','seek','stop'].includes(c.action)).length);
+ const beforeQueueEdits=await playbackCount();
+ await page.locator('#expanded-queue-list [data-queue-action=remove][data-id="qa-2"]').click();
+ await page.locator('#expanded-queue-list [data-queue-drag][data-id="qa-3"]').focus();await page.keyboard.press('ArrowUp');
+ assert.deepEqual(await page.locator('#expanded-queue-list [data-queue-item]').evaluateAll(rows=>rows.map(r=>r.dataset.queueItem)),['qa-3','qa-1']);
+ const first=await geometry('#expanded-queue-list [data-queue-drag][data-id="qa-3"]'),last=await geometry('#expanded-queue-list [data-queue-drag][data-id="qa-1"]');
+ await page.mouse.move(first.x+first.w/2,first.y+first.h/2);await page.mouse.down();await page.mouse.move(last.x+last.w/2,last.y+last.h+16,{steps:10});await page.mouse.up();await page.waitForTimeout(450);
+ assert.deepEqual(await page.locator('#expanded-queue-list [data-queue-item]').evaluateAll(rows=>rows.map(r=>r.dataset.queueItem)),['qa-1','qa-3']);
+ await page.locator('[data-queue-clear]').click();
+ assert.equal(await page.locator('#expanded-queue-list [data-queue-item]').count(),0);
+ assert.equal(await page.locator('[data-queue-now-title]').textContent(),'With No Shoes');
+ assert.equal(await page.locator('[data-queue-clear]').isDisabled(),true);
+ assert.equal(await playbackCount(),beforeQueueEdits,'queue edits must not interrupt the current song');
+ assert.deepEqual(await page.evaluate(()=>window.commands.filter(c=>c.action==='queue').at(-1).queue.map(t=>t.id)),['qa-0']);
+ await page.screenshot({path:path.join(out,'queue-v2-cleared.png')});
  // Vinyl stays black in every theme.
  for(const theme of ['dark','classic','light']){await page.evaluate(t=>{const s=document.getElementById('settings-theme');s.value=t;s.dispatchEvent(new Event('change'));},theme);
   const bg=await page.evaluate(()=>{const d=document.createElement('div');d.className='vinyl-disc';document.body.append(d);const v=getComputedStyle(d).backgroundImage;d.remove();return v;});
