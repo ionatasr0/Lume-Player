@@ -10,6 +10,9 @@ public final class AudioFileProbeTest {
     long packed=((long)rate<<44)|((long)(channels-1)<<41)|((long)(bits-1)<<36)|samples;
     for(int i=0;i<8;i++)bytes[18+i]=(byte)(packed>>>(56-8*i));return bytes;
   }
+  @org.junit.Test public void originalChecks() throws Exception {
+    main(new String[]{new java.io.File(System.getProperty("onda.projectDir"), "tests/fixtures/probe-24bit.flac").getAbsolutePath()});
+  }
   public static void main(String[] args)throws Exception {
     for(int rate:new int[]{44100,48000,96000,192000})for(int depth:new int[]{16,24,32}){
       byte[] bytes=stream(rate,depth,2,rate*183L);AudioFileProbe.Result r=AudioFileProbe.inspect(new ByteArrayInputStream(bytes));

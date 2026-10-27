@@ -23,7 +23,7 @@ test('native integration requests read-only audio access and retains scoped refe
 });
 test('unindexed SD folders use a persistent read-only tree grant and retain access independently of broad audio permission',async()=>{
   const read=file=>readFile(path.join(root,'app/src/main/java/com/interbus/ondaplayer/',file),'utf8');
-  const [storage,activity,scanner,registry]=await Promise.all(['MusicStorage.java','MainActivity.java','AndroidMusicDiscovery.java','NativeMusicFiles.java'].map(read));
+  const [storage,activity,scanner,registry]=await Promise.all([readFile(path.join(root,'app/src/main/kotlin/com/interbus/ondaplayer/MusicStorage.kt'),'utf8'),...['MainActivity.java','AndroidMusicDiscovery.java','NativeMusicFiles.java'].map(read)]);
   assert.match(storage,/getExternalVolumeNames/);assert.match(scanner,/for\(String volume:MusicStorage\.volumes/);
   assert.match(scanner,/getContentUri\(volume\)/);assert.match(activity,/ACTION_OPEN_DOCUMENT_TREE/);
   assert.match(activity,/takePersistableUriPermission\(tree,Intent.FLAG_GRANT_READ_URI_PERMISSION\)/);assert.match(registry,/getPersistedUriPermissions/);

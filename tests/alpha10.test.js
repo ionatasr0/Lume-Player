@@ -1,8 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {readFile,mkdtemp,rm} from 'node:fs/promises';
-import {execFileSync} from 'node:child_process';
-import {tmpdir} from 'node:os';
+import {readFile} from 'node:fs/promises';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {mergeNativeFormat} from '../app/src/main/assets/www/android-format.js';
@@ -51,8 +49,11 @@ test('background native listening merges into home without double-counting or lo
   const merged=mergeListeningHistory(local,native);assert.equal(merged.entries.a.count,1);assert.equal(merged.entries.b.count,3);assert.equal(merged.preferredArtist,'Escolha manual');assert.equal(local.entries.b,undefined);
   assert.deepEqual(mergeListeningHistory(merged,native),merged);
 });
-test('the native signature probe reads FLAC STREAMINFO and safely handles ID3, corruption and actual MP3',async()=>{
-  const dir=await mkdtemp(path.join(tmpdir(),'onda-format-'));
-  try{execFileSync('java',['-m','jdk.compiler/com.sun.tools.javac.Main','--release','8','-d',dir,path.join(root,'app/src/main/java/com/interbus/ondaplayer/AudioFileProbe.java'),path.join(root,'tests/java/AudioFileProbeTest.java')]);assert.match(execFileSync('java',['-cp',dir,'com.interbus.ondaplayer.AudioFileProbeTest',path.join(root,'tests/fixtures/probe-24bit.flac')],{encoding:'utf8'}),/passed/);}finally{await rm(dir,{recursive:true,force:true});}
+// The production probe is Kotlin: execute its real fixture checks in Gradle, not javac.
+test('the migrated native signature probe retains its Gradle fixture coverage',async()=>{
+  const probe=await readFile(path.join(root,'app/src/main/kotlin/com/interbus/ondaplayer/AudioFileProbe.kt'),'utf8');
+  assert.match(probe,/@JvmStatic\s+@Throws\(IOException::class\)\s+fun inspect/);
+  const check=await readFile(path.join(root,'app/src/test/java/com/interbus/ondaplayer/AudioFileProbeTest.java'),'utf8');
+  assert.match(check,/@org\.junit\.Test public void originalChecks/);
+  assert.match(check,/tests\/fixtures\/probe-24bit\.flac/);
 });
-
