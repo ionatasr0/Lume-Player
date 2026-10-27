@@ -57,7 +57,20 @@ Os testes de navegador usam uma ponte nativa simulada. Não se declara teste fí
 
 ## Compilação e APK
 
-A compilação, assinatura e os links serão registrados após confirmação do workflow desta branch.
+Commit compilado: `126d35cc688f58dd5b65cdcfe8999ab5b2f6db9d`.
+Árvore fonte: `b672d2e3ca059761c33d7dc1303e0ff70291f64a`.
+Execução aprovada: https://github.com/ionatasr0/Onda-Player/actions/runs/40494215635.
+
+- Job `browser`: aprovado, dez scripts de regressão, incluindo os novos gestos de toque e a continuidade do player.
+- Job `apk`: aprovado, incluindo 315 testes JavaScript, integração, debug/release, testes nativos, lint, assinatura e alinhamento.
+- Gradle: `BUILD SUCCESSFUL in 3m 34s`.
+- Lint: 86 avisos em 22 tipos; não se declara lint sem avisos.
+- Assinatura APK v2 verificada, um signatário; versão, applicationId e chave existentes preservados.
+- APK de teste (ZIP): https://github.com/ionatasr0/Onda-Player/actions/runs/40494215635/artifacts/12730047202.
+- SHA-256 do APK: `e7ff0b2a35b2e609f57ae1765a861f6fb48b8dd33c8596a7b4ba563b740cfbfc`.
+- Evidências de navegador: https://github.com/ionatasr0/Onda-Player/actions/runs/40494215635/artifacts/12730131891.
+
+O commit final de documentação não modifica os arquivos de implementação compilados. A aceitação visual e os gestos no aparelho físico continuam para validação do APK pelo usuário.
 
 ## Escopo preservado
 
