@@ -866,7 +866,7 @@ function applyExpanded(expanded, {focus=true,persist=true}={}) {
   playerModes?.refresh();
 }
 
-function setExpanded(expanded,{focus=true,persist=true,animate=true,fromOffset=null,fromTransform=null,fromRadius=null,velocity=0,nativePlayer=true}={}) {
+function setExpanded(expanded,{focus=true,persist=true,animate=true,fromOffset=null,fromTransform=null,fromRadius=null,velocity=0,nativePlayer=false}={}) {
   const next=!!expanded;
   if(nativePlayer && next && current() && current().kind!=='video' && !globalThis.__ondaLegacyPlayer && globalThis.OndaAndroid?.openNativePlayer?.(state.theme,playerBeta?.origin()||'Onda Player'))return;
   if(next&&!current()){navigation?.show('files');toast('Escolha uma música para abrir o player.');return;}

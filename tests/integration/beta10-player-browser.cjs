@@ -5,11 +5,11 @@ const base=path.resolve(__dirname,'../../app/src/main/assets/www'),out=process.e
 const server=http.createServer((req,res)=>{const url=decodeURIComponent(req.url.split('?')[0]),file=path.resolve(base,'.'+(url==='/'?'/index.html':url));if(!file.startsWith(base+'/')){res.writeHead(403).end();return;}fs.readFile(file,(err,data)=>{if(err){res.writeHead(404).end();return;}res.writeHead(200,{'Content-Type':{'.html':'text/html','.css':'text/css','.js':'application/javascript','.svg':'image/svg+xml','.png':'image/png','.mp3':'audio/mpeg'}[path.extname(file)]||'application/octet-stream','Content-Security-Policy':"default-src 'self' blob: data:; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; media-src 'self' blob:; connect-src 'self' blob:; frame-src 'none'; object-src 'none'"});res.end(data);});});
 function init(){
   localStorage.setItem('onda:profile',JSON.stringify({welcomed:true,name:'Jooj'}));localStorage.setItem('onda-launch-seen','1');if(!localStorage.getItem('onda:settings'))localStorage.setItem('onda:settings',JSON.stringify({theme:'dark',themeVersion:2,glass:false,animations:false,launchAnimation:false,iconCascade:false}));
-  let frame=0,sequence=0,presets=[],activeSlot='A';const slots={};window.commands=[];window.spectrumPulls=0;window.spectrumStops=0;
+  let frame=0,sequence=0,presets=[],activeSlot='A';const slots={};window.commands=[];window.nativePlayerOpens=0;window.spectrumPulls=0;window.spectrumStops=0;
   window.labState={version:3,pro:true,mode:'graphic',enabled:false,bandCount:16,gains:Array(16).fill(0),filters:[],effects:{reverb:0,crossfeed:0},bassDb:0,preampDb:0,experimental64:false,status:'OFF',activeSlot,sampleRate:48000,bands:16};
   const publish=()=>window.__ondaAudioLabState?.({...window.labState,activeSlot});
   const emitLibrary=id=>setTimeout(()=>window.__ondaLibraryEvent?.({requestId:id,type:'done',status:{folders:[],automatic:false,recursive:true,count:0,busy:false}}),0);
-  window.OndaAndroid={version:()=>'0.200.22.10b2',hasTrack:()=>true,consumeOpenPlayer:()=>false,requestWidget:()=>false,setAppearance(){},systemTheme:()=>'dark',storageReport:()=>'{}',snapshot:()=>'{}',listeningHistory:()=>'{}',consumeNativeModes:()=>'{}',pendingSleep:()=>'null',playbackSpeed:()=>1,audioExtras:()=>JSON.stringify({boost:1,fade:false,fadeMs:3000}),equalizerSettings:()=>JSON.stringify({version:1,enabled:false,gains:Array(10).fill(0),status:'off'}),
+  window.OndaAndroid={version:()=>'0.200.22.10b2',openNativePlayer(){window.nativePlayerOpens++;return true;},hasTrack:()=>true,consumeOpenPlayer:()=>false,requestWidget:()=>false,setAppearance(){},systemTheme:()=>'dark',storageReport:()=>'{}',snapshot:()=>'{}',listeningHistory:()=>'{}',consumeNativeModes:()=>'{}',pendingSleep:()=>'null',playbackSpeed:()=>1,audioExtras:()=>JSON.stringify({boost:1,fade:false,fadeMs:3000}),equalizerSettings:()=>JSON.stringify({version:1,enabled:false,gains:Array(10).fill(0),status:'off'}),
     audioLabSettings:()=>JSON.stringify(window.labState),audioLabSpectrum(on){if(!on){window.spectrumStops++;return 'null';}window.spectrumPulls++;return JSON.stringify({rate:48000,frame:frame+=4800,samples:Array.from({length:2048},(_,i)=>Math.round(16384*Math.sin(2*Math.PI*32*Math.floor(i/2)/1024))*(i%2?-1:1))});},
     audioLabPresets(op,raw){const value=JSON.parse(raw);if(op==='save')presets.push({id:String(++sequence),name:value.name,settings:{...value.settings,enabled:false}});if(op==='delete')presets=presets.filter(p=>p.id!==value.id);return JSON.stringify({presets});},
     command(raw){const d=JSON.parse(raw);window.commands.push(d);if(d.action==='audioLab'){
@@ -45,11 +45,11 @@ function init(){
   const like=await geometry('#expanded-like');assert.equal(like.w,44);
   const artist=await geometry('#expanded-artist'),badge=await geometry('.quality-summary');assert.ok(Math.abs((artist.y+artist.h/2)-(badge.y+badge.h/2))<4,'artist and quality badge share a line');
   const play=await geometry('#expanded-play');assert.equal(play.w,landscape?58:66);
-  const queixoInTools=await page.evaluate(()=>!!document.querySelector('.expanded-bottom-tools #player-queixo'));assert.equal(queixoInTools,landscape);
-  const buttons=await page.locator('.expanded-bottom-tools>button:visible').evaluateAll(list=>list.map(b=>{const r=b.getBoundingClientRect();return {w:Math.round(r.width),h:Math.round(r.height),y:Math.round(r.y),more:b.hasAttribute('data-player-more'),queixo:b.id==='player-queixo'};}));
-  assert.equal(buttons.length,4);assert.ok(buttons.every(b=>b.h===44&&b.y===buttons[0].y),'one row of 44dp actions');
-  if(landscape){assert.equal(buttons.some(b=>b.more),false);assert.equal(buttons.at(-1).queixo,true);assert.ok(buttons.at(-1).w>buttons[0].w);}
-  else{assert.equal(new Set(buttons.map(b=>b.w)).size<=2,true);const q=await geometry('#player-queixo');assert.equal(q.h,66);}
+  assert.equal(await visible('.expanded-bottom-tools'),false,'secondary actions live in Mais');
+  assert.equal(await visible('.now-title-row [data-player-more]'),!landscape);
+  assert.equal(await page.evaluate(()=>window.nativePlayerOpens),0,'APK audio stays in V2 WebView');
+  const fixed=await page.evaluate(()=>{const p=document.getElementById('expanded-main-page'),a=document.getElementById('expanded-artist'),t=document.getElementById('expanded-title'),q=document.getElementById('player-queixo');p.scrollTop=100;return {scroll:p.scrollTop,scrollHeight:p.scrollHeight,height:p.clientHeight,artistX:a.getBoundingClientRect().x,titleX:t.getBoundingClientRect().x,nextBottom:q.getBoundingClientRect().bottom};});
+  assert.equal(fixed.scroll,0,'music page cannot scroll');assert.ok(fixed.scrollHeight<=fixed.height+1,'all controls fit');assert.ok(Math.abs(fixed.artistX-fixed.titleX)<2,'artist aligned under title');assert.ok(fixed.nextBottom<=size.height+1,'next card fits viewport');
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),true);
   assert.equal(await page.evaluate(()=>JSON.stringify(window.commands)),before,'layout cannot issue playback commands');
   await page.screenshot({path:path.join(out,'player-'+theme+'-'+size.width+'.png')});results.push({size,theme});
@@ -70,10 +70,27 @@ function init(){
  await page.setViewportSize({width:390,height:844});await page.waitForTimeout(200);assert.equal(await page.evaluate(()=>audioNode===document.getElementById('audio')),true);
  assert.equal(await page.evaluate(()=>document.getElementById('player-queixo').parentElement.id),'expanded-main-page');
  // Lyrics mode keeps working.
- await page.locator('[data-lyrics-toggle]').click();await page.waitForTimeout(300);assert.equal(await page.evaluate(()=>document.getElementById('expanded-player').dataset.playerMode),'lyrics');await page.screenshot({path:path.join(out,'player-lyrics-390.png')});
- await page.locator('[data-lyrics-toggle]').click();await page.waitForTimeout(300);
+ await page.locator('.now-title-row [data-player-more]').click();await page.locator('[data-player-option=lyrics]').click();await page.waitForTimeout(300);assert.equal(await page.evaluate(()=>document.getElementById('expanded-player').dataset.playerMode),'lyrics');await page.screenshot({path:path.join(out,'player-lyrics-390.png')});
+ await page.locator('.now-title-row [data-player-more]').click();await page.locator('[data-player-option=lyrics]').click();await page.waitForTimeout(300);
  // EQ opens the Audio Lab.
  await page.locator('.player-eq').click();await page.waitForTimeout(300);assert.equal(await page.evaluate(()=>document.getElementById('onda-labs').open),true);assert.match(await page.locator('#labs-title').textContent(),/Audio Lab/);await page.evaluate(()=>document.getElementById('onda-labs').close());
+ // Real touch streams must dismiss the sheet, not scroll its document or touch audio.
+ const cdp=await context.newCDPSession(page);
+ async function dragTouch(x,y,dy){
+   await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x,y,id:1}]});
+   for(let i=1;i<=10;i++){await cdp.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x,y:y+dy*i/10,id:1}]});await page.waitForTimeout(16);}
+   await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+ }
+ const transportBefore=await page.evaluate(()=>JSON.stringify(window.commands));
+ const stageRect=await geometry('#media-stage');
+ await dragTouch(stageRect.x+stageRect.w/2,stageRect.y+stageRect.h*.7,-80);
+ assert.equal(await page.evaluate(()=>document.getElementById('expanded-main-page').scrollTop),0,'upward swipe cannot page-scroll');
+ assert.equal(await page.evaluate(()=>document.getElementById('expanded-player').classList.contains('is-expanded')),true);
+ await dragTouch(195,55,220);
+ await page.waitForFunction(()=>!document.getElementById('expanded-player').classList.contains('is-expanded'));
+ assert.equal(await page.evaluate(()=>JSON.stringify(window.commands)),transportBefore,'dismiss cannot pause, seek or reload audio');
+ await expand();
+ assert.equal(await page.evaluate(()=>audioNode===document.getElementById('audio')),true);
  // Playing a folder names it in TOCANDO DE.
  await page.locator('#back-to-library').click();await page.waitForTimeout(450);
  // 1.0.3: Pastas é só o aparelho; a origem de uma lista da biblioteca vem de Biblioteca › Artistas.

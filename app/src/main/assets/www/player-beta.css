@@ -98,3 +98,24 @@ html[data-theme] #expanded-player.is-expanded .lyrics-viewport[data-synced=false
 
 /* Com a capa no fundo, botões e cartões viram vidro leve em vez de blocos opacos. */
 html[data-theme] #expanded-player.is-expanded[data-has-art=true]:not([data-background=off]){--color-player-surface:rgba(var(--color-text-rgb),.14);--color-player-chip:rgba(var(--color-text-rgb),.10);--color-player-track:rgba(var(--color-text-rgb),.22)}
+
+/* V2 Etapa 5: one fixed viewport. Lists/lyrics own their scroll, never the music page. */
+html[data-theme] body.expanded-view{overflow:hidden;overscroll-behavior:none}
+html[data-theme] #expanded-player.is-expanded{height:var(--app-height);max-height:var(--app-height);overflow:hidden;overscroll-behavior:none}
+html[data-theme] #expanded-player.is-expanded #expanded-main-page{overflow:hidden;overscroll-behavior:none;touch-action:pan-x pinch-zoom}
+html[data-theme] #expanded-player.is-expanded .player-track-info{align-content:start;justify-content:flex-start;text-align:left}
+html[data-theme] #expanded-player.is-expanded .expanded-details,
+html[data-theme] #expanded-player.is-expanded :is(#expanded-title,#expanded-artist,.expanded-tags){text-align:left;justify-content:flex-start}
+html[data-theme] #expanded-player.is-expanded .ambient-layer{filter:none;backdrop-filter:none;background-size:auto}
+html[data-theme] #expanded-player.is-expanded .player-art-space{touch-action:pan-x pinch-zoom}
+
+/* Official V2 controls: overflow beside the title; tools remain available in its sheet. */
+html[data-theme] #expanded-player.is-expanded .expanded-bottom-tools{display:none}
+html[data-theme] #expanded-player.is-expanded .now-title-row>[data-player-more]{display:grid;place-items:center;flex:0 0 44px;width:44px;height:44px;border:0;background:transparent;color:var(--color-text)}
+html[data-theme] #expanded-player.is-expanded .now-title-row>[data-player-more]>span{display:none}
+html[data-theme] #expanded-player.is-expanded .now-title-row>[data-player-more]>svg{width:22px;height:22px}
+html[data-theme] #expanded-player.is-expanded[data-kind=audio] #expanded-like{background:transparent}
+html[data-theme] #expanded-player.is-expanded .expanded-details>#player-queixo{width:100%;height:44px;min-height:44px;margin-top:8px}
+html[data-theme] #expanded-player.is-expanded .expanded-details>#player-queixo>img{width:32px;height:32px;flex-basis:32px}
+html[data-theme] #expanded-player.is-expanded .expanded-details>#player-queixo small{display:none}
+@media(orientation:landscape){html[data-theme] #expanded-player.is-expanded .now-title-row>[data-player-more]{display:none}}
