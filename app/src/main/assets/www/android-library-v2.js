@@ -60,5 +60,5 @@ export function setupLibraryV2({doc=document,storage=globalThis.localStorage,get
   if(d.v2Create!==undefined)onCreate();
   if(d.v2PlaylistStar!==undefined){const id=d.v2PlaylistStar;if(isStarred(id))stars.delete(id);else stars.add(id);write(PLAYLIST_STARS,[...stars]);onRefresh();[...doc.querySelectorAll('[data-v2-playlist-star]')].find(el=>el.dataset.v2PlaylistStar===id)?.focus({preventScroll:true});}
  });
- return {render,updatePlaying,setSource,clearSource:()=>setSource(null),setFolderFromQueue(origin,ids){const matches=data?.folders.filter(g=>g.name===origin&&ids.length&&ids.every(id=>g.tracks.some(t=>t.id===id)))||[];if(matches.length===1)setSource('folder',matches[0].id,ids);}};
+ return {render,updatePlaying,setSource,clearSource:()=>setSource(null),setFolderFromQueue(origin,ids){const matches=data?.folders.filter(g=>g.name===origin&&ids.length&&ids.every(id=>g.tracks.some(t=>t.id===id)))||[];if(matches.length===1)setSource('folder',matches[0].id,matches[0].tracks.map(t=>t.id));}};
 }
