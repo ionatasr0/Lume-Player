@@ -36,3 +36,16 @@ test('visible queue playback patches preserve nodes, focus and scroll without la
   current=null;view.render();assert.equal(surface.querySelector('[aria-current]'),null);assert.equal(surface.querySelectorAll('.is-played').length,0);
  }finally{globalThis.document=previous;dom.window.close();}
 });
+
+
+test('V2 manual section headings follow real queue order and preserve rows when markers change',()=>{
+ const dom=new JSDOM('<section class="expanded-queue-section"><section data-queue-now><img><span data-queue-now-status></span><strong data-queue-now-title></strong><small data-queue-now-artist></small></section><h3 data-queue-upcoming-title></h3><p data-queue-context></p><p data-queue-no-next></p><div id="queue" data-queue-view="v2"></div></section>'),previous=globalThis.document;globalThis.document=dom.window.document;
+ try{
+  const surface=document.getElementById('queue'),tracks=['a','b','c','d'].map(id=>({id,title:id,artist:'Artist',artwork:'cover.svg',duration:100}));let ids=['a','b','c','d'],manual=['c'];
+  const view=setupQueueView(surface,{getIds:()=>ids,getManualIds:()=>manual,getTracks:()=>tracks,getCurrentId:()=> 'a',isPlaying:()=>true,onPlay(){},onRemove(){},onMove(){},escape:String,icon:()=>'',motion:()=>false});view.render();
+  const rows=[...surface.children],images=rows.map(row=>row.querySelector('img'));
+  assert.deepEqual(rows.map(row=>row.dataset.queueItem),['b','c','d']);assert.equal(rows[1].querySelector('h3').textContent,'Adicionadas por você');assert.equal(rows[2].querySelector('h3').textContent,'A seguir');
+  manual=['b','c'];view.render();assert.equal(document.querySelector('[data-queue-upcoming-title]').textContent,'Adicionadas por você');assert.equal(rows[1].querySelector('h3'),null);assert.ok(rows.every((row,i)=>surface.children[i]===row&&row.querySelector('img')===images[i]));
+  ids=['a','d','b','c'];view.render();assert.deepEqual([...surface.children].map(row=>row.dataset.queueItem),['d','b','c']);assert.equal(surface.children[1].querySelector('h3').textContent,'Adicionadas por você');assert.equal(surface.children[0],rows[2]);
+ }finally{globalThis.document=previous;dom.window.close();}
+});
