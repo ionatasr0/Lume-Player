@@ -53,9 +53,10 @@ test('V2 manual section headings follow real queue order and preserve rows when 
 test('queue Clear targets only upcoming manual additions, preserving the current song and history',()=>{
  const dom=new JSDOM('<section class="expanded-queue-section"><section data-queue-now><img><span data-queue-now-status></span><strong data-queue-now-title></strong><small data-queue-now-artist></small></section><h3 data-queue-upcoming-title></h3><p data-queue-context></p><p data-queue-overview></p><p data-queue-no-next></p><button data-queue-clear>Limpar</button><div id="queue" data-queue-view="v2"></div></section>'),previous=globalThis.document;globalThis.document=dom.window.document;
  try{
-  const ids=['old','a','b','c'],tracks=ids.map(id=>({id,title:id,artist:'Artist',artwork:'cover.svg',duration:60})),cleared=[];
-  const view=setupQueueView(document.getElementById('queue'),{getIds:()=>ids,getManualIds:()=>['old','a','b'],getTracks:()=>tracks,getCurrentId:()=> 'a',isPlaying:()=>true,onPlay(){},onRemove(){},onMove(){},onClear:items=>cleared.push(items),escape:String,icon:()=>'',motion:()=>false});view.render();
+  let ids=['old','a','b','c'];const tracks=ids.map(id=>({id,title:id,artist:'Artist',artwork:'cover.svg',duration:60})),cleared=[],played=[];
+  const view=setupQueueView(document.getElementById('queue'),{getIds:()=>ids,getManualIds:()=>['old','a','b'],getTracks:()=>tracks,getCurrentId:()=> 'a',isPlaying:()=>true,onPlay:id=>played.push(id),onRemove:id=>{ids=ids.filter(item=>item!==id);view.render();},onMove(){},onClear:items=>cleared.push(items),escape:String,icon:()=>'',motion:()=>false});view.render();
   document.querySelector('[data-queue-clear]').click();assert.deepEqual(cleared,[['b']]);assert.deepEqual(ids,['old','a','b','c']);
   assert.equal(document.querySelector('[data-queue-upcoming-title]').dataset.count,'1');assert.match(document.querySelector('[data-queue-overview]').textContent,/2 restantes · 2 min/);
+  const remove=document.querySelector('[data-queue-action=remove][data-id=b]');remove.focus();remove.click();document.querySelector('[data-queue-action=play][data-id=c]').click();assert.deepEqual(played,['c'],'removing a revealed row must not swallow the next song tap');
  }finally{globalThis.document=previous;dom.window.close();}
 });

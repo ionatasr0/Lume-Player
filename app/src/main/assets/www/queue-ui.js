@@ -7,7 +7,7 @@ export function setupQueueView(surface,{getIds,getTracks,getCurrentId,isPlaying,
   let lastTracks=null,lastCurrentIndex=-1,lastPlaying=false,lastCurrentId=null,lastGroups='',automaticContext='',automaticFolder='',upcomingManual=[],manualIds=new Set();
   const v2=surface.dataset.queueView==='v2',section=surface.closest('.expanded-queue-section');
   const clear=section?.querySelector('[data-queue-clear]');
-  const clearManual=()=>onClear?.([...upcomingManual]);
+  const clearManual=()=>{closeSwipe();onClear?.([...upcomingManual]);};
   clear?.addEventListener('click',()=>{if(!clear.disabled)clearManual();});
   function presentation(ids,tracks){
     if(!v2)return ids;
@@ -112,6 +112,7 @@ export function setupQueueView(surface,{getIds,getTracks,getCurrentId,isPlaying,
       // artwork and focused controls rather than rebuilding a long queue.
       const existing=new Map(rows().map(row=>[row.dataset.queueItem,row])),wanted=new Set(ids);
       for(const [id,row] of existing)if(!wanted.has(id))row.remove();
+      if(openedRow&&!openedRow.isConnected)closeSwipe();
       ids.forEach((id,index)=>{
         let row=existing.get(id);const old=previousTracks.get(id),track=byId.get(id);
         if(!row||!old||['title','artist','artwork','duration'].some(key=>old[key]!==track[key])){
@@ -141,7 +142,7 @@ export function setupQueueView(surface,{getIds,getTracks,getCurrentId,isPlaying,
     const {id,queueAction:action}=button.dataset;
     if(action==='play'&&openedRow){closeSwipe();return;}
     if(action==='play')onPlay(id);
-    if(action==='remove')onRemove(id);
+    if(action==='remove'){closeSwipe();onRemove(id);}
     if(action==='up'||action==='down')onMove(id,{direction:action==='up'?-1:1});
   });
   surface.addEventListener('keydown',event=>{
