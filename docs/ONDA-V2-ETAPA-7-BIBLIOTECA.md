@@ -93,7 +93,24 @@ Os dados de teste são fixtures explícitas. Não se declara teste físico Andro
 
 ## Compilação e APK
 
-A compilação, assinatura e links serão registrados após confirmação do workflow.
+Commit compilado: `b7847fdf9062f3e7ccec1e9f0d365950a825bd8e`.
+Árvore fonte: `c8eb489f7ea267d37dbd4573c9404be525f672f3`.
+Execução aprovada: https://github.com/ionatasr0/Onda-Player/actions/runs/40501331297.
+
+- Job `apk`: aprovado, 318 testes JavaScript, integração JSDOM, debug/release, testes nativos, lint, alinhamento e assinatura.
+- Job `browser`: aprovado, dez scripts de regressão incluindo biblioteca, pastas, vídeos relacionados ao shell e player/fila da base.
+- Gradle: `BUILD SUCCESSFUL in 3m 2s`.
+- Lint: 86 avisos em 22 tipos; não se declara lint sem avisos.
+- Assinatura APK v2 verificada, um signatário; versão/applicationId/chave existentes preservados.
+- APK de teste (ZIP): https://github.com/ionatasr0/Onda-Player/actions/runs/40501331297/artifacts/12733411399.
+- SHA-256 do APK: `9395e676f61755bb4acf5f6564d09a02788432c5f5a41005e20ad117779adcd1`.
+- Evidências do navegador na CI: https://github.com/ionatasr0/Onda-Player/actions/runs/40501331297/artifacts/12733047038.
+
+O cenário novo específico `v2-library-browser.cjs` e a regressão dedicada de vídeos foram executados localmente e aprovados, conforme seção acima. O workflow existente foi preservado, portanto não se afirma que executou esses dois scripts adicionais.
+
+A proteção final também cobre a preparação progressiva da fila de pasta: a origem visual considera os membros conhecidos da pasta, não somente o primeiro item disponível. O avanço para outro membro mantém o destaque. Não foi alterado o mecanismo que prepara a fila.
+
+A atualização final deste relatório não altera arquivos de implementação compilados. Não houve teste físico no Android.
 
 ## Área preservada
 
