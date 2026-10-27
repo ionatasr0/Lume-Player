@@ -1,72 +1,65 @@
-# Onda V2 — Etapa 6: Fila (entrega parcial)
+# Onda V2 — Etapa 6: Fila
 
-Branch `v2/etapa-6-fila`, cumulativa sobre a Etapa 5 `32f8d41d28133104a035596ee54b43529e74fd81`. A referência `V2 · Fila-html (1).zip` foi consultada antes da implementação. A interface continua WebView. Player, gestos, fundo e alinhamento corrigidos na Etapa 5 são preservados.
+Branch `v2/etapa-6-fila`. Continuação da prévia aprovada, com autorização do usuário para registrar a origem das adições manuais. Esta versão conclui a pendência funcional da seção Adicionadas por você; a aceitação física no aparelho permanece pendente.
 
-## Aplicado
+## Comportamento entregue
 
-- Cabeçalho Fila com Voltar e Limpar.
-- Cartão Tocando agora, com capa, título, artista e estado real de reprodução/pausa.
-- Lista A seguir. O contexto mostra uma pasta somente quando todas as próximas faixas possuem a mesma origem de armazenamento conhecida; fontes ausentes ou misturadas não recebem uma pasta inventada.
-- Remover, arrastar e ordenar com teclado continuam utilizando os comandos existentes. As próximas faixas são exibidas na ordem real de reprodução, sem reordenar apenas visualmente.
-- Limpar mantém a música atual e elimina as outras entradas da fila, sem excluir arquivos, pausar, avançar ou buscar a faixa atual.
-- Ver fila completa permite acessar faixas anteriores. A visualização padrão mostra as próximas; o acesso às anteriores não foi removido.
-- Temas e tamanhos horizontais/verticais preservados, com rolagem apenas na lista.
+- Cartão Tocando agora com capa, título, artista e estado de reprodução/pausa.
+- Adicionadas por você identifica somente faixas incluídas por uma ação explícita de adicionar faixa/pasta ou reproduzir a seguir.
+- A seguir mostra o contexto de pasta apenas quando as faixas da sequência restante compartilham uma origem de armazenamento conhecida. O contexto continua visível após uma seção manual.
+- Os grupos seguem a ordem real da fila, inclusive após mover e embaralhar. Adicionar à fila continua inserindo no fim; Reproduzir a seguir mantém a inserção existente após a atual. Não há uma ordenação apenas visual ou uma nova prioridade oculta.
+- Remover, teclado, arraste, Limpar e Ver fila completa permanecem disponíveis. Limpar conserva a faixa atual e remove as marcações.
+- Iniciar uma nova sequência de pasta, artista ou playlist limpa as marcações anteriores. Reordenar e embaralhar preservam a origem dos IDs ainda presentes. Excluir um arquivo/remove-lo da fila também remove sua marcação.
+- Player fixo, gesto de recolher, menu, letras, temas e layouts horizontais da Etapa 5 preservados.
 
-## Arquivos
+## Marcação e restauração
 
-- `queue-ui.js`: apresentação V2, cartão atual, contexto, visualização completa e ligação de Limpar, preservando o controlador de arraste e o caminho de atualização leve existente.
-- `android-queue-pages.js`: função pura `queuePresentation` para separar atual, anteriores e próximas e validar a pasta comum. Não escreve na fila.
-- `player-pages.css`: layout, superfícies e controles com os tokens oficiais, sem novas cores fixas.
-- `index.html`: cabeçalho e marcação da fila V2.
-- `app.js`: uma ligação de interface `onClear` chama `commitQueue` já existente, preservando o ID atual. Não há novo algoritmo de transporte.
-- `tests/integration/interface-fluidity-browser.cjs`: valida a lista de próximas sem contar novamente a faixa do cartão, a preservação dos nós sobreviventes e o foco em fila longa.
-- `tests/queue.test.js`: apresentação sem alteração da ordem e recusa de origem inventada.
-- `tests/integration/beta10-player-browser.cjs`: testes da fila em 12 combinações, remoção, teclado, arraste e Limpar com comparação de comandos e preservação da música atual.
-- `tests/integration/library-engine-browser.cjs`: atualização do cabeçalho com Limpar e acesso às faixas anteriores por Ver fila completa.
+A marcação é um sidecar versionado nas configurações web: `queueProvenance={version:1,queue:[IDs],manual:[IDs]}`. Apenas ações explícitas acrescentam IDs manuais; a propriedade interna `manual` que já era usada para reordenação não é tratada como prova de adição.
 
-Não foram modificados `queue.js`, núcleo de áudio/DSP, Media3/ExoPlayer, fontes nativas, banco, permissões, build ou workflows. Nenhuma tela foi migrada para Compose.
+A restauração exige versão e estrutura válidas e o mesmo conjunto de IDs da fila correspondente. Isso permite restaurar uma fila embaralhada sem inferir adições pela ordem. IDs ausentes são descartados; dados antigos, inválidos ou pertencentes a outra fila não são convertidos em marcações.
 
-## Pendente: Adicionadas por você
+Filas antigas sem essa informação não são classificadas retroativamente. As novas adições passam a ser identificadas e podem ser restauradas. Filas temporárias de Pastas/Abrir com Onda seguem a política existente: não sobrescrevem o bookmark e as marcações da fila durável anterior.
 
-A implementação atual guarda IDs e ordem. `baseQueue` também é reescrita quando há operações manuais e não prova quais IDs foram adicionados pelo usuário. Não é possível distinguir corretamente uma adição manual de uma fila iniciada por pasta/playlist olhando apenas a posição ou a diferença entre essas listas.
+Nenhuma marcação é inserida nos objetos das músicas, tags, arquivos, banco ou comandos enviados ao motor. `queue.js`, Media3/ExoPlayer, DSP, notificações, fontes nativas, build e workflows permanecem intactos. Não houve migração para Compose.
 
-O mapa V2 exige consulta antes da mudança de lógica necessária à marcação da origem. Por isso esta entrega NÃO cria rótulos fictícios nem declara concluída a seção Adicionadas por você.
+## Arquivos desta conclusão
 
-Proposta para aprovação: registrar IDs de adições manuais como metadados de interface em `app.js`/configurações web, diretamente nos pontos explícitos de adicionar faixa/pasta; limpar essa marcação ao iniciar uma nova sequência; preservá-la ao reordenar e removê-la ao excluir/limpar entradas. Na restauração, usar apenas marcações ainda compatíveis com a fila correspondente. A seção poderá então mostrar somente adições comprovadas. `queue.js`, IDs de músicas, arquivos do usuário e motor permanecem intactos. Qualquer prioridade especial precisa corresponder à ordem real enviada ao motor, não apenas à posição visual.
+- `android-queue-pages.js`: snapshot/validação da proveniência e apresentação de grupos sem reordenar IDs.
+- `app.js`: captura das ações explícitas, restauração e persistência local, limpeza em novas sequências e preservação em reordenações.
+- `queue-ui.js`: títulos de grupos, contexto da sequência e atualização das marcações sem recriar linhas/capas.
+- `player-pages.css`: títulos e contexto das seções, usando os tokens oficiais.
+- `tests/queue.test.js`: snapshot, restauração compatível, dados antigos/ inválidos, limpeza e origem de pasta sem influência de adições manuais.
+- `tests/interface-fluidity.test.js`: títulos de grupos seguem a fila real e preservam os nós quando as marcações mudam.
+- `tests/integration/beta10-player-browser.cjs`: adição real pelo menu da biblioteca, restauração após reload com bookmark nativo correspondente, shuffle, remoção, Limpar e reinício de sequência. A ponte simulada passou a guardar a fila/corrente dos comandos, em vez de sempre devolver o bookmark inicial.
 
 ## Validação local
 
-- 309 testes JavaScript aprovados, zero falhas.
+- 314 testes JavaScript aprovados, zero falhas.
 - Integração JSDOM aprovada.
-- Player e fila em Chromium: 12 combinações de três temas e quatro tamanhos, incluindo horizontal. Sem overflow da página; a lista possui rolagem própria.
-- Teste de remover, mover com teclado e arrastar: ordem do DOM acompanha a fila real.
-- Limpar mantém o ID atual na fila e o mesmo cartão, desabilita o botão quando não há outras faixas e não acrescenta play/pause/seek/stop aos comandos.
-- Regressão do player da Etapa 5: menu, letras, EQ, origem, rotação, gesto de recolher e ausência de rolagem preservados.
-- Integração da biblioteca/gerenciamento e da fila completa: aprovada.
-- Sintaxe e `git diff --check`: aprovados.
+- Player/fila em 12 combinações de tema/tamanho aprovados, incluindo horizontal.
+- Adição manual não interrompe a faixa atual; a marcação e a seção correspondente sobrevivem ao reload com fila compatível.
+- Shuffle preserva a origem, remover/Limpar a eliminam e uma nova sequência limpa as marcações anteriores.
+- Fila de 1.000 músicas: preservação das linhas sobreviventes, imagens e foco durante pausa e avanço confirmada no teste de fluidez em Chromium.
+- Teste unitário de grupos intercalados: a ordem da fila não muda e as imagens existentes são preservadas.
+- Sintaxe JavaScript e `git diff --check`: aprovados.
 
-A ponte de áudio dos testes de navegador é simulada. Não houve teste físico no M34, reprodução real MP3/FLAC, notificações ou medição de FPS/PSS nesta sessão.
+Os testes de navegador usam uma ponte de áudio simulada. Não houve teste físico no M34, reprodução real de MP3/FLAC, notificações ou medição de FPS/PSS do Android nesta sessão. A versão mantém o motor anterior, mas esses cenários devem ser confirmados no aparelho.
 
-## Ajuste encontrado na regressão remota
+## Compilação e artefato final
 
-A primeira execução de navegador falhou porque o teste de fluidez ainda contava a faixa atual dentro da lista de próximas (1.000 em vez de 999). A separação da lista também tornou importante preservar os nós sobreviventes quando uma faixa passa para o histórico. O renderer V2 foi ajustado para reconciliar por ID, manter as imagens/controles existentes e evitar medições de todas as linhas ao avançar a faixa. O teste atualizado confirma preservação de foco e identidade, não apenas a nova contagem. A execução inicial não é contabilizada como aprovação final.
+Commit compilado: `fe3f106966d6c8209d90e33276f40c5bee5739bf`.
+Árvore fonte local/remota: `d40505a29e4d5252dcda70992a9855a3f0692646`.
+CI aprovada: https://github.com/ionatasr0/Onda-Player/actions/runs/40488104754.
 
-## Resultado final confirmado
-
-Commit compilado: `8a909184d0f4b8c6aec6e37c5b8ccc7b9ea0fea6`.
-Árvore fonte local/remota idêntica: `a76bd4ed00d53e4ddb291e83fae10c77e6ba49c1`.
-CI final aprovada: https://github.com/ionatasr0/Onda-Player/actions/runs/40481080249.
-
-- 309 testes JavaScript e integração aprovados.
+- 314 testes JavaScript e integração aprovados.
 - 236 testes nativos aprovados, zero falhas e ignorados.
-- Job de navegador com dez scripts aprovado, incluindo fluidez, fila, biblioteca e player.
-- Debug/release e lint aprovados. Lint: zero erros, 84 avisos e 2 hints.
-- BUILD SUCCESSFUL in 2m 56s.
-- CI verificou assinatura APK v2, um signatário. A verificação local de assinatura não foi executada: a ferramenta Android usada nas etapas anteriores já não estava disponível no workspace. Os logs da CI foram consultados diretamente.
-- Digests dos ZIPs de APK/relatórios conferidos localmente contra o GitHub antes da extração.
+- Dez scripts de navegador aprovados, incluindo a marcação/restauração manual e a regressão de fluidez.
+- Debug/release e lint aprovados: zero erros, 84 avisos e 2 hints.
+- BUILD SUCCESSFUL in 2m 47s.
+- Assinatura APK v2 verificada na CI, um signatário. Digests dos ZIPs de APK/relatórios conferidos localmente antes da extração.
 
-APK: `Onda-Player-V2-Etapa6-Preview.apk`, 14647458 bytes.
-SHA-256: `671916a363d4e75fe67ce29e625fb5149bff53d086977cd57db5039096cca6e6`.
-Artefato: https://github.com/ionatasr0/Onda-Player/actions/runs/40481080249/artifacts/12723062570.
+APK: `Onda-Player-V2-Etapa6.apk`, 14648730 bytes.
+SHA-256: `fc4d1890b5dee3ea141ca73736bdf276fb8125f604c213ad777e94c608879f1d`.
+Artefato: https://github.com/ionatasr0/Onda-Player/actions/runs/40488104754/artifacts/12725614742.
 
-Versão, applicationId e chave de teste da base preservados. Esta entrega é parcial por causa da pendência de origem manual descrita acima; não se declara a Etapa 6 integralmente concluída. A atualização deste relatório não altera o código compilado.
+Versão, applicationId e chave de teste da base preservados. A atualização final deste relatório não altera o código compilado. A pendência de autorização/marcação da prévia foi resolvida nesta implementação; a validação física no M34 continua pendente.
