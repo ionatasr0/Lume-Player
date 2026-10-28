@@ -44,7 +44,7 @@ internal class NativePlayerTools(private val activity:OndaPlayerActivity):AutoCl
     private val trimmer=NativeTrimmer(activity){event->activity.runOnUiThread{
         progress=event.optInt("progress").toFloat();status=when(event.optString("type")){"done"->"Trecho salvo: ${event.optString("name")}";"progress"->"Salvando trecho: ${progress.toInt()}%";else->event.optString("message")}
     }}
-    private val picker=activity.registerForActivityResult(ActivityResultContracts.OpenDocument()){uri->if(uri!=null)repository.selected("player-lyrics",lyricId,uri)}
+    private val picker=activity.registerForActivityResult(ActivityResultContracts.OpenDocument()){uri->val target=activity.pendingLyricsTrack?:lyricId;activity.pendingLyricsTrack=null;if(uri!=null&&MainActivity.validId(target))repository.selected("player-lyrics",target,uri)}
     fun bind(value:NativePlayback){current=value;if(lyricId!=value.state.id){lyricId=value.state.id;lyrics=PlayerLyricText();if(MainActivity.validId(lyricId))repositoryRead()}}
     private fun repositoryRead(){repository.read("player-lyrics",lyricId,true)}
     fun open(value:String){status="";tool=value;if(value=="folder")folder()}
@@ -101,7 +101,7 @@ internal class NativePlayerTools(private val activity:OndaPlayerActivity):AutoCl
             "boost"->NativeToolDialog("Forçar volume",text,base,close){for(boost in listOf(1f,1.5f,2f,2.5f,3f))PlayerToolButton("${(boost*100).toInt()}%",text){hub.command("boost",JSONObject().put("value",boost));close()}}
             "lyrics-options"->NativeToolDialog("Letras da música",text,base,close){
                 var draft by remember(playback.state.id){mutableStateOf(lyrics.text)}
-                PlayerToolButton("Escolher arquivo LRC ou TXT",text){picker.launch(arrayOf("text/*","application/octet-stream"))}
+                PlayerToolButton("Escolher arquivo LRC ou TXT",text){activity.pendingLyricsTrack=playback.state.id;picker.launch(arrayOf("text/*","application/octet-stream"))}
                 ToolInput(draft,"Letra local (texto ou LRC sincronizado)",text){draft=it.take(128000)}
                 PlayerToolButton("Salvar letra",text){repository.save("player-lyrics",playback.state.id,draft,"Letra adicionada");close()}
                 PlayerToolButton("Usar letra do arquivo novamente",text){repository.save("player-lyrics",playback.state.id,"","Letra adicionada");close()}
@@ -110,18 +110,18 @@ internal class NativePlayerTools(private val activity:OndaPlayerActivity):AutoCl
             }
             "share","share-lyrics"->NativeToolDialog(if(tool=="share")"Ouvindo agora" else "Compartilhar trecho",text,base,close){
                 val lyricMode=tool=="share-lyrics";val lines=remember(lyrics.text){PlayerLyrics.parse(lyrics.text)}
-                var first by remember{mutableIntStateOf(-1)};var last by remember{mutableIntStateOf(-1)}
+                var first by remember(playback.state.id,lyrics.text){mutableIntStateOf(-1)};var last by remember(playback.state.id,lyrics.text){mutableIntStateOf(-1)}
                 if(lyricMode){PlayerText("Selecione até quatro versos consecutivos.",text,14);Box(Modifier.height(280.dp)){LazyColumn{itemsIndexed(lines){i,line->PlayerToolButton((if(first>=0&&i in first..last)"✓ " else "")+line.text,text){if(first<0||i<first||i>first+3){first=i;last=i}else last=i}}}}}
                 PlayerToolButton("Compartilhar imagem",text){if(!lyricMode||first>=0)card(art,if(lyricMode)lines.subList(first,last+1).map{it.text} else emptyList(),false)}
                 if(!lyricMode)PlayerToolButton("Salvar na galeria",text){card(art,emptyList(),true)}
                 BasicText(status,style=TextStyle(color=text.copy(alpha=.65f),fontSize=14.sp))
             }
             "trim"->NativeToolDialog("Cortar áudio",text,base,close){
-                var start by remember{mutableStateOf("0")};var end by remember(playback.state.id){mutableStateOf(minOf(30,playback.state.duration.toInt()).toString())};var ringtone by remember{mutableStateOf(false)}
+                var start by remember(playback.state.id){mutableStateOf("0")};var end by remember(playback.state.id){mutableStateOf(minOf(30,playback.state.duration.toInt()).toString())};var ringtone by remember{mutableStateOf(false)}
                 PlayerText(playback.state.title,text,18,true);ToolInput(start,"Início em segundos",text){start=it};ToolInput(end,"Fim em segundos",text){end=it}
                 val from=((start.replace(',','.').toDoubleOrNull()?:-1.0)*1000).toLong();val to=((end.replace(',','.').toDoubleOrNull()?:-1.0)*1000).toLong()
                 PlayerToolButton(if(ringtone)"✓ Também usar como toque" else "Também usar como toque",text){ringtone=!ringtone}
-                PlayerToolButton("Ouvir trecho",text){if(NativeTrimmer.validRange(from,to,(playback.state.duration*1000).toLong())){hub.command("seek",JSONObject().put("position",from));hub.command("play");preview?.cancel();preview=scope.launch{delay(500);while(isActive&&hub.state.value.state.position*1000<to)delay(100);hub.command("pause")}}else status="Escolha um trecho válido."}
+                PlayerToolButton("Ouvir trecho",text){if(NativeTrimmer.validRange(from,to,(playback.state.duration*1000).toLong())){hub.command("play",JSONObject().put("position",from));hub.command("seek",JSONObject().put("position",from));preview?.cancel();preview=scope.launch{delay(500);while(isActive&&hub.state.value.state.position*1000<to)delay(100);hub.command("pause")}}else status="Escolha um trecho válido."}
                 PlayerToolButton("Salvar trecho",text){trimmer.start("player-trim",playback.track,from,to,ringtone,playback.state.title+" - trecho")}
                 PlayerToolButton("Definir último trecho como toque",text){trimmer.applyPendingRingtone("player-trim")}
                 BasicText(status,style=TextStyle(color=text.copy(alpha=.65f),fontSize=14.sp))

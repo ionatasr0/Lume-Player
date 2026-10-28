@@ -109,7 +109,7 @@ export function createNativeMedia(element) {
   media.setQueue=(tracks,mode,extra={})=>{
     queue=tracks.map(entry);repeat=mode;
     if(typeof extra.shuffle==='boolean')modes={shuffle:extra.shuffle,order:Array.isArray(extra.order)?extra.order.filter(id=>typeof id==='string'):[],temporary:extra.temporary===true};
-    if(!restoring)command({action:'queue',queue,repeat,...modes});
+    if(!restoring&&!syncing)command({action:'queue',queue,repeat,...modes});
   };
   media.setFavorite=(id,favorite)=>{queue=queue.map(item=>item.id===id?{...item,favorite:!!favorite}:item);if(!restoring&&!video)command({action:'favorite',id,favorite:!!favorite});};
   // Temporizador: minutos ou "track" (fim da música); null desliga. O serviço nativo conta e pausa.
@@ -141,6 +141,7 @@ export function createNativeMedia(element) {
   function receive(state,{restore=false}={}){
     if(!state?.id || (video&&!restore))return;
     if(pendingId&&state.id!==pendingId&&!restore)return;
+    media.onNativeTransportState?.(state);
     const changed=track?.id!==state.id;
     if(changed||restore){
       syncing=true;

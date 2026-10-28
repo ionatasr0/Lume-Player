@@ -1,5 +1,7 @@
 package com.interbus.ondaplayer
 
+import androidx.compose.foundation.layout.height
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.semantics.*
@@ -76,7 +78,7 @@ class ExpandedPlayerTest {
         ui.onNodeWithContentDescription("Abrir fila").assertIsDisplayed()
         ui.onNodeWithText("Compartilhar trecho").assertIsDisplayed()
         ui.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.VerticalScrollAxisRange)).assertCountEquals(1)
-        ui.onNodeWithText("Verso atual").performClick();assertEquals(2000L,seeks.last())
+        ui.onNodeWithText("Verso atual").performClick();assertEquals(2000L,seeks.last());capture("lyrics")
     }
     @Test fun approvedOptionsKeepHeaderEqualizerAndSpeedCallbacks(){
         val selected=mutableListOf<Float>()
@@ -92,6 +94,25 @@ class ExpandedPlayerTest {
             val image=Bitmap.createBitmap(view.width,view.height,Bitmap.Config.ARGB_8888);view.draw(Canvas(image));val file=File(System.getProperty("onda.projectDir"),"app/build/reports/compose-total/options.png");file.parentFile!!.mkdirs();file.outputStream().use{image.compress(Bitmap.CompressFormat.PNG,100,it)};image.recycle()
         }
     }
+    @Test fun nativeMiniUsesTheSameTransportCallbacks(){
+        ui.runOnIdle{ui.activity.findViewById<ComposeView>(R.id.onda_compose_lab).setContent{
+            androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.height(64.dp)){NativeMiniplayer(ExpandedPlayerState("one","Faixa real","Artista",playing=true,position=50f,duration=100f),null,Color.White,Color(0xff1c1c1c),Color.Green,{actions.add(it)},{actions.add("open")},{actions.add("queue")},{actions.add("collapse")})}
+        }}
+        ui.onNodeWithContentDescription("Pausar").performClick();ui.onNodeWithContentDescription("Próxima").performClick();ui.onNodeWithContentDescription("Abrir fila").performClick()
+        ui.onNodeWithContentDescription("Miniplayer",useUnmergedTree=true).performClick();assertEquals(listOf("pause","next","queue","open"),actions)
+    }
+    @Test fun nativeQueueSelectionAndRemovalUseTheRealQueueProjection(){
+        val q=listOf("current","one","two").map{JSONObject().put("id",it).put("title","Faixa $it").put("artist","Artista").put("duration",120)}
+        val replacements=mutableListOf<List<JSONObject>>()
+        ui.runOnIdle{ui.activity.findViewById<ComposeView>(R.id.onda_compose_lab).setContent{
+            NativeQueueScreen(NativePlayback(ExpandedPlayerState("current","Faixa current","Artista",playing=true,duration=120f),q[0],q),Color.White,Color.Black,"Pasta",{closed=true},{actions.add(it)},{seeks.add(it)},{actions.add(it.optString("id"))},{replacements.add(it)})
+        }}
+        ui.onNodeWithText("Faixa one").performClick();assertEquals("one",actions.last())
+        ui.onNodeWithContentDescription("Reordenar Faixa two").performClick()
+        ui.onNodeWithText("Remover da fila").performClick();assertEquals(listOf("current","one"),replacements.last().map{it.optString("id")})
+        capture("queue")
+    }
+    private fun capture(name:String){ui.runOnIdle{val view=ui.activity.findViewById<ComposeView>(R.id.onda_compose_lab);val bitmap=Bitmap.createBitmap(view.width,view.height,Bitmap.Config.ARGB_8888);view.draw(Canvas(bitmap));val file=File(System.getProperty("onda.projectDir"),"app/build/reports/compose-total/$name.png");file.parentFile!!.mkdirs();file.outputStream().use{bitmap.compress(Bitmap.CompressFormat.PNG,100,it)};bitmap.recycle()}}
     @Test fun seekClampsAndThresholdsAreBounded(){
         assertEquals(0L,playerSeekMillis(-1f,200f));assertEquals(200000L,playerSeekMillis(2f,200f));assertEquals(0L,playerSeekMillis(Float.NaN,200f))
         assertFalse(playerShouldDismiss(-30f,800f,0f,96f));assertFalse(playerShouldDismiss(20f,800f,3000f,96f));assertTrue(playerShouldDismiss(150f,800f,0f,96f))

@@ -173,7 +173,13 @@ public final class PlaybackService extends MediaSessionService {
   void handle(JSONObject data){
     String action=data.optString("action");
     switch(action){
-      case "queue": setQueue(data);break;
+      case "queue": {
+        String previous=queueSnapshot+"|"+repeat+"|"+shuffle;
+        setQueue(data);
+        // Presentation observers also need a fresh projection while audio is paused.
+        if(!previous.equals(queueSnapshot+"|"+repeat+"|"+shuffle))emit(true);
+        break;
+      }
       case "video":
         JSONObject video=data.optJSONObject("track");
         if(video!=null&&video.optBoolean("video")){pause();releasePlayer();current=video;setQueue(data);finishVideoSelection();}

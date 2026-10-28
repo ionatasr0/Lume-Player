@@ -22,3 +22,5 @@ export function syncPlayerCatalog(tracks){
  if(!nativePlaylists())return;clearTimeout(pending);
  pending=setTimeout(()=>{const records=tracks.filter(t=>t.kind!=='video').map(t=>Object.fromEntries(['id','title','artist','album','duration','format','mime','sampleRate','bitDepth','channels','fileName','fileSize','lastModified','path','nativeSource','contentHash','favorite','demo','asset'].map(k=>[k,k==='asset'&&t.demo?t.url:t[k]]).filter(([,v])=>v!==undefined)));try{const raw=JSON.stringify(records);if(raw===lastCatalog)return;call('catalog',{records});lastCatalog=raw;}catch(error){console.warn(error.message);}},250);
 }
+
+export function syncPlayerSelection(track){if(!track||!bridge()?.nativePlayerSelection)return;const fields=['id','title','artist','album','duration','format','sampleRate','bitDepth','channels','fileName','fileSize','lastModified','nativeSource','path','demo'];const value=Object.fromEntries(fields.map(k=>[k,track[k]]).filter(([,v])=>v!==undefined));if(track.demo)value.asset=track.url;bridge().nativePlayerSelection(JSON.stringify(value));}

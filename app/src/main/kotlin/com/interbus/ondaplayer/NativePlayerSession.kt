@@ -45,12 +45,13 @@ internal class NativePlayerSession private constructor(private val context:Conte
             val chosen=selection
             if(chosen!=null&&(live.optString("id")==chosen.optString("id")||live.optBoolean("playing")))selection=null
             val pending=selection
-            val effective=if(pending!=null&&pending.optString("id")!=live.optString("id"))JSONObject().put("id",pending.optString("id")).put("duration",pending.optDouble("duration")).put("repeat",live.optString("repeat","off")) else live
+            val effective=if(pending!=null&&pending.optString("id")!=live.optString("id"))JSONObject().put("id",pending.optString("id")).put("duration",pending.optDouble("duration")).put("favorite",pending.optBoolean("favorite")).put("repeat",live.optString("repeat","off")) else live
             val resolved=PlayerPresentation.read(effective,JSONArray(queue),saved.track,saved.queue,saved.position,saved.duration)
             val id=resolved.snapshot.optString("id")
             var track=merge(resolved.track,catalog[id]?:pending?.takeIf{it.optString("id")==id})
             if(track.optString("title").isBlank())track=merge(track,NativeMusicFiles.record(context,id)?:ExternalOpen.record(id))
-            val currentQueue=if(queue.isEmpty()&&live.optString("id").isBlank())(0 until resolved.queue.length()).mapNotNull{resolved.queue.optJSONObject(it)} else queue
+            var currentQueue=if(queue.isEmpty()&&live.optString("id").isBlank())(0 until resolved.queue.length()).mapNotNull{resolved.queue.optJSONObject(it)} else queue
+            if(pending!=null&&currentQueue.none{it.optString("id")==id})currentQueue=currentQueue+track
             val index=currentQueue.indexOfFirst{it.optString("id")==id}
             val next=when{resolved.snapshot.optString("repeat")=="one"->track;index>=0&&index+1<currentQueue.size->currentQueue[index+1];resolved.snapshot.optString("repeat")=="all"->currentQueue.firstOrNull();else->null}
             state.value=NativePlayback(ExpandedPlayerState.read(resolved.snapshot,track,next),track,currentQueue,next,resolved.snapshot)
@@ -59,13 +60,18 @@ internal class NativePlayerSession private constructor(private val context:Conte
     }}
     @Synchronized fun release(){observers=(observers-1).coerceAtLeast(0);if(observers==0){job?.cancel();job=null}}
     private val commands=kotlinx.coroutines.channels.Channel<Pair<String,JSONObject>>(kotlinx.coroutines.channels.Channel.UNLIMITED)
-    init {scope.launch{for((action,data)in commands)runCatching{context.startService(PlaybackIntents.command(context,action).putExtra("payload",data.toString()))}}}
+    init {scope.launch{for((action,data)in commands)runCatching{
+        if(action=="queue"&&data.has("queue")){val queue=data.getJSONArray("queue");NativeModeStore.shuffle(context,data.optBoolean("shuffle"),(0 until queue.length()).map{queue.getJSONObject(it).optString("id")})}
+        if(action=="favorite")NativeModeStore.favorite(context,data.optString("id"),data.optBoolean("favorite"))
+        context.startService(PlaybackIntents.command(context,action).putExtra("payload",data.toString()))
+    }}}
     fun command(action:String,payload:JSONObject=JSONObject()){
         val data=JSONObject(payload.toString()).put("action",action)
         if(action=="play"){
             val value=state.value
-            if(value.state.id.isNotBlank())data.put("track",value.track).put("queue",JSONArray(value.queue)).put("repeat",value.state.repeat).put("temporary",value.snapshot.optBoolean("temporary"))
+            if(value.state.id.isNotBlank())data.put("track",value.track).put("queue",JSONArray(if(value.queue.any{it.optString("id")==value.state.id})value.queue else value.queue+value.track)).put("repeat",value.state.repeat).put("temporary",value.snapshot.optBoolean("temporary"))
         }
+        if(action=="favorite")selection?.takeIf{it.optString("id")==data.optString("id")}?.put("favorite",data.optBoolean("favorite"))
         commands.trySend(action to data)
     }
     private fun merge(base:JSONObject,extra:JSONObject?):JSONObject=JSONObject(base.toString()).also{out->if(extra!=null)for(k in extra.keys())if(extra.opt(k)!=JSONObject.NULL)out.put(k,extra.opt(k))}

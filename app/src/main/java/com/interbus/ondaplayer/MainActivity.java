@@ -28,6 +28,8 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
   private final Handler main = new Handler(Looper.getMainLooper());
   private WebView web;
   private ComposeHomeHost composeHome;
+  private NativeMiniHost nativeMini;
+  private volatile String nativePlayerOptions="{}",nativePlayerOrigin="Onda Player";
   private volatile boolean nativePlayerOpen;
   private ValueCallback<Uri[]> fileCallback;
   private WebFullscreenController fullscreenController;
@@ -177,7 +179,12 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
       @Override public void handleOnBackPressed(){handleBack();}
     });
     if((getApplicationInfo().flags & android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE)!=0) composeHome=new ComposeHomeHost(this,root,web);
+    nativeMini=new NativeMiniHost(this,root,web);
     web.loadUrl(ORIGIN+"assets/www/index.html");
+  }
+
+  void openNativeMusicSurface(boolean queue){
+    try{JSONObject options=new JSONObject(nativePlayerOptions).put("queue",queue);new Bridge().launchNativePlayer(NativeSessionStore.theme(this),nativePlayerOrigin,options.toString());}catch(Exception ignored){}
   }
 
   private static String mime(String path) {
@@ -404,6 +411,7 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
   @Override protected void onResume(){super.onResume();visible=true;if(libraryEngine!=null)libraryEngine.setActive(true);if(web!=null)web.onResume();publishState(PlaybackService.snapshot);if(web!=null)web.evaluateJavascript("window.__ondaLibraryResume && window.__ondaLibraryResume()",null);}
   @Override protected void onDestroy(){
     if(composeHome!=null)composeHome.destroy();
+    if(nativeMini!=null)nativeMini.destroy();
     externalReader.shutdownNow();
     if(share!=null)share.close();
     if(trimmer!=null)trimmer.cancel();
@@ -421,6 +429,9 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
   }
 
   private final class Bridge {
+    @JavascriptInterface public boolean nativePlayerChromeAvailable(){return nativeMini!=null;}
+    @JavascriptInterface public void nativePlayerChrome(String raw){if(nativeMini!=null)nativeMini.update(raw);try{JSONObject value=new JSONObject(raw);nativePlayerOrigin=value.optString("origin","Onda Player");nativePlayerOptions=value.optJSONObject("options")==null?"{}":value.optJSONObject("options").toString();}catch(Exception ignored){}}
+    @JavascriptInterface public void nativePlayerSelection(String raw){if(raw!=null&&raw.length()<200000)try{NativePlayerSession.get(MainActivity.this).select(new JSONObject(raw));}catch(Exception ignored){}}
     @JavascriptInterface public String playerLibrary(String operation,String payload){return PlayerLibraryStore.get(MainActivity.this).command(operation,payload==null?"{}":payload);}
     @JavascriptInterface public boolean composeHomeAvailable(){return composeHome!=null;}
     @JavascriptInterface public void composeHomeUpdate(String json){if(composeHome!=null)composeHome.update(json);}
@@ -525,7 +536,7 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
       main.post(()->{ClipboardManager clip=(ClipboardManager)getSystemService(Context.CLIPBOARD_SERVICE);if(clip!=null)clip.setPrimaryClip(ClipData.newPlainText("Onda",value));});
       return true;
     }
-    @JavascriptInterface public boolean composePlayerAvailable(){return (getApplicationInfo().flags & android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE)!=0;}
+    @JavascriptInterface public boolean composePlayerAvailable(){return true;}
     @JavascriptInterface public boolean openNativePlayer(String theme,String origin){return launchNativePlayer(theme,origin,"{}");}
     @JavascriptInterface public boolean openComposePlayer(String theme,String origin,String options){
       if(!composePlayerAvailable())return false;
@@ -539,7 +550,7 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
       main.post(()->{
         try{startActivityForResult(new Intent(MainActivity.this,OndaPlayerActivity.class)
           .putExtra("theme",OndaTheme.clean(theme)).putExtra("motion",prefs.optBoolean("motion",true))
-          .putExtra("background",prefs.optString("background","dynamic")).putExtra("track",prefs.optJSONObject("track")==null?"{}":prefs.optJSONObject("track").toString())
+          .putExtra("queue",prefs.optBoolean("queue")).putExtra("background",prefs.optString("background","dynamic")).putExtra("track",prefs.optJSONObject("track")==null?"{}":prefs.optJSONObject("track").toString())
           .putExtra("origin",origin==null?"Onda Player":origin.substring(0,Math.min(origin.length(),120))),81);}
         catch(ActivityNotFoundException|SecurityException e){nativePlayerOpen=false;web.evaluateJavascript("window.__ondaComposePlayerFailed?.()",null);}
       });return true;

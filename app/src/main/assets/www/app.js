@@ -1,4 +1,5 @@
-import {nativePlaylists,migrateNativePlaylists,readNativePlaylists,persistNativePlaylist,deleteNativePlaylist,forgetNativePlaylistTrack,syncPlayerCatalog} from './android-player-library.js';
+import {setupNativePlayerChrome} from './android-native-chrome.js';
+import {nativePlaylists,migrateNativePlaylists,readNativePlaylists,persistNativePlaylist,deleteNativePlaylist,forgetNativePlaylistTrack,syncPlayerCatalog,syncPlayerSelection} from './android-player-library.js';
 import {composePlayerEnabled} from './android-compose-player.js';
 import {setupComposeHome} from './android-compose-home.js';
 import {setupLibraryV2} from './android-library-v2.js';
@@ -693,6 +694,7 @@ function loadCurrent() {
   $('media-problem').hidden=true;
   updatePresentation();
   audio.setTrack?.(track);
+  syncPlayerSelection({...track,favorite:state.favorites.has(track.id)});
   audio.src = track.url;
   audio.load();
   updateCurrentMetadata(track);
@@ -1308,8 +1310,8 @@ function setupWorkspace() {
   $('player-search').addEventListener('click',focusSearch);
   $('home-search').addEventListener('click',focusSearch);
   $('player-bar').addEventListener('click',event=>{if(!event.target.closest('button,input,a'))setExpanded(true);});
-  bindMiniplayerDrag($('player-bar'),{canStart:()=>!state.expanded&&!state.barCollapsed,onCommit:()=>{state.barCollapsed=true;setVolumePopover(false,{focus:false});updatePlayerBar();saveSettings();}});
-  bindMiniplayerDrag($('collapsed-player'),{restore:true,onCommit:()=>{state.barCollapsed=false;updatePlayerBar();saveSettings();$('play').focus({preventScroll:true});}});
+  if(!composePlayerEnabled())bindMiniplayerDrag($('player-bar'),{canStart:()=>!state.expanded&&!state.barCollapsed,onCommit:()=>{state.barCollapsed=true;setVolumePopover(false,{focus:false});updatePlayerBar();saveSettings();}});
+  if(!composePlayerEnabled())bindMiniplayerDrag($('collapsed-player'),{restore:true,onCommit:()=>{state.barCollapsed=false;updatePlayerBar();saveSettings();$('play').focus({preventScroll:true});}});
   $('hide-player').addEventListener('click',()=>{state.barCollapsed=true;setVolumePopover(false,{focus:false});updatePlayerBar();saveSettings();});
   $('restore-player').addEventListener('click',()=>{state.barCollapsed=false;updatePlayerBar();saveSettings();$('play').focus({preventScroll:true});});
   document.querySelectorAll('[data-close-dialog]').forEach(button=>button.addEventListener('click',()=>{const dialog=$(button.dataset.closeDialog);if(!dialog.hasAttribute('data-busy'))dialog.close();}));
@@ -1460,6 +1462,7 @@ function setupWorkspace() {
 
   globalThis.__ondaComposeFolderMenu=target=>{const f=resolveFolder(target);if(f)folderMenu.open(f);};
   const labs=setupLabs({escape,icon,notify:toast});
+  setupNativePlayerChrome({getConfig:()=>({hasTrack:!!current(),video:current()?.kind==='video',theme:state.theme,origin:playerBeta?.origin()||'Onda Player',options:{motion:motionAllowed(),background:state.dynamicBackground}})});
   setupComposeHome();
   registerAudioLabPro({labs,media:audio,notify:toast});
   registerAudioLab({labs,media:audio,notify:toast});
@@ -1575,6 +1578,7 @@ if (!audio.nativeBacked && 'mediaSession' in navigator) {
 }
 // 0.14.2.1: Favoritar e Aleatório tocados na notificação (inclusive com o app fechado).
 audio.favoriteOf=id=>state.favorites.has(id);
+audio.onNativeTransportState=snapshot=>{if(['off','all','one'].includes(snapshot.repeat))state.repeat=snapshot.repeat;};
 audio.onNativeModes=changes=>{
   let changed=false;
   for(const [id,favorite] of Object.entries(changes.favorites||{})){
@@ -1814,6 +1818,7 @@ globalThis.__ondaPlayerNavigation=value=>{if(value?.type==='folder'&&value.folde
 globalThis.__ondaNativePlayerResume=()=>{
   try{
     const snapshot=JSON.parse(globalThis.OndaAndroid.snapshot());
+    audio.onNativeModes?.(JSON.parse(globalThis.OndaAndroid.consumeNativeModes?.()||'{}'));
     globalThis.__ondaNativeState?.(snapshot);
     if(['off','all','one'].includes(snapshot.repeat)){state.repeat=snapshot.repeat;updateModes();saveSettings();}
   }catch{}

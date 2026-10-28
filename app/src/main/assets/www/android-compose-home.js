@@ -25,7 +25,7 @@ export function setupComposeHome({doc=document,win=window,bridge=win.OndaAndroid
     last='';schedule();
   };
   function snapshot(){
-    const visible=e=>e&&win.getComputedStyle(e).visibility!=='hidden'&&win.getComputedStyle(e).display!=='none'&&e.getBoundingClientRect().height>0;
+    const visible=e=>e&&(win.getComputedStyle(e).visibility!=='hidden'||e.id==='player-bar'&&doc.body.classList.contains('native-player-chrome'))&&win.getComputedStyle(e).display!=='none'&&e.getBoundingClientRect().height>0;
     const active=enabled&&!failed&&doc.body.dataset.section==='home'&&!doc.querySelector('dialog[open],#expanded-player.is-expanded,.queue-panel.open')&&!doc.hidden;
     if(!active)return {version:1,active:false};
     if(!doc.body.classList.contains('compose-home-active'))win.scrollTo(0,0);

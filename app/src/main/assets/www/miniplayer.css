@@ -46,3 +46,7 @@ html[data-theme] #player-bar.mini-dragging,html[data-theme] #collapsed-player.mi
 .expanded-view #collapsed-player{visibility:hidden;pointer-events:none}
 body.reduce-motion #player-bar,body.reduce-motion #collapsed-player{transition:none!important}
 @media(prefers-reduced-motion:reduce){html[data-theme] #player-bar,html[data-theme] #collapsed-player{transition:none!important}}
+
+/* Geometry placeholders only. The native music build has one Compose miniplayer. */
+body.native-player-chrome #player-bar,body.native-player-chrome #collapsed-player{visibility:hidden!important;pointer-events:none!important}
+body.native-mini-collapsed{--player-clearance:48px!important}
