@@ -45,7 +45,7 @@ internal fun pastasPath(node:PastasNode):String{val location=org.json.JSONObject
     scrollStates.SaveableStateProvider(route){
     val list=rememberLazyListState()
     Box(Modifier.fillMaxSize().background(Color.Black).clipToBounds()){
-    LazyColumn(state=list,modifier=Modifier.fillMaxSize().offset{IntOffset(entry.value.dp.roundToPx(),0)}.pointerInput(swipe){if(swipe){var delta=0f;detectHorizontalDragGestures(onDragStart={delta=0f},onHorizontalDrag={_,d->delta+=d},onDragEnd={if(delta>120.dp.toPx())action("home",null)else if(delta< -120.dp.toPx())action("library",null)})}},contentPadding=PaddingValues(start=inset.dp,end=inset.dp,top=20.dp,bottom=bottom.dp)){
+    LazyColumn(state=list,modifier=Modifier.fillMaxSize().offset{IntOffset(entry.value.dp.roundToPx(),0)}.pointerInput(swipe){if(swipe){var delta=0f;detectHorizontalDragGestures(onDragStart={delta=0f},onHorizontalDrag={_,d->delta+=d},onDragEnd={if(delta>120.dp.toPx())action("home",null)else if(delta< -120.dp.toPx())action("library",null)})}},contentPadding=PaddingValues(start=inset.dp,end=inset.dp,top=12.dp,bottom=bottom.dp)){
         item("header"){
             if(detail){
                 Row(Modifier.fillMaxWidth().height(44.dp),verticalAlignment=Alignment.CenterVertically){PIcon("back","Voltar uma pasta",Color.White){action("back",null)}
@@ -54,7 +54,7 @@ internal fun pastasPath(node:PastasNode):String{val location=org.json.JSONObject
                 }
                 if(current!=null){
                     val summary=state.summary(current)
-                    Row(Modifier.fillMaxWidth().padding(top=24.dp,bottom=18.dp),horizontalArrangement=Arrangement.spacedBy(16.dp),verticalAlignment=Alignment.CenterVertically){
+                    Row(Modifier.fillMaxWidth().padding(top=16.dp,bottom=18.dp),horizontalArrangement=Arrangement.spacedBy(16.dp),verticalAlignment=Alignment.CenterVertically){
                         PastasMosaic(summary.covers,load,Modifier.size(104.dp),16)
                         Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(8.dp)){
                             PText(current.name,28,bold=true,lines=2);PText(pastasSummary(summary),13,muted)
