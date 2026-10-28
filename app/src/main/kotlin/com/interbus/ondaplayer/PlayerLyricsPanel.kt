@@ -4,6 +4,11 @@ import androidx.compose.foundation.*
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.interaction.collectIsDraggedAsState
+import androidx.compose.foundation.gestures.animateScrollBy
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.flow.first
+import android.os.SystemClock
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.*
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -31,16 +36,39 @@ internal data class PlayerLyricText(val text:String="",val source:String="",val 
 }
 
 @Composable internal fun PlayerLyricsPanel(state:ExpandedPlayerState,art:ImageBitmap?,lyrics:PlayerLyricText,text:Color,
-    modifier:Modifier=Modifier,seek:(Long)->Unit,action:(String)->Unit,bounds:(Rect)->Unit={}) {
+    modifier:Modifier=Modifier,seek:(Long)->Unit,action:(String)->Unit,bounds:(Rect)->Unit={},speed:Float=1f,advancing:Boolean=state.playing) {
     val lines=remember(lyrics.text){PlayerLyrics.parse(lyrics.text)}
-    val lyricPosition=((state.position+lyrics.shift)*1000).toLong()
-    val active=PlayerLyrics.active(lines,lyricPosition)
-    val list=rememberLazyListState()
+    // Interpolate only the presentation clock between real service snapshots. Never seek audio here.
+    val clock=remember(state.id){mutableLongStateOf((state.position*1000).toLong())}
+    LaunchedEffect(state.id,state.position,advancing,speed,state.duration){
+        val anchor=SystemClock.elapsedRealtime();val start=(state.position*1000).toLong()
+        do{val elapsed=if(advancing)((SystemClock.elapsedRealtime()-anchor)*speed.coerceIn(.5f,2f)).toLong() else 0L
+            clock.longValue=(start+elapsed).coerceAtLeast(0).let{if(state.duration>0)it.coerceAtMost((state.duration*1000).toLong()) else it}
+            if(!advancing)break;delay(50)
+        }while(isActive)
+    }
+    val cue by remember(lines,lyrics.shift){derivedStateOf{
+        val position=clock.longValue+(lyrics.shift*1000).toLong();val index=PlayerLyrics.active(lines,position)
+        index to (lines.getOrNull(index)?.rest?.let{position<it}?:true)
+    }}
+    val active=cue.first
+    val list=key(state.id,lyrics.text){rememberLazyListState()}
     var follow by remember(state.id){mutableStateOf(true)}
     val dragging by list.interactionSource.collectIsDraggedAsState()
-    LaunchedEffect(dragging){if(dragging)follow=false}
+    LaunchedEffect(dragging,state.id){
+        if(dragging)follow=false
+        else if(!follow){delay(4000);snapshotFlow{list.isScrollInProgress}.first{!it};follow=true}
+    }
     val motion=LocalPlayerMotion.current
-    LaunchedEffect(state.id,active,follow,motion){if(follow&&active>=0){if(motion)list.animateScrollToItem((active-1).coerceAtLeast(0)) else list.scrollToItem((active-1).coerceAtLeast(0))}}
+    LaunchedEffect(state.id,lyrics.text,active,follow,motion){
+        if(follow&&active>=0){
+            snapshotFlow{list.layoutInfo.viewportSize.height}.first{it>0}
+            val item=list.layoutInfo.visibleItemsInfo.firstOrNull{it.index==active}
+            if(!motion)list.scrollToItem(active)
+            else if(item!=null)list.animateScrollBy(item.offset.toFloat(),tween(360))
+            else list.animateScrollToItem(active)
+        }
+    }
     BoxWithConstraints(modifier.fillMaxSize()) {
     val compact=maxHeight<350.dp||maxWidth<280.dp
     Column(Modifier.fillMaxSize()) {
@@ -60,14 +88,15 @@ internal data class PlayerLyricText(val text:String="",val source:String="",val 
             PlayerText("LETRAS",text.copy(alpha=.65f),if(compact)9 else 13,true,Modifier.weight(1f))
             PlayerIcon("more","Opções das letras",text){action("lyrics-options")}
         }
-        Box(Modifier.weight(1f).fillMaxWidth().onGloballyPositioned{bounds(it.boundsInRoot())}) {
+        BoxWithConstraints(Modifier.weight(1f).fillMaxWidth().onGloballyPositioned{bounds(it.boundsInRoot())}) {
+            val anchor=maxHeight*.25f
             when {
                 lyrics.loading->PlayerText("Carregando letras…",text.copy(alpha=.6f),16)
                 lines.isEmpty()->Column {PlayerText(lyrics.error.ifBlank{"Nenhuma letra disponível para esta música."},text.copy(alpha=.65f),16);PlayerToolButton("Adicionar letra",text){action("lyrics-options")}}
-                else->LazyColumn(state=list,modifier=Modifier.fillMaxSize().graphicsLayer{compositingStrategy=CompositingStrategy.Offscreen}.drawWithContent{drawContent();drawRect(Brush.verticalGradient(0f to Color.Transparent,.08f to Color.Black,.84f to Color.Black,1f to Color.Transparent),blendMode=BlendMode.DstIn)},contentPadding=PaddingValues(bottom=80.dp)) {
+                else->LazyColumn(state=list,modifier=Modifier.fillMaxSize().graphicsLayer{compositingStrategy=CompositingStrategy.Offscreen}.drawWithContent{drawContent();drawRect(Brush.verticalGradient(0f to Color.Transparent,.08f to Color.Black,.84f to Color.Black,1f to Color.Transparent),blendMode=BlendMode.DstIn)},contentPadding=PaddingValues(top=anchor,bottom=maxHeight*.75f)) {
                     itemsIndexed(lines){i,line->
-                        val color by animateColorAsState(if((i==active&&(line.rest==null||lyricPosition<line.rest))||line.time==null)text else text.copy(alpha=.3f),tween(if(motion)180 else 0),label="Verse emphasis")
-                        BasicText(line.text,style=TextStyle(color=color,fontFamily=FontFamily(Font(R.font.inter_tight)),fontSize=28.sp,fontWeight=FontWeight.Bold,lineHeight=36.sp),modifier=Modifier.fillMaxWidth().clickable(enabled=line.time!=null,onClickLabel="Ir para este verso"){line.time?.let{seek((it-lyrics.shift*1000).toLong().coerceAtLeast(0))};follow=true}.padding(vertical=9.dp))
+                        val color by animateColorAsState(if((i==active&&cue.second)||line.time==null)text else text.copy(alpha=.3f),tween(if(motion)180 else 0),label="Verse emphasis")
+                        BasicText(line.text,style=TextStyle(color=color,fontFamily=FontFamily(Font(R.font.inter_tight)),fontSize=28.sp,fontWeight=FontWeight.Bold,lineHeight=36.sp),modifier=Modifier.fillMaxWidth().clickable(interactionSource=remember{androidx.compose.foundation.interaction.MutableInteractionSource()},indication=null,enabled=line.time!=null,onClickLabel="Ir para este verso"){line.time?.let{seek((it-lyrics.shift*1000).toLong().coerceAtLeast(0))};follow=true}.padding(vertical=9.dp))
                     }
                 }
             }

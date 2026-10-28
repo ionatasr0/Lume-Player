@@ -68,9 +68,9 @@ private val PlayerTitleFont=FontFamily(Font(R.font.inter_tight))
     state:ExpandedPlayerState,art:ImageBitmap?,nextArt:ImageBitmap?,background:Color,base:Color,text:Color,
     origin:String,motion:Boolean=true,onAction:(String)->Unit,onSeek:(Long)->Unit,onClose:()->Unit,
     lyrics:PlayerLyricText?=null,coverStyle:String="cover",previous:SmoothFrame?=null,next:SmoothFrame?=null,direction:Int=0,
-    source:SmoothPlayerHandoff.Source?=null,alreadyExpanded:Boolean=false
+    source:SmoothPlayerHandoff.Source?=null,alreadyExpanded:Boolean=false,active:Boolean=true,lyricsSpeed:Float=1f,lyricsAdvancing:Boolean=state.playing
 ) {
-    val enabled=smoothMotion(motion);val density=LocalDensity.current;val scope=rememberCoroutineScope()
+    val enabled=smoothMotion(motion)&&active;val density=LocalDensity.current;val scope=rememberCoroutineScope()
     val trackDeck=remember{SmoothDeckState(SmoothFrame(state,art))}
     SideEffect{if(lyrics!=null){trackDeck.shown.value=SmoothFrame(state,art);trackDeck.offset.floatValue=0f;trackDeck.incoming.value=null}}
     val expansion=remember{androidx.compose.animation.core.Animatable(if(enabled&&!alreadyExpanded)0f else 1f)}
@@ -90,10 +90,13 @@ private val PlayerTitleFont=FontFamily(Font(R.font.inter_tight))
         expansion.stop();expansion.snapTo(progress);drag=0f;expansion.animateTo(0f,tween(if(enabled)280 else 0,easing=androidx.compose.animation.core.FastOutSlowInEasing));currentClose()
     }}}
     val gestureClose by rememberUpdatedState(close)
-    if(lyrics==null)SmoothCloseHandler(close)
+    if(active&&lyrics==null)SmoothCloseHandler(close)
     CompositionLocalProvider(LocalPlayerMotion provides enabled) {
     BoxWithConstraints(Modifier.fillMaxSize().testTag("compose-expanded").onGloballyPositioned {height=it.size.height.toFloat();rootPosition=it.localToWindow(Offset.Zero);rootInRoot=it.positionInRoot()}
-        .pointerInput(enabled,lyrics!=null){
+        .then(if(!active)Modifier.clearAndSetSemantics{} else Modifier)
+        .pointerInput(active){if(!active)awaitPointerEventScope{while(true)awaitPointerEvent(androidx.compose.ui.input.pointer.PointerEventPass.Initial).changes.forEach{it.consume()}}}
+        .pointerInput(enabled,lyrics!=null,active){
+            if(!active)return@pointerInput
             awaitEachGesture {
                 val down=awaitFirstDown(requireUnconsumed=false)
                 if(seekBounds.contains(down.position)||(lyrics!=null&&lyricsBounds.contains(down.position)))return@awaitEachGesture
@@ -130,9 +133,9 @@ private val PlayerTitleFont=FontFamily(Font(R.font.inter_tight))
             PlayerHeader(origin,text,onAction,close,compact)
             val artwork:@Composable (Modifier,Dp)->Unit={modifier,side->
                 Crossfade(lyrics!=null,modifier=modifier,animationSpec=tween(if(enabled)240 else 0),label="Cover lyrics") {showLyrics->
-                    if(showLyrics)PlayerLyricsPanel(state,art,lyrics?:PlayerLyricText(),text,Modifier.fillMaxSize(),onSeek,onAction){lyricsBounds=it.translate(-rootInRoot)}
+                    if(showLyrics)PlayerLyricsPanel(state,art,lyrics?:PlayerLyricText(),text,Modifier.fillMaxSize(),onSeek,onAction,bounds={lyricsBounds=it.translate(-rootInRoot)},speed=lyricsSpeed,advancing=lyricsAdvancing)
                     else SmoothTrackDeck(SmoothFrame(state,art),previous,next,direction,Modifier.fillMaxSize(),enabled,{onAction(if(it>0)"next" else "swipe-previous")},trackDeck){frame->
-                        key(frame.state.id){PlayerArtwork(frame.art,frame.state.title,Modifier.fillMaxSize().graphicsLayer{alpha=if(hero)0f else 1f}.clickable(onClickLabel="Informações da faixa"){onAction("info")},side,text,coverStyle=="vinyl",state.playing, dynamic=true){if(frame.state.id==state.id)artworkBounds=it.translate(-rootPosition)}}
+                        key(frame.state.id){PlayerArtwork(frame.art,frame.state.title,Modifier.fillMaxSize().graphicsLayer{alpha=if(hero)0f else 1f}.clickable(interactionSource=remember{MutableInteractionSource()},indication=null,onClickLabel="Informações da faixa"){onAction("info")},side,text,coverStyle=="vinyl",state.playing, dynamic=true){if(frame.state.id==state.id)artworkBounds=it.translate(-rootPosition)}}
                     }
                 }
             }

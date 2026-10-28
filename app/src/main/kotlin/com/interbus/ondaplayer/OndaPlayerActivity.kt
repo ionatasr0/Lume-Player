@@ -72,10 +72,13 @@ class OndaPlayerActivity:ComponentActivity() {
         var lyricsOpen by rememberSaveable{mutableStateOf(SmoothPlayerHandoff.lyricsOpen)}
         SideEffect{SmoothPlayerHandoff.lyricsOpen=lyricsOpen}
         var queueOpen by rememberSaveable{mutableStateOf(intent.getBooleanExtra("queue",false))}
+        val queueTransition=remember{androidx.compose.animation.core.MutableTransitionState(false)}
+        queueTransition.targetState=queueOpen
+        val queueBlocking=queueTransition.currentState||queueTransition.targetState||!queueTransition.isIdle
         var playerShown by rememberSaveable{mutableStateOf(intent.getBooleanExtra("queue",false))}
         SideEffect{tools.bind(playback)}
-        DisposableEffect(lyricsOpen,queueOpen,tools.tool){
-            val back=object:OnBackPressedCallback(lyricsOpen||queueOpen||tools.tool.isNotBlank()){override fun handleOnBackPressed(){if(tools.tool.isNotBlank())tools.tool="" else if(queueOpen)queueOpen=false else lyricsOpen=false}}
+        DisposableEffect(lyricsOpen,queueBlocking,tools.tool){
+            val back=object:OnBackPressedCallback(lyricsOpen||queueBlocking||tools.tool.isNotBlank()){override fun handleOnBackPressed(){if(tools.tool.isNotBlank())tools.tool="" else if(queueBlocking)queueOpen=false else lyricsOpen=false}}
             onBackPressedDispatcher.addCallback(this@OndaPlayerActivity,back);onDispose{back.remove()}
         }
         val art=rememberTrackArt(this@OndaPlayerActivity,playback.track,1024)
@@ -91,13 +94,8 @@ class OndaPlayerActivity:ComponentActivity() {
         val background by animateColorAsState(target,tween(if(motion)380 else 0),label="Cover palette")
         CompositionLocalProvider(LocalPlayerMotion provides motion){
         Box(Modifier.fillMaxSize().systemBarsPadding()){
-            if(queueOpen)NativeQueueScreen(playback,text,base,intent.getStringExtra("origin")?:"Onda Player",{queueOpen=false},{action->when(action){
-                "shuffle"->hub.command("shuffle_toggle")
-                "repeat"->hub.command("queue",JSONObject().put("repeat",when(playback.state.repeat){"off"->"all";"all"->"one";else->"off"}))
-                else->hub.command(action)
-            }},{hub.command("seek",JSONObject().put("position",it))},{track->hub.select(track);hub.command("play")},{queue->hub.command("queue",JSONObject().put("queue",org.json.JSONArray(queue)).put("repeat",playback.state.repeat).put("shuffle",playback.state.shuffle).put("order",org.json.JSONArray(queue.map{it.optString("id")})).put("temporary",playback.snapshot.optBoolean("temporary")))})
-            else {ExpandedPlayerScreen(playback.state,art?.image?:SmoothPlayerHandoff.source?.takeIf{it.frame.state.id==playback.state.id}?.frame?.art,nextArt?.image,background,base,text,intent.getStringExtra("origin")?:"Onda Player",motion,
-                onAction={action->when(action){
+            ExpandedPlayerScreen(playback.state,art?.image?:SmoothPlayerHandoff.source?.takeIf{it.frame.state.id==playback.state.id}?.frame?.art,nextArt?.image,background,base,text,intent.getStringExtra("origin")?:"Onda Player",motion,
+                onAction={action->if(!queueBlocking)when(action){
                     "lyrics"->lyricsOpen=!lyricsOpen
                     "more"->tools.open("more")
                     "lyrics-options","share-lyrics","info"->tools.open(action)
@@ -106,9 +104,13 @@ class OndaPlayerActivity:ComponentActivity() {
                     "shuffle"->hub.command("shuffle_toggle")
                     "repeat"->hub.command("queue",JSONObject().put("repeat",when(playback.state.repeat){"off"->"all";"all"->"one";else->"off"}))
                     else->hub.command(action)
-                }},onSeek={hub.command("seek",JSONObject().put("position",it))},onClose={finish()},lyrics=if(lyricsOpen)tools.lyrics else null,coverStyle=intent.getStringExtra("coverStyle")?:"cover",previous=neighborFrame(previous,previousArt?.image),next=neighborFrame(playback.next,nextArt?.image),direction=playback.direction,source=SmoothPlayerHandoff.source,alreadyExpanded=playerShown)
-                SideEffect{playerShown=true}
-            }
+                }},onSeek={if(!queueBlocking)hub.command("seek",JSONObject().put("position",it))},onClose={if(!queueBlocking)finish()},lyrics=if(lyricsOpen)tools.lyrics else null,coverStyle=intent.getStringExtra("coverStyle")?:"cover",previous=neighborFrame(previous,previousArt?.image),next=neighborFrame(playback.next,nextArt?.image),direction=playback.direction,source=SmoothPlayerHandoff.source,alreadyExpanded=playerShown,active=!queueBlocking,lyricsSpeed=playback.snapshot.optDouble("speed",1.0).toFloat(),lyricsAdvancing=started&&!queueBlocking&&playback.snapshot.optBoolean("playing")&&!playback.snapshot.optBoolean("buffering"))
+            SideEffect{playerShown=true}
+            SmoothQueueLayer(queueTransition,motion,base){NativeQueueScreen(playback,text,base,intent.getStringExtra("origin")?:"Onda Player",{queueOpen=false},{action->when(action){
+                "shuffle"->hub.command("shuffle_toggle")
+                "repeat"->hub.command("queue",JSONObject().put("repeat",when(playback.state.repeat){"off"->"all";"all"->"one";else->"off"}))
+                else->hub.command(action)
+            }},{hub.command("seek",JSONObject().put("position",it))},{track->hub.select(track);hub.command("play")},{queue->hub.command("queue",JSONObject().put("queue",org.json.JSONArray(queue)).put("repeat",playback.state.repeat).put("shuffle",playback.state.shuffle).put("order",org.json.JSONArray(queue.map{it.optString("id")})).put("temporary",playback.snapshot.optBoolean("temporary")))})}
             tools.Surface(playback,art?.image,text,base,theme){lyricsOpen=!lyricsOpen}
         }}
     }

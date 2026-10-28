@@ -3,6 +3,8 @@ package com.interbus.ondaplayer
 import android.animation.ValueAnimator
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.gestures.*
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
@@ -124,5 +126,15 @@ internal object SmoothPlayerHandoff {
         if(fraction>0&&left!=null)Box(Modifier.fillMaxWidth().graphicsLayer{translationX=(fraction-1)*size.width}){content(left.state)}
         if(fraction<0&&right!=null)Box(Modifier.fillMaxWidth().graphicsLayer{translationX=(fraction+1)*size.width}){content(right.state)}
         Box(Modifier.fillMaxWidth().graphicsLayer{translationX=fraction*size.width;alpha=deck.neutral.floatValue}){content(deck.shown.value.state)}
+    }
+}
+
+/** Keep the queue mounted through its exit; the player underneath keeps its composition/state. */
+@Composable internal fun SmoothQueueLayer(transition:MutableTransitionState<Boolean>,motion:Boolean,base:Color,content:@Composable ()->Unit){
+    androidx.compose.animation.AnimatedVisibility(visibleState=transition,
+        enter=androidx.compose.animation.slideInVertically(tween(if(motion)300 else 0)){it}+androidx.compose.animation.fadeIn(tween(if(motion)180 else 0)),
+        exit=androidx.compose.animation.slideOutVertically(tween(if(motion)260 else 0)){it}+androidx.compose.animation.fadeOut(tween(if(motion)220 else 0))){
+        Box(Modifier.fillMaxSize().background(base).clickable(interactionSource=remember{androidx.compose.foundation.interaction.MutableInteractionSource()},indication=null){}
+            .pointerInput(transition.targetState){if(!transition.targetState)awaitPointerEventScope{while(true)awaitPointerEvent(PointerEventPass.Initial).changes.forEach{it.consume()}}}){content()}
     }
 }

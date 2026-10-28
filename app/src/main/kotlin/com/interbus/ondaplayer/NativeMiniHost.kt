@@ -64,9 +64,9 @@ class NativeMiniHost(private val activity:MainActivity,root:FrameLayout,private 
 @Composable internal fun NativeMiniplayer(state:ExpandedPlayerState,art:ImageBitmap?,text:Color,background:Color,brand:Color,
     action:(String)->Unit,open:()->Unit,queue:()->Unit,collapse:()->Unit,previous:SmoothFrame?=null,next:SmoothFrame?=null,direction:Int=0,motion:Boolean=true,coverBounds:(androidx.compose.ui.geometry.Rect)->Unit={}){
     val density=androidx.compose.ui.platform.LocalDensity.current.density
-    val gestures=Modifier.pointerInput(Unit){var distance=0f;detectVerticalDragGestures(onVerticalDrag={p,y->p.consume();distance+=y},onDragEnd={if(distance>40*density)collapse();distance=0f},onDragCancel={distance=0f})}
+    val gestures=Modifier.pointerInput(Unit){var distance=0f;detectVerticalDragGestures(onVerticalDrag={p,y->p.consume();distance+=y},onDragEnd={if(distance>40*density)collapse() else if(distance< -40*density)open();distance=0f},onDragCancel={distance=0f})}
     CompositionLocalProvider(LocalPlayerMotion provides motion){
-    Box(Modifier.fillMaxSize().clip(RoundedCornerShape(24.dp)).background(background).border(1.dp,text.copy(alpha=.07f),RoundedCornerShape(24.dp)).clickable(onClickLabel="Abrir player expandido",onClick=open)
+    Box(Modifier.fillMaxSize().clip(RoundedCornerShape(24.dp)).background(background).border(1.dp,text.copy(alpha=.07f),RoundedCornerShape(24.dp)).clickable(interactionSource=remember{androidx.compose.foundation.interaction.MutableInteractionSource()},indication=null,onClickLabel="Abrir player expandido",onClick=open)
 .graphicsLayer{alpha=if(SmoothPlayerHandoff.expanded)0f else 1f}.semantics{contentDescription="Miniplayer"}){
         Row(Modifier.fillMaxSize().padding(start=8.dp,end=4.dp,bottom=3.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){
             SmoothTrackDeck(SmoothFrame(state,art),previous,next,direction,Modifier.weight(1f).fillMaxHeight().then(gestures),motion,{action(if(it>0)"next" else "swipe-previous")}){frame->
