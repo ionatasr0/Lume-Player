@@ -10,11 +10,11 @@ public class PlayerProjectionTest {
   @Test public void pausedQueueChangesPublishWithoutCreatingAnotherSession() throws Exception {
     org.robolectric.android.controller.ServiceController<PlaybackService> lifecycle=Robolectric.buildService(PlaybackService.class).create();
     try {
-      PlaybackService service=lifecycle.get();androidx.media3.session.MediaSession session=service.onGetSession(null);
+      PlaybackService service=lifecycle.get();androidx.media3.session.MediaSession session=service.getSessions().get(0);
       service.handle(new JSONObject().put("action","queue").put("repeat","all"));
       assertEquals("all",new JSONObject(PlaybackService.snapshot).getString("repeat"));
       assertFalse(new JSONObject(PlaybackService.snapshot).getBoolean("playing"));
-      assertSame(session,service.onGetSession(null));assertEquals(1,service.getSessions().size());
+      assertSame(session,service.getSessions().get(0));assertEquals(1,service.getSessions().size());
       service.handle(new JSONObject().put("action","queue").put("repeat","one"));
       assertEquals("one",new JSONObject(PlaybackService.snapshot).getString("repeat"));
     } finally {lifecycle.destroy();}
