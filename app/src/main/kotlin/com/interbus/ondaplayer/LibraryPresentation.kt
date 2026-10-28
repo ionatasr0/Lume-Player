@@ -21,7 +21,8 @@ internal data class LibraryPresentation(
     val sort:String,val flac:Boolean,val colors:List<String>,val categories:List<LibraryControl>,val filters:List<LibraryControl>,
     val controls:List<LibraryControl>,val total:Int,val items:Map<Int,LibraryTile>,val bottomInset:Float,
     val search:String,val back:String,val create:String,val folders:String,val playlists:String,val empty:String,val swipe:Boolean,
-    val selects:List<LibrarySelect> = emptyList(),val detail:LibraryDetail?=null,val session:String="",val searching:Boolean=false
+    val selects:List<LibrarySelect> = emptyList(),val detail:LibraryDetail?=null,val session:String="",val searching:Boolean=false,
+    val contentInset:Float=20f,val motion:Boolean=false
 )
 internal class LibraryPresentationModel:ViewModel(){
     companion object {const val PAGE_SIZE=80;const val MAX_TOTAL=200000}
@@ -48,7 +49,8 @@ internal class LibraryPresentationModel:ViewModel(){
             (previous?.items?:emptyMap())+first.mapIndexed{i,t->i to t},value.optDouble("bottomInset",24.0).toFloat().coerceIn(24f,2000f),
             value.optString("search"),value.optString("back"),value.optString("create"),value.optString("folders"),value.optString("playlists"),value.optString("empty"),value.optBoolean("swipe"),
             value.optJSONArray("selects")?.let{a->(0 until a.length()).map{i->a.getJSONObject(i).let{s->val opts=s.getJSONArray("options");LibrarySelect(s.getString("label"),s.getString("action"),s.getString("value"),(0 until opts.length()).map{j->opts.getJSONObject(j).let{o->o.getString("value") to o.getString("label")}})}}}?:emptyList(),
-            value.optJSONObject("detail")?.let{LibraryDetail(it.getString("title"),it.getString("subtitle"),it.getJSONArray("art").strings())},incoming,value.optBoolean("searching"))
+            value.optJSONObject("detail")?.let{LibraryDetail(it.getString("title"),it.getString("subtitle"),it.getJSONArray("art").strings())},incoming,value.optBoolean("searching"),
+            value.optDouble("contentInset",20.0).toFloat().coerceIn(0f,40f),value.optBoolean("motion"))
         return true
     }
     fun page(value:JSONObject){

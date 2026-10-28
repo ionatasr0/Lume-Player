@@ -52,7 +52,7 @@ export function setupSectionNavigation({panels,buttons,initial='home',motionEnab
   root.style.scrollBehavior='auto';window.scrollTo({top,left:0,behavior:'instant'});root.style.scrollBehavior=previous;
 }}) {
   const routes=Object.keys(panels);
-  let active=routes.includes(initial)?initial:'home',animation=null;
+  let active=routes.includes(initial)?initial:'home',animation=null,transitionSerial=0;
   const scroll=new Map(routes.map(id=>[id,0]));
   function render(){
     // Uma tela pode servir a mais de uma aba: some só quando nenhuma aba ativa a usa.
@@ -76,6 +76,7 @@ export function setupSectionNavigation({panels,buttons,initial='home',motionEnab
     const direction=sectionOrder.indexOf(sectionTab(section))>sectionOrder.indexOf(sectionTab(active))?1:-1;
     scroll.set(active,readScroll());
     if(animation){animation.cancel();animation=null;}
+    globalThis.__ondaNativeNavigation={id:Date.now()+'-'+(++transitionSerial),from:active,to:section,direction,motion:!!motionEnabled(),duration:dragged?240:220};
     active=section;render();writeScroll(resetScroll?0:scroll.get(active)||0);
     const panel=panels[active];
     if(motionEnabled() && typeof panel.animate==='function'){

@@ -22,6 +22,7 @@ import kotlin.math.roundToInt
 class ComposeLibraryHost(private val activity:ComponentActivity,root:FrameLayout,private val web:WebView){
     private val model=ViewModelProvider(activity)[LibraryPresentationModel::class.java]
     private val scope=CoroutineScope(SupervisorJob()+Dispatchers.Main.immediate)
+    private val tabMotion=NativeTabMotion()
     private val art=LibraryArtwork(activity,scope){key->send("image",key)}
     private val compose=ComposeView(activity).apply{
         id=R.id.onda_compose_library
@@ -61,6 +62,7 @@ class ComposeLibraryHost(private val activity:ComponentActivity,root:FrameLayout
                 }
             }
             view.visibility=if(active)View.VISIBLE else View.GONE
+            tabMotion.update(compose,active,data.optJSONObject("transition"))
             web.evaluateJavascript("window.__ondaComposeLibraryAck?.(${data.getInt("revision")},$active,${JSONObject.quote(data.optString("session"))})",null)
         }catch(_:Exception){fail()}
     }}

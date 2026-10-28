@@ -16,6 +16,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.*
@@ -57,10 +58,18 @@ private class LibraryColors(colors:List<String>){
 @Composable internal fun LibraryScreen(data:LibraryPresentation,load:suspend(String)->ImageBitmap?,action:(String,String)->Unit,request:(Int)->Unit){
     val p=remember(data.colors){LibraryColors(data.colors)}
     val route="${data.filter}:${data.hub}:${data.title}"
+    var previousRoute by remember{mutableStateOf(route)}
+    val entry=remember(route){androidx.compose.animation.core.Animatable(if(previousRoute!=route&&data.motion)18f else 0f)}
+    SideEffect{previousRoute=route}
+    val density=androidx.compose.ui.platform.LocalDensity.current.density
+    LaunchedEffect(entry,data.motion){
+        if(data.motion)entry.animateTo(0f,androidx.compose.animation.core.tween(220,easing=androidx.compose.animation.core.FastOutSlowInEasing))else entry.snapTo(0f)
+    }
+    Box(Modifier.fillMaxSize().background(p.bg).clipToBounds()){
     key(route){
-    LazyColumn(Modifier.fillMaxSize().background(p.bg).pointerInput(data.swipe){
+    LazyColumn(Modifier.fillMaxSize().offset{androidx.compose.ui.unit.IntOffset((entry.value*density).toInt(),0)}.graphicsLayer{alpha=1f-entry.value/150f}.pointerInput(data.swipe){
         if(data.swipe){var distance=0f;detectHorizontalDragGestures(onDragStart={distance=0f},onHorizontalDrag={_,delta->distance+=delta},onDragEnd={if(distance>100.dp.toPx())action("home","")else if(distance< -100.dp.toPx())action("settings","")},onDragCancel={distance=0f})}
-    },contentPadding=PaddingValues(start=20.dp,end=20.dp,top=20.dp,bottom=data.bottomInset.dp)){
+    },contentPadding=PaddingValues(start=data.contentInset.dp,end=data.contentInset.dp,top=20.dp,bottom=data.bottomInset.dp)){
         item("header"){
             Column(Modifier.padding(bottom=16.dp)){
                 Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
@@ -172,6 +181,7 @@ private class LibraryColors(colors:List<String>){
                 }}
             }
         }
+    }
     }
     }
 }

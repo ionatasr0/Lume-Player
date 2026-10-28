@@ -42,6 +42,7 @@ import kotlin.math.roundToInt
 class ComposeHomeHost(private val activity: ComponentActivity, root: FrameLayout, private val web: WebView) {
     private var model by mutableStateOf<JSONObject?>(null)
     private var latestRevision = 0
+    private val tabMotion=NativeTabMotion()
     private var failed by mutableStateOf(false)
     private val compose = ComposeView(activity).apply {
         id = R.id.onda_compose_home
@@ -88,6 +89,7 @@ class ComposeHomeHost(private val activity: ComponentActivity, root: FrameLayout
                     }
                 }
                 view.visibility = if (active) View.VISIBLE else View.GONE
+                tabMotion.update(compose,active,value.optJSONObject("transition"))
                 web.evaluateJavascript("window.__ondaComposeHomeAck?.($revision,$active)", null)
             } catch (_: Exception) { fail() }
         }

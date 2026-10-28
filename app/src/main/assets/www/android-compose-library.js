@@ -101,6 +101,9 @@ export function setupComposeLibrary({doc=document,win=window,bridge=win.OndaAndr
       if(dirty)rebuild();
       if(screen.offsetParent!==stage)throw Error('Unsupported Library layout anchor');
       const anchor=stage.getBoundingClientRect(),left=anchor.left+stage.clientLeft+screen.offsetLeft-stage.scrollLeft,top=Math.max(0,anchor.top+stage.clientTop+screen.offsetTop-stage.scrollTop),bottom=win.innerHeight;
+      // Compose owns the content inset. Include the web padding in the viewport, once.
+      const contentInset=parseFloat(win.getComputedStyle(stage.parentElement).paddingRight)||20;
+      const viewportLeft=Math.max(0,left-contentInset),viewportRight=Math.min(win.innerWidth,left+screen.offsetWidth+contentInset);
       const nav=doc.getElementById('onda-navigation'),nr=nav?.getBoundingClientRect(),mini=doc.getElementById('player-bar'),mr=mini?.getBoundingClientRect();
       let clearance=nr?.width>win.innerWidth*.4&&nr.top>top?nr.top:bottom;
       const miniParent=mini?.offsetParent,miniTop=miniParent?miniParent.getBoundingClientRect().top+mini.offsetTop:mr?.top;
@@ -108,7 +111,7 @@ export function setupComposeLibrary({doc=document,win=window,bridge=win.OndaAndr
       // Rebuild action indices deterministically; metadata does not mutate the data generation.
       const rowActions=actions;actions=new Map([...rowActions].filter(([k])=>Number(k)<actionBoundary));
       const meta=metadata();for(const uri of meta.detail?.art||[])artworks.set(uri,uri);
-      value={...value,...meta,generation,rect:{x:Math.max(0,left),y:top,width:Math.min(screen.offsetWidth,win.innerWidth-Math.max(0,left)),height:bottom-top},scale:win.devicePixelRatio||1,bottomInset:Math.max(24,bottom-clearance+12),navigation:nr?{x:nr.x,y:nr.y,width:nr.width,height:nr.height}:null,
+      value={...value,...meta,generation,contentInset,motion:!!doc.getElementById('settings-animations')?.checked&&!win.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches,transition:win.__ondaNativeNavigation||null,rect:{x:viewportLeft,y:top,width:viewportRight-viewportLeft,height:bottom-top},scale:win.devicePixelRatio||1,bottomInset:Math.max(24,bottom-clearance+12),navigation:nr?{x:nr.x,y:nr.y,width:nr.width,height:nr.height}:null,
         swipe:!!doc.getElementById('settings-swipe')?.checked,...libraryPage(rows,0)};
     }
     const raw=JSON.stringify(value);if(raw===last)return;last=raw;win.clearTimeout(timer);if(active)timer=win.setTimeout(win.__ondaComposeLibraryFailed,1500);
