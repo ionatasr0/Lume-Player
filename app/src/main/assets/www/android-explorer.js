@@ -211,18 +211,19 @@ export function setupExplorer({panel,ready,getTracks,onBatch,onComplete,onAvaila
   }
   /** Estrela: favoritar põe as músicas da pasta (com subpastas) na biblioteca; tirar a estrela só tira a pasta. */
   async function saveFavorite(item){
-    const exists=favorites.some(f=>key(f)===key(item)),name=humanName(item.name);
+    const exists=favorites.some(f=>key(f)===key(item)&&f.included!==false),name=humanName(item.name);
     try{
       if(bridge?.saved){const r=await bridge.saved(exists?'remove':'save',item);favorites=r.folders||[];}
       else favorites=toggleExplorerFavorite(favorites,item);
       onSavedFolders(favorites);renderRoots();renderEntries();
-    }catch{status('Não foi possível favoritar a pasta. Confira sua autorização.',true);return;}
+    }catch{const error='Não foi possível favoritar a pasta. Confira sua autorização.';status(error,true);return {ok:false,error};}
     if(exists){notify(`${name} saiu das favoritas. As músicas continuam na biblioteca.`);return;}
-    if(busy){notify(`${name} favoritada. Aguarde a adição atual terminar e toque na estrela de novo.`);return;}
-    await importNodes([{name:item.name,location:item.location,directory:true}],true,name);
+    if(busy){const error='Aguarde a adição atual terminar e tente novamente.';notify(error);return {ok:false,error};}
+    return await importNodes([{name:item.name,location:item.location,directory:true}],true,name);
   }
   async function changeSaved(action,item){if(!bridge?.saved)throw Error('Atualize o APK.');const r=await bridge.saved(action,item);favorites=r.folders||[];onSavedFolders(favorites);renderRoots();renderEntries();}
-  const queue=createExplorerQueue({preview:bridge?.preview,native:!!bridge,release:ids=>native?.explorerReleasePreview?.(JSON.stringify(ids)),getTracks,onPlay:(list,start,options)=>onPlay?.(list,start,options),onError:message=>status(message,true)});
+  let nativeQueueError='';
+  const queue=createExplorerQueue({preview:bridge?.preview,native:!!bridge,release:ids=>native?.explorerReleasePreview?.(JSON.stringify(ids)),getTracks,onPlay:(list,start,options)=>onPlay?.(list,start,options),onError:message=>{nativeQueueError=message;status(message,true);}});
   function playFrom(e=null,shuffle=false){
     if(!onPlay||!trail.length)return;
     const trace={token:'xp-'+Date.now().toString(36)+'-'+(++playSerial),startedAt:performance.now()};
@@ -268,7 +269,8 @@ export function setupExplorer({panel,ready,getTracks,onBatch,onComplete,onAvaila
       const present=totals.duplicates+(result.skipped||0),failed=totals.failed+(result.errors||0);
       status(result.cancelled?`Adição cancelada. ${totals.added} músicas já adicionadas foram mantidas.`:[`${totals.added} ${totals.added===1?'música adicionada':'músicas adicionadas'}`,present&&`${present} já estavam na biblioteca`,failed&&`${failed} não puderam ser lidas`].filter(Boolean).join(' · ')+(result.details?'. Capas e formatos chegam em seguida.':'.'),!!failed);
       notify(result.cancelled?'Adição cancelada com segurança.':folderName?`${folderName}: ${totals.added} ${totals.added===1?'música':'músicas'} na biblioteca.`:`${totals.added} ${totals.added===1?'música adicionada':'músicas adicionadas'} à biblioteca.`);
-    }catch(e){await onComplete();status(e.message+' As músicas já adicionadas foram mantidas.',true);}
+      return {ok:!result.cancelled&&!failed,error:result.cancelled?'Adição cancelada.':failed?`${failed} músicas não puderam ser lidas.`:''};
+    }catch(e){await onComplete();status(e.message+' As músicas já adicionadas foram mantidas.',true);return {ok:false,error:e.message};}
     finally{busy=false;controls();renderEntries();}
   }
   async function authorize(){if(!bridge||busy)return;loading=true;controls();try{const r=await bridge.choose();loading=false;roots=await bridge.roots();renderRoots();await navigate([{name:r.name,location:r.location}]);}catch(e){status(e.message,true);}finally{loading=false;controls();}}
@@ -332,6 +334,6 @@ export function setupExplorer({panel,ready,getTracks,onBatch,onComplete,onAvaila
     }
     return out;
   }
-  return {menuEntries,prepareMenuEntries,toggleMenuFavorite:saveFavorite,playMenuFolder:(item,entries,shuffle)=>queue.play({entries,shuffle,origin:item.name}),openShortcut,open:item=>openFolder(item),cancelQueue:()=>queue.cancel(),saved:()=>favorites,changeSaved,activate:()=>{refresh();checkLinks();},back,refresh,authorize,permission,hint,showHint:show=>{hint.hidden=dismissed||!show;},get busy(){return busy;},get depth(){return trail.length;}};
+  return {playNative:async(entries,chosen,shuffle,origin)=>{nativeQueueError='';await queue.play({entries,chosen,shuffle,origin});if(nativeQueueError)throw Error(nativeQueueError);},importNative:async(entries,recursive,flac)=>{if(busy)throw Error('Aguarde a adição atual terminar.');const previous=$('filter').value;$('filter').value=flac?'flac':'audio';try{return await importNodes(entries,recursive);}finally{$('filter').value=previous;}},pinNative:pinAndroid,menuEntries,prepareMenuEntries,toggleMenuFavorite:saveFavorite,playMenuFolder:(item,entries,shuffle)=>queue.play({entries,shuffle,origin:item.name}),openShortcut,open:item=>openFolder(item),cancelQueue:()=>queue.cancel(),saved:()=>favorites,changeSaved,activate:()=>{refresh();checkLinks();},back,refresh,authorize,permission,hint,showHint:show=>{hint.hidden=dismissed||!show;},get busy(){return busy;},get depth(){return trail.length;}};
 }
 

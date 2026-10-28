@@ -20,6 +20,7 @@ import {setupHoldSeek,setupSleepTimer} from './android-player-extras.js';
 import {setupStory} from './android-story.js';
 import {setupTrim} from './android-trim.js';
 import {setupPlayerTools,queueSummary} from './android-player-tools.js';
+import {setupComposePastas} from './android-compose-pastas.js';
 import {setupFolderMenu} from './android-folder-menu.js';
 import {bindLongPress,setupTrackMenuV2} from './android-long-press.js';
 import {setupLabs} from './android-labs.js';
@@ -382,7 +383,7 @@ function renderHomeFolders(){
 function openFolder(id){
   // 1.0.3: a pasta abre em Pastas, direto no aparelho (a página "Na biblioteca" saiu).
   const g=libraryFolders().find(f=>f.id===id),target=deviceLocationOf(g);
-  if(target&&explorerControls){globalThis.__ondaOpenExplorer();explorerControls.open(target);return;}
+  if(target&&explorerControls){openSavedExplorerFolder(target);return;}
   globalThis.__ondaOpenExplorer?.();
 }
 async function learnFolders(){
@@ -1289,7 +1290,7 @@ function setupWorkspace() {
       // Cada aba que usa a tela da Biblioteca abre no filtro dela.
       if(section!=='folders'&&explorerOpen)setExplorerOpen(false);
       // 1.0.3: Pastas é só o aparelho (a página "Na biblioteca" saiu); as favoritadas ficam na Biblioteca.
-      if(section==='folders'){if(state.filter!=='folders'){state.query='';$('search').value='';state.filter='folders';}if(!explorerOpen)setExplorerOpen(true);}
+      if(section==='folders'){if(state.filter!=='folders'){state.query='';$('search').value='';state.filter='folders';}if(!explorerOpen&&!globalThis.OndaAndroid?.composePastasAvailable?.())setExplorerOpen(true);}
       else if(section==='files'){state.query='';$('search').value='';if(state.filter!=='collection'){folderSelection=null;state.filter='collection';}}
       else if(section==='search'){if(!['all','favorites'].includes(state.filter))state.filter='all';(globalThis.requestAnimationFrame||setTimeout)(()=>$('search').focus({preventScroll:true}));}
       if(libraryScreen())renderLibrary();else {updateExplorerHint();if(section==='home'&&homeDirty)renderHome();}
@@ -1394,6 +1395,7 @@ function setupWorkspace() {
   for(const button of document.querySelectorAll('[data-repeat-toggle]'))button.addEventListener('click',()=>$('repeat').click());
   for(const button of document.querySelectorAll('[data-volume-popup]'))button.addEventListener('click',()=>setVolumePopover($('volume-popover').hidden));
   globalThis.__ondaNavigateBack=()=>{
+    if(state.section==='folders'&&globalThis.OndaAndroid?.composePastasAvailable?.()){navigation.show('home');return true;}
     if(state.section==='folders'&&explorerOpen){if(explorerControls?.back())return true;navigation.show('home');return true;}
     if(state.section==='folders'&&folderQuery){folderQuery='';$('folder-search').value='';$('folder-search-field').hidden=true;renderLibrary();return true;}
     if(state.section==='folders'&&!folderSelection){const single=folderTree(libraryFolders()).length===1;if(folderPath.length>(single?1:0)){folderPath=folderPath.slice(0,-1);renderLibrary();return true;}navigation.show('home');return true;}
@@ -1427,7 +1429,7 @@ function setupWorkspace() {
     onArtist:t=>{const artist=groupTracks([t],'artists')[0];if(!artist){toast('Artista sem informações.');return;}state.query='';$('search').value='';setFilter('artists',true);groupSelection=artist.id;renderLibrary();},
     onFolder:t=>{let item=deviceLocationOf({tracks:[t]});const source=t.nativeSource;
       if(source?.provider==='document-tree'&&source.treeUri&&source.documentId?.includes('/')){const parent=source.documentId.slice(0,source.documentId.lastIndexOf('/'));item={name:parent.split('/').at(-1).split(':').at(-1)||'Pasta',location:{kind:'tree',treeUri:source.treeUri,documentId:parent}};}
-      if(item){globalThis.__ondaOpenExplorer();explorerControls?.openShortcut(item);}else{const group=libraryFolders().find(g=>g.tracks.some(x=>x.id===t.id));if(group)openFolder(group.id);else toast('Pasta de origem indisponível.');}}
+      if(item){openSavedExplorerFolder(item);}else{const group=libraryFolders().find(g=>g.tracks.some(x=>x.id===t.id));if(group)openFolder(group.id);else toast('Pasta de origem indisponível.');}}
   });
   const menuGroup=f=>f.folderId?libraryFolders().find(g=>g.id===f.folderId):null;
   const pinKey=f=>f.item?'saved:'+starredKey(f.item):f.folderId;
@@ -1464,6 +1466,7 @@ function setupWorkspace() {
   globalThis.__ondaComposeFolderMenu=target=>{const f=resolveFolder(target);if(f)folderMenu.open(f);};
   const labs=setupLabs({escape,icon,notify:toast});
   setupNativePlayerChrome({getConfig:()=>({hasTrack:!!current(),initialCollapsed:state.barCollapsed,video:current()?.kind==='video',theme:state.theme,origin:playerBeta?.origin()||'Onda Player',options:{motion:motionAllowed(),background:state.dynamicBackground,coverStyle:playerView.coverStyle}})});
+  setupComposePastas();
   setupComposeHome();
   setupComposeLibrary({getTracks:()=>viewTracks().map(t=>({...t,favorite:state.favorites.has(t.id),playing:t.id===state.currentId})),trackAction:(action,id)=>{
     if(action==='track'){chooseTrack(id,viewTracks().map(t=>t.id));rememberLibrarySelection();}
@@ -1732,10 +1735,10 @@ if(globalThis.OndaAndroid?.configureCatalogDiscovery&&saved.autoAddDevice===fals
 // Pastas › Adicionar músicas: o Explorer abre dentro da aba Pastas, no lugar da lista.
 function setExplorerOpen(open){
   explorerOpen=!!open;explorerPanel.hidden=!explorerOpen;$('library').hidden=false;document.body.classList.toggle('explorer-active',explorerOpen); // 1.0.3: "explorer-open" também é a classe das linhas e deixava o body flex com padding
-  updateExplorerHint();renderSavedExplorerFolders();if(explorerOpen)explorerControls?.activate();
+  updateExplorerHint();renderSavedExplorerFolders();if(explorerOpen&&!globalThis.OndaAndroid?.composePastasAvailable?.())explorerControls?.activate();
   window.scrollTo({top:0,behavior:'instant'});
 }
-globalThis.__ondaOpenExplorer=()=>{navigation.show('folders',{resetScroll:true});setExplorerOpen(true);explorerPanel.focus({preventScroll:true});};
+globalThis.__ondaOpenExplorer=()=>{navigation.show('folders',{resetScroll:true});setExplorerOpen(!globalThis.OndaAndroid?.composePastasAvailable?.());explorerPanel.focus({preventScroll:true});};
 // 1.0.3: sem as abas "Na biblioteca / No aparelho": Pastas abre sempre no aparelho.
 // Operação FLAC nativo / Objetivo 3: diagnóstico da reprodução, logo abaixo de Normalização de volume.
 setupAudioFidelity({root:$('settings-normalize')?.closest('.settings-row')});
@@ -1764,7 +1767,7 @@ function playFromDevice(list,startId,options={}){
   if(options.initial)libraryOverview?.setFolderFromQueue(options.origin,ids);
   return true;
 }
-function openSavedExplorerFolder(item){globalThis.__ondaOpenExplorer();explorerControls?.open(item);}
+function openSavedExplorerFolder(item){globalThis.__ondaOpenExplorer();if(globalThis.OndaAndroid?.composePastasAvailable?.())globalThis.OndaAndroid.composePastasOpen(JSON.stringify(item));else explorerControls?.open(item);}
 function renderSavedExplorerFolders(){
   const grid=$('folder-grid');if(!grid)return;
   let section=$('saved-explorer-folders');
@@ -1784,11 +1787,11 @@ function renderSavedExplorerFolders(){
 function sessionStorageFlag(key){try{if(sessionStorage.getItem(key))return true;sessionStorage.setItem(key,'1');}catch{}return false;}
 // Boas-vindas: "Todo o aparelho" abre Pastas › No aparelho e pede o acesso aos áudios (nada entra na biblioteca sozinho);
 // "Pastas que eu escolher" abre o seletor de pasta do Android.
-globalThis.__ondaExplorerDevice=async()=>{globalThis.__ondaOpenExplorer();if(await explorerControls?.permission?.()&&state.autoAddDevice&&!globalThis.OndaAndroid?.configureCatalogDiscovery)musicDiscoveryControls?.autoScan?.();};
-globalThis.__ondaExplorerAuthorize=()=>{globalThis.__ondaOpenExplorer();return explorerControls?.authorize?.();};
+globalThis.__ondaExplorerDevice=async()=>{globalThis.__ondaOpenExplorer();if(globalThis.OndaAndroid?.composePastasAvailable?.()){globalThis.OndaAndroid.composePastasPermission();return;}if(await explorerControls?.permission?.()&&state.autoAddDevice&&!globalThis.OndaAndroid?.configureCatalogDiscovery)musicDiscoveryControls?.autoScan?.();};
+globalThis.__ondaExplorerAuthorize=()=>{globalThis.__ondaOpenExplorer();if(globalThis.OndaAndroid?.composePastasAvailable?.())return globalThis.OndaAndroid.composePastasAuthorize();return explorerControls?.authorize?.();};
 explorerControls=setupExplorer({panel:explorerPanel,ready:()=>dbReady,getTracks:()=>state.tracks,
   chooseFiles:()=>musicDiscoveryControls?.chooseNativeFiles({allFormats:true}),notify:toast,onClose:()=>navigation.show('home'),onPlay:playFromDevice,
-  onSavedFolders:folders=>{savedExplorerFolders=folders;renderSavedExplorerFolders();renderHomeFolders();if(state.section==='files')renderLibrary();else{$('starred-count').textContent=savedExplorerFolders.length;}},
+  onSavedFolders:folders=>{globalThis.OndaAndroid?.composePastasMembership?.(JSON.stringify(folders));savedExplorerFolders=folders;renderSavedExplorerFolders();renderHomeFolders();if(state.section==='files')renderLibrary();else{$('starred-count').textContent=savedExplorerFolders.length;}},
   // 1.0.3: detalhes da leitura rápida (formato real, tags, capa). Mantém id, playlists e edições.
   onDetails:entries=>serializeLibraryMutation(async()=>{
     const changes=[];
@@ -1814,12 +1817,31 @@ explorerControls=setupExplorer({panel:explorerPanel,ready:()=>dbReady,getTracks:
     renderLibrary();
   })
 });
+const pastasCommands=new Map();
+globalThis.__ondaPastasCancel=token=>pastasCommands.delete(token);
+globalThis.__ondaPastasCommand=async raw=>{
+ let value;try{value=JSON.parse(raw);const key=value.token;if(!key||!Array.isArray(value.items))return;
+ let pending=pastasCommands.get(key);if(value.offset===0){pending={items:[]};pastasCommands.set(key,pending);}
+ if(!pending||pending.items.length!==value.offset)throw Error('A seleção mudou. Tente novamente.');pending.items.push(...value.items);if(!value.final)return;pastasCommands.delete(key);
+ const node=value.node,entries=pending.items,type=value.type;
+ await dbReady;
+ if(type==='track'||type==='play'||type==='shuffle')await explorerControls.playNative(entries,type==='track'?node:null,type==='shuffle',value.origin);
+ else if(type==='star'){const r=await explorerControls.toggleMenuFavorite(node);if(r?.ok===false)throw Error(r.error);}
+ else if(type==='import'){const r=await explorerControls.importNative(entries,false,!!value.flac);if(r?.ok===false)throw Error(r.error);}
+ else if(type==='pin'){const old=explorerControls.saved().find(f=>starredKey(f)===starredKey(node));await explorerControls.changeSaved('pin',{...old,...node,pinned:!old?.pinned});}
+ else if(type==='shortcut')await explorerControls.pinNative(node);
+ else if(type==='choose')await musicDiscoveryControls?.chooseNativeFiles({allFormats:true});
+ else if(type==='track-menu'){const tracks=await explorerControls.prepareMenuEntries(entries);for(const t of tracks)if(!state.tracks.some(x=>x.id===t.id))state.tracks.push(t);if(tracks[0])playlists.openTrackMenu(tracks[0].id);}
+ else if(type==='queue'||type==='next'){const tracks=await explorerControls.prepareMenuEntries(entries);for(const t of tracks)if(!state.tracks.some(x=>x.id===t.id))state.tracks.push(t);const ids=tracks.map(t=>t.id);if(!ids.length)throw Error('Não há músicas acessíveis nesta seleção.');explorerControls.cancelQueue();let queue=state.queue;for(const id of type==='next'?[...ids].reverse():ids)queue=addToQueue(queue,id,{currentId:state.currentId,next:type==='next'});commitQueue(queue,{manual:true,addedIds:ids,message:'Músicas adicionadas à fila.'});}
+ globalThis.OndaAndroid?.composePastasResult?.(JSON.stringify({token:key}));
+ }catch(e){if(value?.token)globalThis.OndaAndroid?.composePastasResult?.(JSON.stringify({token:value.token,error:e.message||'Não foi possível concluir a ação.'}));}
+};
 updateExplorerHint();
 
 // Consume only after the Explorer module is ready; also called for singleTask onNewIntent.
 globalThis.__ondaFolderShortcut=()=>{
   let data;try{const raw=globalThis.OndaAndroid?.consumeExplorerFolder?.();if(!raw)return;data=JSON.parse(raw);}catch{return;}
-  globalThis.__ondaOpenExplorer();explorerControls.openShortcut(data.folder,data.error||'');
+  globalThis.__ondaOpenExplorer();if(globalThis.OndaAndroid?.composePastasAvailable?.())globalThis.OndaAndroid.composePastasOpen(JSON.stringify(data.folder));else explorerControls.openShortcut(data.folder,data.error||'');
 };
 dbReady.then(()=>globalThis.__ondaFolderShortcut());
 
@@ -1827,7 +1849,7 @@ dbReady.then(()=>globalThis.__ondaFolderShortcut());
 // Experimental native presentation; actions keep the existing collection/navigation owners.
 globalThis.__ondaComposePlayerFailed=()=>toast('Não foi possível abrir o player. Tente novamente.');
 // Only hands a resolved Kotlin destination to the unchanged Home/Pastas/Labs navigator.
-globalThis.__ondaPlayerNavigation=value=>{if(value?.type==='folder'&&value.folder){globalThis.__ondaOpenExplorer();explorerControls.openShortcut(value.folder);}else if(value?.type==='labs')globalThis.OndaLabs?.open(value.experiment);};
+globalThis.__ondaPlayerNavigation=value=>{if(value?.type==='folder'&&value.folder){openSavedExplorerFolder(value.folder);}else if(value?.type==='labs')globalThis.OndaLabs?.open(value.experiment);};
 globalThis.__ondaNativePlayerResume=()=>{
   try{
     const snapshot=JSON.parse(globalThis.OndaAndroid.snapshot());

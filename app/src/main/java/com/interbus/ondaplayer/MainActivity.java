@@ -29,6 +29,7 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
   private WebView web;
   private ComposeHomeHost composeHome;
   private ComposeLibraryHost composeLibrary;
+  private ComposePastasHost composePastas;
   private NativeMiniHost nativeMini;
   private volatile String nativePlayerOptions="{}",nativePlayerOrigin="Onda Player";
   private volatile boolean nativePlayerOpen;
@@ -59,9 +60,11 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
       if(web!=null)web.evaluateJavascript("window.__ondaMusicDiscovery && window.__ondaMusicDiscovery("+message.toString()+")",null);
     }));
     libraryEngine=new LibraryEngine(this,musicDiscovery,message->main.post(()->{
+      if(composePastas!=null)composePastas.engineEvent(message);
       if(web!=null)web.evaluateJavascript("window.__ondaLibraryEvent && window.__ondaLibraryEvent("+message.toString()+")",null);
     }));
     explorer=new NativeExplorer(this,musicDiscovery,message->main.post(()->{
+      if(composePastas!=null&&composePastas.event(message))return;
       if(web!=null)web.evaluateJavascript("window.__ondaExplorerEvent && window.__ondaExplorerEvent("+message.toString()+")",null);
     }));
     vault=new OndaVault(this,message->main.post(()->{
@@ -169,6 +172,7 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
     });
     composeHome=new ComposeHomeHost(this,root,web);
     composeLibrary=new ComposeLibraryHost(this,root,web);
+    composePastas=new ComposePastasHost(this,root,web,explorer,libraryEngine,id->new Bridge().explorerPermission(id),id->new Bridge().explorerChooseTree(id));
     nativeMini=new NativeMiniHost(this,root,web);
     web.loadUrl(ORIGIN+"assets/www/index.html");
   }
@@ -314,6 +318,7 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
   // Existing per-activity manifest opt-out keeps the WebView back bridge in use.
   private void handleBack() {
     if(fullscreenController!=null&&fullscreenController.isShowing()){hideFullscreen();return;}
+    if(composePastas!=null&&composePastas.back())return;
     web.evaluateJavascript("(()=>{if(window.__ondaMenuBack?.())return true;const d=document.querySelector('dialog[open]');if(d){d.close();return true;}if(window.__ondaQueueBack?.())return true;if(document.querySelector('#expanded-player.is-expanded')){document.querySelector('#back-to-library').click();return true;}return window.__ondaNavigateBack?.()||false;})()",value->{if(!"true".equals(value))moveTaskToBack(true);});
   }
   /** Arquivo de áudio/vídeo aberto por outro app: lê as etiquetas fora da tela principal e avisa o app. */
@@ -389,7 +394,7 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
     }).start();
   }
   @Override protected void onPause(){visible=false;if(libraryEngine!=null)libraryEngine.setActive(false);SpectrumTap tap=PlaybackService.audioLabSpectrumTap();if(tap!=null)tap.lease(false);super.onPause();}
-  @Override protected void onResume(){super.onResume();visible=true;if(libraryEngine!=null)libraryEngine.setActive(true);if(web!=null)web.onResume();publishState(PlaybackService.snapshot);if(web!=null)web.evaluateJavascript("window.__ondaLibraryResume && window.__ondaLibraryResume()",null);}
+  @Override protected void onResume(){super.onResume();visible=true;if(libraryEngine!=null)libraryEngine.setActive(true);if(web!=null)web.onResume();if(composePastas!=null)composePastas.resume();publishState(PlaybackService.snapshot);if(web!=null)web.evaluateJavascript("window.__ondaLibraryResume && window.__ondaLibraryResume()",null);}
   @Override protected void onDestroy(){
     if(composeHome!=null)composeHome.destroy();
     if(composeLibrary!=null)composeLibrary.destroy();
@@ -397,6 +402,7 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
     externalReader.shutdownNow();
     if(folderShortcuts!=null)folderShortcuts.close();
     if(libraryEngine!=null)libraryEngine.close();
+    if(composePastas!=null)composePastas.destroy();
     if(explorer!=null)explorer.close();
     if(vault!=null)vault.close();
     if(musicDiscovery!=null)musicDiscovery.close();
@@ -413,6 +419,13 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
     @JavascriptInterface public void nativePlayerSelection(String raw){if(raw!=null&&raw.length()<200000)try{NativePlayerSession.get(MainActivity.this).select(new JSONObject(raw));}catch(Exception ignored){}}
     @JavascriptInterface public String playerLibrary(String operation,String payload){return PlayerLibraryStore.get(MainActivity.this).command(operation,payload==null?"{}":payload);}
     @JavascriptInterface public boolean composeHomeAvailable(){return composeHome!=null;}
+    @JavascriptInterface public void composePastasMembership(String json){if(composePastas!=null&&json!=null)composePastas.membership(json);}
+    @JavascriptInterface public void composePastasAuthorize(){if(composePastas!=null)composePastas.authorize();}
+    @JavascriptInterface public void composePastasPermission(){if(composePastas!=null)composePastas.permission();}
+    @JavascriptInterface public boolean composePastasAvailable(){return composePastas!=null;}
+    @JavascriptInterface public void composePastasUpdate(String json){if(composePastas!=null&&json!=null)composePastas.update(json);}
+    @JavascriptInterface public void composePastasOpen(String json){if(composePastas!=null&&json!=null)composePastas.open(json);}
+    @JavascriptInterface public void composePastasResult(String json){if(composePastas!=null&&json!=null)composePastas.result(json);}
     @JavascriptInterface public boolean composeLibraryAvailable(){return composeLibrary!=null;}
     @JavascriptInterface public void composeLibraryUpdate(String json){if(composeLibrary!=null)composeLibrary.update(json);}
     @JavascriptInterface public void composeLibraryPage(String json){if(composeLibrary!=null)composeLibrary.page(json);}
