@@ -10,7 +10,6 @@ export function setupComposeLibrary({doc=document,win=window,bridge=win.OndaAndr
   if(!library||!screen||!stage)return null;
   const session=String(Date.now())+'-'+String(Math.random()).slice(2);
   let revision=0,generation=0,last='',frame=0,timer=0,dirty=true,rows=[],hub=null,actions=new Map(),artworks=new Map(),actionBoundary=0,enabled=true;
-  try{enabled=win.localStorage.getItem('onda:library-compose')!=='off';}catch{}
   const text=(node,selector)=>node?.querySelector(selector)?.textContent?.trim()||'';
   const shown=node=>!!node&&!node.hidden&&!node.closest('[hidden]');
   const add=(node,kind='click')=>{if(!node)return '';const key=String(actions.size);actions.set(key,{node,kind});return key;};
@@ -55,16 +54,16 @@ export function setupComposeLibrary({doc=document,win=window,bridge=win.OndaAndr
     for(const row of rows)for(const uri of row.art)artworks.set(uri,uri);
     actionBoundary=actions.size;dirty=false;
   }
-  function control(id,label){const n=doc.getElementById(id);return shown(n)?{label:label||n.textContent.trim(),action:add(n)}:null;}
+  function control(id,label){const n=doc.getElementById(id);return shown(n)?{key:id,label:label||n.textContent.trim(),action:add(n)}:null;}
   function metadata(){
     const css=win.getComputedStyle(doc.documentElement),color=name=>{const p=doc.createElement('span');p.style.color=css.getPropertyValue(name);doc.head.append(p);const value=win.getComputedStyle(p).color;p.remove();return value;};
     const filters=[...library.querySelectorAll('#library-tabs>[data-filter]')].map(n=>({key:n.dataset.filter,label:n.childNodes[0]?.textContent?.trim()||n.textContent.trim(),action:add(n)}));
     const categories=[...library.querySelectorAll('.collection-row')].filter(n=>['all','albums','artists','playlists','favorites','videos'].includes(n.dataset.collection)).map(n=>({key:n.dataset.collection,label:text(n,'span'),count:text(n,'small'),action:add(n)}));
     const controls=hub?[]:[control('album-back'),control('group-back'),control('playlist-back','Voltar às playlists'),control('album-play','Tocar álbum'),control('group-play','Tocar seleção'),control('playlist-play','Tocar playlist'),control('album-shuffle','Aleatório'),control('group-shuffle','Aleatório'),control('playlist-shuffle','Aleatório'),control('edit-playlist','Editar playlist'),control('playlist-pin'),control('empty-action'),control('empty-create'),control('video-add'),control('playlist-create','Criar playlist')].filter(Boolean);
-    if(!hub&&['all','favorites'].includes(library.dataset.filter))for(const n of library.querySelectorAll('[data-v2-library-play]'))controls.push({label:n.dataset.v2LibraryPlay==='shuffle'?'Aleatório':'Tocar',action:add(n)});
+    if(!hub&&['all','favorites'].includes(library.dataset.filter))for(const n of library.querySelectorAll('[data-v2-library-play]'))controls.push({key:n.dataset.v2LibraryPlay,label:n.dataset.v2LibraryPlay==='shuffle'?'Aleatório':'Tocar',action:add(n)});
     for(const n of library.querySelectorAll('[data-video-permission]'))if(shown(n))controls.push({label:'Permitir acesso aos vídeos',action:add(n)});
     if(!hub){const imported=control('drop-zone','Adicionar músicas');if(imported)controls.push(imported);}
-    return {hub,searching:doc.body.dataset.section==='search',title:doc.getElementById('library-title').textContent,summary:doc.getElementById('library-summary').textContent,filter:library.dataset.filter,query:doc.getElementById('search').value,sort:doc.getElementById('sort').value,flac:doc.getElementById('library-engine-flac').checked,
+    return {hub,searching:doc.body.dataset.section==='search',title:doc.getElementById('library-title').textContent,summary:doc.getElementById('library-summary').textContent,filter:library.dataset.filter,query:shown(doc.getElementById('playlist-detail'))?doc.getElementById('playlist-search').value:doc.getElementById('search').value,sort:doc.getElementById('sort').value,flac:doc.getElementById('library-engine-flac').checked,
       colors:['--color-bg','--color-text','--color-surface','--color-surface-2','--color-border','--color-brand','--color-text-2','--color-active','--color-library-playing'].map(color),categories,filters,controls,
       selects:hub?[]:[...library.querySelectorAll('.device-videos-select select')].filter(shown).map(n=>({label:n.getAttribute('aria-label')||n.previousElementSibling?.textContent||'Selecionar',action:add(n,'select'),value:n.value,options:[...n.options].map(o=>({value:o.value,label:o.textContent}))})),
       detail:hub?null:shown(doc.getElementById('playlist-detail'))?{title:doc.getElementById('playlist-detail-name').textContent,subtitle:doc.getElementById('playlist-detail-count').textContent+' · '+doc.getElementById('playlist-duration').textContent,art:art(doc.getElementById('playlist-detail-cover'))}:null,
@@ -82,7 +81,7 @@ export function setupComposeLibrary({doc=document,win=window,bridge=win.OndaAndr
       const uri=artworks.get(a.key);if(!uri)return;
       try{const img=new win.Image();img.src=uri;await img.decode();const canvas=doc.createElement('canvas');canvas.width=192;canvas.height=192;canvas.getContext('2d').drawImage(img,0,0,192,192);bridge.composeLibraryImage(JSON.stringify({key:a.key,data:canvas.toDataURL('image/png')}));}catch{bridge.composeLibraryImage(JSON.stringify({key:a.key,data:''}));}return;
     }
-    if(a.type==='query'){const input=doc.getElementById('search');input.value=String(a.key||'').slice(0,500);input.dispatchEvent(new win.Event('input',{bubbles:true}));}
+    if(a.type==='query'){const input=doc.getElementById(shown(doc.getElementById('playlist-detail'))?'playlist-search':'search');input.value=String(a.key||'').slice(0,500);input.dispatchEvent(new win.Event('input',{bubbles:true}));}
     else if(a.type==='select'){try{const v=JSON.parse(a.key),target=actions.get(v.action);if(target?.kind==='select'&&[...target.node.options].some(o=>o.value===v.value)){target.node.value=v.value;target.node.dispatchEvent(new win.Event('change',{bubbles:true}));}}catch{}}
     else if(a.type==='sort'){const select=doc.getElementById('sort');if([...select.options].some(o=>o.value===a.key)){select.value=a.key;select.dispatchEvent(new win.Event('change',{bubbles:true}));}}
     else if(a.type==='flac')doc.getElementById('library-engine-flac').click();
@@ -124,7 +123,5 @@ export function setupComposeLibrary({doc=document,win=window,bridge=win.OndaAndr
   observer.observe(doc.documentElement,{attributes:true,attributeFilter:['data-theme']});
   const resize=typeof win.ResizeObserver==='function'?new win.ResizeObserver(schedule):null;resize?.observe(stage);
   win.addEventListener('resize',schedule);doc.addEventListener('visibilitychange',schedule);doc.addEventListener('onda-library-rendered',refresh);
-  const toggle=doc.createElement('label');toggle.className='settings-row';toggle.innerHTML='<span><strong>Biblioteca Compose · experimental</strong><small>Desative para usar a Biblioteca anterior.</small></span><input type="checkbox" role="switch" id="settings-compose-library">';
-  const checkbox=toggle.querySelector('input');checkbox.checked=enabled;checkbox.addEventListener('change',()=>{enabled=checkbox.checked;try{win.localStorage.setItem('onda:library-compose',enabled?'on':'off');}catch{}refresh();});doc.getElementById('settings-swipe')?.closest('.settings-section')?.append(toggle);
-  schedule();return {refresh,destroy(){observer.disconnect();resize?.disconnect();win.cancelAnimationFrame(frame);win.clearTimeout(timer);win.removeEventListener('resize',schedule);doc.removeEventListener('visibilitychange',schedule);doc.removeEventListener('onda-library-rendered',refresh);toggle.remove();restore();}};
+  schedule();return {refresh,destroy(){observer.disconnect();resize?.disconnect();win.cancelAnimationFrame(frame);win.clearTimeout(timer);win.removeEventListener('resize',schedule);doc.removeEventListener('visibilitychange',schedule);doc.removeEventListener('onda-library-rendered',refresh);restore();}};
 }

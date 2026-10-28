@@ -46,7 +46,7 @@ private class LibraryColors(colors:List<String>){
     val bg=c[0];val text=c[1];val surface=c[2];val surface2=c[3];val border=c[4];val brand=c[5];val muted=c[6];val active=c[7];val playing=c[8]
 }
 @Composable private fun LibraryText(text:String,color:Color,size:Int=14,bold:Boolean=false,modifier:Modifier=Modifier,spaced:Boolean=false,medium:Boolean=false){
-    BasicText(text,modifier,style=TextStyle(color=color,fontSize=size.sp,fontFamily=if(bold)LibraryTitle else LibraryFont,fontWeight=if(bold)FontWeight.ExtraBold else if(medium)FontWeight.SemiBold else FontWeight.Normal,lineHeight=(size+5).sp,letterSpacing=if(spaced)1.5.sp else if(bold)(-.4).sp else 0.sp),maxLines=1,overflow=TextOverflow.Ellipsis)
+    BasicText(text,modifier,style=TextStyle(color=color,fontSize=size.sp,fontFamily=if(bold)LibraryTitle else LibraryFont,fontWeight=if(bold)FontWeight.ExtraBold else if(medium)FontWeight.SemiBold else FontWeight.Normal,lineHeight=(size+5).sp,letterSpacing=if(spaced)1.5.sp else if(bold)(-.4).sp else 0.sp),maxLines=if(text=="Suas\nfavoritas")2 else 1,overflow=TextOverflow.Ellipsis)
 }
 @Composable private fun LibraryButton(label:String,color:Color,action:()->Unit){
     Box(Modifier.heightIn(min=44.dp).clickable(role=Role.Button,onClick=action).padding(horizontal=4.dp),contentAlignment=Alignment.Center){LibraryText(label,color,12,medium=true)}
@@ -70,6 +70,8 @@ private class LibraryColors(colors:List<String>){
     LazyColumn(Modifier.fillMaxSize().offset{androidx.compose.ui.unit.IntOffset((entry.value*density).toInt(),0)}.graphicsLayer{alpha=1f-entry.value/150f}.pointerInput(data.swipe){
         if(data.swipe){var distance=0f;detectHorizontalDragGestures(onDragStart={distance=0f},onHorizontalDrag={_,delta->distance+=delta},onDragEnd={if(distance>100.dp.toPx())action("home","")else if(distance< -100.dp.toPx())action("settings","")},onDragCancel={distance=0f})}
     },contentPadding=PaddingValues(start=data.contentInset.dp,end=data.contentInset.dp,top=20.dp,bottom=data.bottomInset.dp)){
+        val curated=!data.hub&&(data.detail!=null||data.filter=="favorites")
+        if(curated){item("curated-header"){CuratedHeader(data,p,load,action)}}else{
         item("header"){
             Column(Modifier.padding(bottom=16.dp)){
                 Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
@@ -79,6 +81,7 @@ private class LibraryColors(colors:List<String>){
                 }
                 Spacer(Modifier.height(6.dp));LibraryText(data.summary,p.muted,13)
             }
+        }
         }
         if(data.hub){
             item("categories"){
@@ -119,6 +122,7 @@ private class LibraryColors(colors:List<String>){
                 }
             }
         }else{
+            if(!curated){
             data.detail?.let{detail->item("detail"){
                 Row(Modifier.fillMaxWidth().padding(bottom=16.dp),horizontalArrangement=Arrangement.spacedBy(16.dp),verticalAlignment=Alignment.CenterVertically){
                     LibraryMosaic(detail.art,load,p,Modifier.size(104.dp))
@@ -160,7 +164,8 @@ private class LibraryColors(colors:List<String>){
                     }
                 }
             }
-            if(data.total==0)item("empty"){LibraryText(data.empty.ifEmpty{"Nada nesta seleção."},p.muted,13,modifier=Modifier.padding(vertical=20.dp))}
+            }
+            if(!curated&&data.total==0)item("empty"){LibraryText(data.empty.ifEmpty{"Nada nesta seleção."},p.muted,13,modifier=Modifier.padding(vertical=20.dp))}
             if(data.filter=="albums"&&data.items[0]?.kind=="album"){
                 items((data.total+1)/2,key={data.items[it*2]?.key?:"album-pending:${data.generation}:$it"}){pairIndex->
                     Row(Modifier.fillMaxWidth().padding(bottom=18.dp),horizontalArrangement=Arrangement.spacedBy(12.dp)){
@@ -184,6 +189,95 @@ private class LibraryColors(colors:List<String>){
     }
     }
     }
+}
+/** Dedicated approved presentations; actions still resolve to the existing controller. */
+@Composable private fun CuratedHeader(data:LibraryPresentation,p:LibraryColors,load:suspend(String)->ImageBitmap?,action:(String,String)->Unit){
+    val playlist=data.detail
+    var searching by remember(data.filter,playlist?.title){mutableStateOf(data.query.isNotEmpty())}
+    var options by remember{mutableStateOf(false)}
+    var sorting by remember{mutableStateOf(false)}
+    fun control(key:String)=data.controls.firstOrNull{it.key==key}
+    fun click(key:String){control(key)?.let{action("click",it.action)}}
+    Column(Modifier.fillMaxWidth()){
+        if(playlist!=null){
+            Row(Modifier.fillMaxWidth().height(48.dp),verticalAlignment=Alignment.CenterVertically){
+                LibraryIconButton("back","Voltar às playlists",p.muted){click("playlist-back")}
+                Box(Modifier.weight(1f),contentAlignment=Alignment.Center){LibraryText("PLAYLIST",p.muted,13,spaced=true)}
+                LibraryIconButton("search","Buscar nesta playlist",p.muted){searching=!searching}
+            }
+        }else{
+            Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
+                LibraryIconButton("back","Voltar à Biblioteca",p.muted){action("click",data.back)}
+                Column(Modifier.weight(1f).padding(start=4.dp)){
+                    LibraryText("Suas\nfavoritas",p.text,29,true)
+                    BasicText(data.summary,style=TextStyle(color=p.muted,fontSize=13.sp,lineHeight=20.sp),modifier=Modifier.padding(top=8.dp))
+                }
+                LibraryIconButton("search","Buscar nas favoritas",p.text,p.surface){searching=!searching}
+                LibraryIconButton("sort","Ordenar favoritas",p.text,p.surface){sorting=true}
+                LibraryIconButton("dots","Mais opções das favoritas",p.text){options=true}
+            }
+        }
+        if(searching){
+            var query by remember(data.query){mutableStateOf(data.query)}
+            val focus=remember{FocusRequester()}
+            LaunchedEffect(Unit){focus.requestFocus()}
+            LaunchedEffect(query){if(query!=data.query){delay(180);action("query",query)}}
+            Row(Modifier.padding(top=12.dp),verticalAlignment=Alignment.CenterVertically){
+                BasicTextField(query,{query=it},Modifier.weight(1f).clip(RoundedCornerShape(16.dp)).background(p.surface).padding(14.dp).focusRequester(focus).semantics{contentDescription=if(playlist!=null)"Buscar nesta playlist" else "Buscar nas favoritas"},textStyle=TextStyle(color=p.text,fontSize=15.sp),singleLine=true,cursorBrush=SolidColor(p.brand))
+                LibraryIconButton("close","Fechar busca",p.muted){query="";action("query","");searching=false}
+            }
+        }
+        if(playlist!=null){
+            Spacer(Modifier.height(24.dp))
+            Box(Modifier.fillMaxWidth(),contentAlignment=Alignment.Center){LibraryMosaic(playlist.art,load,p,Modifier.fillMaxWidth(.57f).aspectRatio(1f),24)}
+            Spacer(Modifier.height(22.dp))
+            Box(Modifier.fillMaxWidth(),contentAlignment=Alignment.Center){LibraryText("FEITA POR VOCÊ",p.muted,10,spaced=true)}
+            Spacer(Modifier.height(14.dp))
+            Box(Modifier.fillMaxWidth(),contentAlignment=Alignment.Center){LibraryText(playlist.title,p.text,30,true)}
+            Spacer(Modifier.height(14.dp))
+            val summary=playlist.subtitle.split(" · ")
+            summary.forEachIndexed{i,line->Box(Modifier.fillMaxWidth().padding(bottom=if(i==0)12.dp else 0.dp),contentAlignment=Alignment.Center){LibraryText(line,p.muted,if(i==0)15 else 11)}}
+        }
+        Row(Modifier.fillMaxWidth().padding(top=if(playlist!=null)26.dp else 22.dp),horizontalArrangement=Arrangement.spacedBy(10.dp)){
+            CuratedPill("Tocar tudo",p,true,Modifier.weight(1f)){click(if(playlist!=null)"playlist-play" else "all")}
+            CuratedPill("Aleatório",p,false,Modifier.weight(1f)){click(if(playlist!=null)"playlist-shuffle" else "shuffle")}
+        }
+        if(playlist!=null){
+            Row(Modifier.fillMaxWidth().padding(top=14.dp,bottom=44.dp),horizontalArrangement=Arrangement.spacedBy(16.dp,Alignment.CenterHorizontally)){
+                CuratedPill("Editar",p,false,Modifier,"edit",true){click("edit-playlist")}
+                CuratedPill(control("playlist-pin")?.label?:"Fixar no início",p,false,Modifier,"heart",true){click("playlist-pin")}
+            }
+        }else if(data.total==0){
+            Column(Modifier.fillMaxWidth().padding(top=48.dp,bottom=70.dp),horizontalAlignment=Alignment.CenterHorizontally){
+                LibraryGlyph("all",p.muted,Modifier.size(38.dp));Spacer(Modifier.height(22.dp))
+                LibraryText(if(data.query.isEmpty())"Guarde suas boas descobertas." else "Nada por aqui… ainda.",p.text,15)
+                Spacer(Modifier.height(12.dp))
+                BasicText(data.empty,style=TextStyle(color=p.muted,fontSize=12.sp),modifier=Modifier.fillMaxWidth(),maxLines=3)
+            }
+            Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(p.surface).clickable{click("drop-zone")}.padding(20.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)){
+                LibraryGlyph("upload",p.muted,Modifier.size(24.dp))
+                Column{LibraryText("Seu som. Seu espaço.",p.muted,14);Spacer(Modifier.height(8.dp));LibraryText("Escolha vários arquivos originais pelo Android",p.muted,11)}
+            }
+        }else Spacer(Modifier.height(20.dp))
+    }
+    if(sorting||options)Dialog(onDismissRequest={sorting=false;options=false}){
+        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(p.surface).padding(20.dp)){
+            LibraryText(if(sorting)"Ordenar favoritas" else "Mais opções",p.text,20,true)
+            if(sorting)listOf("recent" to "Mais recentes","title" to "Título A–Z","artist" to "Artista A–Z").forEach{(key,label)->LibraryButton(label,if(key==data.sort)p.brand else p.text){action("sort",key);sorting=false}}
+            else{
+                LibraryButton(if(data.flac)"✓ Somente FLAC" else "Somente FLAC",p.text){action("flac","");options=false}
+                LibraryButton("Adicionar músicas",p.text){click("drop-zone");options=false}
+            }
+            LibraryButton("Fechar",p.muted){sorting=false;options=false}
+        }
+    }
+}
+@Composable private fun CuratedPill(label:String,p:LibraryColors,primary:Boolean,modifier:Modifier,icon:String="",muted:Boolean=false,click:()->Unit){
+    Box(modifier.heightIn(min=48.dp).clip(CircleShape).background(if(primary)p.brand else p.surface).border(1.dp,if(primary)p.brand else p.border,CircleShape).clickable(role=Role.Button,onClick=click).padding(horizontal=22.dp,vertical=12.dp),contentAlignment=Alignment.Center){Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){
+        val ink=if(primary)p.bg else if(muted)p.muted else p.text
+        if(icon.isNotEmpty())LibraryGlyph(icon,ink,Modifier.size(20.dp))
+        LibraryText(label,ink,if(muted)14 else 16,medium=!muted)
+    }}
 }
 @Composable private fun Placeholder(p:LibraryColors){Box(Modifier.fillMaxWidth().height(58.dp).padding(vertical=8.dp).background(p.surface,RoundedCornerShape(12.dp)))}
 @Composable private fun ShelfHeading(title:String,link:String,p:LibraryColors,click:()->Unit){
@@ -259,8 +353,8 @@ private class LibraryColors(colors:List<String>){
         else LibraryGlyph(if(tile.kind=="video")"play" else "forward",p.muted,Modifier.size(20.dp))
     }
 }
-@Composable private fun LibraryMosaic(uris:List<String>,load:suspend(String)->ImageBitmap?,p:LibraryColors,modifier:Modifier){
-    Box(modifier.clip(RoundedCornerShape(8.dp)).background(p.surface2)){
+@Composable private fun LibraryMosaic(uris:List<String>,load:suspend(String)->ImageBitmap?,p:LibraryColors,modifier:Modifier,radius:Int=8){
+    Box(modifier.clip(RoundedCornerShape(radius.dp)).background(p.surface2)){
         if(uris.isEmpty())LibraryGlyph("all",p.muted,Modifier.align(Alignment.Center).size(22.dp))
         else if(uris.size==1)LibraryImage(uris[0],load,Modifier.fillMaxSize())
         else Column(Modifier.fillMaxSize(),verticalArrangement=Arrangement.spacedBy(2.dp)){
@@ -283,6 +377,11 @@ private class LibraryColors(colors:List<String>){
             "heart","favorites"->{drawPath(Path().apply{moveTo(w*.5f,h*.87f);cubicTo(-w*.2f,h*.4f,w*.08f,-h*.04f,w*.5f,h*.26f);cubicTo(w*.92f,-h*.04f,w*1.2f,h*.4f,w*.5f,h*.87f)},ink,style=Stroke(s))}
             "star"->{val path=Path();for(i in 0..9){val a=Math.PI*(i/5.0-.5);val r=if(i%2==0).47f else .21f;val x=w*(.5f+r*kotlin.math.cos(a).toFloat());val y=h*(.5f+r*kotlin.math.sin(a).toFloat());if(i==0)path.moveTo(x,y)else path.lineTo(x,y)};path.close();drawPath(path,ink)}
             "plus"->{line(.15f,.5f,.85f,.5f);line(.5f,.15f,.5f,.85f)}
+            "edit"->{drawPath(Path().apply{moveTo(w*.15f,h*.68f);lineTo(w*.68f,h*.15f);lineTo(w*.85f,h*.32f);lineTo(w*.32f,h*.85f);lineTo(w*.15f,h*.85f);close()},ink,style=Stroke(s));line(.58f,.25f,.75f,.42f)}
+            "sort"->{line(.3f,.1f,.3f,.9f);line(.1f,.3f,.3f,.1f);line(.5f,.3f,.3f,.1f);line(.7f,.1f,.7f,.9f);line(.5f,.7f,.7f,.9f);line(.9f,.7f,.7f,.9f)}
+            "close"->{line(.2f,.2f,.8f,.8f);line(.8f,.2f,.2f,.8f)}
+            "upload"->{line(.5f,.7f,.5f,.1f);line(.25f,.35f,.5f,.1f);line(.75f,.35f,.5f,.1f);line(.1f,.65f,.1f,.9f);line(.1f,.9f,.9f,.9f);line(.9f,.9f,.9f,.65f)}
+            "dots"->for(i in 0..2)drawCircle(ink,s,Offset(w*(.2f+i*.3f),h*.5f))
             "more"->for(i in 0..2)drawCircle(ink,s,Offset(w*.5f,h*(.25f+i*.25f)))
             "play"->drawPath(Path().apply{moveTo(w*.3f,h*.15f);lineTo(w*.85f,h*.5f);lineTo(w*.3f,h*.85f);close()},ink)
             "back"->{line(.8f,.5f,.2f,.5f);line(.2f,.5f,.5f,.2f);line(.2f,.5f,.5f,.8f)}
