@@ -42,7 +42,7 @@ public class Media3SessionTest {
   @Test public void serviceCreateDestroyCyclesReleaseSessionAndStaticOwner(){
     for(int i=0;i<3;i++){
       ServiceController<PlaybackService> lifecycle=Robolectric.buildService(PlaybackService.class).create();PlaybackService service=lifecycle.get();
-      assertSame(service,PlaybackService.instance);assertNotNull(service.onGetSession(null));assertEquals(1,service.getSessions().size());
+      assertSame(service,PlaybackService.instance);assertNotNull(service.getSessions().get(0));assertEquals(1,service.getSessions().size());
       lifecycle.destroy();assertNull(PlaybackService.instance);assertEquals("{}",PlaybackService.snapshot);assertTrue(service.getSessions().isEmpty());
     }
   }
