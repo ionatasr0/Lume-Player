@@ -87,7 +87,7 @@ internal class NativePlayerTools(private val activity:OndaPlayerActivity):AutoCl
             }
             "artist"->NativeToolDialog(playback.state.artist.ifBlank{"Artista"},text,base,close){
                 val tracks by produceState<List<JSONObject>>(emptyList(),playback.state.artist){value=withContext(Dispatchers.IO){PlayerLibraryStore.get(activity).catalog().filter{it.optString("artist").equals(current.state.artist,true)}}}
-                Box(Modifier.height(400.dp)){LazyColumn{items(tracks,key={it.optString("id")}){track->PlayerToolButton(track.optString("title"),text){hub.select(track);hub.command("play");close()}}}}
+                Box(Modifier.height(400.dp)){LazyColumn{items(tracks,key={it.optString("id")}){track->PlayerToolButton(track.optString("title"),text){hub.playTrack(track);close()}}}}
                 if(tracks.isEmpty())PlayerText("Nenhuma outra faixa deste artista na biblioteca.",text,14)
             }
             "info"->NativeToolDialog("Informações da faixa",text,base,close){

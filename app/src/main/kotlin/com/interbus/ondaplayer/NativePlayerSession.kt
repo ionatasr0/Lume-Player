@@ -43,10 +43,14 @@ internal class NativePlayerSession private constructor(private val context:Conte
     @Synchronized fun acquire(){if(observers++==0)job=scope.launch{
         val saved=NativeSessionStore.read(context)
         val library=PlayerLibraryStore.get(context)
+        var lastSnapshot:String?=null;var lastQueue:String?=null;var lastSelection:JSONObject?=null;var lastRevision=Long.MIN_VALUE
         var cachedQueue="";var cachedRevision=-1L;var queue=emptyList<JSONObject>();var catalog=emptyMap<String,JSONObject>()
         while(isActive){
-            val live=runCatching{JSONObject(PlaybackService.snapshot)}.getOrDefault(JSONObject()).let{if(deleted.contains(it.optString("id")))JSONObject() else it}
-            val raw=PlaybackService.queueSnapshot
+            val snapshotRaw=PlaybackService.snapshot;val queueRaw=PlaybackService.queueSnapshot;val chosenNow=selection;val revisionNow=library.revision
+            if(lastSnapshot==snapshotRaw&&lastQueue==queueRaw&&lastSelection===chosenNow&&lastRevision==revisionNow){delay(80);continue}
+            lastSnapshot=snapshotRaw;lastQueue=queueRaw;lastSelection=chosenNow;lastRevision=revisionNow
+            val live=runCatching{JSONObject(snapshotRaw)}.getOrDefault(JSONObject()).let{if(deleted.contains(it.optString("id")))JSONObject() else it}
+            val raw=queueRaw
             if(library.revision!=cachedRevision){catalog=library.catalog().associateBy{it.optString("id")};cachedRevision=library.revision;cachedQueue=""}
             if(raw!=cachedQueue){val array=runCatching{JSONArray(raw)}.getOrDefault(JSONArray());queue=(0 until array.length()).mapNotNull{array.optJSONObject(it)}.map{entry->merge(entry,catalog[entry.optString("id")])};cachedQueue=raw}
             val chosen=selection
@@ -65,7 +69,7 @@ internal class NativePlayerSession private constructor(private val context:Conte
             val direction=if(id==old.state.id)old.direction else if(directSelection)motionHint else smoothDirection(old,id,currentQueue,if(motionTarget==id)motionHint else 0)
             if(id!=old.state.id){motionHint=0;motionTarget="";directSelection=false}
             state.value=NativePlayback(ExpandedPlayerState.read(resolved.snapshot,track,next),track,currentQueue,next,resolved.snapshot,direction)
-            delay(500)
+            delay(80)
         }
     }}
     @Synchronized fun release(){observers=(observers-1).coerceAtLeast(0);if(observers==0){job?.cancel();job=null}}
@@ -78,7 +82,7 @@ internal class NativePlayerSession private constructor(private val context:Conte
     fun command(action:String,payload:JSONObject=JSONObject()){
         if(action=="swipe-previous"){
             val current=state.value;val index=current.queue.indexOfFirst{it.optString("id")==current.state.id};val previous=if(index>=0&&current.queue.isNotEmpty())current.queue[(index-1+current.queue.size)%current.queue.size] else null
-            if(previous!=null&&previous.optString("id")!=current.state.id){select(previous);motionHint=-1;state.value=state.value.copy(direction=-1);command("play")}else command("seek",JSONObject().put("position",0));return
+            if(previous!=null&&previous.optString("id")!=current.state.id){playTrack(previous,-1)}else command("seek",JSONObject().put("position",0));return
         }
         if(action=="next"){motionHint=1;motionTarget=state.value.next?.optString("id").orEmpty()} else if(action=="previous"){motionHint=-1;motionTarget=if(state.value.state.position>3f)state.value.state.id else state.value.previousTrack()?.optString("id").orEmpty()}
         val data=JSONObject(payload.toString()).put("action",action)
@@ -88,6 +92,14 @@ internal class NativePlayerSession private constructor(private val context:Conte
         }
         if(action=="favorite")selection?.takeIf{it.optString("id")==data.optString("id")}?.put("favorite",data.optBoolean("favorite"))
         commands.trySend(action to data)
+    }
+    /** One command, no synthetic paused presentation while Media3 changes the real track. */
+    fun playTrack(track:JSONObject,direction:Int=0){
+        if(!MainActivity.validId(track.optString("id")))return
+        val value=state.value;motionHint=direction;motionTarget=track.optString("id");selection=null;directSelection=true
+        val queue=if(value.queue.any{it.optString("id")==track.optString("id")})value.queue else value.queue+track
+        val data=JSONObject().put("action","play").put("track",track).put("queue",JSONArray(queue)).put("repeat",value.state.repeat).put("temporary",value.snapshot.optBoolean("temporary"))
+        commands.trySend("play" to data)
     }
     private fun merge(base:JSONObject,extra:JSONObject?):JSONObject=JSONObject(base.toString()).also{out->if(extra!=null)for(k in extra.keys())if(extra.opt(k)!=JSONObject.NULL)out.put(k,extra.opt(k))}
 }
@@ -129,3 +141,25 @@ internal fun NativePlayback.previousTrack():JSONObject? {
     return when{index>0->queue[index-1];index==0&&queue.size>1->queue.last();else->null}
 }
 internal fun neighborFrame(track:JSONObject?,art:ImageBitmap?):SmoothFrame?=track?.let{SmoothFrame(ExpandedPlayerState(id=it.optString("id"),title=it.optString("title"),artist=it.optString("artist"),quality=it.optString("format").uppercase().let{format->if(format=="FLAC")"FLAC · LOSSLESS" else format}),art)}
+
+internal data class PlayerVisual(val frame:SmoothFrame,val accent:Color?,val key:String)
+private data class ArtResolution(val art:NativePlayerArt.Art?,val ready:Boolean)
+/** Commit metadata/art/palette as one visual tuple; transport remains the live service state. */
+@Composable internal fun rememberPlayerVisual(context:Context,playback:NativePlayback,size:Int,load:suspend (JSONObject,Int)->NativePlayerArt.Art?={track,limit->NativePlayerArt.load(context,track,limit)}):PlayerVisual {
+    val track=playback.track;val id=playback.state.id
+    val revision="$id|${track.optString("lastModified")}|${track.optString("fileSize")}"
+    val resolution=key(revision,size){
+        val initial=remember{NativePlayerArt.peek(track)}
+        val result by produceState(ArtResolution(initial,initial!=null||id.isBlank())){value=ArtResolution(load(track,size),true)}
+        result
+    }
+    var visual by remember{mutableStateOf(PlayerVisual(SmoothFrame(playback.state,resolution.art?.image),resolution.art?.accent,revision))}
+    SideEffect{
+        if(visual.key==revision||resolution.ready){
+            val image=resolution.art?.image?:visual.frame.art.takeIf{visual.key==revision&&!resolution.ready}
+            val accent=if(visual.key==revision)visual.accent?:resolution.art?.accent else resolution.art?.accent
+            visual=PlayerVisual(SmoothFrame(playback.state,image),accent,revision)
+        }
+    }
+    return visual
+}

@@ -58,7 +58,8 @@ internal data class ExpandedPlayerState(
 internal fun playerSeekMillis(fraction:Float,duration:Float):Long =
     if(!fraction.isFinite()||!duration.isFinite()||duration<=0f)0 else (fraction.coerceIn(0f,1f)*duration*1000.0).roundToLong()
 internal fun playerShouldDismiss(distance:Float,height:Float,velocity:Float,minDistance:Float):Boolean =
-    distance>=maxOf(minDistance,height*.18f)||(distance>=minDistance/3f&&velocity>1000f)
+    velocity>=-1000f*maxOf(1f,minDistance/96f) &&
+        (distance>=maxOf(minDistance,height*.18f)||(distance>=minDistance/3f&&velocity>1000f*maxOf(1f,minDistance/96f)))
 
 private val PlayerFont=FontFamily(Font(R.font.inter))
 private val PlayerTitleFont=FontFamily(Font(R.font.inter_tight))
@@ -68,10 +69,10 @@ private val PlayerTitleFont=FontFamily(Font(R.font.inter_tight))
     state:ExpandedPlayerState,art:ImageBitmap?,nextArt:ImageBitmap?,background:Color,base:Color,text:Color,
     origin:String,motion:Boolean=true,onAction:(String)->Unit,onSeek:(Long)->Unit,onClose:()->Unit,
     lyrics:PlayerLyricText?=null,coverStyle:String="cover",previous:SmoothFrame?=null,next:SmoothFrame?=null,direction:Int=0,
-    source:SmoothPlayerHandoff.Source?=null,alreadyExpanded:Boolean=false,active:Boolean=true,lyricsSpeed:Float=1f,lyricsAdvancing:Boolean=state.playing
+    source:SmoothPlayerHandoff.Source?=null,alreadyExpanded:Boolean=false,active:Boolean=true,lyricsSpeed:Float=1f,lyricsAdvancing:Boolean=state.playing,visualFrame:SmoothFrame=SmoothFrame(state,art),foreground:Boolean=true
 ) {
     val enabled=smoothMotion(motion)&&active;val density=LocalDensity.current;val scope=rememberCoroutineScope()
-    val trackDeck=remember{SmoothDeckState(SmoothFrame(state,art))}
+    val trackDeck=remember{SmoothDeckState(visualFrame)}
     SideEffect{if(lyrics!=null){trackDeck.shown.value=SmoothFrame(state,art);trackDeck.offset.floatValue=0f;trackDeck.incoming.value=null}}
     val expansion=remember{androidx.compose.animation.core.Animatable(if(enabled&&!alreadyExpanded)0f else 1f)}
     var drag by remember{mutableFloatStateOf(0f)};var dragging by remember{mutableStateOf(false)}
@@ -91,7 +92,7 @@ private val PlayerTitleFont=FontFamily(Font(R.font.inter_tight))
     }}}
     val gestureClose by rememberUpdatedState(close)
     if(active&&lyrics==null)SmoothCloseHandler(close)
-    CompositionLocalProvider(LocalPlayerMotion provides enabled) {
+    CompositionLocalProvider(LocalPlayerMotion provides (enabled&&foreground)) {
     BoxWithConstraints(Modifier.fillMaxSize().testTag("compose-expanded").onGloballyPositioned {height=it.size.height.toFloat();rootPosition=it.localToWindow(Offset.Zero);rootInRoot=it.positionInRoot()}
         .then(if(!active)Modifier.clearAndSetSemantics{} else Modifier)
         .pointerInput(active){if(!active)awaitPointerEventScope{while(true)awaitPointerEvent(androidx.compose.ui.input.pointer.PointerEventPass.Initial).changes.forEach{it.consume()}}}
@@ -109,9 +110,9 @@ private val PlayerTitleFont=FontFamily(Font(R.font.inter_tight))
                     total+=p.positionChange()
                     if(!locked){
                         if(kotlin.math.abs(total.x)>viewConfiguration.touchSlop&&kotlin.math.abs(total.x)>kotlin.math.abs(total.y)){cancelled=true;break}
-                        if(kotlin.math.abs(total.y)>viewConfiguration.touchSlop&&kotlin.math.abs(total.y)>kotlin.math.abs(total.x)*1.2f){locked=true;dragging=true;closing=false;movementJob?.cancel();scope.launch{expansion.stop()}}
+                        if(kotlin.math.abs(total.y)>viewConfiguration.touchSlop&&kotlin.math.abs(total.y)>kotlin.math.abs(total.x)*1.2f){locked=true;dragging=true;closing=false;movementJob?.cancel();scope.launch(start=kotlinx.coroutines.CoroutineStart.UNDISPATCHED){expansion.stop()}}
                     }
-                    if(locked){drag=(total.y).coerceIn(0f,height);p.consume()}
+                    if(locked){drag=total.y.coerceIn(-height*(1f-expansion.value),height*expansion.value);p.consume()}
                 }
                 if(locked){dragging=false
                     if(!cancelled&&playerShouldDismiss(drag,height,velocity.calculateVelocity().y,96*density.density))gestureClose()
@@ -134,7 +135,7 @@ private val PlayerTitleFont=FontFamily(Font(R.font.inter_tight))
             val artwork:@Composable (Modifier,Dp)->Unit={modifier,side->
                 Crossfade(lyrics!=null,modifier=modifier,animationSpec=tween(if(enabled)240 else 0),label="Cover lyrics") {showLyrics->
                     if(showLyrics)PlayerLyricsPanel(state,art,lyrics?:PlayerLyricText(),text,Modifier.fillMaxSize(),onSeek,onAction,bounds={lyricsBounds=it.translate(-rootInRoot)},speed=lyricsSpeed,advancing=lyricsAdvancing)
-                    else SmoothTrackDeck(SmoothFrame(state,art),previous,next,direction,Modifier.fillMaxSize(),enabled,{onAction(if(it>0)"next" else "swipe-previous")},trackDeck){frame->
+                    else SmoothTrackDeck(visualFrame,previous,next,direction,Modifier.fillMaxSize(),enabled,{onAction(if(it>0)"next" else "swipe-previous")},trackDeck){frame->
                         key(frame.state.id){PlayerArtwork(frame.art,frame.state.title,Modifier.fillMaxSize().graphicsLayer{alpha=if(hero)0f else 1f}.clickable(interactionSource=remember{MutableInteractionSource()},indication=null,onClickLabel="Informações da faixa"){onAction("info")},side,text,coverStyle=="vinyl",state.playing, dynamic=true){if(frame.state.id==state.id)artworkBounds=it.translate(-rootPosition)}}
                     }
                 }
@@ -168,7 +169,7 @@ private val PlayerTitleFont=FontFamily(Font(R.font.inter_tight))
                 PlayerText("TOCANDO DE",text.copy(alpha=.65f),10)
                 PlayerText(origin,text,13)
             }
-            Box(Modifier.size(48.dp,44.dp).clip(RoundedCornerShape(22.dp)).background(text.copy(alpha=.12f)).clickable(role=Role.Button,onClickLabel="Letras"){action("lyrics")}.semantics{contentDescription="Letras"},contentAlignment=Alignment.Center){PlayerText("Letras",text,10,true)}
+            Box(Modifier.size(48.dp,44.dp).clip(RoundedCornerShape(22.dp)).background(text.copy(alpha=.12f)).clickable(interactionSource=remember{MutableInteractionSource()},indication=null,role=Role.Button,onClickLabel="Letras"){action("lyrics")}.semantics{contentDescription="Letras"},contentAlignment=Alignment.Center){PlayerText("Letras",text,10,true)}
         }
     }
 }
@@ -181,7 +182,7 @@ private val PlayerTitleFont=FontFamily(Font(R.font.inter_tight))
         Box(Modifier.size(side).testTag("smooth-cover").onGloballyPositioned{bounds(it.boundsInWindow())}.graphicsLayer{scaleX=coverScale;scaleY=coverScale;rotationZ=if(vinyl)angle else 0f}.clip(if(vinyl)androidx.compose.foundation.shape.CircleShape else RoundedCornerShape(24.dp)).background(if(vinyl)Color(0xff101010) else tint.copy(alpha=.04f)),contentAlignment=Alignment.Center){
             if(vinyl)Canvas(Modifier.fillMaxSize()){for(i in 2..18)drawCircle(Color.White.copy(alpha=.06f),size.minDimension*(.48f-i*.015f),style=Stroke(1.dp.toPx()))}
             val motion=LocalPlayerMotion.current
-            Crossfade(art,modifier=Modifier.fillMaxSize(),animationSpec=tween(if(motion)300 else 0),label="Artwork transition"){image->
+            Box(Modifier.fillMaxSize()){val image=art
             Box(Modifier.fillMaxSize(),contentAlignment=Alignment.Center){
             if(image!=null)Image(image,"Capa de $title",Modifier.fillMaxSize(if(vinyl).46f else 1f).clip(if(vinyl)androidx.compose.foundation.shape.CircleShape else RoundedCornerShape(0.dp)),contentScale=ContentScale.Crop)
             else Canvas(Modifier.size(80.dp)){val p=Path().apply{moveTo(0f,size.height*.5f);cubicTo(size.width*.25f,-size.height*.4f,size.width*.25f,size.height*1.4f,size.width*.5f,size.height*.5f);cubicTo(size.width*.7f,-size.height*.3f,size.width*.8f,size.height*.2f,size.width,size.height*.3f)};drawPath(p,tint.copy(alpha=.5f),style=Stroke(6.dp.toPx(),cap=StrokeCap.Round))}
@@ -195,7 +196,7 @@ private val PlayerTitleFont=FontFamily(Font(R.font.inter_tight))
         if(showTrackInfo)SmoothDeckMetadata(deck,previous,next){s->Column{
         Row(Modifier.fillMaxWidth().height(if(compact)52.dp else 44.dp),verticalAlignment=Alignment.CenterVertically){
             Column(Modifier.weight(1f)) {
-                PlayerText(s.title,text,if(compact)22 else 27,true)
+                PlayerMarquee(s.title,text,if(compact)22 else 27,true)
                 if(compact)PlayerText(listOf(s.artist,s.quality).filter{it.isNotBlank()}.joinToString(" · "),text.copy(alpha=.75f),13)
             }
             PlayerIcon(if(s.favorite)"heart-filled" else "heart","Favorito",text){action("favorite")}
@@ -203,7 +204,7 @@ private val PlayerTitleFont=FontFamily(Font(R.font.inter_tight))
         }
         if(!compact)Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){
             PlayerText(s.artist,text.copy(alpha=.75f),15,modifier=Modifier.weight(1f,false))
-            if(s.quality.isNotBlank())Box(Modifier.clickable(onClickLabel="Informações da faixa"){action("info")}.background(text.copy(alpha=.1f),RoundedCornerShape(20.dp)).padding(horizontal=8.dp,vertical=3.dp)){PlayerText(s.quality,text.copy(alpha=.8f),10)}
+            if(s.quality.isNotBlank())Box(Modifier.clickable(interactionSource=remember{MutableInteractionSource()},indication=null,onClickLabel="Informações da faixa"){action("info")}.background(text.copy(alpha=.1f),RoundedCornerShape(20.dp)).padding(horizontal=8.dp,vertical=3.dp)){PlayerText(s.quality,text.copy(alpha=.8f),10)}
         }
         }}
         Spacer(Modifier.height(if(compact)4.dp else 12.dp))
@@ -234,7 +235,7 @@ private val PlayerTitleFont=FontFamily(Font(R.font.inter_tight))
     }
 }
 @Composable internal fun PlayerNext(s:ExpandedPlayerState,art:ImageBitmap?,text:Color,bg:Color,height:Int,onClick:()->Unit) {
-    Row(Modifier.fillMaxWidth().height(height.dp).clip(RoundedCornerShape(22.dp)).background(text.copy(alpha=.08f)).clickable(role=Role.Button,onClickLabel="Próximas músicas",onClick=onClick).semantics{contentDescription="Abrir fila"}.padding(horizontal=10.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)){
+    Row(Modifier.fillMaxWidth().height(height.dp).clip(RoundedCornerShape(22.dp)).background(text.copy(alpha=.08f)).clickable(interactionSource=remember{MutableInteractionSource()},indication=null,role=Role.Button,onClickLabel="Próximas músicas",onClick=onClick).semantics{contentDescription="Abrir fila"}.padding(horizontal=10.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)){
         Box(Modifier.size(if(height==44)28.dp else 44.dp).clip(RoundedCornerShape(10.dp)).background(bg)){if(art!=null)Image(art,null,Modifier.fillMaxSize(),contentScale=ContentScale.Crop)}
         Column(Modifier.weight(1f)){PlayerText("PRÓXIMA FAIXA",text.copy(alpha=.6f),10);PlayerText(s.nextTitle,text,13,true);if(s.nextArtist.isNotBlank())PlayerText(s.nextArtist,text.copy(alpha=.6f),12)}
         ToolGlyph("queue",text,Modifier.size(22.dp))
@@ -272,3 +273,11 @@ private val PlayerTitleFont=FontFamily(Font(R.font.inter_tight))
     }
 }
 private fun clock(seconds:Float):String {val s=seconds.toInt().coerceAtLeast(0);return "%d:%02d".format(s/60,s%60)}
+
+/** Single-line overflow only; static text keeps its natural width and accessibility label. */
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
+@Composable internal fun PlayerMarquee(value:String,color:Color,size:Int,bold:Boolean=false,modifier:Modifier=Modifier){
+    val motion=LocalPlayerMotion.current
+    BasicText(value,modifier.then(if(motion)Modifier.basicMarquee(iterations=Int.MAX_VALUE,initialDelayMillis=1400,repeatDelayMillis=1000,velocity=26.dp) else Modifier),
+        style=TextStyle(color=color,fontSize=size.sp,fontFamily=if(bold)PlayerTitleFont else PlayerFont,fontWeight=if(bold)FontWeight.ExtraBold else FontWeight.Normal,lineHeight=(size+4).sp),maxLines=1,softWrap=false,overflow=if(motion)TextOverflow.Clip else TextOverflow.Ellipsis)
+}

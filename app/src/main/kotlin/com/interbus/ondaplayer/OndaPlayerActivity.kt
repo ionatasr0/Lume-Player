@@ -81,20 +81,21 @@ class OndaPlayerActivity:ComponentActivity() {
             val back=object:OnBackPressedCallback(lyricsOpen||queueBlocking||tools.tool.isNotBlank()){override fun handleOnBackPressed(){if(tools.tool.isNotBlank())tools.tool="" else if(queueBlocking)queueOpen=false else lyricsOpen=false}}
             onBackPressedDispatcher.addCallback(this@OndaPlayerActivity,back);onDispose{back.remove()}
         }
-        val art=rememberTrackArt(this@OndaPlayerActivity,playback.track,1024)
+        val visual=rememberPlayerVisual(this@OndaPlayerActivity,playback,1024)
+        val art=visual.takeIf{it.frame.state.id==playback.state.id}?.frame?.art
         val previous=playback.previousTrack()
-        val previousArt=rememberTrackArt(this@OndaPlayerActivity,previous,512)
-        val nextArt=rememberTrackArt(this@OndaPlayerActivity,playback.next,512)
+        val previousArt=rememberTrackArt(this@OndaPlayerActivity,previous,768)
+        val nextArt=rememberTrackArt(this@OndaPlayerActivity,playback.next,768)
         val style=intent.getStringExtra("background")?:"dynamic"
         val intensity=if(style=="off")0f else if(style=="reduced").3f else if(light).35f else .75f
-        val target=remember(base,art?.accent,intensity){var color=lerp(base,art?.accent?:base,intensity);if(!light)while(color.luminance()>.16f)color=lerp(Color.Black,color,.9f);color}
+        val target=remember(base,visual.accent,intensity){var color=lerp(base,visual.accent?:base,intensity);if(!light)while(color.luminance()>.16f)color=lerp(Color.Black,color,.9f);color}
         var started by remember{mutableStateOf(lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.STARTED))}
         DisposableEffect(Unit){val observer=androidx.lifecycle.LifecycleEventObserver{_,_->started=lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.STARTED)};lifecycle.addObserver(observer);onDispose{lifecycle.removeObserver(observer)}}
-        val motion=smoothMotion(intent.getBooleanExtra("motion",true))&&started
+        val motion=smoothMotion(intent.getBooleanExtra("motion",true))
         val background by animateColorAsState(target,tween(if(motion)380 else 0),label="Cover palette")
-        CompositionLocalProvider(LocalPlayerMotion provides motion){
+        CompositionLocalProvider(LocalPlayerMotion provides (motion&&started)){
         Box(Modifier.fillMaxSize().systemBarsPadding()){
-            ExpandedPlayerScreen(playback.state,art?.image?:SmoothPlayerHandoff.source?.takeIf{it.frame.state.id==playback.state.id}?.frame?.art,nextArt?.image,background,base,text,intent.getStringExtra("origin")?:"Onda Player",motion,
+            ExpandedPlayerScreen(playback.state,art?:SmoothPlayerHandoff.source?.takeIf{it.frame.state.id==playback.state.id}?.frame?.art,nextArt?.image,background,base,text,intent.getStringExtra("origin")?:"Onda Player",motion,
                 onAction={action->if(!queueBlocking)when(action){
                     "lyrics"->lyricsOpen=!lyricsOpen
                     "more"->tools.open("more")
@@ -104,14 +105,14 @@ class OndaPlayerActivity:ComponentActivity() {
                     "shuffle"->hub.command("shuffle_toggle")
                     "repeat"->hub.command("queue",JSONObject().put("repeat",when(playback.state.repeat){"off"->"all";"all"->"one";else->"off"}))
                     else->hub.command(action)
-                }},onSeek={if(!queueBlocking)hub.command("seek",JSONObject().put("position",it))},onClose={if(!queueBlocking)finish()},lyrics=if(lyricsOpen)tools.lyrics else null,coverStyle=intent.getStringExtra("coverStyle")?:"cover",previous=neighborFrame(previous,previousArt?.image),next=neighborFrame(playback.next,nextArt?.image),direction=playback.direction,source=SmoothPlayerHandoff.source,alreadyExpanded=playerShown,active=!queueBlocking,lyricsSpeed=playback.snapshot.optDouble("speed",1.0).toFloat(),lyricsAdvancing=started&&!queueBlocking&&playback.snapshot.optBoolean("playing")&&!playback.snapshot.optBoolean("buffering"))
+                }},onSeek={if(!queueBlocking)hub.command("seek",JSONObject().put("position",it))},onClose={if(!queueBlocking)finish()},lyrics=if(lyricsOpen)tools.lyrics else null,coverStyle=intent.getStringExtra("coverStyle")?:"cover",previous=neighborFrame(previous,previousArt?.image),next=neighborFrame(playback.next,nextArt?.image),direction=playback.direction,source=SmoothPlayerHandoff.source,alreadyExpanded=playerShown,visualFrame=visual.frame,foreground=started,active=!queueBlocking,lyricsSpeed=playback.snapshot.optDouble("speed",1.0).toFloat(),lyricsAdvancing=started&&!queueBlocking&&playback.snapshot.optBoolean("playing")&&!playback.snapshot.optBoolean("buffering"))
             SideEffect{playerShown=true}
             SmoothQueueLayer(queueTransition,motion,base){NativeQueueScreen(playback,text,base,intent.getStringExtra("origin")?:"Onda Player",{queueOpen=false},{action->when(action){
                 "shuffle"->hub.command("shuffle_toggle")
                 "repeat"->hub.command("queue",JSONObject().put("repeat",when(playback.state.repeat){"off"->"all";"all"->"one";else->"off"}))
                 else->hub.command(action)
-            }},{hub.command("seek",JSONObject().put("position",it))},{track->hub.select(track);hub.command("play")},{queue->hub.command("queue",JSONObject().put("queue",org.json.JSONArray(queue)).put("repeat",playback.state.repeat).put("shuffle",playback.state.shuffle).put("order",org.json.JSONArray(queue.map{it.optString("id")})).put("temporary",playback.snapshot.optBoolean("temporary")))})}
-            tools.Surface(playback,art?.image,text,base,theme){lyricsOpen=!lyricsOpen}
+            }},{hub.command("seek",JSONObject().put("position",it))},{track->hub.playTrack(track)},{queue->hub.command("queue",JSONObject().put("queue",org.json.JSONArray(queue)).put("repeat",playback.state.repeat).put("shuffle",playback.state.shuffle).put("order",org.json.JSONArray(queue.map{it.optString("id")})).put("temporary",playback.snapshot.optBoolean("temporary")))})}
+            tools.Surface(playback,art,text,base,theme){lyricsOpen=!lyricsOpen}
         }}
     }
 }

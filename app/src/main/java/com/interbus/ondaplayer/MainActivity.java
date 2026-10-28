@@ -502,7 +502,7 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
       try{prefs=new JSONObject(options!=null&&options.length()<200000?options:"{}");}catch(org.json.JSONException e){return false;}
       nativePlayerOpen=true;
       main.post(()->{
-        try{startActivityForResult(new Intent(MainActivity.this,OndaPlayerActivity.class)
+        try{if(nativeMini!=null)nativeMini.prepareHandoff();startActivityForResult(new Intent(MainActivity.this,OndaPlayerActivity.class)
           .putExtra("theme",OndaTheme.clean(theme)).putExtra("motion",prefs.optBoolean("motion",true))
           .putExtra("coverStyle",prefs.optString("coverStyle","cover")).putExtra("queue",prefs.optBoolean("queue")).putExtra("background",prefs.optString("background","dynamic")).putExtra("track",prefs.optJSONObject("track")==null?"{}":prefs.optJSONObject("track").toString())
           .putExtra("origin",origin==null?"Onda Player":origin.substring(0,Math.min(origin.length(),120))),81);}
