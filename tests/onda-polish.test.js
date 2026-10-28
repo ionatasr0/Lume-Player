@@ -79,7 +79,9 @@ test('Explorador antigo sai da interface; boas-vindas abrem o novo Explorer',()=
   assert.doesNotMatch(welcome,/openWithDeviceScan|openFolders/);
   assert.match(welcome,/choice==='device'\)explorer\.device\?\.\(\);else explorer\.folders\?\.\(\)/);
   assert.match(app,/explorer:\{device:\(\)=>globalThis\.__ondaExplorerDevice\?\.\(\),folders:\(\)=>globalThis\.__ondaExplorerAuthorize\?\.\(\)\}/);
-  assert.match(app,/__ondaExplorerDevice=async\(\)=>\{globalThis\.__ondaOpenExplorer\(\);if\(await explorerControls\?\.permission\?\.\(\)&&state\.autoAddDevice&&!globalThis\.OndaAndroid\?\.configureCatalogDiscovery\)musicDiscoveryControls\?\.autoScan\?\.\(\);\}/);
+  assert.match(app,/__ondaExplorerDevice=async\(\)=>\{globalThis\.__ondaOpenExplorer\(\);/);
+  assert.match(app,/composePastasAvailable\?\.\(\)\)\{globalThis\.OndaAndroid\.composePastasPermission\(\);return;\}/,'APK usa o pedido nativo de Pastas');
+  assert.match(app,/if\(await explorerControls\?\.permission\?\.\(\)&&state\.autoAddDevice&&!globalThis\.OndaAndroid\?\.configureCatalogDiscovery\)musicDiscoveryControls\?\.autoScan\?\.\(\);/,'fallback web preserva o comportamento anterior');
   // A busca em segundo plano e o seletor de arquivos continuam.
   assert.match(app,/musicDiscoveryControls\?\.autoScan\?\.\(\)/);assert.match(app,/chooseNativeFiles\(\{allFormats:true\}\)/);
 });

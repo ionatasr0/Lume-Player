@@ -24,6 +24,14 @@ public class ExplorerRepositoryTest {
     assertTrue(NativeMusicFiles.knownByHash(context).isEmpty());
     assertEquals(0,repository.change("remove",item).length());repository.close();repository=new ExplorerRepository(context);assertEquals(0,repository.saved().length());
   }
+  @Test public void pinOnlyDoesNotClaimLibraryInclusionAndSavePreservesItOnRestart()throws Exception{
+    JSONObject item=new JSONObject().put("name","Rock").put("location",location("external_primary")).put("pinned",true);
+    JSONArray result=repository.change("pin",item);assertFalse(result.getJSONObject(0).getBoolean("included"));
+    result=repository.change("save",item);assertTrue(result.getJSONObject(0).getBoolean("included"));
+    repository.close();repository=new ExplorerRepository(context);assertTrue(repository.saved().getJSONObject(0).getBoolean("included"));
+    assertTrue(repository.change("pin",new JSONObject(item.toString()).put("pinned",false)).getJSONObject(0).getBoolean("included"));
+    assertTrue(NativeMusicFiles.knownByHash(context).isEmpty());
+  }
   @Test public void volumesRemainDistinctAndLocationOrderDoesNotDuplicateSavedFolders()throws Exception{
     JSONObject item=new JSONObject().put("name","Rock").put("location",location("external_primary"));repository.change("save",item);
     JSONObject reordered=new JSONObject().put("path","Music/Rock/").put("volume","external_primary").put("kind","media");repository.change("save",new JSONObject().put("name","Renamed").put("location",reordered));
