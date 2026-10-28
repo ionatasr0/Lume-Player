@@ -16,6 +16,7 @@ import java.lang.ref.WeakReference;
 import java.util.*;
 import org.json.JSONObject;
 
+@androidx.media3.common.util.UnstableApi
 public final class MainActivity extends androidx.activity.ComponentActivity {
   static boolean hasPlayableTrack(Context context,String id){
     return validId(id)&&(ExternalOpen.has(id)||NativeMusicFiles.uri(context,id)!=null||(!NativeMusicFiles.referenced(context,id)||NativeMusicFiles.legacyFallback(context,id))&&musicFile(context,id).isFile()||OndaVault.has(context,id));
