@@ -3,6 +3,8 @@ package com.interbus.ondaplayer
 import androidx.compose.foundation.*
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.LinearOutSlowInEasing
 import androidx.compose.foundation.interaction.collectIsDraggedAsState
 import androidx.compose.foundation.gestures.animateScrollBy
 import kotlinx.coroutines.delay
@@ -42,7 +44,7 @@ internal data class PlayerLyricText(val text:String="",val source:String="",val 
     val clock=remember(state.id){mutableLongStateOf((state.position*1000).toLong())}
     LaunchedEffect(state.id,state.position,advancing,speed,state.duration){
         val anchor=SystemClock.elapsedRealtime();val start=(state.position*1000).toLong()
-        do{val elapsed=if(advancing)((SystemClock.elapsedRealtime()-anchor)*speed.coerceIn(.5f,2f)).toLong() else 0L
+        do{val elapsed=if(advancing)((SystemClock.elapsedRealtime()-anchor).coerceAtMost(750)*speed.coerceIn(.5f,2f)).toLong() else 0L
             clock.longValue=(start+elapsed).coerceAtLeast(0).let{if(state.duration>0)it.coerceAtMost((state.duration*1000).toLong()) else it}
             if(!advancing)break;delay(50)
         }while(isActive)
@@ -53,6 +55,7 @@ internal data class PlayerLyricText(val text:String="",val source:String="",val 
     }}
     val active=cue.first
     val list=key(state.id,lyrics.text){rememberLazyListState()}
+    var positioned by remember(state.id,lyrics.text){mutableStateOf(active<0)}
     var follow by remember(state.id){mutableStateOf(true)}
     val dragging by list.interactionSource.collectIsDraggedAsState()
     LaunchedEffect(dragging,state.id){
@@ -64,18 +67,19 @@ internal data class PlayerLyricText(val text:String="",val source:String="",val 
         if(follow&&active>=0){
             snapshotFlow{list.layoutInfo.viewportSize.height}.first{it>0}
             val item=list.layoutInfo.visibleItemsInfo.firstOrNull{it.index==active}
-            if(!motion)list.scrollToItem(active)
-            else if(item!=null)list.animateScrollBy(item.offset.toFloat(),tween(360))
+            if(!positioned||!motion){list.scrollToItem(active);positioned=true}
+            else if(item!=null)list.animateScrollBy(item.offset.toFloat(),tween(320,easing=LinearOutSlowInEasing))
             else list.animateScrollToItem(active)
         }
     }
+    val linesAlpha by animateFloatAsState(if(active<0||positioned)1f else 0f,tween(if(motion)160 else 0),label="Lyrics ready")
     BoxWithConstraints(modifier.fillMaxSize()) {
     val compact=maxHeight<350.dp||maxWidth<280.dp
     Column(Modifier.fillMaxSize()) {
         Row(Modifier.fillMaxWidth().padding(top=if(compact)4.dp else 24.dp,bottom=8.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(16.dp)) {
             PlayerArtwork(art,state.title,Modifier.size(if(compact)56.dp else 112.dp),if(compact)56.dp else 112.dp,text)
             Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(8.dp)) {
-                PlayerText(state.title,text,if(compact)18 else 28,true)
+                PlayerMarquee(state.title,text,if(compact)18 else 28,true)
                 PlayerText(state.artist,text.copy(alpha=.65f),if(compact)12 else 16)
                 if(!compact&&state.quality.isNotBlank())Box(Modifier.clickable(onClickLabel="Informações da faixa"){action("info")}.clip(RoundedCornerShape(20.dp)).background(text.copy(alpha=.1f)).padding(horizontal=9.dp,vertical=5.dp)){PlayerText(state.quality,text.copy(alpha=.7f),10)}
             }
@@ -93,7 +97,7 @@ internal data class PlayerLyricText(val text:String="",val source:String="",val 
             when {
                 lyrics.loading->PlayerText("Carregando letras…",text.copy(alpha=.6f),16)
                 lines.isEmpty()->Column {PlayerText(lyrics.error.ifBlank{"Nenhuma letra disponível para esta música."},text.copy(alpha=.65f),16);PlayerToolButton("Adicionar letra",text){action("lyrics-options")}}
-                else->LazyColumn(state=list,modifier=Modifier.fillMaxSize().graphicsLayer{compositingStrategy=CompositingStrategy.Offscreen}.drawWithContent{drawContent();drawRect(Brush.verticalGradient(0f to Color.Transparent,.08f to Color.Black,.84f to Color.Black,1f to Color.Transparent),blendMode=BlendMode.DstIn)},contentPadding=PaddingValues(top=anchor,bottom=maxHeight*.75f)) {
+                else->LazyColumn(state=list,modifier=Modifier.fillMaxSize().graphicsLayer{alpha=linesAlpha;compositingStrategy=CompositingStrategy.Offscreen}.drawWithContent{drawContent();drawRect(Brush.verticalGradient(0f to Color.Transparent,.08f to Color.Black,.84f to Color.Black,1f to Color.Transparent),blendMode=BlendMode.DstIn)},contentPadding=PaddingValues(top=anchor,bottom=maxHeight*.75f)) {
                     itemsIndexed(lines){i,line->
                         val color by animateColorAsState(if((i==active&&cue.second)||line.time==null)text else text.copy(alpha=.3f),tween(if(motion)180 else 0),label="Verse emphasis")
                         BasicText(line.text,style=TextStyle(color=color,fontFamily=FontFamily(Font(R.font.inter_tight)),fontSize=28.sp,fontWeight=FontWeight.Bold,lineHeight=36.sp),modifier=Modifier.fillMaxWidth().clickable(interactionSource=remember{androidx.compose.foundation.interaction.MutableInteractionSource()},indication=null,enabled=line.time!=null,onClickLabel="Ir para este verso"){line.time?.let{seek((it-lyrics.shift*1000).toLong().coerceAtLeast(0))};follow=true}.padding(vertical=9.dp))
@@ -108,5 +112,5 @@ internal data class PlayerLyricText(val text:String="",val source:String="",val 
 }
 
 @Composable internal fun PlayerToolButton(label:String,color:Color,click:()->Unit) {
-    Box(Modifier.heightIn(min=44.dp).clip(RoundedCornerShape(14.dp)).clickable(onClickLabel=label,onClick=click).padding(10.dp),contentAlignment=Alignment.Center){PlayerText(label,color,13)}
+    Box(Modifier.heightIn(min=44.dp).clip(RoundedCornerShape(14.dp)).clickable(interactionSource=remember{androidx.compose.foundation.interaction.MutableInteractionSource()},indication=null,onClickLabel=label,onClick=click).padding(10.dp),contentAlignment=Alignment.Center){PlayerText(label,color,13)}
 }

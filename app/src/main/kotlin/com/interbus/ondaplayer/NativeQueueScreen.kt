@@ -1,6 +1,8 @@
 package com.interbus.ondaplayer
 
 import androidx.compose.foundation.*
+import androidx.compose.animation.*
+import androidx.compose.animation.core.*
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.*
@@ -39,15 +41,19 @@ internal object NativeQueueEdits {
     var rowMenu by remember{mutableStateOf<String?>(null)}
     val list=rememberLazyListState()
     fun update(value:List<JSONObject>){queue=value;replace(value)}
+    val motion=LocalPlayerMotion.current
+    val liveTrackId=playback.state.id
     Column(Modifier.fillMaxSize().background(base).padding(horizontal=16.dp)){
         Row(Modifier.fillMaxWidth().padding(top=10.dp,bottom=14.dp),verticalAlignment=Alignment.CenterVertically){
             Column(Modifier.weight(1f)){PlayerText("Fila",text,28,true);PlayerText("$origin · ${upcoming.size} restantes",text.copy(alpha=.6f),13);PlayerText("${duration/3600} h ${(duration%3600)/60} min",text.copy(alpha=.6f),13)}
             PlayerIcon("down","Voltar ao player",text){close()}
         }
-        Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(text.copy(alpha=.08f)).combinedClickable(onClick={select(playback.track)},onLongClickLabel="Adicionar músicas à fila",onLongClick={adding=true}).padding(10.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)){
+        AnimatedContent(playback,contentKey={it.state.id},transitionSpec={fadeIn(tween(if(motion)220 else 0)) togetherWith fadeOut(tween(if(motion)180 else 0))},label="Queue current track"){playback->
+        Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(text.copy(alpha=.08f)).combinedClickable(enabled=playback.state.id==liveTrackId,onClick={select(playback.track)},onLongClickLabel="Adicionar músicas à fila",onLongClick={adding=true}).padding(10.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)){
             QueueArtwork(playback.track,52)
             Column(Modifier.weight(1f)){PlayerText("TOCANDO AGORA",Color(0xffc4f16d),10,true);PlayerText(playback.state.title,text,17,true);PlayerText(playback.state.artist,text.copy(alpha=.6f),14)}
             ToolGlyph(if(playback.state.playing)"wave" else "queue",Color(0xffc4f16d),Modifier.size(18.dp))
+        }
         }
         Row(Modifier.fillMaxWidth().padding(vertical=12.dp),horizontalArrangement=Arrangement.spacedBy(8.dp)){
             QueuePill("⤨  Aleatório",text,playback.state.shuffle){action("shuffle")}
@@ -57,7 +63,7 @@ internal object NativeQueueEdits {
         LazyColumn(state=list,modifier=Modifier.weight(1f)){
             items(upcoming,key={it.optString("id")}){track->
                 val id=track.optString("id")
-                Row(Modifier.fillMaxWidth().height(62.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)){
+                Row(Modifier.animateItem(fadeInSpec=tween(if(motion)180 else 0),placementSpec=if(motion)spring(stiffness=Spring.StiffnessMediumLow) else snap(),fadeOutSpec=tween(if(motion)180 else 0)).fillMaxWidth().height(62.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)){
                     Row(Modifier.weight(1f).clickable(onClickLabel="Reproduzir ${track.optString("title")}"){select(track)},verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)){
                         QueueArtwork(track,44);Column(Modifier.weight(1f)){PlayerText(track.optString("title"),text,15,true);PlayerText(track.optString("artist"),text.copy(alpha=.6f),13)}
                     }
@@ -89,5 +95,5 @@ internal object NativeQueueEdits {
         Box(Modifier.height(380.dp)){LazyColumn{items(matching,key={it.optString("id")}){track->PlayerToolButton(track.optString("title"),text){update(NativeQueueEdits.add(queue,track));adding=false}}}}
     }
 }
-@Composable private fun QueueArtwork(track:JSONObject,size:Int){val context=LocalContext.current;val art by produceState<NativePlayerArt.Art?>(null,track.optString("id"),track.optString("lastModified")){value=NativePlayerArt.load(context,track,192)};Box(Modifier.size(size.dp).clip(RoundedCornerShape(9.dp)).background(Color(0xff222222))){art?.let{Image(it.image,null,Modifier.fillMaxSize(),contentScale=ContentScale.Crop)}}}
+@Composable private fun QueueArtwork(track:JSONObject,size:Int){val context=LocalContext.current;val art=rememberTrackArt(context,track,192);Box(Modifier.size(size.dp).clip(RoundedCornerShape(9.dp)).background(Color(0xff222222))){art?.let{Image(it.image,null,Modifier.fillMaxSize(),contentScale=ContentScale.Crop)}}}
 @Composable private fun QueuePill(label:String,text:Color,selected:Boolean,click:()->Unit){Box(Modifier.clip(RoundedCornerShape(40.dp)).border(1.dp,text.copy(alpha=if(selected).5f else .15f),RoundedCornerShape(40.dp)).clickable(onClick=click).padding(horizontal=15.dp,vertical=12.dp)){PlayerText(label,if(selected)Color(0xffc4f16d) else text,14,true)}}

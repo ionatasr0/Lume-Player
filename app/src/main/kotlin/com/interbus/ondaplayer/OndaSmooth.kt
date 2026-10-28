@@ -42,6 +42,7 @@ internal data class SmoothFrame(val state:ExpandedPlayerState,val art:ImageBitma
     val offset=mutableFloatStateOf(0f)
     val width=mutableFloatStateOf(1f)
     val neutral=mutableFloatStateOf(1f)
+    val neutralOld=mutableStateOf<SmoothFrame?>(null)
 }
 
 /** Presentation only. Each committed gesture sends one command; the service ID wins. */
@@ -60,12 +61,12 @@ internal data class SmoothFrame(val state:ExpandedPlayerState,val art:ImageBitma
     LaunchedEffect(frame.state.id){
         job?.cancel()
         job=scope.launch{
-            neutral=1f
+            neutral=1f;deck.neutralOld.value=null
             if(shown.state.id!=frame.state.id){
                 if(pending!=0&&expected==frame.state.id){val d=pending;shown=frame;offset+=d*width;pending=0;incoming=null;settle(0f)}
                 else {pending=0;val d=direction
                     if(d!=0&&motion){incoming=frame;incomingDirection=d;settle(-d*width);shown=latestFrame;offset=0f;incoming=null}
-                    else {shown=frame;incoming=null;offset=0f;if(motion){neutral=0f;Animatable(0f).animateTo(1f,tween(180)){neutral=value}}}
+                    else {val old=shown;shown=frame;incoming=null;offset=0f;if(motion){deck.neutralOld.value=old;neutral=0f;Animatable(0f).animateTo(1f,tween(200)){neutral=value};deck.neutralOld.value=null}}
                 }
             }else if(incoming!=null){incoming=null;settle(0f)}
         }
@@ -83,7 +84,7 @@ internal data class SmoothFrame(val state:ExpandedPlayerState,val art:ImageBitma
                 if(!locked){if(abs(total.y)>viewConfiguration.touchSlop&&abs(total.y)>abs(total.x)){cancelled=true;break}
                     if(abs(total.x)>viewConfiguration.touchSlop&&abs(total.x)>abs(total.y)*1.2f){job?.cancel()
                         if(incoming!=null){shown=latestFrame;offset+=incomingDirection*width;incoming=null}
-                        neutral=1f;initialOffset=offset;locked=true}}
+                        neutral=1f;deck.neutralOld.value=null;initialOffset=offset;locked=true}}
                 if(locked){val neighbor=if(total.x<0)latestNext else latestPrevious;offset=((initialOffset+total.x)*(if(neighbor==null).18f else 1f)).coerceIn(-width,width);p.consume()}
             }
             if(locked){val d=if(cancelled)0 else smoothSwipeDirection(offset,width,tracker.calculateVelocity().x,density);val neighbor=if(d>0)latestNext else latestPrevious
@@ -96,6 +97,7 @@ internal data class SmoothFrame(val state:ExpandedPlayerState,val art:ImageBitma
         val left=if(incomingDirection<0&&incoming!=null)incoming else previous;val right=if(incomingDirection>0&&incoming!=null)incoming else next
         if(offset>0&&left!=null)Box(Modifier.fillMaxSize().graphicsLayer{translationX=offset-width}){content(left)}
         if(offset<0&&right!=null)Box(Modifier.fillMaxSize().graphicsLayer{translationX=offset+width}){content(right)}
+        deck.neutralOld.value?.let{old->Box(Modifier.fillMaxSize().graphicsLayer{alpha=if(shown.art==null)1f-neutral else 1f}){content(old)}}
         Box(Modifier.fillMaxSize().graphicsLayer{translationX=offset;alpha=neutral}){content(shown)}
     }
 }
@@ -125,6 +127,7 @@ internal object SmoothPlayerHandoff {
     Box(Modifier.fillMaxWidth().clipToBounds()){
         if(fraction>0&&left!=null)Box(Modifier.fillMaxWidth().graphicsLayer{translationX=(fraction-1)*size.width}){content(left.state)}
         if(fraction<0&&right!=null)Box(Modifier.fillMaxWidth().graphicsLayer{translationX=(fraction+1)*size.width}){content(right.state)}
+        deck.neutralOld.value?.let{old->Box(Modifier.fillMaxWidth().graphicsLayer{alpha=1f-deck.neutral.floatValue}){content(old.state)}}
         Box(Modifier.fillMaxWidth().graphicsLayer{translationX=fraction*size.width;alpha=deck.neutral.floatValue}){content(deck.shown.value.state)}
     }
 }
@@ -132,8 +135,8 @@ internal object SmoothPlayerHandoff {
 /** Keep the queue mounted through its exit; the player underneath keeps its composition/state. */
 @Composable internal fun SmoothQueueLayer(transition:MutableTransitionState<Boolean>,motion:Boolean,base:Color,content:@Composable ()->Unit){
     androidx.compose.animation.AnimatedVisibility(visibleState=transition,
-        enter=androidx.compose.animation.slideInVertically(tween(if(motion)300 else 0)){it}+androidx.compose.animation.fadeIn(tween(if(motion)180 else 0)),
-        exit=androidx.compose.animation.slideOutVertically(tween(if(motion)260 else 0)){it}+androidx.compose.animation.fadeOut(tween(if(motion)220 else 0))){
+        enter=androidx.compose.animation.slideInVertically(tween(if(motion)340 else 0,easing=LinearOutSlowInEasing)){it}+androidx.compose.animation.fadeIn(tween(if(motion)220 else 0)),
+        exit=androidx.compose.animation.slideOutVertically(tween(if(motion)280 else 0,easing=FastOutSlowInEasing)){it}+androidx.compose.animation.fadeOut(tween(if(motion)240 else 0))){
         Box(Modifier.fillMaxSize().background(base).clickable(interactionSource=remember{androidx.compose.foundation.interaction.MutableInteractionSource()},indication=null){}
             .pointerInput(transition.targetState){if(!transition.targetState)awaitPointerEventScope{while(true)awaitPointerEvent(PointerEventPass.Initial).changes.forEach{it.consume()}}}){content()}
     }
