@@ -33,7 +33,7 @@ test('release metadata agrees, provider grants read-only images and playback eng
  assert.match(read('app/src/main/java/com/interbus/ondaplayer/MainActivity.java'),/return "1\.0\.3";/);
  assert.match(manifest,/OndaShareFileProvider[^>]+exported="false"[^>]+grantUriPermissions="true"/);
  const native=read('app/src/main/java/com/interbus/ondaplayer/NativeShare.java');assert.match(native,/Intent.ACTION_SEND/);assert.match(native,/FLAG_GRANT_READ_URI_PERMISSION/);assert.doesNotMatch(native,/GRANT_WRITE_URI_PERMISSION|MediaPlayer|PlaybackService/);
- assert.match(read('app/src/main/java/com/interbus/ondaplayer/PlaybackService.java'),/extends MediaSessionService/);
+ assert.match(read('app/src/main/kotlin/com/interbus/ondaplayer/PlaybackService.kt'),/: MediaSessionService\(\)/);
 });
 
 // 0.14.2 — pausas da letra
