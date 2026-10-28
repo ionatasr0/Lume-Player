@@ -110,3 +110,14 @@ test('rail keyboard supports Up/Down without a separate navigation state',()=>{
  buttons[0].send('keydown',{key:'ArrowDown'});assert.equal(nav.active,'files');assert.equal(buttons[1].focused,true);
  buttons[1].send('keydown',{key:'ArrowUp'});assert.equal(nav.active,'home');assert.equal(buttons[0].focused,true);
 });
+
+test('Smooth navigation keeps destination opaque, cancels previous motion and restores scroll on rapid switches',()=>{
+  const animations=[];
+  function panel(){const el=element();el.style={};el.animate=(frames,options)=>{const a={frames,options,cancelled:false,cancel(){this.cancelled=true;},finished:new Promise(()=>{})};animations.push(a);return a;};return el;}
+  const panels={home:panel(),files:panel(),settings:panel()};let position=80;
+  const nav=setupSectionNavigation({panels,buttons:[],motionEnabled:()=>true,onChange(){},readScroll:()=>position,writeScroll:n=>{position=n;}});
+  nav.show('files');position=250;nav.show('home');assert.equal(position,80);
+  assert.equal(animations[0].cancelled,true);assert.equal(animations[1].frames[0].opacity,1);
+  nav.show('files');assert.equal(position,250);assert.equal(panels.files.hidden,false);
+  assert.equal(animations[1].cancelled,true);assert.equal(animations[2].options.duration,190);
+});

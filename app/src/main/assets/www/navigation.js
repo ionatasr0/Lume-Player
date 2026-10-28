@@ -80,8 +80,8 @@ export function setupSectionNavigation({panels,buttons,initial='home',motionEnab
     const panel=panels[active];
     if(motionEnabled() && typeof panel.animate==='function'){
       // Vindo de um arrasto, a tela nova entra do lado do dedo, mais rápida (continua o movimento).
-      const from=dragged?Math.max(56,Math.min(120,Math.abs(dragged)*.6)):34;
-      const current=panel.animate([{opacity:dragged?.25:.45,transform:`translateX(${direction*from}px)`},{opacity:1,transform:'translateX(0)'}],{duration:dragged?260:320,easing:'cubic-bezier(.16,1,.3,1)'});
+      const from=dragged?Math.max(24,Math.min(80,Math.abs(dragged)*.45)):16;
+      const current=panel.animate([{opacity:1,transform:`translateX(${direction*from}px)`},{opacity:1,transform:'translateX(0)'}],{duration:dragged?220:190,easing:'cubic-bezier(.16,1,.3,1)'});
       animation=current;current.finished.then(()=>{if(animation===current)animation=null;}).catch(()=>{});
     }
     if(focus || hiddenFocus)panel.focus({preventScroll:true});
@@ -100,6 +100,7 @@ export function setupSectionNavigation({panels,buttons,initial='home',motionEnab
   render();
   // A tela atual segue o dedo; sem vizinha naquele lado, resiste (efeito de borda).
   function drag(dx){
+    if(animation){animation.cancel();animation=null;}
     const panel=panels[active];if(!panel?.style)return;
     const target=sectionOrder.indexOf(sectionTab(active))+(dx<0?1:-1),edge=target<0||target>=sectionOrder.length;
     const width=globalThis.innerWidth||390,move=edge?dx*.16:dx*.55;
@@ -109,7 +110,11 @@ export function setupSectionNavigation({panels,buttons,initial='home',motionEnab
     const panel=panels[active];if(!panel?.style)return;
     const transform=panel.style.transform,opacity=panel.style.opacity;
     panel.classList?.remove('is-dragging');panel.style.transform='';panel.style.opacity='';
-    if(animateBack&&transform&&typeof panel.animate==='function'&&motionEnabled())panel.animate([{transform,opacity:opacity||1},{transform:'translateX(0)',opacity:1}],{duration:240,easing:'cubic-bezier(.16,1,.3,1)'});
+    if(animation){animation.cancel();animation=null;}
+    if(animateBack&&transform&&typeof panel.animate==='function'&&motionEnabled()){
+      const current=panel.animate([{transform,opacity:opacity||1},{transform:'translateX(0)',opacity:1}],{duration:200,easing:'cubic-bezier(.16,1,.3,1)'});
+      animation=current;current.finished.then(()=>{if(animation===current)animation=null;}).catch(()=>{});
+    }
   }
   function step(direction,{dragged=0}={}){
     const target=sectionOrder[Math.max(0,Math.min(sectionOrder.length-1,sectionOrder.indexOf(sectionTab(active))+direction))];
