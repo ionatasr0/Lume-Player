@@ -64,7 +64,8 @@ private val PlayerTitleFont=FontFamily(Font(R.font.inter_tight))
 /** Fixed viewport: only explicit overlays such as lyrics and queue may scroll. */
 @Composable internal fun ExpandedPlayerScreen(
     state:ExpandedPlayerState,art:ImageBitmap?,nextArt:ImageBitmap?,background:Color,base:Color,text:Color,
-    origin:String,motion:Boolean=true,onAction:(String)->Unit,onSeek:(Long)->Unit,onClose:()->Unit
+    origin:String,motion:Boolean=true,onAction:(String)->Unit,onSeek:(Long)->Unit,onClose:()->Unit,
+    lyrics:PlayerLyricText?=null
 ) {
     val density=LocalDensity.current
     var entered by remember {mutableStateOf(!motion)}
@@ -75,6 +76,7 @@ private val PlayerTitleFont=FontFamily(Font(R.font.inter_tight))
     var dragging by remember {mutableStateOf(false)}
     var closing by remember {mutableStateOf(false)}
     var seekBounds by remember {mutableStateOf(Rect.Zero)}
+    var lyricsBounds by remember {mutableStateOf(Rect.Zero)}
     var rootPosition by remember {mutableStateOf(Offset.Zero)}
     var height by remember {mutableFloatStateOf(1f)}
     val displacement by animateFloatAsState(drag,tween(if(dragging||!motion)0 else 220),label="Player dismiss")
@@ -84,12 +86,12 @@ private val PlayerTitleFont=FontFamily(Font(R.font.inter_tight))
         .offset {IntOffset(0,(displacement+(1f-entrance)*48*density.density).toInt())}
         .graphicsLayer{alpha=.3f+.7f*entrance}
         .background(Brush.verticalGradient(listOf(background,base)))
-        .pointerInput(state.id,motion){
+        .pointerInput(state.id,motion,lyrics!=null){
             val velocity=VelocityTracker()
             awaitEachGesture {
                 val down=awaitFirstDown(requireUnconsumed=false)
                 // Decide ownership at the initial contact, before touch slop can leave the rail.
-                if(seekBounds.contains(down.position)||closing)return@awaitEachGesture
+                if(seekBounds.contains(down.position)||(lyrics!=null&&lyricsBounds.contains(down.position))||closing)return@awaitEachGesture
                 velocity.resetTracking();velocity.addPosition(down.uptimeMillis,down.position)
                 val start=awaitVerticalTouchSlopOrCancellation(down.id){change,overSlop->
                     change.consume();dragging=true;drag=(drag+overSlop).coerceAtLeast(0f)
@@ -113,12 +115,14 @@ private val PlayerTitleFont=FontFamily(Font(R.font.inter_tight))
             PlayerHeader(origin,text,onAction,close,compact)
             if(landscape){
                 Row(Modifier.weight(1f).fillMaxWidth().padding(bottom=12.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(28.dp)) {
-                    PlayerArtwork(art,state.title,Modifier.weight(1f).fillMaxHeight(),minOf(300.dp,availableHeight-76.dp),text)
-                    PlayerDetails(state,nextArt,text,background,compact,Modifier.weight(1.15f),onAction,onSeek){seekBounds=it.translate(-rootPosition)}
+                    if(lyrics!=null)PlayerLyricsPanel(state,art,lyrics,text,Modifier.weight(1f),onSeek,onAction){lyricsBounds=it.translate(-rootPosition)}
+                    else PlayerArtwork(art,state.title,Modifier.weight(1f).fillMaxHeight(),minOf(300.dp,availableHeight-76.dp),text)
+                    PlayerDetails(state,nextArt,text,background,compact,Modifier.weight(1.15f),onAction,onSeek,lyrics==null){seekBounds=it.translate(-rootPosition)}
                 }
             } else {
-                PlayerArtwork(art,state.title,Modifier.weight(1f).fillMaxWidth(),minOf(300.dp,availableWidth-40.dp,(availableHeight-340.dp).coerceAtLeast(64.dp)),text)
-                PlayerDetails(state,nextArt,text,background,false,Modifier.fillMaxWidth().padding(bottom=16.dp),onAction,onSeek){seekBounds=it.translate(-rootPosition)}
+                if(lyrics!=null)PlayerLyricsPanel(state,art,lyrics,text,Modifier.weight(1f),onSeek,onAction){lyricsBounds=it.translate(-rootPosition)}
+                else PlayerArtwork(art,state.title,Modifier.weight(1f).fillMaxWidth(),minOf(300.dp,availableWidth-40.dp,(availableHeight-340.dp).coerceAtLeast(64.dp)),text)
+                PlayerDetails(state,nextArt,text,background,false,Modifier.fillMaxWidth().padding(bottom=16.dp),onAction,onSeek,lyrics==null){seekBounds=it.translate(-rootPosition)}
             }
         }
     }
@@ -134,7 +138,7 @@ private val PlayerTitleFont=FontFamily(Font(R.font.inter_tight))
                 PlayerText("TOCANDO DE",text.copy(alpha=.65f),10)
                 PlayerText(origin,text,13)
             }
-            Box(Modifier.size(48.dp,44.dp).clip(RoundedCornerShape(22.dp)).background(text.copy(alpha=.12f)).clickable(role=Role.Button,onClickLabel="Audio Lab"){action("eq")}.semantics{contentDescription="Audio Lab"},contentAlignment=Alignment.Center){PlayerText("EQ",text,13,true)}
+            Box(Modifier.size(48.dp,44.dp).clip(RoundedCornerShape(22.dp)).background(text.copy(alpha=.12f)).clickable(role=Role.Button,onClickLabel="Letras"){action("lyrics")}.semantics{contentDescription="Letras"},contentAlignment=Alignment.Center){PlayerText("Letras",text,10,true)}
         }
     }
 }
@@ -149,9 +153,9 @@ private val PlayerTitleFont=FontFamily(Font(R.font.inter_tight))
         }
     }
 }
-@Composable private fun PlayerDetails(s:ExpandedPlayerState,nextArt:ImageBitmap?,text:Color,background:Color,compact:Boolean,modifier:Modifier,action:(String)->Unit,seek:(Long)->Unit,bounds:(Rect)->Unit) {
+@Composable private fun PlayerDetails(s:ExpandedPlayerState,nextArt:ImageBitmap?,text:Color,background:Color,compact:Boolean,modifier:Modifier,action:(String)->Unit,seek:(Long)->Unit,showTrackInfo:Boolean=true,bounds:(Rect)->Unit) {
     Column(modifier) {
-        Row(Modifier.fillMaxWidth().height(if(compact)52.dp else 44.dp),verticalAlignment=Alignment.CenterVertically){
+        if(showTrackInfo)Row(Modifier.fillMaxWidth().height(if(compact)52.dp else 44.dp),verticalAlignment=Alignment.CenterVertically){
             Column(Modifier.weight(1f)) {
                 Crossfade(s.title,animationSpec=tween(if(LocalPlayerMotion.current)180 else 0),label="Track title"){title->PlayerText(title,text,if(compact)22 else 27,true)}
                 if(compact)PlayerText(listOf(s.artist,s.quality).filter{it.isNotBlank()}.joinToString(" · "),text.copy(alpha=.75f),13)
@@ -159,7 +163,7 @@ private val PlayerTitleFont=FontFamily(Font(R.font.inter_tight))
             PlayerIcon(if(s.favorite)"heart-filled" else "heart","Favorito",text){action("favorite")}
             PlayerIcon("more","Mais opções",text){action("more")}
         }
-        if(!compact)Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){
+        if(!compact&&showTrackInfo)Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){
             PlayerText(s.artist,text.copy(alpha=.75f),15,modifier=Modifier.weight(1f,false))
             if(s.quality.isNotBlank())Box(Modifier.background(text.copy(alpha=.1f),RoundedCornerShape(20.dp)).padding(horizontal=8.dp,vertical=3.dp)){PlayerText(s.quality,text.copy(alpha=.8f),10)}
         }
@@ -197,10 +201,10 @@ private val PlayerTitleFont=FontFamily(Font(R.font.inter_tight))
         PlayerIcon("queue","Abrir fila",text){onClick()}
     }
 }
-@Composable private fun PlayerText(value:String,color:Color,size:Int,bold:Boolean=false,modifier:Modifier=Modifier) {
+@Composable internal fun PlayerText(value:String,color:Color,size:Int,bold:Boolean=false,modifier:Modifier=Modifier) {
     BasicText(value,modifier,style=TextStyle(color=color,fontSize=size.sp,fontFamily=if(bold)PlayerTitleFont else PlayerFont,fontWeight=if(bold)FontWeight.ExtraBold else FontWeight.Normal,lineHeight=(size+4).sp),maxLines=1,overflow=TextOverflow.Ellipsis)
 }
-@Composable private fun PlayerIcon(kind:String,label:String,color:Color,size:Int=44,filled:Boolean=false,onClick:()->Unit) {
+@Composable internal fun PlayerIcon(kind:String,label:String,color:Color,size:Int=44,filled:Boolean=false,onClick:()->Unit) {
     val interaction=remember{MutableInteractionSource()}
     val pressed by interaction.collectIsPressedAsState()
     val motion=LocalPlayerMotion.current

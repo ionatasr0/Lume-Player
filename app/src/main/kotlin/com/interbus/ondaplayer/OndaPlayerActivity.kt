@@ -83,7 +83,8 @@ class OndaPlayerActivity : ComponentActivity() {
             }
         }
         var menu by remember { mutableStateOf(false) }
-        var lyrics by remember { mutableStateOf(false) }
+        var lyrics by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
+        var lyricText by remember { mutableStateOf(PlayerLyricText()) }
         var timer by remember { mutableStateOf(false) }
         DisposableEffect(lyrics) {
             val callback=object:OnBackPressedCallback(lyrics){override fun handleOnBackPressed(){lyrics=false}}
@@ -103,6 +104,12 @@ class OndaPlayerActivity : ComponentActivity() {
             }
         }
         val id = snapshot.optString("id")
+        DisposableEffect(id) {
+            lyricText=PlayerLyricText()
+            val repository=NativeLyrics(this@OndaPlayerActivity){value->runOnUiThread {if(value.optString("id")==id)lyricText=PlayerLyricText.read(value)}}
+            if(MainActivity.validId(id))repository.read("compose-lyrics",id)
+            onDispose{repository.close()}
+        }
         val all = remember(identity) { (0 until identity.queue.length()).mapNotNull { identity.queue.optJSONObject(it) } }
         val track = identity.track
         var art by remember { mutableStateOf<ImageBitmap?>(null) }
@@ -150,13 +157,15 @@ class OndaPlayerActivity : ComponentActivity() {
                 ExpandedPlayerState.read(snapshot,track,next),art,nextArt,background,base,text,
                 intent.getStringExtra("origin")?:"Onda Player",intent.getBooleanExtra("motion",true),
                 onAction={ action -> when(action) {
+                    "lyrics"->lyrics=!lyrics
+                    "lyrics-options","share-lyrics"->android.widget.Toast.makeText(this@OndaPlayerActivity,"Ferramenta de letras em preparação nesta etapa",android.widget.Toast.LENGTH_SHORT).show()
                     "more"->menu=true
                     "eq","queue"->route(action,id)
                     "favorite"->command("favorite_toggle")
                     "shuffle"->command("shuffle_toggle")
                     "repeat"->command("queue",JSONObject().put("repeat",when(snapshot.optString("repeat")){"off"->"all";"all"->"one";else->"off"}))
                     else->command(action)
-                } },onSeek={command("seek",JSONObject().put("position",it))},onClose={finish()})
+                } },onSeek={command("seek",JSONObject().put("position",it))},onClose={finish()},lyrics=if(lyrics)lyricText else null)
             if(timer) Dialog(onDismissRequest={timer=false}) {
                 Column(Modifier.fillMaxWidth().background(base,RoundedCornerShape(24.dp)).padding(20.dp)) {
                     Label("Timer de sono",text,20,true)
@@ -177,14 +186,13 @@ class OndaPlayerActivity : ComponentActivity() {
                             Box(Modifier.size(48.dp).clip(RoundedCornerShape(12.dp)).background(background)){if(art!=null)Image(art!!,"Capa atual",Modifier.fillMaxSize(),contentScale=androidx.compose.ui.layout.ContentScale.Crop)}
                             Spacer(Modifier.width(12.dp));Column{Label(track.optString("title"),text,20,true);Label(track.optString("artist"),text.copy(alpha=.7f),15)}
                         }
-                        listOf("lyrics" to "Letras da música","sleep" to "Timer de sono","playlist" to "Adicionar à playlist","folder" to "Abrir pasta de origem","artist" to "Ver artista","info" to "Detalhes do arquivo","legacy" to "Mais ferramentas").forEach { (action,title) ->
+                        listOf("eq" to "Equalizador","sleep" to "Timer de sono","playlist" to "Adicionar à playlist","folder" to "Abrir pasta de origem","artist" to "Ver artista","info" to "Detalhes do arquivo","legacy" to "Mais ferramentas").forEach { (action,title) ->
                             Box(Modifier.fillMaxWidth().clickable {menu=false;if(action=="lyrics")lyrics=true else if(action=="sleep")timer=true else route(action,id)}.padding(vertical=15.dp)){Label(title,text,16)}
                         }
                         Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(text.copy(alpha=.08f)).clickable{dismiss()}.padding(18.dp),contentAlignment=Alignment.Center){Label("Fechar",text,16,true)}
                     }
                 }
             }
-            if(lyrics) Lyrics(id,position,text,base){lyrics=false}
         }
     }
     @Composable private fun Lyrics(id:String,position:Float,text:Color,background:Color,close:()->Unit) {

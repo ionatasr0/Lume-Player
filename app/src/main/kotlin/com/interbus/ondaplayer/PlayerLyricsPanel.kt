@@ -1,0 +1,73 @@
+package com.interbus.ondaplayer
+
+import androidx.compose.foundation.*
+import androidx.compose.foundation.interaction.collectIsDraggedAsState
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.*
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.runtime.*
+import androidx.compose.ui.*
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.*
+import androidx.compose.ui.layout.*
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.*
+import androidx.compose.ui.unit.*
+
+internal data class PlayerLyricText(val text:String="",val source:String="",val loading:Boolean=true,val error:String="") {
+    companion object {
+        fun read(value:org.json.JSONObject):PlayerLyricText {
+            val user=value.optJSONObject("user")?.optString("text").orEmpty()
+            val candidates=listOf(user to "Letra adicionada",value.optString("sidecar") to "Arquivo LRC da pasta",
+                value.optString("synced") to "Letra embutida sincronizada",value.optString("plain") to "Letra embutida")
+            val selected=candidates.firstOrNull{it.first.isNotBlank()}
+            return PlayerLyricText(selected?.first.orEmpty(),selected?.second.orEmpty(),false,value.optString("message"))
+        }
+    }
+}
+
+@Composable internal fun PlayerLyricsPanel(state:ExpandedPlayerState,art:ImageBitmap?,lyrics:PlayerLyricText,text:Color,
+    modifier:Modifier=Modifier,seek:(Long)->Unit,action:(String)->Unit,bounds:(Rect)->Unit={}) {
+    val lines=remember(lyrics.text){PlayerLyrics.parse(lyrics.text)}
+    val active=PlayerLyrics.active(lines,(state.position*1000).toLong())
+    val list=rememberLazyListState()
+    var follow by remember(state.id){mutableStateOf(true)}
+    val dragging by list.interactionSource.collectIsDraggedAsState()
+    LaunchedEffect(dragging){if(dragging)follow=false}
+    LaunchedEffect(state.id,active,follow){if(follow&&active>=0)list.animateScrollToItem((active-1).coerceAtLeast(0))}
+    Column(modifier.fillMaxSize()) {
+        Row(Modifier.fillMaxWidth().padding(top=16.dp,bottom=8.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(16.dp)) {
+            PlayerArtwork(art,state.title,Modifier.size(112.dp),112.dp,text)
+            Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(8.dp)) {
+                PlayerText(state.title,text,28,true)
+                PlayerText(state.artist,text.copy(alpha=.65f),16)
+                if(state.quality.isNotBlank())Box(Modifier.clip(RoundedCornerShape(20.dp)).background(text.copy(alpha=.1f)).padding(horizontal=9.dp,vertical=5.dp)){PlayerText(state.quality,text.copy(alpha=.7f),10)}
+            }
+            PlayerIcon(if(state.favorite)"heart-filled" else "heart","Favorito",text){action("favorite")}
+        }
+        PlayerIcon("more","Mais opções",text){action("more")}
+        Row(Modifier.fillMaxWidth().height(44.dp),verticalAlignment=Alignment.CenterVertically) {
+            PlayerText("▥  LETRAS",text.copy(alpha=.65f),13,true,Modifier.weight(1f))
+            PlayerIcon("more","Opções das letras",text){action("lyrics-options")}
+        }
+        Box(Modifier.weight(1f).fillMaxWidth().onGloballyPositioned{bounds(it.boundsInRoot())}) {
+            when {
+                lyrics.loading->PlayerText("Carregando letras…",text.copy(alpha=.6f),16)
+                lines.isEmpty()->Column {PlayerText(lyrics.error.ifBlank{"Nenhuma letra disponível para esta música."},text.copy(alpha=.65f),16);PlayerToolButton("Adicionar letra",text){action("lyrics-options")}}
+                else->LazyColumn(state=list,modifier=Modifier.fillMaxSize(),contentPadding=PaddingValues(bottom=80.dp)) {
+                    itemsIndexed(lines){i,line->
+                        BasicText(line.text,style=TextStyle(color=if(i==active||line.time==null)text else text.copy(alpha=.3f),fontFamily=FontFamily(Font(R.font.inter_tight)),fontSize=28.sp,fontWeight=FontWeight.Bold,lineHeight=36.sp),modifier=Modifier.fillMaxWidth().clickable(enabled=line.time!=null,onClickLabel="Ir para este verso"){line.time?.let{seek(it)};follow=true}.padding(vertical=9.dp))
+                    }
+                }
+            }
+        }
+        Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.End){PlayerToolButton(if(!follow)"Acompanhar" else "Compartilhar trecho",text){if(!follow)follow=true else action("share-lyrics")}}
+        PlayerText(lyrics.source,text.copy(alpha=.55f),9,modifier=Modifier.padding(bottom=4.dp))
+    }
+}
+
+@Composable internal fun PlayerToolButton(label:String,color:Color,click:()->Unit) {
+    Box(Modifier.heightIn(min=44.dp).clip(RoundedCornerShape(14.dp)).clickable(onClickLabel=label,onClick=click).padding(10.dp),contentAlignment=Alignment.Center){PlayerText(label,color,13)}
+}

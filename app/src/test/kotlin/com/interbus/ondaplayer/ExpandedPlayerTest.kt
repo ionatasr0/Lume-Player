@@ -31,8 +31,8 @@ class ExpandedPlayerTest {
     }}}
     @Test fun controlsAndProgressUseCallbacksAndMainPageHasNoScroll(){
         show();ui.onNodeWithText("Faixa de teste").assertIsDisplayed();ui.onNodeWithText("Artista real").assertIsDisplayed()
-        for(label in listOf("Pausar","Anterior","Próxima","Aleatório","Repetir","Favorito","Mais opções","Audio Lab","Abrir fila"))ui.onNodeWithContentDescription(label).performClick()
-        assertEquals(listOf("pause","previous","next","shuffle","repeat","favorite","more","eq","queue"),actions)
+        for(label in listOf("Pausar","Anterior","Próxima","Aleatório","Repetir","Favorito","Mais opções","Letras","Abrir fila"))ui.onNodeWithContentDescription(label).performClick()
+        assertEquals(listOf("pause","previous","next","shuffle","repeat","favorite","more","lyrics","queue"),actions)
         ui.onNodeWithContentDescription("Progresso").performSemanticsAction(SemanticsActions.SetProgress){it(.75f)}
         assertEquals(150000L,seeks.last())
         ui.onNodeWithContentDescription("Progresso").performTouchInput{swipe(Offset(width*.2f,height/2f),Offset(width*.8f,height/2f),600)}
@@ -64,6 +64,19 @@ class ExpandedPlayerTest {
                 ui.runOnIdle {val view=ui.activity.findViewById<ComposeView>(R.id.onda_compose_lab);val bitmap=Bitmap.createBitmap(view.width,view.height,Bitmap.Config.ARGB_8888);view.draw(Canvas(bitmap));val file=File(System.getProperty("onda.projectDir"),"app/build/reports/compose-player/$name-$theme.png");file.parentFile!!.mkdirs();file.outputStream().use{bitmap.compress(Bitmap.CompressFormat.PNG,100,it)};bitmap.recycle()}
             }
         }
+    }
+    @Test fun lyricsOccupyArtworkSpaceAndKeepTransportVisible(){
+        ui.runOnIdle{ui.activity.findViewById<ComposeView>(R.id.onda_compose_lab).setContent{
+            ExpandedPlayerScreen(ExpandedPlayerState("one","Faixa real","Artista",playing=true,position=2f,duration=200f),null,null,Color(0xff33191b),Color.Black,Color.White,"Pasta",motion=false,onAction={actions.add(it)},onSeek={seeks.add(it)},onClose={closed=true},lyrics=PlayerLyricText("[00:01]Primeiro verso\n[00:02]Verso atual\n[00:04]Próximo verso","Letra embutida sincronizada",false))
+        }}
+        ui.onNodeWithText("Verso atual").assertIsDisplayed()
+        ui.onNodeWithText("Faixa real").assertIsDisplayed()
+        ui.onNodeWithContentDescription("Pausar").assertIsDisplayed()
+        ui.onNodeWithContentDescription("Progresso").assertIsDisplayed()
+        ui.onNodeWithContentDescription("Abrir fila").assertIsDisplayed()
+        ui.onNodeWithText("Compartilhar trecho").assertIsDisplayed()
+        ui.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.VerticalScrollAxisRange)).assertCountEquals(1)
+        ui.onNodeWithText("Verso atual").performClick();assertEquals(2000L,seeks.last())
     }
     @Test fun seekClampsAndThresholdsAreBounded(){
         assertEquals(0L,playerSeekMillis(-1f,200f));assertEquals(200000L,playerSeekMillis(2f,200f));assertEquals(0L,playerSeekMillis(Float.NaN,200f))
