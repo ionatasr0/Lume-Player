@@ -166,7 +166,7 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
     getOnBackPressedDispatcher().addCallback(this,new androidx.activity.OnBackPressedCallback(true){
       @Override public void handleOnBackPressed(){handleBack();}
     });
-    if((getApplicationInfo().flags & android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE)!=0) composeHome=new ComposeHomeHost(this,root,web);
+    composeHome=new ComposeHomeHost(this,root,web);
     nativeMini=new NativeMiniHost(this,root,web);
     web.loadUrl(ORIGIN+"assets/www/index.html");
   }

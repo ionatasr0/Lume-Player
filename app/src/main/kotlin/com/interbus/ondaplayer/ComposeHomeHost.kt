@@ -42,14 +42,16 @@ import kotlin.math.roundToInt
 class ComposeHomeHost(private val activity: ComponentActivity, root: FrameLayout, private val web: WebView) {
     private var model by mutableStateOf<JSONObject?>(null)
     private var latestRevision = 0
-    private val view = ComposeView(activity).apply {
+    private var failed by mutableStateOf(false)
+    private val compose = ComposeView(activity).apply {
         id = R.id.onda_compose_home
-        visibility = View.GONE
+        visibility = View.VISIBLE
         setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
     }
+    private val view=HomeContentViewport(activity).apply{addView(compose,FrameLayout.LayoutParams(-1,-1));visibility=View.GONE}
     init {
         root.addView(view, FrameLayout.LayoutParams(1, 1))
-        view.setContent { model?.let { Home(it, ::action) } }
+        compose.setContent { if(failed)Column(Modifier.fillMaxSize().background(Color.Black).padding(24.dp),verticalArrangement=Arrangement.Center){PlayerText("Não foi possível carregar a Home",Color.White,18);PlayerToolButton("Tentar novamente",Color.White){action("retry")}} else model?.let { Home(it, ::action) } }
     }
     fun update(raw: String) {
         if (raw.length > 65536) { fail(); return }
@@ -77,6 +79,10 @@ class ComposeHomeHost(private val activity: ComponentActivity, root: FrameLayout
                             color(value.getJSONArray("colors").getString(i))
                         }
                         require(value.getJSONArray("folders").length() <= 4 && value.getJSONArray("chips").length() <= 4)
+                        val nav=value.optJSONObject("navigation")
+                        view.chrome=nav?.let{android.graphics.RectF((it.getDouble("x")*scale-x).toFloat(),(it.getDouble("y")*scale-y).toFloat(),((it.getDouble("x")+it.getDouble("width"))*scale-x).toFloat(),((it.getDouble("y")+it.getDouble("height"))*scale-y).toFloat())}
+                        view.radius=((nav?.optDouble("radius",28.0)?:28.0)*scale).toFloat()
+                        view.invalidate();failed=false
                         model = value
                     }
                 }
@@ -86,15 +92,17 @@ class ComposeHomeHost(private val activity: ComponentActivity, root: FrameLayout
         }
     }
     private fun fail() = activity.runOnUiThread {
-        view.visibility = View.GONE
+        failed=true
+        if(view.width<=1||view.height<=1)view.layoutParams=FrameLayout.LayoutParams(web.width,web.height)
+        view.visibility = View.VISIBLE
         web.evaluateJavascript("window.__ondaComposeHomeFailed?.()", null)
     }
     private fun action(name: String, key: String = "") {
         // Hide synchronously before WebView dialogs/routes become visible.
-        if (name != "noop") view.visibility = View.GONE
+        if (name != "noop" && name != "retry") view.visibility = View.GONE
         web.evaluateJavascript("window.__ondaComposeHomeAction?.(${JSONObject.quote(name)},${JSONObject.quote(key)})", null)
     }
-    fun destroy() { view.disposeComposition() }
+    fun destroy() { compose.disposeComposition() }
 }
 
 private val HomeFont = FontFamily(Font(R.font.inter))
@@ -117,7 +125,7 @@ private fun color(raw: String): Color {
         if(swipe){var distance=0f
             detectHorizontalDragGestures(onDragStart={distance=0f},onDragEnd={if(distance < -80.dp.toPx())action("files","")},onHorizontalDrag={_,amount->distance+=amount})
         }
-    }.verticalScroll(scroll).padding(top=28.dp,bottom=24.dp), verticalArrangement=Arrangement.spacedBy(28.dp)) {
+    }.verticalScroll(scroll).padding(top=28.dp,bottom=data.optDouble("bottomInset",24.0).toFloat().coerceAtLeast(24f).dp), verticalArrangement=Arrangement.spacedBy(28.dp)) {
         Column(verticalArrangement=Arrangement.spacedBy(12.dp)) {
             Row(Modifier.fillMaxWidth().padding(bottom=2.dp),verticalAlignment=Alignment.Bottom,horizontalArrangement=Arrangement.spacedBy(8.dp)) {
                 Label("Pastas",text,30,true)
@@ -180,5 +188,19 @@ private fun color(raw: String): Color {
     Canvas(Modifier.size(size.dp)) {val w=this.size.width;val h=this.size.height
         if(kind=="phone"){drawRoundRect(color,Offset(w*.3f,h*.1f),androidx.compose.ui.geometry.Size(w*.4f,h*.8f),androidx.compose.ui.geometry.CornerRadius(3f),style=Stroke(2.dp.toPx()));drawLine(color,Offset(w*.45f,h*.8f),Offset(w*.55f,h*.8f),2.dp.toPx())}
         else{drawLine(color,Offset(w*.2f,h*.5f),Offset(w*.8f,h*.5f),2.dp.toPx());drawLine(color,Offset(w*.55f,h*.25f),Offset(w*.8f,h*.5f),2.dp.toPx());drawLine(color,Offset(w*.55f,h*.75f),Offset(w*.8f,h*.5f),2.dp.toPx())}
+    }
+}
+
+internal class HomeContentViewport(context:android.content.Context):FrameLayout(context){
+    var chrome:android.graphics.RectF?=null
+    var radius=28f
+    override fun dispatchDraw(canvas:android.graphics.Canvas){
+        val save=canvas.save()
+        chrome?.let{rect->val path=android.graphics.Path().apply{addRoundRect(rect,radius,radius,android.graphics.Path.Direction.CW)};canvas.clipOutPath(path)}
+        super.dispatchDraw(canvas);canvas.restoreToCount(save)
+    }
+    override fun dispatchTouchEvent(event:android.view.MotionEvent):Boolean{
+        if(event.actionMasked==android.view.MotionEvent.ACTION_DOWN&&chrome?.contains(event.x,event.y)==true)return false
+        return super.dispatchTouchEvent(event)
     }
 }

@@ -30,9 +30,7 @@ function init(){
  const page=await context.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));
  await page.goto(`http://127.0.0.1:${server.address().port}/`);await page.waitForFunction(()=>window.OndaLabs?.list().some(x=>x.id==='audio-lab-pro'));
  await page.evaluate(()=>document.querySelectorAll('dialog[open]').forEach(d=>d.close()));
- assert.equal(await page.locator('#settings-compose-home').isChecked(),false);
- assert.equal(await page.locator('#home-screen').evaluate(e=>getComputedStyle(e).visibility),'visible');
- await page.locator('#section-settings').click();await page.locator('#settings-compose-home').check();await page.locator('#section-home').click();
+ assert.equal(await page.locator('#settings-compose-home').count(),0);
  await page.waitForFunction(()=>document.body.classList.contains('compose-home-active'));
  for(const size of [{width:320,height:740},{width:390,height:844},{width:844,height:390}]){
  await page.setViewportSize(size);
@@ -70,9 +68,8 @@ function init(){
  assert.equal(await page.locator('body').getAttribute('data-section'),'files');
  await page.locator('#section-home').click();await page.waitForFunction(()=>window.nativeHomes.at(-1).active);
  await page.evaluate(()=>window.__ondaComposeHomeAck(-1,false));assert.equal(await page.locator('body').evaluate(e=>e.classList.contains('compose-home-active')),true);
- await page.locator('#section-settings').click();await page.locator('#settings-compose-home').uncheck();await page.locator('#section-home').click();
- await page.waitForFunction(()=>!document.body.classList.contains('compose-home-active'));
- assert.equal(await page.locator('#home-screen').evaluate(e=>getComputedStyle(e).visibility),'visible');
+ assert.equal(await page.locator('#home-screen').evaluate(e=>getComputedStyle(e).visibility),'hidden');
+ const geometry=await page.evaluate(()=>window.nativeHomes.at(-1));assert.ok(Math.abs(geometry.rect.y+geometry.rect.height-390)<1);
  assert.equal(await page.evaluate(()=>JSON.stringify(window.commands)),transport);
- assert.deepEqual(errors,[]);console.log(JSON.stringify({cases:9,transformCases:3,animatedReturns:6,defaultOff:true,acknowledgedHandoff:true,staleAckIgnored:true,labsReturn:true,htmlFallback:true,transportChanges:0,errors}));
+ assert.deepEqual(errors,[]);console.log(JSON.stringify({cases:9,transformCases:3,animatedReturns:6,defaultOn:true,acknowledgedHandoff:true,staleAckIgnored:true,labsReturn:true,nativeUnderMini:true,transportChanges:0,errors}));
  }finally{await browser?.close();await new Promise(r=>server.close(r));}})().catch(e=>{console.error(e);process.exitCode=1;});

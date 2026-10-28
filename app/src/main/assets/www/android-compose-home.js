@@ -2,19 +2,16 @@
 export function setupComposeHome({doc=document,win=window,bridge=win.OndaAndroid}={}) {
   if(!bridge?.composeHomeAvailable?.())return null;
   const home=doc.getElementById('home-screen'),stage=doc.getElementById('navigation-swipe');if(!home||!stage)return null;
-  let enabled=false,last='',revision=0,frame=0,failed=false,ackTimer=0;
-  try{enabled=win.localStorage.getItem('onda:compose-home')==='1';}catch{}
-  const row=doc.createElement('label');row.className='settings-row';
-  row.innerHTML='<span><strong>Home em Compose · experimental</strong><small>Experimente a nova estrutura. Desative para voltar à Home original.</small></span><input type="checkbox" role="switch" id="settings-compose-home">';
-  doc.getElementById('settings-swipe')?.closest('.settings-section')?.append(row);
-  const toggle=row.querySelector('input');toggle.checked=enabled;
+  let last='',revision=0,frame=0,ackTimer=0,retryTimer=0,retries=0;
+  // Native Android Home is the default presentation; the DOM remains its library-data adapter.
+  doc.body.classList.add('native-home-owned');
   const restore=()=>{home.style.visibility='';home.inert=home.hidden;doc.body.classList.remove('compose-home-active');};
-  toggle.onchange=()=>{failed=false;enabled=toggle.checked;try{win.localStorage.setItem('onda:compose-home',enabled?'1':'0');}catch{}win.scrollTo(0,0);schedule();};
-  win.__ondaComposeHomeAck=(id,active)=>{if(id!==revision)return;win.clearTimeout(ackTimer);if(active){home.style.visibility='hidden';home.inert=true;doc.body.classList.add('compose-home-active');}else restore();};
-  win.__ondaComposeHomeFailed=()=>{failed=true;restore();toggle.checked=false;};
+  win.__ondaComposeHomeAck=(id,active)=>{if(id!==revision)return;win.clearTimeout(ackTimer);retries=0;if(active){home.style.visibility='hidden';home.inert=true;doc.body.classList.add('compose-home-active');}else restore();};
+  win.__ondaComposeHomeFailed=()=>{last='';if(retries<3){win.clearTimeout(retryTimer);retryTimer=win.setTimeout(schedule,500*++retries);}};
   win.__ondaComposeHomeAction=(action,key)=>{
     // Actions resolve against current DOM keys, never positions from an old snapshot.
-    if(action==='labs')win.OndaLabs?.open();
+    if(action==='retry'){retries=0;last='';schedule();}
+    else if(action==='labs')win.OndaLabs?.open();
     else if(action==='files')doc.getElementById('section-files')?.click();
     else if(action==='device')doc.getElementById('home-device')?.click();
     else if(action==='all')doc.getElementById('home-folders-all')?.click();
@@ -26,7 +23,8 @@ export function setupComposeHome({doc=document,win=window,bridge=win.OndaAndroid
   };
   function snapshot(){
     const visible=e=>e&&(win.getComputedStyle(e).visibility!=='hidden'||e.id==='player-bar'&&doc.body.classList.contains('native-player-chrome'))&&win.getComputedStyle(e).display!=='none'&&e.getBoundingClientRect().height>0;
-    const active=enabled&&!failed&&doc.body.dataset.section==='home'&&!doc.querySelector('dialog[open],#expanded-player.is-expanded,.queue-panel.open')&&!doc.hidden;
+    const modal=!!doc.querySelector('dialog[open]');doc.body.classList.toggle('native-home-modal',modal);
+    const active=doc.body.dataset.section==='home'&&!doc.querySelector('dialog[open],#expanded-player.is-expanded,.queue-panel.open')&&!doc.hidden;
     if(!active)return {version:1,active:false};
     if(!doc.body.classList.contains('compose-home-active'))win.scrollTo(0,0);
     // Navigation animates/translates home itself. Its visual bounding rect is transient.
@@ -36,22 +34,29 @@ export function setupComposeHome({doc=document,win=window,bridge=win.OndaAndroid
     const left=anchor.left+stage.clientLeft+home.offsetLeft-stage.scrollLeft;
     const layoutTop=anchor.top+stage.clientTop+home.offsetTop-stage.scrollTop;
     const top=Math.max(0,layoutTop),right=Math.min(win.innerWidth,left+home.offsetWidth);
-    let bottom=win.innerHeight;
-    for(const id of ['onda-navigation','player-bar','collapsed-player']){const e=doc.getElementById(id);if(visible(e)){const b=e.getBoundingClientRect();if(b.top>top&&b.width>win.innerWidth*.4)bottom=Math.min(bottom,b.top-12);}}
+    const bottom=win.innerHeight;
+    const nav=doc.getElementById('onda-navigation');const navRect=visible(nav)?nav.getBoundingClientRect():null;
+    let clearance=navRect&&navRect.width>win.innerWidth*.4&&navRect.top>top?navRect.top:bottom;
+    const bar=doc.getElementById('player-bar');
+    if(visible(bar)&&!doc.body.classList.contains('native-mini-collapsed')){
+      const parent=bar.offsetParent,anchor=parent?.getBoundingClientRect();
+      const miniTop=parent?anchor.top+bar.offsetTop:bar.getBoundingClientRect().top;
+      if(miniTop>top)clearance=Math.min(clearance,miniTop);
+    }
     const css=win.getComputedStyle(doc.documentElement),color=name=>{const probe=doc.createElement('span');probe.style.color=css.getPropertyValue(name);doc.head.append(probe);const c=win.getComputedStyle(probe).color;probe.remove();return c;};
-    return {version:1,active:bottom-top>40,rect:{x:Math.max(0,left),y:top,width:right-Math.max(0,left),height:bottom-top},scale:win.devicePixelRatio||1,
+    return {version:1,active:bottom-top>40,rect:{x:Math.max(0,left),y:top,width:right-Math.max(0,left),height:bottom-top},bottomInset:Math.max(24,bottom-clearance+12),navigation:navRect?{x:navRect.left,y:navRect.top,width:navRect.width,height:navRect.height,radius:parseFloat(win.getComputedStyle(nav).borderTopLeftRadius)||28}:null,scale:win.devicePixelRatio||1,
       colors:['--color-bg','--color-text','--color-surface','--color-surface-2','--color-border','--color-brand','--color-on-brand','--color-home-chip','--color-card-potion','--color-text-2','--color-folder-dashed'].map(color),
       swipe:!!doc.getElementById('settings-swipe')?.checked,motion:!!doc.getElementById('settings-animations')?.checked&&!win.matchMedia('(prefers-reduced-motion: reduce)').matches,
       total:doc.getElementById('home-folder-total')?.textContent||'0',
       folders:[...home.querySelectorAll('[data-home-folder-key]')].slice(0,4).map(e=>({key:e.dataset.homeFolderKey,name:e.querySelector('.v2-folder-name')?.textContent||'',count:e.querySelector('.v2-folder-count')?.textContent||'0',favorite:!!e.querySelector('.v2-folder-star')})),
       chips:[...home.querySelectorAll('.labs-card-chips>span')].map(e=>e.textContent).slice(0,4)};
   }
-  function publish(){frame=0;try{const value=snapshot(),raw=JSON.stringify(value);if(raw===last)return;last=raw;revision++;win.clearTimeout(ackTimer);ackTimer=win.setTimeout(()=>{failed=true;restore();try{bridge.composeHomeUpdate(JSON.stringify({version:1,active:false,revision:++revision}));}catch{}},1500);bridge.composeHomeUpdate(JSON.stringify({...value,revision}));if(!value.active)restore();}catch{failed=true;restore();try{bridge.composeHomeUpdate(JSON.stringify({version:1,active:false,revision:++revision}));}catch{}}}
+  function publish(){frame=0;try{const value=snapshot(),raw=JSON.stringify(value);if(raw===last)return;last=raw;revision++;win.clearTimeout(ackTimer);if(value.active)ackTimer=win.setTimeout(win.__ondaComposeHomeFailed,1500);bridge.composeHomeUpdate(JSON.stringify({...value,revision}));if(!value.active)restore();}catch{win.__ondaComposeHomeFailed();}}
   function schedule(){if(!frame)frame=win.requestAnimationFrame(publish);}
   const observer=new MutationObserver(records=>{if(records.some(r=>home.contains(r.target)||r.target===doc.body||r.target===doc.documentElement||r.target.tagName==='DIALOG'||['player-bar','collapsed-player','onda-navigation','expanded-player'].includes(r.target.id)))schedule();});
   observer.observe(doc.body,{subtree:true,childList:true,attributes:true,attributeFilter:['hidden','class','open','style','data-section']});
   observer.observe(doc.documentElement,{attributes:true,attributeFilter:['data-theme']});
   const resize=typeof win.ResizeObserver==='function'?new win.ResizeObserver(schedule):null;resize?.observe(stage);
   win.addEventListener('resize',schedule);win.addEventListener('scroll',schedule,{passive:true});doc.addEventListener('visibilitychange',schedule);doc.addEventListener('change',schedule);
-  schedule();return {refresh:schedule,destroy(){observer.disconnect();resize?.disconnect();win.cancelAnimationFrame(frame);restore();}};
+  schedule();return {refresh:schedule,destroy(){observer.disconnect();resize?.disconnect();win.cancelAnimationFrame(frame);win.clearTimeout(ackTimer);win.clearTimeout(retryTimer);doc.body.classList.remove('native-home-owned','native-home-modal');restore();}};
 }
