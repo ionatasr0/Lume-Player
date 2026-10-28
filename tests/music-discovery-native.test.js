@@ -11,7 +11,7 @@ test('native scope and exclusion rules reject sibling roots, traversal, recordin
   assertMigrated('MusicScanPolicy',{functions:['allowedPath','devicePath','allowed','documentPath','withinTree','relativePath','audio'],equivalence:'musicScanPolicy'});
 });
 test('native integration requests read-only audio access and retains scoped references across sessions',async()=>{
-  const [manifest,scan,registry,player]=await Promise.all(['app/src/main/AndroidManifest.xml','app/src/main/java/com/interbus/ondaplayer/AndroidMusicDiscovery.java','app/src/main/java/com/interbus/ondaplayer/NativeMusicFiles.java','app/src/main/java/com/interbus/ondaplayer/PlaybackService.java'].map(file=>readFile(path.join(root,file),'utf8')));
+  const [manifest,scan,registry,player]=await Promise.all(['app/src/main/AndroidManifest.xml','app/src/main/java/com/interbus/ondaplayer/AndroidMusicDiscovery.java','app/src/main/java/com/interbus/ondaplayer/NativeMusicFiles.java','app/src/main/kotlin/com/interbus/ondaplayer/PlaybackService.kt'].map(file=>readFile(path.join(root,file),'utf8')));
   assert.match(manifest,/READ_MEDIA_AUDIO/);assert.match(manifest,/READ_EXTERNAL_STORAGE" android:maxSdkVersion="32"/);assert.doesNotMatch(manifest,/MANAGE_EXTERNAL_STORAGE/);
   // 0.14.2.4: gravação só no Android 8–9 e só para criar arquivos do próprio Onda (Imagens/Onda, Música/Onda).
   assert.deepEqual(manifest.match(/WRITE_EXTERNAL_STORAGE[^>]*/g)||[],['WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="28" /']);
