@@ -28,6 +28,7 @@ function init(){
  await new Promise(r=>server.listen(0,'127.0.0.1',r));browser=await chromium.launch({args:['--no-sandbox']});
  const context=await browser.newContext({viewport:{width:390,height:844},hasTouch:true,isMobile:true});await context.addInitScript(init);
  await context.addInitScript(()=>{
+  window.nativeHomes=[];OndaAndroid.composeHomeAvailable=()=>true;OndaAndroid.composeHomeUpdate=raw=>{const v=JSON.parse(raw);nativeHomes.push(v);setTimeout(()=>__ondaComposeHomeAck(v.revision,v.active),0)};
   window.nativeLibraries=[];window.libraryPages=[];window.libraryImages=[];window.nativeMinis=[];window.playerLaunches=[];
   OndaAndroid.nativePlayerChromeAvailable=()=>true;OndaAndroid.nativePlayerChrome=raw=>nativeMinis.push(JSON.parse(raw));
   OndaAndroid.composePlayerAvailable=()=>true;OndaAndroid.openComposePlayer=(...args)=>{playerLaunches.push(args);return true;};
@@ -54,6 +55,9 @@ function init(){
   for(const theme of ['dark','classic','light']){
    await page.evaluate(t=>{const n=document.getElementById('settings-theme');n.value=t;n.dispatchEvent(new Event('change'));},theme);await page.waitForTimeout(80);
    v=await current();assert.equal(v.active,true);assert.ok(v.rect.width>250);assert.equal(v.colors.length,9);
+   const layout=await page.evaluate(()=>{const s=document.getElementById('files-screen'),a=document.getElementById('navigation-swipe');return {left:a.getBoundingClientRect().left+a.clientLeft+s.offsetLeft-a.scrollLeft,width:s.offsetWidth}});
+   assert.ok(Math.abs(v.rect.x+v.contentInset-layout.left)<1,'native content must have exactly the approved web margin');
+   assert.ok(Math.abs(v.rect.width-2*v.contentInset-layout.width)<1,'no double inset inside categories');
   }
  }
  await page.setViewportSize({width:390,height:844});
@@ -97,6 +101,9 @@ function init(){
  await page.evaluate(()=>document.getElementById('section-files').click());await page.waitForTimeout(100);
  v=await current();assert.equal(v.items.find(t=>t.favorite&&t.kind==='playlist').playing,true);
  assert.equal(await page.evaluate(()=>nativeMinis.at(-1).active),true);assert.equal(await page.evaluate(()=>nativeMinis.at(-1).video),false);
+ await page.evaluate(()=>{const n=document.getElementById('settings-animations');n.checked=true;n.dispatchEvent(new Event('change'));document.getElementById('section-home').click()});await page.waitForTimeout(100);
+ const home=await page.evaluate(()=>nativeHomes.at(-1));assert.equal(home.active,true);assert.equal(home.transition.to,'home');assert.equal(home.transition.motion,true);
+ await page.locator('#section-files').click();await page.waitForTimeout(100);v=await current();assert.equal(v.transition.to,'files');assert.equal(v.transition.motion,true);assert.notEqual(v.transition.id,home.transition.id);
  await page.evaluate(()=>__ondaComposeLibraryAck(-1,false));assert.equal(await page.locator('body').evaluate(n=>n.classList.contains('compose-library-active')),true);
  await page.evaluate(()=>{const n=document.getElementById('settings-compose-library');n.checked=false;n.dispatchEvent(new Event('change'));});await page.waitForTimeout(80);
  assert.equal(await page.locator('#library').evaluate(n=>getComputedStyle(n).visibility),'visible');assert.equal(await page.evaluate(()=>nativeLibraries.at(-1).active),false);
