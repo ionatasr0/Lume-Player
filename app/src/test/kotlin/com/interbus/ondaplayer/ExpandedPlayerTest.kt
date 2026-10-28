@@ -88,7 +88,7 @@ class ExpandedPlayerTest {
         ui.onNodeWithText("Faixa real").assertIsDisplayed();ui.onNodeWithText("Equalizador").assertIsDisplayed()
         ui.onNodeWithText("Letras da música").assertDoesNotExist()
         ui.onNodeWithText("0,5×").performClick();assertEquals(.5f,selected.last())
-        ui.onNodeWithText("Equalizador").performClick();assertEquals("eq",actions.last())
+        ui.onNodeWithText("Equalizador").performClick();ui.mainClock.advanceTimeBy(350);ui.waitForIdle();assertEquals("eq",actions.last())
         ui.runOnIdle{
             val view=org.robolectric.shadows.ShadowDialog.getLatestDialog().window!!.decorView
             val image=Bitmap.createBitmap(view.width,view.height,Bitmap.Config.ARGB_8888);view.draw(Canvas(image));val file=File(System.getProperty("onda.projectDir"),"app/build/reports/compose-total/options.png");file.parentFile!!.mkdirs();file.outputStream().use{image.compress(Bitmap.CompressFormat.PNG,100,it)};image.recycle()
@@ -96,7 +96,7 @@ class ExpandedPlayerTest {
     }
     @Test fun nativeMiniUsesTheSameTransportCallbacks(){
         ui.runOnIdle{ui.activity.findViewById<ComposeView>(R.id.onda_compose_lab).setContent{
-            androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.height(64.dp)){NativeMiniplayer(ExpandedPlayerState("one","Faixa real","Artista",playing=true,position=50f,duration=100f),null,Color.White,Color(0xff1c1c1c),Color.Green,{actions.add(it)},{actions.add("open")},{actions.add("queue")},{actions.add("collapse")})}
+            androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.height(64.dp)){NativeMiniplayer(ExpandedPlayerState("one","Faixa real","Artista",playing=true,position=50f,duration=100f),null,Color.White,Color(0xff1c1c1c),Color.Green,{actions.add(it)},{actions.add("open")},{actions.add("queue")},{actions.add("collapse")},next=SmoothFrame(ExpandedPlayerState("next","Próxima real")))}
         }}
         ui.onNodeWithContentDescription("Pausar").performClick();ui.onNodeWithContentDescription("Próxima").performClick();ui.onNodeWithContentDescription("Abrir fila").performClick()
         ui.onNodeWithContentDescription("Miniplayer",useUnmergedTree=true).performClick();assertEquals(listOf("pause","next","queue","open"),actions)
