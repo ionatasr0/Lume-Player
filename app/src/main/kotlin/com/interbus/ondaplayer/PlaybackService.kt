@@ -16,6 +16,7 @@ import androidx.media3.common.Metadata
 import androidx.media3.common.Player
 import androidx.media3.common.Tracks
 import androidx.media3.common.util.UnstableApi
+import androidx.annotation.OptIn
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.session.CommandButton
 import androidx.media3.session.DefaultMediaNotificationProvider
@@ -39,7 +40,7 @@ import kotlin.math.max
 import kotlin.math.min
 
 /** One MediaSessionService and one ExoPlayer; existing JSON bridge and policies retained. */
-@UnstableApi
+@OptIn(markerClass = UnstableApi::class)
 class PlaybackService : MediaSessionService() {
 
   companion object {
