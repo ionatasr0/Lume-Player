@@ -18,8 +18,8 @@ internal object HiResPolicy {
   @JvmStatic
   fun blocker(audioLab: Boolean, boost: Float, speed: Float): String {
     if (audioLab) return "Audio Lab ligado"
-    if (boost > 1.0001f) return "Forçar volume acima de 100%"
-    if (abs(speed - 1f) >= 0.001f) return "Velocidade diferente de 1×"
+    if (!(boost <= 1.0001f)) return "Forçar volume acima de 100%"
+    if (!(abs(speed - 1f) < 0.001f)) return "Velocidade diferente de 1×"
     return ""
   }
 
