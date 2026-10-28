@@ -78,6 +78,20 @@ class ExpandedPlayerTest {
         ui.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.VerticalScrollAxisRange)).assertCountEquals(1)
         ui.onNodeWithText("Verso atual").performClick();assertEquals(2000L,seeks.last())
     }
+    @Test fun approvedOptionsKeepHeaderEqualizerAndSpeedCallbacks(){
+        val selected=mutableListOf<Float>()
+        ui.runOnIdle{ui.activity.findViewById<ComposeView>(R.id.onda_compose_lab).setContent{
+            PlayerOptionsSheet(JSONObject("{\"title\":\"Faixa real\",\"artist\":\"Artista\"}"),null,1f,Color.White,Color.Black,{closed=true},{actions.add(it)},{selected.add(it)})
+        }}
+        ui.onNodeWithText("Faixa real").assertIsDisplayed();ui.onNodeWithText("Equalizador").assertIsDisplayed()
+        ui.onNodeWithText("Letras da música").assertDoesNotExist()
+        ui.onNodeWithText("0,5×").performClick();assertEquals(.5f,selected.last())
+        ui.onNodeWithText("Equalizador").performClick();assertEquals("eq",actions.last())
+        ui.runOnIdle{
+            val view=org.robolectric.shadows.ShadowDialog.getLatestDialog().window!!.decorView
+            val image=Bitmap.createBitmap(view.width,view.height,Bitmap.Config.ARGB_8888);view.draw(Canvas(image));val file=File(System.getProperty("onda.projectDir"),"app/build/reports/compose-total/options.png");file.parentFile!!.mkdirs();file.outputStream().use{image.compress(Bitmap.CompressFormat.PNG,100,it)};image.recycle()
+        }
+    }
     @Test fun seekClampsAndThresholdsAreBounded(){
         assertEquals(0L,playerSeekMillis(-1f,200f));assertEquals(200000L,playerSeekMillis(2f,200f));assertEquals(0L,playerSeekMillis(Float.NaN,200f))
         assertFalse(playerShouldDismiss(-30f,800f,0f,96f));assertFalse(playerShouldDismiss(20f,800f,3000f,96f));assertTrue(playerShouldDismiss(150f,800f,0f,96f))

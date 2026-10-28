@@ -1,0 +1,78 @@
+package com.interbus.ondaplayer
+
+import android.content.ContentValues
+import android.content.Context
+import android.database.sqlite.SQLiteDatabase
+import android.database.sqlite.SQLiteOpenHelper
+import org.json.JSONArray
+import org.json.JSONObject
+import java.util.UUID
+
+/** Native playlist authority. Legacy IndexedDB is retained as an import/rollback backup. */
+internal class PlayerLibraryStore private constructor(context:Context):SQLiteOpenHelper(context,"onda_player_library.db",null,1) {
+    companion object {
+        @Volatile private var instance:PlayerLibraryStore?=null
+        @JvmStatic fun get(context:Context)=instance?:synchronized(this){instance?:PlayerLibraryStore(context.applicationContext).also{instance=it}}
+    }
+    @Volatile var revision=0L;private set
+    @Volatile private var cachedCatalog:List<JSONObject>?=null
+    override fun onCreate(db:SQLiteDatabase){
+        db.execSQL("CREATE TABLE meta (id TEXT PRIMARY KEY,value TEXT NOT NULL)")
+        for(table in listOf("playlists","staging","catalog"))db.execSQL("CREATE TABLE $table (id TEXT PRIMARY KEY,value TEXT NOT NULL)")
+    }
+    override fun onUpgrade(db:SQLiteDatabase,old:Int,new:Int)=Unit
+    private fun meta(key:String):String=readableDatabase.query("meta",arrayOf("value"),"id=?",arrayOf(key),null,null,null).use{if(it.moveToFirst())it.getString(0) else ""}
+    private fun meta(key:String,value:String){writableDatabase.insertWithOnConflict("meta",null,ContentValues().apply{put("id",key);put("value",value)},SQLiteDatabase.CONFLICT_REPLACE)}
+    private fun write(table:String,row:JSONObject){writableDatabase.insertOrThrow(table,null,ContentValues().apply{put("id",row.getString("id"));put("value",row.toString())})}
+    private fun replace(table:String,row:JSONObject){writableDatabase.insertWithOnConflict(table,null,ContentValues().apply{put("id",row.getString("id"));put("value",row.toString())},SQLiteDatabase.CONFLICT_REPLACE)}
+    private fun row(table:String,id:String):JSONObject?=readableDatabase.query(table,arrayOf("value"),"id=?",arrayOf(id),null,null,null).use{if(it.moveToFirst())JSONObject(it.getString(0)) else null}
+    private fun rows(table:String)=readableDatabase.query(table,arrayOf("value"),null,null,null,null,"rowid").use{c->buildList{while(c.moveToNext())add(JSONObject(c.getString(0)))}}
+    @Synchronized fun ready()=meta("ready")=="1"
+    @Synchronized fun catalog():List<JSONObject> = cachedCatalog?:rows("catalog").also{cachedCatalog=it}
+    @Synchronized fun track(id:String):JSONObject? = catalog().firstOrNull{it.optString("id")==id}?.let{JSONObject(it.toString())}
+    @Synchronized fun playlists():List<JSONObject> = if(ready())rows("playlists") else emptyList()
+    private fun clean(input:JSONObject):JSONObject {
+        val id=input.optString("id");require(id.isNotBlank()&&id.length<=200&&!id.contains('\u0000'))
+        val name=input.optString("name").trim().take(80);require(name.isNotBlank())
+        val out=JSONObject(input.toString()).put("id",id).put("name",name)
+        val ids=input.optJSONArray("trackIds")?:JSONArray();val seen=linkedSetOf<String>()
+        for(i in 0 until ids.length())if(ids.opt(i) is String)seen.add(ids.getString(i))
+        out.put("trackIds",JSONArray(seen.toList()))
+        val cover=out.optString("coverData");require(cover.length<=10*1024*1024&&(cover.isEmpty()||cover.matches(Regex("data:image/(jpeg|png|webp|gif|avif);base64,[A-Za-z0-9+/=\\r\\n]+"))))
+        out.remove("cover")
+        return out
+    }
+    private inline fun <T> transaction(block:()->T):T {val db=writableDatabase;db.beginTransaction();try{val value=block();db.setTransactionSuccessful();return value}finally{db.endTransaction()}}
+    @Synchronized fun command(operation:String,raw:String):String = try {
+        require(raw.length<=12*1024*1024);val data=JSONObject(raw)
+        val out=JSONObject().put("ok",true)
+        when(operation){
+            "status"->out.put("ready",ready())
+            "begin"->{if(!ready()){require(data.optInt("count") in 0..20000);transaction{writableDatabase.delete("staging",null,null);meta("expected",data.optInt("count").toString());meta("migration",data.getString("token"))}};out.put("ready",ready())}
+            "import"->{if(!ready()){require(data.getString("token")==meta("migration"));write("staging",clean(data.getJSONObject("record")))}}
+            "commit"->{if(!ready()){require(data.getString("token")==meta("migration"));transaction{
+                val expected=meta("expected").toInt();val count=android.database.DatabaseUtils.queryNumEntries(readableDatabase,"staging").toInt();require(count==expected)
+                writableDatabase.execSQL("INSERT OR REPLACE INTO playlists SELECT id,value FROM staging")
+                meta("ready","1");writableDatabase.delete("staging",null,null)
+            };revision++};out.put("ready",ready())}
+            "list"->{require(ready());val list=playlists();val offset=data.optInt("offset").coerceAtLeast(0);val limit=data.optInt("limit",20).coerceIn(1,100);out.put("records",JSONArray(list.drop(offset).take(limit))).put("more",offset+limit<list.size).put("revision",revision)}
+            "put"->{require(ready());val input=clean(data.getJSONObject("record"));val old=row("playlists",input.getString("id"));if(old!=null)require(input.optLong("nativeRevision",0)==old.optLong("nativeRevision",0)){"Esta playlist mudou. Reabra antes de salvar."};input.put("nativeRevision",(old?.optLong("nativeRevision")?:0)+1);replace("playlists",input);revision++;out.put("record",input)}
+            "delete"->{require(ready());writableDatabase.delete("playlists","id=?",arrayOf(data.getString("id")));revision++}
+            "add"->{require(ready());transaction{
+                val id=data.optString("id");val existing=if(id.isNotBlank())row("playlists",id) else null
+                require(id.isBlank()||existing!=null){"Playlist não encontrada."}
+                val record=existing?:JSONObject().put("id",UUID.randomUUID().toString()).put("name",data.getString("name")).put("trackIds",JSONArray()).put("createdAt",System.currentTimeMillis())
+                val ids=record.optJSONArray("trackIds")?:JSONArray();val trackId=data.getString("trackId");if((0 until ids.length()).none{ids.optString(it)==trackId})ids.put(trackId)
+                record.put("trackIds",ids).put("updatedAt",System.currentTimeMillis()).put("nativeRevision",record.optLong("nativeRevision",0)+1)
+                replace("playlists",clean(record));out.put("record",record)
+            };revision++}
+            "remove-track"->{require(ready());val id=data.getString("id");transaction{for(p in playlists()){
+                val ids=p.optJSONArray("trackIds")?:JSONArray();val keep=(0 until ids.length()).map{ids.getString(it)}.filter{it!=id}
+                if(keep.size!=ids.length()){p.put("trackIds",JSONArray(keep)).put("nativeRevision",p.optLong("nativeRevision",0)+1);replace("playlists",p)}
+            }};revision++}
+            "track-patch"->{val id=data.getString("id");val existing=row("catalog",id)?:JSONObject().put("id",id);for(field in listOf("track","file")){val patch=data.optJSONObject(field);if(patch!=null)for(k in patch.keys())existing.put(k,patch.opt(k))};if(data.optBoolean("deleted")){writableDatabase.delete("catalog","id=?",arrayOf(id));command("remove-track",JSONObject().put("id",id).toString())}else replace("catalog",existing);cachedCatalog=null;revision++}
+            "catalog"->{val records=data.getJSONArray("records");require(records.length()<=50000);transaction{writableDatabase.delete("catalog",null,null);for(i in 0 until records.length()){val r=records.getJSONObject(i);if(MainActivity.validId(r.optString("id"))&&!r.optBoolean("video"))replace("catalog",r)}};cachedCatalog=null;revision++}
+            else->error("Operação inválida")
+        };out.toString()
+    }catch(e:Exception){JSONObject().put("ok",false).put("message",e.message?:"Não foi possível atualizar as playlists. Os dados anteriores foram preservados.").toString()}
+}

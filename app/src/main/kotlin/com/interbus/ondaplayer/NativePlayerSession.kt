@@ -1,0 +1,95 @@
+package com.interbus.ondaplayer
+
+import android.content.Context
+import android.graphics.BitmapFactory
+import androidx.activity.ComponentActivity
+import androidx.compose.runtime.*
+import androidx.compose.ui.graphics.*
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import kotlinx.coroutines.*
+import kotlinx.coroutines.flow.MutableStateFlow
+import org.json.JSONArray
+import org.json.JSONObject
+
+internal data class NativePlayback(val state:ExpandedPlayerState=ExpandedPlayerState(),val track:JSONObject=JSONObject(),
+    val queue:List<JSONObject> = emptyList(),val next:JSONObject?=null,val snapshot:JSONObject=JSONObject())
+
+/** One presentation observer, using the existing service's Media3 projection and command protocol. */
+internal class NativePlayerSession private constructor(private val context:Context) {
+    companion object { @Volatile private var instance:NativePlayerSession?=null
+        @JvmStatic fun get(c:Context)=instance?:synchronized(this){instance?:NativePlayerSession(c.applicationContext).also{instance=it}}
+    }
+    private val scope=CoroutineScope(SupervisorJob()+Dispatchers.IO)
+    val state=MutableStateFlow(NativePlayback())
+    private var job:Job?=null;private var observers=0
+    @Volatile private var selection:JSONObject?=null
+    fun select(track:JSONObject){
+        if(!MainActivity.validId(track.optString("id")))return
+        selection=JSONObject(track.toString())
+        val live=runCatching{JSONObject(PlaybackService.snapshot)}.getOrDefault(JSONObject())
+        val matching=live.optString("id")==track.optString("id")
+        val snapshot=if(matching)live else JSONObject().put("id",track.optString("id")).put("duration",track.optDouble("duration")).put("repeat",state.value.state.repeat)
+        val queue=state.value.queue.let{if(it.any{t->t.optString("id")==track.optString("id")})it else it+track}
+        state.value=NativePlayback(ExpandedPlayerState.read(snapshot,track,null),JSONObject(track.toString()),queue,null,snapshot)
+    }
+    @Synchronized fun acquire(){if(observers++==0)job=scope.launch{
+        val saved=NativeSessionStore.read(context)
+        val library=PlayerLibraryStore.get(context)
+        var cachedQueue="";var cachedRevision=-1L;var queue=emptyList<JSONObject>();var catalog=emptyMap<String,JSONObject>()
+        while(isActive){
+            val live=runCatching{JSONObject(PlaybackService.snapshot)}.getOrDefault(JSONObject())
+            val raw=PlaybackService.queueSnapshot
+            if(library.revision!=cachedRevision){catalog=library.catalog().associateBy{it.optString("id")};cachedRevision=library.revision;cachedQueue=""}
+            if(raw!=cachedQueue){val array=runCatching{JSONArray(raw)}.getOrDefault(JSONArray());queue=(0 until array.length()).mapNotNull{array.optJSONObject(it)}.map{entry->merge(entry,catalog[entry.optString("id")])};cachedQueue=raw}
+            val chosen=selection
+            if(chosen!=null&&(live.optString("id")==chosen.optString("id")||live.optBoolean("playing")))selection=null
+            val pending=selection
+            val effective=if(pending!=null&&pending.optString("id")!=live.optString("id"))JSONObject().put("id",pending.optString("id")).put("duration",pending.optDouble("duration")).put("repeat",live.optString("repeat","off")) else live
+            val resolved=PlayerPresentation.read(effective,JSONArray(queue),saved.track,saved.queue,saved.position,saved.duration)
+            val id=resolved.snapshot.optString("id")
+            var track=merge(resolved.track,catalog[id]?:pending?.takeIf{it.optString("id")==id})
+            if(track.optString("title").isBlank())track=merge(track,NativeMusicFiles.record(context,id)?:ExternalOpen.record(id))
+            val currentQueue=if(queue.isEmpty()&&live.optString("id").isBlank())(0 until resolved.queue.length()).mapNotNull{resolved.queue.optJSONObject(it)} else queue
+            val index=currentQueue.indexOfFirst{it.optString("id")==id}
+            val next=when{resolved.snapshot.optString("repeat")=="one"->track;index>=0&&index+1<currentQueue.size->currentQueue[index+1];resolved.snapshot.optString("repeat")=="all"->currentQueue.firstOrNull();else->null}
+            state.value=NativePlayback(ExpandedPlayerState.read(resolved.snapshot,track,next),track,currentQueue,next,resolved.snapshot)
+            delay(500)
+        }
+    }}
+    @Synchronized fun release(){observers=(observers-1).coerceAtLeast(0);if(observers==0){job?.cancel();job=null}}
+    private val commands=kotlinx.coroutines.channels.Channel<Pair<String,JSONObject>>(kotlinx.coroutines.channels.Channel.UNLIMITED)
+    init {scope.launch{for((action,data)in commands)runCatching{context.startService(PlaybackIntents.command(context,action).putExtra("payload",data.toString()))}}}
+    fun command(action:String,payload:JSONObject=JSONObject()){
+        val data=JSONObject(payload.toString()).put("action",action)
+        if(action=="play"){
+            val value=state.value
+            if(value.state.id.isNotBlank())data.put("track",value.track).put("queue",JSONArray(value.queue)).put("repeat",value.state.repeat).put("temporary",value.snapshot.optBoolean("temporary"))
+        }
+        commands.trySend(action to data)
+    }
+    private fun merge(base:JSONObject,extra:JSONObject?):JSONObject=JSONObject(base.toString()).also{out->if(extra!=null)for(k in extra.keys())if(extra.opt(k)!=JSONObject.NULL)out.put(k,extra.opt(k))}
+}
+
+@Composable internal fun observeNativePlayer(activity:ComponentActivity):NativePlayback {
+    val hub=remember(activity){NativePlayerSession.get(activity)}
+    var active by remember {mutableStateOf(activity.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED))}
+    var value by remember {mutableStateOf(hub.state.value)}
+    DisposableEffect(activity){val observer=LifecycleEventObserver{_,_->active=activity.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)};activity.lifecycle.addObserver(observer);onDispose{activity.lifecycle.removeObserver(observer)}}
+    LaunchedEffect(active){if(active){hub.acquire();try{hub.state.collect{value=it}}finally{hub.release()}}}
+    return value
+}
+
+internal object NativePlayerArt {
+    data class Art(val image:ImageBitmap,val accent:Color)
+    private val cache=object:android.util.LruCache<String,Art>(12*1024*1024){override fun sizeOf(key:String,value:Art)=value.image.width*value.image.height*4}
+    suspend fun load(context:Context,track:JSONObject?,size:Int=1024):Art?=withContext(Dispatchers.IO){
+        val id=track?.optString("id").orEmpty();if(!MainActivity.validId(id))return@withContext null
+        val key="$id|${track?.optString("lastModified")}|${track?.optString("fileSize")}|$size"
+        cache.get(key)?.let{return@withContext it}
+        try{AudioArt.open(context,id,size.toString(),track?.optString("lastModified")).data?.use{input->BitmapFactory.decodeStream(input)?.let{bitmap->
+            val small=android.graphics.Bitmap.createScaledBitmap(bitmap,32,32,true);val pixels=IntArray(1024);small.getPixels(pixels,0,32,0,0,32,32);val color=Color(PlayerArtworkPalette.average(pixels));if(small!==bitmap)small.recycle()
+            Art(bitmap.asImageBitmap(),color).also{cache.put(key,it)}
+        }}}catch(_:Exception){null}
+    }
+}

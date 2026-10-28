@@ -229,7 +229,12 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
     super.onActivityResult(request,result,data);
     if(request==81){
       nativePlayerOpen=false;
-      web.evaluateJavascript("window.__ondaNativePlayerResume?.()",null);
+      web.evaluateJavascript("window.__ondaNativePlayerResume?.();window.__ondaNativeLibraryChanged?.()",null);
+      if(result==RESULT_OK&&data!=null){
+        String navigation=data.getStringExtra("player_navigation"),fileResult=data.getStringExtra("file_result");
+        if(navigation!=null&&navigation.length()<20000)try{web.evaluateJavascript("window.__ondaPlayerNavigation?.("+new JSONObject(navigation).toString()+")",null);}catch(org.json.JSONException ignored){}
+        if(fileResult!=null&&fileResult.length()<200000)try{web.evaluateJavascript("window.__ondaFileManager?.("+new JSONObject(fileResult).toString()+")",null);}catch(org.json.JSONException ignored){}
+      }
       if(result==RESULT_OK&&data!=null){
         String action=data.getStringExtra("player_action"),id=data.getStringExtra("track_id");
         if(action!=null&&validId(id))web.evaluateJavascript("window.__ondaNativePlayerAction?.("+JSONObject.quote(action)+","+JSONObject.quote(id)+")",null);
@@ -416,6 +421,7 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
   }
 
   private final class Bridge {
+    @JavascriptInterface public String playerLibrary(String operation,String payload){return PlayerLibraryStore.get(MainActivity.this).command(operation,payload==null?"{}":payload);}
     @JavascriptInterface public boolean composeHomeAvailable(){return composeHome!=null;}
     @JavascriptInterface public void composeHomeUpdate(String json){if(composeHome!=null)composeHome.update(json);}
     @JavascriptInterface public void shareLyricsImage(String request,String png){if(validId(request))share.share(request,png);}
@@ -528,12 +534,12 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
     private synchronized boolean launchNativePlayer(String theme,String origin,String options){
       if(nativePlayerOpen)return true;
       final JSONObject prefs;
-      try{prefs=new JSONObject(options!=null&&options.length()<2048?options:"{}");}catch(org.json.JSONException e){return false;}
+      try{prefs=new JSONObject(options!=null&&options.length()<200000?options:"{}");}catch(org.json.JSONException e){return false;}
       nativePlayerOpen=true;
       main.post(()->{
         try{startActivityForResult(new Intent(MainActivity.this,OndaPlayerActivity.class)
           .putExtra("theme",OndaTheme.clean(theme)).putExtra("motion",prefs.optBoolean("motion",true))
-          .putExtra("background",prefs.optString("background","dynamic"))
+          .putExtra("background",prefs.optString("background","dynamic")).putExtra("track",prefs.optJSONObject("track")==null?"{}":prefs.optJSONObject("track").toString())
           .putExtra("origin",origin==null?"Onda Player":origin.substring(0,Math.min(origin.length(),120))),81);}
         catch(ActivityNotFoundException|SecurityException e){nativePlayerOpen=false;web.evaluateJavascript("window.__ondaComposePlayerFailed?.()",null);}
       });return true;

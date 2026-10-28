@@ -1,3 +1,4 @@
+import {nativePlaylists,migrateNativePlaylists,readNativePlaylists,persistNativePlaylist,deleteNativePlaylist,forgetNativePlaylistTrack,syncPlayerCatalog} from './android-player-library.js';
 import {composePlayerEnabled} from './android-compose-player.js';
 import {setupComposeHome} from './android-compose-home.js';
 import {setupLibraryV2} from './android-library-v2.js';
@@ -218,6 +219,7 @@ async function restoreLibrary() {
   db = await openDatabase();
   if (!db) {
     document.querySelector('.local-note small').textContent = 'Arquivos apenas nesta sessão';
+    if(nativePlaylists())try{playlists.restore(await migrateNativePlaylists([]));}catch(error){toast(error.message);}
     libraryLoaded=true;saveSettings();offlineControls?.refreshLibrary();updateSettingsPanel();
     return;
   }
@@ -241,7 +243,7 @@ async function restoreLibrary() {
       }
     }
     const playlistRecords=await dbRequest('readonly',store=>store.getAll(),'playlists');
-    playlists.restore(playlistRecords);
+    playlists.restore(await migrateNativePlaylists(playlistRecords));
     const stillInitial = loadingVersion === 0;
     if(stillInitial){Object.assign(state,restoreQueue(saved,state.tracks));state.manualQueueIds=restoreManualQueue(saved.queueProvenance,state.queue);loadCurrent();updateModes();}
     renderLibrary(); renderQueue(); updatePresentation();
@@ -389,6 +391,7 @@ async function learnFolders(){
 }
 
 function renderLibrary() {
+  syncPlayerCatalog(state.tracks);
   foldersCache=null; // algo na biblioteca mudou (edição, remoção, novas músicas)
   if(state.expanded&&libraryLoaded){libraryDirty=true;return;}
   libraryDirty=false;renderLibraryNow();
@@ -886,7 +889,7 @@ function setExpanded(expanded,{focus=true,persist=true,animate=true,fromOffset=n
   const next=!!expanded;
   if(nativePlayer && next && current() && current().kind!=='video'){
     try {
-      if(!globalThis.OndaAndroid?.openComposePlayer?.(state.theme,playerBeta?.origin()||'Onda Player',JSON.stringify({motion:motionAllowed(),background:state.dynamicBackground})))toast('Não foi possível abrir o player. Tente novamente.');
+      if(!globalThis.OndaAndroid?.openComposePlayer?.(state.theme,playerBeta?.origin()||'Onda Player',JSON.stringify({motion:motionAllowed(),background:state.dynamicBackground,track:{...audio.entry(current()),format:current().format,sampleRate:current().sampleRate,fileSize:current().fileSize,lastModified:current().lastModified,nativeSource:current().nativeSource}})))toast('Não foi possível abrir o player. Tente novamente.');
     } catch {toast('Não foi possível abrir o player. Tente novamente.');}
     requestedExpanded=false;if(state.expanded)applyExpanded(false,{focus:false});return;
   }
@@ -1083,6 +1086,7 @@ async function removeTrack() {
   state.manualQueueIds=state.manualQueueIds.filter(id=>id!==track.id);
   state.baseQueue = state.baseQueue.filter(id=>id!==track.id);
   state.favorites.delete(track.id);
+  if(nativePlaylists())forgetNativePlaylistTrack(track.id);
   playlists.forgetTrack(track.id);
   savedTrackIds.delete(track.id);
   if (active) {
@@ -1162,11 +1166,13 @@ function requestRemoveTrack(id) {
   deletionId=id;$('remove-description').textContent=`O arquivo “${track.title}” será removido do ONDA e das suas playlists.`;$('remove-dialog').showModal();
 }
 
+globalThis.__ondaNativeLibraryChanged=async()=>{if(!nativePlaylists()||!playlists)return;try{const records=readNativePlaylists();playlists.restore(records);if(db){for(const record of records)await dbRequest('readwrite',store=>store.put(record),'playlists');}renderLibrary();updateSettingsPanel();}catch(error){toast(error.message);}};
+
 function setupWorkspace() {
   playlists=setupPlaylists({
     getTracks:()=>state.tracks,getFilter:()=>state.filter,escape,icon,notify:toast,
-    persist:async record=>{await dbReady;if(!db)return false;await dbRequest('readwrite',store=>store.put(record),'playlists');return true;},
-    erase:async id=>{await dbReady;if(db)await dbRequest('readwrite',store=>store.delete(id),'playlists');},
+    persist:async record=>{await dbReady;if(nativePlaylists())Object.assign(record,await persistNativePlaylist(record));if(!db)return nativePlaylists();await dbRequest('readwrite',store=>store.put(record),'playlists');return true;},
+    erase:async id=>{await dbReady;if(nativePlaylists())deleteNativePlaylist(id);if(db)await dbRequest('readwrite',store=>store.delete(id),'playlists');},
     onChange:()=>{renderLibrary();updateSettingsPanel();},
     onSelect:id=>{playlists.select(id);state.query='';$('search').value='';setFilter('playlists',true);},
     onPlay:ids=>{chooseTrack(ids[0],ids,false,{allowDemos:true});rememberLibrarySelection();},onRemoveTrack:requestRemoveTrack
@@ -1803,6 +1809,8 @@ dbReady.then(()=>globalThis.__ondaFolderShortcut());
 
 // Experimental native presentation; actions keep the existing collection/navigation owners.
 globalThis.__ondaComposePlayerFailed=()=>toast('Não foi possível abrir o player. Tente novamente.');
+// Only hands a resolved Kotlin destination to the unchanged Home/Pastas/Labs navigator.
+globalThis.__ondaPlayerNavigation=value=>{if(value?.type==='folder'&&value.folder){globalThis.__ondaOpenExplorer();explorerControls.openShortcut(value.folder);}else if(value?.type==='labs')globalThis.OndaLabs?.open();};
 globalThis.__ondaNativePlayerResume=()=>{
   try{
     const snapshot=JSON.parse(globalThis.OndaAndroid.snapshot());
