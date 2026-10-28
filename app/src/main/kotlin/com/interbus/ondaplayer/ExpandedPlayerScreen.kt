@@ -68,12 +68,12 @@ private val PlayerTitleFont=FontFamily(Font(R.font.inter_tight))
     state:ExpandedPlayerState,art:ImageBitmap?,nextArt:ImageBitmap?,background:Color,base:Color,text:Color,
     origin:String,motion:Boolean=true,onAction:(String)->Unit,onSeek:(Long)->Unit,onClose:()->Unit,
     lyrics:PlayerLyricText?=null,coverStyle:String="cover",previous:SmoothFrame?=null,next:SmoothFrame?=null,direction:Int=0,
-    source:SmoothPlayerHandoff.Source?=null
+    source:SmoothPlayerHandoff.Source?=null,alreadyExpanded:Boolean=false
 ) {
     val enabled=smoothMotion(motion);val density=LocalDensity.current;val scope=rememberCoroutineScope()
     val trackDeck=remember{SmoothDeckState(SmoothFrame(state,art))}
     SideEffect{if(lyrics!=null){trackDeck.shown.value=SmoothFrame(state,art);trackDeck.offset.floatValue=0f;trackDeck.incoming.value=null}}
-    val expansion=remember{androidx.compose.animation.core.Animatable(if(enabled)0f else 1f)}
+    val expansion=remember{androidx.compose.animation.core.Animatable(if(enabled&&!alreadyExpanded)0f else 1f)}
     var drag by remember{mutableFloatStateOf(0f)};var dragging by remember{mutableStateOf(false)}
     var closing by remember{mutableStateOf(false)}
     var movementJob by remember{mutableStateOf<kotlinx.coroutines.Job?>(null)}
@@ -117,7 +117,7 @@ private val PlayerTitleFont=FontFamily(Font(R.font.inter_tight))
             }
         }) {
         val availableWidth=maxWidth;val availableHeight=maxHeight;val landscape=availableWidth>availableHeight;val compact=availableHeight<400.dp
-        val handoff=source?.takeIf{it.rect.width>0&&it.cover.width>0&&it.rect.right<=constraints.maxWidth+80}
+        val handoff=source?.takeIf{it.rect.width>0&&it.cover.width>0&&it.rect.right<=constraints.maxWidth+80&&it.rect.bottom<=constraints.maxHeight+rootPosition.y+80}
         val from=handoff?.rect?.translate(-rootPosition)?:Rect(0f,height, constraints.maxWidth.toFloat(),height+1f)
         val full=Rect(0f,0f,constraints.maxWidth.toFloat(),height)
         val bounds=androidx.compose.ui.geometry.lerp(from,full,progress)

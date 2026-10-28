@@ -72,6 +72,7 @@ class OndaPlayerActivity:ComponentActivity() {
         var lyricsOpen by rememberSaveable{mutableStateOf(SmoothPlayerHandoff.lyricsOpen)}
         SideEffect{SmoothPlayerHandoff.lyricsOpen=lyricsOpen}
         var queueOpen by rememberSaveable{mutableStateOf(intent.getBooleanExtra("queue",false))}
+        var playerShown by rememberSaveable{mutableStateOf(intent.getBooleanExtra("queue",false))}
         SideEffect{tools.bind(playback)}
         DisposableEffect(lyricsOpen,queueOpen,tools.tool){
             val back=object:OnBackPressedCallback(lyricsOpen||queueOpen||tools.tool.isNotBlank()){override fun handleOnBackPressed(){if(tools.tool.isNotBlank())tools.tool="" else if(queueOpen)queueOpen=false else lyricsOpen=false}}
@@ -95,7 +96,7 @@ class OndaPlayerActivity:ComponentActivity() {
                 "repeat"->hub.command("queue",JSONObject().put("repeat",when(playback.state.repeat){"off"->"all";"all"->"one";else->"off"}))
                 else->hub.command(action)
             }},{hub.command("seek",JSONObject().put("position",it))},{track->hub.select(track);hub.command("play")},{queue->hub.command("queue",JSONObject().put("queue",org.json.JSONArray(queue)).put("repeat",playback.state.repeat).put("shuffle",playback.state.shuffle).put("order",org.json.JSONArray(queue.map{it.optString("id")})).put("temporary",playback.snapshot.optBoolean("temporary")))})
-            else ExpandedPlayerScreen(playback.state,art?.image?:SmoothPlayerHandoff.source?.takeIf{it.frame.state.id==playback.state.id}?.frame?.art,nextArt?.image,background,base,text,intent.getStringExtra("origin")?:"Onda Player",motion,
+            else {ExpandedPlayerScreen(playback.state,art?.image?:SmoothPlayerHandoff.source?.takeIf{it.frame.state.id==playback.state.id}?.frame?.art,nextArt?.image,background,base,text,intent.getStringExtra("origin")?:"Onda Player",motion,
                 onAction={action->when(action){
                     "lyrics"->lyricsOpen=!lyricsOpen
                     "more"->tools.open("more")
@@ -105,7 +106,9 @@ class OndaPlayerActivity:ComponentActivity() {
                     "shuffle"->hub.command("shuffle_toggle")
                     "repeat"->hub.command("queue",JSONObject().put("repeat",when(playback.state.repeat){"off"->"all";"all"->"one";else->"off"}))
                     else->hub.command(action)
-                }},onSeek={hub.command("seek",JSONObject().put("position",it))},onClose={finish()},lyrics=if(lyricsOpen)tools.lyrics else null,coverStyle=intent.getStringExtra("coverStyle")?:"cover",previous=neighborFrame(previous,previousArt?.image),next=neighborFrame(playback.next,nextArt?.image),direction=playback.direction,source=SmoothPlayerHandoff.source)
+                }},onSeek={hub.command("seek",JSONObject().put("position",it))},onClose={finish()},lyrics=if(lyricsOpen)tools.lyrics else null,coverStyle=intent.getStringExtra("coverStyle")?:"cover",previous=neighborFrame(previous,previousArt?.image),next=neighborFrame(playback.next,nextArt?.image),direction=playback.direction,source=SmoothPlayerHandoff.source,alreadyExpanded=playerShown)
+                SideEffect{playerShown=true}
+            }
             tools.Surface(playback,art?.image,text,base,theme){lyricsOpen=!lyricsOpen}
         }}
     }
