@@ -43,13 +43,13 @@ import kotlin.math.min
 class PlaybackService : MediaSessionService() {
 
   companion object {
-    @JvmField @Volatile @JvmStatic var instance: PlaybackService? = null
-    @JvmField @Volatile @JvmStatic var snapshot: String = "{}"
-    @JvmField @Volatile @JvmStatic var queueSnapshot: String = "[]"
+    @JvmField @Volatile var instance: PlaybackService? = null
+    @JvmField @Volatile var snapshot: String = "{}"
+    @JvmField @Volatile var queueSnapshot: String = "[]"
     @JvmField val ACTION_SHUFFLE: String = "onda.shuffle"
     @JvmField val ACTION_FAVORITE: String = "onda.favorite"
-    @JvmField @Volatile @JvmStatic var pendingSleepDeadline: Long = 0
-    @JvmField @Volatile @JvmStatic var pendingSleepAfterTrack: Boolean = false
+    @JvmField @Volatile var pendingSleepDeadline: Long = 0
+    @JvmField @Volatile var pendingSleepAfterTrack: Boolean = false
     const val NOTIFICATION = 8
 
     @JvmStatic
