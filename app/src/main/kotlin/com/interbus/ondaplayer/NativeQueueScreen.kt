@@ -19,6 +19,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.*
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.unit.*
@@ -54,7 +56,7 @@ internal object NativeQueueEdits {
     var settlingId by remember{mutableStateOf<String?>(null)}
     val currentIndex=queue.indexOfFirst{it.optString("id")==playback.state.id}
     val upcoming=if(currentIndex>=0)queue.drop(currentIndex+1) else queue
-    val upcomingIds=remember(upcoming){upcoming.map{it.optString("id")}.toSet()}
+    val upcomingIds by rememberUpdatedState(upcoming.map{it.optString("id")}.toSet())
     val duration=remember(upcoming){upcoming.sumOf{it.optDouble("duration",0.0)}.toLong()}
     var adding by remember{mutableStateOf(false)}
     var rowMenu by remember{mutableStateOf<String?>(null)}
@@ -102,6 +104,8 @@ internal object NativeQueueEdits {
             }
         }
     }
+    val handleBounds=remember{mutableMapOf<String,androidx.compose.ui.geometry.Rect>()}
+    var listCoordinates by remember{mutableStateOf<androidx.compose.ui.layout.LayoutCoordinates?>(null)}
     val liveTrackId=playback.state.id
     Column(Modifier.fillMaxSize().background(base).padding(horizontal=16.dp)){
         Row(Modifier.fillMaxWidth().padding(top=10.dp,bottom=14.dp),verticalAlignment=Alignment.CenterVertically){
@@ -120,9 +124,28 @@ internal object NativeQueueEdits {
             QueuePill(if(playback.state.repeat=="one")"↻  Repetir faixa" else "↻  Repetir fila",text,playback.state.repeat!="off"){action("repeat")}
         }
         PlayerText("A SEGUIR DE ${origin.uppercase()}",text.copy(alpha=.6f),12,true,Modifier.padding(top=12.dp,bottom=14.dp))
-        LazyColumn(state=list,modifier=Modifier.weight(1f)){
+        LazyColumn(state=list,modifier=Modifier.weight(1f).onGloballyPositioned{listCoordinates=it}.pointerInput(Unit){
+            awaitEachGesture{
+                val down=awaitFirstDown(requireUnconsumed=false,pass=PointerEventPass.Initial)
+                val root=listCoordinates?.localToRoot(down.position)
+                val id=root?.let{point->handleBounds.entries.firstOrNull{it.key in upcomingIds&&it.value.contains(point)}?.key}
+                if(id!=null){
+                    var total=0f;var locked=false;var finished=false
+                    try{while(true){
+                        val p=awaitPointerEvent(PointerEventPass.Initial).changes.firstOrNull{it.id==down.id}?:break
+                        if(p.isConsumed)break
+                        if(!p.pressed){if(locked){p.consume();endDrag(true);finished=true};break}
+                        val delta=p.positionChange().y;total+=delta
+                        val starting=!locked&&abs(total)>viewConfiguration.touchSlop
+                        if(starting){beginDrag(id);locked=true}
+                        if(locked){p.consume();moveDrag(if(starting)total else delta)}
+                    }}finally{if(locked&&!finished)endDrag(false)}
+                }
+            }
+        }){
             items(upcoming,key={it.optString("id")}){track->
                 val id=track.optString("id")
+                DisposableEffect(id){onDispose{handleBounds.remove(id)}}
                 Row(Modifier.animateItem(fadeInSpec=tween(if(motion)180 else 0),placementSpec=if(draggedId==id||settlingId==id)null else if(motion)spring(stiffness=Spring.StiffnessMediumLow) else snap(),fadeOutSpec=tween(if(motion)180 else 0)).zIndex(if(draggedId==id||settlingId==id)1f else 0f).graphicsLayer{
                     translationY=if(draggedId==id){val row=list.layoutInfo.visibleItemsInfo.firstOrNull{it.key==id};if(row!=null)dragCenter-row.offset-row.size/2f else 0f}else if(settlingId==id)releaseOffset else 0f
                 }.shadow(if(draggedId==id)6.dp else 0.dp,RoundedCornerShape(14.dp)).background(if(draggedId==id)lerp(base,text,.08f)else Color.Transparent,RoundedCornerShape(14.dp)).fillMaxWidth().height(62.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)){
@@ -133,21 +156,7 @@ internal object NativeQueueEdits {
                         CustomAccessibilityAction("Mover para cima"){val i=upcoming.indexOfFirst{it.optString("id")==id};if(i>0)update(NativeQueueEdits.move(queue,id,upcoming[i-1].optString("id")));true},
                         CustomAccessibilityAction("Mover para baixo"){val i=upcoming.indexOfFirst{it.optString("id")==id};if(i>=0&&i+1<upcoming.size)update(NativeQueueEdits.move(queue,id,upcoming[i+1].optString("id")));true},
                         CustomAccessibilityAction("Remover da fila"){update(NativeQueueEdits.remove(queue,id));true})
-                    }.clickable(onClickLabel="Opções desta faixa"){rowMenu=id}.pointerInput(id){
-                        awaitEachGesture{
-                            val down=awaitFirstDown(requireUnconsumed=false);var total=androidx.compose.ui.geometry.Offset.Zero;var locked=false;var finished=false
-                            try{
-                                while(true){val event=awaitPointerEvent();val p=event.changes.firstOrNull{it.id==down.id}?:break
-                                    if(p.isConsumed)break
-                                    if(!p.pressed){if(locked){p.consume();endDrag(true);finished=true};break}
-                                    val delta=p.positionChange();total+=delta
-                                    val starting=!locked&&abs(total.y)>viewConfiguration.touchSlop&&abs(total.y)>abs(total.x)
-                                    if(starting){beginDrag(id);locked=true}
-                                    if(locked){p.consume();moveDrag(if(starting)total.y else delta.y)}
-                                }
-                            }finally{if(locked&&!finished)endDrag(false)}
-                        }
-                    },contentAlignment=Alignment.Center){ToolGlyph("drag",text.copy(alpha=.6f),Modifier.size(18.dp))}
+                    } .onGloballyPositioned{handleBounds[id]=it.boundsInRoot()}.clickable(onClickLabel="Opções desta faixa"){rowMenu=id},contentAlignment=Alignment.Center){ToolGlyph("drag",text.copy(alpha=.6f),Modifier.size(18.dp))}
                 }
             }
             item{PlayerToolButton("Adicionar músicas",text){adding=true}}

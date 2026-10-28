@@ -135,7 +135,7 @@ private val PlayerTitleFont=FontFamily(Font(R.font.inter_tight))
         }
         val hero=handoff!=null&&lyrics==null&&progress<.999f
         Column(Modifier.fillMaxSize().drawWithContent{clipRect(bounds.left,bounds.top,bounds.right,bounds.bottom){this@drawWithContent.drawContent()}}.graphicsLayer{alpha=((progress-.2f)/.8f).coerceIn(0f,1f)}.padding(horizontal=20.dp)) {
-            PlayerHeader(origin,text,onAction,close,compact)
+            PlayerHeader(origin,text,onAction,close,compact,lyrics==null)
             val artwork:@Composable (Modifier,Dp)->Unit={modifier,side->
                 Crossfade(lyrics!=null,modifier=modifier,animationSpec=tween(if(enabled)240 else 0),label="Cover lyrics") {showLyrics->
                     if(showLyrics)PlayerLyricsPanel(state,art,lyrics?:PlayerLyricText(),text,Modifier.fillMaxSize(),onSeek,onAction,bounds={lyricsBounds=it.translate(-rootInRoot)},speed=lyricsSpeed,advancing=lyricsAdvancing)
@@ -164,7 +164,7 @@ private val PlayerTitleFont=FontFamily(Font(R.font.inter_tight))
     }
 }
 
-@Composable private fun PlayerHeader(origin:String,text:Color,action:(String)->Unit,close:()->Unit,compact:Boolean=false) {
+@Composable private fun PlayerHeader(origin:String,text:Color,action:(String)->Unit,close:()->Unit,compact:Boolean=false,showLyrics:Boolean=true) {
     Column(horizontalAlignment=Alignment.CenterHorizontally) {
         Box(Modifier.padding(top=8.dp).size(36.dp,4.dp).background(text.copy(alpha=.3f),RoundedCornerShape(2.dp)))
         Row(Modifier.fillMaxWidth().height(if(compact)44.dp else 52.dp),verticalAlignment=Alignment.CenterVertically){
@@ -173,7 +173,7 @@ private val PlayerTitleFont=FontFamily(Font(R.font.inter_tight))
                 PlayerText("TOCANDO DE",text.copy(alpha=.65f),10)
                 PlayerText(origin,text,13)
             }
-            Box(Modifier.size(48.dp,44.dp).clip(RoundedCornerShape(22.dp)).background(text.copy(alpha=.12f)).clickable(interactionSource=remember{MutableInteractionSource()},indication=null,role=Role.Button,onClickLabel="Letras"){action("lyrics")}.semantics{contentDescription="Letras"},contentAlignment=Alignment.Center){PlayerText("Letras",text,10,true)}
+            if(showLyrics)Box(Modifier.size(48.dp,44.dp).clip(RoundedCornerShape(22.dp)).background(text.copy(alpha=.12f)).clickable(interactionSource=remember{MutableInteractionSource()},indication=null,role=Role.Button,onClickLabel="Letras"){action("lyrics")}.semantics{contentDescription="Letras"},contentAlignment=Alignment.Center){PlayerText("Letras",text,10,true)}else Spacer(Modifier.size(48.dp,44.dp))
         }
     }
 }

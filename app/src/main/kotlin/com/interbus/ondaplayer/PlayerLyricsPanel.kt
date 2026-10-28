@@ -17,6 +17,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.*
 import androidx.compose.ui.*
+import androidx.compose.ui.semantics.*
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Rect
@@ -90,7 +91,7 @@ internal data class PlayerLyricText(val text:String="",val source:String="",val 
             if(compact){PlayerIcon("more","Mais opções",text){action("more")};PlayerIcon(if(state.favorite)"heart-filled" else "heart","Favorito",text){action("favorite")}}
             else {ToolGlyph("wave",text.copy(alpha=.65f),Modifier.size(18.dp));Spacer(Modifier.width(8.dp))}
             PlayerText("LETRAS",text.copy(alpha=.65f),if(compact)9 else 13,true,Modifier.weight(1f))
-            PlayerIcon("more","Opções das letras",text){action("lyrics-options")}
+            Box(Modifier.size(48.dp,44.dp).clickable(role=androidx.compose.ui.semantics.Role.Button,onClickLabel="Configurações .LRC"){action("lyrics-options")}.semantics{contentDescription="Configurações .LRC"},contentAlignment=Alignment.Center){PlayerText(".LRC",text,13,true)}
             PlayerIcon("close","Voltar à capa",text){action("close-lyrics")}
         }
         BoxWithConstraints(Modifier.weight(1f).fillMaxWidth().onGloballyPositioned{bounds(it.boundsInRoot())}) {
