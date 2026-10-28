@@ -47,7 +47,9 @@ final class ExplorerRepository extends SQLiteOpenHelper {
     SQLiteDatabase db=getWritableDatabase();String key=key(item.getJSONObject("location"));
     if("remove".equals(action))db.delete("saved","folder=?",new String[]{key});
     else if("save".equals(action)||"pin".equals(action)){
-      JSONObject record=new JSONObject().put("name",item.optString("name","Pasta")).put("location",new JSONObject(key)).put("pinned",item.optBoolean("pinned"));
+      boolean included="save".equals(action);
+      if(!included)try(Cursor existing=db.rawQuery("SELECT payload FROM saved WHERE folder=?",new String[]{key})){if(existing.moveToFirst())included=new JSONObject(existing.getString(0)).optBoolean("included",true);}
+      JSONObject record=new JSONObject().put("name",item.optString("name","Pasta")).put("location",new JSONObject(key)).put("pinned",item.optBoolean("pinned")).put("included",included);
       if(item.has("trail"))record.put("trail",item.getJSONArray("trail"));
       ContentValues v=new ContentValues();v.put("folder",key);v.put("payload",record.toString());db.insertWithOnConflict("saved",null,v,SQLiteDatabase.CONFLICT_REPLACE);
     }else throw new IllegalArgumentException("Unknown folder action");
