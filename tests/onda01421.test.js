@@ -87,12 +87,12 @@ test('regras nativas: aleatório preserva a faixa atual e volta à ordem; fade e
 });
 
 test('notificação: Aleatório e Favoritar preservados pela MediaSession3; temporizador usa o mesmo volume',()=>{
-  const service=java('PlaybackService.java');
-  assert.match(service,/new SessionCommand\(ACTION_SHUFFLE/);assert.match(service,/new SessionCommand\(ACTION_FAVORITE/);
+  const service=read('app/src/main/kotlin/com/interbus/ondaplayer/PlaybackService.kt');
+  assert.match(service,/SessionCommand\(ACTION_SHUFFLE/);assert.match(service,/SessionCommand\(ACTION_FAVORITE/);
   assert.match(service,/onCustomCommand/);assert.match(service,/setMediaButtonPreferences/);
-  assert.match(service,/sleepGain\*fadeGain\*equalizer\.volumeScale\(\)/,"timer, fade (0.200) e margem do EQ no mesmo volume");
+  assert.match(service,/sleepGain\s*\*\s*fadeGain\s*\*\s*equalizer!!\.volumeScale\(\)/,"timer, fade (0.200) e margem do EQ no mesmo volume");
   assert.match(service,/pauseAtEnd\(sleepAfterTrack\)/);
-  assert.match(service,/extends MediaSessionService/);assert.doesNotMatch(service,/new MediaPlayer/);
+  assert.match(service,/: MediaSessionService\(\)/);assert.doesNotMatch(service,/new MediaPlayer/);
   for(const icon of ['ic_notify_shuffle','ic_notify_shuffle_on','ic_notify_favorite','ic_notify_favorite_on'])assert.match(read(`app/src/main/res/drawable/${icon}.xml`),/<vector/);
   const activity=java('MainActivity.java');
   assert.match(activity,/public String consumeNativeModes\(\)/);assert.match(activity,/public String pendingSleep\(\)/);
