@@ -1,7 +1,7 @@
 package com.interbus.ondaplayer;
 
 /** Lossy latest-window PCM tap. Single audio writer; reader never blocks the audio thread. */
-final class SpectrumTap {
+public final class SpectrumTap {
   static final int SIZE=1024,CAPACITY=4096;
   private final short[] ring=new short[CAPACITY*2];
   private volatile long sequence,frames,stamp,lease;
