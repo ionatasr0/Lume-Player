@@ -109,6 +109,8 @@ jobs:
           ONDA_QA_OUTPUT: app/build/reports/browser-stage5
           ONDA_EXPLORER_REPORT: app/build/reports/browser-stage5/explorer3-performance.json
         run: |
+          node tests/integration/compose-library-browser.cjs
+          node tests/integration/compose-home-browser.cjs
           node tests/integration/interface-fluidity-browser.cjs
           node tests/integration/interface-motion-browser.cjs
           node tests/integration/pastas103-browser.cjs

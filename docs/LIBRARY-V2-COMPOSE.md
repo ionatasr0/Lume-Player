@@ -51,3 +51,17 @@ O teste antigo explorer2-browser.cjs ainda procurava um menu inline removido na 
 - Os testes Kotlin exercitam composição/interações reais, busca focada, toque longo, pedidos lazy, listas de 10 mil registros, descarte de páginas de outra geração/sessão e limite de metadados durante rolagem longa.
 - Testes existentes do catálogo/sincronização e de persistência permanecem responsáveis por idempotência, arquivos indisponíveis, retorno de permissões, favoritos, playlists, reinício e conservação dos IDs. Não foi introduzido formato novo de dados.
 - Sem instalação física, Galaxy M34, áudio real/FLAC no dispositivo, reprodução com tela bloqueada/Bluetooth, medição de FPS/latência, teste de TalkBack ou comparação completa de pixels das superfícies sobrepostas. O APK precisa dessa rodada no aparelho antes da aprovação definitiva.
+
+## Resultado final da validação local — 28/10/2026
+
+- `npm test`: **331 aprovados, zero falhas**.
+- `npm run test:integration`: aprovado.
+- `python3 build.py` com JDK 17: **BUILD SUCCESSFUL**; `assembleDebug`, `assembleRelease`, `testDebugUnitTest` e `lintDebug` concluídos. **285 testes Android**, zero falhas, erros ou ignorados; lint com **zero erros**, 99 avisos e um hint.
+- Navegador Chromium: `compose-library-browser.cjs`, `compose-home-browser.cjs`, `compose-player-browser.cjs`, `library-catalog-browser.cjs`, `library-engine-browser.cjs`, `v2-library-browser.cjs`, `v2-menus-browser.cjs` e `explorer2-browser.cjs` aprovados. A Home mantém nove combinações de tema/tamanho, três transformações e seis retornos animados. A Biblioteca nova passou incluindo busca global e play explícito após retornar da busca.
+- Assinatura APK v2 e zipalign verificados. Isolamento debug/release conferido pelo build.py. Assets `app.js`, `android-library-v2.css` e `android-compose-library.js` dentro do APK são idênticos aos arquivos entregues; presença das classes novas, ComposeHomeHost e NativeMiniHost no DEX confirmada.
+- APK local para instalação: `Onda-Player-Library-V2-Compose.apk`, **16.848.722 bytes**, mesma chave de teste existente. O arquivo `Onda-Player-1.0.3.apk` gerado pelo pipeline é idêntico a ele nesta compilação local.
+- SHA-256 local: `e06a52a8568e79fdda97991710fce873f03e011500023496afab229a5bef0f94`.
+
+O workflow remoto continua publicando `Onda-Player-APK` e `Onda-Gradle-Reports`, agora incluindo os testes de integração da Biblioteca e da Home Compose. Uma compilação remota pode produzir hash diferente: seu próprio SHA256SUMS.txt é a referência daquele artefato. Estes resultados são locais; a execução remota deve ser consultada separadamente. Não houve merge na main.
+
+Esta é uma entrega experimental verificável, com a rodada física descrita acima ainda pendente; não constitui aprovação definitiva de desempenho, áudio em segundo plano ou fidelidade das superfícies sobrepostas em hardware.
