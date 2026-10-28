@@ -42,11 +42,11 @@ internal data class PlayerLyricText(val text:String="",val source:String="",val 
     val lines=remember(lyrics.text){PlayerLyrics.parse(lyrics.text)}
     // Interpolate only the presentation clock between real service snapshots. Never seek audio here.
     val clock=remember(state.id){mutableLongStateOf((state.position*1000).toLong())}
-    LaunchedEffect(state.id,state.position,advancing,speed,state.duration){
-        val anchor=SystemClock.elapsedRealtime();val start=(state.position*1000).toLong()
-        do{val elapsed=if(advancing)((SystemClock.elapsedRealtime()-anchor).coerceAtMost(750)*speed.coerceIn(.5f,2f)).toLong() else 0L
-            clock.longValue=(start+elapsed).coerceAtLeast(0).let{if(state.duration>0)it.coerceAtMost((state.duration*1000).toLong()) else it}
-            if(!advancing)break;delay(50)
+    LaunchedEffect(state.id,state.position,state.sampledAtMs,advancing,speed,state.duration){
+        val anchor=state.sampledAtMs.takeIf{it>0}?:SystemClock.elapsedRealtime();val start=(state.position*1000).toLong()
+        do{
+            clock.longValue=PlayerLyricClock.position(start,anchor,SystemClock.elapsedRealtime(),speed,advancing,(state.duration*1000).toLong())
+            if(!advancing)break;delay(16)
         }while(isActive)
     }
     val cue by remember(lines,lyrics.shift){derivedStateOf{
@@ -91,6 +91,7 @@ internal data class PlayerLyricText(val text:String="",val source:String="",val 
             else {ToolGlyph("wave",text.copy(alpha=.65f),Modifier.size(18.dp));Spacer(Modifier.width(8.dp))}
             PlayerText("LETRAS",text.copy(alpha=.65f),if(compact)9 else 13,true,Modifier.weight(1f))
             PlayerIcon("more","Opções das letras",text){action("lyrics-options")}
+            PlayerIcon("close","Voltar à capa",text){action("close-lyrics")}
         }
         BoxWithConstraints(Modifier.weight(1f).fillMaxWidth().onGloballyPositioned{bounds(it.boundsInRoot())}) {
             val anchor=maxHeight*.25f

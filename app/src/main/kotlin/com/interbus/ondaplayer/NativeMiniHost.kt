@@ -27,6 +27,7 @@ import kotlin.math.roundToInt
 /** One stable native view above the web navigation shell; geometry only crosses the bridge. */
 class NativeMiniHost(private val activity:MainActivity,root:FrameLayout,private val web:WebView){
     private var theme by mutableStateOf("dark")
+    private var presentationActive by mutableStateOf(false)
     private var allowMotion by mutableStateOf(true)
     private var coverBounds=androidx.compose.ui.geometry.Rect.Zero
     private val preferences=activity.getSharedPreferences("onda_native_player_ui",0)
@@ -37,16 +38,16 @@ class NativeMiniHost(private val activity:MainActivity,root:FrameLayout,private 
         val visual=rememberPlayerVisual(activity,playback,256)
         val art=visual.frame.art
         val previous=playback.previousTrack()
-        val previousArt=rememberTrackArt(activity,previous,768)
-        val nextArt=rememberTrackArt(activity,playback.next,768)
-        val motion=smoothMotion(allowMotion)&&!SmoothPlayerHandoff.expanded
+        val previousArt=rememberPreparedTrackArt(activity,previous,768)
+        val nextArt=rememberPreparedTrackArt(activity,playback.next,768)
+        val motion=smoothMotion(allowMotion)&&presentationActive&&!SmoothPlayerHandoff.expanded
 
         val palette=OndaPalette.forTheme(theme)
         if(collapsed)Box(Modifier.fillMaxSize(),contentAlignment=Alignment.CenterEnd){Box(Modifier.width(32.dp).fillMaxHeight().clip(RoundedCornerShape(topStart=32.dp,bottomStart=32.dp)).background(Color(palette.surface3)).clickable(onClickLabel="Restaurar miniplayer"){collapse(false)},contentAlignment=Alignment.Center){PlayerText("‹",Color(palette.text),24,true)}}
         else NativeMiniplayer(playback.state,art,Color(palette.text),Color(palette.surface3),Color(palette.brand),{action->NativePlayerSession.get(activity).command(action)},{
             prepareHandoff()
             activity.openNativeMusicSurface(false)
-        },{activity.openNativeMusicSurface(true)},{collapse(true)},neighborFrame(previous,previousArt?.image),neighborFrame(playback.next,nextArt?.image),playback.direction,motion,{coverBounds=it},visual.frame)
+        },{activity.openNativeMusicSurface(true)},{collapse(true)},neighborFrame(previous,previousArt.art?.image,previousArt.ready),neighborFrame(playback.next,nextArt.art?.image,nextArt.ready),playback.direction,motion,{coverBounds=it},visual.frame)
     }}
     fun prepareHandoff(){
         val playback=NativePlayerSession.get(activity).state.value
@@ -63,6 +64,7 @@ class NativeMiniHost(private val activity:MainActivity,root:FrameLayout,private 
             active=width>0&&height>0
             if(active)view.layoutParams=FrameLayout.LayoutParams(width,height).apply{leftMargin=x;topMargin=y}
         }
+        presentationActive=active
         view.visibility=if(active)View.VISIBLE else View.GONE
     }.onFailure{view.visibility=View.GONE}}}
     fun destroy(){view.disposeComposition()}

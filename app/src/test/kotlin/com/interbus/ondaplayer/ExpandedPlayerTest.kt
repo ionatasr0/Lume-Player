@@ -120,6 +120,6 @@ class ExpandedPlayerTest {
         val state=ExpandedPlayerState.read(JSONObject("{\"id\":\"one\",\"position\":12,\"duration\":200,\"playing\":true}"),JSONObject("{\"title\":\"FLAC real\",\"format\":\"flac\"}"),null)
         assertEquals(0xffff0000.toInt(),PlayerArtworkPalette.average(intArrayOf(0xffff0000.toInt(),0x0000ff00)))
         assertEquals(0xff000000.toInt(),PlayerArtworkPalette.average(intArrayOf()))
-        assertEquals("FLAC · LOSSLESS",state.quality);assertEquals(12f,state.position);assertEquals("Fim da fila",state.nextTitle)
+        assertEquals("FLAC",state.quality);assertEquals(12f,state.position);assertEquals("Fim da fila",state.nextTitle)
     }
 }

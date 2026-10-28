@@ -569,6 +569,7 @@ public final class PlaybackService extends MediaSessionService {
       snapshot=new JSONObject().put("id",current!=null?current.optString("id"):"").put("playing",isPlaying())
         .put("buffering",playWhenReady&&player.getPlaybackState()==Player.STATE_BUFFERING)
         .put("position",position()/1000.0).put("duration",duration()/1000.0).put("volume",volume).put("muted",muted)
+        .put("sampledAtMs",SystemClock.elapsedRealtime())
         .put("video",current!=null&&current.optBoolean("video")).put("error",error).put("repeat",repeat)
         .put("shuffle",shuffle).put("temporary",temporaryQueue).put("favorite",favorite()).put("modesChanged",NativeModeStore.pending(this)).put("sleep",sleepState()).put("speed",speed(this)).put("boost",boost(this)).put("fade",fadeEnabled).put("fadeMs",fadeMs).toString();
       // Atualizações periódicas (posição) só vão ao WebView com o app na tela; ao voltar, onResume publica o estado.

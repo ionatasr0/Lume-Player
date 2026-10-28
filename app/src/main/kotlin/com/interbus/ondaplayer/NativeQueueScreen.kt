@@ -3,7 +3,13 @@ package com.interbus.ondaplayer
 import androidx.compose.foundation.*
 import androidx.compose.animation.*
 import androidx.compose.animation.core.*
-import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
+import androidx.compose.foundation.gestures.*
+import androidx.compose.ui.input.pointer.*
+import androidx.compose.ui.draw.shadow
+import kotlin.math.abs
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.*
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -33,15 +39,69 @@ internal object NativeQueueEdits {
 @Composable internal fun NativeQueueScreen(playback:NativePlayback,text:Color,base:Color,origin:String,close:()->Unit,
     action:(String)->Unit,seek:(Long)->Unit,select:(JSONObject)->Unit,replace:(List<JSONObject>)->Unit){
     val context=LocalContext.current
-    var queue by remember(playback.queue){mutableStateOf(playback.queue)}
+    val motion=LocalPlayerMotion.current
+    var queue by remember{mutableStateOf(playback.queue)}
+    var draggedId by remember{mutableStateOf<String?>(null)}
+    var dragCenter by remember{mutableFloatStateOf(0f)}
+    var originalQueue by remember{mutableStateOf(playback.queue)}
+    var dragCurrent by remember{mutableStateOf("")}
+    var pendingOrder by remember{mutableStateOf<List<String>?>(null)}
+    var baseOrder by remember{mutableStateOf(emptyList<String>())}
+    val authoritative by rememberUpdatedState(playback.queue)
+    val scope=rememberCoroutineScope()
+    var releaseOffset by remember{mutableFloatStateOf(0f)}
+    var settleJob by remember{mutableStateOf<kotlinx.coroutines.Job?>(null)}
+    var settlingId by remember{mutableStateOf<String?>(null)}
     val currentIndex=queue.indexOfFirst{it.optString("id")==playback.state.id}
     val upcoming=if(currentIndex>=0)queue.drop(currentIndex+1) else queue
-    val duration=upcoming.sumOf{it.optDouble("duration",0.0)}.toLong()
+    val upcomingIds=remember(upcoming){upcoming.map{it.optString("id")}.toSet()}
+    val duration=remember(upcoming){upcoming.sumOf{it.optDouble("duration",0.0)}.toLong()}
     var adding by remember{mutableStateOf(false)}
     var rowMenu by remember{mutableStateOf<String?>(null)}
     val list=rememberLazyListState()
-    fun update(value:List<JSONObject>){queue=value;replace(value)}
-    val motion=LocalPlayerMotion.current
+    fun ids(value:List<JSONObject>)=value.map{it.optString("id")}
+    fun update(value:List<JSONObject>){baseOrder=ids(authoritative);pendingOrder=ids(value);queue=value;replace(value)}
+    LaunchedEffect(playback.queue,playback.state.id){
+        val live=ids(playback.queue)
+        if(draggedId!=null){
+            if(live.toSet()!=ids(originalQueue).toSet()||playback.state.id!=dragCurrent){draggedId=null;queue=playback.queue;pendingOrder=null}
+        }else if(pendingOrder==null||live==pendingOrder||(live.toSet()!=baseOrder.toSet()&&live.toSet()!=pendingOrder?.toSet())){
+            queue=playback.queue;pendingOrder=null
+        }
+    }
+    LaunchedEffect(pendingOrder){if(pendingOrder!=null){delay(2000);queue=authoritative;pendingOrder=null}}
+    fun moveAtFinger(){
+        val id=draggedId?:return
+        val target=list.layoutInfo.visibleItemsInfo.filter{val key=it.key;key is String&&key in upcomingIds}
+            .minByOrNull{abs(it.offset+it.size/2f-dragCenter)}?:return
+        if(target.key!=id)queue=NativeQueueEdits.move(queue,id,target.key.toString())
+    }
+    val beginDrag by rememberUpdatedState<(String)->Unit>({id->
+        list.layoutInfo.visibleItemsInfo.firstOrNull{it.key==id}?.let{row->
+            settleJob?.cancel();settlingId=null;originalQueue=queue;dragCurrent=playback.state.id;dragCenter=row.offset+row.size/2f;draggedId=id
+        }
+    })
+    val moveDrag by rememberUpdatedState<(Float)->Unit>({delta->if(draggedId!=null){dragCenter+=delta;moveAtFinger()}})
+    val endDrag by rememberUpdatedState<(Boolean)->Unit>({commit->
+        val id=draggedId
+        if(id!=null){
+            val row=list.layoutInfo.visibleItemsInfo.firstOrNull{it.key==id}
+            val offset=if(row!=null)dragCenter-row.offset-row.size/2f else 0f
+            releaseOffset=offset;settlingId=id;draggedId=null
+            if(commit){if(ids(queue)!=ids(originalQueue))update(queue)}else queue=originalQueue
+            settleJob=scope.launch{Animatable(offset).animateTo(0f,tween(if(motion)180 else 0)){releaseOffset=value};settlingId=null}
+        }
+    })
+    val edge=with(androidx.compose.ui.platform.LocalDensity.current){64.dp.toPx()}
+    LaunchedEffect(draggedId){
+        if(draggedId!=null){var last=withInfiniteAnimationFrameNanos{it}
+            while(isActive){val now=withInfiniteAnimationFrameNanos{it};val dt=((now-last)/1_000_000_000f).coerceIn(0f,.032f);last=now
+                val info=list.layoutInfo
+                val direction=when{dragCenter<edge->((dragCenter-edge)/edge).coerceAtLeast(-1f);dragCenter>info.viewportEndOffset-edge->((dragCenter-(info.viewportEndOffset-edge))/edge).coerceAtMost(1f);else->0f}
+                if(direction!=0f){list.scrollBy(direction*edge*12*dt);moveDrag(0f)}
+            }
+        }
+    }
     val liveTrackId=playback.state.id
     Column(Modifier.fillMaxSize().background(base).padding(horizontal=16.dp)){
         Row(Modifier.fillMaxWidth().padding(top=10.dp,bottom=14.dp),verticalAlignment=Alignment.CenterVertically){
@@ -63,7 +123,9 @@ internal object NativeQueueEdits {
         LazyColumn(state=list,modifier=Modifier.weight(1f)){
             items(upcoming,key={it.optString("id")}){track->
                 val id=track.optString("id")
-                Row(Modifier.animateItem(fadeInSpec=tween(if(motion)180 else 0),placementSpec=if(motion)spring(stiffness=Spring.StiffnessMediumLow) else snap(),fadeOutSpec=tween(if(motion)180 else 0)).fillMaxWidth().height(62.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)){
+                Row(Modifier.animateItem(fadeInSpec=tween(if(motion)180 else 0),placementSpec=if(draggedId==id||settlingId==id)null else if(motion)spring(stiffness=Spring.StiffnessMediumLow) else snap(),fadeOutSpec=tween(if(motion)180 else 0)).zIndex(if(draggedId==id||settlingId==id)1f else 0f).graphicsLayer{
+                    translationY=if(draggedId==id){val row=list.layoutInfo.visibleItemsInfo.firstOrNull{it.key==id};if(row!=null)dragCenter-row.offset-row.size/2f else 0f}else if(settlingId==id)releaseOffset else 0f
+                }.shadow(if(draggedId==id)6.dp else 0.dp,RoundedCornerShape(14.dp)).background(if(draggedId==id)lerp(base,text,.08f)else Color.Transparent,RoundedCornerShape(14.dp)).fillMaxWidth().height(62.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)){
                     Row(Modifier.weight(1f).clickable(onClickLabel="Reproduzir ${track.optString("title")}"){select(track)},verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)){
                         QueueArtwork(track,44);Column(Modifier.weight(1f)){PlayerText(track.optString("title"),text,15,true);PlayerText(track.optString("artist"),text.copy(alpha=.6f),13)}
                     }
@@ -71,7 +133,21 @@ internal object NativeQueueEdits {
                         CustomAccessibilityAction("Mover para cima"){val i=upcoming.indexOfFirst{it.optString("id")==id};if(i>0)update(NativeQueueEdits.move(queue,id,upcoming[i-1].optString("id")));true},
                         CustomAccessibilityAction("Mover para baixo"){val i=upcoming.indexOfFirst{it.optString("id")==id};if(i>=0&&i+1<upcoming.size)update(NativeQueueEdits.move(queue,id,upcoming[i+1].optString("id")));true},
                         CustomAccessibilityAction("Remover da fila"){update(NativeQueueEdits.remove(queue,id));true})
-                    }.clickable(onClickLabel="Opções desta faixa"){rowMenu=id}.pointerInput(id){var distance=0f;detectDragGesturesAfterLongPress(onDrag={change,drag->change.consume();distance+=drag.y;val row=list.layoutInfo.visibleItemsInfo.firstOrNull{it.key==id};val target=list.layoutInfo.visibleItemsInfo.firstOrNull{row!=null&&row.offset+row.size/2+distance in it.offset.toFloat()..(it.offset+it.size).toFloat()};if(target!=null&&target.key!=id){update(NativeQueueEdits.move(queue,id,target.key.toString()));distance=0f}},onDragEnd={distance=0f})},contentAlignment=Alignment.Center){ToolGlyph("drag",text.copy(alpha=.6f),Modifier.size(18.dp))}
+                    }.clickable(onClickLabel="Opções desta faixa"){rowMenu=id}.pointerInput(id){
+                        awaitEachGesture{
+                            val down=awaitFirstDown(requireUnconsumed=false);var total=androidx.compose.ui.geometry.Offset.Zero;var locked=false;var finished=false
+                            try{
+                                while(true){val event=awaitPointerEvent();val p=event.changes.firstOrNull{it.id==down.id}?:break
+                                    if(p.isConsumed)break
+                                    if(!p.pressed){if(locked){p.consume();endDrag(true);finished=true};break}
+                                    val delta=p.positionChange();total+=delta
+                                    val starting=!locked&&abs(total.y)>viewConfiguration.touchSlop&&abs(total.y)>abs(total.x)
+                                    if(starting){beginDrag(id);locked=true}
+                                    if(locked){p.consume();moveDrag(if(starting)total.y else delta.y)}
+                                }
+                            }finally{if(locked&&!finished)endDrag(false)}
+                        }
+                    },contentAlignment=Alignment.Center){ToolGlyph("drag",text.copy(alpha=.6f),Modifier.size(18.dp))}
                 }
             }
             item{PlayerToolButton("Adicionar músicas",text){adding=true}}

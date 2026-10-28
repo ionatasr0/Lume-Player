@@ -34,7 +34,7 @@ internal fun smoothDirection(old:NativePlayback,id:String,queue:List<org.json.JS
     if(old.queue.map{it.optString("id")}!=queue.map{it.optString("id")})return 0
     return if(old.next?.optString("id")==id)1 else 0
 }
-internal data class SmoothFrame(val state:ExpandedPlayerState,val art:ImageBitmap?=null)
+internal data class SmoothFrame(val state:ExpandedPlayerState,val art:ImageBitmap?=null,val artReady:Boolean=true)
 @Stable internal class SmoothDeckState(frame:SmoothFrame) {
     val shown=mutableStateOf(frame)
     val incoming=mutableStateOf<SmoothFrame?>(null)
@@ -43,9 +43,11 @@ internal data class SmoothFrame(val state:ExpandedPlayerState,val art:ImageBitma
     val width=mutableFloatStateOf(1f)
     val neutral=mutableFloatStateOf(1f)
     val neutralOld=mutableStateOf<SmoothFrame?>(null)
+    val left=mutableStateOf<SmoothFrame?>(null)
+    val right=mutableStateOf<SmoothFrame?>(null)
 }
 
-/** Presentation only. Each committed gesture sends one command; the service ID wins. */
+/** Freeze outgoing/neighbor slots through the acknowledgement; promote only at the same position. */
 @Composable internal fun SmoothTrackDeck(frame:SmoothFrame,previous:SmoothFrame?,next:SmoothFrame?,direction:Int,
     modifier:Modifier=Modifier,motion:Boolean=LocalPlayerMotion.current,onStep:(Int)->Unit,controller:SmoothDeckState?=null,content:@Composable (SmoothFrame)->Unit) {
     val density=LocalDensity.current.density;val scope=rememberCoroutineScope()
@@ -53,22 +55,34 @@ internal data class SmoothFrame(val state:ExpandedPlayerState,val art:ImageBitma
     var width by deck.width;var shown by deck.shown;var incoming by deck.incoming
     var incomingDirection by deck.incomingDirection;var offset by deck.offset;var neutral by deck.neutral
     var pending by remember{mutableIntStateOf(0)};var expected by remember{mutableStateOf("")}
+    var dragging by remember{mutableStateOf(false)}
+    var frozenPrevious by remember{mutableStateOf(previous)};var frozenNext by remember{mutableStateOf(next)}
     var job by remember{mutableStateOf<Job?>(null)}
     val latestStep by rememberUpdatedState(onStep);val latestFrame by rememberUpdatedState(frame)
     val latestPrevious by rememberUpdatedState(previous);val latestNext by rememberUpdatedState(next)
-    suspend fun settle(target:Float){if(!motion){offset=target;return};Animatable(offset).animateTo(target,tween(240,easing=FastOutSlowInEasing)){offset=value}}
-    SideEffect{if(shown.state.id==frame.state.id)shown=frame;if(incoming?.state?.id==frame.state.id)incoming=frame}
+    suspend fun settle(target:Float){if(!motion){offset=target;return};Animatable(offset).animateTo(target,tween(230,easing=FastOutSlowInEasing)){offset=value}}
+    SideEffect{
+        if(shown.state.id==frame.state.id)shown=frame
+        if(incoming?.state?.id==frame.state.id)incoming=frame
+        if(frozenPrevious?.state?.id==previous?.state?.id&&previous?.artReady==true)frozenPrevious=previous
+        if(frozenNext?.state?.id==next?.state?.id&&next?.artReady==true)frozenNext=next
+    }
     LaunchedEffect(frame.state.id){
         job?.cancel()
         job=scope.launch{
-            neutral=1f;deck.neutralOld.value=null
             if(shown.state.id!=frame.state.id){
-                if(pending!=0&&expected==frame.state.id){val d=pending;shown=frame;offset+=d*width;pending=0;incoming=null;settle(0f)}
-                else {pending=0;val d=direction
-                    if(d!=0&&motion){incoming=frame;incomingDirection=d;settle(-d*width);shown=latestFrame;offset=0f;incoming=null}
-                    else {val old=shown;shown=frame;incoming=null;offset=0f;if(motion){deck.neutralOld.value=old;neutral=0f;Animatable(0f).animateTo(1f,tween(200)){neutral=value};deck.neutralOld.value=null}}
+                val d=if(pending!=0&&expected==frame.state.id)pending else direction
+                pending=0;expected=""
+                if(d!=0&&motion){
+                    incoming=frame;incomingDirection=d;neutral=1f;deck.neutralOld.value=null
+                    settle(-d*width)
+                    ensureActive();shown=incoming?:frame;offset=0f;incoming=null
+                }else{
+                    val old=shown;shown=frame;incoming=null;offset=0f
+                    if(motion){deck.neutralOld.value=old;neutral=0f;Animatable(0f).animateTo(1f,tween(200)){neutral=value};deck.neutralOld.value=null}
                 }
-            }else if(incoming!=null){incoming=null;settle(0f)}
+                pending=0;expected="";dragging=false
+            }
         }
     }
     Box(modifier.clipToBounds().onSizeChanged{width=it.width.toFloat().coerceAtLeast(1f)}.testTag("smooth-deck").pointerInput(motion){
@@ -77,27 +91,43 @@ internal data class SmoothFrame(val state:ExpandedPlayerState,val art:ImageBitma
             if(pending!=0)return@awaitEachGesture
             val tracker=VelocityTracker();tracker.addPosition(down.uptimeMillis,down.position)
             var total=androidx.compose.ui.geometry.Offset.Zero;var locked=false;var cancelled=false;var initialOffset=0f
-            try {
-            while(true){val event=awaitPointerEvent();val p=event.changes.firstOrNull{it.id==down.id}?:break
-                if(p.isConsumed){cancelled=true;break};tracker.addPosition(p.uptimeMillis,p.position);if(!p.pressed)break
-                total+=p.positionChange()
-                if(!locked){if(abs(total.y)>viewConfiguration.touchSlop&&abs(total.y)>abs(total.x)){cancelled=true;break}
-                    if(abs(total.x)>viewConfiguration.touchSlop&&abs(total.x)>abs(total.y)*1.2f){job?.cancel()
-                        if(incoming!=null){shown=latestFrame;offset+=incomingDirection*width;incoming=null}
-                        neutral=1f;deck.neutralOld.value=null;initialOffset=offset;locked=true}}
-                if(locked){val neighbor=if(total.x<0)latestNext else latestPrevious;offset=((initialOffset+total.x)*(if(neighbor==null).18f else 1f)).coerceIn(-width,width);p.consume()}
-            }
-            if(locked){val d=if(cancelled)0 else smoothSwipeDirection(offset,width,tracker.calculateVelocity().x,density);val neighbor=if(d>0)latestNext else latestPrevious
-                if(d!=0&&neighbor!=null&&neighbor.state.id!=shown.state.id){pending=d;expected=neighbor.state.id;latestStep(d);job=scope.launch{settle(-d*width);delay(1500);if(pending!=0){pending=0;settle(0f)}}}
-                else job=scope.launch{settle(0f)}
-            }
-            } catch(cancel:CancellationException){if(locked){pending=0;job=scope.launch{settle(0f)}};throw cancel}
+            try{
+                while(true){val event=awaitPointerEvent();val p=event.changes.firstOrNull{it.id==down.id}?:break
+                    if(p.isConsumed){cancelled=true;break};tracker.addPosition(p.uptimeMillis,p.position);if(!p.pressed)break
+                    total+=p.positionChange()
+                    if(!locked){
+                        if(abs(total.y)>viewConfiguration.touchSlop&&abs(total.y)>abs(total.x)){cancelled=true;break}
+                        if(abs(total.x)>viewConfiguration.touchSlop&&abs(total.x)>abs(total.y)*1.2f){
+                            job?.cancel()
+                            // Rebase an interrupted transition without changing the pixels under the finger.
+                            if(incoming!=null){shown=incoming!!;offset+=incomingDirection*width;incoming=null}
+                            frozenPrevious=latestPrevious;frozenNext=latestNext;dragging=true
+                            neutral=1f;deck.neutralOld.value=null;initialOffset=offset;locked=true
+                        }
+                    }
+                    if(locked){val neighbor=if(total.x<0)frozenNext else frozenPrevious
+                        offset=((initialOffset+total.x)*(if(neighbor==null||!neighbor.artReady).18f else 1f)).coerceIn(-width,width);p.consume()}
+                }
+                if(locked){dragging=false
+                    val d=if(cancelled)0 else smoothSwipeDirection(total.x,width,tracker.calculateVelocity().x,density)
+                    val neighbor=if(d>0)frozenNext else frozenPrevious
+                    if(d!=0&&neighbor!=null&&neighbor.state.id!=shown.state.id){
+                        pending=d;expected=neighbor.state.id
+                        if(neighbor.artReady){incoming=neighbor;incomingDirection=d}
+                        latestStep(d)
+                        job=scope.launch{settle(if(neighbor.artReady)-d*width else 0f);delay(1500);if(pending!=0){pending=0;expected="";incoming=null;settle(0f)}}
+                    }else job=scope.launch{settle(0f);incoming=null}
+                }
+            }catch(cancel:CancellationException){if(locked){dragging=false;pending=0;job=scope.launch{settle(0f);incoming=null}};throw cancel}
         }
     }){
-        val left=if(incomingDirection<0&&incoming!=null)incoming else previous;val right=if(incomingDirection>0&&incoming!=null)incoming else next
-        if(offset>0&&left!=null)Box(Modifier.fillMaxSize().graphicsLayer{translationX=offset-width}){content(left)}
-        if(offset<0&&right!=null)Box(Modifier.fillMaxSize().graphicsLayer{translationX=offset+width}){content(right)}
-        deck.neutralOld.value?.let{old->Box(Modifier.fillMaxSize().graphicsLayer{alpha=if(shown.art==null)1f-neutral else 1f}){content(old)}}
+        val frozen=dragging||pending!=0||incoming!=null||offset!=0f
+        val left=if(incomingDirection<0&&incoming!=null)incoming else if(frozen)frozenPrevious else previous
+        val right=if(incomingDirection>0&&incoming!=null)incoming else if(frozen)frozenNext else next
+        SideEffect{deck.left.value=left;deck.right.value=right}
+        if(offset>0&&left?.artReady==true)Box(Modifier.fillMaxSize().graphicsLayer{translationX=offset-width}){content(left)}
+        if(offset<0&&right?.artReady==true)Box(Modifier.fillMaxSize().graphicsLayer{translationX=offset+width}){content(right)}
+        deck.neutralOld.value?.let{old->Box(Modifier.fillMaxSize().graphicsLayer{alpha=1f}){content(old)}}
         Box(Modifier.fillMaxSize().graphicsLayer{translationX=offset;alpha=neutral}){content(shown)}
     }
 }
@@ -121,8 +151,8 @@ internal object SmoothPlayerHandoff {
 /** Metadata follows the very same fraction and frozen tuple as the artwork deck. */
 @Composable internal fun SmoothDeckMetadata(deck:SmoothDeckState,previous:SmoothFrame?,next:SmoothFrame?,content:@Composable (ExpandedPlayerState)->Unit){
     val incoming=deck.incoming.value
-    val left=if(deck.incomingDirection.intValue<0&&incoming!=null)incoming else previous
-    val right=if(deck.incomingDirection.intValue>0&&incoming!=null)incoming else next
+    val left=deck.left.value?:previous
+    val right=deck.right.value?:next
     val fraction=deck.offset.floatValue/deck.width.floatValue
     Box(Modifier.fillMaxWidth().clipToBounds()){
         if(fraction>0&&left!=null)Box(Modifier.fillMaxWidth().graphicsLayer{translationX=(fraction-1)*size.width}){content(left.state)}

@@ -84,8 +84,8 @@ class OndaPlayerActivity:ComponentActivity() {
         val visual=rememberPlayerVisual(this@OndaPlayerActivity,playback,1024)
         val art=visual.takeIf{it.frame.state.id==playback.state.id}?.frame?.art
         val previous=playback.previousTrack()
-        val previousArt=rememberTrackArt(this@OndaPlayerActivity,previous,768)
-        val nextArt=rememberTrackArt(this@OndaPlayerActivity,playback.next,768)
+        val previousArt=rememberPreparedTrackArt(this@OndaPlayerActivity,previous,768)
+        val nextArt=rememberPreparedTrackArt(this@OndaPlayerActivity,playback.next,768)
         val style=intent.getStringExtra("background")?:"dynamic"
         val intensity=if(style=="off")0f else if(style=="reduced").3f else if(light).35f else .75f
         val target=remember(base,visual.accent,intensity){var color=lerp(base,visual.accent?:base,intensity);if(!light)while(color.luminance()>.16f)color=lerp(Color.Black,color,.9f);color}
@@ -95,9 +95,10 @@ class OndaPlayerActivity:ComponentActivity() {
         val background by animateColorAsState(target,tween(if(motion)380 else 0),label="Cover palette")
         CompositionLocalProvider(LocalPlayerMotion provides (motion&&started)){
         Box(Modifier.fillMaxSize().systemBarsPadding()){
-            ExpandedPlayerScreen(playback.state,art?:SmoothPlayerHandoff.source?.takeIf{it.frame.state.id==playback.state.id}?.frame?.art,nextArt?.image,background,base,text,intent.getStringExtra("origin")?:"Onda Player",motion,
+            ExpandedPlayerScreen(playback.state,art?:SmoothPlayerHandoff.source?.takeIf{it.frame.state.id==playback.state.id}?.frame?.art,nextArt.art?.image,background,base,text,intent.getStringExtra("origin")?:"Onda Player",motion,
                 onAction={action->if(!queueBlocking)when(action){
                     "lyrics"->lyricsOpen=!lyricsOpen
+                    "close-lyrics"->lyricsOpen=false
                     "more"->tools.open("more")
                     "lyrics-options","share-lyrics","info"->tools.open(action)
                     "queue"->queueOpen=true
@@ -105,7 +106,7 @@ class OndaPlayerActivity:ComponentActivity() {
                     "shuffle"->hub.command("shuffle_toggle")
                     "repeat"->hub.command("queue",JSONObject().put("repeat",when(playback.state.repeat){"off"->"all";"all"->"one";else->"off"}))
                     else->hub.command(action)
-                }},onSeek={if(!queueBlocking)hub.command("seek",JSONObject().put("position",it))},onClose={if(!queueBlocking)finish()},lyrics=if(lyricsOpen)tools.lyrics else null,coverStyle=intent.getStringExtra("coverStyle")?:"cover",previous=neighborFrame(previous,previousArt?.image),next=neighborFrame(playback.next,nextArt?.image),direction=playback.direction,source=SmoothPlayerHandoff.source,alreadyExpanded=playerShown,visualFrame=visual.frame,foreground=started,active=!queueBlocking,lyricsSpeed=playback.snapshot.optDouble("speed",1.0).toFloat(),lyricsAdvancing=started&&!queueBlocking&&playback.snapshot.optBoolean("playing")&&!playback.snapshot.optBoolean("buffering"))
+                }},onSeek={if(!queueBlocking)hub.command("seek",JSONObject().put("position",it))},onClose={if(!queueBlocking)finish()},lyrics=if(lyricsOpen)tools.lyrics else null,coverStyle=intent.getStringExtra("coverStyle")?:"cover",previous=neighborFrame(previous,previousArt.art?.image,previousArt.ready),next=neighborFrame(playback.next,nextArt.art?.image,nextArt.ready),direction=playback.direction,source=SmoothPlayerHandoff.source,alreadyExpanded=playerShown,visualFrame=visual.frame,foreground=started,active=!queueBlocking,lyricsSpeed=playback.snapshot.optDouble("speed",1.0).toFloat(),lyricsAdvancing=started&&!queueBlocking&&playback.snapshot.optBoolean("playing")&&!playback.snapshot.optBoolean("buffering"))
             SideEffect{playerShown=true}
             SmoothQueueLayer(queueTransition,motion,base){NativeQueueScreen(playback,text,base,intent.getStringExtra("origin")?:"Onda Player",{queueOpen=false},{action->when(action){
                 "shuffle"->hub.command("shuffle_toggle")

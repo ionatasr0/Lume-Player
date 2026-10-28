@@ -6,6 +6,7 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.withInfiniteAnimationFrameNanos
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.*
 import androidx.compose.foundation.gestures.*
@@ -17,6 +18,9 @@ import androidx.compose.ui.*
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.layout.onSizeChanged
+import kotlinx.coroutines.isActive
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.*
@@ -44,15 +48,15 @@ import kotlin.math.roundToLong
 internal data class ExpandedPlayerState(
     val id:String="",val title:String="",val artist:String="",val quality:String="",
     val playing:Boolean=false,val favorite:Boolean=false,val shuffle:Boolean=false,val repeat:String="off",
-    val position:Float=0f,val duration:Float=0f,val nextTitle:String="Fim da fila",val nextArtist:String=""
+    val position:Float=0f,val duration:Float=0f,val nextTitle:String="Fim da fila",val nextArtist:String="",val sampledAtMs:Long=0
 ) {
     companion object {
         fun read(snapshot:JSONObject,track:JSONObject,next:JSONObject?)=ExpandedPlayerState(
-            snapshot.optString("id"),track.optString("title"),track.optString("artist"),track.optString("format").uppercase().let{if(it=="FLAC")"FLAC · LOSSLESS" else it},
+            snapshot.optString("id"),track.optString("title"),track.optString("artist"),PlayerAudioQuality.label(track),
             (snapshot.optBoolean("playing")||snapshot.optBoolean("buffering")),snapshot.optBoolean("favorite"),snapshot.optBoolean("shuffle"),snapshot.optString("repeat","off"),
             snapshot.optDouble("position",0.0).toFloat().takeIf{it.isFinite()}?.coerceAtLeast(0f)?:0f,
             snapshot.optDouble("duration",0.0).toFloat().takeIf{it.isFinite()}?.coerceAtLeast(0f)?:0f,
-            next?.optString("title")?:"Fim da fila",next?.optString("artist").orEmpty())
+            next?.optString("title")?:"Fim da fila",next?.optString("artist").orEmpty(),snapshot.optLong("sampledAtMs"))
     }
 }
 internal fun playerSeekMillis(fraction:Float,duration:Float):Long =
@@ -260,6 +264,7 @@ private val PlayerTitleFont=FontFamily(Font(R.font.inter_tight))
                 "play"->triangle(.2f,.85f)
                 "pause"->{line(.35f,.2f,.35f,.8f);line(.65f,.2f,.65f,.8f)}
                 "down"->{line(.2f,.35f,.5f,.65f);line(.5f,.65f,.8f,.35f)}
+                "close"->{line(.2f,.2f,.8f,.8f);line(.8f,.2f,.2f,.8f)}
                 "more"->listOf(.15f,.5f,.85f).forEach{drawCircle(ink,stroke,Offset(it*w,.5f*h))}
                 "next"->{triangle(.1f,.75f);line(.85f,.15f,.85f,.85f)}
                 "previous"->{triangle(.8f,.2f);line(.1f,.15f,.1f,.85f)}
@@ -274,10 +279,29 @@ private val PlayerTitleFont=FontFamily(Font(R.font.inter_tight))
 }
 private fun clock(seconds:Float):String {val s=seconds.toInt().coerceAtLeast(0);return "%d:%02d".format(s/60,s%60)}
 
-/** Single-line overflow only; static text keeps its natural width and accessibility label. */
-@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
+/** A frame-clock translation: progress/metadata snapshots cannot restart the title animation. */
 @Composable internal fun PlayerMarquee(value:String,color:Color,size:Int,bold:Boolean=false,modifier:Modifier=Modifier){
     val motion=LocalPlayerMotion.current
-    BasicText(value,modifier.then(if(motion)Modifier.basicMarquee(iterations=Int.MAX_VALUE,initialDelayMillis=1400,repeatDelayMillis=1000,velocity=26.dp) else Modifier),
-        style=TextStyle(color=color,fontSize=size.sp,fontFamily=if(bold)PlayerTitleFont else PlayerFont,fontWeight=if(bold)FontWeight.ExtraBold else FontWeight.Normal,lineHeight=(size+4).sp),maxLines=1,softWrap=false,overflow=if(motion)TextOverflow.Clip else TextOverflow.Ellipsis)
+    val density=LocalDensity.current.density
+    var viewport by remember{mutableIntStateOf(0)}
+    var textWidth by remember(value,size,bold){mutableIntStateOf(0)}
+    var offset by remember(value){mutableFloatStateOf(0f)}
+    val gap=36*density
+    val overflow=textWidth>viewport&&viewport>0
+    LaunchedEffect(value,overflow,viewport,textWidth,motion,density){
+        offset=0f
+        if(motion&&overflow){
+            var last=withInfiniteAnimationFrameNanos{it}
+            var reading=0f
+            while(kotlinx.coroutines.currentCoroutineContext().isActive){withInfiniteAnimationFrameNanos{now->
+                val elapsed=((now-last)/1_000_000_000f).coerceIn(0f,.05f);last=now
+                if(reading<.65f)reading+=elapsed else offset=(offset+elapsed*42*density)%(textWidth+gap)
+            }}
+        }
+    }
+    val style=TextStyle(color=color,fontSize=size.sp,fontFamily=if(bold)PlayerTitleFont else PlayerFont,fontWeight=if(bold)FontWeight.ExtraBold else FontWeight.Normal,lineHeight=(size+4).sp)
+    Box(modifier.fillMaxWidth().clipToBounds().onSizeChanged{viewport=it.width}){
+        BasicText(value,Modifier.graphicsLayer{translationX=if(motion&&overflow)-offset else 0f}.then(if(motion)Modifier.wrapContentWidth(Alignment.Start,unbounded=true)else Modifier.fillMaxWidth()),style=style,maxLines=1,softWrap=false,overflow=if(motion)TextOverflow.Clip else TextOverflow.Ellipsis,onTextLayout={textWidth=it.size.width})
+        if(motion&&overflow)BasicText(value,Modifier.graphicsLayer{translationX=textWidth+gap-offset}.wrapContentWidth(Alignment.Start,unbounded=true).clearAndSetSemantics{},style=style,maxLines=1,softWrap=false)
+    }
 }

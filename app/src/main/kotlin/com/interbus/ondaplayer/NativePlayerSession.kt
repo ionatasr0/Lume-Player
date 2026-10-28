@@ -133,24 +133,31 @@ internal object NativePlayerArt {
 }
 
 @Composable internal fun rememberTrackArt(context:Context,track:JSONObject?,size:Int):NativePlayerArt.Art? {
+    return rememberPreparedTrackArt(context,track,size).art
+}
+@Composable internal fun rememberPreparedTrackArt(context:Context,track:JSONObject?,size:Int):ArtResolution {
     val id=track?.optString("id").orEmpty();val revision=track?.optString("lastModified").orEmpty()+track?.optString("fileSize").orEmpty()
-    return key(id,revision,size){val art by produceState<NativePlayerArt.Art?>(NativePlayerArt.peek(track)){value=NativePlayerArt.load(context,track,size)};art}
+    return key(id,revision,size){
+        val initial=remember{NativePlayerArt.peek(track)}
+        val art by produceState(ArtResolution(initial,initial!=null||id.isBlank())){value=ArtResolution(NativePlayerArt.load(context,track,size)?:initial,true)}
+        art
+    }
 }
 internal fun NativePlayback.previousTrack():JSONObject? {
     val index=queue.indexOfFirst{it.optString("id")==state.id}
     return when{index>0->queue[index-1];index==0&&queue.size>1->queue.last();else->null}
 }
-internal fun neighborFrame(track:JSONObject?,art:ImageBitmap?):SmoothFrame?=track?.let{SmoothFrame(ExpandedPlayerState(id=it.optString("id"),title=it.optString("title"),artist=it.optString("artist"),quality=it.optString("format").uppercase().let{format->if(format=="FLAC")"FLAC · LOSSLESS" else format}),art)}
+internal fun neighborFrame(track:JSONObject?,art:ImageBitmap?,ready:Boolean=true):SmoothFrame?=track?.let{SmoothFrame(ExpandedPlayerState(id=it.optString("id"),title=it.optString("title"),artist=it.optString("artist"),quality=PlayerAudioQuality.label(it)),art,ready)}
 
 internal data class PlayerVisual(val frame:SmoothFrame,val accent:Color?,val key:String)
-private data class ArtResolution(val art:NativePlayerArt.Art?,val ready:Boolean)
+internal data class ArtResolution(val art:NativePlayerArt.Art?,val ready:Boolean)
 /** Commit metadata/art/palette as one visual tuple; transport remains the live service state. */
-@Composable internal fun rememberPlayerVisual(context:Context,playback:NativePlayback,size:Int,load:suspend (JSONObject,Int)->NativePlayerArt.Art?={track,limit->NativePlayerArt.load(context,track,limit)}):PlayerVisual {
+@Composable internal fun rememberPlayerVisual(context:Context,playback:NativePlayback,size:Int,cached:(JSONObject)->NativePlayerArt.Art?={NativePlayerArt.peek(it)},load:suspend (JSONObject,Int)->NativePlayerArt.Art?={track,limit->NativePlayerArt.load(context,track,limit)}):PlayerVisual {
     val track=playback.track;val id=playback.state.id
     val revision="$id|${track.optString("lastModified")}|${track.optString("fileSize")}"
     val resolution=key(revision,size){
-        val initial=remember{NativePlayerArt.peek(track)}
-        val result by produceState(ArtResolution(initial,initial!=null||id.isBlank())){value=ArtResolution(load(track,size),true)}
+        val initial=remember{cached(track)}
+        val result by produceState(ArtResolution(initial,initial!=null||id.isBlank())){value=ArtResolution(load(track,size)?:initial,true)}
         result
     }
     var visual by remember{mutableStateOf(PlayerVisual(SmoothFrame(playback.state,resolution.art?.image),resolution.art?.accent,revision))}
