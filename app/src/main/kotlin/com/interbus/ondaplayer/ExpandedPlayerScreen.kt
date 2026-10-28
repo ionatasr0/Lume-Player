@@ -195,10 +195,10 @@ private val PlayerTitleFont=FontFamily(Font(R.font.inter_tight))
     }
 }
 @Composable internal fun PlayerNext(s:ExpandedPlayerState,art:ImageBitmap?,text:Color,bg:Color,height:Int,onClick:()->Unit) {
-    Row(Modifier.fillMaxWidth().height(height.dp).clip(RoundedCornerShape(22.dp)).background(text.copy(alpha=.08f)).clickable(role=Role.Button,onClickLabel="Próximas músicas",onClick=onClick).padding(horizontal=10.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)){
+    Row(Modifier.fillMaxWidth().height(height.dp).clip(RoundedCornerShape(22.dp)).background(text.copy(alpha=.08f)).clickable(role=Role.Button,onClickLabel="Próximas músicas",onClick=onClick).semantics{contentDescription="Abrir fila"}.padding(horizontal=10.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)){
         Box(Modifier.size(if(height==44)28.dp else 44.dp).clip(RoundedCornerShape(10.dp)).background(bg)){if(art!=null)Image(art,null,Modifier.fillMaxSize(),contentScale=ContentScale.Crop)}
-        Column(Modifier.weight(1f)){PlayerText("PRÓXIMA FAIXA",text.copy(alpha=.6f),10);PlayerText(s.nextTitle,text,13,true)}
-        PlayerIcon("queue","Abrir fila",text){onClick()}
+        Column(Modifier.weight(1f)){PlayerText("PRÓXIMA FAIXA",text.copy(alpha=.6f),10);PlayerText(s.nextTitle,text,13,true);if(s.nextArtist.isNotBlank())PlayerText(s.nextArtist,text.copy(alpha=.6f),12)}
+        ToolGlyph("queue",text,Modifier.size(22.dp))
     }
 }
 @Composable internal fun PlayerText(value:String,color:Color,size:Int,bold:Boolean=false,modifier:Modifier=Modifier) {

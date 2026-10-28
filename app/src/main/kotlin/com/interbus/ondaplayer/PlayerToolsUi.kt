@@ -34,7 +34,7 @@ internal val playerTools=listOf(
                 Row(Modifier.fillMaxWidth().height(66.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)){
                     Box(Modifier.size(48.dp).clip(RoundedCornerShape(12.dp)).background(base)){if(art!=null)Image(art,null,Modifier.fillMaxSize(),contentScale=ContentScale.Crop)}
                     Column(Modifier.weight(1f)){PlayerText(track.optString("title"),text,18,true);Spacer(Modifier.height(4.dp));PlayerText(track.optString("artist"),text.copy(alpha=.6f),14)}
-                    PlayerToolButton("×",text.copy(alpha=.6f),close)
+                    Box(Modifier.size(44.dp).clickable(onClickLabel="Fechar mais opções",onClick=close),contentAlignment=Alignment.Center){PlayerText("×",text.copy(alpha=.6f),26)}
                 }
                 ToolDivider(text)
                 LazyColumn(Modifier.weight(1f).fillMaxWidth(),contentPadding=PaddingValues(vertical=8.dp)){
@@ -44,14 +44,14 @@ internal val playerTools=listOf(
                     }}
                 }
                 ToolDivider(text)
-                Row(Modifier.padding(top=12.dp,bottom=12.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){ToolGlyph("speed",text,Modifier.size(18.dp));PlayerText("Velocidade",text,14,true)}
+                Row(Modifier.padding(top=10.dp,bottom=6.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){ToolGlyph("speed",text,Modifier.size(18.dp));PlayerText("Velocidade",text,14,true)}
                 Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp)){
                     for(value in listOf(.5f,.75f,1f,1.25f,1.5f,2f)){
                         val selected=kotlin.math.abs(speed-value)<.01f
                         Box(Modifier.weight(1f).height(46.dp).clip(RoundedCornerShape(18.dp)).background(if(selected)text else Color.Transparent).border(1.dp,text.copy(alpha=.055f),RoundedCornerShape(18.dp)).clickable(onClickLabel="Velocidade $value"){setSpeed(value)},contentAlignment=Alignment.Center){PlayerText(speedLabel(value),if(selected)panel else text,14,true)}
                     }
                 }
-                PlayerText(if(speed==1f)"Velocidade normal" else "Tocando em ${speedLabel(speed)}",text.copy(alpha=.55f),13,modifier=Modifier.padding(top=12.dp,bottom=10.dp))
+                PlayerText(if(speed==1f)"Velocidade normal" else "Tocando em ${speedLabel(speed)}",text.copy(alpha=.55f),13,modifier=Modifier.padding(top=8.dp,bottom=4.dp))
             }
         }
     }
@@ -78,6 +78,7 @@ internal fun speedLabel(value:Float)=value.toString().removeSuffix(".0").replace
         fun line(x:Float,y:Float,a:Float,b:Float)=drawLine(color,Offset(x*w,y*h),Offset(a*w,b*h),stroke,StrokeCap.Round)
         fun circle(x:Float,y:Float,r:Float)=drawCircle(color,r*w,Offset(x*w,y*h),style=androidx.compose.ui.graphics.drawscope.Stroke(stroke))
         when(kind){
+            "drag"->{line(.1f,.4f,.9f,.4f);line(.1f,.65f,.9f,.65f)}
             "eq"->{for((x,y)in listOf(.15f to .3f,.5f to .65f,.85f to .4f)){line(x,.1f,x,.9f);drawCircle(color,stroke*1.7f,Offset(x*w,y*h))}}
             "sleep"->{drawArc(color,30f,270f,false,Offset(.08f*w,.08f*h),androidx.compose.ui.geometry.Size(w*.8f,h*.8f),style=androidx.compose.ui.graphics.drawscope.Stroke(stroke));line(.65f,.1f,.9f,.1f);line(.9f,.1f,.65f,.4f);line(.65f,.4f,.9f,.4f)}
             "folder"->{drawPath(Path().apply{moveTo(.05f*w,.9f*h);lineTo(.05f*w,.2f*h);lineTo(.4f*w,.2f*h);lineTo(.52f*w,.35f*h);lineTo(.95f*w,.35f*h);lineTo(.95f*w,.9f*h);close()},color,style=androidx.compose.ui.graphics.drawscope.Stroke(stroke))}
