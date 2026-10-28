@@ -108,14 +108,14 @@ test('tela e estilos: Playlist e Mais no player, diálogos novos, Labs no Iníci
 });
 
 test('nativo: story vira JPEG 1080×1920, corte pelo Media3 Transformer, nada do usuário é alterado',()=>{
-  const share=java('NativeShare.java'),trim=java('NativeTrimmer.java'),saver=java('MediaSaver.java'),main=java('MainActivity.java'),service=java('PlaybackService.java');
+  const share=java('NativeShare.java'),trim=java('NativeTrimmer.java'),saver=java('MediaSaver.java'),main=java('MainActivity.java'),service=read('app/src/main/kotlin/com/interbus/ondaplayer/PlaybackService.kt');
   assert.match(share,/data:image\/jpeg;base64,/);assert.match(share,/STORY_WIDTH/);assert.match(share,/MediaSaver\.saveImage/);
   assert.match(trim,/setAudioMimeType\(MimeTypes\.AUDIO_AAC\)/);assert.match(trim,/ClippingConfiguration/);assert.match(trim,/setRemoveVideo\(true\)/);
   assert.match(trim,/OndaAudioController\.sourceUri/,'lê pelo mesmo caminho do player (sem cópia)');
   assert.match(saver,/RELATIVE_PATH/);assert.match(saver,/IS_PENDING/);assert.match(saver,/FOLDER="Onda"/);
   assert.doesNotMatch(saver,/\.delete\((?!uri)/,'só desfaz o próprio arquivo pendente');
   const tools=read('app/src/main/kotlin/com/interbus/ondaplayer/NativePlayerTools.kt');assert.match(tools,/share\.story\(/);assert.match(tools,/trimmer\.start\(/);assert.doesNotMatch(main,/public void (shareStory|trimAudio)\(/);assert.match(main,/@JavascriptInterface public double playbackSpeed\(\)/);
-  assert.match(service,/case "speed":/);assert.match(service,/setPlaybackSpeed\(speed\(this\)\)/);
+  assert.match(service,/"speed"\s*->/);assert.match(service,/setPlaybackSpeed\(speed\(this\)\)/);
   const manifest=read('app/src/main/AndroidManifest.xml');
   assert.match(manifest,/WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="28"/);assert.match(manifest,/WRITE_SETTINGS/);
   assert.match(read('app/build.gradle'),/media3-transformer:\$media3Version/);
