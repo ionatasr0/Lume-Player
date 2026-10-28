@@ -49,6 +49,20 @@ class PlayerSmoothV2Test{
   ui.onNodeWithContentDescription("Reordenar Song b").performTouchInput{down(center);moveBy(Offset(0f,-90f),160);cancel()}
   ui.waitForIdle();assertEquals(1,commits.size);assertEquals(listOf("a","c","d","b"),queue.map{it.optString("id")})
  }
+ @Test fun upwardDragKeepsTouchAcrossRowsAndCanImmediatelyReverse(){
+  var queue by mutableStateOf(listOf("a","b","c","d","e").map(::track));val commits=mutableListOf<List<String>>()
+  ui.runOnIdle{ui.activity.findViewById<ComposeView>(R.id.onda_compose_lab).setContent{
+   NativeQueueScreen(NativePlayback(ExpandedPlayerState("a","Song a",position=42f),queue.first(),queue),Color.White,Color.Black,"Library",{},{},{},{},{value->commits.add(value.map{it.optString("id")});queue=value})
+  }}
+  ui.waitForIdle();ui.mainClock.autoAdvance=false
+  val handle=ui.onNodeWithContentDescription("Reordenar Song e")
+  handle.performTouchInput{down(center);moveBy(Offset(0f,-35f),100)};ui.mainClock.advanceTimeBy(32)
+  repeat(4){handle.performTouchInput{moveBy(Offset(0f,-35f),80)};ui.mainClock.advanceTimeBy(32)}
+  assertTrue(commits.isEmpty());handle.performTouchInput{up()};ui.mainClock.advanceTimeBy(400);ui.mainClock.autoAdvance=true;ui.waitForIdle()
+  assertEquals(listOf("a","e","b","c","d"),queue.map{it.optString("id")})
+  ui.onNodeWithContentDescription("Reordenar Song e").performTouchInput{down(center);moveBy(Offset(0f,130f),200);up()}
+  ui.waitForIdle();assertEquals(2,commits.size);assertEquals("a",queue.first().optString("id"));assertTrue(queue.indexOfFirst{it.optString("id")=="e"}>1)
+ }
  @Test fun queueAutoScrollsWhileTheFingerWaitsAtTheEdge(){
   val queue=(0..80).map{track("$it")};val commits=mutableListOf<List<JSONObject>>()
   ui.runOnIdle{ui.activity.findViewById<ComposeView>(R.id.onda_compose_lab).setContent{
@@ -59,6 +73,17 @@ class PlayerSmoothV2Test{
   handle.performTouchInput{down(center);moveBy(Offset(0f,260f),300)};ui.mainClock.advanceTimeBy(800)
   handle.performTouchInput{up()};ui.mainClock.advanceTimeBy(400);ui.mainClock.autoAdvance=true;ui.waitForIdle()
   assertEquals(1,commits.size);assertTrue(commits.single().indexOfFirst{it.optString("id")=="4"}>8)
+ }
+ @Test fun queueAutoScrollsUpWithoutLosingTheCapturedHandle(){
+  val queue=(0..80).map{track("$it")};val commits=mutableListOf<List<JSONObject>>()
+  ui.runOnIdle{ui.activity.findViewById<ComposeView>(R.id.onda_compose_lab).setContent{
+   NativeQueueScreen(NativePlayback(ExpandedPlayerState("0","Song 0"),queue.first(),queue),Color.White,Color.Black,"Library",{},{},{},{},{commits.add(it)})
+  }}
+  ui.onNode(hasScrollToIndexAction()).performScrollToIndex(40);ui.waitForIdle();ui.mainClock.autoAdvance=false
+  val handle=ui.onNodeWithContentDescription("Reordenar Song 43")
+  handle.performTouchInput{down(center);moveBy(Offset(0f,-175f),300)};ui.mainClock.advanceTimeBy(800)
+  handle.performTouchInput{up()};ui.mainClock.advanceTimeBy(400);ui.mainClock.autoAdvance=true;ui.waitForIdle()
+  assertEquals(1,commits.size);assertTrue(commits.single().indexOfFirst{it.optString("id")=="43"}<39);assertEquals("0",commits.single().first().optString("id"))
  }
  @Test fun acknowledgementWithChangedNeighborsNeverExposesAnEmptyCoverFrame(){
   var frame by mutableStateOf(SmoothFrame(ExpandedPlayerState("b","B")))
@@ -104,7 +129,7 @@ class PlayerSmoothV2Test{
   ui.runOnIdle{ui.activity.findViewById<ComposeView>(R.id.onda_compose_lab).setContent{
    PlayerLyricsPanel(ExpandedPlayerState("a","Song","Artist"),null,PlayerLyricText("[00:00]Verse","LRC",false),Color.White,seek={seeks.add(it)},action={actions.add(it)})
   }}
-  ui.onNodeWithContentDescription("Voltar à capa").performClick();assertEquals(listOf("close-lyrics"),actions);assertTrue(seeks.isEmpty())
+  ui.onNodeWithContentDescription("Mais opções").performClick();ui.onNodeWithText(".LRC").performClick();ui.onNodeWithContentDescription("Voltar à capa").performClick();assertEquals(listOf("more","lyrics-options","close-lyrics"),actions);assertTrue(seeks.isEmpty())
  }
  @Test fun nativeTabMotionDoesNotChangeTheViewportAndHonorsDisabledMotion(){
   ui.runOnIdle{
@@ -122,14 +147,14 @@ class PlayerSmoothV2Test{
   var data by mutableStateOf(model.state.value!!.copy(motion=true))
   ui.runOnIdle{ui.activity.findViewById<ComposeView>(R.id.onda_compose_lab).setContent{LibraryScreen(data,{null},{_,_->},{})}}
   ui.waitForIdle();ui.mainClock.autoAdvance=false
-  ui.runOnIdle{data=data.copy(hub=false,title="Suas favoritas",filter="favorites",items=emptyMap(),total=0);androidx.compose.runtime.snapshots.Snapshot.sendApplyNotifications()}
-  ui.mainClock.advanceTimeBy(32);ui.onNodeWithText("Suas favoritas").assertExists()
+  ui.runOnIdle{data=data.copy(hub=false,title="Seu acervo",filter="all",items=emptyMap(),total=0);androidx.compose.runtime.snapshots.Snapshot.sendApplyNotifications()}
+  ui.mainClock.advanceTimeBy(32);ui.onNodeWithText("Seu acervo").assertExists()
   val entering=pixels()
   ui.mainClock.advanceTimeBy(300);ui.waitForIdle()
   val settled=pixels();val width=ui.activity.findViewById<ComposeView>(R.id.onda_compose_lab).width
   fun leftInk(pixels:IntArray):Int=(0 until width).firstOrNull{x->(0 until 85).any{y->val c=pixels[y*width+x];android.graphics.Color.red(c)>210&&android.graphics.Color.green(c)>210&&android.graphics.Color.blue(c)>210}}?:width
   assertTrue("Rendered content must slide while the layout margin stays fixed: ${leftInk(entering)} -> ${leftInk(settled)}",leftInk(entering)>leftInk(settled)+3)
-  assertEquals(20f,ui.onNodeWithText("Suas favoritas").getUnclippedBoundsInRoot().left.value,1f);ui.mainClock.autoAdvance=true
+  assertEquals(20f,ui.onNodeWithText("Seu acervo").getUnclippedBoundsInRoot().left.value,1f);ui.mainClock.autoAdvance=true
  }
  @Test fun lyricClockAccountsForSampleAgeSpeedBufferingSeekAndStaleSamples(){
   assertEquals(10750L,PlayerLyricClock.position(10000,1000,1500,1.5f,true))

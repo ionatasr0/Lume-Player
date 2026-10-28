@@ -105,9 +105,9 @@ function init(){
  const home=await page.evaluate(()=>nativeHomes.at(-1));assert.equal(home.active,true);assert.equal(home.transition.to,'home');assert.equal(home.transition.motion,true);
  await page.locator('#section-files').click();await page.waitForTimeout(100);v=await current();assert.equal(v.transition.to,'files');assert.equal(v.transition.motion,true);assert.notEqual(v.transition.id,home.transition.id);
  await page.evaluate(()=>__ondaComposeLibraryAck(-1,false));assert.equal(await page.locator('body').evaluate(n=>n.classList.contains('compose-library-active')),true);
- await page.evaluate(()=>{const n=document.getElementById('settings-compose-library');n.checked=false;n.dispatchEvent(new Event('change'));});await page.waitForTimeout(80);
- assert.equal(await page.locator('#library').evaluate(n=>getComputedStyle(n).visibility),'visible');assert.equal(await page.evaluate(()=>nativeLibraries.at(-1).active),false);
- await page.evaluate(()=>{const n=document.getElementById('settings-compose-library');n.checked=true;n.dispatchEvent(new Event('change'));});await page.waitForTimeout(80);
+ assert.equal(await page.locator('#settings-compose-library').count(),0);
+ await page.evaluate(()=>localStorage.setItem('onda:library-compose','off'));await page.reload();await page.waitForTimeout(400);await page.locator('#section-files').click();await page.waitForFunction(()=>nativeLibraries.some(v=>v.active));
+ assert.equal(await page.evaluate(()=>nativeLibraries.filter(v=>v.active).at(-1).active),true);
  await page.evaluate(()=>__ondaComposeLibraryFailed());assert.equal(await page.locator('#library').evaluate(n=>getComputedStyle(n).visibility),'visible');
  assert.deepEqual(errors,[]);
  console.log(JSON.stringify({categories:6,themesAndSizes:9,tracks:210,pagedTail:true,search:true,favorite:true,playlistCreateStarDetail:true,pinDialog:true,artRasterContract:true,explicitPlayback:true,sourceIndicator:true,nativeMini:true,staleActionIgnored:true,staleAckIgnored:true,rollback:true,errors}));

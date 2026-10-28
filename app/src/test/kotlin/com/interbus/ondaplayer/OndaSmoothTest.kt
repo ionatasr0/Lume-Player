@@ -70,7 +70,7 @@ class OndaSmoothTest {
         var lyrics by mutableStateOf(false)
         val art=android.graphics.Bitmap.createBitmap(64,64,android.graphics.Bitmap.Config.ARGB_8888).apply{eraseColor(android.graphics.Color.RED)}.asImageBitmap()
         ui.runOnIdle{ui.activity.findViewById<ComposeView>(R.id.onda_compose_lab).setContent{
-            ExpandedPlayerScreen(state,art,null,Color(0xff33191b),Color.Black,Color.White,"Library",onAction={if(it=="lyrics")lyrics=!lyrics},onSeek={},onClose={},lyrics=if(lyrics)PlayerLyricText("[00:00]Current line\n[00:05]Next line","Embedded",false) else null)
+            ExpandedPlayerScreen(state,art,null,Color(0xff33191b),Color.Black,Color.White,"Library",onAction={if(it=="lyrics")lyrics=true else if(it=="close-lyrics")lyrics=false},onSeek={},onClose={},lyrics=if(lyrics)PlayerLyricText("[00:00]Current line\n[00:05]Next line","Embedded",false) else null)
         }}
         val rail=ui.onNodeWithContentDescription("Progresso").getUnclippedBoundsInRoot()
         val full=redPixels()
@@ -86,7 +86,7 @@ class OndaSmoothTest {
         ui.onNodeWithContentDescription("Letras").performClick();ui.waitForIdle()
         ui.onNodeWithText("Current line").assertIsDisplayed()
         assertEquals(rail,ui.onNodeWithContentDescription("Progresso").getUnclippedBoundsInRoot())
-        ui.onNodeWithContentDescription("Letras").performClick();ui.waitForIdle();ui.onNodeWithText("Song").assertIsDisplayed()
+        ui.onNodeWithContentDescription("Letras").assertDoesNotExist();ui.onNodeWithContentDescription("Voltar à capa").performClick();ui.waitForIdle();ui.onNodeWithText("Song").assertIsDisplayed()
     }
     @Test fun horizontalArtworkCannotDismissAndVerticalArtworkCannotSkip(){
         val actions=mutableListOf<String>();var closed=false
