@@ -45,6 +45,7 @@ class ComposeHomeHost(private val activity: ComponentActivity, root: FrameLayout
     private var failed by mutableStateOf(false)
     private val compose = ComposeView(activity).apply {
         id = R.id.onda_compose_home
+        setBackgroundColor(android.graphics.Color.TRANSPARENT)
         visibility = View.VISIBLE
         setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
     }
@@ -192,6 +193,7 @@ private fun color(raw: String): Color {
 }
 
 internal class HomeContentViewport(context:android.content.Context):FrameLayout(context){
+    init{setBackgroundColor(android.graphics.Color.TRANSPARENT)}
     var chrome:android.graphics.RectF?=null
     var radius=28f
     override fun dispatchDraw(canvas:android.graphics.Canvas){

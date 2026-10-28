@@ -50,3 +50,5 @@ body.reduce-motion #player-bar,body.reduce-motion #collapsed-player{transition:n
 /* Geometry placeholders only. The native music build has one Compose miniplayer. */
 body.native-player-chrome #player-bar,body.native-player-chrome #collapsed-player{visibility:hidden!important;pointer-events:none!important}
 body.native-mini-collapsed{--player-clearance:48px!important}
+/* Native music chrome must never leave a second opaque dock behind the Compose surface. */
+html[data-theme] body.native-player-chrome .bottom-dock.has-standalone-nav{background:transparent!important;border:0!important;box-shadow:none!important}
