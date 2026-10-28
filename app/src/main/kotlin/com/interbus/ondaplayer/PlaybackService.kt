@@ -395,7 +395,7 @@ class PlaybackService : MediaSessionService() {
     }
   }
 
-  override fun onGetSession(info: MediaSession.ControllerInfo): MediaSession? = session
+  override fun onGetSession(info: MediaSession.ControllerInfo?): MediaSession? = session
 
   private fun restoreBookmark() {
     val saved = NativeSessionStore.read(this)
