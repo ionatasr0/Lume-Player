@@ -56,38 +56,46 @@ class OndaPlayerActivity:ComponentActivity() {
         androidx.core.view.WindowCompat.setDecorFitsSystemWindows(window,false)
         val theme=OndaTheme.clean(intent.getStringExtra("theme"))
         androidx.core.view.WindowCompat.getInsetsController(window,view).apply{isAppearanceLightStatusBars=theme=="light";isAppearanceLightNavigationBars=theme=="light"}
+        window.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(android.graphics.Color.TRANSPARENT))
+        @Suppress("DEPRECATION") overridePendingTransition(0,0)
+        SmoothPlayerHandoff.expanded=true
         view.setContent{Player(theme)}
     }
     override fun onSaveInstanceState(out:Bundle){super.onSaveInstanceState(out);out.putString("file_result",fileResult);out.putString("lyrics_target",pendingLyricsTrack);out.putBoolean("editor_playing",editorWasPlaying)}
-    override fun onDestroy(){if(::tools.isInitialized)tools.close();super.onDestroy()}
+    override fun onDestroy(){if(::tools.isInitialized)tools.close();if(!isChangingConfigurations){SmoothPlayerHandoff.expanded=false;SmoothPlayerHandoff.source=null};super.onDestroy()}
+    override fun finish(){super.finish();@Suppress("DEPRECATION") overridePendingTransition(0,0)}
     @Composable private fun Player(theme:String){
         val playback=observeNativePlayer(this)
         val hub=remember{NativePlayerSession.get(this)}
         LaunchedEffect(playback.snapshot.optString("error")){playback.snapshot.optString("error").takeIf{it.isNotBlank()}?.let{android.widget.Toast.makeText(this@OndaPlayerActivity,it,android.widget.Toast.LENGTH_LONG).show()}}
         val light=theme=="light";val palette=OndaPalette.forTheme(theme);val text=Color(palette.text);val base=Color(palette.background)
-        var lyricsOpen by rememberSaveable{mutableStateOf(false)}
+        var lyricsOpen by rememberSaveable{mutableStateOf(SmoothPlayerHandoff.lyricsOpen)}
+        SideEffect{SmoothPlayerHandoff.lyricsOpen=lyricsOpen}
         var queueOpen by rememberSaveable{mutableStateOf(intent.getBooleanExtra("queue",false))}
         SideEffect{tools.bind(playback)}
         DisposableEffect(lyricsOpen,queueOpen,tools.tool){
             val back=object:OnBackPressedCallback(lyricsOpen||queueOpen||tools.tool.isNotBlank()){override fun handleOnBackPressed(){if(tools.tool.isNotBlank())tools.tool="" else if(queueOpen)queueOpen=false else lyricsOpen=false}}
             onBackPressedDispatcher.addCallback(this@OndaPlayerActivity,back);onDispose{back.remove()}
         }
-        val art by produceState<NativePlayerArt.Art?>(null,playback.state.id,playback.track.optString("lastModified"),playback.track.optString("fileSize")){value=NativePlayerArt.load(this@OndaPlayerActivity,playback.track)}
-        val nextArt by produceState<NativePlayerArt.Art?>(null,playback.next?.optString("id"),playback.next?.optString("lastModified")){value=NativePlayerArt.load(this@OndaPlayerActivity,playback.next,192)}
+        val art=rememberTrackArt(this@OndaPlayerActivity,playback.track,1024)
+        val previous=playback.previousTrack()
+        val previousArt=rememberTrackArt(this@OndaPlayerActivity,previous,512)
+        val nextArt=rememberTrackArt(this@OndaPlayerActivity,playback.next,512)
         val style=intent.getStringExtra("background")?:"dynamic"
         val intensity=if(style=="off")0f else if(style=="reduced").3f else if(light).35f else .75f
         val target=remember(base,art?.accent,intensity){var color=lerp(base,art?.accent?:base,intensity);if(!light)while(color.luminance()>.16f)color=lerp(Color.Black,color,.9f);color}
         var started by remember{mutableStateOf(lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.STARTED))}
         DisposableEffect(Unit){val observer=androidx.lifecycle.LifecycleEventObserver{_,_->started=lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.STARTED)};lifecycle.addObserver(observer);onDispose{lifecycle.removeObserver(observer)}}
-        val motion=intent.getBooleanExtra("motion",true)&&started
+        val motion=smoothMotion(intent.getBooleanExtra("motion",true))&&started
         val background by animateColorAsState(target,tween(if(motion)380 else 0),label="Cover palette")
-        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(background,base))).systemBarsPadding()){
+        CompositionLocalProvider(LocalPlayerMotion provides motion){
+        Box(Modifier.fillMaxSize().systemBarsPadding()){
             if(queueOpen)NativeQueueScreen(playback,text,base,intent.getStringExtra("origin")?:"Onda Player",{queueOpen=false},{action->when(action){
                 "shuffle"->hub.command("shuffle_toggle")
                 "repeat"->hub.command("queue",JSONObject().put("repeat",when(playback.state.repeat){"off"->"all";"all"->"one";else->"off"}))
                 else->hub.command(action)
             }},{hub.command("seek",JSONObject().put("position",it))},{track->hub.select(track);hub.command("play")},{queue->hub.command("queue",JSONObject().put("queue",org.json.JSONArray(queue)).put("repeat",playback.state.repeat).put("shuffle",playback.state.shuffle).put("order",org.json.JSONArray(queue.map{it.optString("id")})).put("temporary",playback.snapshot.optBoolean("temporary")))})
-            else ExpandedPlayerScreen(playback.state,art?.image,nextArt?.image,background,base,text,intent.getStringExtra("origin")?:"Onda Player",motion,
+            else ExpandedPlayerScreen(playback.state,art?.image?:SmoothPlayerHandoff.source?.takeIf{it.frame.state.id==playback.state.id}?.frame?.art,nextArt?.image,background,base,text,intent.getStringExtra("origin")?:"Onda Player",motion,
                 onAction={action->when(action){
                     "lyrics"->lyricsOpen=!lyricsOpen
                     "more"->tools.open("more")
@@ -97,8 +105,8 @@ class OndaPlayerActivity:ComponentActivity() {
                     "shuffle"->hub.command("shuffle_toggle")
                     "repeat"->hub.command("queue",JSONObject().put("repeat",when(playback.state.repeat){"off"->"all";"all"->"one";else->"off"}))
                     else->hub.command(action)
-                }},onSeek={hub.command("seek",JSONObject().put("position",it))},onClose={finish()},lyrics=if(lyricsOpen)tools.lyrics else null,coverStyle=intent.getStringExtra("coverStyle")?:"cover")
+                }},onSeek={hub.command("seek",JSONObject().put("position",it))},onClose={finish()},lyrics=if(lyricsOpen)tools.lyrics else null,coverStyle=intent.getStringExtra("coverStyle")?:"cover",previous=neighborFrame(previous,previousArt?.image),next=neighborFrame(playback.next,nextArt?.image),direction=playback.direction,source=SmoothPlayerHandoff.source)
             tools.Surface(playback,art?.image,text,base,theme){lyricsOpen=!lyricsOpen}
-        }
+        }}
     }
 }

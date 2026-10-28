@@ -15,6 +15,8 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.*
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.ViewCompositionStrategy
 import androidx.compose.ui.semantics.*
@@ -25,19 +27,29 @@ import kotlin.math.roundToInt
 /** One stable native view above the web navigation shell; geometry only crosses the bridge. */
 class NativeMiniHost(private val activity:MainActivity,root:FrameLayout,private val web:WebView){
     private var theme by mutableStateOf("dark")
+    private var allowMotion by mutableStateOf(true)
     private val preferences=activity.getSharedPreferences("onda_native_player_ui",0)
     private var collapsed by mutableStateOf(preferences.getBoolean("miniCollapsed",false))
     private val view=ComposeView(activity).apply{id=R.id.onda_miniplayer_native;visibility=View.GONE;setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)}
     init {root.addView(view,FrameLayout.LayoutParams(1,1));view.setContent{
         val playback=observeNativePlayer(activity)
-        val art by produceState<NativePlayerArt.Art?>(null,playback.state.id,playback.track.optString("lastModified")){value=NativePlayerArt.load(activity,playback.track,256)}
+        val art=rememberTrackArt(activity,playback.track,256)
+        val previous=playback.previousTrack()
+        val previousArt=rememberTrackArt(activity,previous,256)
+        val nextArt=rememberTrackArt(activity,playback.next,256)
+        val motion=smoothMotion(allowMotion)&&!SmoothPlayerHandoff.expanded
+        var coverBounds by remember{mutableStateOf(androidx.compose.ui.geometry.Rect.Zero)}
         val palette=OndaPalette.forTheme(theme)
         if(collapsed)Box(Modifier.fillMaxSize(),contentAlignment=Alignment.CenterEnd){Box(Modifier.width(32.dp).fillMaxHeight().clip(RoundedCornerShape(topStart=32.dp,bottomStart=32.dp)).background(Color(palette.surface3)).clickable(onClickLabel="Restaurar miniplayer"){collapse(false)},contentAlignment=Alignment.Center){PlayerText("‹",Color(palette.text),24,true)}}
-        else NativeMiniplayer(playback.state,art?.image,Color(palette.text),Color(palette.surface3),Color(palette.brand),{action->NativePlayerSession.get(activity).command(action)},{activity.openNativeMusicSurface(false)},{activity.openNativeMusicSurface(true)},{collapse(true)})
+        else NativeMiniplayer(playback.state,art?.image,Color(palette.text),Color(palette.surface3),Color(palette.brand),{action->NativePlayerSession.get(activity).command(action)},{
+            val location=IntArray(2);view.getLocationOnScreen(location)
+            SmoothPlayerHandoff.source=SmoothPlayerHandoff.Source(androidx.compose.ui.geometry.Rect(location[0].toFloat(),location[1].toFloat(),(location[0]+view.width).toFloat(),(location[1]+view.height).toFloat()),coverBounds,SmoothFrame(playback.state,art?.image),Color(palette.surface3))
+            activity.openNativeMusicSurface(false)
+        },{activity.openNativeMusicSurface(true)},{collapse(true)},neighborFrame(previous,previousArt?.image),neighborFrame(playback.next,nextArt?.image),playback.direction,motion,{coverBounds=it})
     }}
     private fun collapse(value:Boolean){collapsed=value;preferences.edit().putBoolean("miniCollapsed",value).apply();web.evaluateJavascript("window.__ondaNativeMiniCollapsed?.($value)",null)}
     fun update(raw:String){if(raw.length>20000)return;activity.runOnUiThread{runCatching{
-        val value=JSONObject(raw);if(!preferences.contains("miniCollapsed"))collapse(value.optBoolean("initialCollapsed"));theme=OndaTheme.clean(value.optString("theme"));var active=value.optBoolean("active")
+        val value=JSONObject(raw);if(!preferences.contains("miniCollapsed"))collapse(value.optBoolean("initialCollapsed"));theme=OndaTheme.clean(value.optString("theme"));allowMotion=value.optJSONObject("options")?.optBoolean("motion",true)?:true;var active=value.optBoolean("active")
         if(active){val rect=value.getJSONObject("rect");val scale=value.getDouble("scale");require(scale.isFinite()&&scale in .5..8.0)
             val x=(rect.getDouble("x")*scale).roundToInt().coerceIn(0,web.width);val y=(rect.getDouble("y")*scale).roundToInt().coerceIn(0,web.height)
             val width=(rect.getDouble("width")*scale).roundToInt().coerceIn(0,web.width-x);val height=(rect.getDouble("height")*scale).roundToInt().coerceIn(0,web.height-y)
@@ -50,15 +62,18 @@ class NativeMiniHost(private val activity:MainActivity,root:FrameLayout,private 
 }
 
 @Composable internal fun NativeMiniplayer(state:ExpandedPlayerState,art:ImageBitmap?,text:Color,background:Color,brand:Color,
-    action:(String)->Unit,open:()->Unit,queue:()->Unit,collapse:()->Unit){
+    action:(String)->Unit,open:()->Unit,queue:()->Unit,collapse:()->Unit,previous:SmoothFrame?=null,next:SmoothFrame?=null,direction:Int=0,motion:Boolean=true,coverBounds:(androidx.compose.ui.geometry.Rect)->Unit={}){
     val density=androidx.compose.ui.platform.LocalDensity.current.density
-    val gestures=Modifier.pointerInput(Unit){var distance=0f;detectVerticalDragGestures(onVerticalDrag={p,y->p.consume();distance+=y},onDragEnd={if(distance>40*density)collapse();distance=0f},onDragCancel={distance=0f})}.pointerInput(Unit){var distance=0f;detectHorizontalDragGestures(onHorizontalDrag={p,x->p.consume();distance+=x},onDragEnd={if(distance< -64*density)action("next")else if(distance>64*density)action("swipe-previous");distance=0f},onDragCancel={distance=0f})}
+    val gestures=Modifier.pointerInput(Unit){var distance=0f;detectVerticalDragGestures(onVerticalDrag={p,y->p.consume();distance+=y},onDragEnd={if(distance>40*density)collapse();distance=0f},onDragCancel={distance=0f})}
+    CompositionLocalProvider(LocalPlayerMotion provides motion){
     Box(Modifier.fillMaxSize().clip(RoundedCornerShape(24.dp)).background(background).border(1.dp,text.copy(alpha=.07f),RoundedCornerShape(24.dp)).clickable(onClickLabel="Abrir player expandido",onClick=open)
-.semantics{contentDescription="Miniplayer"}){
+.graphicsLayer{alpha=if(SmoothPlayerHandoff.expanded)0f else 1f}.semantics{contentDescription="Miniplayer"}){
         Row(Modifier.fillMaxSize().padding(start=8.dp,end=4.dp,bottom=3.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){
-            Row(Modifier.weight(1f).then(gestures),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){
-            Box(Modifier.size(46.dp).clip(RoundedCornerShape(12.dp)).background(text.copy(alpha=.04f))){if(art!=null)Image(art,null,Modifier.fillMaxSize(),contentScale=ContentScale.Crop)}
-            Column(Modifier.weight(1f)){PlayerText(state.title.ifBlank{"Onda Player"},text,15,true);PlayerText(state.artist,text.copy(alpha=.6f),13)}
+            SmoothTrackDeck(SmoothFrame(state,art),previous,next,direction,Modifier.weight(1f).fillMaxHeight().then(gestures),motion,{action(if(it>0)"next" else "swipe-previous")}){frame->
+            Row(Modifier.fillMaxSize(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){
+            Box(Modifier.size(46.dp).onGloballyPositioned{if(frame.state.id==state.id)coverBounds(it.boundsInWindow())}.clip(RoundedCornerShape(12.dp)).background(text.copy(alpha=.04f))){if(frame.art!=null)Image(frame.art,null,Modifier.fillMaxSize(),contentScale=ContentScale.Crop)}
+            Column(Modifier.weight(1f)){PlayerText(frame.state.title.ifBlank{"Onda Player"},text,15,true);PlayerText(frame.state.artist,text.copy(alpha=.6f),13)}
+            }
             }
             PlayerIcon(if(state.playing)"pause" else "play",if(state.playing)"Pausar" else "Reproduzir",text,44,true){action(if(state.playing)"pause" else "play")}
             PlayerIcon("next","Próxima",text){action("next")}
@@ -70,4 +85,6 @@ class NativeMiniHost(private val activity:MainActivity,root:FrameLayout,private 
             drawLine(brand,Offset.Zero,Offset(size.width*fraction,0f),size.height)
         }
     }
+}
+
 }

@@ -1,6 +1,7 @@
 package com.interbus.ondaplayer
 
 import androidx.compose.animation.Crossfade
+import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.ui.graphics.graphicsLayer
@@ -13,6 +14,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.*
 import androidx.compose.ui.*
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
@@ -57,7 +60,6 @@ internal fun playerSeekMillis(fraction:Float,duration:Float):Long =
 internal fun playerShouldDismiss(distance:Float,height:Float,velocity:Float,minDistance:Float):Boolean =
     distance>=maxOf(minDistance,height*.18f)||(distance>=minDistance/3f&&velocity>1000f)
 
-private val LocalPlayerMotion=staticCompositionLocalOf{true}
 private val PlayerFont=FontFamily(Font(R.font.inter))
 private val PlayerTitleFont=FontFamily(Font(R.font.inter_tight))
 
@@ -65,69 +67,93 @@ private val PlayerTitleFont=FontFamily(Font(R.font.inter_tight))
 @Composable internal fun ExpandedPlayerScreen(
     state:ExpandedPlayerState,art:ImageBitmap?,nextArt:ImageBitmap?,background:Color,base:Color,text:Color,
     origin:String,motion:Boolean=true,onAction:(String)->Unit,onSeek:(Long)->Unit,onClose:()->Unit,
-    lyrics:PlayerLyricText?=null,coverStyle:String="cover"
+    lyrics:PlayerLyricText?=null,coverStyle:String="cover",previous:SmoothFrame?=null,next:SmoothFrame?=null,direction:Int=0,
+    source:SmoothPlayerHandoff.Source?=null
 ) {
-    val density=LocalDensity.current
-    var entered by remember {mutableStateOf(!motion)}
-    LaunchedEffect(Unit){entered=true}
-    val entrance by animateFloatAsState(if(entered)1f else 0f,tween(if(motion)280 else 0),label="Player entry")
-    val scope=rememberCoroutineScope()
-    var drag by remember {mutableFloatStateOf(0f)}
-    var dragging by remember {mutableStateOf(false)}
-    var closing by remember {mutableStateOf(false)}
-    var seekBounds by remember {mutableStateOf(Rect.Zero)}
-    var lyricsBounds by remember {mutableStateOf(Rect.Zero)}
-    var rootPosition by remember {mutableStateOf(Offset.Zero)}
-    var height by remember {mutableFloatStateOf(1f)}
-    val displacement by animateFloatAsState(drag,tween(if(dragging||!motion)0 else 220),label="Player dismiss")
-    val close:()->Unit={if(!closing){closing=true;dragging=false;drag=height;scope.launch{if(motion)delay(220);onClose()}}}
-    CompositionLocalProvider(LocalPlayerMotion provides motion) {
-    BoxWithConstraints(Modifier.fillMaxSize().testTag("compose-expanded").onGloballyPositioned {height=it.size.height.toFloat();rootPosition=it.positionInRoot()}
-        .offset {IntOffset(0,(displacement+(1f-entrance)*48*density.density).toInt())}
-        .graphicsLayer{alpha=.3f+.7f*entrance}
-        .background(Brush.verticalGradient(listOf(background,base)))
-        .pointerInput(state.id,motion,lyrics!=null){
-            val velocity=VelocityTracker()
+    val enabled=smoothMotion(motion);val density=LocalDensity.current;val scope=rememberCoroutineScope()
+    val trackDeck=remember{SmoothDeckState(SmoothFrame(state,art))}
+    SideEffect{if(lyrics!=null){trackDeck.shown.value=SmoothFrame(state,art);trackDeck.offset.floatValue=0f;trackDeck.incoming.value=null}}
+    val expansion=remember{androidx.compose.animation.core.Animatable(if(enabled)0f else 1f)}
+    var drag by remember{mutableFloatStateOf(0f)};var dragging by remember{mutableStateOf(false)}
+    var closing by remember{mutableStateOf(false)}
+    var movementJob by remember{mutableStateOf<kotlinx.coroutines.Job?>(null)}
+    var seekBounds by remember{mutableStateOf(Rect.Zero)};var lyricsBounds by remember{mutableStateOf(Rect.Zero)}
+    var artworkBounds by remember{mutableStateOf(Rect.Zero)};var rootPosition by remember{mutableStateOf(Offset.Zero)}
+    var rootInRoot by remember{mutableStateOf(Offset.Zero)}
+    var height by remember{mutableFloatStateOf(1f)}
+    val currentClose by rememberUpdatedState(onClose)
+    LaunchedEffect(Unit){expansion.animateTo(1f,tween(if(enabled)340 else 0,easing=androidx.compose.animation.core.FastOutSlowInEasing))}
+    val progress=(expansion.value-drag/height).coerceIn(0f,1f)
+    val latestProgress by rememberUpdatedState(progress)
+    val heroScale by animateFloatAsState(if(state.playing)1f else .94f,tween(if(enabled)280 else 0),label="Shared cover scale")
+    val close:()->Unit={if(!closing){closing=true;dragging=false;movementJob?.cancel();movementJob=scope.launch{
+        expansion.stop();expansion.snapTo(progress);drag=0f;expansion.animateTo(0f,tween(if(enabled)280 else 0,easing=androidx.compose.animation.core.FastOutSlowInEasing));currentClose()
+    }}}
+    val gestureClose by rememberUpdatedState(close)
+    if(lyrics==null)SmoothCloseHandler(close)
+    CompositionLocalProvider(LocalPlayerMotion provides enabled) {
+    BoxWithConstraints(Modifier.fillMaxSize().testTag("compose-expanded").onGloballyPositioned {height=it.size.height.toFloat();rootPosition=it.localToWindow(Offset.Zero);rootInRoot=it.positionInRoot()}
+        .pointerInput(enabled,lyrics!=null){
             awaitEachGesture {
                 val down=awaitFirstDown(requireUnconsumed=false)
-                // Decide ownership at the initial contact, before touch slop can leave the rail.
-                if(seekBounds.contains(down.position)||(lyrics!=null&&lyricsBounds.contains(down.position))||closing)return@awaitEachGesture
-                velocity.resetTracking();velocity.addPosition(down.uptimeMillis,down.position)
-                val start=awaitVerticalTouchSlopOrCancellation(down.id){change,overSlop->
-                    change.consume();dragging=true;drag=(drag+overSlop).coerceAtLeast(0f)
-                    velocity.addPosition(change.uptimeMillis,change.position)
-                }
-                if(start!=null){
-                    val completed=verticalDrag(start.id){change->
-                        drag=(drag+change.positionChange().y).coerceAtLeast(0f)
-                        velocity.addPosition(change.uptimeMillis,change.position);change.consume()
+                if(seekBounds.contains(down.position)||(lyrics!=null&&lyricsBounds.contains(down.position)))return@awaitEachGesture
+                val velocity=VelocityTracker();velocity.addPosition(down.uptimeMillis,down.position)
+                var total=Offset.Zero;var locked=false;var cancelled=false
+                // Interrupt a return animation immediately. The live drag always owns its value.
+                while(true){
+                    val event=awaitPointerEvent();val p=event.changes.firstOrNull{it.id==down.id}?:break
+                    if(p.isConsumed){cancelled=true;break};velocity.addPosition(p.uptimeMillis,p.position);if(!p.pressed)break
+                    total+=p.positionChange()
+                    if(!locked){
+                        if(kotlin.math.abs(total.x)>viewConfiguration.touchSlop&&kotlin.math.abs(total.x)>kotlin.math.abs(total.y)){cancelled=true;break}
+                        if(kotlin.math.abs(total.y)>viewConfiguration.touchSlop&&kotlin.math.abs(total.y)>kotlin.math.abs(total.x)*1.2f){locked=true;dragging=true;closing=false;movementJob?.cancel();scope.launch{expansion.stop()}}
                     }
-                    dragging=false
-                    if(completed&&playerShouldDismiss(drag,height,velocity.calculateVelocity().y,96*density.density))close() else drag=0f
+                    if(locked){drag=(total.y).coerceIn(0f,height);p.consume()}
+                }
+                if(locked){dragging=false
+                    if(!cancelled&&playerShouldDismiss(drag,height,velocity.calculateVelocity().y,96*density.density))gestureClose()
+                    else {movementJob?.cancel();movementJob=scope.launch{val from=latestProgress;drag=0f;expansion.snapTo(from);expansion.animateTo(1f,tween(if(enabled)220 else 0))}}
                 }
             }
         }) {
-        val artGesture=Modifier.clickable(onClickLabel="Informações da faixa"){onAction("info")}.pointerInput(state.id){var distance=0f;detectHorizontalDragGestures(onHorizontalDrag={change,x->change.consume();distance+=x},onDragEnd={if(distance < -64*density.density)onAction("next") else if(distance>64*density.density)onAction("swipe-previous");distance=0f},onDragCancel={distance=0f})}
-        val availableWidth=maxWidth
-        val availableHeight=maxHeight
-        val landscape=availableWidth>availableHeight
-        val compact=availableHeight<400.dp
-        Column(Modifier.fillMaxSize().padding(horizontal=20.dp)) {
+        val availableWidth=maxWidth;val availableHeight=maxHeight;val landscape=availableWidth>availableHeight;val compact=availableHeight<400.dp
+        val handoff=source?.takeIf{it.rect.width>0&&it.cover.width>0&&it.rect.right<=constraints.maxWidth+80}
+        val from=handoff?.rect?.translate(-rootPosition)?:Rect(0f,height, constraints.maxWidth.toFloat(),height+1f)
+        val full=Rect(0f,0f,constraints.maxWidth.toFloat(),height)
+        val bounds=androidx.compose.ui.geometry.lerp(from,full,progress)
+        Canvas(Modifier.fillMaxSize()){
+            val startColor=handoff?.background?.takeIf{it!=Color.Unspecified}?:base
+            drawRoundRect(Brush.verticalGradient(listOf(lerp(startColor,background,progress),lerp(startColor,base,progress))),topLeft=bounds.topLeft,size=bounds.size,cornerRadius=androidx.compose.ui.geometry.CornerRadius(24.dp.toPx()*(1-progress)))
+        }
+        val hero=handoff!=null&&lyrics==null&&progress<.999f
+        Column(Modifier.fillMaxSize().drawWithContent{clipRect(bounds.left,bounds.top,bounds.right,bounds.bottom){this@drawWithContent.drawContent()}}.graphicsLayer{alpha=((progress-.2f)/.8f).coerceIn(0f,1f)}.padding(horizontal=20.dp)) {
             PlayerHeader(origin,text,onAction,close,compact)
-            if(landscape){
-                Row(Modifier.weight(1f).fillMaxWidth().padding(bottom=12.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(28.dp)) {
-                    if(lyrics!=null)PlayerLyricsPanel(state,art,lyrics,text,Modifier.weight(1f),onSeek,onAction){lyricsBounds=it.translate(-rootPosition)}
-                    else PlayerArtwork(art,state.title,Modifier.weight(1f).fillMaxHeight().then(artGesture),minOf(300.dp,availableHeight-76.dp),text,coverStyle=="vinyl",state.playing)
-                    PlayerDetails(state,nextArt,text,background,compact,Modifier.weight(1.15f),onAction,onSeek,lyrics==null){seekBounds=it.translate(-rootPosition)}
+            val artwork:@Composable (Modifier,Dp)->Unit={modifier,side->
+                Crossfade(lyrics!=null,modifier=modifier,animationSpec=tween(if(enabled)240 else 0),label="Cover lyrics") {showLyrics->
+                    if(showLyrics)PlayerLyricsPanel(state,art,lyrics?:PlayerLyricText(),text,Modifier.fillMaxSize(),onSeek,onAction){lyricsBounds=it.translate(-rootInRoot)}
+                    else SmoothTrackDeck(SmoothFrame(state,art),previous,next,direction,Modifier.fillMaxSize(),enabled,{onAction(if(it>0)"next" else "swipe-previous")},trackDeck){frame->
+                        key(frame.state.id){PlayerArtwork(frame.art,frame.state.title,Modifier.fillMaxSize().graphicsLayer{alpha=if(hero)0f else 1f}.clickable(onClickLabel="Informações da faixa"){onAction("info")},side,text,coverStyle=="vinyl",state.playing, dynamic=true){if(frame.state.id==state.id)artworkBounds=it.translate(-rootPosition)}}
+                    }
                 }
-            } else {
-                if(lyrics!=null)PlayerLyricsPanel(state,art,lyrics,text,Modifier.weight(1f),onSeek,onAction){lyricsBounds=it.translate(-rootPosition)}
-                else PlayerArtwork(art,state.title,Modifier.weight(1f).fillMaxWidth().then(artGesture),minOf(300.dp,availableWidth-40.dp,(availableHeight-340.dp).coerceAtLeast(64.dp)),text,coverStyle=="vinyl",state.playing)
-                PlayerDetails(state,nextArt,text,background,false,Modifier.fillMaxWidth().padding(bottom=16.dp),onAction,onSeek,lyrics==null){seekBounds=it.translate(-rootPosition)}
+            }
+            if(landscape){Row(Modifier.weight(1f).fillMaxWidth().padding(bottom=12.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(28.dp)){
+                artwork(Modifier.weight(1f).fillMaxHeight(),minOf(300.dp,availableHeight-76.dp))
+                PlayerDetails(state,nextArt,text,background,compact,Modifier.weight(1.15f),onAction,onSeek,lyrics==null,trackDeck,previous,next){seekBounds=it.translate(-rootInRoot)}
+            }}else{
+                artwork(Modifier.weight(1f).fillMaxWidth(),minOf(300.dp,availableWidth-40.dp,(availableHeight-340.dp).coerceAtLeast(64.dp)))
+                PlayerDetails(state,nextArt,text,background,false,Modifier.fillMaxWidth().padding(bottom=16.dp),onAction,onSeek,lyrics==null,trackDeck,previous,next){seekBounds=it.translate(-rootInRoot)}
+            }
+        }
+        if(hero){
+            // One cover is drawn during the handoff, in the transparent Activity above the shell.
+            val targetCover=if(artworkBounds.width>0)Rect(artworkBounds.center.x-artworkBounds.width*heroScale/2,artworkBounds.center.y-artworkBounds.height*heroScale/2,artworkBounds.center.x+artworkBounds.width*heroScale/2,artworkBounds.center.y+artworkBounds.height*heroScale/2) else handoff!!.cover.translate(-rootPosition)
+            val cover=androidx.compose.ui.geometry.lerp(handoff!!.cover.translate(-rootPosition),targetCover,progress)
+            Box(Modifier.offset{IntOffset(cover.left.toInt(),cover.top.toInt())}.size(with(density){cover.width.toDp()},with(density){cover.height.toDp()}).clip(RoundedCornerShape((12+12*progress).dp)).background(text.copy(alpha=.04f))){
+                val image=art?:handoff.frame.art?.takeIf{handoff.frame.state.id==state.id};if(image!=null)Image(image,null,Modifier.fillMaxSize(),contentScale=ContentScale.Crop)
             }
         }
     }
-}
+    }
 }
 
 @Composable private fun PlayerHeader(origin:String,text:Color,action:(String)->Unit,close:()->Unit,compact:Boolean=false) {
@@ -143,12 +169,13 @@ private val PlayerTitleFont=FontFamily(Font(R.font.inter_tight))
         }
     }
 }
-@Composable internal fun PlayerArtwork(art:ImageBitmap?,title:String,modifier:Modifier=Modifier,side:Dp=300.dp,tint:Color=Color.White,vinyl:Boolean=false,playing:Boolean=false) {
+@Composable internal fun PlayerArtwork(art:ImageBitmap?,title:String,modifier:Modifier=Modifier,side:Dp=300.dp,tint:Color=Color.White,vinyl:Boolean=false,playing:Boolean=false,dynamic:Boolean=false,bounds:(Rect)->Unit={}) {
     var angle by remember{mutableFloatStateOf(0f)}
     val motion=LocalPlayerMotion.current
     LaunchedEffect(vinyl,playing,motion){if(vinyl&&playing&&motion){var last=withFrameNanos{it};while(true){withFrameNanos{now->angle=(angle+(now-last)/1000000000f*12f)%360f;last=now}}}}
+    val coverScale by animateFloatAsState(if(dynamic&&!playing).94f else 1f,tween(if(motion)280 else 0),label="Playback cover scale")
     Box(modifier,contentAlignment=Alignment.Center){
-        Box(Modifier.size(side).graphicsLayer{rotationZ=if(vinyl)angle else 0f}.clip(if(vinyl)androidx.compose.foundation.shape.CircleShape else RoundedCornerShape(24.dp)).background(if(vinyl)Color(0xff101010) else tint.copy(alpha=.04f)),contentAlignment=Alignment.Center){
+        Box(Modifier.size(side).testTag("smooth-cover").onGloballyPositioned{bounds(it.boundsInWindow())}.graphicsLayer{scaleX=coverScale;scaleY=coverScale;rotationZ=if(vinyl)angle else 0f}.clip(if(vinyl)androidx.compose.foundation.shape.CircleShape else RoundedCornerShape(24.dp)).background(if(vinyl)Color(0xff101010) else tint.copy(alpha=.04f)),contentAlignment=Alignment.Center){
             if(vinyl)Canvas(Modifier.fillMaxSize()){for(i in 2..18)drawCircle(Color.White.copy(alpha=.06f),size.minDimension*(.48f-i*.015f),style=Stroke(1.dp.toPx()))}
             val motion=LocalPlayerMotion.current
             Crossfade(art,modifier=Modifier.fillMaxSize(),animationSpec=tween(if(motion)300 else 0),label="Artwork transition"){image->
@@ -160,20 +187,22 @@ private val PlayerTitleFont=FontFamily(Font(R.font.inter_tight))
         }
     }
 }
-@Composable private fun PlayerDetails(s:ExpandedPlayerState,nextArt:ImageBitmap?,text:Color,background:Color,compact:Boolean,modifier:Modifier,action:(String)->Unit,seek:(Long)->Unit,showTrackInfo:Boolean=true,bounds:(Rect)->Unit) {
+@Composable private fun PlayerDetails(s:ExpandedPlayerState,nextArt:ImageBitmap?,text:Color,background:Color,compact:Boolean,modifier:Modifier,action:(String)->Unit,seek:(Long)->Unit,showTrackInfo:Boolean=true,deck:SmoothDeckState,previous:SmoothFrame?,next:SmoothFrame?,bounds:(Rect)->Unit) {
     Column(modifier) {
-        if(showTrackInfo)Row(Modifier.fillMaxWidth().height(if(compact)52.dp else 44.dp),verticalAlignment=Alignment.CenterVertically){
+        if(showTrackInfo)SmoothDeckMetadata(deck,previous,next){s->Column{
+        Row(Modifier.fillMaxWidth().height(if(compact)52.dp else 44.dp),verticalAlignment=Alignment.CenterVertically){
             Column(Modifier.weight(1f)) {
-                Crossfade(s.title,animationSpec=tween(if(LocalPlayerMotion.current)180 else 0),label="Track title"){title->PlayerText(title,text,if(compact)22 else 27,true)}
+                PlayerText(s.title,text,if(compact)22 else 27,true)
                 if(compact)PlayerText(listOf(s.artist,s.quality).filter{it.isNotBlank()}.joinToString(" · "),text.copy(alpha=.75f),13)
             }
             PlayerIcon(if(s.favorite)"heart-filled" else "heart","Favorito",text){action("favorite")}
             PlayerIcon("more","Mais opções",text){action("more")}
         }
-        if(!compact&&showTrackInfo)Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){
+        if(!compact)Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){
             PlayerText(s.artist,text.copy(alpha=.75f),15,modifier=Modifier.weight(1f,false))
             if(s.quality.isNotBlank())Box(Modifier.clickable(onClickLabel="Informações da faixa"){action("info")}.background(text.copy(alpha=.1f),RoundedCornerShape(20.dp)).padding(horizontal=8.dp,vertical=3.dp)){PlayerText(s.quality,text.copy(alpha=.8f),10)}
         }
+        }}
         Spacer(Modifier.height(if(compact)4.dp else 12.dp))
         PlayerProgress(s.id,s.position,s.duration,text,seek,bounds)
         Row(Modifier.fillMaxWidth().height(if(compact)54.dp else 86.dp),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=Alignment.CenterVertically){
