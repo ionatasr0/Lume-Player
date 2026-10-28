@@ -1,6 +1,11 @@
 package com.interbus.ondaplayer
 
 import androidx.compose.foundation.*
+import androidx.compose.animation.core.*
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.ui.input.pointer.pointerInput
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.Job
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.*
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -8,6 +13,7 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.runtime.*
 import androidx.compose.ui.*
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.*
 import androidx.compose.ui.layout.ContentScale
@@ -26,19 +32,32 @@ internal val playerTools=listOf(
 
 @Composable internal fun PlayerOptionsSheet(track:JSONObject,art:ImageBitmap?,speed:Float,text:Color,base:Color,
     close:()->Unit,action:(String)->Unit,setSpeed:(Float)->Unit) {
-    Dialog(onDismissRequest=close,properties=DialogProperties(usePlatformDefaultWidth=false,decorFitsSystemWindows=false)) {
-        BoxWithConstraints(Modifier.fillMaxSize().background(Color.Black.copy(alpha=.42f)).systemBarsPadding(),contentAlignment=Alignment.BottomCenter){
+    val motion=LocalPlayerMotion.current;val scope=rememberCoroutineScope()
+    val entry=remember{Animatable(if(motion)0f else 1f)}
+    var drag by remember{mutableFloatStateOf(0f)};var closing by remember{mutableStateOf(false)}
+    var job by remember{mutableStateOf<Job?>(null)}
+    val latestClose by rememberUpdatedState(close)
+    val dismiss:((()->Unit)?)->Unit={after->if(!closing){closing=true;job?.cancel();job=scope.launch{entry.animateTo(0f,tween(if(motion)240 else 0));if(after!=null)after() else latestClose()}}}
+    val restore:()->Unit={closing=false;job?.cancel();job=scope.launch{
+        launch{entry.animateTo(1f,tween(if(motion)180 else 0))}
+        Animatable(drag).animateTo(0f,tween(if(motion)180 else 0)){drag=value}
+    }}
+    LaunchedEffect(Unit){entry.animateTo(1f,tween(if(motion)300 else 0,easing=FastOutSlowInEasing))}
+    Dialog(onDismissRequest={dismiss(null)},properties=DialogProperties(usePlatformDefaultWidth=false,decorFitsSystemWindows=false)) {
+        val dialogView=androidx.compose.ui.platform.LocalView.current
+        SideEffect{(dialogView.parent as? DialogWindowProvider)?.window?.apply{setDimAmount(0f);setBackgroundDrawable(android.graphics.drawable.ColorDrawable(android.graphics.Color.TRANSPARENT))}}
+        BoxWithConstraints(Modifier.fillMaxSize().drawBehind{drawRect(Color.Black.copy(alpha=.42f*(entry.value-drag/size.height).coerceIn(0f,1f)))}.clickable(indication=null,interactionSource=remember{androidx.compose.foundation.interaction.MutableInteractionSource()}){dismiss(null)}.systemBarsPadding(),contentAlignment=Alignment.BottomCenter){
             val panel=if(base==Color(OndaPalette.CLASSIC.background))Color(OndaPalette.CLASSIC.surface) else if(text.luminance()>.5f)Color(0xff1b1b1b) else Color(0xfff2f2f2)
-            Column(Modifier.fillMaxWidth().height(maxHeight*.945f).clip(RoundedCornerShape(topStart=28.dp,topEnd=28.dp)).background(panel).padding(horizontal=20.dp)){
+            Column(Modifier.fillMaxWidth().height(maxHeight*.945f).graphicsLayer{translationY=(1-entry.value)*size.height+drag}.clickable(indication=null,interactionSource=remember{androidx.compose.foundation.interaction.MutableInteractionSource()}){}.clip(RoundedCornerShape(topStart=28.dp,topEnd=28.dp)).background(panel).padding(horizontal=20.dp)){
                 Box(Modifier.align(Alignment.CenterHorizontally).padding(top=10.dp,bottom=12.dp).size(40.dp,4.dp).background(text.copy(alpha=.08f),RoundedCornerShape(3.dp)))
-                Row(Modifier.fillMaxWidth().height(66.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)){
+                Row(Modifier.fillMaxWidth().height(66.dp).pointerInput(motion){detectVerticalDragGestures(onDragStart={job?.cancel();closing=false;scope.launch{entry.stop()}},onVerticalDrag={change,y->change.consume();drag=(drag+y).coerceAtLeast(0f)},onDragCancel={restore()},onDragEnd={if(drag>72*viewConfiguration.touchSlop/8f)dismiss(null) else restore()})},verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)){
                     Box(Modifier.size(48.dp).clip(RoundedCornerShape(12.dp)).background(base)){if(art!=null)Image(art,null,Modifier.fillMaxSize(),contentScale=ContentScale.Crop)}
                     Column(Modifier.weight(1f)){PlayerText(track.optString("title"),text,18,true);Spacer(Modifier.height(4.dp));PlayerText(track.optString("artist"),text.copy(alpha=.6f),14)}
-                    Box(Modifier.size(44.dp).clickable(onClickLabel="Fechar mais opções",onClick=close),contentAlignment=Alignment.Center){PlayerText("×",text.copy(alpha=.6f),26)}
+                    Box(Modifier.size(44.dp).clickable(onClickLabel="Fechar mais opções",onClick={dismiss(null)}),contentAlignment=Alignment.Center){PlayerText("×",text.copy(alpha=.6f),26)}
                 }
                 ToolDivider(text)
                 LazyColumn(Modifier.weight(1f).fillMaxWidth(),contentPadding=PaddingValues(vertical=8.dp)){
-                    items(playerTools,key={it.id}){tool->Row(Modifier.fillMaxWidth().heightIn(min=if(tool.subtitle.isBlank())60.dp else 76.dp).clip(RoundedCornerShape(12.dp)).clickable(onClickLabel=tool.title){action(tool.id)}.padding(horizontal=10.dp,vertical=10.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(16.dp)){
+                    items(playerTools,key={it.id}){tool->Row(Modifier.fillMaxWidth().heightIn(min=if(tool.subtitle.isBlank())60.dp else 76.dp).clip(RoundedCornerShape(12.dp)).clickable(onClickLabel=tool.title){dismiss{action(tool.id)}}.padding(horizontal=10.dp,vertical=10.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(16.dp)){
                         ToolGlyph(tool.id,text,Modifier.size(22.dp))
                         Column(Modifier.weight(1f)){PlayerText(tool.title,text,16,true);if(tool.subtitle.isNotBlank())androidx.compose.foundation.text.BasicText(tool.subtitle,style=TextStyle(color=text.copy(alpha=.55f),fontSize=14.sp,lineHeight=19.sp),modifier=Modifier.padding(top=3.dp))}
                     }}

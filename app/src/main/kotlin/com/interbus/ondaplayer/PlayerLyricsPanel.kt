@@ -1,6 +1,8 @@
 package com.interbus.ondaplayer
 
 import androidx.compose.foundation.*
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.interaction.collectIsDraggedAsState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.*
@@ -37,7 +39,8 @@ internal data class PlayerLyricText(val text:String="",val source:String="",val 
     var follow by remember(state.id){mutableStateOf(true)}
     val dragging by list.interactionSource.collectIsDraggedAsState()
     LaunchedEffect(dragging){if(dragging)follow=false}
-    LaunchedEffect(state.id,active,follow){if(follow&&active>=0)list.animateScrollToItem((active-1).coerceAtLeast(0))}
+    val motion=LocalPlayerMotion.current
+    LaunchedEffect(state.id,active,follow,motion){if(follow&&active>=0){if(motion)list.animateScrollToItem((active-1).coerceAtLeast(0)) else list.scrollToItem((active-1).coerceAtLeast(0))}}
     BoxWithConstraints(modifier.fillMaxSize()) {
     val compact=maxHeight<350.dp||maxWidth<280.dp
     Column(Modifier.fillMaxSize()) {
@@ -63,7 +66,8 @@ internal data class PlayerLyricText(val text:String="",val source:String="",val 
                 lines.isEmpty()->Column {PlayerText(lyrics.error.ifBlank{"Nenhuma letra disponível para esta música."},text.copy(alpha=.65f),16);PlayerToolButton("Adicionar letra",text){action("lyrics-options")}}
                 else->LazyColumn(state=list,modifier=Modifier.fillMaxSize().graphicsLayer{compositingStrategy=CompositingStrategy.Offscreen}.drawWithContent{drawContent();drawRect(Brush.verticalGradient(0f to Color.Transparent,.08f to Color.Black,.84f to Color.Black,1f to Color.Transparent),blendMode=BlendMode.DstIn)},contentPadding=PaddingValues(bottom=80.dp)) {
                     itemsIndexed(lines){i,line->
-                        BasicText(line.text,style=TextStyle(color=if((i==active&&(line.rest==null||lyricPosition<line.rest))||line.time==null)text else text.copy(alpha=.3f),fontFamily=FontFamily(Font(R.font.inter_tight)),fontSize=28.sp,fontWeight=FontWeight.Bold,lineHeight=36.sp),modifier=Modifier.fillMaxWidth().clickable(enabled=line.time!=null,onClickLabel="Ir para este verso"){line.time?.let{seek((it-lyrics.shift*1000).toLong().coerceAtLeast(0))};follow=true}.padding(vertical=9.dp))
+                        val color by animateColorAsState(if((i==active&&(line.rest==null||lyricPosition<line.rest))||line.time==null)text else text.copy(alpha=.3f),tween(if(motion)180 else 0),label="Verse emphasis")
+                        BasicText(line.text,style=TextStyle(color=color,fontFamily=FontFamily(Font(R.font.inter_tight)),fontSize=28.sp,fontWeight=FontWeight.Bold,lineHeight=36.sp),modifier=Modifier.fillMaxWidth().clickable(enabled=line.time!=null,onClickLabel="Ir para este verso"){line.time?.let{seek((it-lyrics.shift*1000).toLong().coerceAtLeast(0))};follow=true}.padding(vertical=9.dp))
                     }
                 }
             }
