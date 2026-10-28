@@ -40,7 +40,7 @@ import kotlin.math.max
 import kotlin.math.min
 
 /** One MediaSessionService and one ExoPlayer; existing JSON bridge and policies retained. */
-@OptIn(markerClass = UnstableApi::class)
+@OptIn(UnstableApi::class)
 class PlaybackService : MediaSessionService() {
 
   companion object {
