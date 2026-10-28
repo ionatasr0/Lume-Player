@@ -1,4 +1,5 @@
 /* Biblioteca V2: screenshot overview; existing categories and controllers remain in place. */
+body.compose-library-active{overflow:hidden}
 html[data-theme] body[data-section=files] .app-shell>.topbar{display:none}
 html[data-theme] body[data-section=files] #library{padding-top:calc(20px + var(--safe-top));margin-top:0}
 html[data-theme] #files-screen #library.is-collection .section-heading{margin-bottom:16px;align-items:flex-start}

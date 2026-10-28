@@ -2,6 +2,7 @@ import {setupNativePlayerChrome} from './android-native-chrome.js';
 import {nativePlaylists,readNativePlaylistsWithoutLegacy,migrateNativePlaylists,readNativePlaylists,persistNativePlaylist,deleteNativePlaylist,forgetNativePlaylistTrack,syncPlayerCatalog,syncPlayerSelection} from './android-player-library.js';
 import {composePlayerEnabled} from './android-compose-player.js';
 import {setupComposeHome} from './android-compose-home.js';
+import {setupComposeLibrary} from './android-compose-library.js';
 import {setupLibraryV2} from './android-library-v2.js';
 import {reconcileLibraryRows,appendLibraryRows} from './library-rows.js';
 import {trackFormatLabel,setupFolderSourceKeys} from './main-screens.js';
@@ -9,7 +10,7 @@ import {bindMiniplayerDrag} from './miniplayer.js';
 import {setupPlayerBeta,playbackOrigin} from './player-beta.js';
 import {setupSettingsBeta} from './settings-beta.js';
 import {setupAudioFidelity} from './audio-fidelity.js';
-import {setupDeviceVideos,deviceVideoMeta} from './videos-beta.js';
+import {setupDeviceVideos,deviceVideoMeta,sortVideos,filterVideos} from './videos-beta.js';
 import {createExplorerPanel,setupExplorer,commitExplorerRecords,createLibraryMutationQueue,explorerThumb as explorerThumbForMenu} from './android-explorer.js';
 import {cleanBackground,averageColor} from './android-ambient.js';
 import {setupLaunchIntro} from './android-launch.js';
@@ -580,6 +581,7 @@ function renderLibraryNow() {
     button.classList.toggle('active', active); if (active) button.setAttribute('aria-current','page'); else button.removeAttribute('aria-current');
   });
   renderHome();
+  document.dispatchEvent(new Event('onda-library-rendered'));
 }
 
 function renderQueue() {
@@ -1288,7 +1290,7 @@ function setupWorkspace() {
       if(section!=='folders'&&explorerOpen)setExplorerOpen(false);
       // 1.0.3: Pastas é só o aparelho (a página "Na biblioteca" saiu); as favoritadas ficam na Biblioteca.
       if(section==='folders'){if(state.filter!=='folders'){state.query='';$('search').value='';state.filter='folders';}if(!explorerOpen)setExplorerOpen(true);}
-      else if(section==='files'&&state.filter!=='collection'){folderSelection=null;state.filter='collection';}
+      else if(section==='files'){state.query='';$('search').value='';if(state.filter!=='collection'){folderSelection=null;state.filter='collection';}}
       else if(section==='search'){if(!['all','favorites'].includes(state.filter))state.filter='all';(globalThis.requestAnimationFrame||setTimeout)(()=>$('search').focus({preventScroll:true}));}
       if(libraryScreen())renderLibrary();else {updateExplorerHint();if(section==='home'&&homeDirty)renderHome();}
       if(queueIsOpen())setQueueOpen(false);
@@ -1463,6 +1465,18 @@ function setupWorkspace() {
   const labs=setupLabs({escape,icon,notify:toast});
   setupNativePlayerChrome({getConfig:()=>({hasTrack:!!current(),initialCollapsed:state.barCollapsed,video:current()?.kind==='video',theme:state.theme,origin:playerBeta?.origin()||'Onda Player',options:{motion:motionAllowed(),background:state.dynamicBackground,coverStyle:playerView.coverStyle}})});
   setupComposeHome();
+  setupComposeLibrary({getTracks:()=>viewTracks().map(t=>({...t,favorite:state.favorites.has(t.id),playing:t.id===state.currentId})),trackAction:(action,id)=>{
+    if(action==='track'){chooseTrack(id,viewTracks().map(t=>t.id));rememberLibrarySelection();}
+    else if(action==='favorite')toggleFavorite(id);
+    else playlists.openTrackMenu(id);
+  },getVideos:()=>[
+    ...sortVideos(filterVideos(deviceVideos.items(),{folder:document.querySelector('[data-device-video-folder]')?.value||'',query:state.query}),document.querySelector('[data-device-video-sort]')?.value||'recent').map(v=>({...v,subtitle:deviceVideoMeta(v)})),
+    ...libraryVideos.filter(v=>!state.query||`${v.title} ${v.fileName}`.toLocaleLowerCase('pt-BR').includes(state.query.toLocaleLowerCase('pt-BR'))).sort((a,b)=>(b.addedAt||0)-(a.addedAt||0)).map(v=>({...v,subtitle:videoMeta(v)}))
+  ],removeVideo,openVideo:id=>{
+    const v=deviceVideos.items().find(v=>v.id===id);
+    if(v)videoPlayer.open(deviceVideoEntry(v),{related:deviceVideos.items().filter(x=>x.folder===v.folder).map(deviceVideoEntry)});
+    else openVideo(libraryVideos.find(v=>v.id===id));
+  }});
   registerAudioLabPro({labs,media:audio,notify:toast});
   registerAudioLab({labs,media:audio,notify:toast});
   eqLabs=labs;

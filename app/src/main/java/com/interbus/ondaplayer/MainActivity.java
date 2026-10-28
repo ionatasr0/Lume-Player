@@ -28,6 +28,7 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
   private final Handler main = new Handler(Looper.getMainLooper());
   private WebView web;
   private ComposeHomeHost composeHome;
+  private ComposeLibraryHost composeLibrary;
   private NativeMiniHost nativeMini;
   private volatile String nativePlayerOptions="{}",nativePlayerOrigin="Onda Player";
   private volatile boolean nativePlayerOpen;
@@ -167,6 +168,7 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
       @Override public void handleOnBackPressed(){handleBack();}
     });
     composeHome=new ComposeHomeHost(this,root,web);
+    composeLibrary=new ComposeLibraryHost(this,root,web);
     nativeMini=new NativeMiniHost(this,root,web);
     web.loadUrl(ORIGIN+"assets/www/index.html");
   }
@@ -390,6 +392,7 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
   @Override protected void onResume(){super.onResume();visible=true;if(libraryEngine!=null)libraryEngine.setActive(true);if(web!=null)web.onResume();publishState(PlaybackService.snapshot);if(web!=null)web.evaluateJavascript("window.__ondaLibraryResume && window.__ondaLibraryResume()",null);}
   @Override protected void onDestroy(){
     if(composeHome!=null)composeHome.destroy();
+    if(composeLibrary!=null)composeLibrary.destroy();
     if(nativeMini!=null)nativeMini.destroy();
     externalReader.shutdownNow();
     if(folderShortcuts!=null)folderShortcuts.close();
@@ -410,6 +413,10 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
     @JavascriptInterface public void nativePlayerSelection(String raw){if(raw!=null&&raw.length()<200000)try{NativePlayerSession.get(MainActivity.this).select(new JSONObject(raw));}catch(Exception ignored){}}
     @JavascriptInterface public String playerLibrary(String operation,String payload){return PlayerLibraryStore.get(MainActivity.this).command(operation,payload==null?"{}":payload);}
     @JavascriptInterface public boolean composeHomeAvailable(){return composeHome!=null;}
+    @JavascriptInterface public boolean composeLibraryAvailable(){return composeLibrary!=null;}
+    @JavascriptInterface public void composeLibraryUpdate(String json){if(composeLibrary!=null)composeLibrary.update(json);}
+    @JavascriptInterface public void composeLibraryPage(String json){if(composeLibrary!=null)composeLibrary.page(json);}
+    @JavascriptInterface public void composeLibraryImage(String json){if(composeLibrary!=null)composeLibrary.image(json);}
     @JavascriptInterface public void composeHomeUpdate(String json){if(composeHome!=null)composeHome.update(json);}
     /** 0.200: tema do celular agora ("dark" ou "light"), para o modo Automático. */
     @JavascriptInterface public String systemTheme(){return MainActivity.systemTheme(getResources().getConfiguration());}
