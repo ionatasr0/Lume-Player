@@ -33,19 +33,24 @@ internal class NativePlayerTools(private val activity:OndaPlayerActivity):AutoCl
     var tool by mutableStateOf("")
     var lyrics by mutableStateOf(PlayerLyricText());private set
     private var lyricId=""
+    private var lyricData=JSONObject()
+    private val lyricPrefs=activity.getSharedPreferences("onda_native_lyrics_ui",0)
+    private fun refreshLyrics(){lyrics=PlayerLyricText.read(lyricData,lyricPrefs.getString("source:"+lyricId,"").orEmpty(),lyricPrefs.getFloat("shift:"+lyricId,0f))}
+    private fun preferSource(source:String){lyricPrefs.edit().putString("source:"+lyricId,source).apply();refreshLyrics()}
+    private fun changeShift(delta:Float?){val shift=if(delta==null)0f else (kotlin.math.round((lyrics.shift+delta).coerceIn(-10f,10f)*10)/10);lyricPrefs.edit().putFloat("shift:"+lyricId,shift).apply();refreshLyrics()}
     private var current=NativePlayback()
     private var status by mutableStateOf("")
     private var progress by mutableFloatStateOf(0f)
     private var preview:Job?=null
     private val repository=NativeLyrics(activity){value->activity.runOnUiThread{
-        if(value.optString("id")==lyricId){lyrics=PlayerLyricText.read(value);if(value.optString("type")=="saved")repositoryRead()}
+        if(value.optString("id")==lyricId){if(value.optString("type")=="saved")repositoryRead() else {lyricData=value;refreshLyrics()}}
     }}
     private val share=NativeShare(activity){event->activity.runOnUiThread{status=event.optString("message").ifBlank{if(event.optString("type")=="saved")"Imagem salva na galeria." else ""}}}
     private val trimmer=NativeTrimmer(activity){event->activity.runOnUiThread{
         progress=event.optInt("progress").toFloat();status=when(event.optString("type")){"done"->"Trecho salvo: ${event.optString("name")}";"progress"->"Salvando trecho: ${progress.toInt()}%";else->event.optString("message")}
     }}
     private val picker=activity.registerForActivityResult(ActivityResultContracts.OpenDocument()){uri->val target=activity.pendingLyricsTrack?:lyricId;activity.pendingLyricsTrack=null;if(uri!=null&&MainActivity.validId(target))repository.selected("player-lyrics",target,uri)}
-    fun bind(value:NativePlayback){current=value;if(lyricId!=value.state.id){lyricId=value.state.id;lyrics=PlayerLyricText();if(MainActivity.validId(lyricId))repositoryRead()}}
+    fun bind(value:NativePlayback){current=value;if(lyricId!=value.state.id){lyricId=value.state.id;lyricData=JSONObject();lyrics=PlayerLyricText();if(MainActivity.validId(lyricId))repositoryRead()}}
     private fun repositoryRead(){repository.read("player-lyrics",lyricId,true)}
     fun open(value:String){status="";tool=value;if(value=="folder")folder()}
     private fun message(value:String){Toast.makeText(activity,value,Toast.LENGTH_SHORT).show()}
@@ -61,7 +66,7 @@ internal class NativePlayerTools(private val activity:OndaPlayerActivity):AutoCl
         activity.navigateFromPlayer(JSONObject().put("type","folder").put("folder",item))
     }
     @Composable fun Surface(playback:NativePlayback,art:ImageBitmap?,text:Color,base:Color,theme:String,onLyrics:()->Unit){
-        val close={tool="";preview?.cancel();preview=null;Unit}
+        val close={tool="";if(preview!=null)hub.command("pause");preview?.cancel();preview=null;Unit}
         when(tool){
             "more"->PlayerOptionsSheet(playback.track,art,playback.snapshot.optDouble("speed",PlaybackService.speed(activity).toDouble()).toFloat(),text,base,close,{action->tool="";open(action)},{hub.command("speed",JSONObject().put("value",it))})
             "sleep"->NativeToolDialog("Timer de sono",text,base,close){
@@ -74,7 +79,7 @@ internal class NativePlayerTools(private val activity:OndaPlayerActivity):AutoCl
             }
             "playlist"->NativeToolDialog("Adicionar à playlist",text,base,close){
                 var records by remember{mutableStateOf<List<JSONObject>>(emptyList())};var ready by remember{mutableStateOf(false)};var name by remember{mutableStateOf("")}
-                LaunchedEffect(Unit){withContext(Dispatchers.IO){val store=PlayerLibraryStore.get(activity);ready=store.ready();records=store.playlists()}}
+                LaunchedEffect(Unit){while(isActive){val result=withContext(Dispatchers.IO){val store=PlayerLibraryStore.get(activity);store.ready() to store.playlists()};ready=result.first;records=result.second;if(ready)break;delay(300)}}
                 if(!ready)PlayerText("Aguarde a importação das playlists da biblioteca.",text,14)
                 Box(Modifier.heightIn(max=300.dp)){LazyColumn{items(records,key={it.optString("id")}){p->PlayerToolButton("${p.optString("name")} · ${p.optJSONArray("trackIds")?.length()?:0}",text){savePlaylist(JSONObject().put("id",p.optString("id")).put("trackId",playback.state.id),close)}}}}
                 ToolInput(name,"Nova playlist",text){name=it.take(80)}
@@ -92,7 +97,7 @@ internal class NativePlayerTools(private val activity:OndaPlayerActivity):AutoCl
             "eq"->NativeToolDialog("Equalizador",text,base,close){
                 var eq by remember{mutableStateOf(NativeEqualizer.read(activity))};var gains by remember{mutableStateOf((0..9).map{eq.optJSONArray("gains").optDouble(it).toFloat()})}
                 val lab=runCatching{JSONObject(PlaybackService.audioLabSnapshot(activity))}.getOrDefault(JSONObject()).optBoolean("enabled")
-                if(lab){PlayerText("O Audio Lab está controlando o processamento.",text,14);PlayerToolButton("Abrir Audio Lab",text){activity.navigateFromPlayer(JSONObject().put("type","labs"))}}
+                if(lab){PlayerText("O Audio Lab está controlando o processamento.",text,14);PlayerToolButton("Abrir Audio Lab",text){activity.navigateFromPlayer(JSONObject().put("type","labs").put("experiment",if(JSONObject(PlaybackService.audioLabSnapshot(activity)).optBoolean("pro"))"audio-lab-pro" else "audio-lab"))}}
                 PlayerToolButton(if(eq.optBoolean("enabled"))"Desativar equalizador" else "Ativar equalizador",text){eq=JSONObject(eq.toString()).put("enabled",!eq.optBoolean("enabled"));NativeEqualizer.save(activity,eq);hub.command("equalizer",JSONObject().put("settings",eq))}
                 val frequencies=listOf("31 Hz","62 Hz","125 Hz","250 Hz","500 Hz","1 kHz","2 kHz","4 kHz","8 kHz","16 kHz")
                 for(i in 0..9){PlayerText("${frequencies[i]} · ${gains[i].toInt()} dB",text,13);ToolSlider((gains[i]+12)/24,text,"Banda ${frequencies[i]}",{fraction->gains=gains.toMutableList().also{it[i]=fraction*24-12}},{fraction->gains=gains.toMutableList().also{it[i]=fraction*24-12};eq=JSONObject(eq.toString()).put("gains",JSONArray(gains));NativeEqualizer.save(activity,eq);hub.command("equalizer",JSONObject().put("settings",eq))})}
@@ -101,11 +106,19 @@ internal class NativePlayerTools(private val activity:OndaPlayerActivity):AutoCl
             "boost"->NativeToolDialog("Forçar volume",text,base,close){for(boost in listOf(1f,1.5f,2f,2.5f,3f))PlayerToolButton("${(boost*100).toInt()}%",text){hub.command("boost",JSONObject().put("value",boost));close()}}
             "lyrics-options"->NativeToolDialog("Letras da música",text,base,close){
                 var draft by remember(playback.state.id){mutableStateOf(lyrics.text)}
-                PlayerToolButton("Escolher arquivo LRC ou TXT",text){activity.pendingLyricsTrack=playback.state.id;picker.launch(arrayOf("text/*","application/octet-stream"))}
-                ToolInput(draft,"Letra local (texto ou LRC sincronizado)",text){draft=it.take(128000)}
-                PlayerToolButton("Salvar letra",text){repository.save("player-lyrics",playback.state.id,draft,"Letra adicionada");close()}
-                PlayerToolButton("Usar letra do arquivo novamente",text){repository.save("player-lyrics",playback.state.id,"","Letra adicionada");close()}
+                var edited by remember(playback.state.id){mutableStateOf(false)}
+                LaunchedEffect(lyrics.text){if(!edited)draft=lyrics.text}
+                PlayerToolButton("Escolher arquivo LRC ou TXT",text){preferSource("user");activity.pendingLyricsTrack=playback.state.id;picker.launch(arrayOf("text/*","application/octet-stream"))}
+                ToolInput(draft,"Letra local (texto ou LRC sincronizado)",text){draft=it.take(128000);edited=true}
+                PlayerToolButton("Salvar letra",text){preferSource("user");repository.save("player-lyrics",playback.state.id,draft,"Letra adicionada");close()}
+                PlayerToolButton("Usar letra do arquivo novamente",text){preferSource("");repository.save("player-lyrics",playback.state.id,"","Letra adicionada");close()}
                 PlayerToolButton("Recarregar letras",text){repositoryRead();close()}
+                for((key,label)in listOf("sidecar" to "LRC da pasta","synced" to "Letra embutida sincronizada","plain" to "Letra embutida","user" to "Letra adicionada")){
+                    val available=if(key=="user")lyricData.optJSONObject("user")?.optString("text").orEmpty() else lyricData.optString(key)
+                    if(available.isNotBlank())PlayerToolButton(label,text){preferSource(key);close()}
+                }
+                PlayerText(if(lyrics.shift==0f)"No tempo do arquivo" else "Ajuste: ${lyrics.shift} s",text,14)
+                Row{PlayerToolButton("−0,5 s",text){changeShift(-.5f)};PlayerToolButton("Restaurar",text){changeShift(null)};PlayerToolButton("+0,5 s",text){changeShift(.5f)}}
                 PlayerToolButton("Alternar capa e letras",text){onLyrics();close()}
             }
             "share","share-lyrics"->NativeToolDialog(if(tool=="share")"Ouvindo agora" else "Compartilhar trecho",text,base,close){
@@ -121,7 +134,7 @@ internal class NativePlayerTools(private val activity:OndaPlayerActivity):AutoCl
                 PlayerText(playback.state.title,text,18,true);ToolInput(start,"Início em segundos",text){start=it};ToolInput(end,"Fim em segundos",text){end=it}
                 val from=((start.replace(',','.').toDoubleOrNull()?:-1.0)*1000).toLong();val to=((end.replace(',','.').toDoubleOrNull()?:-1.0)*1000).toLong()
                 PlayerToolButton(if(ringtone)"✓ Também usar como toque" else "Também usar como toque",text){ringtone=!ringtone}
-                PlayerToolButton("Ouvir trecho",text){if(NativeTrimmer.validRange(from,to,(playback.state.duration*1000).toLong())){hub.command("play",JSONObject().put("position",from));hub.command("seek",JSONObject().put("position",from));preview?.cancel();preview=scope.launch{delay(500);while(isActive&&hub.state.value.state.position*1000<to)delay(100);hub.command("pause")}}else status="Escolha um trecho válido."}
+                PlayerToolButton("Ouvir trecho",text){if(NativeTrimmer.validRange(from,to,(playback.state.duration*1000).toLong())){hub.command("play",JSONObject().put("position",from));hub.command("seek",JSONObject().put("position",from));preview?.cancel();preview=scope.launch{val ownJob=currentCoroutineContext()[Job];try{delay(300);while(isActive){val real=runCatching{JSONObject(PlaybackService.snapshot)}.getOrDefault(JSONObject());if(real.optString("id")!=playback.state.id)break;if(real.optDouble("position")*1000>=to){hub.command("pause");break};delay(100)}}finally{if(preview==ownJob)preview=null}}}else status="Escolha um trecho válido."}
                 PlayerToolButton("Salvar trecho",text){trimmer.start("player-trim",playback.track,from,to,ringtone,playback.state.title+" - trecho")}
                 PlayerToolButton("Definir último trecho como toque",text){trimmer.applyPendingRingtone("player-trim")}
                 BasicText(status,style=TextStyle(color=text.copy(alpha=.65f),fontSize=14.sp))
@@ -131,8 +144,8 @@ internal class NativePlayerTools(private val activity:OndaPlayerActivity):AutoCl
     private fun savePlaylist(data:JSONObject,close:()->Unit){scope.launch{val result=withContext(Dispatchers.IO){JSONObject(PlayerLibraryStore.get(activity).command("add",data.toString()))};if(result.optBoolean("ok")){message("Música adicionada à playlist.");close()}else message(result.optString("message"))}}
     private fun card(art:ImageBitmap?,verses:List<String>,save:Boolean){val track=current.track;scope.launch{
         try{status="Preparando imagem…";val data=withContext(Dispatchers.IO){
-            val lyric=verses.isNotEmpty();val width=1080;val height=if(lyric)1080 else 1920;val bitmap=Bitmap.createBitmap(width,height,Bitmap.Config.ARGB_8888);val canvas=Canvas(bitmap);canvas.drawColor(android.graphics.Color.rgb(17,24,25));val paint=Paint(Paint.ANTI_ALIAS_FLAG)
-            art?.let{canvas.drawBitmap(it.asAndroidBitmap(),null,RectF(if(lyric)350f else 70f,80f,if(lyric)730f else 1010f,if(lyric)460f else 1020f),paint)}
+            val lyric=verses.isNotEmpty();val width=1080;val height=if(lyric)1080 else 1920;val freshArt=NativePlayerArt.load(activity,track)?.image;val bitmap=Bitmap.createBitmap(width,height,Bitmap.Config.ARGB_8888);val canvas=Canvas(bitmap);canvas.drawColor(android.graphics.Color.rgb(17,24,25));val paint=Paint(Paint.ANTI_ALIAS_FLAG)
+            freshArt?.let{canvas.drawBitmap(it.asAndroidBitmap(),null,RectF(if(lyric)350f else 70f,80f,if(lyric)730f else 1010f,if(lyric)460f else 1020f),paint)}
             paint.color=android.graphics.Color.WHITE;paint.typeface=activity.resources.getFont(R.font.inter_tight);paint.textSize=52f
             val y=if(lyric)height*.58f else height*.64f
             val words=if(lyric)verses.joinToString("\n") else track.optString("title")+"\n"+track.optString("artist")
@@ -141,7 +154,7 @@ internal class NativePlayerTools(private val activity:OndaPlayerActivity):AutoCl
             val out=ByteArrayOutputStream();bitmap.compress(if(lyric)Bitmap.CompressFormat.PNG else Bitmap.CompressFormat.JPEG,92,out);bitmap.recycle();"data:image/${if(lyric)"png" else "jpeg"};base64,"+Base64.encodeToString(out.toByteArray(),Base64.NO_WRAP)
         };if(verses.isNotEmpty())share.share("player-share",data)else share.story("player-share",data,save,track.optString("title"))}catch(_:Exception){status="Não foi possível preparar a imagem."}
     }}
-    override fun close(){preview?.cancel();scope.cancel();repository.close();share.close();trimmer.cancel()}
+    override fun close(){if(preview!=null)hub.command("pause");preview?.cancel();scope.cancel();repository.close();share.close();trimmer.cancel()}
 }
 
 @Composable internal fun ToolSlider(fraction:Float,text:Color,label:String,change:(Float)->Unit,finished:(Float)->Unit){

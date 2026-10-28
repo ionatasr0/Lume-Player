@@ -20,6 +20,7 @@ import org.json.JSONObject
 class OndaPlayerActivity:ComponentActivity() {
     private lateinit var tools:NativePlayerTools
     private var fileResult:String?=null
+    private var editorWasPlaying=false
     internal var pendingLyricsTrack:String?=null
     private val fileEditor=registerForActivityResult(ActivityResultContracts.StartActivityForResult()){answer->
         if(answer.resultCode==RESULT_OK){
@@ -30,15 +31,23 @@ class OndaPlayerActivity:ComponentActivity() {
                 if(patch!=null){
                     Thread({PlayerLibraryStore.get(this).command("track-patch",patch.toString())},"onda-player-metadata").start()
                     val track=JSONObject(NativePlayerSession.get(this).state.value.track.toString());patch.optJSONObject("track")?.let{fields->for(k in fields.keys())track.put(k,fields.opt(k))}
-                    NativePlayerSession.get(this).command("metadata",JSONObject().put("track",track))
+                    val hub=NativePlayerSession.get(this)
+                    hub.command("metadata",JSONObject().put("track",track))
+                    if(patch.optBoolean("deleted")){
+                        val old=hub.state.value;val remaining=old.queue.filterNot{it.optString("id")==patch.optString("id")}
+                        hub.removed(patch.optString("id"));hub.command("queue",JSONObject().put("queue",org.json.JSONArray(remaining)).put("repeat",old.state.repeat).put("shuffle",old.state.shuffle).put("temporary",old.snapshot.optBoolean("temporary")))
+                        if(remaining.isEmpty())hub.command("stop")else{hub.select(remaining.first());if(editorWasPlaying)hub.command("play")}
+                    }
                 }
             }
         }
     }
-    internal fun editPlayerFile(track:JSONObject,theme:String){fileEditor.launch(Intent(this,OndaMusicFileActivity::class.java).putExtra(OndaMusicFileActivity.EXTRA_TRACK,track.toString()).putExtra(OndaMusicFileActivity.EXTRA_THEME,theme))}
+    internal fun editPlayerFile(track:JSONObject,theme:String){editorWasPlaying=NativePlayerSession.get(this).state.value.state.playing;fileEditor.launch(Intent(this,OndaMusicFileActivity::class.java).putExtra(OndaMusicFileActivity.EXTRA_TRACK,track.toString()).putExtra(OndaMusicFileActivity.EXTRA_THEME,theme))}
     internal fun navigateFromPlayer(payload:JSONObject){setResult(RESULT_OK,Intent().putExtra("player_navigation",payload.toString()).putExtra("file_result",fileResult));finish()}
     override fun onCreate(savedInstanceState:Bundle?){
         super.onCreate(savedInstanceState)
+        setVolumeControlStream(android.media.AudioManager.STREAM_MUSIC)
+        editorWasPlaying=savedInstanceState?.getBoolean("editor_playing")?:false
         fileResult=savedInstanceState?.getString("file_result");pendingLyricsTrack=savedInstanceState?.getString("lyrics_target")
         intent.getStringExtra("track")?.let{runCatching{NativePlayerSession.get(this).select(JSONObject(it))}}
         tools=NativePlayerTools(this)
@@ -49,13 +58,13 @@ class OndaPlayerActivity:ComponentActivity() {
         androidx.core.view.WindowCompat.getInsetsController(window,view).apply{isAppearanceLightStatusBars=theme=="light";isAppearanceLightNavigationBars=theme=="light"}
         view.setContent{Player(theme)}
     }
-    override fun onSaveInstanceState(out:Bundle){super.onSaveInstanceState(out);out.putString("file_result",fileResult);out.putString("lyrics_target",pendingLyricsTrack)}
+    override fun onSaveInstanceState(out:Bundle){super.onSaveInstanceState(out);out.putString("file_result",fileResult);out.putString("lyrics_target",pendingLyricsTrack);out.putBoolean("editor_playing",editorWasPlaying)}
     override fun onDestroy(){if(::tools.isInitialized)tools.close();super.onDestroy()}
     @Composable private fun Player(theme:String){
         val playback=observeNativePlayer(this)
         val hub=remember{NativePlayerSession.get(this)}
         LaunchedEffect(playback.snapshot.optString("error")){playback.snapshot.optString("error").takeIf{it.isNotBlank()}?.let{android.widget.Toast.makeText(this@OndaPlayerActivity,it,android.widget.Toast.LENGTH_LONG).show()}}
-        val light=theme=="light";val text=if(light)Color(0xff101820) else Color.White;val base=Color(OndaTheme.background(theme))
+        val light=theme=="light";val palette=OndaPalette.forTheme(theme);val text=Color(palette.text);val base=Color(palette.background)
         var lyricsOpen by rememberSaveable{mutableStateOf(false)}
         var queueOpen by rememberSaveable{mutableStateOf(intent.getBooleanExtra("queue",false))}
         SideEffect{tools.bind(playback)}
@@ -68,7 +77,9 @@ class OndaPlayerActivity:ComponentActivity() {
         val style=intent.getStringExtra("background")?:"dynamic"
         val intensity=if(style=="off")0f else if(style=="reduced").3f else if(light).35f else .75f
         val target=remember(base,art?.accent,intensity){var color=lerp(base,art?.accent?:base,intensity);if(!light)while(color.luminance()>.16f)color=lerp(Color.Black,color,.9f);color}
-        val motion=intent.getBooleanExtra("motion",true)
+        var started by remember{mutableStateOf(lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.STARTED))}
+        DisposableEffect(Unit){val observer=androidx.lifecycle.LifecycleEventObserver{_,_->started=lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.STARTED)};lifecycle.addObserver(observer);onDispose{lifecycle.removeObserver(observer)}}
+        val motion=intent.getBooleanExtra("motion",true)&&started
         val background by animateColorAsState(target,tween(if(motion)380 else 0),label="Cover palette")
         Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(background,base))).systemBarsPadding()){
             if(queueOpen)NativeQueueScreen(playback,text,base,intent.getStringExtra("origin")?:"Onda Player",{queueOpen=false},{action->when(action){
@@ -80,13 +91,13 @@ class OndaPlayerActivity:ComponentActivity() {
                 onAction={action->when(action){
                     "lyrics"->lyricsOpen=!lyricsOpen
                     "more"->tools.open("more")
-                    "lyrics-options","share-lyrics"->tools.open(action)
+                    "lyrics-options","share-lyrics","info"->tools.open(action)
                     "queue"->queueOpen=true
                     "favorite"->hub.command("favorite",JSONObject().put("id",playback.state.id).put("favorite",!playback.state.favorite))
                     "shuffle"->hub.command("shuffle_toggle")
                     "repeat"->hub.command("queue",JSONObject().put("repeat",when(playback.state.repeat){"off"->"all";"all"->"one";else->"off"}))
                     else->hub.command(action)
-                }},onSeek={hub.command("seek",JSONObject().put("position",it))},onClose={finish()},lyrics=if(lyricsOpen)tools.lyrics else null)
+                }},onSeek={hub.command("seek",JSONObject().put("position",it))},onClose={finish()},lyrics=if(lyricsOpen)tools.lyrics else null,coverStyle=intent.getStringExtra("coverStyle")?:"cover")
             tools.Surface(playback,art?.image,text,base,theme){lyricsOpen=!lyricsOpen}
         }
     }

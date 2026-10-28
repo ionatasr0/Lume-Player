@@ -58,7 +58,8 @@ test('native lyric headers read real MP3, FLAC, Vorbis and Opus fixtures on the 
 });
 test('Android lyrics bridge keeps validation, background IO and read-only SAF boundaries',()=>{
   const read=name=>readFileSync(new URL('../app/src/main/java/com/interbus/ondaplayer/'+name,import.meta.url),'utf8');
-  assert.match(read('MainActivity.java'),/readLyrics\(String request,String id\).*validId\(request\).*validId\(id\)/);
+  const tools=readFileSync(new URL('../app/src/main/kotlin/com/interbus/ondaplayer/NativePlayerTools.kt',import.meta.url),'utf8');
+  assert.match(tools,/MainActivity\.validId\(target\)/);assert.match(tools,/repository\.selected\(/);assert.doesNotMatch(read('MainActivity.java'),/public void readLyrics\(/);
   const native=read('NativeLyrics.java');
   assert.match(native,/Executors.newSingleThreadExecutor/);assert.match(native,/LyricsRepository/);
   const repository=readFileSync(new URL('../app/src/main/kotlin/com/interbus/ondaplayer/LyricsRepository.kt',import.meta.url),'utf8');

@@ -28,7 +28,7 @@ internal val playerTools=listOf(
     close:()->Unit,action:(String)->Unit,setSpeed:(Float)->Unit) {
     Dialog(onDismissRequest=close,properties=DialogProperties(usePlatformDefaultWidth=false,decorFitsSystemWindows=false)) {
         BoxWithConstraints(Modifier.fillMaxSize().background(Color.Black.copy(alpha=.42f)).systemBarsPadding(),contentAlignment=Alignment.BottomCenter){
-            val panel=if(text.luminance()>.5f)Color(0xff1b1b1b) else Color(0xfff2f2f2)
+            val panel=if(base==Color(OndaPalette.CLASSIC.background))Color(OndaPalette.CLASSIC.surface) else if(text.luminance()>.5f)Color(0xff1b1b1b) else Color(0xfff2f2f2)
             Column(Modifier.fillMaxWidth().height(maxHeight*.945f).clip(RoundedCornerShape(topStart=28.dp,topEnd=28.dp)).background(panel).padding(horizontal=20.dp)){
                 Box(Modifier.align(Alignment.CenterHorizontally).padding(top=10.dp,bottom=12.dp).size(40.dp,4.dp).background(text.copy(alpha=.08f),RoundedCornerShape(3.dp)))
                 Row(Modifier.fillMaxWidth().height(66.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)){
@@ -78,6 +78,7 @@ internal fun speedLabel(value:Float)=value.toString().removeSuffix(".0").replace
         fun line(x:Float,y:Float,a:Float,b:Float)=drawLine(color,Offset(x*w,y*h),Offset(a*w,b*h),stroke,StrokeCap.Round)
         fun circle(x:Float,y:Float,r:Float)=drawCircle(color,r*w,Offset(x*w,y*h),style=androidx.compose.ui.graphics.drawscope.Stroke(stroke))
         when(kind){
+            "wave"->{line(.1f,.4f,.1f,.7f);line(.35f,.1f,.35f,.9f);line(.6f,.3f,.6f,.8f);line(.85f,.2f,.85f,.7f)}
             "drag"->{line(.1f,.4f,.9f,.4f);line(.1f,.65f,.9f,.65f)}
             "eq"->{for((x,y)in listOf(.15f to .3f,.5f to .65f,.85f to .4f)){line(x,.1f,x,.9f);drawCircle(color,stroke*1.7f,Offset(x*w,y*h))}}
             "sleep"->{drawArc(color,30f,270f,false,Offset(.08f*w,.08f*h),androidx.compose.ui.geometry.Size(w*.8f,h*.8f),style=androidx.compose.ui.graphics.drawscope.Stroke(stroke));line(.65f,.1f,.9f,.1f);line(.9f,.1f,.65f,.4f);line(.65f,.4f,.9f,.4f)}

@@ -43,11 +43,7 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
   private NativeExplorer explorer;
   private String pendingExplorerTree,pendingExplorerPermission;
   private OndaVault vault;
-  private NativeLyrics lyrics;
   private FolderShortcuts folderShortcuts;
-  private NativeShare share;
-  private NativeTrimmer trimmer;
-  private String pendingLyricsRequest,pendingLyricsTrack;
   private String pendingLibraryFolder;
   private String pendingMusicRequest;
   private boolean pendingMusicFlac;
@@ -71,19 +67,11 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
       if(web!=null)web.evaluateJavascript("window.__ondaVaultEvent && window.__ondaVaultEvent("+message.toString()+")",null);
     }));
     OndaVault.cleanTemporary(this);
-    lyrics=new NativeLyrics(this,message->main.post(()->{
-      if(web!=null)web.evaluateJavascript("window.__ondaLyricsEvent && window.__ondaLyricsEvent("+message.toString()+")",null);
-    }));
     folderShortcuts=new FolderShortcuts(this,new FolderShortcuts.Listener(){
       public void event(JSONObject value){main.post(()->{if(web!=null)web.evaluateJavascript("window.__ondaExplorerEvent && window.__ondaExplorerEvent("+value.toString()+")",null);});}
       public void navigationReady(){main.post(()->{if(web!=null)web.evaluateJavascript("window.__ondaFolderShortcut && window.__ondaFolderShortcut()",null);});}
     });
     folderShortcuts.open(getIntent());
-    // 0.14.2.4: Cortar áudio (Media3 Transformer) — eventos para window.__ondaTrimEvent.
-    trimmer=new NativeTrimmer(this,message->main.post(()->{if(web!=null)web.evaluateJavascript("window.__ondaTrimEvent && window.__ondaTrimEvent("+message.toString()+")",null);}));
-    share=new NativeShare(this,message->main.post(()->{
-      if(web!=null)web.evaluateJavascript("window.__ondaShareEvent && window.__ondaShareEvent("+message.toString()+")",null);
-    }));
     active = new WeakReference<>(this);
     openPlayerRequested=getIntent().getBooleanExtra(OndaWidgets.EXTRA_OPEN_PLAYER,false);
     ExternalOpen.cleanOldArt(this);handleExternal(getIntent());
@@ -242,10 +230,7 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
         if(navigation!=null&&navigation.length()<20000)try{web.evaluateJavascript("window.__ondaPlayerNavigation?.("+new JSONObject(navigation).toString()+")",null);}catch(org.json.JSONException ignored){}
         if(fileResult!=null&&fileResult.length()<200000)try{web.evaluateJavascript("window.__ondaFileManager?.("+new JSONObject(fileResult).toString()+")",null);}catch(org.json.JSONException ignored){}
       }
-      if(result==RESULT_OK&&data!=null){
-        String action=data.getStringExtra("player_action"),id=data.getStringExtra("track_id");
-        if(action!=null&&validId(id))web.evaluateJavascript("window.__ondaNativePlayerAction?.("+JSONObject.quote(action)+","+JSONObject.quote(id)+")",null);
-      }return;
+      return;
     }
     if(request==OndaMusicFileActivity.REQUEST){
       String json=data!=null?data.getStringExtra(OndaMusicFileActivity.EXTRA_RESULT):null;
@@ -264,12 +249,6 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
         if(!NativeMusicFiles.hasTreePermission(this,tree)||!NativeMusicFiles.rememberTree(this,tree))throw new IOException();
         explorer.selectedTree(id,tree);
       }catch(Exception e){explorer.error(id,"O Android não autorizou esta pasta. Selecione uma pasta local permitida.");}return;
-    }
-    if(request==47){
-      String id=pendingLyricsRequest,track=pendingLyricsTrack;pendingLyricsRequest=null;pendingLyricsTrack=null;
-      if(id==null||track==null)return;
-      if(result==RESULT_OK&&data!=null&&data.getData()!=null)lyrics.selected(id,track,data.getData());else lyrics.cancelled(id,track);
-      return;
     }
     if(request==46){
       String id=pendingLibraryFolder;pendingLibraryFolder=null;if(id==null)return;
@@ -413,9 +392,6 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
     if(composeHome!=null)composeHome.destroy();
     if(nativeMini!=null)nativeMini.destroy();
     externalReader.shutdownNow();
-    if(share!=null)share.close();
-    if(trimmer!=null)trimmer.cancel();
-    if(lyrics!=null)lyrics.close();
     if(folderShortcuts!=null)folderShortcuts.close();
     if(libraryEngine!=null)libraryEngine.close();
     if(explorer!=null)explorer.close();
@@ -435,28 +411,6 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
     @JavascriptInterface public String playerLibrary(String operation,String payload){return PlayerLibraryStore.get(MainActivity.this).command(operation,payload==null?"{}":payload);}
     @JavascriptInterface public boolean composeHomeAvailable(){return composeHome!=null;}
     @JavascriptInterface public void composeHomeUpdate(String json){if(composeHome!=null)composeHome.update(json);}
-    @JavascriptInterface public void shareLyricsImage(String request,String png){if(validId(request))share.share(request,png);}
-    // 0.14.2.4: cartão story do que está tocando (compartilhar ou salvar em Imagens/Onda).
-    @JavascriptInterface public void shareStory(String request,String jpeg,boolean save,String title){if(validId(request))share.story(request,jpeg,save,title);}
-    // 0.14.2.4: cortar áudio da faixa atual/escolhida (a faixa vem como JSON da fila; o arquivo é resolvido no nativo).
-    @JavascriptInterface public void trimAudio(String request,String trackJson,double start,double end,boolean ringtone,String name){
-      if(!validId(request)||trackJson==null||trackJson.length()>20000)return;
-      main.post(()->{try{trimmer.start(request,new JSONObject(trackJson),Math.round(start*1000),Math.round(end*1000),ringtone,name);}catch(Exception ignored){}});
-    }
-    @JavascriptInterface public void trimRingtone(String request){if(validId(request))main.post(()->trimmer.applyPendingRingtone(request));}
-    @JavascriptInterface public void readLyricsFresh(String request,String id){if(validId(request)&&validId(id))lyrics.read(request,id,true);}
-    @JavascriptInterface public void readLyrics(String request,String id){if(validId(request)&&validId(id))lyrics.read(request,id);}
-    @JavascriptInterface public void saveLyrics(String request,String id,String text){if(validId(request)&&validId(id)&&text!=null&&text.length()<=128000)lyrics.save(request,id,text,"Letra adicionada");}
-    @JavascriptInterface public void chooseLyrics(String request,String id){
-      if(!validId(request)||!validId(id))return;
-      main.post(()->{
-        if(pendingLyricsRequest!=null){lyrics.cancelled(request,id);return;}
-        pendingLyricsRequest=request;pendingLyricsTrack=id;
-        Intent picker=new Intent(Intent.ACTION_OPEN_DOCUMENT);picker.addCategory(Intent.CATEGORY_OPENABLE);picker.setType("*/*");
-        picker.putExtra(Intent.EXTRA_LOCAL_ONLY,true);picker.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
-        try{startActivityForResult(picker,47);}catch(ActivityNotFoundException e){pendingLyricsRequest=null;pendingLyricsTrack=null;lyrics.cancelled(request,id);}
-      });
-    }
     /** 0.200: tema do celular agora ("dark" ou "light"), para o modo Automático. */
     @JavascriptInterface public String systemTheme(){return MainActivity.systemTheme(getResources().getConfiguration());}
     @JavascriptInterface public void setAppearance(String theme){
@@ -550,7 +504,7 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
       main.post(()->{
         try{startActivityForResult(new Intent(MainActivity.this,OndaPlayerActivity.class)
           .putExtra("theme",OndaTheme.clean(theme)).putExtra("motion",prefs.optBoolean("motion",true))
-          .putExtra("queue",prefs.optBoolean("queue")).putExtra("background",prefs.optString("background","dynamic")).putExtra("track",prefs.optJSONObject("track")==null?"{}":prefs.optJSONObject("track").toString())
+          .putExtra("coverStyle",prefs.optString("coverStyle","cover")).putExtra("queue",prefs.optBoolean("queue")).putExtra("background",prefs.optString("background","dynamic")).putExtra("track",prefs.optJSONObject("track")==null?"{}":prefs.optJSONObject("track").toString())
           .putExtra("origin",origin==null?"Onda Player":origin.substring(0,Math.min(origin.length(),120))),81);}
         catch(ActivityNotFoundException|SecurityException e){nativePlayerOpen=false;web.evaluateJavascript("window.__ondaComposePlayerFailed?.()",null);}
       });return true;

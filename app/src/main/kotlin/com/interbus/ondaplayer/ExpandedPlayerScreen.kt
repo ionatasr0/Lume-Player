@@ -45,7 +45,7 @@ internal data class ExpandedPlayerState(
 ) {
     companion object {
         fun read(snapshot:JSONObject,track:JSONObject,next:JSONObject?)=ExpandedPlayerState(
-            snapshot.optString("id"),track.optString("title"),track.optString("artist"),listOf(track.optString("format").uppercase(),track.optInt("sampleRate").takeIf{it>0}?.let{"%.1f kHz".format(java.util.Locale.forLanguageTag("pt-BR"),it/1000.0)}.orEmpty()).filter{it.isNotBlank()}.joinToString(" · "),
+            snapshot.optString("id"),track.optString("title"),track.optString("artist"),track.optString("format").uppercase().let{if(it=="FLAC")"FLAC · LOSSLESS" else it},
             (snapshot.optBoolean("playing")||snapshot.optBoolean("buffering")),snapshot.optBoolean("favorite"),snapshot.optBoolean("shuffle"),snapshot.optString("repeat","off"),
             snapshot.optDouble("position",0.0).toFloat().takeIf{it.isFinite()}?.coerceAtLeast(0f)?:0f,
             snapshot.optDouble("duration",0.0).toFloat().takeIf{it.isFinite()}?.coerceAtLeast(0f)?:0f,
@@ -65,7 +65,7 @@ private val PlayerTitleFont=FontFamily(Font(R.font.inter_tight))
 @Composable internal fun ExpandedPlayerScreen(
     state:ExpandedPlayerState,art:ImageBitmap?,nextArt:ImageBitmap?,background:Color,base:Color,text:Color,
     origin:String,motion:Boolean=true,onAction:(String)->Unit,onSeek:(Long)->Unit,onClose:()->Unit,
-    lyrics:PlayerLyricText?=null
+    lyrics:PlayerLyricText?=null,coverStyle:String="cover"
 ) {
     val density=LocalDensity.current
     var entered by remember {mutableStateOf(!motion)}
@@ -107,6 +107,7 @@ private val PlayerTitleFont=FontFamily(Font(R.font.inter_tight))
                 }
             }
         }) {
+        val artGesture=Modifier.clickable(onClickLabel="Informações da faixa"){onAction("info")}.pointerInput(state.id){var distance=0f;detectHorizontalDragGestures(onHorizontalDrag={change,x->change.consume();distance+=x},onDragEnd={if(distance < -64*density.density)onAction("next") else if(distance>64*density.density)onAction("swipe-previous");distance=0f},onDragCancel={distance=0f})}
         val availableWidth=maxWidth
         val availableHeight=maxHeight
         val landscape=availableWidth>availableHeight
@@ -116,12 +117,12 @@ private val PlayerTitleFont=FontFamily(Font(R.font.inter_tight))
             if(landscape){
                 Row(Modifier.weight(1f).fillMaxWidth().padding(bottom=12.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(28.dp)) {
                     if(lyrics!=null)PlayerLyricsPanel(state,art,lyrics,text,Modifier.weight(1f),onSeek,onAction){lyricsBounds=it.translate(-rootPosition)}
-                    else PlayerArtwork(art,state.title,Modifier.weight(1f).fillMaxHeight(),minOf(300.dp,availableHeight-76.dp),text)
+                    else PlayerArtwork(art,state.title,Modifier.weight(1f).fillMaxHeight().then(artGesture),minOf(300.dp,availableHeight-76.dp),text,coverStyle=="vinyl",state.playing)
                     PlayerDetails(state,nextArt,text,background,compact,Modifier.weight(1.15f),onAction,onSeek,lyrics==null){seekBounds=it.translate(-rootPosition)}
                 }
             } else {
                 if(lyrics!=null)PlayerLyricsPanel(state,art,lyrics,text,Modifier.weight(1f),onSeek,onAction){lyricsBounds=it.translate(-rootPosition)}
-                else PlayerArtwork(art,state.title,Modifier.weight(1f).fillMaxWidth(),minOf(300.dp,availableWidth-40.dp,(availableHeight-340.dp).coerceAtLeast(64.dp)),text)
+                else PlayerArtwork(art,state.title,Modifier.weight(1f).fillMaxWidth().then(artGesture),minOf(300.dp,availableWidth-40.dp,(availableHeight-340.dp).coerceAtLeast(64.dp)),text,coverStyle=="vinyl",state.playing)
                 PlayerDetails(state,nextArt,text,background,false,Modifier.fillMaxWidth().padding(bottom=16.dp),onAction,onSeek,lyrics==null){seekBounds=it.translate(-rootPosition)}
             }
         }
@@ -142,13 +143,19 @@ private val PlayerTitleFont=FontFamily(Font(R.font.inter_tight))
         }
     }
 }
-@Composable internal fun PlayerArtwork(art:ImageBitmap?,title:String,modifier:Modifier=Modifier,side:Dp=300.dp,tint:Color=Color.White) {
+@Composable internal fun PlayerArtwork(art:ImageBitmap?,title:String,modifier:Modifier=Modifier,side:Dp=300.dp,tint:Color=Color.White,vinyl:Boolean=false,playing:Boolean=false) {
+    var angle by remember{mutableFloatStateOf(0f)}
+    val motion=LocalPlayerMotion.current
+    LaunchedEffect(vinyl,playing,motion){if(vinyl&&playing&&motion){var last=withFrameNanos{it};while(true){withFrameNanos{now->angle=(angle+(now-last)/1000000000f*12f)%360f;last=now}}}}
     Box(modifier,contentAlignment=Alignment.Center){
-        Box(Modifier.size(side).clip(RoundedCornerShape(24.dp)).background(tint.copy(alpha=.04f)),contentAlignment=Alignment.Center){
+        Box(Modifier.size(side).graphicsLayer{rotationZ=if(vinyl)angle else 0f}.clip(if(vinyl)androidx.compose.foundation.shape.CircleShape else RoundedCornerShape(24.dp)).background(if(vinyl)Color(0xff101010) else tint.copy(alpha=.04f)),contentAlignment=Alignment.Center){
+            if(vinyl)Canvas(Modifier.fillMaxSize()){for(i in 2..18)drawCircle(Color.White.copy(alpha=.06f),size.minDimension*(.48f-i*.015f),style=Stroke(1.dp.toPx()))}
             val motion=LocalPlayerMotion.current
-            Crossfade(art,animationSpec=tween(if(motion)300 else 0),label="Artwork transition"){image->
-            if(image!=null)Image(image,"Capa de $title",Modifier.fillMaxSize(),contentScale=ContentScale.Crop)
+            Crossfade(art,modifier=Modifier.fillMaxSize(),animationSpec=tween(if(motion)300 else 0),label="Artwork transition"){image->
+            Box(Modifier.fillMaxSize(),contentAlignment=Alignment.Center){
+            if(image!=null)Image(image,"Capa de $title",Modifier.fillMaxSize(if(vinyl).46f else 1f).clip(if(vinyl)androidx.compose.foundation.shape.CircleShape else RoundedCornerShape(0.dp)),contentScale=ContentScale.Crop)
             else Canvas(Modifier.size(80.dp)){val p=Path().apply{moveTo(0f,size.height*.5f);cubicTo(size.width*.25f,-size.height*.4f,size.width*.25f,size.height*1.4f,size.width*.5f,size.height*.5f);cubicTo(size.width*.7f,-size.height*.3f,size.width*.8f,size.height*.2f,size.width,size.height*.3f)};drawPath(p,tint.copy(alpha=.5f),style=Stroke(6.dp.toPx(),cap=StrokeCap.Round))}
+            }
             }
         }
     }
@@ -165,7 +172,7 @@ private val PlayerTitleFont=FontFamily(Font(R.font.inter_tight))
         }
         if(!compact&&showTrackInfo)Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){
             PlayerText(s.artist,text.copy(alpha=.75f),15,modifier=Modifier.weight(1f,false))
-            if(s.quality.isNotBlank())Box(Modifier.background(text.copy(alpha=.1f),RoundedCornerShape(20.dp)).padding(horizontal=8.dp,vertical=3.dp)){PlayerText(s.quality,text.copy(alpha=.8f),10)}
+            if(s.quality.isNotBlank())Box(Modifier.clickable(onClickLabel="Informações da faixa"){action("info")}.background(text.copy(alpha=.1f),RoundedCornerShape(20.dp)).padding(horizontal=8.dp,vertical=3.dp)){PlayerText(s.quality,text.copy(alpha=.8f),10)}
         }
         Spacer(Modifier.height(if(compact)4.dp else 12.dp))
         PlayerProgress(s.id,s.position,s.duration,text,seek,bounds)

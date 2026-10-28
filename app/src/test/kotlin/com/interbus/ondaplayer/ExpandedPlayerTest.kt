@@ -100,6 +100,7 @@ class ExpandedPlayerTest {
         }}
         ui.onNodeWithContentDescription("Pausar").performClick();ui.onNodeWithContentDescription("Próxima").performClick();ui.onNodeWithContentDescription("Abrir fila").performClick()
         ui.onNodeWithContentDescription("Miniplayer",useUnmergedTree=true).performClick();assertEquals(listOf("pause","next","queue","open"),actions)
+        ui.onNodeWithText("Faixa real",useUnmergedTree=true).performTouchInput{swipe(Offset(width*.8f,height*.5f),Offset(-90f,height*.5f),500)};assertEquals("next",actions.last())
     }
     @Test fun nativeQueueSelectionAndRemovalUseTheRealQueueProjection(){
         val q=listOf("current","one","two").map{JSONObject().put("id",it).put("title","Faixa $it").put("artist","Artista").put("duration",120)}
@@ -119,6 +120,6 @@ class ExpandedPlayerTest {
         val state=ExpandedPlayerState.read(JSONObject("{\"id\":\"one\",\"position\":12,\"duration\":200,\"playing\":true}"),JSONObject("{\"title\":\"FLAC real\",\"format\":\"flac\"}"),null)
         assertEquals(0xffff0000.toInt(),PlayerArtworkPalette.average(intArrayOf(0xffff0000.toInt(),0x0000ff00)))
         assertEquals(0xff000000.toInt(),PlayerArtworkPalette.average(intArrayOf()))
-        assertEquals("FLAC",state.quality);assertEquals(12f,state.position);assertEquals("Fim da fila",state.nextTitle)
+        assertEquals("FLAC · LOSSLESS",state.quality);assertEquals(12f,state.position);assertEquals("Fim da fila",state.nextTitle)
     }
 }

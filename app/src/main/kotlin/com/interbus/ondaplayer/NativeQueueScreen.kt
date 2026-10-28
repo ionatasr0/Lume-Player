@@ -47,7 +47,7 @@ internal object NativeQueueEdits {
         Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(text.copy(alpha=.08f)).combinedClickable(onClick={select(playback.track)},onLongClickLabel="Adicionar músicas à fila",onLongClick={adding=true}).padding(10.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)){
             QueueArtwork(playback.track,52)
             Column(Modifier.weight(1f)){PlayerText("TOCANDO AGORA",Color(0xffc4f16d),10,true);PlayerText(playback.state.title,text,17,true);PlayerText(playback.state.artist,text.copy(alpha=.6f),14)}
-            PlayerText(if(playback.state.playing)"▥" else "Ⅱ",Color(0xffc4f16d),19,true)
+            ToolGlyph(if(playback.state.playing)"wave" else "queue",Color(0xffc4f16d),Modifier.size(18.dp))
         }
         Row(Modifier.fillMaxWidth().padding(vertical=12.dp),horizontalArrangement=Arrangement.spacedBy(8.dp)){
             QueuePill("⤨  Aleatório",text,playback.state.shuffle){action("shuffle")}

@@ -24,6 +24,9 @@ internal class NativePlayerSession private constructor(private val context:Conte
     val state=MutableStateFlow(NativePlayback())
     private var job:Job?=null;private var observers=0
     @Volatile private var selection:JSONObject?=null
+    private val deleted=java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
+    fun removed(id:String){deleted.add(id);if(selection?.optString("id")==id)selection=null;state.value=state.value.let{if(it.state.id==id)NativePlayback(queue=it.queue.filterNot{t->t.optString("id")==id}) else it}}
+
     fun select(track:JSONObject){
         if(!MainActivity.validId(track.optString("id")))return
         selection=JSONObject(track.toString())
@@ -38,7 +41,7 @@ internal class NativePlayerSession private constructor(private val context:Conte
         val library=PlayerLibraryStore.get(context)
         var cachedQueue="";var cachedRevision=-1L;var queue=emptyList<JSONObject>();var catalog=emptyMap<String,JSONObject>()
         while(isActive){
-            val live=runCatching{JSONObject(PlaybackService.snapshot)}.getOrDefault(JSONObject())
+            val live=runCatching{JSONObject(PlaybackService.snapshot)}.getOrDefault(JSONObject()).let{if(deleted.contains(it.optString("id")))JSONObject() else it}
             val raw=PlaybackService.queueSnapshot
             if(library.revision!=cachedRevision){catalog=library.catalog().associateBy{it.optString("id")};cachedRevision=library.revision;cachedQueue=""}
             if(raw!=cachedQueue){val array=runCatching{JSONArray(raw)}.getOrDefault(JSONArray());queue=(0 until array.length()).mapNotNull{array.optJSONObject(it)}.map{entry->merge(entry,catalog[entry.optString("id")])};cachedQueue=raw}
@@ -46,7 +49,7 @@ internal class NativePlayerSession private constructor(private val context:Conte
             if(chosen!=null&&(live.optString("id")==chosen.optString("id")||live.optBoolean("playing")))selection=null
             val pending=selection
             val effective=if(pending!=null&&pending.optString("id")!=live.optString("id"))JSONObject().put("id",pending.optString("id")).put("duration",pending.optDouble("duration")).put("favorite",pending.optBoolean("favorite")).put("repeat",live.optString("repeat","off")) else live
-            val resolved=PlayerPresentation.read(effective,JSONArray(queue),saved.track,saved.queue,saved.position,saved.duration)
+            val resolved=PlayerPresentation.read(effective,JSONArray(queue),saved.track?.takeUnless{deleted.contains(it.optString("id"))},saved.queue,saved.position,saved.duration)
             val id=resolved.snapshot.optString("id")
             var track=merge(resolved.track,catalog[id]?:pending?.takeIf{it.optString("id")==id})
             if(track.optString("title").isBlank())track=merge(track,NativeMusicFiles.record(context,id)?:ExternalOpen.record(id))
@@ -66,6 +69,10 @@ internal class NativePlayerSession private constructor(private val context:Conte
         context.startService(PlaybackIntents.command(context,action).putExtra("payload",data.toString()))
     }}}
     fun command(action:String,payload:JSONObject=JSONObject()){
+        if(action=="swipe-previous"){
+            val current=state.value;val index=current.queue.indexOfFirst{it.optString("id")==current.state.id};val previous=if(index>=0&&current.queue.isNotEmpty())current.queue[(index-1+current.queue.size)%current.queue.size] else null
+            if(previous!=null&&previous.optString("id")!=current.state.id){select(previous);command("play")}else command("seek",JSONObject().put("position",0));return
+        }
         val data=JSONObject(payload.toString()).put("action",action)
         if(action=="play"){
             val value=state.value

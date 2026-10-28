@@ -82,17 +82,17 @@ click('play');await wait();globalThis.__ondaNativeState({id:'a',playing:true,pos
 if(composeCheck){
  const previousCommands=JSON.stringify(commands);
  assert.equal($('settings-compose-player'),null,'no activation switch');
- document.querySelector('.player-art-button').click();await wait();
+ bridge.consumeOpenPlayer=()=>true;await globalThis.__ondaOpenPlayer();await wait();
  assert.equal(nativeLaunches.length,1,'native player opens even with the old preference disabled');
  assert.equal($('expanded-player').classList.contains('is-expanded'),false);
  assert.equal(JSON.stringify(commands),previousCommands,'opening presentation cannot issue transport commands');
  globalThis.__ondaComposePlayerFailed();await wait();
  assert.equal($('expanded-player').classList.contains('is-expanded'),false,'failure callback cannot open old player');
  bridge.openComposePlayer=()=>false;
- document.querySelector('.player-art-button').click();await wait();
+ bridge.consumeOpenPlayer=()=>true;await globalThis.__ondaOpenPlayer();await wait();
  assert.equal($('expanded-player').classList.contains('is-expanded'),false,'rejected launch cannot open old player');
  bridge.openComposePlayer=()=>{throw Error('launch failed');};
- document.querySelector('.player-art-button').click();await wait();
+ bridge.consumeOpenPlayer=()=>true;await globalThis.__ondaOpenPlayer();await wait();
  assert.equal($('expanded-player').classList.contains('is-expanded'),false,'exception cannot open old player');
  console.log('Compose player JSDOM passed: automatic native entry, no switch, no old-player fallback on callback/rejection/exception, no transport side effects.');
  dom.window.close();process.exit(0);

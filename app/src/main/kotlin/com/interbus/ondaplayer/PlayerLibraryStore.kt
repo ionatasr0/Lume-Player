@@ -14,6 +14,7 @@ internal class PlayerLibraryStore private constructor(context:Context):SQLiteOpe
         @Volatile private var instance:PlayerLibraryStore?=null
         @JvmStatic fun get(context:Context)=instance?:synchronized(this){instance?:PlayerLibraryStore(context.applicationContext).also{instance=it}}
     }
+    private val androidContext=context.applicationContext
     @Volatile var revision=0L;private set
     @Volatile private var cachedCatalog:List<JSONObject>?=null
     override fun onCreate(db:SQLiteDatabase){
@@ -70,6 +71,7 @@ internal class PlayerLibraryStore private constructor(context:Context):SQLiteOpe
                 val ids=p.optJSONArray("trackIds")?:JSONArray();val keep=(0 until ids.length()).map{ids.getString(it)}.filter{it!=id}
                 if(keep.size!=ids.length()){p.put("trackIds",JSONArray(keep)).put("nativeRevision",p.optLong("nativeRevision",0)+1);replace("playlists",p)}
             }};revision++}
+            "lyrics-import"->{val prefs=androidContext.getSharedPreferences("onda_native_lyrics_ui",0);if(!prefs.getBoolean("imported",false)){val editor=prefs.edit();val shifts=data.optJSONObject("shifts")?:JSONObject();for(id in shifts.keys().asSequence().take(500)){val shift=shifts.optDouble(id,0.0);if(MainActivity.validId(id)&&shift.isFinite())editor.putFloat("shift:"+id,(kotlin.math.round(shift.coerceIn(-10.0,10.0)*10)/10).toFloat())};editor.putBoolean("imported",true).commit()}}
             "track-patch"->{val id=data.getString("id");val existing=row("catalog",id)?:JSONObject().put("id",id);for(field in listOf("track","file")){val patch=data.optJSONObject(field);if(patch!=null)for(k in patch.keys())existing.put(k,patch.opt(k))};if(data.optBoolean("deleted")){writableDatabase.delete("catalog","id=?",arrayOf(id));command("remove-track",JSONObject().put("id",id).toString())}else replace("catalog",existing);cachedCatalog=null;revision++}
             "catalog"->{val records=data.getJSONArray("records");require(records.length()<=50000);transaction{writableDatabase.delete("catalog",null,null);for(i in 0 until records.length()){val r=records.getJSONObject(i);if(MainActivity.validId(r.optString("id"))&&!r.optBoolean("video"))replace("catalog",r)}};cachedCatalog=null;revision++}
             else->error("Operação inválida")

@@ -11,6 +11,7 @@ function decode(record){const {coverData,...value}=record;if(coverData){const [h
 export function readNativePlaylists(){let offset=0,records=[],more=true;while(more){const result=call('list',{offset,limit:20});records.push(...result.records.map(decode));more=result.more;offset+=20;}return records;}
 export async function migrateNativePlaylists(records){
  if(!nativePlaylists())return records;
+ let shifts={};try{shifts=JSON.parse(globalThis.localStorage?.getItem('onda:lyrics-shift')||'{}');}catch{}call('lyrics-import',{shifts});
  if(!call('status').ready){const token=crypto.randomUUID();call('begin',{token,count:records.length});for(const record of records)call('import',{token,record:await encode(record)});call('commit',{token});}
  return readNativePlaylists();
 }
@@ -24,3 +25,5 @@ export function syncPlayerCatalog(tracks){
 }
 
 export function syncPlayerSelection(track){if(!track||!bridge()?.nativePlayerSelection)return;const fields=['id','title','artist','album','duration','format','sampleRate','bitDepth','channels','fileName','fileSize','lastModified','nativeSource','path','demo'];const value=Object.fromEntries(fields.map(k=>[k,track[k]]).filter(([,v])=>v!==undefined));if(track.demo)value.asset=track.url;bridge().nativePlayerSelection(JSON.stringify(value));}
+
+export function readNativePlaylistsWithoutLegacy(){if(!call('status').ready)throw Error('Não foi possível ler as playlists antigas. A importação foi adiada e os dados foram mantidos.');return readNativePlaylists();}

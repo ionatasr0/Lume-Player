@@ -1,0 +1,121 @@
+[
+  {
+    "input": "[offset:-200]\n[00:01]Primeiro",
+    "lines": [
+      {
+        "time": 1.2,
+        "text": "Primeiro",
+        "rest": null
+      }
+    ]
+  },
+  {
+    "input": "[offset:200]\n[00:01.50]Verso",
+    "lines": [
+      {
+        "time": 1.3,
+        "text": "Verso",
+        "rest": null
+      }
+    ]
+  },
+  {
+    "input": "[00:01]Um\n[00:02]...\n[00:04]Dois",
+    "lines": [
+      {
+        "time": 1,
+        "text": "Um",
+        "rest": 2
+      },
+      {
+        "time": 4,
+        "text": "Dois",
+        "rest": null
+      }
+    ]
+  },
+  {
+    "input": "[00:01][00:03]Repete",
+    "lines": [
+      {
+        "time": 1,
+        "text": "Repete",
+        "rest": null
+      },
+      {
+        "time": 3,
+        "text": "Repete",
+        "rest": null
+      }
+    ]
+  },
+  {
+    "input": "[00:01]<00:01.2>Eu... sei",
+    "lines": [
+      {
+        "time": 1,
+        "text": "Eu sei",
+        "rest": null
+      }
+    ]
+  },
+  {
+    "input": "[ar:Nome]\nUma linha\n\nOutra linha",
+    "lines": [
+      {
+        "time": null,
+        "text": "Uma linha",
+        "isPause": false
+      },
+      {
+        "time": null,
+        "text": "",
+        "gap": true
+      },
+      {
+        "time": null,
+        "text": "Outra linha",
+        "isPause": false
+      }
+    ]
+  },
+  {
+    "input": "Uma frase com [00:12] tempo",
+    "lines": [
+      {
+        "time": null,
+        "text": "Uma frase com [00:12] tempo",
+        "isPause": false
+      }
+    ]
+  },
+  {
+    "input": "[00:99]inválido",
+    "lines": [
+      {
+        "time": null,
+        "text": "[00:99]inválido",
+        "isPause": false
+      }
+    ]
+  },
+  {
+    "input": "[00:01]Um\n[00:02]♪\n[00:03]—\n[00:04]Fim",
+    "lines": [
+      {
+        "time": 1,
+        "text": "Um",
+        "rest": 2
+      },
+      {
+        "time": 4,
+        "text": "Fim",
+        "rest": null
+      }
+    ]
+  },
+  {
+    "input": "",
+    "lines": []
+  }
+]

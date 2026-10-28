@@ -5,6 +5,7 @@ import android.webkit.WebView
 import android.widget.FrameLayout
 import androidx.compose.foundation.*
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.*
@@ -36,7 +37,7 @@ class NativeMiniHost(private val activity:MainActivity,root:FrameLayout,private 
     }}
     private fun collapse(value:Boolean){collapsed=value;preferences.edit().putBoolean("miniCollapsed",value).apply();web.evaluateJavascript("window.__ondaNativeMiniCollapsed?.($value)",null)}
     fun update(raw:String){if(raw.length>20000)return;activity.runOnUiThread{runCatching{
-        val value=JSONObject(raw);theme=OndaTheme.clean(value.optString("theme"));var active=value.optBoolean("active")
+        val value=JSONObject(raw);if(!preferences.contains("miniCollapsed"))collapse(value.optBoolean("initialCollapsed"));theme=OndaTheme.clean(value.optString("theme"));var active=value.optBoolean("active")
         if(active){val rect=value.getJSONObject("rect");val scale=value.getDouble("scale");require(scale.isFinite()&&scale in .5..8.0)
             val x=(rect.getDouble("x")*scale).roundToInt().coerceIn(0,web.width);val y=(rect.getDouble("y")*scale).roundToInt().coerceIn(0,web.height)
             val width=(rect.getDouble("width")*scale).roundToInt().coerceIn(0,web.width-x);val height=(rect.getDouble("height")*scale).roundToInt().coerceIn(0,web.height-y)
@@ -51,11 +52,14 @@ class NativeMiniHost(private val activity:MainActivity,root:FrameLayout,private 
 @Composable internal fun NativeMiniplayer(state:ExpandedPlayerState,art:ImageBitmap?,text:Color,background:Color,brand:Color,
     action:(String)->Unit,open:()->Unit,queue:()->Unit,collapse:()->Unit){
     val density=androidx.compose.ui.platform.LocalDensity.current.density
+    val gestures=Modifier.pointerInput(Unit){var distance=0f;detectVerticalDragGestures(onVerticalDrag={p,y->p.consume();distance+=y},onDragEnd={if(distance>40*density)collapse();distance=0f},onDragCancel={distance=0f})}.pointerInput(Unit){var distance=0f;detectHorizontalDragGestures(onHorizontalDrag={p,x->p.consume();distance+=x},onDragEnd={if(distance< -64*density)action("next")else if(distance>64*density)action("swipe-previous");distance=0f},onDragCancel={distance=0f})}
     Box(Modifier.fillMaxSize().clip(RoundedCornerShape(24.dp)).background(background).border(1.dp,text.copy(alpha=.07f),RoundedCornerShape(24.dp)).clickable(onClickLabel="Abrir player expandido",onClick=open)
-        .pointerInput(Unit){var distance=0f;detectVerticalDragGestures(onVerticalDrag={p,y->p.consume();distance+=y},onDragEnd={if(distance>40*density)collapse();distance=0f},onDragCancel={distance=0f})}.semantics{contentDescription="Miniplayer"}){
+.semantics{contentDescription="Miniplayer"}){
         Row(Modifier.fillMaxSize().padding(start=8.dp,end=4.dp,bottom=3.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){
+            Row(Modifier.weight(1f).then(gestures),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){
             Box(Modifier.size(46.dp).clip(RoundedCornerShape(12.dp)).background(text.copy(alpha=.04f))){if(art!=null)Image(art,null,Modifier.fillMaxSize(),contentScale=ContentScale.Crop)}
             Column(Modifier.weight(1f)){PlayerText(state.title.ifBlank{"Onda Player"},text,15,true);PlayerText(state.artist,text.copy(alpha=.6f),13)}
+            }
             PlayerIcon(if(state.playing)"pause" else "play",if(state.playing)"Pausar" else "Reproduzir",text,44,true){action(if(state.playing)"pause" else "play")}
             PlayerIcon("next","Próxima",text){action("next")}
             PlayerIcon("queue","Abrir fila",text){queue()}

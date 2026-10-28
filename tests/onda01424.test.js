@@ -114,7 +114,7 @@ test('nativo: story vira JPEG 1080×1920, corte pelo Media3 Transformer, nada do
   assert.match(trim,/OndaAudioController\.sourceUri/,'lê pelo mesmo caminho do player (sem cópia)');
   assert.match(saver,/RELATIVE_PATH/);assert.match(saver,/IS_PENDING/);assert.match(saver,/FOLDER="Onda"/);
   assert.doesNotMatch(saver,/\.delete\((?!uri)/,'só desfaz o próprio arquivo pendente');
-  assert.match(main,/@JavascriptInterface public void shareStory\(/);assert.match(main,/@JavascriptInterface public void trimAudio\(/);assert.match(main,/@JavascriptInterface public double playbackSpeed\(\)/);
+  const tools=read('app/src/main/kotlin/com/interbus/ondaplayer/NativePlayerTools.kt');assert.match(tools,/share\.story\(/);assert.match(tools,/trimmer\.start\(/);assert.doesNotMatch(main,/public void (shareStory|trimAudio)\(/);assert.match(main,/@JavascriptInterface public double playbackSpeed\(\)/);
   assert.match(service,/case "speed":/);assert.match(service,/setPlaybackSpeed\(speed\(this\)\)/);
   const manifest=read('app/src/main/AndroidManifest.xml');
   assert.match(manifest,/WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="28"/);assert.match(manifest,/WRITE_SETTINGS/);
