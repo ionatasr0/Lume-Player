@@ -63,7 +63,7 @@ class PlaybackService : MediaSessionService() {
     }
 
     @JvmStatic
-    fun audioLabSpectrumTap(): SpectrumTap? {
+    internal fun audioLabSpectrumTap(): SpectrumTap? {
       val service = instance
       return if (service != null && service.controller != null) service.controller!!.audioLab.spectrum else null
     }
