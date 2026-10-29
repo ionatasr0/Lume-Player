@@ -85,7 +85,7 @@ internal class NativePlayerSession private constructor(private val context:Conte
     }}}
     fun command(action:String,payload:JSONObject=JSONObject()){
         if(action=="swipe-previous"){
-            val current=state.value;val index=current.queue.indexOfFirst{it.optString("id")==current.state.id};val previous=if(index>=0&&current.queue.isNotEmpty())current.queue[(index-1+current.queue.size)%current.queue.size] else null
+            val current=state.value;val previous=current.previousTrack()
             if(previous!=null&&previous.optString("id")!=current.state.id){playTrack(previous,-1)}else command("seek",JSONObject().put("position",0));return
         }
         if(action=="next"){motionHint=1;motionTarget=state.value.next?.optString("id").orEmpty()} else if(action=="previous"){motionHint=-1;motionTarget=if(state.value.state.position>3f)state.value.state.id else state.value.previousTrack()?.optString("id").orEmpty()}
@@ -149,7 +149,8 @@ internal object NativePlayerArt {
 }
 internal fun NativePlayback.previousTrack():JSONObject? {
     val index=queue.indexOfFirst{it.optString("id")==state.id}
-    return when{index>0->queue[index-1];index==0&&queue.size>1->queue.last();else->null}
+    // Aleatório: no começo da fila não há histórico antes; o fim da ordem sorteada não é "a anterior".
+    return when{index>0->queue[index-1];index==0&&queue.size>1&&!state.shuffle->queue.last();else->null}
 }
 internal fun neighborFrame(track:JSONObject?,art:ImageBitmap?,ready:Boolean=true):SmoothFrame?=track?.let{SmoothFrame(ExpandedPlayerState(id=it.optString("id"),title=it.optString("title"),artist=it.optString("artist"),quality=PlayerAudioQuality.label(it)),art,ready)}
 

@@ -187,6 +187,8 @@ class PlaybackService : MediaSessionService() {
   }
   private var muted = false
   private var shuffle = false
+  // Operação Labs 29/10: faixas que tocaram (mais recente por último), para o aleatório não perder o histórico.
+  private val played = ArrayList<String>()
   private var sleepAfterTrack = false
   private var historyScheduled = false
   private var lastWidgetSync = -1L
@@ -315,6 +317,7 @@ class PlaybackService : MediaSessionService() {
         if (index >= 0 && index < player!!.mediaItemCount) {
           val track = trackById(player!!.getMediaItemAt(index).mediaId)
           if (track != null) {
+            followInShuffle(track.optString("id"))
             resumeTrackId = track.optString("id")
             resumePosition = position
             load(track, player!!.playWhenReady)
@@ -485,6 +488,7 @@ class PlaybackService : MediaSessionService() {
         volume = max(0f, min(1f, data.optDouble("volume", volume.toDouble()).toFloat()))
         muted = data.optBoolean("muted", muted)
         if (track != null && selecting) {
+          followInShuffle(track.optString("id"))
           resumeTrackId = track.optString("id")
           resumePosition = max(0L, data.optLong("position", 0))
           load(track, true)
@@ -698,6 +702,10 @@ class PlaybackService : MediaSessionService() {
     if (!MainActivity.validId(id)) {
       fail("Arquivo inválido.")
       return
+    }
+    if (!track.optBoolean("video") && (played.isEmpty() || played[played.size - 1] != id)) {
+      played.add(id)
+      if (played.size > 200) played.subList(0, played.size - 200).clear()
     }
     if (track.optBoolean("video")) {
       releasePlayer()
@@ -928,7 +936,52 @@ class PlaybackService : MediaSessionService() {
       seek(0)
       return
     }
+    if (shuffle) {
+      // Aleatório: Anterior segue o histórico real; no começo da fila recomeça a atual (sem pausar
+      // e sem saltar para o fim da ordem embaralhada, o que deixava a fila "sem nada a seguir").
+      val ids = queueIds()
+      val last = if (played.size >= 2) played[played.size - 2] else null
+      val at = PlayerModesPolicy.shufflePreviousIndex(ids, current?.optString("id"), "all" == repeat, last)
+      val target = if (at >= 0) trackById(ids[at]) else null
+      if (target != null) load(target, true) else seek(0)
+      return
+    }
     advance(-1, false)
+  }
+
+  private fun queueIds(): List<String> {
+    val ids = ArrayList<String>()
+    for (i in 0 until queue.length()) {
+      val item = queue.optJSONObject(i)
+      if (item != null) ids.add(item.optString("id"))
+    }
+    return ids
+  }
+
+  /** Reordena a fila pelos ids (itens repetidos ou ausentes não entram), sem tocar nos objetos das faixas. */
+  private fun reorderQueue(ids: List<String>) {
+    val byId = LinkedHashMap<String, JSONObject>()
+    for (i in 0 until queue.length()) {
+      val item = queue.optJSONObject(i)
+      if (item != null && !byId.containsKey(item.optString("id"))) byId[item.optString("id")] = item
+    }
+    val reordered = JSONArray()
+    for (id in ids) {
+      val item = byId.remove(id)
+      if (item != null) reordered.put(item)
+    }
+    for (item in byId.values) reordered.put(item)
+    queue = reordered
+    queueSnapshot = queue.toString()
+  }
+
+  /** Aleatório: escolher uma faixa adiante a coloca logo depois da atual, para o Anterior voltar à que tocava. */
+  private fun followInShuffle(target: String) {
+    val from = current?.optString("id") ?: return
+    if (!shuffle || from == target) return
+    val ids = queueIds()
+    val moved = PlayerModesPolicy.follow(ids, from, target)
+    if (moved != ids) reorderQueue(moved)
   }
 
   private fun neighbor(delta: Int, fromEnd: Boolean): JSONObject? {
@@ -950,34 +1003,20 @@ class PlaybackService : MediaSessionService() {
 
   private fun toggleShuffle() {
     shuffle = !shuffle
+    val ids = queueIds()
+    val currentId = if (current != null) current!!.optString("id") else ""
     if (!shuffle) {
-      order.clear()
-      NativeModeStore.shuffle(this, false, order)
+      // Desligar volta à ordem original guardada (as faixas novas ficam no fim), sem perder nenhuma.
+      if (order.isNotEmpty()) reorderQueue(PlayerModesPolicy.restore(ids, order))
+      NativeModeStore.shuffle(this, false, ArrayList(order))
       syncTimeline()
       persistSession()
       emit(true)
       return
     }
-    val next = ArrayList<String>()
-    val byId = LinkedHashMap<String, JSONObject>()
-    for (i in 0 until queue.length()) {
-      val item = queue.optJSONObject(i)
-      if (item != null && !byId.containsKey(item.optString("id"))) byId[item.optString("id")] = item
-    }
-    val currentId = if (current != null) current!!.optString("id") else ""
-    if (currentId.isNotEmpty() && byId.containsKey(currentId)) next.add(currentId)
-    val rest = ArrayList(byId.keys.filter { it != currentId })
-    rest.shuffle()
-    next.addAll(rest)
-    order.clear()
-    order.addAll(next)
-    val reordered = JSONArray()
-    for (id in next) {
-      val item = byId.remove(id)
-      if (item != null) reordered.put(item)
-    }
-    queue = reordered
-    queueSnapshot = queue.toString()
+    // A ordem original é a de antes de embaralhar; nunca é trocada pela ordem sorteada.
+    if (order.isEmpty()) order.addAll(LinkedHashSet(ids))
+    reorderQueue(PlayerModesPolicy.shuffleKeepingHistory(ids, currentId.ifEmpty { null }, played, java.util.Random()))
     NativeModeStore.shuffle(this, shuffle, order)
     syncTimeline()
     persistSession()

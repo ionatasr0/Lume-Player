@@ -47,7 +47,7 @@ import {createAudioEngine,setupWaveform} from './audio-engine.js';
 import {bindVerticalSwipe,animateSheet,sheetPull} from './player-motion.js';
 import {bindTabSwipe,setupLogoGreeting,latestFrame} from './interface-motion.js';
 import {setupPlaylists} from './playlist-ui.js';
-import {cleanQueue,restoreQueue,removeFromQueue,moveInQueue,addToQueue,playbackContext} from './queue.js';
+import {cleanQueue,restoreQueue,removeFromQueue,moveInQueue,addToQueue,playbackContext,shuffledQueue,previousInQueue,followInShuffle,rememberPlayed} from './queue.js';
 import {setupQueueView} from './queue-ui.js';
 import {albumKey,groupAlbums,filterAlbums,sortAlbumTracks,hasAlbum,supplementTags,cleanTrackEdit} from './track-metadata.js';
 import {setupTrackEditor} from './track-editor.js';
@@ -728,7 +728,12 @@ async function playAudio() {
 
 function togglePlay() { if(!current()){playAudio();return;}loadingVersion++; if (isPlaying()) audio.pause(); else playAudio(); }
 
-function markPlaybackOrigin(device=false){libraryOverview?.clearSource();state.manualQueueIds=[];if(!device){deviceQueueSession=null;explorerControls?.cancelQueue?.();}playerBeta?.setOrigin(playbackOrigin({section:state.section,title:$('library-title')?.textContent}));}
+// Operação Labs 29/10: o que tocou desde a última escolha de lista/pasta (só nesta sessão do app).
+let playedHistory=[];
+const lastPlayed=()=>playedHistory[playedHistory.length-2]??null;
+function notePlayed(id){playedHistory=rememberPlayed(playedHistory,id);}
+
+function markPlaybackOrigin(device=false){playedHistory=[];libraryOverview?.clearSource();state.manualQueueIds=[];if(!device){deviceQueueSession=null;explorerControls?.cancelQueue?.();}playerBeta?.setOrigin(playbackOrigin({section:state.section,title:$('library-title')?.textContent}));}
 
 function rememberLibrarySelection(){
   if(state.filter==='playlists'&&playlists?.active)libraryOverview?.setSource('playlist',playlists.active.id,state.queue);
@@ -747,7 +752,10 @@ function chooseTrack(id, context = null, toggleSame = true,{allowDemos=false,dev
   }
   if (id === state.currentId && toggleSame) { renderQueue(); togglePlay(); return; }
   if(!state.queue.includes(id)){state.queue.push(id);state.baseQueue.push(id);}
+  // Aleatório: escolher uma faixa adiante a traz para logo depois da atual, sem descartar as puladas.
+  else if(!context?.length&&state.shuffle&&state.currentId)state.queue=followInShuffle(state.queue,state.currentId,id);
   state.currentId = id;
+  notePlayed(id);
   loadCurrent();
   playAudio();
 }
@@ -760,14 +768,14 @@ function next(automatic = false) {
 
 // 0.14.2.3: deslizar para a direita sempre volta para a faixa anterior (sem o "volta ao início" do botão).
 function previousTrack() {
-  const id = nextId(state.queue, state.currentId, {direction:-1});
+  const id = previousInQueue(state.queue, state.currentId, {shuffle:state.shuffle,repeat:state.repeat,lastPlayed:lastPlayed()});
   if (id && id!==state.currentId) chooseTrack(id, null, false); else { audio.currentTime = 0; updateProgress(); }
 }
 
 function previous() {
   if (audio.currentTime > 3) { audio.currentTime = 0; updateProgress(); return; }
-  const id = nextId(state.queue, state.currentId, {direction:-1});
-  if (id) chooseTrack(id, null, false);
+  const id = previousInQueue(state.queue, state.currentId, {shuffle:state.shuffle,repeat:state.repeat,lastPlayed:lastPlayed()});
+  if (id && id!==state.currentId) chooseTrack(id, null, false); else { audio.currentTime = 0; updateProgress(); }
 }
 
 function toggleFavorite(id) {
@@ -1560,7 +1568,8 @@ $('shuffle').addEventListener('click',()=>{
   explorerControls?.cancelQueue?.();
   if(!state.queue.length){toast('Adicione músicas à fila para embaralhar.');return;}
   state.shuffle=!state.shuffle;
-  state.queue=state.shuffle?(state.queue.includes(state.currentId)?[state.currentId,...shuffleArray(state.queue.filter(id=>id!==state.currentId))]:shuffleArray(state.queue)):[...state.baseQueue];
+  // Ligar mantém antes da atual o que já tocou (o Anterior continua valendo); desligar volta à sua ordem.
+  state.queue=state.shuffle?shuffledQueue(state.queue,state.currentId,playedHistory):[...state.baseQueue];
   updateModes();renderQueue();saveSettings();toast(state.shuffle?'Fila embaralhada.':'Sua ordem foi restaurada.');
 });
 $('repeat').addEventListener('click',()=>{ state.repeat={off:'all',all:'one',one:'off'}[state.repeat]; updateModes(); renderQueue(); saveSettings(); toast({off:'Repetição desativada.',all:'Repetindo a fila inteira.',one:'Essa merece bis. Repetindo a música.'}[state.repeat]); });
@@ -1640,7 +1649,8 @@ audio.onNativeTrack=(id,nativeState,restored)=>{
     if(['off','all','one'].includes(nativeState.repeat))state.repeat=nativeState.repeat;
     updateModes();
   }
-  state.currentId=id;audio.adoptTrack?.(selected);loadCurrent();return true;
+  if(!restored&&state.shuffle&&state.currentId&&state.currentId!==id&&state.queue.includes(id))state.queue=followInShuffle(state.queue,state.currentId,id);
+  state.currentId=id;notePlayed(id);audio.adoptTrack?.(selected);loadCurrent();return true;
 };
 if(!composePlayerEnabled())waveVisualizer=setupWaveform({media:audio,engine:audioEngine,paths:[...document.querySelectorAll('[data-wave-path]')],isExpanded:()=>state.expanded,motionEnabled:()=>state.animations});
 if(!composePlayerEnabled())setupPlayerGestures();

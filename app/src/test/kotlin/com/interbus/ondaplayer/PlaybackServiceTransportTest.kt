@@ -125,6 +125,25 @@ class PlaybackServiceTransportTest {
         assertEquals(8000L, NativeSessionStore.read(service).position)
     }
 
+    @Test fun shufflePreviousAtStartRestartsAndTogglingNeverDropsTracks() {
+        // Operação Labs 29/10: no começo da ordem aleatória, Anterior recomeça a faixa (antes saltava para o fim).
+        ReflectionHelpers.setField(service, "shuffle", true)
+        service.handle(JSONObject().put("action", "previous"))
+        assertEquals("a", snapshot().getString("id"))
+        assertEquals(1, seeks)
+        assertEquals(listOf("a", "b"), ids())
+        service.handle(JSONObject().put("action", "shuffle_toggle"))
+        assertFalse(snapshot().getBoolean("shuffle"))
+        assertEquals(listOf("a", "b"), ids())
+        service.handle(JSONObject().put("action", "shuffle_toggle"))
+        assertTrue(snapshot().getBoolean("shuffle"))
+        assertEquals("a", ids().first())
+        assertEquals(setOf("a", "b"), ids().toSet())
+        service.handle(JSONObject().put("action", "shuffle_toggle"))
+        assertEquals("desligar restaura a ordem original", listOf("a", "b"), ids())
+    }
+
+    private fun ids(): List<String> { val q = JSONArray(PlaybackService.queueSnapshot); return (0 until q.length()).map { q.getJSONObject(it).getString("id") } }
     private fun snapshot() = JSONObject(PlaybackService.snapshot)
     companion object {
         private fun track(id: String) = JSONObject().put("id", id).put("title", id).put("duration", 30)
