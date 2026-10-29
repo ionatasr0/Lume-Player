@@ -8,6 +8,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.composed
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.*
 import androidx.compose.ui.input.pointer.*
@@ -169,5 +170,23 @@ internal object SmoothPlayerHandoff {
         exit=androidx.compose.animation.slideOutVertically(tween(if(motion)280 else 0,easing=FastOutSlowInEasing)){it}+androidx.compose.animation.fadeOut(tween(if(motion)240 else 0))){
         Box(Modifier.fillMaxSize().background(base).clickable(interactionSource=remember{androidx.compose.foundation.interaction.MutableInteractionSource()},indication=null){}
             .pointerInput(transition.targetState){if(!transition.targetState)awaitPointerEventScope{while(true)awaitPointerEvent(PointerEventPass.Initial).changes.forEach{it.consume()}}}){content()}
+    }
+}
+
+/**
+ * Section swipe (Início ⇄ Biblioteca ⇄ Pastas…): commits on distance like before, and also on a short,
+ * quick flick, using the same rule as the player cards. [onSwipe] receives 1 for a leftward swipe
+ * (next screen) and -1 for a rightward one. Vertical scrolling keeps priority over sideways movement.
+ */
+internal fun Modifier.sectionSwipe(enabled:Boolean,onSwipe:(Int)->Unit):Modifier=if(!enabled)this else composed{
+    val latest by rememberUpdatedState(onSwipe)
+    pointerInput(Unit){
+        val tracker=VelocityTracker();var distance=0f
+        detectHorizontalDragGestures(
+            onDragStart={distance=0f;tracker.resetTracking()},
+            onDragEnd={val d=smoothSwipeDirection(distance,size.width.toFloat(),tracker.calculateVelocity().x,density);distance=0f;if(d!=0)latest(d)},
+            onDragCancel={distance=0f},
+            onHorizontalDrag={change,amount->tracker.addPosition(change.uptimeMillis,change.position);distance+=amount}
+        )
     }
 }

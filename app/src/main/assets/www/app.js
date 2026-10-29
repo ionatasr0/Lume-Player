@@ -590,7 +590,7 @@ function renderQueue() {
   // 0.14.15.2: um mapa por id (antes era uma busca na biblioteca inteira para cada faixa da fila).
   const byId=new Map(state.tracks.map(t=>[t.id,t])),queued=state.queue.map(id=>byId.get(id));
   audio.setQueue?.(queued.filter(Boolean),state.repeat,{shuffle:state.shuffle,order:state.baseQueue,temporary:!!deviceQueueSession});
-  if(composePlayerEnabled()){renderHome();libraryOverview?.updatePlaying();return;}
+  if(composePlayerEnabled()){deferUi(refreshPlayingViews);return;}
   $('expanded-queue-count').textContent=state.queue.length;
   {const summary=queueSummary(queued,state.currentId);
    $('expanded-queue-time').textContent=summary.count?` · ${summary.label.split(' · ')[1]}`:'';
@@ -705,8 +705,13 @@ function loadCurrent() {
   audio.load();
   updateCurrentMetadata(track);
   updateFavorites(); updateProgress(); updatePlaying(); renderQueue(); updatePlayerBar();
-  saveSettings();
+  // The play command goes first; persisting settings can wait for the next task.
+  deferUi(saveSettings);
 }
+// Non-essential UI work coalesced after the current task, so a tap reaches the player sooner.
+var deferredUi=deferredUi||new Set(),deferredUiTimer=deferredUiTimer||0; // var: loadCurrent can run before this line is evaluated.
+function deferUi(task){if(!deferredUi)deferredUi=new Set();deferredUi.add(task);if(!deferredUiTimer)deferredUiTimer=setTimeout(()=>{deferredUiTimer=0;const tasks=[...deferredUi];deferredUi.clear();for(const run of tasks){try{run();}catch(error){console.error(error);}}},0);}
+function refreshPlayingViews(){renderHome();libraryOverview?.updatePlaying();}
 
 async function playAudio() {
   if(!current()){navigation?.show('files');toast('Escolha uma música em Minha Biblioteca.');return;}
@@ -1244,7 +1249,7 @@ function setupWorkspace() {
   $('folder-search-toggle').addEventListener('click',()=>{const field=$('folder-search-field'),open=field.hidden;field.hidden=!open;$('folder-search-toggle').setAttribute('aria-expanded',String(open));if(open)$('folder-search').focus();else{folderQuery='';$('folder-search').value='';renderLibrary();}});
   $('folder-search').addEventListener('input',event=>{folderQuery=event.target.value;renderLibrary();});
   // 2026: Artistas e Gêneros.
-  $('group-list').addEventListener('click',event=>{const row=event.target.closest('[data-open-group]');if(row){groupSelection=row.dataset.openGroup;renderLibrary();window.scrollTo({top:0,behavior:'instant'});$('group-back').focus({preventScroll:true});}});
+  $('group-list').addEventListener('click',event=>{const row=event.target.closest('[data-open-group]');if(row&&state.filter==='starred'&&openStarredFolder(groupsOf('starred').find(g=>g.id===row.dataset.openGroup)))return;if(row){groupSelection=row.dataset.openGroup;renderLibrary();window.scrollTo({top:0,behavior:'instant'});$('group-back').focus({preventScroll:true});}});
   $('group-back').addEventListener('click',()=>{groupSelection=null;renderLibrary();$(`tab-${state.filter}`)?.focus({preventScroll:true});});
   const playGroup=shuffled=>{const ids=viewTracks().map(t=>t.id);if(!ids.length)return;const order=shuffled?shuffleArray(ids):ids;state.shuffle=!!shuffled;state.baseQueue=[...ids];state.queue=order;updateModes();markPlaybackOrigin();chooseTrack(order[0],null,false);rememberLibrarySelection();};
   $('group-play').addEventListener('click',()=>playGroup(false));$('group-shuffle').addEventListener('click',()=>playGroup(true));
@@ -1292,7 +1297,7 @@ function setupWorkspace() {
       if(section!=='folders'&&explorerOpen)setExplorerOpen(false);
       // 1.0.3: Pastas é só o aparelho (a página "Na biblioteca" saiu); as favoritadas ficam na Biblioteca.
       if(section==='folders'){if(state.filter!=='folders'){state.query='';$('search').value='';state.filter='folders';}if(!explorerOpen&&!globalThis.OndaAndroid?.composePastasAvailable?.())setExplorerOpen(true);}
-      else if(section==='files'){state.query='';$('search').value='';if(state.filter!=='collection'){folderSelection=null;state.filter='collection';}}
+      else if(section==='files'){state.query='';$('search').value='';const back=pastasReturnFilter;pastasReturnFilter=null;if(back){folderSelection=null;groupSelection=null;state.filter=back;}else if(state.filter!=='collection'){folderSelection=null;state.filter='collection';}}
       else if(section==='search'){if(!['all','favorites'].includes(state.filter))state.filter='all';(globalThis.requestAnimationFrame||setTimeout)(()=>$('search').focus({preventScroll:true}));}
       if(libraryScreen())renderLibrary();else {updateExplorerHint();if(section==='home'&&homeDirty)renderHome();}
       if(queueIsOpen())setQueueOpen(false);
@@ -1367,7 +1372,7 @@ function setupWorkspace() {
   libraryPins=setupLibraryPins({getTracks:()=>state.tracks,getPlaylists:()=>playlists.records,cover:record=>playlists.cover(record),escape,icon,notify:toast,
     play:(ids,item)=>{chooseTrack(ids[0],ids,false,{allowDemos:true});if(item?.type==='playlist')libraryOverview?.setSource('playlist',item.id,ids);}});
   libraryOverview=setupLibraryV2({getData:()=>({folders:starredGroups(libraryVisible(),savedExplorerFolders,knownFolders),playlists:playlists.records,favorites:libraryVisible().filter(t=>state.favorites.has(t.id)),byId:new Map(state.tracks.map(t=>[t.id,t])),preferredPlaylist:state.homePlaylistId,pinnedPlaylist:libraryPins?.pins().playlist}),getPlayback:()=>({currentId:state.currentId,playing:isPlaying(),queue:state.queue}),cover:record=>playlists.cover(record),escape,icon,notify:toast,
-    onOpenFolder:g=>{setFilter('starred',true);groupSelection=g.id;renderLibrary();},
+    onOpenFolder:g=>{if(openStarredFolder(g))return;setFilter('starred',true);groupSelection=g.id;renderLibrary();},
     onPlayFolder:(g,shuffled)=>{setFilter('starred');groupSelection=g.id;renderLibrary();$(shuffled?'group-shuffle':'group-play').click();},onDeviceFolder:g=>openSavedExplorerFolder(g.item),
     onUnstarFolder:async g=>{try{await explorerControls?.changeSaved('remove',g.item);toast('Pasta desfavoritada. As faixas ficam na biblioteca.');}catch{toast('Não foi possível alterar a pasta. Confira a permissão.');}},
     onOpenPlaylist:id=>{playlists.select(id);setFilter('playlists',true);},onPlayPlaylist:id=>{playlists.select(id);$('playlist-play').click();libraryOverview.setSource('playlist',id,state.queue);playerBeta?.setOrigin(playlists.active?.name||'Playlist');},onEditPlaylist:id=>playlists.openEditor(id),
@@ -1770,12 +1775,17 @@ function playFromDevice(list,startId,options={}){
 }
 // Screen that opened Pastas: its first page offers Voltar back to it (Início or Biblioteca).
 function pastasOrigin(){return ['home','files'].includes(state.section)?state.section:'';}
+// Returning from Pastas to the Library reopens the same section (e.g. Pastas favoritadas), not the hub.
+var pastasReturnFilter=null; // var: read by the navigation handler, which can run before this line is evaluated.
+function rememberPastasReturn(origin){pastasReturnFilter=origin==='files'&&state.filter!=='folders'?state.filter:null;}
 /** Native Pastas entry ({all:true} / {root:true}). Returns false on the web fallback. */
 function openPastasEntry(entry){
   if(!globalThis.OndaAndroid?.composePastasAvailable?.())return false;
-  const origin=pastasOrigin();globalThis.__ondaOpenExplorer();globalThis.OndaAndroid.composePastasOpen(JSON.stringify({...entry,origin}));return true;
+  const origin=pastasOrigin();rememberPastasReturn(origin);globalThis.__ondaOpenExplorer();globalThis.OndaAndroid.composePastasOpen(JSON.stringify({...entry,origin}));return true;
 }
-function openSavedExplorerFolder(item){const origin=pastasOrigin();globalThis.__ondaOpenExplorer();if(globalThis.OndaAndroid?.composePastasAvailable?.())globalThis.OndaAndroid.composePastasOpen(JSON.stringify({...item,origin}));else explorerControls?.open(item);}
+/** Pastas favoritadas abre a mesma página de Pastas (Tocar · Aleatório · Estrela); Voltar volta para cá. */
+function openStarredFolder(group){if(!group?.item||!globalThis.OndaAndroid?.composePastasAvailable?.())return false;openSavedExplorerFolder(group.item);return true;}
+function openSavedExplorerFolder(item){const origin=pastasOrigin();rememberPastasReturn(origin);globalThis.__ondaOpenExplorer();if(globalThis.OndaAndroid?.composePastasAvailable?.())globalThis.OndaAndroid.composePastasOpen(JSON.stringify({...item,origin}));else explorerControls?.open(item);}
 function renderSavedExplorerFolders(){
   const grid=$('folder-grid');if(!grid)return;
   let section=$('saved-explorer-folders');

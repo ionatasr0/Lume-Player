@@ -124,11 +124,7 @@ private fun color(raw: String): Color {
     val labsPressed by labsInteraction.collectIsPressedAsState()
     val labsScale by animateFloatAsState(if(labsPressed && data.optBoolean("motion")) .99f else 1f, label="Labs press")
     val swipe = data.optBoolean("swipe")
-    Column(Modifier.fillMaxSize().background(bg).pointerInput(swipe) {
-        if(swipe){var distance=0f
-            detectHorizontalDragGestures(onDragStart={distance=0f},onDragEnd={if(distance < -80.dp.toPx())action("files","")},onHorizontalDrag={_,amount->distance+=amount})
-        }
-    }.verticalScroll(scroll).padding(top=28.dp,bottom=data.optDouble("bottomInset",24.0).toFloat().coerceAtLeast(24f).dp), verticalArrangement=Arrangement.spacedBy(28.dp)) {
+    Column(Modifier.fillMaxSize().background(bg).sectionSwipe(swipe){if(it>0)action("files","")}.verticalScroll(scroll).padding(top=28.dp,bottom=data.optDouble("bottomInset",24.0).toFloat().coerceAtLeast(24f).dp), verticalArrangement=Arrangement.spacedBy(28.dp)) {
         Column(verticalArrangement=Arrangement.spacedBy(12.dp)) {
             Row(Modifier.fillMaxWidth().padding(bottom=2.dp),verticalAlignment=Alignment.Bottom,horizontalArrangement=Arrangement.spacedBy(8.dp)) {
                 Label("Pastas",text,30,true)
@@ -145,11 +141,15 @@ private fun color(raw: String): Color {
                         val name=item?.optString("name")?:if(device)"No aparelho" else "Todas as pastas"
                         val fill=if(item!=null)folder else if(device)bg else brand
                         val ink=if(item!=null||device)text else palette[6]
-                        Box(Modifier.weight(1f).padding(top=10.dp)) {
+                        // Immediate press response on the folder card (no wait for the tap to resolve).
+                        val press=remember(key,name){MutableInteractionSource()}
+                        val pressed by press.collectIsPressedAsState()
+                        val pressScale by animateFloatAsState(if(pressed&&data.optBoolean("motion")).97f else 1f,label="Folder press")
+                        Box(Modifier.weight(1f).padding(top=10.dp).graphicsLayer{scaleX=pressScale;scaleY=pressScale}) {
                             Box(Modifier.offset(y=(-10).dp).size(64.dp,12.dp).background(fill,RoundedCornerShape(topStart=10.dp,topEnd=10.dp)))
                             Column(Modifier.fillMaxWidth().height(96.dp).clip(RoundedCornerShape(4.dp,18.dp,18.dp,18.dp)).background(fill)
                                 .then(if(device)Modifier.drawBehind {drawRoundRect(palette[10],cornerRadius=androidx.compose.ui.geometry.CornerRadius(18.dp.toPx()),style=Stroke(1.5.dp.toPx(),pathEffect=PathEffect.dashPathEffect(floatArrayOf(5.dp.toPx(),4.dp.toPx()))))} else Modifier)
-                                .combinedClickable(role=Role.Button,onClick={action(if(item!=null)"folder" else if(device)"device" else "all",key)},onLongClick=if(item!=null){{action("folder-menu",key)}}else null)
+                                .combinedClickable(interactionSource=press,indication=LocalIndication.current,role=Role.Button,onClick={action(if(item!=null)"folder" else if(device)"device" else "all",key)},onLongClick=if(item!=null){{action("folder-menu",key)}}else null)
                                 .padding(horizontal=16.dp,vertical=14.dp),verticalArrangement=Arrangement.SpaceBetween) {
                                 Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween) {
                                     if(item!=null)Label(item.optString("count"),ink,34,true) else Glyph(if(device)"phone" else "arrow",if(device)brand else ink,26)

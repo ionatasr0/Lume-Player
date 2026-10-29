@@ -69,6 +69,14 @@ function init(){
  await home();await page.evaluate(f=>__ondaPlayerNavigation({type:'folder',folder:f}),folder);
  assert.equal(await page.evaluate(()=>opens.at(-1).origin),'home');assert.equal(await page.evaluate(()=>opens.at(-1).name),'Forro');
  assert.equal(await page.evaluate(()=>__ondaNavigateBack()),true);assert.equal(await page.evaluate(()=>document.body.dataset.section),'home');
+ // Pastas favoritadas opens the same Pastas page (Tocar · Aleatório · Estrela) and Voltar returns to that list.
+ await page.evaluate(()=>document.getElementById('section-files').click());await page.waitForFunction(()=>document.body.dataset.section==='files');
+ await page.evaluate(()=>document.querySelector('[data-collection=starred]').click());await page.waitForFunction(()=>document.getElementById('library').dataset.filter==='starred'&&document.querySelector('#group-list [data-open-group]'));
+ await page.evaluate(()=>document.querySelector('#group-list [data-open-group]').click());await page.waitForFunction(()=>document.body.dataset.section==='folders');
+ assert.equal(await page.evaluate(()=>opens.at(-1).origin),'files');assert.equal(await page.evaluate(()=>opens.at(-1).name),'Forro');
+ // Native Pastas leaves through shell("files"), i.e. the Biblioteca tab, as ComposePastasHost does.
+ await page.evaluate(()=>document.getElementById('section-files').click());await page.waitForFunction(()=>document.body.dataset.section==='files');
+ assert.equal(await page.evaluate(()=>document.getElementById('library').dataset.filter),'starred','Voltar returns to Pastas favoritadas, not the hub');
  await page.reload();await page.waitForFunction(()=>window.__ondaPastasCommand);await page.evaluate(()=>document.querySelectorAll('dialog[open]').forEach(d=>d.close()));await page.evaluate(()=>__ondaOpenExplorer());await page.waitForFunction(()=>document.body.classList.contains('compose-pastas-active'));assert.equal(await page.evaluate(()=>memberships.at(-1)?.[0]?.included),true);
- assert.deepEqual(errors,[]);console.log(JSON.stringify({nativeOnlyPresentation:true,layouts:4,transportPreservedOnOpen:true,chunkedTracks:125,chosenTrack:true,shuffle:true,canonicalImport:true,unstarKeepsSongs:true,pinDistinct:true,persistedSelectionAfterReload:true,existingTrackMenu:true,folderReturn:true,homeEntries:true,errors}));
+ assert.deepEqual(errors,[]);console.log(JSON.stringify({nativeOnlyPresentation:true,layouts:4,transportPreservedOnOpen:true,chunkedTracks:125,chosenTrack:true,shuffle:true,canonicalImport:true,unstarKeepsSongs:true,pinDistinct:true,persistedSelectionAfterReload:true,existingTrackMenu:true,folderReturn:true,homeEntries:true,starredOpensPastas:true,errors}));
  }finally{await browser?.close();await new Promise(r=>server.close(r));}})().catch(e=>{console.error(e);process.exitCode=1;});

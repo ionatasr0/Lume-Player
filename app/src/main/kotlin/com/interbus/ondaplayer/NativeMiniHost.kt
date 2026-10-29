@@ -4,6 +4,7 @@ import android.view.View
 import android.webkit.WebView
 import android.widget.FrameLayout
 import androidx.compose.foundation.*
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.*
@@ -74,8 +75,12 @@ class NativeMiniHost(private val activity:MainActivity,root:FrameLayout,private 
     action:(String)->Unit,open:()->Unit,queue:()->Unit,collapse:()->Unit,previous:SmoothFrame?=null,next:SmoothFrame?=null,direction:Int=0,motion:Boolean=true,coverBounds:(androidx.compose.ui.geometry.Rect)->Unit={},visualFrame:SmoothFrame=SmoothFrame(state,art)){
     val density=androidx.compose.ui.platform.LocalDensity.current.density
     val gestures=Modifier.pointerInput(Unit){var distance=0f;detectVerticalDragGestures(onVerticalDrag={p,y->p.consume();distance+=y},onDragEnd={if(distance>40*density)collapse() else if(distance< -40*density)open();distance=0f},onDragCancel={distance=0f})}
+    val press=remember{androidx.compose.foundation.interaction.MutableInteractionSource()}
+    val pressed by press.collectIsPressedAsState()
+    // The miniplayer answers the finger at once while the player surface is being prepared.
+    val pressScale by androidx.compose.animation.core.animateFloatAsState(if(pressed&&motion).975f else 1f,androidx.compose.animation.core.tween(90),label="Mini press")
     CompositionLocalProvider(LocalPlayerMotion provides motion){
-    Box(Modifier.fillMaxSize().graphicsLayer{alpha=if(SmoothPlayerHandoff.expanded)0f else 1f}.clip(RoundedCornerShape(24.dp)).background(background).border(1.dp,text.copy(alpha=.07f),RoundedCornerShape(24.dp)).clickable(interactionSource=remember{androidx.compose.foundation.interaction.MutableInteractionSource()},indication=null,onClickLabel="Abrir player expandido",onClick=open)
+    Box(Modifier.fillMaxSize().graphicsLayer{alpha=if(SmoothPlayerHandoff.expanded)0f else 1f;scaleX=pressScale;scaleY=pressScale}.clip(RoundedCornerShape(24.dp)).background(background).border(1.dp,text.copy(alpha=.07f),RoundedCornerShape(24.dp)).clickable(interactionSource=press,indication=null,onClickLabel="Abrir player expandido",onClick=open)
 .semantics{contentDescription="Miniplayer"}){
         Row(Modifier.fillMaxSize().padding(start=8.dp,end=4.dp,bottom=3.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){
             SmoothTrackDeck(visualFrame,previous,next,direction,Modifier.weight(1f).fillMaxHeight().then(gestures),motion,{action(if(it>0)"next" else "swipe-previous")}){frame->

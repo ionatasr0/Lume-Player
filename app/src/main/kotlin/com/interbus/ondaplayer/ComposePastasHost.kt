@@ -126,12 +126,14 @@ class ComposePastasHost internal constructor(private val activity:ComponentActiv
                     else->listOf(node)
                 },state.sort)}
                 val metadata=JSONObject().put("token",token).put("type",type.removeSuffix("-direct")).put("origin",state.current?.name?:if(state.all)"Todas as músicas"else node?.name?:"Pastas").put("node",node?.json()).put("flac",state.filter=="flac")
-                val chunks=tracks.chunked(40).ifEmpty{listOf(emptyList())}
-                for((i,chunk) in chunks.withIndex()){
-                    if(mine!=null&&mine!=playGeneration)return@launch
-                    val raw=withContext(Dispatchers.Default){JSONObject(metadata.toString()).put("offset",i*40).put("final",i==chunks.lastIndex).put("items",JSONArray(chunk.map{it.json()})).toString()}
-                    kotlinx.coroutines.suspendCancellableCoroutine<Unit>{continuation->web.evaluateJavascript("window.__ondaPastasCommand?.(${JSONObject.quote(raw)})"){if(continuation.isActive)continuation.resumeWith(Result.success(Unit))}}
-                }
+                // All batches are serialized off the main thread and posted in order at once: the WebView runs
+                // them sequentially, so only the final one is awaited. Before, every batch of 40 waited for a
+                // round trip, delaying the first note of large folders by hundreds of milliseconds.
+                val chunks=tracks.chunked(BATCH).ifEmpty{listOf(emptyList())}
+                val scripts=withContext(Dispatchers.Default){chunks.mapIndexed{i,chunk->"window.__ondaPastasCommand?.(${JSONObject.quote(JSONObject(metadata.toString()).put("offset",i*BATCH).put("final",i==chunks.lastIndex).put("items",JSONArray(chunk.map{it.json()})).toString())})"}}
+                if(mine!=null&&mine!=playGeneration)return@launch
+                for(script in scripts.dropLast(1))web.evaluateJavascript(script,null)
+                kotlinx.coroutines.suspendCancellableCoroutine<Unit>{continuation->web.evaluateJavascript(scripts.last()){if(continuation.isActive)continuation.resumeWith(Result.success(Unit))}}
                 sent=true
             }catch(e:CancellationException){throw e}catch(_:Exception){model.message("Não foi possível preparar esta seleção. Atualize e tente novamente.")}
             finally{if(!sent){pending.remove(token)?.job?.cancel();model.working(key,false);web.evaluateJavascript("window.__ondaPastasCancel?.(${JSONObject.quote(token)})",null)}}
@@ -154,5 +156,6 @@ class ComposePastasHost internal constructor(private val activity:ComponentActiv
             }
         }catch(e:CancellationException){throw e}catch(_:Exception){model.message("Não foi possível atualizar a seleção de pastas.")}}
     }}}
+    private companion object{const val BATCH=100}
     fun destroy(){active=false;activity.contentResolver.unregisterContentObserver(observer);model.unbind();repository.close();scope.cancel();artwork.clear();compose.disposeComposition()}
 }

@@ -58,12 +58,14 @@ class OndaPlayerActivity:ComponentActivity() {
         androidx.core.view.WindowCompat.getInsetsController(window,view).apply{isAppearanceLightStatusBars=theme=="light";isAppearanceLightNavigationBars=theme=="light"}
         window.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(android.graphics.Color.TRANSPARENT))
         @Suppress("DEPRECATION") overridePendingTransition(0,0)
-        SmoothPlayerHandoff.expanded=true
+        SmoothPlayerHandoff.expanded=true;live++
         view.setContent{Player(theme)}
     }
     override fun onSaveInstanceState(out:Bundle){super.onSaveInstanceState(out);out.putString("file_result",fileResult);out.putString("lyrics_target",pendingLyricsTrack);out.putBoolean("editor_playing",editorWasPlaying)}
-    override fun onDestroy(){if(::tools.isInitialized)tools.close();if(!isChangingConfigurations){SmoothPlayerHandoff.expanded=false;SmoothPlayerHandoff.source=null};super.onDestroy()}
-    override fun finish(){super.finish();@Suppress("DEPRECATION") overridePendingTransition(0,0)}
+    // A player reopened quickly must not be hidden by the previous instance being destroyed late.
+    override fun onDestroy(){if(::tools.isInitialized)tools.close();live--;if(!isChangingConfigurations&&live<=0){SmoothPlayerHandoff.expanded=false;SmoothPlayerHandoff.source=null};super.onDestroy()}
+    override fun finish(){SmoothPlayerHandoff.expanded=false;super.finish();@Suppress("DEPRECATION") overridePendingTransition(0,0)}
+    private companion object{var live=0}
     @Composable private fun Player(theme:String){
         val playback=observeNativePlayer(this)
         val hub=remember{NativePlayerSession.get(this)}

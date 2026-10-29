@@ -50,7 +50,7 @@ internal fun pastasPath(node:PastasNode):String{val location=org.json.JSONObject
     scrollStates.SaveableStateProvider(route){
     val list=rememberLazyListState()
     Box(Modifier.fillMaxSize().background(Color.Black).clipToBounds()){
-    LazyColumn(state=list,modifier=Modifier.fillMaxSize().offset{IntOffset(entry.value.dp.roundToPx(),0)}.pointerInput(swipe){if(swipe){var delta=0f;detectHorizontalDragGestures(onDragStart={delta=0f},onHorizontalDrag={_,d->delta+=d},onDragEnd={if(delta>120.dp.toPx())action("home",null)else if(delta< -120.dp.toPx())action("library",null)})}},contentPadding=PaddingValues(start=inset.dp,end=inset.dp,top=12.dp,bottom=bottom.dp)){
+    LazyColumn(state=list,modifier=Modifier.fillMaxSize().offset{IntOffset(entry.value.dp.roundToPx(),0)}.sectionSwipe(swipe){if(it<0)action("home",null)else action("library",null)},contentPadding=PaddingValues(start=inset.dp,end=inset.dp,top=12.dp,bottom=bottom.dp)){
         item("header"){
             if(detail){
                 Row(Modifier.fillMaxWidth().height(44.dp),verticalAlignment=Alignment.CenterVertically){PIcon("back",backLabel,Color.White){action("back",null)}

@@ -67,9 +67,7 @@ private class LibraryColors(colors:List<String>){
     }
     Box(Modifier.fillMaxSize().background(p.bg).clipToBounds()){
     key(route){
-    LazyColumn(Modifier.fillMaxSize().offset{androidx.compose.ui.unit.IntOffset((entry.value*density).toInt(),0)}.graphicsLayer{alpha=1f-entry.value/150f}.pointerInput(data.swipe){
-        if(data.swipe){var distance=0f;detectHorizontalDragGestures(onDragStart={distance=0f},onHorizontalDrag={_,delta->distance+=delta},onDragEnd={if(distance>100.dp.toPx())action("home","")else if(distance< -100.dp.toPx())action("settings","")},onDragCancel={distance=0f})}
-    },contentPadding=PaddingValues(start=data.contentInset.dp,end=data.contentInset.dp,top=20.dp,bottom=data.bottomInset.dp)){
+    LazyColumn(Modifier.fillMaxSize().offset{androidx.compose.ui.unit.IntOffset((entry.value*density).toInt(),0)}.graphicsLayer{alpha=1f-entry.value/150f}.sectionSwipe(data.swipe){if(it<0)action("home","")else action("settings","")},contentPadding=PaddingValues(start=data.contentInset.dp,end=data.contentInset.dp,top=20.dp,bottom=data.bottomInset.dp)){
         val curated=!data.hub&&(data.detail!=null||data.filter=="favorites")
         if(curated){item("curated-header"){CuratedHeader(data,p,load,action)}}else{
         item("header"){
@@ -129,8 +127,8 @@ private class LibraryColors(colors:List<String>){
                     Column(Modifier.weight(1f)){LibraryText(detail.title,p.text,22,true);LibraryText(detail.subtitle,p.muted,12)}
                 }
             }}
-            // Músicas: Tocar / Aleatório como em Pastas (mesmos controles do app, só a apresentação muda).
-            val play=data.controls.firstOrNull{it.key=="all"};val shuffle=data.controls.firstOrNull{it.key=="shuffle"}
+            // Músicas, álbum e seleções: Tocar / Aleatório como em Pastas (mesmos comandos, só a apresentação muda).
+            val play=data.controls.firstOrNull{it.key in PLAY_KEYS};val shuffle=data.controls.firstOrNull{it.key in SHUFFLE_KEYS}
             if(play!=null&&shuffle!=null)item("play-controls"){
                 Row(Modifier.fillMaxWidth().padding(bottom=16.dp),horizontalArrangement=Arrangement.spacedBy(8.dp)){
                     LibraryPill("Tocar","play",true,p,Modifier.weight(1f),data.total>0){action("click",play.action)}
@@ -146,7 +144,7 @@ private class LibraryColors(colors:List<String>){
             }
             item("controls"){
                 FlowRow(Modifier.padding(vertical=8.dp),horizontalArrangement=Arrangement.spacedBy(12.dp)){
-                    data.controls.filterNot{(play!=null&&shuffle!=null)&&(it.key=="all"||it.key=="shuffle")}.forEach{control->LibraryButton(control.label,p.brand){action("click",control.action)}}
+                    data.controls.filterNot{play!=null&&shuffle!=null&&(it===play||it===shuffle)}.forEach{control->LibraryButton(control.label,p.brand){action("click",control.action)}}
                     data.selects.forEach{select->
                         var expanded by remember{mutableStateOf(false)}
                         LibraryButton(select.options.find{it.first==select.value}?.second?:select.label,p.muted){expanded=true}
@@ -280,6 +278,7 @@ private class LibraryColors(colors:List<String>){
         LibraryText(label,ink,if(muted)14 else 16,medium=!muted)
     }}
 }
+private val PLAY_KEYS=setOf("all","album-play","group-play");private val SHUFFLE_KEYS=setOf("shuffle","album-shuffle","group-shuffle")
 @Composable private fun LibraryPill(label:String,icon:String,primary:Boolean,p:LibraryColors,modifier:Modifier,enabled:Boolean,click:()->Unit){
     val ink=if(primary)p.bg else p.text
     Box(modifier.height(48.dp).clip(CircleShape).background(if(primary)p.text else p.bg).border(1.dp,if(primary)p.text else p.border,CircleShape).clickable(enabled=enabled,role=Role.Button,onClick=click).graphicsLayer{alpha=if(enabled)1f else .45f},contentAlignment=Alignment.Center){

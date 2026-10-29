@@ -91,7 +91,10 @@ private val PlayerTitleFont=FontFamily(Font(R.font.inter_tight))
     val progress=(expansion.value-drag/height).coerceIn(0f,1f)
     val latestProgress by rememberUpdatedState(progress)
     val heroScale by animateFloatAsState(if(state.playing)1f else .94f,tween(if(enabled)280 else 0),label="Shared cover scale")
-    val close:()->Unit={if(!closing){closing=true;dragging=false;movementJob?.cancel();movementJob=scope.launch{
+    // Closing reveals the real miniplayer underneath from the first frame (it stays covered by the
+    // opaque shrinking surface) and the surface fades out over its last stretch: when the transparent
+    // Activity disappears the miniplayer is already drawn, so nothing blinks or pops in.
+    val close:()->Unit={if(!closing){closing=true;dragging=false;movementJob?.cancel();SmoothPlayerHandoff.expanded=false;movementJob=scope.launch{
         expansion.stop();expansion.snapTo(progress);drag=0f;expansion.animateTo(0f,tween(if(enabled)280 else 0,easing=androidx.compose.animation.core.FastOutSlowInEasing));currentClose()
     }}}
     val gestureClose by rememberUpdatedState(close)
@@ -114,7 +117,7 @@ private val PlayerTitleFont=FontFamily(Font(R.font.inter_tight))
                     total+=p.positionChange()
                     if(!locked){
                         if(kotlin.math.abs(total.x)>viewConfiguration.touchSlop&&kotlin.math.abs(total.x)>kotlin.math.abs(total.y)){cancelled=true;break}
-                        if(kotlin.math.abs(total.y)>viewConfiguration.touchSlop&&kotlin.math.abs(total.y)>kotlin.math.abs(total.x)*1.2f){locked=true;dragging=true;closing=false;movementJob?.cancel();scope.launch(start=kotlinx.coroutines.CoroutineStart.UNDISPATCHED){expansion.stop()}}
+                        if(kotlin.math.abs(total.y)>viewConfiguration.touchSlop&&kotlin.math.abs(total.y)>kotlin.math.abs(total.x)*1.2f){locked=true;dragging=true;if(closing)SmoothPlayerHandoff.expanded=true;closing=false;movementJob?.cancel();scope.launch(start=kotlinx.coroutines.CoroutineStart.UNDISPATCHED){expansion.stop()}}
                     }
                     if(locked){drag=total.y.coerceIn(-height*(1f-expansion.value),height*expansion.value);p.consume()}
                 }
@@ -129,7 +132,8 @@ private val PlayerTitleFont=FontFamily(Font(R.font.inter_tight))
         val from=handoff?.rect?.translate(-rootPosition)?:Rect(0f,height, constraints.maxWidth.toFloat(),height+1f)
         val full=Rect(0f,0f,constraints.maxWidth.toFloat(),height)
         val bounds=androidx.compose.ui.geometry.lerp(from,full,progress)
-        Canvas(Modifier.fillMaxSize()){
+        val reveal=if(closing&&enabled)(progress/.22f).coerceIn(0f,1f) else 1f
+        Canvas(Modifier.fillMaxSize().graphicsLayer{alpha=reveal}){
             val startColor=handoff?.background?.takeIf{it!=Color.Unspecified}?:base
             drawRoundRect(Brush.verticalGradient(listOf(lerp(startColor,background,progress),lerp(startColor,base,progress))),topLeft=bounds.topLeft,size=bounds.size,cornerRadius=androidx.compose.ui.geometry.CornerRadius(24.dp.toPx()*(1-progress)))
         }
@@ -156,7 +160,7 @@ private val PlayerTitleFont=FontFamily(Font(R.font.inter_tight))
             // One cover is drawn during the handoff, in the transparent Activity above the shell.
             val targetCover=if(artworkBounds.width>0)Rect(artworkBounds.center.x-artworkBounds.width*heroScale/2,artworkBounds.center.y-artworkBounds.height*heroScale/2,artworkBounds.center.x+artworkBounds.width*heroScale/2,artworkBounds.center.y+artworkBounds.height*heroScale/2) else handoff!!.cover.translate(-rootPosition)
             val cover=androidx.compose.ui.geometry.lerp(handoff!!.cover.translate(-rootPosition),targetCover,progress)
-            Box(Modifier.offset{IntOffset(cover.left.toInt(),cover.top.toInt())}.size(with(density){cover.width.toDp()},with(density){cover.height.toDp()}).clip(RoundedCornerShape((12+12*progress).dp)).background(text.copy(alpha=.04f))){
+            Box(Modifier.offset{IntOffset(cover.left.toInt(),cover.top.toInt())}.size(with(density){cover.width.toDp()},with(density){cover.height.toDp()}).graphicsLayer{alpha=reveal}.clip(RoundedCornerShape((12+12*progress).dp)).background(text.copy(alpha=.04f))){
                 val image=art?:handoff.frame.art?.takeIf{handoff.frame.state.id==state.id};if(image!=null)Image(image,null,Modifier.fillMaxSize(),contentScale=ContentScale.Crop)
             }
         }
