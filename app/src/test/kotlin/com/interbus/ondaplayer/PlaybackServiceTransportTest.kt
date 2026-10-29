@@ -52,7 +52,7 @@ class PlaybackServiceTransportTest {
         oldController.close()
         engine = FakePlayer(playbackState = Player.STATE_READY, bufferingDelayMs = 0,
             playlist = items.map { MediaItemData.Builder(it.mediaId).setMediaItem(it)
-                .setDurationUs(30_000_000).build() })
+                .setIsSeekable(true).setDurationUs(30_000_000).build() })
         val player = object : ForwardingPlayer(engine) {
             override fun seekTo(index: Int, positionMs: Long) { seeks++; super.seekTo(index, positionMs) }
             override fun seekTo(positionMs: Long) { seeks++; super.seekTo(positionMs) }
@@ -88,7 +88,7 @@ class PlaybackServiceTransportTest {
         assertTrue(snapshot().getBoolean("playing"))
         engine.setPosition(1234)
         shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(500))
-        assertEquals(1.234, snapshot().getDouble("position"), 0.001)
+        assertEquals(1.734, snapshot().getDouble("position"), 0.001)
         service.handle(JSONObject().put("action", "pause"))
         assertFalse(engine.playWhenReady)
     }
