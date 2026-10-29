@@ -39,7 +39,7 @@ class OndaFlacEngineTest {
             assertEquals(24, result.info.bitsPerSample)
             assertTrue(result.targetsPlannedBitDepth)
             assertTrue(closed)
-            assertFalse(OndaFlacEngine.DECODER_AVAILABLE)
+            assertEquals(OndaFlacDecoder.isAvailable, OndaFlacEngine.DECODER_AVAILABLE)
             assertFalse(OndaFlacEngine.AUDIO_OUTPUT_AVAILABLE)
         }
     }
@@ -79,3 +79,4 @@ class OndaFlacEngineTest {
         catch (_: InterruptedIOException) { assertTrue(closed) }
     }
 }
+

@@ -15,4 +15,19 @@ internal object OndaFlacSource {
             resolver.openInputStream(uri) ?: throw FileNotFoundException("Source did not open")
         }
     }
+    /** Streaming decode on an IO worker. Opens sources read-only; PCM is sent only to the consumer. */
+    fun decode(
+        resolver: ContentResolver,
+        uri: Uri,
+        cancellation: OndaFlacDecoder.Cancellation = OndaFlacDecoder.Cancellation(),
+        onPcm: (OndaFlacDecoder.PcmBlock) -> Boolean
+    ): OndaFlacDecoder.Result {
+        if (uri.scheme != ContentResolver.SCHEME_CONTENT && uri.scheme != ContentResolver.SCHEME_FILE) {
+            return OndaFlacDecoder.Result.Failed("UNSUPPORTED_SOURCE", "Choose a local content:// or file:// source")
+        }
+        return OndaFlacDecoder.decode({
+            resolver.openInputStream(uri) ?: throw FileNotFoundException("Source did not open")
+        }, cancellation, onPcm)
+    }
 }
+

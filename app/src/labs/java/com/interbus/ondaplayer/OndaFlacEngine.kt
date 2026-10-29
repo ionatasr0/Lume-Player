@@ -4,9 +4,9 @@ import java.io.IOException
 import java.io.InputStream
 import java.io.InterruptedIOException
 
-/** Entry point for the future libFLAC/JNI engine. Service 1 is read-only preflight only. */
+/** Labs FLAC engine: read-only preflight and explicit JNI decoding. No audio output. */
 internal object OndaFlacEngine {
-    const val DECODER_AVAILABLE = false
+    val DECODER_AVAILABLE: Boolean get() = OndaFlacDecoder.isAvailable
     const val AUDIO_OUTPUT_AVAILABLE = false
 
     sealed class Result {
@@ -42,3 +42,4 @@ internal object OndaFlacEngine {
         Result.Rejected("SOURCE_IO_ERROR", "Unable to read the source")
     }
 }
+

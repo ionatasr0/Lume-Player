@@ -54,9 +54,19 @@ jobs:
           npm run test:integration 2>&1 | tee jsdom.log || { msg=$(tail -c 1800 jsdom.log | tr '\n' ' ' | sed 's/%/%25/g'); echo "::error title=Integração JSDOM::$msg"; exit 1; }
           node tests/integration/alpha9.mjs --native --compose-player
 
+      - uses: android-actions/setup-android@v3
+
+      - name: Preparar NDK e CMake da Labs
+        run: sdkmanager "ndk;27.2.12479018" "cmake;3.22.1"
+
       - name: Gradle - compilar, testar, lint e assinar o APK
         shell: bash
         run: set -o pipefail; python3 build.py 2>&1 | tee build.log
+
+      - name: Conferir isolamento da Standard
+        run: |
+          ./gradlew --no-daemon :app:assembleStandardDebug
+          python3 tests/flac-jni/check-apk.py
 
       - name: Resumo do lint (anotações)
         if: always()
@@ -121,3 +131,4 @@ jobs:
           name: Onda-Stage5-Browser-Reports
           path: app/build/reports/browser-stage5/
           if-no-files-found: ignore
+

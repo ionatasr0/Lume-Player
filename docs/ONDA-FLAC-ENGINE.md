@@ -2,6 +2,8 @@
 
 Branch: `labs/audiotrack-engine`.
 
+Este documento registra o escopo da etapa 1. A implementação atual já inclui a [etapa 2 — libFLAC/JNI e saída PCM](ONDA-FLAC-JNI.md); as afirmações abaixo sobre decoder indisponível descrevem a entrega anterior.
+
 Esta entrega identifica FLAC nativo pelo conteúdo, lê STREAMINFO e confere a estrutura externa dos metadados e o marcador inicial de frame. **Não decodifica amostras, não gera PCM, não carrega JNI/libFLAC e não abre AudioTrack.** Um resultado `Identified` não significa que todo o áudio está íntegro ou que já pode ser reproduzido por este motor.
 
 ## Isolamento da Standard
@@ -78,3 +80,4 @@ Verificação desta entrega: compilação Kotlin 2.2.21/JVM 8 dos três componen
 
 1. Integrar a libFLAC por JNI/C++, com callbacks de leitura e erros, propriedade de descritores, cancelamento e saída PCM inteira de 16/24 bits. Reabrir a fonte a partir do início para o decoder; o stream de inspeção já estará fechado. O offset é informativo e não um descritor ainda válido. Verificar amostras e CRC/MD5 nesta etapa, sem confiar apenas no STREAMINFO.
 2. Conectar os buffers PCM ao AudioTrack com formato e profundidade explícitos, gestão de estado, seek, pausa e liberação. Depois integrar com o serviço/fila, garantindo um único motor ativo.
+
