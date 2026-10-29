@@ -41,3 +41,11 @@ Tocar numa pasta favoritada (na lista ou no cartão da Biblioteca) abre a mesma 
 - `tests/integration/compose-pastas-browser.cjs`: Pastas favoritadas abre Pastas com `origin:'files'` e volta para a mesma lista.
 
 Não houve teste em aparelho físico. A sensação de velocidade e o fim do "pisca" precisam ser conferidos no celular.
+
+## Correções seguintes
+
+- **"No aparelho" abria a última pasta**: com *Todas as músicas do aparelho* aberta, a página ainda considerava a última pasta visitada como pasta atual e mostrava o nome dela no topo. Agora *Todas as músicas* nunca tem pasta atual, e "No aparelho" no Início sempre abre essa lista do zero.
+- **Entrada nas pastas brusca**: abrir uma pasta desliza a lista da direita e voltar desliza da esquerda, com um esmaecimento curto (260 ms, desaceleração suave). Antes eram 14 dp sem esmaecimento.
+- **Piscada e "Lendo armazenamento…" ao baixar o player**: ao voltar para o app, Pastas relia todo o armazenamento. Agora só relê quando o Android avisou que algo mudou. Releituras em segundo plano não mostram mais o aviso nem desativam Tocar/Aleatório; o aviso só aparece na primeira leitura.
+- **Letras**: cada abertura do player começa na capa (girar a tela mantém as letras). Fechar o player com as letras abertas volta para a capa e faz a mesma animação de fechamento de sempre.
+- **Fila pelo miniplayer abria o player junto**: o botão de fila abre só a fila, por cima do app. Ao fechá-la, ela desce e o miniplayer aparece, sem passar pelo player expandido.

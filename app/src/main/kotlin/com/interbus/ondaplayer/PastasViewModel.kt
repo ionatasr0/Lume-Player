@@ -20,7 +20,8 @@ internal data class PastasState(
     val position get()=if(all)"all" else trail.lastOrNull()?:"root"
     /** True when Voltar at this position returns to the screen that opened Pastas. */
     val exits get()=origin.isNotEmpty()&&position==entry
-    val current get()=trail.lastOrNull()?.let(index.nodes::get)
+    /** Folder on screen. Todas as músicas do aparelho has none, even if a folder trail is kept for Voltar. */
+    val current get()=if(all)null else trail.lastOrNull()?.let(index.nodes::get)
     val path get():List<String>{val node=current?:return emptyList();val location=JSONObject(node.location);val relative=if(location.optString("kind")=="media")location.optString("path")else if(android.net.Uri.parse(location.optString("treeUri")).authority=="com.android.externalstorage.documents")location.optString("documentId").substringAfter(':')else return trail.mapNotNull{index.nodes[it]?.name};return relative.split('/').filter{it.isNotBlank()}}
     val hasSd get()=index.roots.keys.any(PastasIdentity::removable)
     val entries get()=projectedEntries?:(if(all)index.songs else index.entries(trail.lastOrNull(),sd)).filter{(query.isBlank()||(it.name+" "+it.title+" "+it.artist).contains(query,true))&&(it.directory||filter=="all"||it.audio&&(filter!="flac"||it.format=="FLAC"))}.let{pastasOrder(it,sort)}
@@ -70,7 +71,7 @@ internal class PastasViewModel(private val savedState:SavedStateHandle=SavedStat
     fun source(sd:Boolean){histories[state.value.sd]=state.value.trail;savedState[if(state.value.sd)"sd-trail"else "internal-trail"]=ArrayList(state.value.trail);mutable.update{it.copy(sd=sd,trail=histories[sd].orEmpty(),all=false,query="")}}
     fun open(node:PastasNode){if(node.directory)mutable.update{it.copy(trail=it.trail+node.key,all=false,query="")}}
     /** [origin] null keeps the current return target (internal navigation). */
-    fun openAll(origin:String?=null){mutable.update{if(origin==null)it.copy(all=true,query="")else it.copy(all=true,query="",origin=origin,entry="all")}}
+    fun openAll(origin:String?=null){mutable.update{if(origin==null)it.copy(all=true,query="")else it.copy(all=true,trail=emptyList(),query="",origin=origin,entry="all")}}
     /** Folder list (Interno/Cartão SD) opened from another screen, e.g. "Todas as pastas" on Início. */
     fun openRoot(origin:String?=null){mutable.update{if(origin==null)it.copy(all=false,trail=emptyList(),query="")else it.copy(all=false,trail=emptyList(),query="",origin=origin,entry="root")}}
     /** Destination for leaving Pastas; clears the return target so later visits use the hierarchy. */

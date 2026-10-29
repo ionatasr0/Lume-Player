@@ -37,20 +37,26 @@ internal fun pastasPath(node:PastasNode):String{val location=org.json.JSONObject
     var menu by remember{mutableStateOf<PastasNode?>(null)};var topMenu by remember{mutableStateOf(false)};var search by remember{mutableStateOf(false)};var details by remember{mutableStateOf<PastasNode?>(null)}
     val entries=remember(state.index,state.sd,state.trail,state.all,state.query,state.sort,state.filter){state.entries}
     val tracks=remember(state.index,state.trail,state.all,state.query,state.filter){state.tracks}
+    // Re-reading storage in the background is silent: the list, buttons and counts stay as they are.
+    val firstLoad=state.loading&&state.index.nodes.isEmpty()
     val current=state.current;val detail=state.all||current!=null&&state.index.children[current.key].orEmpty().any{state.index.nodes[it]?.let{n->!n.directory&&n.audio}==true}
     val route=if(state.all)"all"else state.trail.lastOrNull()?:"source:${state.sd}"
     // Interno/Cartão SD is a tab switch inside the same screen: no slide. Only real navigation moves.
     val place=state.position
-    var lastPlace by remember{mutableStateOf(place)};val entry=remember(place){Animatable(if(lastPlace!=place&&motion)14f else 0f)};SideEffect{lastPlace=place}
+    // Opening a folder slides in from the right, going back from the left, with a short fade: no hard cut.
+    val depth=if(state.all)Int.MAX_VALUE else state.trail.size
+    var lastPlace by remember{mutableStateOf(place)};var lastDepth by remember{mutableIntStateOf(depth)}
+    val entry=remember(place){Animatable(if(lastPlace!=place&&motion)1f else 0f)};val side=remember(place){if(depth>=lastDepth)1f else -1f}
+    SideEffect{lastPlace=place;lastDepth=depth}
     val leave=when(state.origin){"files"->"Voltar à Biblioteca";else->"Voltar ao Início"}
     // Leaves Pastas at the first page (or at the folder list); otherwise one folder up.
     val backLabel=if(state.exits||!state.all&&state.trail.isEmpty())leave else "Voltar uma pasta"
-    LaunchedEffect(entry,motion){entry.animateTo(0f,tween(if(motion)180 else 0))}
+    LaunchedEffect(entry,motion){entry.animateTo(0f,tween(if(motion)260 else 0,easing=FastOutSlowInEasing))}
     val scrollStates=rememberSaveableStateHolder()
     scrollStates.SaveableStateProvider(route){
     val list=rememberLazyListState()
     Box(Modifier.fillMaxSize().background(Color.Black).clipToBounds()){
-    LazyColumn(state=list,modifier=Modifier.fillMaxSize().offset{IntOffset(entry.value.dp.roundToPx(),0)}.sectionSwipe(swipe){if(it<0)action("home",null)else action("library",null)},contentPadding=PaddingValues(start=inset.dp,end=inset.dp,top=12.dp,bottom=bottom.dp)){
+    LazyColumn(state=list,modifier=Modifier.fillMaxSize().offset{IntOffset((entry.value*side*32.dp.toPx()).toInt(),0)}.graphicsLayer{alpha=1f-entry.value*.6f}.sectionSwipe(swipe){if(it<0)action("home",null)else action("library",null)},contentPadding=PaddingValues(start=inset.dp,end=inset.dp,top=12.dp,bottom=bottom.dp)){
         item("header"){
             if(detail){
                 Row(Modifier.fillMaxWidth().height(44.dp),verticalAlignment=Alignment.CenterVertically){PIcon("back",backLabel,Color.White){action("back",null)}
@@ -68,8 +74,8 @@ internal fun pastasPath(node:PastasNode):String{val location=org.json.JSONObject
                     }
                 }else{PText("Todas as músicas do aparelho",28,bold=true,modifier=Modifier.padding(top=24.dp,bottom=10.dp),lines=2);PText("${state.index.songs.size} faixas, de todas as pastas",13,muted)}
                 Row(Modifier.fillMaxWidth().padding(top=if(current==null)18.dp else 0.dp,bottom=20.dp),horizontalArrangement=Arrangement.spacedBy(8.dp)){
-                    PPill("Tocar","play",true,Modifier.weight(1f),tracks.isNotEmpty()&&!state.loading){action("play",current)}
-                    PPill("Aleatório","shuffle",false,Modifier.weight(1f),tracks.isNotEmpty()&&!state.loading){action("shuffle",current)}
+                    PPill("Tocar","play",true,Modifier.weight(1f),tracks.isNotEmpty()&&!firstLoad){action("play",current)}
+                    PPill("Aleatório","shuffle",false,Modifier.weight(1f),tracks.isNotEmpty()&&!firstLoad){action("shuffle",current)}
                     if(current!=null)PIcon("star",if(state.selected(current))"Remover ${current.name} da Biblioteca"else "Adicionar ${current.name} à Biblioteca",if(state.selected(current))green else muted,state.selected(current),Color(0xff252525),current.key !in state.working){action("star",current)}
                 }
             }else{
@@ -79,7 +85,7 @@ internal fun pastasPath(node:PastasNode):String{val location=org.json.JSONObject
                 }
                 Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(surface).clickable(role=Role.Button){action("all",null)}.padding(12.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)){
                     Box(Modifier.size(44.dp).background(Color(0xff252525),RoundedCornerShape(12.dp)),contentAlignment=Alignment.Center){PastasGlyph("music",green,Modifier.size(24.dp))}
-                    Column(Modifier.weight(1f)){PText("Todas as músicas do aparelho",15,bold=true);PText(if(state.loading)"Lendo músicas acessíveis…"else "${state.index.songs.size} faixas, de todas as pastas",12,muted)}
+                    Column(Modifier.weight(1f)){PText("Todas as músicas do aparelho",15,bold=true);PText(if(firstLoad)"Lendo músicas acessíveis…"else "${state.index.songs.size} faixas, de todas as pastas",12,muted)}
                     PastasGlyph("forward",muted,Modifier.size(20.dp))
                 }
                 Row(Modifier.fillMaxWidth().padding(top=18.dp,bottom=12.dp).clickable(enabled=current!=null,onClickLabel="Voltar uma pasta"){action("back",null)},verticalAlignment=Alignment.CenterVertically){
@@ -88,7 +94,7 @@ internal fun pastasPath(node:PastasNode):String{val location=org.json.JSONObject
             }
         }
         if(search)item("search"){BasicTextField(state.query,query,Modifier.fillMaxWidth().padding(bottom=16.dp).background(surface,RoundedCornerShape(14.dp)).padding(14.dp).semantics{contentDescription="Buscar nesta pasta"},textStyle=TextStyle(color=Color.White,fontFamily=PastasFont,fontSize=15.sp),singleLine=true,cursorBrush=SolidColor(green))}
-        if(state.loading)item("loading"){PText("Lendo armazenamento…",12,muted,modifier=Modifier.padding(vertical=12.dp))}
+        if(firstLoad)item("loading"){PText("Lendo armazenamento…",12,muted,modifier=Modifier.padding(vertical=12.dp))}
         if(state.error.isNotEmpty())item("error"){Column(Modifier.fillMaxWidth().padding(vertical=12.dp)){PText(state.error,13,muted,lines=5);PAction("Atualizar"){action("refresh",null)};PAction("Autorizar pasta pelo Android"){action("authorize",null)}}}
         if(!state.permitted)item("permission"){PAction("Permitir acesso aos áudios"){action("permission",null)}}
         if(!state.loading&&entries.isEmpty())item("empty"){Column(Modifier.padding(vertical=20.dp)){

@@ -114,5 +114,25 @@ class PastasNavigationTest{
   assertEquals(internal.position,sd.position);assertEquals("root",sd.position)
   assertEquals("all",internal.copy(all=true).position);assertEquals(forro.key,internal.copy(trail=index.ancestry(forro.key)).position)
  }
+
+ @Test fun allSongsNeverShowsThePreviouslyOpenedFolder(){
+  val model=model()
+  model.openLocation(forro.location,forro.name,"home");model.exit()
+  model.openAll("home")
+  assertNull("Todas as músicas has no folder of its own",model.state.value.current);assertTrue(model.state.value.trail.isEmpty())
+  val state=PastasState(index=index,permitted=true,trail=index.ancestry(forro.key),all=true)
+  assertNull(state.current)
+  ui.runOnIdle{ui.activity.findViewById<ComposeView>(R.id.onda_compose_lab).setContent{PastasScreen(state,null,motion=false,load={null},action={_,_->},query={},sort={},filter={})}}
+  ui.onNodeWithText("Todas as músicas do aparelho").assertExists();ui.onNodeWithText("meus forró").assertDoesNotExist()
+  model.unbind()
+ }
+
+ @Test fun reReadingStorageInTheBackgroundIsSilent(){
+  ui.runOnIdle{ui.activity.findViewById<ComposeView>(R.id.onda_compose_lab).setContent{PastasScreen(PastasState(index=index,permitted=true,loading=true,trail=index.ancestry(forro.key)),null,motion=false,load={null},action={_,_->},query={},sort={},filter={})}}
+  ui.onNodeWithText("Lendo armazenamento…").assertDoesNotExist();ui.onNodeWithText("Tocar").assertIsEnabled()
+  ui.runOnIdle{ui.activity.findViewById<ComposeView>(R.id.onda_compose_lab).setContent{PastasScreen(PastasState(permitted=true,loading=true),null,motion=false,load={null},action={_,_->},query={},sort={},filter={})}}
+  ui.onNodeWithText("Lendo armazenamento…").assertExists()
+ }
+
 }
 

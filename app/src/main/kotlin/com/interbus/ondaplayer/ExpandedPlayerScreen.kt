@@ -94,7 +94,7 @@ private val PlayerTitleFont=FontFamily(Font(R.font.inter_tight))
     // Closing reveals the real miniplayer underneath from the first frame (it stays covered by the
     // opaque shrinking surface) and the surface fades out over its last stretch: when the transparent
     // Activity disappears the miniplayer is already drawn, so nothing blinks or pops in.
-    val close:()->Unit={if(!closing){closing=true;dragging=false;movementJob?.cancel();SmoothPlayerHandoff.expanded=false;movementJob=scope.launch{
+    val close:()->Unit={if(!closing){if(lyrics!=null)onAction("close-lyrics");closing=true;dragging=false;movementJob?.cancel();SmoothPlayerHandoff.expanded=false;movementJob=scope.launch{
         expansion.stop();expansion.snapTo(progress);drag=0f;expansion.animateTo(0f,tween(if(enabled)280 else 0,easing=androidx.compose.animation.core.FastOutSlowInEasing));currentClose()
     }}}
     val gestureClose by rememberUpdatedState(close)

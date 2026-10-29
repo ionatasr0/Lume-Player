@@ -90,7 +90,8 @@ class ComposePastasHost internal constructor(private val activity:ComponentActiv
     /** Android Voltar: one level up, or back to the screen that opened Pastas. */
     fun back():Boolean{if(!active)return false;if(!model.back())shell(model.exit());return true}
     private fun watchTrees(){scope.launch{val trees=withContext(Dispatchers.IO){NativeMusicFiles.readableTrees(activity)};for(uri in trees)if(watched.add(uri.toString()))runCatching{activity.contentResolver.registerContentObserver(uri,true,observer)}}}
-    fun resume(){watchTrees();if(visible){model.refresh();stale=false}}
+    /** Returning to the app (e.g. closing the player) keeps the list; storage changes are flagged by the observers. */
+    fun resume(){watchTrees();if(visible&&stale){model.refresh();stale=false}}
     private fun action(type:String,node:PastasNode?){
         when(type){
             "open"->node?.let(model::open)
