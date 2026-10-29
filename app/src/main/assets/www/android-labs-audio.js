@@ -36,7 +36,11 @@ export function labResponse(gains,bassDb,rate=48000,points=64){
 export function registerAudioLab({labs,media,notify=()=>{}}){
   if(!labs||typeof media?.setAudioLab!=='function')return false;
   let dispose=()=>{};
-  return labs.register({
+  // Operação Labs 29/10: na build Labs o Audio Lab simples vira o equalizador básico do próprio Labs
+  // (fixo no topo da página, sem cartão próprio); as ferramentas avançadas ficam todas no Audio Lab Pro.
+  const basic=media.buildFlavor==='labs'&&typeof labs.setFeature==='function';
+  const name=basic?'Equalizador':'Audio Lab';
+  const experiment={
     id:'audio-lab',title:'Audio Lab',description:'Dez bandas reais e reforço de graves no som do Onda.',status:'beta',icon:'volume',order:1,
     open(stage){
       dispose();let timer=0,closed=false,confirmed='OFF';
@@ -48,14 +52,14 @@ export function registerAudioLab({labs,media,notify=()=>{}}){
 
       let value={...cleanEqualizer(initial),bassDb:Number(initial.bassDb)||0,preset:initial.preset||'custom'};
       stage.innerHTML=`<div class="audiolab">
-        <label class="audiolab-switch"><span><strong>Audio Lab</strong><small><i aria-hidden="true"></i><span data-lab-status role="status" aria-live="polite"></span></small></span><input data-lab-enabled type="checkbox" role="switch"></label>
+        <label class="audiolab-switch"><span><strong>${name}</strong><small><i aria-hidden="true"></i><span data-lab-status role="status" aria-live="polite"></span></small></span><input data-lab-enabled type="checkbox" role="switch"></label>
         <div class="audiolab-graph"><svg class="audiolab-curve" viewBox="0 0 320 84" preserveAspectRatio="none" aria-hidden="true"><line x1="0" y1="42" x2="320" y2="42"/><path class="audiolab-area"/><path class="audiolab-line"/></svg>
           <div class="audiolab-axis" aria-hidden="true">${[20,100,1000,10000].map(hz=>`<span data-axis="${hz}">${hz<1000?hz:hz/1000+'k'}</span>`).join('')}</div></div>
         <div class="audiolab-bands">${EQ_FREQUENCIES.map((hz,i)=>`<label><output data-db="${i}"></output><input type="range" data-band="${i}" min="-12" max="12" step="0.5" aria-label="${hz} hertz"><small>${frequencyLabel(hz)}</small></label>`).join('')}</div>
         <label class="audiolab-bass"><span>Graves <b data-bass-value></b></span><input data-lab-bass type="range" min="0" max="6" step="0.5" aria-label="Reforço de graves em decibéis"><small>Reforço abaixo de 100 Hz, fora das 10 bandas.</small></label>
         <div class="audiolab-presets" role="group" aria-label="Perfis">${LAB_PRESETS.map(id=>`<button type="button" data-lab-preset-id="${id}" aria-pressed="false">${PRESET_NAMES[id]}</button>`).join('')}<button type="button" data-lab-reset>Zerar</button></div>
-        ${typeof labs.openExperiment==='function'?'<button type="button" class="pro-basic" data-open-pro>Mais bandas, filtros paramétricos e A/B · Audio Lab Pro</button>':''}
-        <p class="audiolab-note">Continua ligado com a tela fechada e nas músicas em segundo plano. Ao ligar, o equalizador anterior fica guardado e volta quando você desligar. Caminho PCM de 16 bits; vídeos usam o som original.</p></div>`;
+        ${typeof labs.openExperiment==='function'?`<button type="button" class="pro-basic" data-open-pro>${basic?'Mais bandas, filtros, efeitos, Slowed e Speed Up · Audio Lab Pro':'Mais bandas, filtros paramétricos e A/B · Audio Lab Pro'}</button>`:''}
+        <p class="audiolab-note">${basic?'Continua ligado com a tela fechada e em segundo plano. Ao ligar, o equalizador do sistema fica guardado e volta quando você desligar. FLAC de 24 bits é processado em float, sem cair para 16 bits; desligado, o som segue intacto. Vídeos usam o som original.':'Continua ligado com a tela fechada e nas músicas em segundo plano. Ao ligar, o equalizador anterior fica guardado e volta quando você desligar. Caminho PCM de 16 bits; vídeos usam o som original.'}</p></div>`;
       const root=stage.querySelector('.audiolab'),$=selector=>stage.querySelector(selector);
       let rate=48000;
       const status=()=>{
@@ -101,5 +105,7 @@ export function registerAudioLab({labs,media,notify=()=>{}}){
       render();status();
     },
     close(){dispose();dispose=()=>{};}
-  });
+  };
+  if(basic)return labs.setFeature({...experiment,title:name,description:'Dez bandas, graves e perfis essenciais.',mount:host=>experiment.open(host),unmount:()=>experiment.close()});
+  return labs.register(experiment);
 }

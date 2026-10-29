@@ -31,6 +31,8 @@ export function sortExperiments(list){
 export function setupLabs({escape=v=>String(v),icon=()=>'',notify=()=>{},doc=document}={}){
   const $=id=>doc.getElementById(id);
   const registry=new Map();let active=null;
+  // Operação Labs 29/10 (só a build Labs usa): ferramenta fixa no topo da página, fora da grade de cartões.
+  let feature=null,featureHost=null,featureMounted=false;
 
   // Compact Home shortcut. The experiment registry and its execution paths stay unchanged.
   const card=$('home-labs');
@@ -39,7 +41,7 @@ export function setupLabs({escape=v=>String(v),icon=()=>'',notify=()=>{},doc=doc
     const list=sortExperiments([...registry.values()]);
     card.innerHTML=`<button class="labs-card" type="button" id="labs-open" aria-haspopup="dialog">
       <span class="v2-labs-copy"><strong class="labs-card-title">Onda Labs</strong>
-      <span class="labs-card-chips">${['fade','audio-lab'].map(id=>list.find(x=>x.id===id)).filter(Boolean).map(x=>`<span>${escape(x.title)}${x.status==='soon'?' · em breve':x.status==='beta'?' · beta':''}</span>`).join('')}</span></span>
+      <span class="labs-card-chips">${['fade',feature&&!registry.has('audio-lab')?'audio-lab-pro':'audio-lab'].map(id=>list.find(x=>x.id===id)).filter(Boolean).map(x=>`<span>${escape(x.title)}${x.status==='soon'?' · em breve':x.status==='beta'?' · beta':''}</span>`).join('')}</span></span>
       ${compactLabsArt()}</button>`;
     $('labs-open').addEventListener('click',()=>open());
   }
@@ -63,16 +65,32 @@ export function setupLabs({escape=v=>String(v),icon=()=>'',notify=()=>{},doc=doc
       <span class="labs-badge">${LAB_STATUS[x.status]}</span></button>`).join('')
       :'<p class="labs-empty">Nenhum experimento por aqui ainda.</p>';
   }
+  function unmountFeature(){if(featureMounted){featureMounted=false;try{feature.unmount?.(featureHost);}catch{}}if(featureHost){featureHost.hidden=true;featureHost.replaceChildren();}}
+  function mountFeature(){
+    if(!feature||!page.open)return;
+    if(!featureHost){featureHost=doc.createElement('section');featureHost.id='labs-feature';featureHost.className='labs-feature';featureHost.setAttribute('aria-labelledby','labs-feature-title');grid.before(featureHost);}
+    if(featureMounted)return;
+    featureHost.hidden=false;
+    featureHost.innerHTML=`<div class="labs-stage-bar"><strong id="labs-feature-title">${escape(feature.title)}</strong><span class="labs-badge">${LAB_STATUS[feature.status]}</span></div>`;
+    const body=doc.createElement('div');body.className='labs-stage-body';body.dataset.labStage=feature.id;featureHost.append(body);
+    featureMounted=true;
+    try{feature.mount(body,{notify,openExperiment});}catch(error){unmountFeature();console.error(error);}
+  }
   function showGrid(){
     if(active){try{active.close?.(stage);}catch{}}
     active=null;stage.hidden=true;stage.replaceChildren();grid.hidden=false;
     $('labs-title').firstChild.nodeValue='Onda Labs';$('labs-subtitle').hidden=false;
+    mountFeature();
   }
   /** Abre o experimento no palco. `open(stage,{back,notify})` monta a interface dele. */
   function openExperiment(id){
+    if(feature&&id===feature.id&&!registry.has(id)){
+      if(!page.open)page.showModal();
+      showGrid();featureHost?.scrollIntoView?.({block:'start'});return true;
+    }
     const x=registry.get(id);if(!x)return false;
     if(x.status==='soon'||!x.open){notify(`${x.title} chega em breve no Onda Labs.`);return false;}
-    showGrid();active=x;grid.hidden=true;stage.hidden=false;
+    showGrid();unmountFeature();active=x;grid.hidden=true;stage.hidden=false;
     const bar=doc.createElement('div');bar.className='labs-stage-bar';
     bar.innerHTML=`<button type="button" class="subtle-button" data-lab-back>${icon('arrow')} Todos os experimentos</button><span class="labs-badge">${LAB_STATUS[x.status]}</span>`;
     const body=doc.createElement('div');body.className='labs-stage-body';body.dataset.labStage=x.id;
@@ -82,18 +100,26 @@ export function setupLabs({escape=v=>String(v),icon=()=>'',notify=()=>{},doc=doc
   }
   function open(id){
     renderGrid();showGrid();if(!page.open)page.showModal();page.querySelector('.labs-scroll').scrollTop=0;
-    if(id)openExperiment(id);
+    if(id)openExperiment(id);else mountFeature();
   }
   grid.addEventListener('click',event=>{const tile=event.target.closest('[data-lab-open]');if(tile)openExperiment(tile.dataset.labOpen);});
   stage.addEventListener('click',event=>{if(event.target.closest('[data-lab-back]'))showGrid();});
   $('labs-back').addEventListener('click',()=>page.close());
-  page.addEventListener('close',showGrid);
+  page.addEventListener('close',()=>{showGrid();unmountFeature();});
 
   function register(value){
     const x=cleanExperiment(value);if(!x)return false;
     registry.set(x.id,x);renderCard();if(page.open&&!active)renderGrid();return true;
   }
-  const api={register,open,openExperiment,list:()=>sortExperiments([...registry.values()]).map(({open,close,...x})=>x),page};
+  /** Uma ferramenta fixa no topo da página (não vira cartão). `mount(host,{notify,openExperiment})`, `unmount(host)`. */
+  function setFeature(value){
+    const x=cleanExperiment({...value,status:value?.status||'beta'});
+    if(!x||typeof value.mount!=='function')return false;
+    if(feature)unmountFeature();
+    feature={...x,mount:value.mount,unmount:typeof value.unmount==='function'?value.unmount:null};
+    registry.delete(x.id);renderCard();if(page.open&&!active){renderGrid();mountFeature();}return true;
+  }
+  const api={register,open,openExperiment,setFeature,feature:()=>feature&&{id:feature.id,title:feature.title},list:()=>sortExperiments([...registry.values()]).map(({open,close,...x})=>x),page};
   globalThis.OndaLabs=api;
 
   // Primeiro morador: o Onda Mix (a página dele vem depois).
