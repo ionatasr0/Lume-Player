@@ -181,12 +181,24 @@ internal object SmoothPlayerHandoff {
 internal fun Modifier.sectionSwipe(enabled:Boolean,onSwipe:(Int)->Unit):Modifier=if(!enabled)this else composed{
     val latest by rememberUpdatedState(onSwipe)
     pointerInput(Unit){
-        val tracker=VelocityTracker();var distance=0f
-        detectHorizontalDragGestures(
-            onDragStart={distance=0f;tracker.resetTracking()},
-            onDragEnd={val d=smoothSwipeDirection(distance,size.width.toFloat(),tracker.calculateVelocity().x,density);distance=0f;if(d!=0)latest(d)},
-            onDragCancel={distance=0f},
-            onHorizontalDrag={change,amount->tracker.addPosition(change.uptimeMillis,change.position);distance+=amount}
-        )
+        awaitEachGesture{
+            // Velocity is measured from the very first contact, so a short flick is recognised too.
+            val down=awaitFirstDown(requireUnconsumed=false)
+            val tracker=VelocityTracker();tracker.addPosition(down.uptimeMillis,down.position)
+            var total=androidx.compose.ui.geometry.Offset.Zero;var locked=false
+            while(true){
+                val p=awaitPointerEvent().changes.firstOrNull{it.id==down.id}?:break
+                tracker.addPosition(p.uptimeMillis,p.position)
+                if(!p.pressed)break
+                if(p.isConsumed&&!locked)return@awaitEachGesture
+                total+=p.positionChange()
+                if(!locked){
+                    if(abs(total.y)>viewConfiguration.touchSlop&&abs(total.y)>abs(total.x))return@awaitEachGesture
+                    if(abs(total.x)>viewConfiguration.touchSlop&&abs(total.x)>abs(total.y)*1.2f)locked=true
+                }
+                if(locked)p.consume()
+            }
+            if(locked){val d=smoothSwipeDirection(total.x,size.width.toFloat(),tracker.calculateVelocity().x,density);if(d!=0)latest(d)}
+        }
     }
 }

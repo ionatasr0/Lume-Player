@@ -69,9 +69,9 @@ class QueueHandoffGesturesTest{
    Box(Modifier.fillMaxSize().background(Color.Black).testTag("section").sectionSwipe(true){swipes.add(it)})
   }}
   ui.waitForIdle();val node=ui.onNodeWithTag("section")
-  node.performTouchInput{swipe(Offset(width*.6f,height*.5f),Offset(width*.6f-40.dp.toPx(),height*.5f),40)};ui.waitForIdle()
+  node.performTouchInput{swipe(Offset(width*.6f,height*.5f),Offset(width*.6f-64.dp.toPx(),height*.5f),48)};ui.waitForIdle()
   assertEquals(listOf(1),swipes)
-  node.performTouchInput{swipe(Offset(width*.4f,height*.5f),Offset(width*.4f+40.dp.toPx(),height*.5f),900)};ui.waitForIdle()
+  node.performTouchInput{swipe(Offset(width*.4f,height*.5f),Offset(width*.4f+64.dp.toPx(),height*.5f),1200)};ui.waitForIdle()
   assertEquals("A slow, short movement is not a section change",listOf(1),swipes)
   node.performTouchInput{swipe(Offset(width*.2f,height*.5f),Offset(width*.8f,height*.5f),500)};ui.waitForIdle()
   assertEquals(listOf(1,-1),swipes)

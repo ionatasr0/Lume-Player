@@ -108,22 +108,12 @@ jobs:
         env:
           ONDA_QA_OUTPUT: app/build/reports/browser-stage5
           ONDA_EXPLORER_REPORT: app/build/reports/browser-stage5/explorer3-performance.json
+        # Each failure becomes an annotation with the test name (the Actions logs are not readable from here).
         run: |
-          node tests/integration/pastas-compact-browser.cjs
-          node tests/integration/compose-pastas-browser.cjs
-          node tests/integration/compose-library-browser.cjs
-          node tests/integration/compose-home-browser.cjs
-          node tests/integration/interface-fluidity-browser.cjs
-          node tests/integration/interface-motion-browser.cjs
-          node tests/integration/pastas103-browser.cjs
-          node tests/integration/explorer2-browser.cjs
-          node tests/integration/library-catalog-browser.cjs
-          node tests/integration/library-engine-browser.cjs
-          node tests/integration/explorer3-shortcuts-browser.cjs
-          node tests/integration/explorer3-performance-browser.cjs
-          node tests/integration/beta10-settings-browser.cjs
-          node tests/integration/beta10-player-browser.cjs
-          node tests/integration/compose-player-browser.cjs
+          set -o pipefail
+          for t in tests/integration/pastas-compact-browser.cjs tests/integration/compose-pastas-browser.cjs tests/integration/compose-library-browser.cjs tests/integration/compose-home-browser.cjs tests/integration/interface-fluidity-browser.cjs tests/integration/interface-motion-browser.cjs tests/integration/pastas103-browser.cjs tests/integration/explorer2-browser.cjs tests/integration/library-catalog-browser.cjs tests/integration/library-engine-browser.cjs tests/integration/explorer3-shortcuts-browser.cjs tests/integration/explorer3-performance-browser.cjs tests/integration/beta10-settings-browser.cjs tests/integration/beta10-player-browser.cjs tests/integration/compose-player-browser.cjs; do
+            node "$t" 2>&1 | tee browser.log || { msg=$(tail -c 1500 browser.log | tr '\n' ' ' | sed 's/%/%25/g'); echo "::error title=$t::$msg"; exit 1; }
+          done
       - name: Evidências da interface
         if: always()
         uses: actions/upload-artifact@v4
