@@ -17,12 +17,15 @@ android {
     }
     flavorDimensions 'engine'
     productFlavors {
-        standard { dimension 'engine' }
+        standard {
+            dimension 'engine'
+            manifestPlaceholders = [ondaAppLabel: 'Onda Player']
+        }
         labs {
             dimension 'engine'
             applicationIdSuffix '.labs'
             versionNameSuffix '-labs'
-            resValue 'string', 'app_name', 'Onda Player Labs'
+            manifestPlaceholders = [ondaAppLabel: 'Onda Player Labs']
         }
     }
     signingConfigs {
