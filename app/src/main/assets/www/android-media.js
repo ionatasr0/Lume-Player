@@ -20,6 +20,9 @@ export function createNativeMedia(element) {
   let equalizerState=null,audioLabState=null;
   // 0.14.2.4: velocidade da reprodução (0,5×–2×), guardada pelo serviço nativo.
   let speed=1;
+  // Operação Labs 29/10: Slowed/Speed Up — 'preserve' (tom mantido) ou 'vary' (tom acompanha a velocidade).
+  let speedMode='preserve';
+  const cleanSpeedMode=value=>value==='vary'?'vary':'preserve';
   // 0.200: Forçar volume (1×–3×) e fade in/out (Onda Labs), guardados pelo serviço.
   let extras={boost:1,fade:false,fadeMs:3000};
   const emit=type=>media.dispatchEvent(new Event(type));
@@ -28,6 +31,11 @@ export function createNativeMedia(element) {
   const relay=['play','pause','ended','timeupdate','durationchange','loadedmetadata','volumechange','error'];
   try{const saved=Number(bridge.playbackSpeed?.());if(saved>=.5&&saved<=2){speed=saved;element.defaultPlaybackRate=saved;element.playbackRate=saved;}}catch{}
   try{const saved=JSON.parse(bridge.audioExtras?.()||'{}');extras=cleanExtras({...extras,...saved});}catch{}
+  try{speedMode=cleanSpeedMode(bridge.speedMode?.());}catch{}
+  /** Build nativa ('labs' ou 'standard'); bridges antigas não informam e contam como 'standard'. */
+  try{media.buildFlavor=bridge.buildFlavor?.()==='labs'?'labs':'standard';}catch{media.buildFlavor='standard';}
+  media.speedMode=()=>speedMode;
+  media.setSpeedMode=value=>{speedMode=cleanSpeedMode(value);command({action:'speed',mode:speedMode});emit('ratechange');};
   try{if(bridge.equalizerSettings)equalizerState=JSON.parse(bridge.equalizerSettings());}catch{}
   globalThis.__ondaEqualizerState=value=>{equalizerState=value;emit('equalizerchange');};
   media.equalizerState=()=>equalizerState;
@@ -154,7 +162,8 @@ export function createNativeMedia(element) {
     paused=!state.playing&&!state.buffering;ended=paused&&duration>0&&position>=duration-.1;
     if(Number.isFinite(state.volume))volume=state.volume;
     if('boost' in state||'fade' in state){const next=cleanExtras({boost:state.boost??extras.boost,fade:state.fade??extras.fade,fadeMs:state.fadeMs??extras.fadeMs});if(JSON.stringify(next)!==JSON.stringify(extras)){extras=next;emit('audioextraschange');}}
-    if(Number.isFinite(state.speed)&&state.speed!==speed){speed=state.speed;element.defaultPlaybackRate=speed;element.playbackRate=speed;emit('ratechange');}if(typeof state.muted==='boolean')muted=state.muted;
+    if(Number.isFinite(state.speed)&&state.speed!==speed){speed=state.speed;element.defaultPlaybackRate=speed;element.playbackRate=speed;emit('ratechange');}
+    if(typeof state.pitchMode==='string'&&cleanSpeedMode(state.pitchMode)!==speedMode){speedMode=cleanSpeedMode(state.pitchMode);emit('ratechange');}if(typeof state.muted==='boolean')muted=state.muted;
     error=state.error?{code:4,message:state.error}:null;
     if(oldDuration!==duration||changed||restore){emit('loadedmetadata');emit('durationchange');}
     if(wasPaused!==paused||changed||restore)emit(paused?'pause':'play');

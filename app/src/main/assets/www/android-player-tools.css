@@ -131,6 +131,12 @@ dialog.labs-page::backdrop{background:var(--bg)}
 .labs-stage-bar{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:16px}
 .labs-stage-bar .subtle-button svg{transform:rotate(180deg)}
 .labs-stage-body{min-height:240px}
+/* Operação Labs 29/10 (build Labs): equalizador básico fixo no topo da página, antes dos cartões. */
+.labs-feature{margin:4px 0 22px}
+.labs-feature .labs-stage-bar strong{font-size:1.05rem}
+.labs-feature .labs-stage-body{min-height:0}
+.pro-speed .audiolab-presets{flex-wrap:wrap;margin:0;padding:0;overflow:visible}
+.pro-speed .pro-ab-top{margin-top:6px}
 .labs-empty{margin-top:30px;text-align:center;color:var(--muted)}
 
 /* 0.200: Forçar volume (100% a 300%). Acima de 100% o aviso fica em destaque. */

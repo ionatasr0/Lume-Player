@@ -11,10 +11,26 @@ const fmt=f=>f<1000?`${Math.round(f*10)/10} hertz`:`${Math.round(f/100)/10} quil
 const TYPES=[['peak','Pico'],['lowShelf','Prateleira grave'],['highShelf','Prateleira aguda']];
 const icon={x:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>',plus:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>'};
 
+/** Operação Labs 29/10 — Slowed e Speed Up (0,50× a 2,00×), com o tom preservado ou acompanhando. */
+export const SPEED_PRESETS=[[.8,'Slowed'],[.9,'Slowed leve'],[1,'Normal'],[1.25,'Speed Up'],[1.5,'Speed Up+']];
+export const cleanLabSpeed=value=>{const v=Number(value);return Number.isFinite(v)?Math.max(.5,Math.min(2,Math.round(v*100)/100)):1;};
+export const labSpeedLabel=value=>`${cleanLabSpeed(value).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2})}×`;
+function speedMarkup(speed,mode){
+  return `<section class="pro-gains pro-speed" data-pro-speed><strong>Slowed e Speed Up</strong>
+    <label class="pro-range"><span>Velocidade <b data-speed-value>${labSpeedLabel(speed)}</b></span><input data-speed type="range" min="0.5" max="2" step="0.01" value="${cleanLabSpeed(speed)}" aria-label="Velocidade da reprodução" aria-valuetext="${labSpeedLabel(speed)}"></label>
+    <div class="audiolab-presets" role="group" aria-label="Velocidades prontas">${SPEED_PRESETS.map(([v,t])=>`<button type="button" data-speed-preset="${v}" aria-pressed="${cleanLabSpeed(speed)===v}">${t} · ${labSpeedLabel(v)}</button>`).join('')}</div>
+    <div class="pro-ab-top"><span><strong>Tom</strong><small data-speed-mode-note></small></span>
+      <div class="pro-segmented" role="group" aria-label="Tom ao mudar a velocidade"><button type="button" data-speed-mode="preserve" aria-pressed="${mode!=='vary'}">Manter</button><button type="button" data-speed-mode="vary" aria-pressed="${mode==='vary'}">Acompanhar</button></div></div>
+    <small>Vale para todo o player (também no menu Mais), com o Pro ligado ou não. Fora de 1,00× o som é recalculado: a saída deixa de ser fiel ao arquivo.</small>
+  </section>`;
+}
+
 export function registerAudioLabPro({labs,media,notify=()=>{}}){
   if(!labs||typeof media?.setAudioLab!=='function'||typeof media?.audioLabAB!=='function')return false;
   let dispose=()=>{};
-  return labs.register({id:'audio-lab-pro',title:'Audio Lab Pro',description:'16/31 bandas, filtros paramétricos e comparação A/B. 64 bandas experimentais.',status:'beta',icon:'volume',order:2,
+  // Na build Labs o Pro concentra as ferramentas avançadas (inclui Slowed/Speed Up); a Standard fica como era.
+  const labsBuild=media.buildFlavor==='labs'&&typeof media.setSpeed==='function';
+  return labs.register({id:'audio-lab-pro',title:'Audio Lab Pro',description:labsBuild?'16/31 bandas, filtros paramétricos, A/B, ambiência e Slowed/Speed Up.':'16/31 bandas, filtros paramétricos e comparação A/B. 64 bandas experimentais.',status:'beta',icon:'volume',order:2,
     open(stage){
       dispose();let config=proConfig(media.audioLabState?.()),timer=0,closed=false,waitingLayout=false,waitingBasic=false,confirmed='OFF',rate=48000,analyzer=null,analyzerOn=false,editor=null;
       const $=s=>stage.querySelector(s),event=(el,name,fn)=>el.addEventListener(name,fn);
@@ -89,15 +105,15 @@ export function registerAudioLabPro({labs,media,notify=()=>{}}){
             <label class="pro-range"><span>Reverb <b data-fx-value="reverb">${Math.round(config.effects.reverb*100)}%</b></span><input data-fx="reverb" type="range" min="0" max="0.5" step="0.01" value="${config.effects.reverb}"></label>
             <label class="pro-range"><span>Crossfeed <b data-fx-value="crossfeed">${Math.round(config.effects.crossfeed*100)}%</b></span><input data-fx="crossfeed" type="range" min="0" max="0.6" step="0.01" value="${config.effects.crossfeed}"></label>
             <small>Reverb de sala (cauda nominal 0,8 s). Crossfeed mistura graves entre canais para fones; não simula HRTF. Em mono, crossfeed não se aplica.</small>
-          </section><section class="pro-presets" data-pro-presets></section>
+          </section>${labsBuild?speedMarkup(media.playbackRate,media.speedMode?.()):''}<section class="pro-presets" data-pro-presets></section>
           <div class="pro-ab">
             <div class="pro-ab-top"><span><strong>Comparar A e B</strong><small>Duas versões completas da curva, guardadas no aparelho.</small></span>
               <div class="pro-segmented" role="group" aria-label="Ouvir memória"><button data-pro-slot="A" type="button" aria-label="Ouvir A">A</button><button data-pro-slot="B" type="button" aria-label="Ouvir B">B</button></div></div>
             <div class="pro-ab-save"><button data-pro-copy="A" type="button">Guardar atual em A</button><button data-pro-copy="B" type="button">Guardar atual em B</button></div>
           </div>
           <label class="pro-experimental"><span><strong>Mais de 31 filtros</strong><small>Experimental · ainda sem teste no aparelho</small></span><input data-pro-experimental type="checkbox" role="switch"></label>
-          <p class="audiolab-note">Trocar a resolução ou voltar ao modo gráfico começa uma curva neutra: guarde a anterior em A ou B. Pré-amplificação positiva pode acionar o limitador de picos (não é true-peak). Caminho PCM de 16 bits.</p>
-          <button class="pro-basic" data-pro-basic type="button">Voltar ao Audio Lab de 10 bandas</button></div>`;
+          <p class="audiolab-note">Trocar a resolução ou voltar ao modo gráfico começa uma curva neutra: guarde a anterior em A ou B. Pré-amplificação positiva pode acionar o limitador de picos (não é true-peak). ${labsBuild?'FLAC de 24 bits é processado em float, sem cair para 16 bits; os demais formatos usam PCM de 16 bits.':'Caminho PCM de 16 bits.'}</p>
+          <button class="pro-basic" data-pro-basic type="button">${labsBuild?'Voltar ao equalizador básico do Labs':'Voltar ao Audio Lab de 10 bandas'}</button></div>`;
         $('[data-pro-enabled]').checked=config.enabled;$('[data-pro-mode]').value=config.mode;$('[data-pro-experimental]').checked=config.experimental64;
         if($('[data-pro-count]'))$('[data-pro-count]').value=String(config.bandCount);
         event($('[data-pro-enabled]'),'change',e=>{config.enabled=e.target.checked;root().dataset.enabled=String(config.enabled);send();});
@@ -131,6 +147,7 @@ export function registerAudioLabPro({labs,media,notify=()=>{}}){
           const edit=()=>{const key=input.dataset.fx;config.effects[key]=clamp(input.value,0,key==='reverb'?.5:.6);$(`[data-fx-value="${key}"]`).textContent=`${Math.round(config.effects[key]*100)}%`;};
           event(input,'input',()=>{edit();schedule();});event(input,'change',()=>{edit();send();});
         }
+        if(labsBuild)bindSpeed();
         mountPresets({host:$('[data-pro-presets]'),media,getConfig:()=>config,flush:()=>{if(timer)send();},notify,apply(value){if(timer)send();config=value;render();status();send();}});
         if(typeof media.audioLabSpectrum==='function'&&globalThis.Worker){
           analyzer=createAnalyzer({media,canvas:$('[data-pro-spectrum]'),status:$('[data-spectrum-status]'),notify,onEnabled(value){analyzerOn=value;if($('[data-pro-analyzer]'))$('[data-pro-analyzer]').checked=value;}});
@@ -139,9 +156,29 @@ export function registerAudioLabPro({labs,media,notify=()=>{}}){
         }else{$('[data-pro-analyzer]').disabled=true;$('[data-spectrum-status]').textContent='Analisador disponível no Android com worker.';}
         drawCurve();
       }
-      const onState=()=>{if(!closed)status();},onVisibility=()=>{if(document.hidden&&timer)send();};
+      function speedState(){
+        const host=$('[data-pro-speed]');if(!host)return;
+        const speed=cleanLabSpeed(media.playbackRate),mode=media.speedMode?.()==='vary'?'vary':'preserve';
+        const input=host.querySelector('[data-speed]');if(document.activeElement!==input)input.value=speed;
+        input.setAttribute('aria-valuetext',labSpeedLabel(speed));host.querySelector('[data-speed-value]').textContent=labSpeedLabel(speed);
+        for(const b of host.querySelectorAll('[data-speed-preset]'))b.setAttribute('aria-pressed',String(cleanLabSpeed(b.dataset.speedPreset)===speed));
+        for(const b of host.querySelectorAll('[data-speed-mode]'))b.setAttribute('aria-pressed',String(b.dataset.speedMode===mode));
+        host.querySelector('[data-speed-mode-note]').textContent=mode==='vary'?'Tom acompanha a velocidade: mais grave no Slowed, mais agudo no Speed Up (efeito clássico).':'Tom mantido: só o andamento muda (time-stretch).';
+      }
+      let speedTimer=0;
+      function bindSpeed(){
+        const host=$('[data-pro-speed]');if(!host)return;
+        const input=host.querySelector('[data-speed]');
+        event(input,'input',()=>{const v=cleanLabSpeed(input.value);host.querySelector('[data-speed-value]').textContent=labSpeedLabel(v);clearTimeout(speedTimer);speedTimer=setTimeout(()=>media.setSpeed(v),120);});
+        event(input,'change',()=>{clearTimeout(speedTimer);media.setSpeed(cleanLabSpeed(input.value));speedState();});
+        for(const b of host.querySelectorAll('[data-speed-preset]'))event(b,'click',()=>{clearTimeout(speedTimer);media.setSpeed(cleanLabSpeed(b.dataset.speedPreset));speedState();});
+        for(const b of host.querySelectorAll('[data-speed-mode]'))event(b,'click',()=>{media.setSpeedMode?.(b.dataset.speedMode);speedState();});
+        speedState();
+      }
+      const onState=()=>{if(!closed)status();},onVisibility=()=>{if(document.hidden&&timer)send();},onRate=()=>{if(!closed)speedState();};
       media.addEventListener('audiolabchange',onState);media.addEventListener('loadedmetadata',onState);document.addEventListener('visibilitychange',onVisibility);
-      dispose=()=>{if(timer)send();closed=true;clearTimeout(timer);analyzer?.dispose();media.removeEventListener('audiolabchange',onState);media.removeEventListener('loadedmetadata',onState);document.removeEventListener('visibilitychange',onVisibility);};
+      if(labsBuild)media.addEventListener('ratechange',onRate);
+      dispose=()=>{if(timer)send();closed=true;clearTimeout(timer);clearTimeout(speedTimer);analyzer?.dispose();media.removeEventListener('audiolabchange',onState);media.removeEventListener('loadedmetadata',onState);if(labsBuild)media.removeEventListener('ratechange',onRate);document.removeEventListener('visibilitychange',onVisibility);};
       render();status();
     },close(){dispose();dispose=()=>{};}
   });

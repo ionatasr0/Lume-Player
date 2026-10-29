@@ -576,6 +576,9 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
       },"onda-folders").start();
     }
     @JavascriptInterface public double playbackSpeed(){return PlaybackService.speed(MainActivity.this);}
+    // Operação Labs 29/10: modo do tom (Slowed/Speed Up) e qual build está rodando (só a Labs reorganiza o Labs).
+    @JavascriptInterface public String speedMode(){return AudioPreferences.pitchMode(MainActivity.this);}
+    @JavascriptInterface public String buildFlavor(){return OndaFlavor.NAME;}
     /** 0.200: Forçar volume e fade (valem antes de o serviço nascer). */
     @JavascriptInterface public String audioExtras(){try{return new JSONObject().put("boost",PlaybackService.boost(MainActivity.this)).put("fade",PlaybackService.fadeEnabled(MainActivity.this)).put("fadeMs",PlaybackService.fadeMs(MainActivity.this)).toString();}catch(Exception e){return "{}";}}
     @JavascriptInterface public String snapshot(){

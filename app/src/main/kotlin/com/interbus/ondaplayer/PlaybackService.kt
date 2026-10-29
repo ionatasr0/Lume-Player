@@ -293,7 +293,7 @@ class PlaybackService : MediaSessionService() {
     controller!!.loudness.setEnabled(false)
     normalizer = VolumeNormalizer(this, handler) { applyVolume() }
     normalizer!!.setEnabled(normalizationEnabled(this))
-    player!!.setPlaybackSpeed(speed(this))
+    applySpeed()
     controller!!.loudness.setBoost(boost(this))
     fadeEnabled = fadeEnabled(this)
     fadeMs = fadeMs(this)
@@ -519,9 +519,11 @@ class PlaybackService : MediaSessionService() {
       "sleep" -> setSleep(data)
       // 0.14.2.3: Normalização de volume (Configurações > Seu som).
       // 0.14.2.4: velocidade da reprodução (0,5× a 2×, mantendo o tom).
+      // Operação Labs 29/10: "mode" = preserve (tom mantido) | vary (tom acompanha: slowed/sped up clássico).
       "speed" -> {
-        setSpeed(this, data.optDouble("value", 1.0).toFloat())
-        player!!.setPlaybackSpeed(speed(this))
+        if (data.has("value")) setSpeed(this, data.optDouble("value", 1.0).toFloat())
+        if (data.has("mode")) AudioPreferences.setPitchMode(this, data.optString("mode"))
+        applySpeed()
         emit(true)
       }
       "normalize" -> {
@@ -1141,6 +1143,15 @@ class PlaybackService : MediaSessionService() {
     controller!!.reapplyAudioPath()
   }
 
+  /** Velocidade e tom num PlaybackParameters só (o Media3 aplica no Sonic ou no AudioTrack do motor FLAC). */
+  private fun applySpeed() {
+    val value = speed(this)
+    val pitch = AudioPreferences.pitchFor(value, AudioPreferences.pitchMode(this))
+    // Tom mantido (padrão, igual à Standard de antes): só a velocidade muda.
+    if (pitch == 1f && player!!.playbackParameters.pitch == 1f) player!!.setPlaybackSpeed(speed(this))
+    else player!!.playbackParameters = androidx.media3.common.PlaybackParameters(value, pitch)
+  }
+
   private fun openApp(): PendingIntent {
     return PendingIntent.getActivity(
       this, 0,
@@ -1196,6 +1207,7 @@ class PlaybackService : MediaSessionService() {
         .put("modesChanged", NativeModeStore.pending(this))
         .put("sleep", sleepState())
         .put("speed", speed(this).toDouble())
+        .put("pitchMode", AudioPreferences.pitchMode(this))
         .put("boost", boost(this).toDouble())
         .put("fade", fadeEnabled)
         .put("fadeMs", fadeMs)

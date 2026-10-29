@@ -49,6 +49,16 @@ internal object AudioPreferences {
     @JvmStatic fun clampSpeed(value: Float): Float = if (value.isNaN()) 1f else Math.max(.5f, Math.min(2f, Math.round(value * 100) / 100f))
 
     @JvmStatic fun speed(context: Context): Float = read(context).speed
+    // Operação Labs 29/10 — Slowed/Speed Up: "preserve" mantém o tom (time-stretch);
+    // "vary" deixa o tom acompanhar a velocidade (efeito clássico de disco/fita).
+    const val PITCH_PRESERVE = "preserve"
+    const val PITCH_VARY = "vary"
+    private const val PITCH = "speedPitch"
+    @JvmStatic fun cleanPitchMode(value: String?): String = if (value == PITCH_VARY) PITCH_VARY else PITCH_PRESERVE
+    @JvmStatic fun pitchMode(context: Context): String = cleanPitchMode(prefs(context).getString(PITCH, PITCH_PRESERVE))
+    @JvmStatic fun setPitchMode(context: Context, value: String?) { prefs(context).edit().putString(PITCH, cleanPitchMode(value)).apply() }
+    /** Tom final para o PlaybackParameters: 1 (preservado) ou igual à velocidade (varia junto). */
+    @JvmStatic fun pitchFor(speed: Float, mode: String?): Float = if (cleanPitchMode(mode) == PITCH_VARY) clampSpeed(speed) else 1f
     @JvmStatic fun setSpeed(context: Context, value: Float) { prefs(context).edit().putFloat(SPEED, clampSpeed(value)).apply() }
     @JvmStatic fun boost(context: Context): Float = read(context).boost
     @JvmStatic fun setBoost(context: Context, value: Float) { prefs(context).edit().putFloat(BOOST, OndaLoudness.clampBoost(value)).apply() }
