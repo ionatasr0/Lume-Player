@@ -14,6 +14,9 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import org.robolectric.annotation.LooperMode
 
+// org.json is Android code: these rules run on Robolectric too.
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk=[35])
 class PlaylistSelectionTest {
     private fun song(k:String,folder:String="Forró",seconds:Double=120.0)=PlaylistSong(k,"Faixa $k","Artista",seconds,if(k.startsWith("t:"))k.drop(2)else null,if(k.startsWith("f:"))JSONObject().put("uri","content://$k")else null,folder)
 

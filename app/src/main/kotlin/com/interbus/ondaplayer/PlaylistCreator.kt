@@ -119,7 +119,7 @@ internal fun playlistColor(raw:String):Color{
 }
 
 /** Shared colors: the app theme as the Home sees it, with the V2 defaults as fallback. */
-internal class PlaylistColors(c:List<Color>){
+internal class PlaylistColors(private val c:List<Color>){
     private fun at(i:Int,f:Long)=c.getOrNull(i)?:Color(f)
     val bg=at(0,0xff0b0b0c);val text=at(1,0xfff4f4f5);val surface=at(2,0xff161618);val surface2=at(3,0xff1c1c1f);val border=at(4,0xff26262a)
     val brand=at(5,0xffc5f06a);val onBrand=at(6,0xff0b0b0c);val chip=at(7,0xff232327);val muted=at(9,0xffa1a1aa);val dashed=at(10,0xff3a3a40)
