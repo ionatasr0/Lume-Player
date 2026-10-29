@@ -11,8 +11,15 @@ internal fun pastasOrder(rows:List<PastasNode>,sort:String)=when(sort){"date"->r
 internal data class PastasState(
     val index:PastasIndex=PastasIndex(),val sd:Boolean=false,val trail:List<String> = emptyList(),
     val all:Boolean=false,val loading:Boolean=false,val permitted:Boolean=false,val included:Set<String> = emptySet(),
-    val engineFolders:Map<String,String> = emptyMap(),val working:Set<String> = emptySet(),val error:String="",val query:String="",val sort:String="name",val filter:String="audio",val projectedEntries:List<PastasNode>?=null,val projectedTracks:List<PastasNode>?=null
+    val engineFolders:Map<String,String> = emptyMap(),val working:Set<String> = emptySet(),val error:String="",val query:String="",val sort:String="name",val filter:String="audio",val projectedEntries:List<PastasNode>?=null,val projectedTracks:List<PastasNode>?=null,
+    /** Screen that opened Pastas ("home" or "files"); empty = ordinary folder hierarchy. */
+    val origin:String="",
+    /** Position ("root", "all" or a folder key) where Voltar leaves Pastas for [origin]. */
+    val entry:String=""
 ){
+    val position get()=if(all)"all" else trail.lastOrNull()?:"root"
+    /** True when Voltar at this position returns to the screen that opened Pastas. */
+    val exits get()=origin.isNotEmpty()&&position==entry
     val current get()=trail.lastOrNull()?.let(index.nodes::get)
     val path get():List<String>{val node=current?:return emptyList();val location=JSONObject(node.location);val relative=if(location.optString("kind")=="media")location.optString("path")else if(android.net.Uri.parse(location.optString("treeUri")).authority=="com.android.externalstorage.documents")location.optString("documentId").substringAfter(':')else return trail.mapNotNull{index.nodes[it]?.name};return relative.split('/').filter{it.isNotBlank()}}
     val hasSd get()=index.roots.keys.any(PastasIdentity::removable)
@@ -23,7 +30,7 @@ internal data class PastasState(
 }
 /** Navigation and selection projections only. Existing storage and playback remain authoritative. */
 internal class PastasViewModel(private val savedState:SavedStateHandle=SavedStateHandle()):ViewModel(){
-    private val mutable=MutableStateFlow(PastasState(sd=savedState["sd"]?:false,all=savedState["all"]?:false,trail=savedState.get<ArrayList<String>>("trail")?.toList().orEmpty()));val state=mutable.asStateFlow()
+    private val mutable=MutableStateFlow(PastasState(sd=savedState["sd"]?:false,all=savedState["all"]?:false,trail=savedState.get<ArrayList<String>>("trail")?.toList().orEmpty(),origin=savedState["origin"]?:"",entry=savedState["entry"]?:""));val state=mutable.asStateFlow()
     private var projectionIndex:PastasIndex?=null
     private var projectionArguments:List<Any?>?=null
     private var projectionEntries=emptyList<PastasNode>();private var projectionTracks=emptyList<PastasNode>()
@@ -39,7 +46,7 @@ internal class PastasViewModel(private val savedState:SavedStateHandle=SavedStat
     private var backend:PastasData?=null;private var load:Job?=null;private var generation=0
     private val histories=mutableMapOf(false to savedState.get<ArrayList<String>>("internal-trail")?.toList().orEmpty(),true to savedState.get<ArrayList<String>>("sd-trail")?.toList().orEmpty())
     private val auxiliary=mutableSetOf<Job>()
-    init{viewModelScope.launch{state.map{Triple(it.sd,it.all,it.trail)}.distinctUntilChanged().collect{(sd,all,trail)->savedState["sd"]=sd;savedState["all"]=all;savedState["trail"]=ArrayList(trail)}}}
+    init{viewModelScope.launch{state.map{listOf(it.sd,it.all,it.trail,it.origin,it.entry)}.distinctUntilChanged().collect{val s=state.value;savedState["sd"]=s.sd;savedState["all"]=s.all;savedState["trail"]=ArrayList(s.trail);savedState["origin"]=s.origin;savedState["entry"]=s.entry}}}
     private fun auxiliary(block:suspend CoroutineScope.()->Unit){val job=viewModelScope.launch(block=block);auxiliary.add(job);job.invokeOnCompletion{auxiliary.remove(job)}}
     fun bind(data:PastasData){backend=data}
     fun unbind(){generation++;load?.cancel();auxiliary.toList().forEach{it.cancel()};backend=null}
@@ -62,11 +69,16 @@ internal class PastasViewModel(private val savedState:SavedStateHandle=SavedStat
     fun permission(){val repo=backend?:return;auxiliary{try{repo.permission();refresh()}catch(e:CancellationException){throw e}catch(e:Exception){message(e.message.orEmpty())}}}
     fun source(sd:Boolean){histories[state.value.sd]=state.value.trail;savedState[if(state.value.sd)"sd-trail"else "internal-trail"]=ArrayList(state.value.trail);mutable.update{it.copy(sd=sd,trail=histories[sd].orEmpty(),all=false,query="")}}
     fun open(node:PastasNode){if(node.directory)mutable.update{it.copy(trail=it.trail+node.key,all=false,query="")}}
-    fun openAll(){mutable.update{it.copy(all=true,query="")}}
-    fun back():Boolean {val old=state.value;return when{old.query.isNotEmpty()->{query("");true};old.all->{mutable.update{it.copy(all=false)};true};old.trail.isNotEmpty()->{mutable.update{it.copy(trail=it.trail.dropLast(1),query="")};true};else->false}}
-    fun openLocation(location:String,name:String="Pasta"){
+    /** [origin] null keeps the current return target (internal navigation). */
+    fun openAll(origin:String?=null){mutable.update{if(origin==null)it.copy(all=true,query="")else it.copy(all=true,query="",origin=origin,entry="all")}}
+    /** Folder list (Interno/Cartão SD) opened from another screen, e.g. "Todas as pastas" on Início. */
+    fun openRoot(origin:String?=null){mutable.update{if(origin==null)it.copy(all=false,trail=emptyList(),query="")else it.copy(all=false,trail=emptyList(),query="",origin=origin,entry="root")}}
+    /** Destination for leaving Pastas; clears the return target so later visits use the hierarchy. */
+    fun exit():String{val target=state.value.origin;mutable.update{it.copy(origin="",entry="")};return target.ifEmpty{"home"}}
+    fun back():Boolean {val old=state.value;return when{old.query.isNotEmpty()->{query("");true};old.exits->false;old.all->{mutable.update{it.copy(all=false)};true};old.trail.isNotEmpty()->{mutable.update{it.copy(trail=it.trail.dropLast(1),query="")};true};else->false}}
+    fun openLocation(location:String,name:String="Pasta",origin:String?=null){
         val o=JSONObject(location);val key=PastasIdentity.folder(o);val source=PastasIdentity.source(o)
-        mutable.update{old->val index=old.index;old.copy(sd=PastasIdentity.removable(source),all=false,query="",trail=old.index.ancestry(key).ifEmpty{listOf(key)},index=if(key in index.nodes)index else index.copy(nodes=index.nodes+(key to PastasNode(key,name,location))))}
+        mutable.update{old->val index=old.index;old.copy(sd=PastasIdentity.removable(source),all=false,query="",trail=old.index.ancestry(key).ifEmpty{listOf(key)},index=if(key in index.nodes)index else index.copy(nodes=index.nodes+(key to PastasNode(key,name,location))),origin=origin?:old.origin,entry=if(origin==null)old.entry else key)}
     }
     fun query(value:String){mutable.update{it.copy(query=value.take(500))}}
     fun sort(value:String){mutable.update{it.copy(sort=value)}}

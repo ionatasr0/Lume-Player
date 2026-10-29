@@ -39,7 +39,12 @@ internal fun pastasPath(node:PastasNode):String{val location=org.json.JSONObject
     val tracks=remember(state.index,state.trail,state.all,state.query,state.filter){state.tracks}
     val current=state.current;val detail=state.all||current!=null&&state.index.children[current.key].orEmpty().any{state.index.nodes[it]?.let{n->!n.directory&&n.audio}==true}
     val route=if(state.all)"all"else state.trail.lastOrNull()?:"source:${state.sd}"
-    var lastRoute by remember{mutableStateOf(route)};val entry=remember(route){Animatable(if(lastRoute!=route&&motion)14f else 0f)};SideEffect{lastRoute=route}
+    // Interno/Cartão SD is a tab switch inside the same screen: no slide. Only real navigation moves.
+    val place=state.position
+    var lastPlace by remember{mutableStateOf(place)};val entry=remember(place){Animatable(if(lastPlace!=place&&motion)14f else 0f)};SideEffect{lastPlace=place}
+    val leave=when(state.origin){"files"->"Voltar à Biblioteca";else->"Voltar ao Início"}
+    // Leaves Pastas at the first page (or at the folder list); otherwise one folder up.
+    val backLabel=if(state.exits||!state.all&&state.trail.isEmpty())leave else "Voltar uma pasta"
     LaunchedEffect(entry,motion){entry.animateTo(0f,tween(if(motion)180 else 0))}
     val scrollStates=rememberSaveableStateHolder()
     scrollStates.SaveableStateProvider(route){
@@ -48,7 +53,7 @@ internal fun pastasPath(node:PastasNode):String{val location=org.json.JSONObject
     LazyColumn(state=list,modifier=Modifier.fillMaxSize().offset{IntOffset(entry.value.dp.roundToPx(),0)}.pointerInput(swipe){if(swipe){var delta=0f;detectHorizontalDragGestures(onDragStart={delta=0f},onHorizontalDrag={_,d->delta+=d},onDragEnd={if(delta>120.dp.toPx())action("home",null)else if(delta< -120.dp.toPx())action("library",null)})}},contentPadding=PaddingValues(start=inset.dp,end=inset.dp,top=12.dp,bottom=bottom.dp)){
         item("header"){
             if(detail){
-                Row(Modifier.fillMaxWidth().height(44.dp),verticalAlignment=Alignment.CenterVertically){PIcon("back","Voltar uma pasta",Color.White){action("back",null)}
+                Row(Modifier.fillMaxWidth().height(44.dp),verticalAlignment=Alignment.CenterVertically){PIcon("back",backLabel,Color.White){action("back",null)}
                     Box(Modifier.weight(1f),contentAlignment=Alignment.Center){PText(if(state.all)"No aparelho"else (listOf(if(state.sd)"Cartão SD" else "Interno")+state.path.dropLast(1)).joinToString(" › "),13,muted)}
                     PIcon("more","Opções da pasta",Color.White){if(current!=null)menu=current else topMenu=true}
                 }
@@ -68,7 +73,7 @@ internal fun pastasPath(node:PastasNode):String{val location=org.json.JSONObject
                     if(current!=null)PIcon("star",if(state.selected(current))"Remover ${current.name} da Biblioteca"else "Adicionar ${current.name} à Biblioteca",if(state.selected(current))green else muted,state.selected(current),Color(0xff252525),current.key !in state.working){action("star",current)}
                 }
             }else{
-                Row(Modifier.fillMaxWidth().height(52.dp),verticalAlignment=Alignment.CenterVertically){PText("Pastas",32,bold=true,modifier=Modifier.weight(1f));PIcon("more","Mais opções de Pastas",Color.White,background=surface){topMenu=true}}
+                Row(Modifier.fillMaxWidth().height(52.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(4.dp)){PIcon("back",backLabel,Color.White){action("back",null)};PText("Pastas",32,bold=true,modifier=Modifier.weight(1f));PIcon("more","Mais opções de Pastas",Color.White,background=surface){topMenu=true}}
                 Row(Modifier.padding(top=16.dp,bottom=16.dp),horizontalArrangement=Arrangement.spacedBy(8.dp)){
                     PSelector("Interno",!state.sd){action("internal",null)};PSelector("Cartão SD",state.sd){action("sd",null)}
                 }
@@ -106,7 +111,7 @@ internal fun pastasPath(node:PastasNode):String{val location=org.json.JSONObject
     }}
     }
     if(topMenu)PDialog("Pastas",{topMenu=false}){
-        if(current!=null)PAction("Voltar uma pasta"){topMenu=false;action("back",null)}
+        if(current!=null)PAction(backLabel){topMenu=false;action("back",null)}
         PAction("Buscar nesta pasta"){search=!search;topMenu=false}
         PAction("Atualizar"){topMenu=false;action("refresh",null)}
         PAction("Autorizar pasta pelo Android"){topMenu=false;action("authorize",null)}

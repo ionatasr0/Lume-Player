@@ -10,10 +10,20 @@ import kotlinx.coroutines.*
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 
-/** Decoded thumbnails only. AudioArt retains ownership of file access, source quality and misses. */
+/**
+ * Decoded thumbnails only. AudioArt retains ownership of file access, source quality and misses.
+ * Rows and mosaics are at most 104 dp: 256 px keeps them sharp and lets AudioArt use the system
+ * thumbnail first (fast, cached by Android) instead of opening every file for its embedded picture,
+ * which made large folders slow to open and to scroll.
+ */
 internal class PastasArtwork(context:Context,private val scope:CoroutineScope,
-    private val read:(PastasNode)->ByteArray?={node->AudioArt.thumb(context,Uri.parse(node.uri),512,"${node.size}|${node.modified}")}){
-    private val cache=object:LruCache<String,ImageBitmap>(8*1024*1024){override fun sizeOf(k:String,v:ImageBitmap)=v.width*v.height*4}
+    private val read:(PastasNode)->ByteArray?={node->AudioArt.thumb(context,Uri.parse(node.uri),THUMB,"${node.size}|${node.modified}")}){
+    companion object{
+        const val THUMB=256
+        /** ~1/8 of the app heap, between 8 and 32 MiB (≈120 thumbnails of 256 px). */
+        internal fun budget(max:Long=Runtime.getRuntime().maxMemory())=(max/8).coerceIn(8L*1024*1024,32L*1024*1024).toInt()
+    }
+    private val cache=object:LruCache<String,ImageBitmap>(budget()){override fun sizeOf(k:String,v:ImageBitmap)=v.width*v.height*4}
     private val gate=Semaphore(4);private val pending=mutableMapOf<String,Deferred<ImageBitmap?>>()
     private val waiters=mutableMapOf<String,Int>()
     suspend fun load(node:PastasNode):ImageBitmap?{

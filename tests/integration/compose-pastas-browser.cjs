@@ -60,6 +60,15 @@ function init(){
  await command('queue',folder,entries);assert.ok(await page.evaluate(()=>commands.some(c=>c.action==='queue')));
  await command('track-menu',entries[0],[entries[0]]);await page.waitForFunction(()=>!document.body.classList.contains('compose-pastas-active'));assert.equal(await page.locator('#track-menu').evaluate(n=>n.open),true);await page.evaluate(()=>document.querySelectorAll('dialog[open]').forEach(d=>d.close()));await page.waitForFunction(()=>document.body.classList.contains('compose-pastas-active'));
  await page.evaluate(f=>__ondaPlayerNavigation({type:'folder',folder:f}),folder);assert.equal(await page.evaluate(()=>opens.at(-1).name),'Forro');
+ // Início entries tell Pastas where Voltar returns: folder, "No aparelho" (all songs) and "Todas as pastas" (folder list).
+ const home=async()=>{await page.evaluate(()=>document.getElementById('section-home').click());await page.waitForFunction(()=>document.body.dataset.section==='home');};
+ await home();await page.evaluate(()=>document.getElementById('home-device').click());await page.waitForFunction(()=>document.body.dataset.section==='folders');
+ assert.deepEqual(await page.evaluate(()=>opens.at(-1)),{all:true,origin:'home'},'No aparelho opens Todas as músicas do aparelho');
+ await home();await page.evaluate(()=>document.getElementById('home-folders-all').click());await page.waitForFunction(()=>document.body.dataset.section==='folders');
+ assert.deepEqual(await page.evaluate(()=>opens.at(-1)),{root:true,origin:'home'},'Todas as pastas opens the folder list with Voltar');
+ await home();await page.evaluate(f=>__ondaPlayerNavigation({type:'folder',folder:f}),folder);
+ assert.equal(await page.evaluate(()=>opens.at(-1).origin),'home');assert.equal(await page.evaluate(()=>opens.at(-1).name),'Forro');
+ assert.equal(await page.evaluate(()=>__ondaNavigateBack()),true);assert.equal(await page.evaluate(()=>document.body.dataset.section),'home');
  await page.reload();await page.waitForFunction(()=>window.__ondaPastasCommand);await page.evaluate(()=>document.querySelectorAll('dialog[open]').forEach(d=>d.close()));await page.evaluate(()=>__ondaOpenExplorer());await page.waitForFunction(()=>document.body.classList.contains('compose-pastas-active'));assert.equal(await page.evaluate(()=>memberships.at(-1)?.[0]?.included),true);
- assert.deepEqual(errors,[]);console.log(JSON.stringify({nativeOnlyPresentation:true,layouts:4,transportPreservedOnOpen:true,chunkedTracks:125,chosenTrack:true,shuffle:true,canonicalImport:true,unstarKeepsSongs:true,pinDistinct:true,persistedSelectionAfterReload:true,existingTrackMenu:true,folderReturn:true,errors}));
+ assert.deepEqual(errors,[]);console.log(JSON.stringify({nativeOnlyPresentation:true,layouts:4,transportPreservedOnOpen:true,chunkedTracks:125,chosenTrack:true,shuffle:true,canonicalImport:true,unstarKeepsSongs:true,pinDistinct:true,persistedSelectionAfterReload:true,existingTrackMenu:true,folderReturn:true,homeEntries:true,errors}));
  }finally{await browser?.close();await new Promise(r=>server.close(r));}})().catch(e=>{console.error(e);process.exitCode=1;});

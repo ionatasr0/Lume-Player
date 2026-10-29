@@ -34,7 +34,7 @@ class ComposePastasHost internal constructor(private val activity:ComponentActiv
     private val compose=ComposeView(activity).apply{id=R.id.onda_compose_pastas;setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)}
     private val view=HomeContentViewport(activity).apply{addView(compose,FrameLayout.LayoutParams(-1,-1));visibility=View.GONE}
     private val tabMotion=NativeTabMotion()
-    private val observer=object:ContentObserver(Handler(Looper.getMainLooper())){override fun onChange(selfChange:Boolean){stale=true;refresh?.cancel();if(visible)refresh=scope.launch{delay(500);model.refresh();stale=false}}}
+    private val observer=object:ContentObserver(Handler(Looper.getMainLooper())){override fun onChange(selfChange:Boolean){stale=true;refresh?.cancel();if(visible)refresh=scope.launch{delay(1500);model.refresh();stale=false}}}
     init{
         model.bind(repository);library.status("pv2-engine-status");root.addView(view,FrameLayout.LayoutParams(1,1))
         activity.contentResolver.registerContentObserver(Uri.parse("content://media"),true,observer)
@@ -60,22 +60,41 @@ class ComposePastasHost internal constructor(private val activity:ComponentActiv
             view.chrome=v.optJSONObject("navigation")?.let{c->android.graphics.RectF((c.getDouble("x")*scale-x).toFloat(),(c.getDouble("y")*scale-y).toFloat(),((c.getDouble("x")+c.getDouble("width"))*scale-x).toFloat(),((c.getDouble("y")+c.getDouble("height"))*scale-y).toFloat())};view.radius=(28*scale).toFloat();view.invalidate()
             bottom=v.optDouble("bottomInset",170.0).toFloat().coerceIn(24f,2000f);inset=v.optDouble("contentInset",20.0).toFloat().coerceIn(0f,40f);motion=v.optBoolean("motion",true);swipe=v.optBoolean("swipe",true)
             if(!initialized||stale){model.refresh();initialized=true;stale=false}
-            scope.launch{runCatching{model.reloadSaved()}}
+            if(!active)scope.launch{runCatching{model.reloadSaved()}}
         }
         active=showing;view.visibility=if(showing)View.VISIBLE else View.GONE;tabMotion.update(compose,showing,v.optJSONObject("transition"))
         web.evaluateJavascript("window.__ondaPastasAck?.(${v.getInt("revision")},$showing)",null)
     }catch(e:Exception){model.message(e.message?:"Não foi possível abrir Pastas.");view.visibility=View.GONE;active=false}}}
-    fun open(raw:String){if(raw.length>16384)return;activity.runOnUiThread{runCatching{val node=JSONObject(raw);model.openLocation(node.getJSONObject("location").toString(),node.optString("name","Pasta"));stale=true;if(visible){model.refresh();stale=false}}.onFailure{model.message("Referência de pasta inválida.")}}}
+    /**
+     * Entry from another screen. "origin" (home/files) makes Voltar at this first page return there;
+     * "all" opens Todas as músicas do aparelho and "root" the Interno/Cartão SD list.
+     * The storage is re-read only when the folder is not in the current index yet.
+     */
+    fun open(raw:String){if(raw.length>16384)return;activity.runOnUiThread{runCatching{
+        val node=JSONObject(raw);val origin=node.optString("origin").takeIf{it=="home"||it=="files"}.orEmpty()
+        when{
+            node.optBoolean("all")->model.openAll(origin)
+            node.optBoolean("root")->model.openRoot(origin)
+            else->{
+                val location=node.getJSONObject("location").toString()
+                val known=PastasIdentity.folder(JSONObject(location)) in model.state.value.index.nodes
+                model.openLocation(location,node.optString("name","Pasta"),origin)
+                if(!known){stale=true;if(visible){model.refresh();stale=false}}
+            }
+        }
+        Unit
+    }.onFailure{model.message("Referência de pasta inválida.")}}}
     fun membership(raw:String){if(raw.length>1024*1024)return;activity.runOnUiThread{runCatching{model.membership(JSONArray(raw).objects().map{it.toString()})}}}
     fun authorize(){activity.runOnUiThread{model.authorize()}}
     fun permission(){activity.runOnUiThread{model.permission()}}
-    fun back():Boolean=active&&model.back()
+    /** Android Voltar: one level up, or back to the screen that opened Pastas. */
+    fun back():Boolean{if(!active)return false;if(!model.back())shell(model.exit());return true}
     private fun watchTrees(){scope.launch{val trees=withContext(Dispatchers.IO){NativeMusicFiles.readableTrees(activity)};for(uri in trees)if(watched.add(uri.toString()))runCatching{activity.contentResolver.registerContentObserver(uri,true,observer)}}}
     fun resume(){watchTrees();if(visible){model.refresh();stale=false}}
     private fun action(type:String,node:PastasNode?){
         when(type){
             "open"->node?.let(model::open)
-            "back"->if(!model.back())shell("home")
+            "back"->if(!model.back())shell(model.exit())
             "all"->model.openAll()
             "internal"->model.source(false)
             "sd"->model.source(true)

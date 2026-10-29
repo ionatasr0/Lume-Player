@@ -129,11 +129,12 @@ private class LibraryColors(colors:List<String>){
                     Column(Modifier.weight(1f)){LibraryText(detail.title,p.text,22,true);LibraryText(detail.subtitle,p.muted,12)}
                 }
             }}
-            item("filters"){
-                Row(Modifier.horizontalScroll(rememberScrollState()).padding(bottom=12.dp),horizontalArrangement=Arrangement.spacedBy(8.dp)){
-                    data.filters.forEach{filter->val selected=filter.key==data.filter
-                        Box(Modifier.clip(CircleShape).background(if(selected)p.text else p.surface).border(1.dp,p.border,CircleShape).clickable(role=Role.Tab){action("click",filter.action)}.padding(horizontal=16.dp,vertical=10.dp).semantics{this.selected=selected}){LibraryText(filter.label,if(selected)p.bg else p.text,13)}
-                    }
+            // Músicas: Tocar / Aleatório como em Pastas (mesmos controles do app, só a apresentação muda).
+            val play=data.controls.firstOrNull{it.key=="all"};val shuffle=data.controls.firstOrNull{it.key=="shuffle"}
+            if(play!=null&&shuffle!=null)item("play-controls"){
+                Row(Modifier.fillMaxWidth().padding(bottom=16.dp),horizontalArrangement=Arrangement.spacedBy(8.dp)){
+                    LibraryPill("Tocar","play",true,p,Modifier.weight(1f),data.total>0){action("click",play.action)}
+                    LibraryPill("Aleatório","shuffle",false,p,Modifier.weight(1f),data.total>0){action("click",shuffle.action)}
                 }
             }
             item("query"){
@@ -145,7 +146,7 @@ private class LibraryColors(colors:List<String>){
             }
             item("controls"){
                 FlowRow(Modifier.padding(vertical=8.dp),horizontalArrangement=Arrangement.spacedBy(12.dp)){
-                    data.controls.forEach{control->LibraryButton(control.label,p.brand){action("click",control.action)}}
+                    data.controls.filterNot{(play!=null&&shuffle!=null)&&(it.key=="all"||it.key=="shuffle")}.forEach{control->LibraryButton(control.label,p.brand){action("click",control.action)}}
                     data.selects.forEach{select->
                         var expanded by remember{mutableStateOf(false)}
                         LibraryButton(select.options.find{it.first==select.value}?.second?:select.label,p.muted){expanded=true}
@@ -279,6 +280,12 @@ private class LibraryColors(colors:List<String>){
         LibraryText(label,ink,if(muted)14 else 16,medium=!muted)
     }}
 }
+@Composable private fun LibraryPill(label:String,icon:String,primary:Boolean,p:LibraryColors,modifier:Modifier,enabled:Boolean,click:()->Unit){
+    val ink=if(primary)p.bg else p.text
+    Box(modifier.height(48.dp).clip(CircleShape).background(if(primary)p.text else p.bg).border(1.dp,if(primary)p.text else p.border,CircleShape).clickable(enabled=enabled,role=Role.Button,onClick=click).graphicsLayer{alpha=if(enabled)1f else .45f},contentAlignment=Alignment.Center){
+        Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){LibraryGlyph(icon,ink,Modifier.size(18.dp));LibraryText(label,ink,16,medium=true)}
+    }
+}
 @Composable private fun Placeholder(p:LibraryColors){Box(Modifier.fillMaxWidth().height(58.dp).padding(vertical=8.dp).background(p.surface,RoundedCornerShape(12.dp)))}
 @Composable private fun ShelfHeading(title:String,link:String,p:LibraryColors,click:()->Unit){
     Row(Modifier.fillMaxWidth().padding(top=8.dp,bottom=4.dp).heightIn(min=44.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.SpaceBetween){LibraryText(title,p.muted,11,spaced=true,medium=true);LibraryButton(link,p.brand,click)}
@@ -384,6 +391,7 @@ private class LibraryColors(colors:List<String>){
             "dots"->for(i in 0..2)drawCircle(ink,s,Offset(w*(.2f+i*.3f),h*.5f))
             "more"->for(i in 0..2)drawCircle(ink,s,Offset(w*.5f,h*(.25f+i*.25f)))
             "play"->drawPath(Path().apply{moveTo(w*.3f,h*.15f);lineTo(w*.85f,h*.5f);lineTo(w*.3f,h*.85f);close()},ink)
+            "shuffle"->{line(.08f,.18f,.85f,.82f);line(.08f,.82f,.85f,.18f);line(.64f,.18f,.85f,.18f);line(.85f,.18f,.85f,.4f);line(.64f,.82f,.85f,.82f);line(.85f,.82f,.85f,.6f)}
             "back"->{line(.8f,.5f,.2f,.5f);line(.2f,.5f,.5f,.2f);line(.2f,.5f,.5f,.8f)}
             "forward"->{line(.25f,.15f,.65f,.5f);line(.65f,.5f,.25f,.85f)}
             else->{line(.35f,.72f,.35f,.22f);line(.35f,.22f,.86f,.1f);line(.86f,.1f,.86f,.65f);drawOval(ink,Offset(w*.04f,h*.65f),androidx.compose.ui.geometry.Size(w*.31f,h*.22f),style=Stroke(s));drawOval(ink,Offset(w*.55f,h*.58f),androidx.compose.ui.geometry.Size(w*.31f,h*.22f),style=Stroke(s))}

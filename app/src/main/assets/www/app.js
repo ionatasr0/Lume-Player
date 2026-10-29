@@ -384,7 +384,7 @@ function openFolder(id){
   // 1.0.3: a pasta abre em Pastas, direto no aparelho (a página "Na biblioteca" saiu).
   const g=libraryFolders().find(f=>f.id===id),target=deviceLocationOf(g);
   if(target&&explorerControls){openSavedExplorerFolder(target);return;}
-  globalThis.__ondaOpenExplorer?.();
+  if(!openPastasEntry({root:true}))globalThis.__ondaOpenExplorer?.();
 }
 async function learnFolders(){
   const ids=missingFolderIds(state.tracks,knownFolders);if(!ids.length)return;
@@ -1261,8 +1261,9 @@ function setupWorkspace() {
   $('folder-strip').addEventListener('click',event=>{const chip=event.target.closest('[data-open-folder]');if(chip)openFolder(chip.dataset.openFolder);});
   $('folder-strip-all').addEventListener('click',()=>{folderSelection=null;setFilter('folders',true);});
   $('folder-pin').addEventListener('click',()=>{if(!folderSelection)return;folderPrefs=togglePin(folderPrefs,folderSelection);saveFolderPrefs(folderPrefs);renderLibrary();renderHome();toast(folderPrefs.pinned.includes(folderSelection)?'Pasta fixada no Início.':'Pasta tirada do Início.');});
-  $('home-device').addEventListener('click',()=>globalThis.__ondaOpenExplorer?.());
-  $('home-folders-all')?.addEventListener('click',()=>{folderSelection=null;navigation.show('folders',{resetScroll:true});});
+  // Início: "No aparelho" abre direto Todas as músicas do aparelho; Voltar retorna ao Início.
+  $('home-device').addEventListener('click',()=>{if(!openPastasEntry({all:true}))globalThis.__ondaOpenExplorer?.();});
+  $('home-folders-all')?.addEventListener('click',()=>{folderSelection=null;if(!openPastasEntry({root:true}))navigation.show('folders',{resetScroll:true});});
   $('folder-back').addEventListener('click',()=>{folderSelection=null;renderLibrary();$('folder-grid').querySelector('button')?.focus({preventScroll:true});});
   // Ouvir só a pasta: a fila passa a ser as músicas dela (na ordem ou aleatória).
   const playFolder=shuffled=>{const folder=libraryFolders().find(f=>f.id===folderSelection);if(!folder?.tracks.length)return;const ids=folder.tracks.map(t=>t.id),order=shuffled?shuffleArray(ids):ids;state.shuffle=!!shuffled;state.baseQueue=[...ids];state.queue=order;updateModes();markPlaybackOrigin();chooseTrack(order[0],null,false);rememberFolder(folder.id);toast(`Tocando a pasta ${folder.label}.`);};
@@ -1767,7 +1768,14 @@ function playFromDevice(list,startId,options={}){
   if(options.initial)libraryOverview?.setFolderFromQueue(options.origin,ids);
   return true;
 }
-function openSavedExplorerFolder(item){globalThis.__ondaOpenExplorer();if(globalThis.OndaAndroid?.composePastasAvailable?.())globalThis.OndaAndroid.composePastasOpen(JSON.stringify(item));else explorerControls?.open(item);}
+// Screen that opened Pastas: its first page offers Voltar back to it (Início or Biblioteca).
+function pastasOrigin(){return ['home','files'].includes(state.section)?state.section:'';}
+/** Native Pastas entry ({all:true} / {root:true}). Returns false on the web fallback. */
+function openPastasEntry(entry){
+  if(!globalThis.OndaAndroid?.composePastasAvailable?.())return false;
+  const origin=pastasOrigin();globalThis.__ondaOpenExplorer();globalThis.OndaAndroid.composePastasOpen(JSON.stringify({...entry,origin}));return true;
+}
+function openSavedExplorerFolder(item){const origin=pastasOrigin();globalThis.__ondaOpenExplorer();if(globalThis.OndaAndroid?.composePastasAvailable?.())globalThis.OndaAndroid.composePastasOpen(JSON.stringify({...item,origin}));else explorerControls?.open(item);}
 function renderSavedExplorerFolders(){
   const grid=$('folder-grid');if(!grid)return;
   let section=$('saved-explorer-folders');

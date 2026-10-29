@@ -49,7 +49,9 @@ internal class PastasIndexBuilder{
     private fun song(e:JSONObject)=PastasNode(PastasIdentity.file(e),e.getString("name"),e.getJSONObject("location").toString(),false,e.optString("uri"),e.optString("title").ifBlank{e.getString("name").substringBeforeLast('.')},e.optString("artist"),e.optDouble("duration",0.0).takeIf{it.isFinite()&&it>0}?:0.0,e.optLong("size",0),e.optLong("modified",0),e.optBoolean("audio",true))
     fun build():PastasIndex{
         val immutable=children.mapValues{it.value.toList()};val partial=PastasIndex(roots.mapValues{it.value.toList()},nodes.toMap(),immutable,parents=buildMap{immutable.forEach{(parent,items)->items.forEach{putIfAbsent(it,parent)}}})
-        val summaries=nodes.values.filter{it.directory}.associate{n->val songs=partial.descendants(n.key);n.key to PastasSummary(songs.size,songs.sumOf{it.duration},songs.distinctBy{it.uri}.take(4),immutable[n.key].orEmpty().count{nodes[it]?.directory==true},songs.all{it.duration>0})}
+        // One pass per folder over its songs; covers stop after the first four distinct files.
+        val summaries=nodes.values.filter{it.directory}.associate{n->val songs=partial.descendants(n.key);var duration=0.0;var complete=true;for(song in songs){duration+=song.duration;if(song.duration<=0)complete=false}
+            n.key to PastasSummary(songs.size,duration,songs.asSequence().distinctBy{it.uri}.take(4).toList(),immutable[n.key].orEmpty().count{nodes[it]?.directory==true},complete)}
         return partial.copy(summaries=summaries,songs=nodes.values.filter{!it.directory&&it.audio}.distinctBy{it.key},problems=problems.toList())
     }
 }
