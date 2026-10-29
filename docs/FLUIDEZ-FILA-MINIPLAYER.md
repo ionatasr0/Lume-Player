@@ -28,7 +28,7 @@ Tocar numa pasta favoritada (na lista ou no cartão da Biblioteca) abre a mesma 
 ## Tempo até começar a tocar
 
 - **Pastas**: as músicas iam para o player em lotes de 40, e cada lote esperava uma ida e volta ao WebView antes do próximo. Numa pasta de 1.000 músicas eram 25 esperas antes do primeiro som. Agora os lotes, de 100, são preparados fora da thread principal e enviados juntos; só o último é aguardado.
-- **Biblioteca e fila**: depois de trocar de faixa, salvar as configurações e redesenhar o Início e a Biblioteca passaram para logo depois do comando de tocar. Antes, esse trabalho atrasava o comando.
+- **Biblioteca e fila**: depois de trocar de faixa, o redesenho do Início e da Biblioteca passou para logo depois do comando de tocar. Antes, esse trabalho atrasava o comando. As configurações continuam sendo salvas na hora, para a fila e a origem das músicas nunca ficarem defasadas.
 
 ## Gestos e resposta imediata
 

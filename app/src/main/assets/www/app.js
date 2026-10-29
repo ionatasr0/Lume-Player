@@ -705,8 +705,8 @@ function loadCurrent() {
   audio.load();
   updateCurrentMetadata(track);
   updateFavorites(); updateProgress(); updatePlaying(); renderQueue(); updatePlayerBar();
-  // The play command goes first; persisting settings can wait for the next task.
-  deferUi(saveSettings);
+  // Settings stay persisted synchronously (queue provenance must never lag); only screen refreshes are deferred.
+  saveSettings();
 }
 // Non-essential UI work coalesced after the current task, so a tap reaches the player sooner.
 var deferredUi=deferredUi||new Set(),deferredUiTimer=deferredUiTimer||0; // var: loadCurrent can run before this line is evaluated.
