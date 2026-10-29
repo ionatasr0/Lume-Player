@@ -28,7 +28,8 @@ class LibrarySongsControlsTest{
    .put("filters",JSONArray(chips.map{JSONObject().put("key",it.first).put("label",it.second).put("action","tab-"+it.first)}))
    .put("controls",JSONArray(controls.map{JSONObject().put("key",it).put("label",it).put("action","control-"+it)})))
   val actions=mutableListOf<Pair<String,String>>()
-  ui.runOnIdle{ui.activity.findViewById<ComposeView>(R.id.onda_compose_lab).setContent{LibraryScreen(model.state.value!!,{null},{a,k->actions.add(a to k)},{})}}
+  val data=model.state.value!!
+  ui.runOnIdle{ui.activity.findViewById<ComposeView>(R.id.onda_compose_lab).setContent{LibraryScreen(data,{null},{a,k->actions.add(a to k)},{})}}
   return actions
  }
  private fun tab(label:String)=ui.onNode(hasText(label) and SemanticsMatcher.expectValue(SemanticsProperties.Role,Role.Tab))
