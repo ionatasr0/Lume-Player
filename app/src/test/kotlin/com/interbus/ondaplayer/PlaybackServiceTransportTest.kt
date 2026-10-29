@@ -5,7 +5,7 @@ import androidx.media3.common.ForwardingPlayer
 import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
 import androidx.media3.common.SimpleBasePlayer.MediaItemData
-import androidx.media3.common.util.FlagSet
+import androidx.media3.common.FlagSet
 import androidx.media3.session.MediaSession
 import androidx.media3.test.utils.FakePlayer
 import java.time.Duration
@@ -103,7 +103,7 @@ class PlaybackServiceTransportTest {
 
     @Test fun newSelectionResolvesQueueOnceAndDoesNotSeekAgainOnReady() {
         service.handle(JSONObject().put("action", "play").put("track", tracks[1])
-            .put("queue", JSONArray(tracks)).put("position", 9000))
+            .put("queue", JSONArray(tracks)).put("repeat", "all").put("position", 9000))
         assertEquals("one queue projection per selection", 2, resolutions)
         assertEquals(1, seeks)
         events.onPlaybackStateChanged(Player.STATE_READY)
