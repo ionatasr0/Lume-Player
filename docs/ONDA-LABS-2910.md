@@ -124,4 +124,6 @@ No CI do GitHub: compilação Kotlin, Robolectric (Labs e Standard), testes jsdo
 - A fila Compose não mostra o "dar a volta" do Repetir tudo (mostra só o que vem até o fim). Comportamento anterior, mantido.
 - Tom acompanhando no FLAC depende do `AudioTrack.setPlaybackParams` do aparelho. Se o aparelho recusar, o Media3 ignora o pitch e o tom fica mantido.
 - Bit-perfect USB continua capacidade futura. O mixer do Android pode reamostrar depois do AudioTrack.
-- CI: ver o resultado da última execução da branch na aba Actions (artefato `Onda-Player-APK`).
+- CI `Compilar APK` run 40940575066 (commit `430c9f2`): **verde**. Executou testes JS + jsdom, integração JSDOM, `assembleLabsDebug`, `testLabsDebugUnitTest` (inclui os testes compartilhados e os novos `ShuffleHistoryPolicyTest`, `PlaybackServiceTransportTest`, `OndaFlacDspTest`), `lintLabsDebug`, `assembleStandardDebug` e a conferência de isolamento da Standard; também o job de navegador. O workflow de decodificação JNI/FLAC passou. A run anterior falhou só por download do libFLAC em xiph.org no runner.
+- O CI não roda `testStandardDebugUnitTest`; os testes compartilhados rodaram na variante Labs.
+- APK: Actions › run 40940575066 › artefato `Onda-Player-APK`.
