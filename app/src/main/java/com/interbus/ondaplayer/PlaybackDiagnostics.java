@@ -67,10 +67,16 @@ final class PlaybackDiagnostics implements AnalyticsListener {
       result.put("verdict",HiResPolicy.verdict(sourceBits,deliveredBits,processed));
       JSONObject engine=controller.engineDiagnostics();
       if(engine.optBoolean("active")){
-        result.put("engine",engine).put("path","fiel").put("blocker","").put("floatRejected",false);
+        // Operação Labs 29/10: no motor FLAC o Audio Lab/Forçar volume agem no PCM e a velocidade usa o
+        // time-stretch do AudioTrack. Qualquer um deles = caminho processado (nunca anunciar como fiel).
+        float speed=fidelity!=null?fidelity.speed:1f;
+        boolean dsp=engine.optBoolean("dspApplied");
+        String engineBlocker=dsp?(controller.audioLab.config().enabled?"Audio Lab ligado":"Forçar volume acima de 100%"):Math.abs(speed-1f)>=.001f?"Velocidade diferente de 1×":"";
+        boolean engineProcessed=!engineBlocker.isEmpty();
+        result.put("engine",engine).put("path",engineProcessed?"processado":"fiel").put("blocker",engineBlocker).put("floatRejected",false);
         result.put("decoderCompatibility","").put("decoderOutput",HiResPolicy.encodingName(engine.optInt("encoding")));
-        result.put("verdict",HiResPolicy.verdict(sourceBits,deliveredBits,false));
-        result.getJSONObject("processing").put("audioLab",false).put("boost",1);
+        result.put("verdict",HiResPolicy.verdict(sourceBits,deliveredBits,engineProcessed));
+        result.getJSONObject("processing").put("audioLab",dsp&&controller.audioLab.config().enabled).put("boost",controller.loudness.boost());
       }
       AudioManager audio=context.getSystemService(AudioManager.class);
       String mixer=audio!=null?audio.getProperty(AudioManager.PROPERTY_OUTPUT_SAMPLE_RATE):null;

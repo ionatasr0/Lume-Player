@@ -10,7 +10,7 @@ A variante **Labs usa automaticamente o novo renderer para FLAC nativo de 16/24 
 URI local/SAF → Media3 FlacExtractor → frames FLAC com timestamp
 → OndaFlacMediaDecoder / SimpleDecoder → OndaFlacFrameDecoder / JNI / libFLAC
 → PCM16 ou float32 exato para fonte de 24 bits
-→ OndaFlacAudioSink / DefaultAudioSink / AudioTrackAudioOutputProvider
+→ OndaFlacAudioSink / OndaFlacDspSink (Audio Lab, só quando ligado) / DefaultAudioSink / AudioTrackAudioOutputProvider
 → AudioTrack em modo stream, escritas não bloqueantes
 ```
 
@@ -30,7 +30,7 @@ Todo inteiro assinado de 24 bits e essa escala binária são exatamente represen
 
 O sink é configurado com `setEnableFloatOutput(true)` e só aceita suporte direto para os formatos emitidos. A conversão para float acontece uma vez no callback C++ da libFLAC, diretamente no ByteBuffer de saída. PCM16 continua PCM16.
 
-O volume, normalização por ganho, fade e efeitos do sistema ainda podem modificar o som conforme as configurações existentes. O mixer Android, Bluetooth e hardware podem reamostrar ou converter depois do AudioTrack. Isso não é uma promessa de saída DAC bit-perfect. No caminho FLAC Labs, a cadeia antiga de DSP PCM16 do Audio Lab/boost não é aplicada; o diagnóstico informa `dspApplied=false`. Outros formatos e a Standard mantêm seu DSP anterior. A velocidade usa PlaybackParams do AudioTrack, preservando o caminho float.
+O volume, normalização por ganho, fade e efeitos do sistema ainda podem modificar o som conforme as configurações existentes. O mixer Android, Bluetooth e hardware podem reamostrar ou converter depois do AudioTrack. Isso não é uma promessa de saída DAC bit-perfect. Operação Labs 29/10: o caminho FLAC Labs passou a ter a mesma cadeia do Audio Lab/Forçar volume (`OndaFlacDsp`), entre o renderer e o `DefaultAudioSink`, calculada em double e escrita de volta em **PCM16 ou float32** — a fonte de 24 bits não passa por 16 bits. Com o Lab desligado e o volume em 100%, o buffer do decoder vai intacto ao AudioTrack e o diagnóstico informa `dspApplied=false` / caminho fiel; com qualquer efeito, velocidade ou ganho, informa caminho processado. Outros formatos e a Standard mantêm seu DSP anterior. A velocidade usa PlaybackParams do AudioTrack (veja `docs/ONDA-LABS-2910.md`).
 
 ## Buffers e latência
 

@@ -64,9 +64,12 @@ internal class OndaFlacRendererStats {
     val initializedTracks = AtomicLong()
     val pauses = AtomicLong()
     val flushes = AtomicLong()
+    /** O último buffer foi recalculado pelo Audio Lab/Forçar volume (então não é o PCM do arquivo). */
+    @Volatile var dspApplied = false
     fun snapshot(): JSONObject = JSONObject().put("active", active).put("name", "Onda FLAC Engine")
         .put("renderer", "libFLAC → AudioTrack").put("sourceBits", sourceBits).put("encoding", encoding)
         .put("sampleRate", sampleRate).put("channels", channels).put("bufferBytes", bufferBytes)
         .put("underruns", underruns.get()).put("audioTrackInitializations", initializedTracks.get())
-        .put("pauses", pauses.get()).put("flushes", flushes.get()).put("dspApplied", false)
+        .put("pauses", pauses.get()).put("flushes", flushes.get()).put("dspApplied", dspApplied)
+        .put("dsp", if (dspApplied) "Audio Lab em float (double) antes do AudioTrack" else "PCM intacto")
 }

@@ -46,7 +46,7 @@ internal class OndaFlacAudioSink(sink: AudioSink, private val stats: OndaFlacRen
     override fun pause() { stats.pauses.incrementAndGet(); super.pause() }
     override fun flush() { stats.flushes.incrementAndGet(); super.flush() }
     companion object {
-        fun create(context: Context, stats: OndaFlacRendererStats): OndaFlacAudioSink {
+        fun create(context: Context, stats: OndaFlacRendererStats, dsp: OndaFlacDsp? = null): OndaFlacAudioSink {
             val provider = AudioTrackAudioOutputProvider.Builder(context)
                 .setMaxPlaybackSpeed(2f)
                 .setAudioTrackBufferSizeProvider { min, _, _, frameSize, rate, _, speed ->
@@ -54,7 +54,8 @@ internal class OndaFlacAudioSink(sink: AudioSink, private val stats: OndaFlacRen
                 }.build()
             val sink = DefaultAudioSink.Builder(context).setEnableFloatOutput(true)
                 .setEnableAudioOutputPlaybackParameters(true).setAudioOutputProvider(provider).build()
-            return OndaFlacAudioSink(sink, stats)
+            // Operação Labs 29/10: Audio Lab e Forçar volume entre o decoder e o AudioTrack (intacto quando desligados).
+            return OndaFlacAudioSink(if (dsp != null) OndaFlacDspSink(sink, dsp, stats) else sink, stats)
         }
     }
 }

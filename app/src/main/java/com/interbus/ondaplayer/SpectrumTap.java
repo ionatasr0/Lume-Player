@@ -17,6 +17,17 @@ public final class SpectrumTap {
     }
     frames=cursor;stamp=System.nanoTime();sequence++;
   }
+  /** Float32 PCM (motor FLAC da Labs), convertido para a janela de 16 bits só para o analisador. */
+  void captureFloat(java.nio.ByteBuffer pcm,int channels){
+    if(!wanted()||channels<1||channels>2)return;
+    java.nio.ByteBuffer in=pcm.duplicate().order(java.nio.ByteOrder.nativeOrder());
+    sequence++;long cursor=frames;
+    for(int p=in.position();p+channels*4<=in.limit();p+=channels*4){
+      int slot=(int)(cursor++&(CAPACITY-1))*2;ring[slot]=toShort(in.getFloat(p));ring[slot+1]=channels==2?toShort(in.getFloat(p+4)):ring[slot];
+    }
+    frames=cursor;stamp=System.nanoTime();sequence++;
+  }
+  private static short toShort(float v){return (short)Math.max(-32768,Math.min(32767,Math.round((Float.isNaN(v)?0:v)*32767f)));}
   static final class Window {
     final short[] samples;final int rate;final long frame;
     Window(short[] samples,int rate,long frame){this.samples=samples;this.rate=rate;this.frame=frame;}

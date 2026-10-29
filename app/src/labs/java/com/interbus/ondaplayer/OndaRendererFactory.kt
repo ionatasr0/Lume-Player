@@ -9,7 +9,7 @@ import androidx.media3.exoplayer.audio.AudioSink
 import androidx.media3.exoplayer.mediacodec.MediaCodecSelector
 import org.json.JSONObject
 
-/** Default for Labs, no settings switch. Other formats keep the existing decoder/DSP path. */
+/** Default for Labs, no settings switch. FLAC gets the float Audio Lab chain; other formats keep the existing DSP path. */
 @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
 internal object OndaRendererFactory {
     fun create(context: Context, loudness: OndaLoudness, lab: AudioLabBackend): OndaAudioController.LoudnessRenderers =
@@ -21,7 +21,8 @@ internal object OndaRendererFactory {
                 enableDecoderFallback: Boolean, audioSink: AudioSink, eventHandler: Handler,
                 eventListener: AudioRendererEventListener, out: ArrayList<Renderer>
             ) {
-                out.add(OndaFlacAudioRenderer(eventHandler, eventListener, OndaFlacAudioSink.create(context, stats), stats))
+                val dsp = OndaFlacDsp(lab) { loudness.boost() }
+                out.add(OndaFlacAudioRenderer(eventHandler, eventListener, OndaFlacAudioSink.create(context, stats, dsp), stats))
                 // Fail explicitly if native FLAC/float output is unavailable; never silently reduce FLAC24 via MediaCodec.
                 val otherFormats = MediaCodecSelector { mime, secure, tunneling ->
                     if (MimeTypes.AUDIO_FLAC.equals(mime, true)) emptyList()
