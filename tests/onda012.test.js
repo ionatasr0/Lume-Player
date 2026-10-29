@@ -49,5 +49,5 @@ test('APK version in AndroidManifest (used by build.py) matches build.gradle and
   const code=manifest.match(/android:versionCode="(\d+)"/)[1],name=manifest.match(/android:versionName="([^"]+)"/)[1];
   assert.equal(gradle.match(/versionCode (\d+)/)[1],code);assert.equal(gradle.match(/versionName '([^']+)'/)[1],name);
   assert.ok(readFileSync(path.join(root,'app/src/main/java/com/interbus/ondaplayer/MainActivity.java'),'utf8').includes(`return "${name}";`));
-  assert.ok(readFileSync(path.join(root,'build.py'),'utf8').includes(`Onda-Player-${name}.apk`));
+  assert.match(readFileSync(path.join(root,'build.py'),'utf8'),new RegExp(`Onda-Player-(?:Labs-)?${name.replaceAll('.', '\\.')}\\.apk`));
 });
