@@ -118,7 +118,11 @@ export function setupPlaylists({getTracks,getFilter,persist,erase,notify,onChang
       if(cover.kind==='template'&&validCoverTemplate(cover.id)){draft.cover=null;draft.coverTemplate=cover.id;}
       else if(cover.kind==='none'){draft.cover=null;delete draft.coverTemplate;}
       else if(cover.kind==='photo'&&typeof cover.data==='string'){
-        const blob=await (await fetch(`data:${cover.mime||'image/jpeg'};base64,${cover.data}`)).blob();
+        // A WebView pode bloquear fetch(data:) mesmo quando a foto foi escolhida pelo Android.
+        // Decodifique a capa localmente; a persistência continua no PlayerLibraryStore Kotlin/SQLite.
+        const binary=atob(cover.data.replace(/\\s/g,''));
+        const bytes=Uint8Array.from(binary,char=>char.charCodeAt(0));
+        const blob=new Blob([bytes],{type:cover.mime||'image/jpeg'});
         draft.cover=await preparePlaylistCover(new File([blob],'capa.jpg',{type:blob.type||'image/jpeg'}));delete draft.coverTemplate;
       }
       const record=cleanPlaylist(draft);
