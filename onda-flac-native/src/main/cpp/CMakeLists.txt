@@ -36,7 +36,7 @@ if(ANDROID AND ONDA_HAVE_FSEEKO AND NOT HAVE_FSEEKO)
     target_compile_definitions(FLAC PRIVATE HAVE_FSEEKO)
 endif()
 
-add_library(onda_flac_jni SHARED onda_flac_jni.cpp)
+add_library(onda_flac_jni SHARED onda_flac_jni.cpp onda_flac_frames.cpp)
 target_compile_features(onda_flac_jni PRIVATE cxx_std_17)
 target_compile_options(onda_flac_jni PRIVATE -Wall -Wextra -Werror -fvisibility=hidden)
 target_link_libraries(onda_flac_jni PRIVATE FLAC::FLAC)

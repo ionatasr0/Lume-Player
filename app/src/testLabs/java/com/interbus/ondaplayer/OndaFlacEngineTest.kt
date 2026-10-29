@@ -40,7 +40,7 @@ class OndaFlacEngineTest {
             assertTrue(result.targetsPlannedBitDepth)
             assertTrue(closed)
             assertEquals(OndaFlacDecoder.isAvailable, OndaFlacEngine.DECODER_AVAILABLE)
-            assertFalse(OndaFlacEngine.AUDIO_OUTPUT_AVAILABLE)
+            assertEquals(OndaFlacDecoder.isAvailable, OndaFlacEngine.AUDIO_OUTPUT_AVAILABLE)
         }
     }
     @Test fun distinguishesFutureBitDepthSupportFromFileIdentification() {

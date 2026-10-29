@@ -65,6 +65,13 @@ final class PlaybackDiagnostics implements AnalyticsListener {
       result.put("processing",new JSONObject().put("normalization",level!=null&&level.optBoolean("enabled")).put("boost",controller.loudness.boost())
           .put("audioLab",controller.audioLab.config().enabled).put("speed",fidelity!=null?fidelity.speed:1));
       result.put("verdict",HiResPolicy.verdict(sourceBits,deliveredBits,processed));
+      JSONObject engine=controller.engineDiagnostics();
+      if(engine.optBoolean("active")){
+        result.put("engine",engine).put("path","fiel").put("blocker","").put("floatRejected",false);
+        result.put("decoderCompatibility","").put("decoderOutput",HiResPolicy.encodingName(engine.optInt("encoding")));
+        result.put("verdict",HiResPolicy.verdict(sourceBits,deliveredBits,false));
+        result.getJSONObject("processing").put("audioLab",false).put("boost",1);
+      }
       AudioManager audio=context.getSystemService(AudioManager.class);
       String mixer=audio!=null?audio.getProperty(AudioManager.PROPERTY_OUTPUT_SAMPLE_RATE):null;
       int mixerRate=0;try{mixerRate=mixer==null?0:Integer.parseInt(mixer);}catch(NumberFormatException ignored){}

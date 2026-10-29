@@ -2,6 +2,8 @@
 
 Branch: `labs/audiotrack-engine`.
 
+Estado atual: [etapa 3 — AudioTrack Renderer integrado à Labs](ONDA-AUDIOTRACK-RENDERER.md). Este arquivo registra o escopo histórico da sua etapa.
+
 A Labs agora tem decodificação FLAC real pela **libFLAC 1.5.0**, chamada por JNI/C++. O resultado são blocos de PCM inteiro assinado, intercalado e little-endian, em **16 bits ou 24 bits empacotados em três bytes**, sem normalização, ganho, conversão para float, mudança de taxa ou redução de bits.
 
 Esta etapa entrega a API de decodificação, não um novo modo de reprodução na interface. Não abre AudioTrack, não muda o PlaybackService e não aciona o protótipo LabsDirectAudioTrack. A conexão com a saída de áudio e o serviço fica para a etapa 3.

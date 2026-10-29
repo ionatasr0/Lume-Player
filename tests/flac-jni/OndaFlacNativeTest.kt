@@ -25,7 +25,7 @@ class OndaFlacNativeTest {
         assertTrue(OndaFlacDecoder.isAvailable)
         assertEquals("1.5.0", OndaFlacDecoder.version)
         assertTrue(OndaFlacEngine.DECODER_AVAILABLE)
-        assertFalse(OndaFlacEngine.AUDIO_OUTPUT_AVAILABLE)
+        assertEquals(OndaFlacDecoder.isAvailable, OndaFlacEngine.AUDIO_OUTPUT_AVAILABLE)
     }
 
     @Test fun matchesEveryPcmByteIncluding24BitLowBytesAndChannelOrder() {

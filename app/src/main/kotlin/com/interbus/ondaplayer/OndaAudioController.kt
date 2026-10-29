@@ -49,7 +49,7 @@ internal class OndaAudioController(
 
     private constructor(
         context: Context, sources: NativeSources, loudness: OndaLoudness, audioLab: AudioLabBackend
-    ) : this(context, sources, loudness, audioLab, LoudnessRenderers(context, loudness, audioLab))
+    ) : this(context, sources, loudness, audioLab, OndaRendererFactory.create(context, loudness, audioLab))
 
     private constructor(
         context: Context, sources: NativeSources, loudness: OndaLoudness,
@@ -82,9 +82,10 @@ internal class OndaAudioController(
     )
 
     /** Standard renderers with the shared normalization/Audio Lab PCM chain. */
-    class LoudnessRenderers(
+    open class LoudnessRenderers(
         context: Context, private val loudness: OndaLoudness, private val audioLab: AudioLabBackend
     ) : DefaultRenderersFactory(context) {
+        open fun engineDiagnostics(): JSONObject = JSONObject()
         @JvmField val fidelity = Fidelity()
         @Volatile @JvmField var sink: OndaAudioSink? = null
         private val app = context.applicationContext
@@ -135,6 +136,7 @@ internal class OndaAudioController(
     private var renderers: LoudnessRenderers? = null
     fun fidelity(): Fidelity? = renderers?.fidelity
     fun sink(): OndaAudioSink? = renderers?.sink
+    fun engineDiagnostics(): JSONObject = renderers?.engineDiagnostics() ?: JSONObject()
 
     /** Re-negotiate decoder PCM at the same position when the requested audio path changes. */
     fun reapplyAudioPath(): Boolean {

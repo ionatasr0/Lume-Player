@@ -26,4 +26,9 @@ with zipfile.ZipFile(labs) as package:
     assert 'assets/licenses/libFLAC-COPYING.Xiph' in names, 'libFLAC attribution missing'
 with zipfile.ZipFile(standard) as package:
     assert not any('onda_flac_jni' in name or 'libFLAC' in name for name in package.namelist()), 'Standard contains Labs native decoder'
+    for name in package.namelist():
+        if name.endswith('.dex'):
+            payload = package.read(name)
+            for marker in (b'Lcom/interbus/ondaplayer/OndaFlacAudioRenderer;', b'Lcom/interbus/ondaplayer/OndaFlacFrameNative;'):
+                assert marker not in payload, 'Standard contains Labs renderer classes'
 print('APK isolation verified: JNI/libFLAC + license in Labs, absent from Standard.')

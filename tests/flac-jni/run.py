@@ -2,6 +2,7 @@
 """Compile the actual JNI library, then verify lossless PCM on a real JDK (Linux/macOS)."""
 import concurrent.futures
 import hashlib
+import json
 import os
 from pathlib import Path
 import shutil
@@ -40,7 +41,7 @@ def dependency(item):
     return dest
 
 def main():
-    for tool in ('java', 'cmake', 'ffmpeg'):
+    for tool in ('java', 'cmake', 'ffmpeg', 'ffprobe'):
         if not shutil.which(tool):
             raise RuntimeError(f'Install {tool} before running native tests')
     if not os.environ.get('JAVA_HOME'):
@@ -64,21 +65,27 @@ def main():
         run('ffmpeg', '-v', 'error', '-y', '-f', f's{bits}le', '-ar', '48000', '-ac', channels,
             '-i', fixtures / f'{name}.pcm', '-c:a', 'flac', '-sample_fmt',
             's16' if bits == 16 else 's32', fixtures / f'{name}.flac')
+    for source_file in fixtures.glob('*.flac'):
+        payload = subprocess.check_output(['ffprobe', '-v', 'error', '-show_packets', '-show_entries',
+            'packet=pos,size,pts', '-of', 'json', str(source_file)], text=True)
+        packets = json.loads(payload)['packets']
+        source_file.with_suffix('.frames').write_text(''.join(
+            f"{p['pos']},{p['size']},{p['pts']}\n" for p in packets))
     with concurrent.futures.ThreadPoolExecutor(max_workers=8) as pool:
         jars = list(pool.map(dependency, DEPENDENCIES))
     cp = os.pathsep.join(map(str, jars))
     classes = BUILD / 'test-classes'
     source = ROOT / 'app/src/labs/java/com/interbus/ondaplayer'
-    sources = [source / name for name in ('OndaFlacStreamInfo.kt', 'OndaFlacEngine.kt', 'OndaFlacDecoder.kt')]
-    sources += list((ROOT / 'app/src/testLabs').rglob('*.kt'))
-    sources += [ROOT / 'tests/flac-jni/OndaFlacNativeTest.kt']
+    sources = [source / name for name in ('OndaFlacStreamInfo.kt', 'OndaFlacEngine.kt', 'OndaFlacDecoder.kt', 'OndaFlacFrameDecoder.kt')]
+    sources += [ROOT / 'app/src/testLabs/java/com/interbus/ondaplayer' / f'{name}.kt' for name in ('OndaFlacStreamInfoTest', 'OndaFlacEngineTest', 'OndaFlacDecoderTest')]
+    sources += [ROOT / 'tests/flac-jni' / f'{name}.kt' for name in ('OndaFlacNativeTest', 'OndaFlacFrameNativeTest')]
     run('java', '-cp', cp, 'org.jetbrains.kotlin.cli.jvm.K2JVMCompiler', '-no-stdlib', '-no-reflect',
         '-jvm-target', '1.8', '-classpath', cp, '-d', classes, *sources)
     run('java', '-Xcheck:jni', f'-Djava.library.path={BUILD}', f'-Donda.projectDir={ROOT}',
         f'-Donda.jni.fixtures={fixtures}', '-cp', str(classes) + os.pathsep + cp,
         'org.junit.runner.JUnitCore', 'com.interbus.ondaplayer.OndaFlacStreamInfoTest',
         'com.interbus.ondaplayer.OndaFlacEngineTest', 'com.interbus.ondaplayer.OndaFlacDecoderTest',
-        'com.interbus.ondaplayer.OndaFlacNativeTest')
+        'com.interbus.ondaplayer.OndaFlacNativeTest', 'com.interbus.ondaplayer.OndaFlacFrameNativeTest')
 
 if __name__ == '__main__':
     main()

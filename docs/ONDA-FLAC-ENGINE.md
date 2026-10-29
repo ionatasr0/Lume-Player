@@ -2,6 +2,8 @@
 
 Branch: `labs/audiotrack-engine`.
 
+Estado atual: [etapa 3 — AudioTrack Renderer integrado à Labs](ONDA-AUDIOTRACK-RENDERER.md). Este arquivo registra o escopo histórico da sua etapa.
+
 Este documento registra o escopo da etapa 1. A implementação atual já inclui a [etapa 2 — libFLAC/JNI e saída PCM](ONDA-FLAC-JNI.md); as afirmações abaixo sobre decoder indisponível descrevem a entrega anterior.
 
 Esta entrega identifica FLAC nativo pelo conteúdo, lê STREAMINFO e confere a estrutura externa dos metadados e o marcador inicial de frame. **Não decodifica amostras, não gera PCM, não carrega JNI/libFLAC e não abre AudioTrack.** Um resultado `Identified` não significa que todo o áudio está íntegro ou que já pode ser reproduzido por este motor.

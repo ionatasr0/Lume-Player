@@ -7,7 +7,7 @@ import java.io.InterruptedIOException
 /** Labs FLAC engine: read-only preflight and explicit JNI decoding. No audio output. */
 internal object OndaFlacEngine {
     val DECODER_AVAILABLE: Boolean get() = OndaFlacDecoder.isAvailable
-    const val AUDIO_OUTPUT_AVAILABLE = false
+    val AUDIO_OUTPUT_AVAILABLE: Boolean get() = DECODER_AVAILABLE
 
     sealed class Result {
         /** Header/envelope and initial frame marker only; CRC/MD5/audio integrity remain unchecked. */
