@@ -13,7 +13,7 @@
   <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="28" />
   <!-- 0.14.2.4: definir o trecho cortado como toque (o usuário autoriza em "Alterar configurações do sistema"). -->
   <uses-permission android:name="android.permission.WRITE_SETTINGS" tools:ignore="ProtectedPermissions" />
-  <application android:label="Onda Player" android:icon="@mipmap/ic_launcher" android:roundIcon="@mipmap/ic_launcher_round" android:theme="@style/AppTheme" android:allowBackup="false" android:usesCleartextTraffic="false" android:supportsRtl="true">
+  <application android:label="${ondaAppLabel}" android:icon="@mipmap/ic_launcher" android:roundIcon="@mipmap/ic_launcher_round" android:theme="@style/AppTheme" android:allowBackup="false" android:usesCleartextTraffic="false" android:supportsRtl="true">
     <activity android:name=".OndaPlayerActivity" android:theme="@style/PlayerSmoothTheme" android:exported="false" android:label="Onda Player experimental" />
     <activity android:name=".OndaDeviceInfoActivity" android:exported="false" android:launchMode="singleTop" android:label="@string/device_info_title" />
     <activity android:name=".OndaPlaybackDiagnosticsActivity" android:exported="false" android:launchMode="singleTop" android:label="@string/playback_diagnostics_title" />
@@ -45,7 +45,7 @@
       <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE"/></intent-filter>
       <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_onda_compact"/>
     </receiver>
-    <provider android:name=".OndaShareFileProvider" android:authorities="com.interbus.ondaplayer.share" android:exported="false" android:grantUriPermissions="true" />
+    <provider android:name=".OndaShareFileProvider" android:authorities="${applicationId}.share" android:exported="false" android:grantUriPermissions="true" />
     <service android:name=".PlaybackService" android:exported="true" android:foregroundServiceType="mediaPlayback" android:stopWithTask="false"><intent-filter><action android:name="androidx.media3.session.MediaSessionService" /></intent-filter></service>
   </application>
 </manifest>
