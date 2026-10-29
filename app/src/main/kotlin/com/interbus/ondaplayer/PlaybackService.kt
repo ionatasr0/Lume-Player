@@ -190,6 +190,15 @@ class PlaybackService : MediaSessionService() {
   private var sleepAfterTrack = false
   private var historyScheduled = false
   private var lastWidgetSync = -1L
+  private var widgetSyncScheduled = false
+  private val widgetPublisher = Runnable {
+    widgetSyncScheduled = false
+    if (!closing) {
+      lastWidgetSync = SystemClock.elapsedRealtime()
+      persistSession()
+      OndaWidgets.updateAll(this)
+    }
+  }
   private var resumePosition = 0L
   private var loadingPosition = 0L
   private var sleepDeadline = 0L
@@ -469,11 +478,13 @@ class PlaybackService : MediaSessionService() {
       "play" -> {
         val traceTrack = data.optJSONObject("track")
         ExplorerPlaybackTrace.select(data.optString("explorerTrace"), if (traceTrack == null) "" else traceTrack.optString("id"))
-        setQueue(data)
+        val track = data.optJSONObject("track")
+        val selecting = track != null && (current == null || track.optString("id") != current!!.optString("id"))
+        // load() synchronizes once, with the selected track, rather than first rebuilding for the old one.
+        setQueue(data, synchronize = !selecting)
         volume = max(0f, min(1f, data.optDouble("volume", volume.toDouble()).toFloat()))
         muted = data.optBoolean("muted", muted)
-        val track = data.optJSONObject("track")
-        if (track != null && (current == null || track.optString("id") != current!!.optString("id"))) {
+        if (track != null && selecting) {
           resumeTrackId = track.optString("id")
           resumePosition = max(0L, data.optLong("position", 0))
           load(track, true)
@@ -543,7 +554,7 @@ class PlaybackService : MediaSessionService() {
   private var temporaryQueue = false
   private var timelineKey = ""
 
-  private fun setQueue(data: JSONObject) {
+  private fun setQueue(data: JSONObject, synchronize: Boolean = true) {
     val incoming = data.optJSONArray("queue")
     if (incoming != null) {
       temporaryQueue = data.optBoolean("temporary")
@@ -561,9 +572,8 @@ class PlaybackService : MediaSessionService() {
     val key = queueSnapshot + "|" + repeat + "|" + shuffle + "|" + (if (current != null) current!!.optString("id") else "")
     if (key != timelineKey) {
       timelineKey = key
-      syncTimeline()
+      if (synchronize) syncTimeline()
     }
-    persistSession()
   }
 
   private fun editMetadata(edited: JSONObject?) {
@@ -643,10 +653,11 @@ class PlaybackService : MediaSessionService() {
 
   private fun syncWidgets(force: Boolean) {
     val now = SystemClock.elapsedRealtime()
-    if (!WidgetPlaybackPolicy.updateDue(force, now, lastWidgetSync)) return
-    lastWidgetSync = now
-    persistSession()
-    OndaWidgets.updateAll(this)
+    if (!WidgetPlaybackPolicy.updateDue(force, now, lastWidgetSync) || widgetSyncScheduled) return
+    // Keep persistence, artwork decoding and launcher IPC out of the transport command stack.
+    // Do not reschedule: continuous seeking must not postpone the bookmark indefinitely.
+    widgetSyncScheduled = true
+    handler.postDelayed(widgetPublisher, 100)
   }
 
   private fun syncTimeline() {
@@ -702,6 +713,7 @@ class PlaybackService : MediaSessionService() {
       controller!!.pauseAtEnd(sleepAfterTrack)
       ExplorerPlaybackTrace.current(id, "timeline", SystemClock.elapsedRealtime())
       controller!!.select(id, WidgetPlaybackPolicy.resumePosition(bookmarked, TrackInfo.durationMs(track)), autoplay)
+      loadingPosition = 0
       applyVolume()
     } catch (_: Exception) {
       fail("Esta música está sem acesso. Confira a permissão, o cartão ou escolha outra faixa.")
@@ -827,6 +839,7 @@ class PlaybackService : MediaSessionService() {
         startListening(track)
         countedListen = false
         loadingPosition = 0
+        lastDuration = duration()
         error = ""
       }
       controller!!.loudness.reset()
@@ -848,6 +861,7 @@ class PlaybackService : MediaSessionService() {
     }
 
     override fun onPlayWhenReadyChanged(ready: Boolean, reason: Int) {
+      if (!closing) playWhenReady = ready
       if (!closing && !ready && reason == Player.PLAY_WHEN_READY_CHANGE_REASON_END_OF_MEDIA_ITEM && sleepAfterTrack) {
         finishTrackForSleep()
       }
@@ -858,19 +872,6 @@ class PlaybackService : MediaSessionService() {
       if (state == Player.STATE_READY) {
         prepared = true
         lastDuration = duration()
-        if (loadingPosition > 0) {
-          val at = loadingPosition
-          loadingPosition = 0
-          player!!.seekTo(at)
-        }
-        if (playWhenReady && !historyScheduled) {
-          historyScheduled = true
-          handler.postDelayed(historyRecorder, 15000)
-        }
-        if (isPlaying()) {
-          handler.removeCallbacks(ticker)
-          handler.post(ticker)
-        }
       } else if (state == Player.STATE_ENDED) {
         completeListening(lastDuration)
         if (sleepAfterTrack) finishTrackForSleep()
@@ -878,6 +879,31 @@ class PlaybackService : MediaSessionService() {
           seek(0)
           play()
         } else advance(1, true)
+      }
+      // Publish the coherent state in onEvents, after all individual callbacks in this batch.
+    }
+
+    override fun onEvents(player: Player, events: Player.Events) {
+      if (closing || !events.containsAny(
+          Player.EVENT_IS_PLAYING_CHANGED, Player.EVENT_PLAY_WHEN_READY_CHANGED,
+          Player.EVENT_PLAYBACK_STATE_CHANGED, Player.EVENT_MEDIA_ITEM_TRANSITION,
+          Player.EVENT_POSITION_DISCONTINUITY, Player.EVENT_PLAYBACK_SUPPRESSION_REASON_CHANGED
+        )) return
+      playWhenReady = player.playWhenReady
+      prepared = player.playbackState == Player.STATE_READY
+      if (prepared) lastDuration = duration()
+      handler.removeCallbacks(ticker)
+      if (player.isPlaying) {
+        // READY need not change when resuming or advancing gaplessly.
+        handler.postDelayed(ticker, 500)
+        if (!countedListen && !historyScheduled) {
+          historyScheduled = true
+          handler.postDelayed(historyRecorder, 15000)
+        }
+      } else {
+        stopSampling()
+        handler.removeCallbacks(historyRecorder)
+        historyScheduled = false
       }
       emit(true)
     }

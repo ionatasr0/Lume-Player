@@ -77,7 +77,11 @@ internal class NativePlayerSession private constructor(private val context:Conte
     init {scope.launch{for((action,data)in commands)runCatching{
         if(action=="queue"&&data.has("queue")){val queue=data.getJSONArray("queue");NativeModeStore.shuffle(context,data.optBoolean("shuffle"),(0 until queue.length()).map{queue.getJSONObject(it).optString("id")})}
         if(action=="favorite")NativeModeStore.favorite(context,data.optString("id"),data.optBoolean("favorite"))
-        context.startService(PlaybackIntents.command(context,action).putExtra("payload",data.toString()))
+        withContext(Dispatchers.Main.immediate){
+            val service=PlaybackService.instance
+            if(service!=null)service.handle(data)
+            else context.startService(PlaybackIntents.command(context,action).putExtra("payload",data.toString()))
+        }
     }}}
     fun command(action:String,payload:JSONObject=JSONObject()){
         if(action=="swipe-previous"){
