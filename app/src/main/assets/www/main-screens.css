@@ -215,3 +215,5 @@ body.native-home-owned[data-section="home"]:not(.native-home-modal) #home-screen
 
 /* Pastas owns its Compose header at every depth; remove the shared logo's layout band. */
 html[data-theme] body[data-section=folders] .app-shell>.topbar{display:none}
+/* V2: o Início nativo desenha o próprio topo (logo + pesquisa); a barra do WebView fica só como referência de posição. */
+body.compose-home-active[data-section="home"]:not(.native-home-modal) .app-shell>.topbar{visibility:hidden!important;pointer-events:none!important}

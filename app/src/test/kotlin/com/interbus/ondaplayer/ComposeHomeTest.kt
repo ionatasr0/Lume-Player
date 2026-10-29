@@ -3,6 +3,8 @@ package com.interbus.ondaplayer
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import org.json.JSONObject
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import org.junit.Assert.*
 import org.junit.Rule
 import org.junit.Test
@@ -43,5 +45,17 @@ class ComposeHomeTest {
             val file=File(System.getProperty("onda.projectDir"),"app/build/reports/compose-home/dark.png")
             file.parentFile!!.mkdirs();file.outputStream().use{bitmap.compress(Bitmap.CompressFormat.PNG,100,it)};bitmap.recycle()
         }
+    }
+    @Test fun v2HeaderIsNativeAndGreetingOnlyWithWelcomeOn() {
+        val actions=mutableListOf<Pair<String,String>>()
+        val colors="""["rgb(0,0,0)","rgb(255,255,255)","rgb(20,20,20)","rgb(28,28,28)","rgb(45,45,45)","rgb(180,220,90)","rgb(0,0,0)","rgb(30,30,30)","rgb(80,110,20)","rgb(160,160,170)","rgb(60,60,60)"]"""
+        var json by androidx.compose.runtime.mutableStateOf(JSONObject("""{"total":"1","folders":[],"chips":[],"colors":$colors,"header":{"top":20,"content":84,"brandSize":26},"welcome":{"enabled":false,"name":"Jooj"}}"""))
+        ui.runOnIdle {ui.activity.findViewById<ComposeView>(R.id.onda_compose_lab).setContent {Home(json){a,k->actions.add(a to k)}}}
+        ui.onNodeWithText("onda.").assertExists()
+        ui.onNodeWithContentDescription("Pesquisar").performClick()
+        assertEquals("search" to "",actions.last())
+        ui.onNodeWithText("Jooj",substring=true).assertDoesNotExist()
+        ui.runOnIdle {json=JSONObject(json.toString()).put("welcome",JSONObject().put("enabled",true).put("name","Jooj"))}
+        ui.onNodeWithText(", Jooj!",substring=true).assertExists()
     }
 }

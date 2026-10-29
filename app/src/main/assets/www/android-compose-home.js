@@ -12,6 +12,7 @@ export function setupComposeHome({doc=document,win=window,bridge=win.OndaAndroid
     // Actions resolve against current DOM keys, never positions from an old snapshot.
     if(action==='retry'){retries=0;last='';schedule();}
     else if(action==='labs')win.OndaLabs?.open();
+    else if(action==='search')doc.getElementById('home-search')?.click();
     else if(action==='files')doc.getElementById('section-files')?.click();
     else if(action==='device')doc.getElementById('home-device')?.click();
     else if(action==='all')doc.getElementById('home-folders-all')?.click();
@@ -33,7 +34,14 @@ export function setupComposeHome({doc=document,win=window,bridge=win.OndaAndroid
     const anchor=stage.getBoundingClientRect();
     const left=anchor.left+stage.clientLeft+home.offsetLeft-stage.scrollLeft;
     const layoutTop=anchor.top+stage.clientTop+home.offsetTop-stage.scrollTop;
-    const top=Math.max(0,layoutTop),right=Math.min(win.innerWidth,left+home.offsetWidth);
+    // V2: the native Home also draws the top bar (logo + search). It starts where the WebView bar starts
+    // and keeps the logo and the content exactly where the WebView had them.
+    const topbar=doc.querySelector('.app-shell>.topbar'),brand=topbar?.querySelector('.mobile-brand');
+    const barRect=topbar&&win.getComputedStyle(topbar).display!=='none'?topbar.getBoundingClientRect():null;
+    const native=!!(barRect&&barRect.height>0&&barRect.top<layoutTop&&brand);
+    const top=Math.max(0,native?barRect.top:layoutTop),right=Math.min(win.innerWidth,left+home.offsetWidth);
+    let header=null;
+    if(native){const b=brand.getBoundingClientRect();header={top:Math.max(0,Math.round(b.top+b.height/2-22-top)),content:Math.max(0,Math.round(layoutTop-top)),brandSize:parseFloat(win.getComputedStyle(brand).fontSize)||26};}
     const bottom=win.innerHeight;
     const nav=doc.getElementById('onda-navigation');const navRect=visible(nav)?nav.getBoundingClientRect():null;
     let clearance=navRect&&navRect.width>win.innerWidth*.4&&navRect.top>top?navRect.top:bottom;
@@ -49,7 +57,8 @@ export function setupComposeHome({doc=document,win=window,bridge=win.OndaAndroid
       transition:win.__ondaNativeNavigation||null,swipe:!!doc.getElementById('settings-swipe')?.checked,motion:!!doc.getElementById('settings-animations')?.checked&&!win.matchMedia('(prefers-reduced-motion: reduce)').matches,
       total:doc.getElementById('home-folder-total')?.textContent||'0',
       folders:[...home.querySelectorAll('[data-home-folder-key]')].slice(0,4).map(e=>({key:e.dataset.homeFolderKey,name:e.querySelector('.v2-folder-name')?.textContent||'',count:e.querySelector('.v2-folder-count')?.textContent||'0',favorite:!!e.querySelector('.v2-folder-star')})),
-      chips:[...home.querySelectorAll('.labs-card-chips>span')].map(e=>e.textContent).slice(0,4)};
+      chips:[...home.querySelectorAll('.labs-card-chips>span')].map(e=>e.textContent).slice(0,4),
+      header,welcome:header?(win.__ondaWelcomeState?.()||null):null};
   }
   function publish(){frame=0;try{const value=snapshot(),raw=JSON.stringify(value);if(raw===last)return;last=raw;revision++;win.clearTimeout(ackTimer);if(value.active)ackTimer=win.setTimeout(win.__ondaComposeHomeFailed,1500);bridge.composeHomeUpdate(JSON.stringify({...value,revision}));if(!value.active)restore();}catch{win.__ondaComposeHomeFailed();}}
   function schedule(){if(!frame)frame=win.requestAnimationFrame(publish);}
@@ -58,5 +67,6 @@ export function setupComposeHome({doc=document,win=window,bridge=win.OndaAndroid
   observer.observe(doc.documentElement,{attributes:true,attributeFilter:['data-theme']});
   const resize=typeof win.ResizeObserver==='function'?new win.ResizeObserver(schedule):null;resize?.observe(stage);
   win.addEventListener('resize',schedule);win.addEventListener('scroll',schedule,{passive:true});doc.addEventListener('visibilitychange',schedule);doc.addEventListener('change',schedule);
+  win.__ondaHomeRefresh=()=>{last='';schedule();};
   schedule();return {refresh:schedule,destroy(){observer.disconnect();resize?.disconnect();win.cancelAnimationFrame(frame);win.clearTimeout(ackTimer);win.clearTimeout(retryTimer);doc.body.classList.remove('native-home-owned','native-home-modal');restore();}};
 }

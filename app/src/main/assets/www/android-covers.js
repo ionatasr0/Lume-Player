@@ -18,7 +18,14 @@ export const COVER_TEMPLATES=[
   {id:'fim-de-tarde',name:'Fim de tarde',ink:'#fff',bg:'#5c8dff',art:g=>`<defs>${grad(g,[[0,'#5c8dff'],[.55,'#a9c3ff'],[1,'#e9d7ff']])}</defs><rect width="512" height="512" fill="url(#${g})"/><circle cx="256" cy="270" r="96" fill="#ffb86b"/><rect y="292" width="512" height="220" fill="#0a0a8c"/>${seq(9,k=>`<rect x="${180+k*4}" y="${300+k*12}" width="${150-k*8}" height="5" rx="2.5" fill="#ffb86b" opacity="${(.7-k*.07).toFixed(2)}"/>`)}`},
   {id:'sua-onda',name:'Sua onda',ink:'#fff',bg:'#050a24',art:g=>`<defs>${grad(g,[[0,'#050a24'],[1,'#0a1440']])}</defs><rect width="512" height="512" fill="url(#${g})"/><path d="${wave(330,14,120)} V512 H-64Z" fill="#5c8dff" opacity=".35"/><path d="${wave(352,12,100)} V512 H-64Z" fill="#5c8dff" opacity=".7"/><g transform="translate(256 250)"><path d="M-70 40v-24a70 70 0 0 1 140 0v24" fill="none" stroke="#e8efff" stroke-width="16" stroke-linecap="round"/><rect x="-92" y="18" width="40" height="70" rx="18" fill="#5c8dff" stroke="#e8efff" stroke-width="6"/><rect x="52" y="18" width="40" height="70" rx="18" fill="#5c8dff" stroke="#e8efff" stroke-width="6"/></g>${note(330,150,1.3)}${note(370,120,1)}${note(180,140,1.1)}`}
 ];
-export const coverTemplate=id=>COVER_TEMPLATES.find(t=>t.id===id)||null;
+/** V2 (Nova playlist nativa): a onda do logo sobre fundo liso — destaque, escuro ou claro. */
+const ondaWave=stroke=>`<path d="M3 13 C6 3 9 3 11 13 S15 23 18 13 S23 3 27 7" transform="translate(56 56) scale(6.8)" fill="none" stroke="${stroke}" stroke-width="3.2" stroke-linecap="round"/>`;
+export const V2_COVER_TEMPLATES=[
+  {id:'onda-destaque',name:'Onda',ink:'#0b0b0c',bg:'#c8e77a',art:()=>`<rect width="512" height="512" fill="#c8e77a"/>${ondaWave('#0b0b0c')}`},
+  {id:'onda-escura',name:'Onda escura',ink:'#fff',bg:'#1c1c1f',art:()=>`<rect width="512" height="512" fill="#1c1c1f"/>${ondaWave('#c8e77a')}`},
+  {id:'onda-clara',name:'Onda clara',ink:'#0b0b0c',bg:'#f4f4f5',art:()=>`<rect width="512" height="512" fill="#f4f4f5"/>${ondaWave('#0b0b0c')}`}
+];
+export const coverTemplate=id=>COVER_TEMPLATES.find(t=>t.id===id)||V2_COVER_TEMPLATES.find(t=>t.id===id)||null;
 export const validCoverTemplate=id=>typeof id==='string'&&!!coverTemplate(id);
 
 /** Quebra o nome em até 2 linhas e escolhe o tamanho da letra para caber (larguras estimadas). */

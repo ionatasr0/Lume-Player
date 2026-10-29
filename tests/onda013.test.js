@@ -78,6 +78,7 @@ test('greeting follows the time of day and the saved name',()=>{
   assert.deepEqual([4,5,11,12,17,18,23].map(h=>dayPeriod(at(h))),['madrugada','manha','manha','tarde','tarde','noite','noite']);
   assert.equal(greetingEyebrow(at(2)),'O SOM BAIXINHO É TODO SEU');
   assert.equal(cleanName('<b>Jooj</b>\n'),'bJooj/b');assert.equal(cleanName('a'.repeat(40)).length,24);
-  assert.deepEqual(cleanProfile({name:'Jooj',welcomed:true,scope:'device'}),{name:'Jooj',welcomed:true,scope:'device',lastScan:0});
-  assert.deepEqual(cleanProfile(null),{name:'',welcomed:false,scope:'folders',lastScan:0});
+  assert.deepEqual(cleanProfile({name:'Jooj',welcomed:true,scope:'device'}),{name:'Jooj',welcomed:true,enabled:false,scope:'device',lastScan:0});
+  assert.equal(cleanProfile({enabled:true}).enabled,true,'boas-vindas ligadas nas Configurações');
+  assert.deepEqual(cleanProfile(null),{name:'',welcomed:false,enabled:false,scope:'folders',lastScan:0});
 });

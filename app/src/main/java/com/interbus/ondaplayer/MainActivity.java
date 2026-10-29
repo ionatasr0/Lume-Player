@@ -30,6 +30,7 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
   private ComposeHomeHost composeHome;
   private ComposeLibraryHost composeLibrary;
   private ComposePastasHost composePastas;
+  private ComposePlaylistHost composePlaylist;
   private NativeMiniHost nativeMini;
   private volatile String nativePlayerOptions="{}",nativePlayerOrigin="Onda Player";
   private volatile boolean nativePlayerOpen;
@@ -174,6 +175,7 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
     composeLibrary=new ComposeLibraryHost(this,root,web);
     composePastas=new ComposePastasHost(this,root,web,explorer,libraryEngine,id->new Bridge().explorerPermission(id),id->new Bridge().explorerChooseTree(id));
     nativeMini=new NativeMiniHost(this,root,web);
+    composePlaylist=new ComposePlaylistHost(this,root,web);
     web.loadUrl(ORIGIN+"assets/www/index.html");
   }
 
@@ -318,6 +320,7 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
   // Existing per-activity manifest opt-out keeps the WebView back bridge in use.
   private void handleBack() {
     if(fullscreenController!=null&&fullscreenController.isShowing()){hideFullscreen();return;}
+    if(composePlaylist!=null&&composePlaylist.back())return;
     if(composePastas!=null&&composePastas.back())return;
     web.evaluateJavascript("(()=>{if(window.__ondaMenuBack?.())return true;const d=document.querySelector('dialog[open]');if(d){d.close();return true;}if(window.__ondaQueueBack?.())return true;if(document.querySelector('#expanded-player.is-expanded')){document.querySelector('#back-to-library').click();return true;}return window.__ondaNavigateBack?.()||false;})()",value->{if(!"true".equals(value))moveTaskToBack(true);});
   }
@@ -403,6 +406,7 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
     if(folderShortcuts!=null)folderShortcuts.close();
     if(libraryEngine!=null)libraryEngine.close();
     if(composePastas!=null)composePastas.destroy();
+    if(composePlaylist!=null)composePlaylist.destroy();
     if(explorer!=null)explorer.close();
     if(vault!=null)vault.close();
     if(musicDiscovery!=null)musicDiscovery.close();
@@ -423,6 +427,9 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
     @JavascriptInterface public void composePastasAuthorize(){if(composePastas!=null)composePastas.authorize();}
     @JavascriptInterface public void composePastasPermission(){if(composePastas!=null)composePastas.permission();}
     @JavascriptInterface public boolean composePastasAvailable(){return composePastas!=null;}
+    @JavascriptInterface public boolean composePlaylistAvailable(){return composePlaylist!=null;}
+    @JavascriptInterface public void composePlaylistOpen(String json){if(composePlaylist!=null&&json!=null)composePlaylist.open(json);}
+    @JavascriptInterface public void composePlaylistResult(String json){if(composePlaylist!=null&&json!=null)composePlaylist.result(json);}
     @JavascriptInterface public void composePastasUpdate(String json){if(composePastas!=null&&json!=null)composePastas.update(json);}
     @JavascriptInterface public void composePastasOpen(String json){if(composePastas!=null&&json!=null)composePastas.open(json);}
     @JavascriptInterface public void composePastasResult(String json){if(composePastas!=null&&json!=null)composePastas.result(json);}

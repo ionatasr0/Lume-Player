@@ -1,8 +1,13 @@
 import {normalize} from './core.js';
 import {cleanPlaylist,selectPlaylistTracks,editPlaylistTracks,preparePlaylistCover} from './playlists.js';
-import {coverSvg,COVER_TEMPLATES,validCoverTemplate} from './android-covers.js';
+import {coverSvg,COVER_TEMPLATES,validCoverTemplate,coverTemplate} from './android-covers.js';
 
-export function setupPlaylists({getTracks,getFilter,persist,erase,notify,onChange,onSelect,onPlay,onRemoveTrack,escape,icon}) {
+/** Cores do tema como o Início nativo lê (mesma ordem), para a tela de playlist em Kotlin. */
+const THEME_COLORS=['--color-bg','--color-text','--color-surface','--color-surface-2','--color-border','--color-brand','--color-on-brand','--color-home-chip','--color-card-potion','--color-text-2','--color-folder-dashed'];
+function themeColors(doc=document){
+  try{const css=getComputedStyle(doc.documentElement);return THEME_COLORS.map(name=>{const probe=doc.createElement('span');probe.style.color=css.getPropertyValue(name);doc.body.append(probe);const value=getComputedStyle(probe).color;probe.remove();return value;});}catch{return [];}
+}
+export function setupPlaylists({getTracks,getFilter,persist,erase,notify,onChange,onSelect,onPlay,onRemoveTrack,escape,icon,importEntries=null,bridge=()=>globalThis.OndaAndroid}) {
   const $=id=>document.getElementById(id);
   let records=[],activeId=null,draft=null,coverPreview=null,session=0,menuTrackId=null,menuPlaylistId=null,busy=false;
   const covers=new Map(),temporary=new Set();
@@ -72,8 +77,62 @@ export function setupPlaylists({getTracks,getFilter,persist,erase,notify,onChang
       return `<div class="editor-track"><label><input type="checkbox" data-pick-track="${escape(track.id)}"${index!==-1 ? ' checked' : ''}><span class="editor-track-label"><strong>${escape(track.title)}</strong><small>${escape(track.artist)}</small></span></label>${index!==-1 ? `<div class="editor-order"><span>${index+1}</span><button type="button" data-order-track="${escape(track.id)}" data-order="up" aria-label="Mover ${escape(track.title)} para cima"${index===0 ? ' disabled' : ''}>${icon('up')}</button><button type="button" data-order-track="${escape(track.id)}" data-order="down" aria-label="Mover ${escape(track.title)} para baixo"${index===draft.trackIds.length-1 ? ' disabled' : ''}>${icon('down')}</button></div>` : ''}</div>`;
     }).join('') || '<p class="editor-no-tracks">Nenhuma faixa encontrada. Importe seus arquivos pela biblioteca.</p>';
   }
+  // Android: Nova playlist em Kotlin (Pastas ou Biblioteca → revisar). O banco continua aqui.
+  const nativeEditor=()=>{try{const b=bridge();return typeof b?.composePlaylistAvailable==='function'&&b.composePlaylistAvailable()===true;}catch{return false;}};
+  const hex6=v=>/^#[0-9a-f]{3}$/i.test(v)?'#'+[...v.slice(1)].map(c=>c+c).join(''):v;
+  function openNative(original,trackId){
+    const template=original?.coverTemplate?coverTemplate(original.coverTemplate):null;
+    const motion=!!document.getElementById('settings-animations')?.checked&&!globalThis.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches;
+    const payload={editing:!!original,id:original?.id||'',name:original?.name||'',coverTemplate:original?.coverTemplate||'',hasPhoto:!!original?.cover,coverColors:template?{bg:hex6(template.bg),ink:hex6(template.ink)}:null,
+      trackIds:original?[...original.trackIds]:trackId?[trackId]:[],motion,colors:themeColors(),
+      tracks:getTracks().filter(t=>t&&typeof t.id==='string'&&!t.preview).map(t=>({id:t.id,title:t.title||'',artist:t.artist||'',album:t.album||'',duration:Number(t.duration)||0,uri:t.nativeSource?.uri||''}))};
+    try{bridge().composePlaylistOpen(JSON.stringify(payload));return true;}catch{return false;}
+  }
+  async function nativeCommand(value){
+    const reply=data=>{try{bridge()?.composePlaylistResult?.(JSON.stringify({token:value.token,...data}));}catch{}};
+    if(value.type==='open'||value.type==='play'){
+      const record=find(value.id);if(!record)return;activeId=record.id;onSelect(record.id);
+      if(value.type==='play'){const ids=selectPlaylistTracks(record,getTracks()).map(track=>track.id);if(ids.length)onPlay(ids);}
+      return;
+    }
+    if(busy){reply({ok:false,error:'Aguarde a ação atual terminar.'});return;}
+    busy=true;
+    try{
+      if(value.type==='delete'){
+        const id=value.id;if(!find(id))throw Error('Essa playlist não existe mais.');
+        await erase(id);records=records.filter(record=>record.id!==id);temporary.delete(id);
+        const previous=covers.get(id);if(previous)URL.revokeObjectURL(previous.url);covers.delete(id);
+        if(activeId===id)activeId=null;onSelect(activeId);onChange();reply({ok:true,deleted:true});return;
+      }
+      if(value.type!=='save')return;
+      const items=Array.isArray(value.items)?value.items:[];
+      const entries=items.filter(item=>item&&item.entry&&!item.trackId).map(item=>item.entry);
+      let byUri=new Map();
+      // Faixas das Pastas que ainda não estão na biblioteca entram nela (uma playlist só guarda faixas da biblioteca).
+      if(entries.length){if(!importEntries)throw Error('Esta versão não consegue usar faixas das pastas.');byUri=await importEntries(entries)||new Map();}
+      const trackIds=items.map(item=>typeof item?.trackId==='string'?item.trackId:byUri.get(item?.entry?.uri)).filter(id=>typeof id==='string');
+      const lost=items.length-trackIds.length;
+      const original=value.id?find(value.id):null;
+      const draft={...(original||{id:crypto.randomUUID(),createdAt:Date.now(),cover:null}),name:String(value.name||'').trim(),trackIds,updatedAt:Date.now()};
+      const cover=value.cover||{};
+      if(cover.kind==='template'&&validCoverTemplate(cover.id)){draft.cover=null;draft.coverTemplate=cover.id;}
+      else if(cover.kind==='none'){draft.cover=null;delete draft.coverTemplate;}
+      else if(cover.kind==='photo'&&typeof cover.data==='string'){
+        const blob=await (await fetch(`data:${cover.mime||'image/jpeg'};base64,${cover.data}`)).blob();
+        draft.cover=await preparePlaylistCover(new File([blob],'capa.jpg',{type:blob.type||'image/jpeg'}));delete draft.coverTemplate;
+      }
+      const record=cleanPlaylist(draft);
+      if(!record)throw Error('Dê um nome para a sua playlist.');
+      if(!record.trackIds.length)throw Error('Nenhuma das faixas escolhidas pôde ser adicionada.');
+      const saved=await persist(record);updateRecord(record,saved);activeId=record.id;
+      reply({ok:true,id:record.id,count:record.trackIds.length,message:[!saved&&'Playlist criada só nesta sessão: o aparelho não permitiu guardá-la.',lost>0&&`${lost} ${lost===1?'faixa não pôde ser adicionada':'faixas não puderam ser adicionadas'}.`].filter(Boolean).join(' ')});
+    }catch(error){reply({ok:false,error:error?.message||'Não foi possível salvar. Sua seleção continua aqui.'});}
+    finally{busy=false;}
+  }
+  globalThis.__ondaPlaylistNative=raw=>{let value;try{value=JSON.parse(raw);}catch{return;}if(value&&typeof value==='object')nativeCommand(value);};
   function openEditor(id=null,trackId=null) {
     if(busy)return;
+    if(nativeEditor()&&openNative(find(id),trackId))return;
     const original=find(id);session++;
     draft=original ? {...original,trackIds:[...original.trackIds]} : {id:crypto.randomUUID(),name:'',trackIds:trackId ? [trackId] : [],cover:null,createdAt:Date.now(),updatedAt:Date.now()};
     $('playlist-name').value=draft.name;$('playlist-track-search').value='';$('playlist-cover-input').value='';

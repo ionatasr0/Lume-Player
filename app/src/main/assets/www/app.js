@@ -1183,7 +1183,15 @@ function setupWorkspace() {
     erase:async id=>{await dbReady;if(nativePlaylists())deleteNativePlaylist(id);if(db)await dbRequest('readwrite',store=>store.delete(id),'playlists');},
     onChange:()=>{renderLibrary();updateSettingsPanel();},
     onSelect:id=>{playlists.select(id);state.query='';$('search').value='';setFilter('playlists',true);},
-    onPlay:ids=>{chooseTrack(ids[0],ids,false,{allowDemos:true});rememberLibrarySelection();},onRemoveTrack:requestRemoveTrack
+    onPlay:ids=>{chooseTrack(ids[0],ids,false,{allowDemos:true});rememberLibrarySelection();},onRemoveTrack:requestRemoveTrack,
+    // Nova playlist nativa: faixas escolhidas nas Pastas entram na biblioteca (pelo mesmo caminho da estrela/adicionar).
+    importEntries:async entries=>{
+      await dbReady;if(!explorerControls?.importNative)throw Error('Atualize o app para usar músicas das pastas.');
+      const result=await explorerControls.importNative(entries,false,false);
+      const byUri=new Map();for(const track of state.tracks)if(track.nativeSource?.uri&&!track.preview)byUri.set(track.nativeSource.uri,track.id);
+      if(result?.ok===false&&!entries.some(entry=>byUri.has(entry.uri)))throw Error(result.error||'Não foi possível adicionar as faixas das pastas.');
+      return byUri;
+    }
   });
   trackEditor=setupTrackEditor({getTrack:id=>state.tracks.find(track=>track.id===id),
     persist:async track=>{

@@ -22,6 +22,8 @@ const server=http.createServer((req,res)=>{const target=path.resolve(base,'.'+de
    readLyrics(requestId,id){setTimeout(()=>window.__ondaLyricsEvent?.({requestId,id,type:'done',sidecar:lines,synced:'',plain:'',user:{},warnings:[]}),15);},saveLyrics(){},chooseLyrics(){}
   };
  });
+ // 2026: a recepção é opcional (Configurações › Boas-vindas); este teste a liga antes de abrir.
+ await context.addInitScript(()=>{if(!localStorage.getItem('onda:profile'))localStorage.setItem('onda:profile',JSON.stringify({enabled:true}));});
  const page=await context.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.stack));
  const shot=name=>page.screenshot({path:path.join(out,name+'.png')});
  await page.goto('http://127.0.0.1:'+server.address().port);

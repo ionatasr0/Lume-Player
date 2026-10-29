@@ -10,6 +10,9 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.*
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.*
@@ -124,7 +127,17 @@ private fun color(raw: String): Color {
     val labsPressed by labsInteraction.collectIsPressedAsState()
     val labsScale by animateFloatAsState(if(labsPressed && data.optBoolean("motion")) .99f else 1f, label="Labs press")
     val swipe = data.optBoolean("swipe")
-    Column(Modifier.fillMaxSize().background(bg).sectionSwipe(swipe){if(it>0)action("files","")}.verticalScroll(scroll).padding(top=28.dp,bottom=data.optDouble("bottomInset",24.0).toFloat().coerceAtLeast(24f).dp), verticalArrangement=Arrangement.spacedBy(28.dp)) {
+    // V2: the top bar (logo + search) is native too. The WebView only says where its own bar was.
+    val header=data.optJSONObject("header")
+    Column(Modifier.fillMaxSize().background(bg).sectionSwipe(swipe){if(it>0)action("files","")}.verticalScroll(scroll).padding(top=if(header==null)28.dp else 0.dp,bottom=data.optDouble("bottomInset",24.0).toFloat().coerceAtLeast(24f).dp), verticalArrangement=Arrangement.spacedBy(28.dp)) {
+        if(header!=null)Column {
+            val top=header.optDouble("top",20.0).toFloat().coerceIn(0f,400f)
+            Spacer(Modifier.height(top.dp))
+            HomeHeader(text,surface,border,brand,header.optDouble("brandSize",26.0).toFloat().coerceIn(18f,40f)){action("search","")}
+            Spacer(Modifier.height((header.optDouble("content",top+44.0).toFloat()-top-44f).coerceIn(0f,200f).dp))
+            val welcome=data.optJSONObject("welcome")
+            if(welcome?.optBoolean("enabled")==true)HomeWelcome(welcome.optString("name"),text,palette[9],brand,Modifier.padding(top=4.dp))
+        }
         Column(verticalArrangement=Arrangement.spacedBy(12.dp)) {
             Row(Modifier.fillMaxWidth().padding(bottom=2.dp),verticalAlignment=Alignment.Bottom,horizontalArrangement=Arrangement.spacedBy(8.dp)) {
                 Label("Pastas",text,30,true)
@@ -182,6 +195,47 @@ private fun color(raw: String): Color {
                 drawPath(glass,text,style=Stroke(4*sx))
             }
         }
+    }
+}
+/** Logo "onda." and the search button, as in the V2 design. */
+@Composable private fun HomeHeader(text:Color,surface:Color,border:Color,brand:Color,brandSize:Float,search:()->Unit){
+    Row(Modifier.fillMaxWidth().height(44.dp),verticalAlignment=Alignment.CenterVertically){
+        Row(Modifier.weight(1f).semantics(mergeDescendants=true){heading();contentDescription="Onda"},verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(7.dp)){
+            Canvas(Modifier.size(brandSize.dp)){
+                val s=size.width/32f
+                val wave=Path().apply{moveTo(3*s,17*s);cubicTo(6*s,4*s,10*s,4*s,13*s,17*s);cubicTo(16*s,30*s,20*s,30*s,23*s,17*s);cubicTo(26*s,4*s,28*s,4*s,29*s,13*s)}
+                drawPath(wave,brand,style=Stroke(3.8f*s,cap=androidx.compose.ui.graphics.StrokeCap.Round))
+            }
+            BasicText("onda.",style=TextStyle(color=text,fontSize=brandSize.sp,fontFamily=TitleFont,fontWeight=FontWeight.ExtraBold,letterSpacing=(-brandSize*.045f).sp,lineHeight=(brandSize+4).sp),maxLines=1)
+        }
+        Box(Modifier.size(44.dp).clip(androidx.compose.foundation.shape.CircleShape).background(surface).border(1.dp,border,androidx.compose.foundation.shape.CircleShape).clickable(role=Role.Button,onClickLabel="Pesquisar",onClick=search).semantics{contentDescription="Pesquisar"},contentAlignment=Alignment.Center){
+            Canvas(Modifier.size(20.dp)){
+                val s=size.width/24f
+                drawCircle(text,7*s,Offset(11*s,11*s),style=Stroke(2*s))
+                drawLine(text,Offset(16*s,16*s),Offset(20*s,20*s),2*s,cap=androidx.compose.ui.graphics.StrokeCap.Round)
+            }
+        }
+    }
+}
+
+/** Optional greeting (Boas-vindas on in Configurações): "Bom dia, Jooj!" with the day above it. */
+internal object HomeGreeting{
+    private val salute=mapOf("madrugada" to "Boa madrugada","manha" to "Bom dia","tarde" to "Boa tarde","noite" to "Boa noite")
+    private val phrase=mapOf("madrugada" to "O SOM BAIXINHO É TODO SEU","manha" to "O DIA NO SEU RITMO","tarde" to "SUA FREQUÊNCIA","noite" to "A NOITE PEDE TRILHA SONORA")
+    fun period(hour:Int)=when{hour<5->"madrugada";hour<12->"manha";hour<18->"tarde";else->"noite"}
+    fun title(name:String,hour:Int):String{val n=name.replace(Regex("[\\u0000-\\u001f<>]"),"").trim().take(24);val base=salute.getValue(period(hour));return if(n.isEmpty())base else "$base, $n"}
+    fun eyebrow(day:java.time.DayOfWeek,hour:Int):String{
+        val weekday=day.getDisplayName(java.time.format.TextStyle.FULL,java.util.Locale("pt","BR")).substringBefore('-').uppercase(java.util.Locale("pt","BR"))
+        return "$weekday · ${phrase.getValue(period(hour))}"
+    }
+}
+@Composable private fun HomeWelcome(name:String,text:Color,muted:Color,brand:Color,modifier:Modifier=Modifier){
+    var now by remember{mutableStateOf(java.time.LocalDateTime.now())}
+    LaunchedEffect(Unit){while(true){kotlinx.coroutines.delay(60_000);now=java.time.LocalDateTime.now()}}
+    Column(modifier.fillMaxWidth().semantics(mergeDescendants=true){},verticalArrangement=Arrangement.spacedBy(6.dp)){
+        BasicText(HomeGreeting.eyebrow(now.dayOfWeek,now.hour),style=TextStyle(color=muted,fontSize=12.sp,fontFamily=HomeFont,fontWeight=FontWeight.SemiBold,letterSpacing=3.sp),maxLines=1,overflow=TextOverflow.Ellipsis)
+        BasicText(androidx.compose.ui.text.buildAnnotatedString{append(HomeGreeting.title(name,now.hour));pushStyle(androidx.compose.ui.text.SpanStyle(color=brand));append("!");pop()},
+            Modifier.semantics{heading()},style=TextStyle(color=text,fontSize=36.sp,fontFamily=TitleFont,fontWeight=FontWeight.ExtraBold,lineHeight=40.sp,letterSpacing=(-1.4).sp),maxLines=2,overflow=TextOverflow.Ellipsis)
     }
 }
 @Composable private fun Label(value:String,color:Color,size:Int,title:Boolean=false) {

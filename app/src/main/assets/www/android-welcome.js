@@ -9,7 +9,8 @@ export function cleanName(value){
 }
 export function cleanProfile(value){
   const v=value&&typeof value==='object'?value:{};
-  return {name:cleanName(v.name),welcomed:v.welcomed===true,scope:v.scope==='device'?'device':'folders',lastScan:Number.isFinite(v.lastScan)?v.lastScan:0};
+  // 2026: boas-vindas opcionais (Configurações › Você). Desligadas por padrão: sem saudação e sem recepção automática.
+  return {name:cleanName(v.name),welcomed:v.welcomed===true,enabled:v.enabled===true,scope:v.scope==='device'?'device':'folders',lastScan:Number.isFinite(v.lastScan)?v.lastScan:0};
 }
 export function dayPeriod(date=new Date()){
   const h=date.getHours();
@@ -37,11 +38,14 @@ export function setupWelcome({getTracks,discovery,explorer={},autoAdd=()=>false,
     h1.classList.toggle('is-long',h1.textContent.length>17);
     eyebrow.textContent=greetingEyebrow();
   }
+  // O Início nativo lê a saudação daqui (só aparece com as boas-vindas ligadas).
+  const refreshHome=()=>{try{globalThis.__ondaHomeRefresh?.();}catch{}};
+  globalThis.__ondaWelcomeState=()=>({enabled:profile.enabled,name:profile.name});
   // Nome nas Configurações
   const nameInput=$('settings-name');
   if(nameInput){
     nameInput.value=profile.name;
-    nameInput.addEventListener('input',()=>{profile.name=cleanName(nameInput.value);save();renderGreeting();});
+    nameInput.addEventListener('input',()=>{profile.name=cleanName(nameInput.value);save();renderGreeting();refreshHome();});
     nameInput.addEventListener('change',()=>{nameInput.value=profile.name;});
   }
   // Onde procurar músicas (Configurações > Biblioteca de músicas)
@@ -135,7 +139,7 @@ export function setupWelcome({getTracks,discovery,explorer={},autoAdd=()=>false,
   function preview(){$('welcome-preview').textContent=`${greeting(nameField.value)}!`;}
   nameField.addEventListener('input',preview);
   nameField.addEventListener('keydown',event=>{if(event.key==='Enter'){event.preventDefault();commitName();show(index+1);}});
-  function commitName(){profile.name=cleanName(nameField.value);save();if(nameInput)nameInput.value=profile.name;renderGreeting();}
+  function commitName(){profile.name=cleanName(nameField.value);save();if(nameInput)nameInput.value=profile.name;renderGreeting();refreshHome();}
   function renderLibrary(){
     const songs=getTracks().filter(t=>!t.demo).length,note=$('welcome-library-note'),keep=dialog.querySelector('[data-keep-library]');
     note.hidden=!songs;keep.hidden=!songs;
@@ -167,8 +171,14 @@ export function setupWelcome({getTracks,discovery,explorer={},autoAdd=()=>false,
   dialog.addEventListener('close',()=>{if(!profile.welcomed){profile.welcomed=true;save();renderGreeting();}});
   dialog.addEventListener('cancel',event=>{event.preventDefault();if(index===0)finish({skipped:true});else show(index-1);});
   function open(){if(dialog.open)return;index=0;show(0);dialog.showModal();}
+  // Chave "Boas-vindas": ligar mostra a saudação e, na primeira vez, a recepção; o botão reabre quando quiser.
+  const welcomeSwitch=$('settings-welcome'),welcomeOpen=$('settings-welcome-open');
+  function renderSwitch(){if(welcomeSwitch)welcomeSwitch.checked=profile.enabled;if(welcomeOpen)welcomeOpen.hidden=!profile.enabled;}
+  welcomeSwitch?.addEventListener('change',()=>{profile.enabled=welcomeSwitch.checked;save();renderSwitch();renderGreeting();refreshHome();if(profile.enabled&&!profile.welcomed)setTimeout(open,200);});
+  welcomeOpen?.addEventListener('click',()=>open());
+  renderSwitch();
   function maybeOpen(){
-    if(profile.welcomed)return;
+    if(profile.welcomed||!profile.enabled)return;
     if(doc.querySelector('dialog[open]')){setTimeout(maybeOpen,400);return;}
     open();
   }
@@ -178,5 +188,5 @@ export function setupWelcome({getTracks,discovery,explorer={},autoAdd=()=>false,
 
   renderGreeting();
   setTimeout(()=>autoScan(true),1500);
-  return {open,get profile(){return {...profile};},renderGreeting,autoScan,setScope};
+  return {open,get profile(){return {...profile};},renderGreeting,autoScan,setScope,setEnabled(value){profile.enabled=!!value;save();renderSwitch();refreshHome();}};
 }
