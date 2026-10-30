@@ -55,6 +55,31 @@ internal class NativePlayerTools(private val activity:OndaPlayerActivity):AutoCl
         progress=event.optInt("progress").toFloat();status=when(event.optString("type")){"done"->"Trecho salvo: ${event.optString("name")}";"progress"->"Salvando trecho: ${progress.toInt()}%";else->event.optString("message")}
     }}
     private val picker=activity.registerForActivityResult(ActivityResultContracts.OpenDocument()){uri->val target=activity.pendingLyricsTrack?:lyricId;activity.pendingLyricsTrack=null;if(uri!=null&&MainActivity.validId(target))repository.selected("player-lyrics",target,uri)}
+    // .lrc ao lado da música: a permissão de áudio do Android não mostra arquivos de texto. A pessoa autoriza a pasta
+    // (só leitura, guardada pelo Android); isso não adiciona nada à biblioteca, só permite achar as letras.
+    private val treePicker=activity.registerForActivityResult(ActivityResultContracts.OpenDocumentTree()){uri->
+        if(uri!=null){runCatching{activity.contentResolver.takePersistableUriPermission(uri,Intent.FLAG_GRANT_READ_URI_PERMISSION)}.onFailure{message("O Android não guardou a permissão desta pasta.")};repositoryRead(true)}
+    }
+    private val lyricActions=object:LyricsSheetActions{
+        override fun chooseFile(){preferSource("user");activity.pendingLyricsTrack=lyricId;picker.launch(arrayOf("text/*","application/octet-stream"))}
+        override fun save(text:String){preferSource("user");repository.save("player-lyrics",lyricId,text,"Letra adicionada")}
+        override fun useFile(){preferSource("");repository.save("player-lyrics",lyricId,"","Letra adicionada")}
+        override fun prefer(source:String)=preferSource(source)
+        override fun shift(delta:Float?)=changeShift(delta)
+        override fun authorize(){
+            val hint=lyricData.optString("folderHint");val volume=lyricData.optString("folderVolume")
+            val root=if(volume.isEmpty()||volume=="external_primary"||volume=="external")"primary" else volume.uppercase(java.util.Locale.ROOT)
+            val initial=if(hint.isEmpty())null else runCatching{android.provider.DocumentsContract.buildDocumentUri("com.android.externalstorage.documents","$root:$hint")}.getOrNull()
+            runCatching{treePicker.launch(initial)}.onFailure{message("O seletor de pastas não está disponível.")}
+        }
+        override fun reload()=repositoryRead(true)
+    }
+    private fun shareFile(){
+        val uri=NativeMusicFiles.uri(activity,current.state.id)?:ExternalOpen.uri(current.state.id)
+        if(uri==null){message("Não há acesso a este arquivo para compartilhar.");return}
+        try{activity.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("audio/*").putExtra(Intent.EXTRA_STREAM,uri).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION).apply{clipData=android.content.ClipData.newRawUri(current.state.title,uri)},"Compartilhar áudio"))}
+        catch(_:Exception){message("Não foi possível compartilhar este arquivo.")}
+    }
     fun bind(value:NativePlayback){current=value;if(lyricId!=value.state.id){lyricId=value.state.id;lyricData=JSONObject();lyrics=PlayerLyricText();if(MainActivity.validId(lyricId))repositoryRead()}}
     private fun repositoryRead(force:Boolean=false){repository.read("player-lyrics-${++lyricRequest}",lyricId,force)}
     fun open(value:String){status="";tool=value;if(value=="folder")folder()}
@@ -95,10 +120,7 @@ internal class NativePlayerTools(private val activity:OndaPlayerActivity):AutoCl
                 Box(Modifier.height(400.dp)){LazyColumn{items(tracks,key={it.optString("id")}){track->PlayerToolButton(track.optString("title"),text){hub.playTrack(track);close()}}}}
                 if(tracks.isEmpty())PlayerText("Nenhuma outra faixa deste artista na biblioteca.",text,14)
             }
-            "info"->NativeToolDialog("Informações da faixa",text,base,close){
-                for((label,data)in listOf("Faixa" to playback.state.title,"Artista" to playback.state.artist,"Álbum" to playback.track.optString("album"),"Formato" to playback.track.optString("format"),"Qualidade" to playback.state.quality,"Duração" to "${playback.state.duration.toInt()/60}:${(playback.state.duration.toInt()%60).toString().padStart(2,'0')}","Bits" to playback.track.optString("bitDepth"),"Canais" to playback.track.optString("channels"),"Arquivo" to playback.track.optString("fileName"),"Tamanho" to playback.track.optString("fileSize"),"Local" to playback.track.optString("path"))){if(data.isNotBlank())Column(Modifier.padding(vertical=8.dp)){PlayerText(label,text.copy(alpha=.6f),12);BasicText(data,style=TextStyle(color=text,fontSize=16.sp))}}
-                PlayerToolButton("Editar informações do arquivo",text){activity.editPlayerFile(playback.track,theme)}
-            }
+            "info"->TrackInfoSheet(playback.track,playback.state,art,text,base,close,{folder()},{activity.editPlayerFile(playback.track,theme)},{shareFile()})
             "eq"->NativeToolDialog("Equalizador",text,base,close){
                 var eq by remember{mutableStateOf(NativeEqualizer.read(activity))};var gains by remember{mutableStateOf((0..9).map{eq.optJSONArray("gains").optDouble(it).toFloat()})}
                 val lab=runCatching{JSONObject(PlaybackService.audioLabSnapshot(activity))}.getOrDefault(JSONObject()).optBoolean("enabled")
@@ -109,24 +131,7 @@ internal class NativePlayerTools(private val activity:OndaPlayerActivity):AutoCl
                 PlayerToolButton("Restaurar bandas",text){gains=List(10){0f};eq=JSONObject(eq.toString()).put("gains",JSONArray(gains));NativeEqualizer.save(activity,eq);hub.command("equalizer",JSONObject().put("settings",eq))}
             }
             "boost"->NativeToolDialog("Forçar volume",text,base,close){for(boost in listOf(1f,1.5f,2f,2.5f,3f))PlayerToolButton("${(boost*100).toInt()}%",text){hub.command("boost",JSONObject().put("value",boost));close()}}
-            "lyrics-options"->NativeToolDialog("Letras da música",text,base,close){
-                var draft by remember(playback.state.id){mutableStateOf(lyrics.text)}
-                var edited by remember(playback.state.id){mutableStateOf(false)}
-                LaunchedEffect(lyrics.text){if(!edited)draft=lyrics.text}
-                PlayerToolButton("Escolher arquivo LRC ou TXT",text){preferSource("user");activity.pendingLyricsTrack=playback.state.id;picker.launch(arrayOf("text/*","application/octet-stream"))}
-                ToolInput(draft,"Letra local (texto ou LRC sincronizado)",text){draft=it.take(128000);edited=true}
-                PlayerToolButton("Salvar letra",text){preferSource("user");repository.save("player-lyrics",playback.state.id,draft,"Letra adicionada");close()}
-                PlayerToolButton("Usar letra do arquivo novamente",text){preferSource("");repository.save("player-lyrics",playback.state.id,"","Letra adicionada");close()}
-                PlayerToolButton("Recarregar letras",text){repositoryRead(true);close()}
-                if(!lyricData.optBoolean("canReadSibling"))PlayerText("Para buscar o LRC ao lado da música, autorize a pasta em Pastas. Você também pode escolher o arquivo acima.",text.copy(alpha=.65f),13)
-                for((key,label)in listOf("sidecar" to "LRC da pasta","synced" to "Letra embutida sincronizada","plain" to "Letra embutida","user" to "Letra adicionada")){
-                    val available=if(key=="user")lyricData.optJSONObject("user")?.optString("text").orEmpty() else lyricData.optString(key)
-                    if(available.isNotBlank())PlayerToolButton(label,text){preferSource(key);close()}
-                }
-                PlayerText(if(lyrics.shift==0f)"No tempo do arquivo" else "Ajuste: ${lyrics.shift} s",text,14)
-                Row{PlayerToolButton("−0,5 s",text){changeShift(-.5f)};PlayerToolButton("Restaurar",text){changeShift(null)};PlayerToolButton("+0,5 s",text){changeShift(.5f)}}
-                PlayerToolButton("Alternar capa e letras",text){onLyrics();close()}
-            }
+            "lyrics-options"->LyricsSheet(lyrics,lyricData,playback.state.title,text,base,close,lyricActions)
             "share","share-lyrics"->NativeToolDialog(if(tool=="share")"Ouvindo agora" else "Compartilhar trecho",text,base,close){
                 val lyricMode=tool=="share-lyrics";val lines=remember(lyrics.text){PlayerLyrics.parse(lyrics.text)}
                 var first by remember(playback.state.id,lyrics.text){mutableIntStateOf(-1)};var last by remember(playback.state.id,lyrics.text){mutableIntStateOf(-1)}

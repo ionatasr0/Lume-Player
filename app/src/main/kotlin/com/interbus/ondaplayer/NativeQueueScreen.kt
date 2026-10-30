@@ -111,23 +111,33 @@ internal object NativeQueueEdits {
     val handleBounds=remember{mutableMapOf<String,androidx.compose.ui.geometry.Rect>()}
     var listCoordinates by remember{mutableStateOf<androidx.compose.ui.layout.LayoutCoordinates?>(null)}
     val liveTrackId=playback.state.id
+    val accent=Color(0xffc4f16d)
     Column(Modifier.fillMaxSize().background(base).padding(horizontal=16.dp)){
-        Row(Modifier.fillMaxWidth().padding(top=10.dp,bottom=14.dp),verticalAlignment=Alignment.CenterVertically){
-            Column(Modifier.weight(1f)){PlayerText("Fila",text,28,true);PlayerText("$origin · ${upcoming.size} restantes",text.copy(alpha=.6f),13);PlayerText("${duration/3600} h ${(duration%3600)/60} min",text.copy(alpha=.6f),13)}
-            PlayerIcon("down","Voltar ao player",text){close()}
+        // V2: voltar · Fila · Limpar
+        Row(Modifier.fillMaxWidth().padding(top=10.dp,bottom=14.dp).height(44.dp),verticalAlignment=Alignment.CenterVertically){
+            Box(Modifier.size(44.dp).clip(RoundedCornerShape(22.dp)).background(text.copy(alpha=.08f)).border(1.dp,text.copy(alpha=.1f),RoundedCornerShape(22.dp)),contentAlignment=Alignment.Center){PlayerIcon("down","Voltar ao player",text,40){close()}}
+            Box(Modifier.weight(1f),contentAlignment=Alignment.Center){PlayerText("Fila",text,22,true,Modifier.semantics{heading()})}
+            Box(Modifier.height(44.dp).widthIn(min=44.dp).clip(RoundedCornerShape(22.dp)).background(text.copy(alpha=.08f)).border(1.dp,text.copy(alpha=.1f),RoundedCornerShape(22.dp))
+                .clickable(enabled=upcoming.isNotEmpty(),role=androidx.compose.ui.semantics.Role.Button,onClickLabel="Tirar da fila as músicas que vêm a seguir"){update(queue.filterNot{it.optString("id") in upcomingIds})}.padding(horizontal=14.dp),contentAlignment=Alignment.Center){
+                PlayerText("Limpar",if(upcoming.isNotEmpty())text else text.copy(alpha=.35f),13,true)
+            }
         }
         AnimatedContent(playback,contentKey={it.state.id},transitionSpec={fadeIn(tween(if(motion)220 else 0)) togetherWith fadeOut(tween(if(motion)180 else 0))},label="Queue current track"){playback->
-        Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(text.copy(alpha=.08f)).combinedClickable(enabled=playback.state.id==liveTrackId,onClick={select(playback.track)},onLongClickLabel="Adicionar músicas à fila",onLongClick={adding=true}).padding(10.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)){
-            QueueArtwork(playback.track,52)
-            Column(Modifier.weight(1f)){PlayerText("TOCANDO AGORA",Color(0xffc4f16d),10,true);PlayerText(playback.state.title,text,17,true);PlayerText(playback.state.artist,text.copy(alpha=.6f),14)}
-            ToolGlyph(if(playback.state.playing)"wave" else "queue",Color(0xffc4f16d),Modifier.size(18.dp))
+        Row(Modifier.fillMaxWidth().height(80.dp).clip(RoundedCornerShape(22.dp)).background(lerp(base,text,.12f)).combinedClickable(enabled=playback.state.id==liveTrackId,onClick={select(playback.track)},onLongClickLabel="Adicionar músicas à fila",onLongClick={adding=true}).padding(start=12.dp,end=16.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(14.dp)){
+            QueueArtwork(playback.track,56)
+            Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(2.dp)){PlayerText("TOCANDO AGORA",text.copy(alpha=.78f),11,true);PlayerText(playback.state.title,text,16,true);PlayerText(playback.state.artist,text.copy(alpha=.78f),13)}
+            ToolGlyph(if(playback.state.playing)"wave" else "queue",text,Modifier.size(20.dp))
         }
         }
-        Row(Modifier.fillMaxWidth().padding(vertical=12.dp),horizontalArrangement=Arrangement.spacedBy(8.dp)){
-            QueuePill("⤨  Aleatório",text,playback.state.shuffle){action("shuffle")}
-            QueuePill(if(playback.state.repeat=="one")"↻  Repetir faixa" else "↻  Repetir fila",text,playback.state.repeat!="off"){action("repeat")}
+        Row(Modifier.fillMaxWidth().padding(top=16.dp,bottom=6.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){
+            Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(1.dp)){
+                PlayerText("A seguir",text,17,true)
+                PlayerText(listOf("de $origin","${upcoming.size} ${if(upcoming.size==1)"faixa" else "faixas"}",if(duration>=3600)"${duration/3600} h ${(duration%3600)/60} min" else if(duration>0)"${duration/60} min" else "").filter{it.isNotBlank()}.joinToString(" · "),text.copy(alpha=.6f),12)
+            }
+            QueueToggle("shuffle","Aleatório",playback.state.shuffle,text,accent){action("shuffle")}
+            QueueToggle(if(playback.state.repeat=="one")"repeat-one" else "repeat",if(playback.state.repeat=="one")"Repetir faixa" else "Repetir fila",playback.state.repeat!="off",text,accent){action("repeat")}
         }
-        PlayerText("A SEGUIR DE ${origin.uppercase()}",text.copy(alpha=.6f),12,true,Modifier.padding(top=12.dp,bottom=14.dp))
+        if(upcoming.isEmpty())PlayerText("A fila está vazia. Toque longo numa música para adicionar.",text.copy(alpha=.6f),14,modifier=Modifier.padding(vertical=24.dp))
         LazyColumn(state=list,modifier=Modifier.weight(1f).onGloballyPositioned{listCoordinates=it}.pointerInput(Unit){
             awaitEachGesture{
                 val down=awaitFirstDown(requireUnconsumed=false,pass=PointerEventPass.Initial)
@@ -155,24 +165,29 @@ internal object NativeQueueEdits {
                 if(lifted)QueueLandingSlot(text)
                 Row(Modifier.graphicsLayer{
                     translationY=if(draggedId==id){val row=list.layoutInfo.visibleItemsInfo.firstOrNull{it.key==id};if(row!=null)dragCenter-row.offset-row.size/2f else 0f}else if(settlingId==id)releaseOffset else 0f
-                }.shadow(if(draggedId==id)6.dp else 0.dp,RoundedCornerShape(14.dp)).background(if(draggedId==id)lerp(base,text,.08f)else Color.Transparent,RoundedCornerShape(14.dp)).fillMaxWidth().height(62.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)){
-                    Row(Modifier.weight(1f).clickable(onClickLabel="Reproduzir ${track.optString("title")}"){select(track)},verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)){
+                }.shadow(if(draggedId==id)6.dp else 0.dp,RoundedCornerShape(14.dp)).background(if(draggedId==id)lerp(base,text,.08f)else Color.Transparent,RoundedCornerShape(14.dp)).fillMaxWidth().height(62.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(6.dp)){
+                    // Alça à esquerda (arrastar), como no desenho V2; o X à direita tira a música da fila.
+                    Box(Modifier.size(32.dp,44.dp).semantics{contentDescription="Reordenar ${track.optString("title")}";customActions=listOf(
+                        CustomAccessibilityAction("Mover para cima"){val i=upcoming.indexOfFirst{it.optString("id")==id};if(i>0)update(NativeQueueEdits.move(queue,id,upcoming[i-1].optString("id")));true},
+                        CustomAccessibilityAction("Mover para baixo"){val i=upcoming.indexOfFirst{it.optString("id")==id};if(i>=0&&i+1<upcoming.size)update(NativeQueueEdits.move(queue,id,upcoming[i+1].optString("id")));true})
+                    }.onGloballyPositioned{handleBounds[id]=it.boundsInRoot()}.clickable(onClickLabel="Opções desta faixa"){rowMenu=id},contentAlignment=Alignment.Center){Grip(text.copy(alpha=.5f))}
+                    Row(Modifier.weight(1f).fillMaxHeight().combinedClickable(onClickLabel="Reproduzir ${track.optString("title")}",onClick={select(track)},onLongClickLabel="Opções desta faixa",onLongClick={rowMenu=id}),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)){
                         QueueArtwork(track,44);Column(Modifier.weight(1f)){PlayerText(track.optString("title"),text,15,true);PlayerText(track.optString("artist"),text.copy(alpha=.6f),13)}
                     }
-                    Box(Modifier.size(44.dp).semantics{contentDescription="Reordenar ${track.optString("title")}";customActions=listOf(
-                        CustomAccessibilityAction("Mover para cima"){val i=upcoming.indexOfFirst{it.optString("id")==id};if(i>0)update(NativeQueueEdits.move(queue,id,upcoming[i-1].optString("id")));true},
-                        CustomAccessibilityAction("Mover para baixo"){val i=upcoming.indexOfFirst{it.optString("id")==id};if(i>=0&&i+1<upcoming.size)update(NativeQueueEdits.move(queue,id,upcoming[i+1].optString("id")));true},
-                        CustomAccessibilityAction("Remover da fila"){update(NativeQueueEdits.remove(queue,id));true})
-                    } .onGloballyPositioned{handleBounds[id]=it.boundsInRoot()}.clickable(onClickLabel="Opções desta faixa"){rowMenu=id},contentAlignment=Alignment.Center){ToolGlyph("drag",text.copy(alpha=.6f),Modifier.size(18.dp))}
+                    Box(Modifier.size(44.dp).clip(RoundedCornerShape(22.dp)).clickable(role=androidx.compose.ui.semantics.Role.Button,onClickLabel="Tirar ${track.optString("title")} da fila"){update(NativeQueueEdits.remove(queue,id))}.semantics{contentDescription="Tirar ${track.optString("title")} da fila"},contentAlignment=Alignment.Center){
+                        Canvas(Modifier.size(14.dp)){val st=2.dp.toPx();val ink=text.copy(alpha=.6f);drawLine(ink,androidx.compose.ui.geometry.Offset(0f,0f),androidx.compose.ui.geometry.Offset(size.width,size.height),st,StrokeCap.Round);drawLine(ink,androidx.compose.ui.geometry.Offset(size.width,0f),androidx.compose.ui.geometry.Offset(0f,size.height),st,StrokeCap.Round)}
+                    }
                 }
                 }
             }
             item{PlayerToolButton("Adicionar músicas",text){adding=true}}
         }
         Box(Modifier.fillMaxWidth().height(1.dp).background(text.copy(alpha=.1f)))
-        Row(Modifier.fillMaxWidth().height(76.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(14.dp)){
-            Box(Modifier.weight(1f)){PlayerProgress(playback.state.id,playback.state.position,playback.state.duration,text,seek)}
-            PlayerIcon("previous","Anterior",text){action("previous")};PlayerIcon(if(playback.state.playing)"pause" else "play",if(playback.state.playing)"Pausar" else "Reproduzir",text,56,true){action(if(playback.state.playing)"pause" else "play")};PlayerIcon("next","Próxima",text){action("next")}
+        Column(Modifier.fillMaxWidth().padding(top=6.dp,bottom=8.dp)){
+            PlayerProgress(playback.state.id,playback.state.position,playback.state.duration,text,seek)
+            Row(Modifier.fillMaxWidth().height(64.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(28.dp,Alignment.CenterHorizontally)){
+                PlayerIcon("previous","Anterior",text,48){action("previous")};PlayerIcon(if(playback.state.playing)"pause" else "play",if(playback.state.playing)"Pausar" else "Reproduzir",text,56,true){action(if(playback.state.playing)"pause" else "play")};PlayerIcon("next","Próxima",text,48){action("next")}
+            }
         }
     }
     rowMenu?.let{id->NativeToolDialog("Opções da fila",text,base,{rowMenu=null}){
@@ -196,4 +211,9 @@ internal object NativeQueueEdits {
     }
 }
 @Composable private fun QueueArtwork(track:JSONObject,size:Int){val context=LocalContext.current;val art=rememberTrackArt(context,track,192);Box(Modifier.size(size.dp).clip(RoundedCornerShape(9.dp)).background(Color(0xff222222))){art?.let{Image(it.image,null,Modifier.fillMaxSize(),contentScale=ContentScale.Crop)}}}
-@Composable private fun QueuePill(label:String,text:Color,selected:Boolean,click:()->Unit){Box(Modifier.clip(RoundedCornerShape(40.dp)).border(1.dp,text.copy(alpha=if(selected).5f else .15f),RoundedCornerShape(40.dp)).clickable(onClick=click).padding(horizontal=15.dp,vertical=12.dp)){PlayerText(label,if(selected)Color(0xffc4f16d) else text,14,true)}}
+/** Shuffle/repeat as round toggles beside "A seguir" (V2). */
+@Composable private fun QueueToggle(kind:String,label:String,on:Boolean,text:Color,accent:Color,click:()->Unit){
+    Box(Modifier.size(44.dp).clip(RoundedCornerShape(22.dp)).background(if(on)accent.copy(alpha=.14f) else text.copy(alpha=.06f)).border(1.dp,if(on)accent else text.copy(alpha=.12f),RoundedCornerShape(22.dp)).semantics{stateDescription=if(on)"Ligado" else "Desligado"},contentAlignment=Alignment.Center){
+        PlayerIcon(kind,label,if(on)accent else text.copy(alpha=.8f),40,onClick=click)
+    }
+}

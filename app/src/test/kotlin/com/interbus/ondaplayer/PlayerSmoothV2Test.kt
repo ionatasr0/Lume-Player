@@ -129,7 +129,8 @@ class PlayerSmoothV2Test{
   ui.runOnIdle{ui.activity.findViewById<ComposeView>(R.id.onda_compose_lab).setContent{
    PlayerLyricsPanel(ExpandedPlayerState("a","Song","Artist"),null,PlayerLyricText("[00:00]Verse","LRC",false),Color.White,seek={seeks.add(it)},action={actions.add(it)})
   }}
-  ui.onNodeWithContentDescription("Mais opções").performClick();ui.onNodeWithText(".LRC").performClick();ui.onNodeWithContentDescription("Voltar à capa").performClick();assertEquals(listOf("more","lyrics-options","close-lyrics"),actions);assertTrue(seeks.isEmpty())
+  // V2: o X de voltar à capa mora no topo do player (no lugar de Letras); aqui ficam .LRC e Mais opções.
+  ui.onNodeWithContentDescription("Mais opções").performClick();ui.onNodeWithText(".LRC").performClick();ui.onNodeWithContentDescription("Voltar à capa").assertDoesNotExist();assertEquals(listOf("more","lyrics-options"),actions);assertTrue(seeks.isEmpty())
  }
  @Test fun nativeTabMotionDoesNotChangeTheViewportAndHonorsDisabledMotion(){
   ui.runOnIdle{

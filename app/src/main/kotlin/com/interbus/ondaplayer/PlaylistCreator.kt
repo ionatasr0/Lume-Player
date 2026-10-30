@@ -156,9 +156,9 @@ internal class PlaylistEditorState(val open:PlaylistOpen){
     companion object{val OWN=listOf("onda-destaque","onda-escura","onda-clara")}
 }
 
-private val PlFont=FontFamily(Font(R.font.inter,weight=FontWeight.Normal,variationSettings=FontVariation.Settings(FontVariation.weight(400))),Font(R.font.inter,weight=FontWeight.SemiBold,variationSettings=FontVariation.Settings(FontVariation.weight(600))),Font(R.font.inter,weight=FontWeight.Bold,variationSettings=FontVariation.Settings(FontVariation.weight(700))))
-private val PlTitle=FontFamily(Font(R.font.inter_tight,weight=FontWeight.ExtraBold,variationSettings=FontVariation.Settings(FontVariation.weight(800))))
-@Composable private fun PlText(value:String,color:Color,size:Int=15,weight:FontWeight=FontWeight.SemiBold,title:Boolean=false,lines:Int=1,modifier:Modifier=Modifier){
+internal val PlFont=FontFamily(Font(R.font.inter,weight=FontWeight.Normal,variationSettings=FontVariation.Settings(FontVariation.weight(400))),Font(R.font.inter,weight=FontWeight.SemiBold,variationSettings=FontVariation.Settings(FontVariation.weight(600))),Font(R.font.inter,weight=FontWeight.Bold,variationSettings=FontVariation.Settings(FontVariation.weight(700))))
+internal val PlTitle=FontFamily(Font(R.font.inter_tight,weight=FontWeight.ExtraBold,variationSettings=FontVariation.Settings(FontVariation.weight(800))))
+@Composable internal fun PlText(value:String,color:Color,size:Int=15,weight:FontWeight=FontWeight.SemiBold,title:Boolean=false,lines:Int=1,modifier:Modifier=Modifier){
     BasicText(value,modifier,style=TextStyle(color=color,fontSize=size.sp,fontFamily=if(title)PlTitle else PlFont,fontWeight=if(title)FontWeight.ExtraBold else weight,letterSpacing=if(title)(-size*.03).sp else 0.sp,lineHeight=(size*1.25).sp),maxLines=lines,overflow=TextOverflow.Ellipsis)
 }
 
@@ -176,12 +176,12 @@ internal object PlIcons{
 @Composable internal fun PlGlyph(d:String,color:Color,size:Dp=20.dp,stroke:Float=2f,fill:Boolean=false,viewport:Float=24f,modifier:Modifier=Modifier){
     Canvas(modifier.size(size)){val s=this.size.width/viewport;scale(s,pivot=Offset.Zero){drawPath(glyph(d),color,style=if(fill)Fill else Stroke(stroke,cap=StrokeCap.Round,join=StrokeJoin.Round))}}
 }
-@Composable private fun Grip(color:Color){Canvas(Modifier.size(18.dp)){val r=1.6.dp.toPx();for(x in listOf(9f,15f))for(y in listOf(6f,12f,18f))drawCircle(color,r,Offset(x/24f*size.width,y/24f*size.height))}}
+@Composable internal fun Grip(color:Color){Canvas(Modifier.size(18.dp)){val r=1.6.dp.toPx();for(x in listOf(9f,15f))for(y in listOf(6f,12f,18f))drawCircle(color,r,Offset(x/24f*size.width,y/24f*size.height))}}
 
-@Composable private fun RoundButton(label:String,c:PlaylistColors,size:Dp=44.dp,enabled:Boolean=true,click:()->Unit,content:@Composable ()->Unit){
+@Composable internal fun RoundButton(label:String,c:PlaylistColors,size:Dp=44.dp,enabled:Boolean=true,click:()->Unit,content:@Composable ()->Unit){
     Box(Modifier.size(size).clip(CircleShape).background(c.surface).border(1.dp,c.border,CircleShape).clickable(enabled=enabled,role=Role.Button,onClickLabel=label,onClick=click).semantics{contentDescription=label},contentAlignment=Alignment.Center){content()}
 }
-@Composable private fun Pill(text:String,background:Color,ink:Color,height:Dp=44.dp,enabled:Boolean=true,modifier:Modifier=Modifier,border:Color?=null,click:()->Unit,lead:(@Composable ()->Unit)?=null){
+@Composable internal fun Pill(text:String,background:Color,ink:Color,height:Dp=44.dp,enabled:Boolean=true,modifier:Modifier=Modifier,border:Color?=null,click:()->Unit,lead:(@Composable ()->Unit)?=null){
     Row(modifier.height(height).clip(RoundedCornerShape(height/2)).background(background).then(if(border!=null)Modifier.border(1.dp,border,RoundedCornerShape(height/2))else Modifier).clickable(enabled=enabled,role=Role.Button,onClick=click).padding(horizontal=18.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(6.dp,Alignment.CenterHorizontally)){lead?.invoke();PlText(text,ink,15,FontWeight.Bold)}
 }
 

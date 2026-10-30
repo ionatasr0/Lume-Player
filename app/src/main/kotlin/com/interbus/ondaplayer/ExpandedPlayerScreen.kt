@@ -177,7 +177,10 @@ private val PlayerTitleFont=FontFamily(Font(R.font.inter_tight))
                 PlayerText("TOCANDO DE",text.copy(alpha=.65f),10)
                 PlayerText(origin,text,13)
             }
-            if(showLyrics)Box(Modifier.size(48.dp,44.dp).clip(RoundedCornerShape(22.dp)).background(text.copy(alpha=.12f)).clickable(interactionSource=remember{MutableInteractionSource()},indication=null,role=Role.Button,onClickLabel="Letras"){action("lyrics")}.semantics{contentDescription="Letras"},contentAlignment=Alignment.Center){PlayerText("Letras",text,10,true)}else Spacer(Modifier.size(48.dp,44.dp))
+            // Letras e o X de voltar à capa ocupam o mesmo lugar: o dedo que abriu as letras fecha no mesmo ponto.
+            Box(Modifier.size(48.dp,44.dp).clip(RoundedCornerShape(22.dp)).background(text.copy(alpha=.12f)).clickable(interactionSource=remember{MutableInteractionSource()},indication=null,role=Role.Button,onClickLabel=if(showLyrics)"Letras" else "Voltar à capa"){action(if(showLyrics)"lyrics" else "close-lyrics")}.semantics{contentDescription=if(showLyrics)"Letras" else "Voltar à capa"},contentAlignment=Alignment.Center){
+                Crossfade(showLyrics,animationSpec=tween(if(LocalPlayerMotion.current)160 else 0),label="Lyrics toggle"){letters->if(letters)PlayerText("Letras",text,10,true) else Canvas(Modifier.size(16.dp)){val st=2.dp.toPx();drawLine(text,Offset(0f,0f),Offset(size.width,size.height),st,StrokeCap.Round);drawLine(text,Offset(size.width,0f),Offset(0f,size.height),st,StrokeCap.Round)}}
+            }
         }
     }
 }

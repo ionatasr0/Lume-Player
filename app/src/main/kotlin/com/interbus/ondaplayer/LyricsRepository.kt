@@ -115,20 +115,37 @@ internal class LyricsRepository(private val context: Context) : AutoCloseable {
         catch (_: Exception) { warnings.put("Não foi possível ler as letras embutidas deste arquivo."); JSONObject() }
         out.put("synced", embedded.optString("synced")).put("plain", embedded.optString("plain"))
         val folder = folderSource(s)
-        out.put("canReadSibling", folder != null).put("sidecar", "")
-        if(folder==null)out.put("message","Para carregar o .lrc da pasta, autorize a pasta em Pastas ou escolha o arquivo de letra.")
+        // Android 10+: a permissão de áudio (MediaStore) nunca mostra arquivos .lrc, que não são mídia.
+        // Só uma pasta autorizada pelo seletor do Android (árvore SAF) ou, no Android 9 ou anterior, o caminho direto.
+        val legacy = if (folder == null) runCatching { legacySibling(s) }.getOrNull() else null
+        out.put("canReadSibling", folder != null || legacy != null).put("sidecar", legacy.orEmpty())
+        if (folder == null && legacy == null) out.put("message", "Para achar o .lrc ao lado da música, autorize a pasta dela.").put("folderHint", s.relative.trimEnd('/')).put("folderVolume", s.volume)
         if (folder != null) try { out.put("sidecar", sibling(folder.first, folder.second, s.name, force)) }
         catch (e: CancellationException) { throw e }
         catch (_: Exception) { warnings.put("Não foi possível ler o .lrc da pasta. Confira o acesso ou selecione a letra.") }
         return out.put("warnings", warnings)
+    }
+    /** Android 9 ou anterior (ou acesso total ao armazenamento): lê o .lrc direto ao lado do arquivo. */
+    private fun legacySibling(s: Source): String? {
+        if (s.relative.isEmpty() || s.name.lastIndexOf('.') < 1 || !NativeExplorer.safePath(s.relative)) return null
+        if (s.volume.isNotEmpty() && s.volume != "external_primary" && s.volume != "external") return null
+        val dir = File(android.os.Environment.getExternalStorageDirectory(), s.relative)
+        if (!dir.isDirectory || !dir.canRead()) return null
+        val wanted = s.name.substringBeforeLast('.') + ".lrc"
+        val matches = dir.listFiles { f -> f.isFile && f.name.equals(wanted, true) }?.toList() ?: return null
+        val file = matches.singleOrNull() ?: return ""
+        if (file.length() > LyricsMetadata.MAX_TEXT) return ""
+        return file.inputStream().use { LyricsMetadata.clean(LocalLyricsText.decode(LyricsMetadata.limitedText(it))) }
     }
     private fun open(uri: Uri): InputStream = if (uri.scheme == "file") File(uri.path!!).inputStream()
         else context.contentResolver.openInputStream(uri) ?: throw java.io.FileNotFoundException()
 
     /** A MediaStore audio grant alone never grants access to neighboring text files. */
     private fun folderSource(s: Source): Pair<Uri, Uri>? {
+        // A árvore da própria música primeiro; depois qualquer pasta que a pessoa autorizou (inclusive só para letras).
         val declared = s.source?.optString("treeUri").orEmpty()
-        val trees = if (declared.isNotEmpty()) listOf(Uri.parse(declared)) else NativeMusicFiles.readableTrees(context)
+        val granted = context.contentResolver.persistedUriPermissions.filter { it.isReadPermission }.map { it.uri }.filter { NativeMusicFiles.validTree(it) }
+        val trees = (listOfNotNull(declared.takeIf { it.isNotEmpty() }?.let(Uri::parse)) + granted).distinct()
         for (tree in trees) {
             if (!NativeMusicFiles.validTree(tree) || !NativeMusicFiles.hasTreePermission(context, tree)) continue
             val doc = try {
@@ -160,7 +177,9 @@ internal class LyricsRepository(private val context: Context) : AutoCloseable {
                     val docId = c.text(DocumentsContract.Document.COLUMN_DOCUMENT_ID)
                     val candidate = DocumentsContract.buildDocumentUriUsingTree(tree, docId)
                     if (!NativeMusicFiles.belongsToTree(context, tree, candidate)) continue
-                    if (tree.authority == "com.android.externalstorage.documents" && docId.substringBeforeLast('/', "") != parent) continue
+                    // Arquivo na raiz do volume ("primary:letra.lrc") também tem a pasta da música como pai.
+                    val owner = if (docId.contains('/')) docId.substringBeforeLast('/') else docId.substringBefore(':') + ":"
+                    if (tree.authority == "com.android.externalstorage.documents" && owner != parent) continue
                     if (result.length() >= 512) throw java.io.IOException("Muitos arquivos de letras")
                     result.put(JSONObject().put("name", n).put("id", c.text(DocumentsContract.Document.COLUMN_DOCUMENT_ID)).put("size", c.number(DocumentsContract.Document.COLUMN_SIZE)).put("modified", c.number(DocumentsContract.Document.COLUMN_LAST_MODIFIED)))
                 }

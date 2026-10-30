@@ -88,13 +88,13 @@ internal data class PlayerLyricText(val text:String="",val source:String="",val 
             }
             if(!compact)PlayerIcon(if(state.favorite)"heart-filled" else "heart","Favorito",text){action("favorite")}
         }
-        if(!compact)PlayerIcon("more","Mais opções",text){action("more")}
+        // V2: o X de voltar à capa fica no topo, no lugar do botão Letras; aqui ficam .LRC e Mais opções lado a lado.
         Row(Modifier.fillMaxWidth().height(44.dp),verticalAlignment=Alignment.CenterVertically) {
-            if(compact){PlayerIcon("more","Mais opções",text){action("more")};PlayerIcon(if(state.favorite)"heart-filled" else "heart","Favorito",text){action("favorite")}}
+            if(compact)PlayerIcon(if(state.favorite)"heart-filled" else "heart","Favorito",text){action("favorite")}
             else {ToolGlyph("wave",text.copy(alpha=.65f),Modifier.size(18.dp));Spacer(Modifier.width(8.dp))}
             PlayerText("LETRAS",text.copy(alpha=.65f),if(compact)9 else 13,true,Modifier.weight(1f))
-            Box(Modifier.size(48.dp,44.dp).clickable(role=androidx.compose.ui.semantics.Role.Button,onClickLabel="Configurações .LRC"){action("lyrics-options")}.semantics{contentDescription="Configurações .LRC"},contentAlignment=Alignment.Center){PlayerText(".LRC",text,13,true)}
-            PlayerIcon("close","Voltar à capa",text){action("close-lyrics")}
+            Box(Modifier.size(48.dp,44.dp).clickable(role=androidx.compose.ui.semantics.Role.Button,onClickLabel="Letras da música"){action("lyrics-options")}.semantics{contentDescription="Letras da música: arquivo, sincronia e fonte"},contentAlignment=Alignment.Center){PlayerText(".LRC",text,13,true)}
+            PlayerIcon("more","Mais opções",text){action("more")}
         }
         BoxWithConstraints(Modifier.weight(1f).fillMaxWidth().onGloballyPositioned{bounds(it.boundsInRoot())}) {
             val anchor=maxHeight*.25f

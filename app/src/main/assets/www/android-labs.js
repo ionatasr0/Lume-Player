@@ -98,7 +98,18 @@ export function setupLabs({escape=v=>String(v),icon=()=>'',notify=()=>{},doc=doc
     try{x.open(body,{back:showGrid,notify,close:()=>page.close()});}catch(error){showGrid();notify('Este experimento não abriu. Tente de novo.');console.error(error);}
     page.querySelector('.labs-scroll').scrollTop=0;return true;
   }
+  // Android: a página do Labs e o Audio Lab Pro são telas em Kotlin. Os experimentos continuam registrados aqui.
+  const bridge=()=>globalThis.OndaAndroid;
+  const nativeLabs=()=>{try{return bridge()?.composeLabsAvailable?.()===true;}catch{return false;}};
+  function themeColors(){
+    try{const css=getComputedStyle(doc.documentElement);return ['--color-bg','--color-text','--color-surface','--color-surface-2','--color-border','--color-brand','--color-on-brand','--color-home-chip','--color-card-potion','--color-text-2','--color-folder-dashed'].map(name=>{const probe=doc.createElement('span');probe.style.color=css.getPropertyValue(name);doc.body.append(probe);const value=getComputedStyle(probe).color;probe.remove();return value;});}catch{return [];}
+  }
+  function openNative(id){
+    const motion=!!doc.getElementById('settings-animations')?.checked&&!globalThis.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches;
+    try{bridge().composeLabsOpen(JSON.stringify({experiment:typeof id==='string'?id:'',colors:themeColors(),motion}));return true;}catch{return false;}
+  }
   function open(id){
+    if(nativeLabs()&&(!id||id==='audio-lab'||id==='audio-lab-pro'||id==='fade')&&openNative(id))return;
     renderGrid();showGrid();if(!page.open)page.showModal();page.querySelector('.labs-scroll').scrollTop=0;
     if(id)openExperiment(id);else mountFeature();
   }
