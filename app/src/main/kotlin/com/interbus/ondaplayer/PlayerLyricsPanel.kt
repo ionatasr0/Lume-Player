@@ -81,6 +81,9 @@ internal data class PlayerLyricText(val text:String="",val source:String="",val 
     val linesAlpha by animateFloatAsState(if(active<0||positioned)1f else 0f,tween(if(motion)160 else 0),label="Lyrics ready")
     BoxWithConstraints(modifier.fillMaxSize()) {
     val compact=maxHeight<350.dp||maxWidth<280.dp
+    // Horizontal (sem cabeçalho) ou tela baixa: verso menor, mesmo peso 800, para caberem mais linhas sem cortar.
+    val tight=!header||maxHeight<420.dp
+    val verseSize=if(tight)24 else 30;val verseLine=if(tight)31 else 38;val versePad=if(tight)6.dp else 9.dp
     Column(Modifier.fillMaxSize()) {
         // Horizontal: the title and cover are already on the other side, so the lyrics start right away.
         if(header)Row(Modifier.fillMaxWidth().padding(top=if(compact)4.dp else 24.dp,bottom=8.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(16.dp)) {
@@ -97,11 +100,14 @@ internal data class PlayerLyricText(val text:String="",val source:String="",val 
             if(compact&&header)PlayerIcon(if(state.favorite)"heart-filled" else "heart","Favorito",text){action("favorite")}
             else {ToolGlyph("wave",text.copy(alpha=.65f),Modifier.size(18.dp));Spacer(Modifier.width(8.dp))}
             PlayerText("LETRAS",text.copy(alpha=.65f),if(compact)9 else 13,true,Modifier.weight(1f))
+            // Horizontal: Acompanhar/Compartilhar sobe para esta linha e devolve a altura às letras.
+            if(!header)PlayerToolButton(if(!follow)"Acompanhar" else "Compartilhar",text){if(!follow)follow=true else action("share-lyrics")}
             Box(Modifier.size(48.dp,44.dp).clickable(role=androidx.compose.ui.semantics.Role.Button,onClickLabel="Letras da música"){action("lyrics-options")}.semantics{contentDescription="Letras da música: arquivo, sincronia e fonte"},contentAlignment=Alignment.Center){PlayerText(".LRC",text,13,true)}
             PlayerIcon("more","Mais opções",text){action("more")}
         }
         BoxWithConstraints(Modifier.weight(1f).fillMaxWidth().onGloballyPositioned{bounds(it.boundsInRoot())}) {
-            val anchor=maxHeight*.25f
+            // O verso ativo fica abaixo do esmaecido do topo, mesmo em alturas pequenas.
+            val anchor=if(tight)maxHeight*.3f else maxHeight*.25f
             when {
                 lyrics.loading->PlayerText("Carregando letras…",text.copy(alpha=.6f),16)
                 lines.isEmpty()->Column {PlayerText(lyrics.error.ifBlank{"Nenhuma letra disponível para esta música."},text.copy(alpha=.65f),16);PlayerToolButton("Adicionar letra",text){action("lyrics-options")}}
@@ -109,12 +115,12 @@ internal data class PlayerLyricText(val text:String="",val source:String="",val 
                     itemsIndexed(lines){i,line->
                         val color by animateColorAsState(if((i==active&&cue.second)||line.time==null)text else text.copy(alpha=.32f),tween(if(motion)260 else 0,easing=androidx.compose.animation.core.FastOutSlowInEasing),label="Verse emphasis")
                         // Inter Tight is a variable font: the weight must be set as a variation (800), or it stays thin.
-                        BasicText(line.text,style=TextStyle(color=color,fontFamily=PlTitle,fontSize=30.sp,fontWeight=FontWeight.ExtraBold,lineHeight=38.sp,letterSpacing=(-0.4).sp),modifier=Modifier.fillMaxWidth().clickable(interactionSource=remember{androidx.compose.foundation.interaction.MutableInteractionSource()},indication=null,enabled=line.time!=null,onClickLabel="Ir para este verso"){line.time?.let{seek((it-lyrics.shift*1000).toLong().coerceAtLeast(0))};follow=true}.padding(vertical=9.dp))
+                        BasicText(line.text,style=TextStyle(color=color,fontFamily=PlTitle,fontSize=verseSize.sp,fontWeight=FontWeight.ExtraBold,lineHeight=verseLine.sp,letterSpacing=(-0.4).sp),modifier=Modifier.fillMaxWidth().clickable(interactionSource=remember{androidx.compose.foundation.interaction.MutableInteractionSource()},indication=null,enabled=line.time!=null,onClickLabel="Ir para este verso"){line.time?.let{seek((it-lyrics.shift*1000).toLong().coerceAtLeast(0))};follow=true}.padding(vertical=versePad))
                     }
                 }
             }
         }
-        Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.End){PlayerToolButton(if(!follow)"Acompanhar" else "Compartilhar trecho",text){if(!follow)follow=true else action("share-lyrics")}}
+        if(header)Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.End){PlayerToolButton(if(!follow)"Acompanhar" else "Compartilhar trecho",text){if(!follow)follow=true else action("share-lyrics")}}
         PlayerText(lyrics.source,text.copy(alpha=.55f),9,modifier=Modifier.padding(bottom=4.dp))
     }
     }
