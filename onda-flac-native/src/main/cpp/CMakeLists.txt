@@ -20,8 +20,11 @@ set(WITH_ASM OFF CACHE BOOL "" FORCE)
 set(ENABLE_MULTITHREADING OFF CACHE BOOL "" FORCE)
 set(BUILD_SHARED_LIBS OFF CACHE BOOL "" FORCE)
 set(CMAKE_POSITION_INDEPENDENT_CODE ON)
+# xiph.org first, then the official GitHub release of the same tarball (downloads.xiph.org has failed on CI runners).
+# The SHA-256 is checked for whichever URL answers, so the source is byte-identical.
 FetchContent_Declare(flac
     URL https://downloads.xiph.org/releases/flac/flac-1.5.0.tar.xz
+        https://github.com/xiph/flac/releases/download/1.5.0/flac-1.5.0.tar.xz
     URL_HASH SHA256=f2c1c76592a82ffff8413ba3c4a1299b6c7ab06c734dee03fd88630485c2b920
     TLS_VERIFY TRUE)
 # The legacy NDK toolchain reports CMAKE_SYSTEM_VERSION=1 even at API 26.
