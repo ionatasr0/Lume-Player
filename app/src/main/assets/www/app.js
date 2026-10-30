@@ -1515,7 +1515,7 @@ function setupWorkspace() {
   setupNativePlayerChrome({getConfig:()=>({hasTrack:!!current(),initialCollapsed:state.barCollapsed,video:current()?.kind==='video',theme:state.theme,origin:playerBeta?.origin()||'Onda Player',options:{motion:motionAllowed(),background:state.dynamicBackground,coverStyle:playerView.coverStyle}})});
   setupComposePastas();
   // Configurações 2.0: hotbar, estilo do Início e a tela nativa de configurações.
-  setupSettingsV2({actions:{pastas:()=>{if(!openPastasEntry({root:true}))navigation.show('folders',{resetScroll:true});},player:()=>globalThis.__ondaShowPlayer(),labs:()=>globalThis.OndaLabs?.open()}});
+  setupSettingsV2({actions:{pastas:()=>{if(!openPastasEntry({root:true}))navigation.show('folders',{resetScroll:true});},player:()=>globalThis.__ondaShowPlayer(),toggle:()=>togglePlay(),labs:()=>globalThis.OndaLabs?.open()}});
   setupComposeHome();
   setupComposeSettings();
   setupWidgetShelf();
@@ -1713,6 +1713,23 @@ async function handleExternalOpen(){
   toast('Tocando o arquivo aberto de outro app. Ele não entra na sua biblioteca.');
 }
 globalThis.__ondaExternalOpen=()=>{handleExternalOpen();};
+/** Onda Resumido: what its Home and the hotbar player need, read from the same state as the rest of the app. */
+globalThis.__ondaResumidoData=()=>{
+  const now=current(),count=id=>Number.parseInt(document.getElementById(id)?.textContent||'0',10)||0;
+  const recent=(globalThis.__ondaRecentTracks?.(6)||[]).filter(t=>t.kind!=='video'&&t.id!==now?.id).slice(0,4);
+  return {current:now?{id:now.id,title:now.title||'',artist:now.artist||'',artwork:now.artwork||'',playing:!audio.paused&&!audio.ended}:null,
+    counts:{favorites:state.favorites.size,playlists:count('playlist-count'),albums:count('album-count')},
+    recent:recent.map(t=>({id:t.id,title:t.title||'',artist:t.artist||''})),progress:audio.duration>0?audio.currentTime/audio.duration:0};
+};
+globalThis.__ondaResumidoAction=(action,key)=>{
+  if(action==='resume'){if(current())togglePlay();else{const first=globalThis.__ondaRecentTracks?.(1)?.[0];if(first)chooseTrack(first.id,null,false);}}
+  else if(action==='player')globalThis.__ondaShowPlayer();
+  else if(action==='favorites'){navigation.show('files');setFilter('favorites',true);}
+  else if(action==='playlists'){navigation.show('files');setFilter('playlists',true);}
+  else if(action==='albums'){navigation.show('files');setFilter('albums',true);}
+  else if(action==='pastas'){if(!openPastasEntry({root:true}))navigation.show('folders',{resetScroll:true});}
+  else if(action==='recent'&&key){const ids=(globalThis.__ondaRecentTracks?.(12)||[]).map(t=>t.id);if(ids.includes(key))chooseTrack(key,ids,false);}
+};
 globalThis.__ondaShowPlayer=()=>{if(current())setExpanded(true);else toast('Escolha uma música para abrir o player.');};
 /** Configurações 2.0 › Widgets: o widget "Playlists e pastas" mostra até 4 coleções e abre o app nelas. */
 function widgetShelfItems(){

@@ -138,6 +138,9 @@ private fun color(raw: String): Color {
             val welcome=data.optJSONObject("welcome")
             if(welcome?.optBoolean("enabled")==true)HomeWelcome(welcome.optString("name"),text,palette[9],brand,Modifier.padding(top=4.dp))
         }
+        // Configurações 2.0 › Onda Resumido: a simpler Home (continue, four entries, recent songs).
+        val resumido=data.optJSONObject("resumido")?.takeIf{data.optString("style")=="resumido"}
+        if(resumido!=null)HomeResumido(resumido,palette,action) else Column(verticalArrangement=Arrangement.spacedBy(28.dp)){
         Column(verticalArrangement=Arrangement.spacedBy(12.dp)) {
             Row(Modifier.fillMaxWidth().padding(bottom=2.dp),verticalAlignment=Alignment.Bottom,horizontalArrangement=Arrangement.spacedBy(8.dp)) {
                 Label("Pastas",text,30,true)
@@ -200,6 +203,7 @@ private fun color(raw: String): Color {
                 val glass=Path().apply {moveTo(34*sx,8*sy);lineTo(66*sx,8*sy);moveTo(40*sx,8*sy);lineTo(40*sx,42*sy);lineTo(16*sx,92*sy);quadraticTo(12*sx,102*sy,24*sx,102*sy);lineTo(76*sx,102*sy);quadraticTo(88*sx,102*sy,84*sx,92*sy);lineTo(60*sx,42*sy);lineTo(60*sx,8*sy)}
                 drawPath(glass,text,style=Stroke(4*sx))
             }
+        }
         }
     }
 }

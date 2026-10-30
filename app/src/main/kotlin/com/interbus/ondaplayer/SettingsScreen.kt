@@ -246,7 +246,7 @@ internal object SettingsPages {
                         if ("sua" !in s.hotbar) t("Sua Onda saiu da hotbar: um cartão no Início leva até ela.", "Sua Onda left the hotbar: a card on Home takes you there.", "Sua Onda salió de la barra: una tarjeta en Inicio lleva hasta ella.")
                         else t("Quando Sua Onda sair da hotbar, um cartão aparece no Início.", "When Sua Onda leaves the hotbar, a card shows up on Home.", "Cuando Sua Onda salga de la barra, aparece una tarjeta en Inicio.")),
                     web("swipe", t("Deslizar entre as abas", "Swipe between tabs", "Deslizar entre pestañas"), t("Deslize entre as telas da hotbar.", "Swipe between the hotbar screens.", "Desliza entre las pantallas de la barra."), true)
-                )),
+                ), note = if (s.choice(OndaSettings.HOME_STYLE) == "resumido") t("No Onda Resumido a hotbar é fixa: Início, Biblioteca, o player, Labs e Configurações. Seus atalhos voltam ao trocar de estilo.", "In Onda Compact the hotbar is fixed: Home, Library, the player, Labs and Settings. Your shortcuts return when you switch styles.", "En Onda Resumido la barra es fija: Inicio, Biblioteca, el reproductor, Labs y Ajustes. Tus accesos vuelven al cambiar de estilo.") else ""),
                 SSection(t("MOVIMENTO", "MOTION", "MOVIMIENTO"), listOf(
                     web("animations", t("Animações e gracejos", "Animations and flourishes", "Animaciones y detalles"), t("A ondinha dá um oi ao entrar no app.", "The little wave says hi when you open the app.", "La olita saluda al abrir la app."), true),
                     web("launch", t("Abertura animada", "Animated opening", "Apertura animada"), t("A logo e a onda ao abrir o Onda.", "The logo and the wave when Onda opens.", "El logo y la ola al abrir Onda."), true, s.webFlag("animations", true)),
@@ -400,6 +400,8 @@ private val ICONS = mapOf(
     "files" to "M5 4v16M9.5 4v16M14 5l5 15",
     "player" to "M8 5v14l11-7z",
     "settings" to "M4 7h9M19 7h1M4 17h3M13 17h7M16 4.5a2.5 2.5 0 1 1 0 5 2.5 2.5 0 0 1 0-5zM10 14.5a2.5 2.5 0 1 1 0 5 2.5 2.5 0 0 1 0-5z",
+    "pause" to "M8 5v14M16 5v14", "heart" to "M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z",
+    "list" to "M4 6h16M4 12h16M4 18h10", "disc" to "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 10a2 2 0 1 0 0 4 2 2 0 0 0 0-4z",
     "chevron" to "M9 6l6 6-6 6", "back" to "M15 6l-6 6 6 6", "up" to "M6 15l6-6 6 6", "close" to "M6 6l12 12M18 6 6 18", "search" to "M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM20 20l-4-4"
 )
 private val parsed = mutableMapOf<String, Path>()

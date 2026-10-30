@@ -54,14 +54,17 @@ internal class NativePlayerTools(private val activity:OndaPlayerActivity):AutoCl
     private val trimmer=NativeTrimmer(activity){event->activity.runOnUiThread{
         progress=event.optInt("progress").toFloat();status=when(event.optString("type")){"done"->"Trecho salvo: ${event.optString("name")}";"progress"->"Salvando trecho: ${progress.toInt()}%";else->event.optString("message")}
     }}
-    private val picker=activity.registerForActivityResult(ActivityResultContracts.OpenDocument()){uri->val target=activity.pendingLyricsTrack?:lyricId;activity.pendingLyricsTrack=null;if(uri!=null&&MainActivity.validId(target))repository.selected("player-lyrics",target,uri)}
+    // Escolher arquivo: o Android não tem um tipo padrão para .lrc (cada gerenciador informa um diferente, ou nenhum),
+    // então filtrar por "text/*" deixava o .lrc cinza no seletor. Mostra tudo e confere a extensão depois.
+    private val picker=activity.registerForActivityResult(ActivityResultContracts.OpenDocument()){uri->val target=activity.pendingLyricsTrack?:lyricId;activity.pendingLyricsTrack=null
+        if(uri!=null&&MainActivity.validId(target)){if(target==lyricId)lyricPrefs.edit().putString("source:"+target,"user").apply();repository.selected("player-lyrics",target,uri)}}
     // .lrc ao lado da música: a permissão de áudio do Android não mostra arquivos de texto. A pessoa autoriza a pasta
     // (só leitura, guardada pelo Android); isso não adiciona nada à biblioteca, só permite achar as letras.
     private val treePicker=activity.registerForActivityResult(ActivityResultContracts.OpenDocumentTree()){uri->
         if(uri!=null){runCatching{activity.contentResolver.takePersistableUriPermission(uri,Intent.FLAG_GRANT_READ_URI_PERMISSION)}.onFailure{message("O Android não guardou a permissão desta pasta.")};repositoryRead(true)}
     }
     private val lyricActions=object:LyricsSheetActions{
-        override fun chooseFile(){preferSource("user");activity.pendingLyricsTrack=lyricId;picker.launch(arrayOf("text/*","application/octet-stream"))}
+        override fun chooseFile(){activity.pendingLyricsTrack=lyricId;runCatching{picker.launch(arrayOf("*/*"))}.onFailure{message("O seletor de arquivos não está disponível.")}}
         override fun save(text:String){preferSource("user");repository.save("player-lyrics",lyricId,text,"Letra adicionada")}
         override fun useFile(){preferSource("");repository.save("player-lyrics",lyricId,"","Letra adicionada")}
         override fun prefer(source:String)=preferSource(source)

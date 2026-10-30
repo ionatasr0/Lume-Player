@@ -40,7 +40,7 @@ internal data class PlayerLyricText(val text:String="",val source:String="",val 
 }
 
 @Composable internal fun PlayerLyricsPanel(state:ExpandedPlayerState,art:ImageBitmap?,lyrics:PlayerLyricText,text:Color,
-    modifier:Modifier=Modifier,seek:(Long)->Unit,action:(String)->Unit,bounds:(Rect)->Unit={},speed:Float=1f,advancing:Boolean=state.playing) {
+    modifier:Modifier=Modifier,seek:(Long)->Unit,action:(String)->Unit,bounds:(Rect)->Unit={},speed:Float=1f,advancing:Boolean=state.playing,header:Boolean=true) {
     val lines=remember(lyrics.text){PlayerLyrics.parse(lyrics.text)}
     // Interpolate only the presentation clock between real service snapshots. Never seek audio here.
     val clock=remember(state.id){mutableLongStateOf((state.position*1000).toLong())}
@@ -48,7 +48,10 @@ internal data class PlayerLyricText(val text:String="",val source:String="",val 
         val anchor=state.sampledAtMs.takeIf{it>0}?:SystemClock.elapsedRealtime();val start=(state.position*1000).toLong()
         if(lines.firstOrNull()?.time==null){clock.longValue=start;return@LaunchedEffect}
         do{
-            clock.longValue=PlayerLyricClock.position(start,anchor,SystemClock.elapsedRealtime(),speed,advancing,(state.duration*1000).toLong())
+            val next=PlayerLyricClock.position(start,anchor,SystemClock.elapsedRealtime(),speed,advancing,(state.duration*1000).toLong())
+            // A fresh service snapshot can land a few hundred ms behind the interpolated clock. Going back made the
+            // highlight jump to the previous verse and return (the "piscadinha"); while playing, small steps back are ignored.
+            clock.longValue=PlayerLyricClock.steady(clock.longValue,next,advancing)
             if(!advancing)break;delay(32)
         }while(isActive)
     }
@@ -79,7 +82,8 @@ internal data class PlayerLyricText(val text:String="",val source:String="",val 
     BoxWithConstraints(modifier.fillMaxSize()) {
     val compact=maxHeight<350.dp||maxWidth<280.dp
     Column(Modifier.fillMaxSize()) {
-        Row(Modifier.fillMaxWidth().padding(top=if(compact)4.dp else 24.dp,bottom=8.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(16.dp)) {
+        // Horizontal: the title and cover are already on the other side, so the lyrics start right away.
+        if(header)Row(Modifier.fillMaxWidth().padding(top=if(compact)4.dp else 24.dp,bottom=8.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(16.dp)) {
             PlayerArtwork(art,state.title,Modifier.size(if(compact)56.dp else 112.dp),if(compact)56.dp else 112.dp,text)
             Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(8.dp)) {
                 PlayerMarquee(state.title,text,if(compact)18 else 28,true)
@@ -90,7 +94,7 @@ internal data class PlayerLyricText(val text:String="",val source:String="",val 
         }
         // V2: o X de voltar à capa fica no topo, no lugar do botão Letras; aqui ficam .LRC e Mais opções lado a lado.
         Row(Modifier.fillMaxWidth().height(44.dp),verticalAlignment=Alignment.CenterVertically) {
-            if(compact)PlayerIcon(if(state.favorite)"heart-filled" else "heart","Favorito",text){action("favorite")}
+            if(compact&&header)PlayerIcon(if(state.favorite)"heart-filled" else "heart","Favorito",text){action("favorite")}
             else {ToolGlyph("wave",text.copy(alpha=.65f),Modifier.size(18.dp));Spacer(Modifier.width(8.dp))}
             PlayerText("LETRAS",text.copy(alpha=.65f),if(compact)9 else 13,true,Modifier.weight(1f))
             Box(Modifier.size(48.dp,44.dp).clickable(role=androidx.compose.ui.semantics.Role.Button,onClickLabel="Letras da música"){action("lyrics-options")}.semantics{contentDescription="Letras da música: arquivo, sincronia e fonte"},contentAlignment=Alignment.Center){PlayerText(".LRC",text,13,true)}
@@ -103,8 +107,9 @@ internal data class PlayerLyricText(val text:String="",val source:String="",val 
                 lines.isEmpty()->Column {PlayerText(lyrics.error.ifBlank{"Nenhuma letra disponível para esta música."},text.copy(alpha=.65f),16);PlayerToolButton("Adicionar letra",text){action("lyrics-options")}}
                 else->LazyColumn(state=list,modifier=Modifier.fillMaxSize().graphicsLayer{alpha=linesAlpha;compositingStrategy=CompositingStrategy.Offscreen}.drawWithContent{drawContent();drawRect(Brush.verticalGradient(0f to Color.Transparent,.08f to Color.Black,.84f to Color.Black,1f to Color.Transparent),blendMode=BlendMode.DstIn)},contentPadding=PaddingValues(top=anchor,bottom=maxHeight*.75f)) {
                     itemsIndexed(lines){i,line->
-                        val color by animateColorAsState(if((i==active&&cue.second)||line.time==null)text else text.copy(alpha=.3f),tween(if(motion)180 else 0),label="Verse emphasis")
-                        BasicText(line.text,style=TextStyle(color=color,fontFamily=FontFamily(Font(R.font.inter_tight)),fontSize=28.sp,fontWeight=FontWeight.Bold,lineHeight=36.sp),modifier=Modifier.fillMaxWidth().clickable(interactionSource=remember{androidx.compose.foundation.interaction.MutableInteractionSource()},indication=null,enabled=line.time!=null,onClickLabel="Ir para este verso"){line.time?.let{seek((it-lyrics.shift*1000).toLong().coerceAtLeast(0))};follow=true}.padding(vertical=9.dp))
+                        val color by animateColorAsState(if((i==active&&cue.second)||line.time==null)text else text.copy(alpha=.32f),tween(if(motion)260 else 0,easing=androidx.compose.animation.core.FastOutSlowInEasing),label="Verse emphasis")
+                        // Inter Tight is a variable font: the weight must be set as a variation (800), or it stays thin.
+                        BasicText(line.text,style=TextStyle(color=color,fontFamily=PlTitle,fontSize=30.sp,fontWeight=FontWeight.ExtraBold,lineHeight=38.sp,letterSpacing=(-0.4).sp),modifier=Modifier.fillMaxWidth().clickable(interactionSource=remember{androidx.compose.foundation.interaction.MutableInteractionSource()},indication=null,enabled=line.time!=null,onClickLabel="Ir para este verso"){line.time?.let{seek((it-lyrics.shift*1000).toLong().coerceAtLeast(0))};follow=true}.padding(vertical=9.dp))
                     }
                 }
             }

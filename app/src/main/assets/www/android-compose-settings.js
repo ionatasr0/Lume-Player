@@ -113,13 +113,45 @@ export function applyHotbar(doc,items,actions){
   nav.dataset.count=String(order.length);
 }
 
+/** Onda Resumido: fixed hotbar (Início, Biblioteca, player, Labs, Configurações). The player lives in the bar. */
+export const RESUMIDO_HOTBAR=['home','files','player','labs','settings'];
+const PLAY_ICON='<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 4.5v15l12-7.5z"/></svg>';
+const PAUSE_ICON='<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6" y="5" width="4" height="14" rx="1.2"/><rect x="14" y="5" width="4" height="14" rx="1.2"/></svg>';
+export function renderPlayerPill(doc,data,actions){
+  let pill=doc.getElementById('nav-player-pill');
+  if(!pill){
+    pill=doc.createElement('div');pill.id='nav-player-pill';pill.className='nav-player-pill';
+    pill.innerHTML='<button type="button" class="nav-player-open"><img alt="" class="nav-player-cover"><span class="nav-player-text"><strong></strong><small></small></span></button><button type="button" class="nav-player-toggle"></button><span class="nav-player-progress" aria-hidden="true"><span></span></span>';
+    pill.querySelector('.nav-player-open').addEventListener('click',()=>actions?.player?.());
+    pill.querySelector('.nav-player-toggle').addEventListener('click',()=>actions?.toggle?.());
+  }
+  const now=data?.current;
+  const open=pill.querySelector('.nav-player-open'),toggle=pill.querySelector('.nav-player-toggle'),cover=pill.querySelector('.nav-player-cover');
+  const title=now?.title||'Escolha uma música',artist=now?.artist||'Onda';
+  if(pill.querySelector('strong').textContent!==title)pill.querySelector('strong').textContent=title;
+  if(pill.querySelector('small').textContent!==artist)pill.querySelector('small').textContent=artist;
+  const art=now?.artwork||'assets/icon-512.png';if(cover.getAttribute('src')!==art)cover.setAttribute('src',art);
+  open.setAttribute('aria-label',now?`Abrir o player: ${title}, ${artist}`:'Abrir o player');
+  const playing=!!now?.playing;
+  if(toggle.dataset.playing!==String(playing)){toggle.dataset.playing=String(playing);toggle.innerHTML=playing?PAUSE_ICON:PLAY_ICON;toggle.setAttribute('aria-label',playing?'Pausar':'Reproduzir');}
+  const fraction=Number.isFinite(data?.progress)?Math.max(0,Math.min(1,data.progress)):0;
+  pill.querySelector('.nav-player-progress>span').style.width=(fraction*100).toFixed(1)+'%';
+  return pill;
+}
+
 export function setupSettingsV2({doc=document,win=window,bridge=win.OndaAndroid,actions={}}={}){
   const read=()=>{try{return JSON.parse(bridge?.settingsV2?.()||'{}');}catch{return {};}};
   let value=read();
   function apply(next){
     value=next||read();
-    applyHotbar(doc,value.hotbar||['sua','home','files','settings'],actions);
     const style=['pastas','classico','resumido'].includes(value.homeStyle)?value.homeStyle:'pastas';
+    const resumido=style==='resumido',nav=doc.getElementById('onda-navigation');
+    applyHotbar(doc,resumido?RESUMIDO_HOTBAR:(value.hotbar||['sua','home','files','settings']),actions);
+    nav?.classList.toggle('nav-resumido',resumido);
+    // Resumido: the player shortcut becomes the player itself (cover, title and play), in the hotbar's middle.
+    const shortcut=doc.getElementById('nav-shortcut-player');
+    if(resumido&&nav){const pill=renderPlayerPill(doc,win.__ondaResumidoData?.(),actions);if(shortcut){shortcut.hidden=true;shortcut.after(pill);}else nav.append(pill);pill.hidden=false;}
+    else doc.getElementById('nav-player-pill')?.setAttribute('hidden','');
     doc.body.dataset.homeStyle=style;
     doc.body.classList.toggle('sua-onda-home',value.suaOndaHome!==false&&!(value.hotbar||[]).includes('sua'));
     win.__ondaHomeRefresh?.();
@@ -128,6 +160,8 @@ export function setupSettingsV2({doc=document,win=window,bridge=win.OndaAndroid,
   win.__ondaSettingsChanged=next=>{
     apply(next);
   };
+  // The pill follows the music; a light refresh is cheaper than wiring every player event, and stops off Resumido.
+  const pillTimer=win.setInterval(()=>{if(doc.body.dataset.homeStyle==='resumido'&&!doc.hidden)renderPlayerPill(doc,win.__ondaResumidoData?.(),actions);},700);
   apply(value);
-  return {apply,get value(){return value;}};
+  return {apply,get value(){return value;},destroy(){win.clearInterval(pillTimer);}};
 }

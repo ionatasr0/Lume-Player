@@ -47,7 +47,7 @@ import androidx.compose.ui.unit.dp
                     PlText(when (id) {
                         "pastas" -> t("Pastas e Labs no Início (atual).", "Folders and Labs on Home (current).", "Carpetas y Labs en Inicio (actual).")
                         "classico" -> t("Cards grandes, músicas, playlists e pastas favoritas.", "Big cards, songs, playlists and favorite folders.", "Tarjetas grandes, canciones, listas y carpetas favoritas.")
-                        else -> t("Player na hotbar, sem miniplayer.", "Player in the hotbar, no mini player.", "Reproductor en la barra, sin minirreproductor.")
+                        else -> t("Player e Labs na hotbar, sem miniplayer.", "Player and Labs in the hotbar, no mini player.", "Reproductor y Labs en la barra, sin minirreproductor.")
                     }, c.muted, 11, FontWeight.Normal, lines = 4)
                 }
             }

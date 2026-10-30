@@ -88,3 +88,27 @@ test('the APK side wires settings, icons, widgets and service hooks without touc
   assert.match(read('assets/www/android-native-chrome.js'),/homeStyle!=='resumido'/,'Resumido has no native miniplayer');
   const app=read('assets/www/app.js');assert.match(app,/setupComposeSettings\(\)/);assert.match(app,/__ondaWidgetShelfOpen/);
 });
+
+test('Onda Resumido: fixed hotbar with the player inside it and Labs, without touching the saved shortcuts',async()=>{
+  const {setupSettingsV2,RESUMIDO_HOTBAR}=await import('../app/src/main/assets/www/android-compose-settings.js');
+  const dom=new JSDOM('<body><nav id="onda-navigation"><button id="nav-sua-onda"></button><button id="section-home"></button><button id="section-files"></button><button id="section-settings"></button></nav></body>');
+  const win=dom.window,doc=win.document,calls=[];
+  let now={current:{id:'t1',title:'This Song',artist:'Conan Gray',artwork:'art.jpg',playing:true},progress:.5};
+  win.__ondaResumidoData=()=>now;
+  const stored={homeStyle:'resumido',hotbar:['sua','home','files','settings']};
+  const v2=setupSettingsV2({doc,win,bridge:{settingsV2:()=>JSON.stringify(stored)},actions:{player:()=>calls.push('player'),toggle:()=>calls.push('toggle'),labs:()=>calls.push('labs')}});
+  try{
+    assert.deepEqual(RESUMIDO_HOTBAR,['home','files','player','labs','settings']);
+    const visible=[...doc.getElementById('onda-navigation').children].filter(e=>!e.hidden).map(e=>e.id);
+    assert.deepEqual(visible,['section-home','section-files','nav-player-pill','nav-shortcut-labs','section-settings']);
+    const pill=doc.getElementById('nav-player-pill');
+    assert.equal(pill.querySelector('strong').textContent,'This Song');assert.equal(pill.querySelector('.nav-player-toggle').getAttribute('aria-label'),'Pausar');
+    assert.equal(pill.querySelector('.nav-player-progress>span').style.width,'50.0%');
+    pill.querySelector('.nav-player-toggle').click();pill.querySelector('.nav-player-open').click();doc.getElementById('nav-shortcut-labs').click();
+    assert.deepEqual(calls,['toggle','player','labs']);
+    assert.equal(doc.getElementById('nav-sua-onda').hidden,true);
+    win.__ondaSettingsChanged({homeStyle:'pastas',hotbar:['sua','home','files','settings']});
+    assert.equal(doc.getElementById('nav-player-pill').hidden,true);assert.equal(doc.getElementById('nav-sua-onda').hidden,false);
+    assert.equal(stored.hotbar.join(),'sua,home,files,settings','the saved shortcuts are untouched');
+  }finally{v2.destroy();}
+});

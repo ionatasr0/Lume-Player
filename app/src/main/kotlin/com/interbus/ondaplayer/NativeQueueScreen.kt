@@ -112,7 +112,7 @@ internal object NativeQueueEdits {
     var listCoordinates by remember{mutableStateOf<androidx.compose.ui.layout.LayoutCoordinates?>(null)}
     val liveTrackId=playback.state.id
     val accent=Color(0xffc4f16d)
-    Column(Modifier.fillMaxSize().background(base).padding(horizontal=16.dp)){
+    val headerPart:@Composable ColumnScope.()->Unit={
         // V2: voltar · Fila · Limpar
         Row(Modifier.fillMaxWidth().padding(top=10.dp,bottom=14.dp).height(44.dp),verticalAlignment=Alignment.CenterVertically){
             Box(Modifier.size(44.dp).clip(RoundedCornerShape(22.dp)).background(text.copy(alpha=.08f)).border(1.dp,text.copy(alpha=.1f),RoundedCornerShape(22.dp)),contentAlignment=Alignment.Center){PlayerIcon("down","Voltar ao player",text,40){close()}}
@@ -122,6 +122,8 @@ internal object NativeQueueEdits {
                 PlayerText("Limpar",if(upcoming.isNotEmpty())text else text.copy(alpha=.35f),13,true)
             }
         }
+    }
+    val nowPart:@Composable ColumnScope.()->Unit={
         AnimatedContent(playback,contentKey={it.state.id},transitionSpec={fadeIn(tween(if(motion)220 else 0)) togetherWith fadeOut(tween(if(motion)180 else 0))},label="Queue current track"){playback->
         Row(Modifier.fillMaxWidth().height(80.dp).clip(RoundedCornerShape(22.dp)).background(lerp(base,text,.12f)).combinedClickable(enabled=playback.state.id==liveTrackId,onClick={select(playback.track)},onLongClickLabel="Adicionar músicas à fila",onLongClick={adding=true}).padding(start=12.dp,end=16.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(14.dp)){
             QueueArtwork(playback.track,56)
@@ -129,6 +131,8 @@ internal object NativeQueueEdits {
             ToolGlyph(if(playback.state.playing)"wave" else "queue",text,Modifier.size(20.dp))
         }
         }
+    }
+    val upNextPart:@Composable ColumnScope.()->Unit={
         Row(Modifier.fillMaxWidth().padding(top=16.dp,bottom=6.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){
             Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(1.dp)){
                 PlayerText("A seguir",text,17,true)
@@ -137,6 +141,8 @@ internal object NativeQueueEdits {
             QueueToggle("shuffle","Aleatório",playback.state.shuffle,text,accent){action("shuffle")}
             QueueToggle(if(playback.state.repeat=="one")"repeat-one" else "repeat",if(playback.state.repeat=="one")"Repetir faixa" else "Repetir fila",playback.state.repeat!="off",text,accent){action("repeat")}
         }
+    }
+    val listPart:@Composable ColumnScope.()->Unit={
         if(upcoming.isEmpty())PlayerText("A fila está vazia. Toque longo numa música para adicionar.",text.copy(alpha=.6f),14,modifier=Modifier.padding(vertical=24.dp))
         LazyColumn(state=list,modifier=Modifier.weight(1f).onGloballyPositioned{listCoordinates=it}.pointerInput(Unit){
             awaitEachGesture{
@@ -182,6 +188,8 @@ internal object NativeQueueEdits {
             }
             item{PlayerToolButton("Adicionar músicas",text){adding=true}}
         }
+    }
+    val transportPart:@Composable ColumnScope.()->Unit={
         Box(Modifier.fillMaxWidth().height(1.dp).background(text.copy(alpha=.1f)))
         Column(Modifier.fillMaxWidth().padding(top=6.dp,bottom=8.dp)){
             PlayerProgress(playback.state.id,playback.state.position,playback.state.duration,text,seek)
@@ -189,6 +197,16 @@ internal object NativeQueueEdits {
                 PlayerIcon("previous","Anterior",text,48){action("previous")};PlayerIcon(if(playback.state.playing)"pause" else "play",if(playback.state.playing)"Pausar" else "Reproduzir",text,56,true){action(if(playback.state.playing)"pause" else "play")};PlayerIcon("next","Próxima",text,48){action("next")}
             }
         }
+    }
+    // Horizontal V2: what plays now and the controls on the left; the list uses the whole height on the right.
+    BoxWithConstraints(Modifier.fillMaxSize().background(base)){
+        if(maxWidth>maxHeight&&maxWidth>=560.dp){
+            Row(Modifier.fillMaxSize()){
+                Column(Modifier.width(340.dp).fillMaxHeight().padding(horizontal=16.dp)){headerPart();nowPart();Spacer(Modifier.weight(1f));transportPart()}
+                Box(Modifier.width(1.dp).fillMaxHeight().background(text.copy(alpha=.08f)))
+                Column(Modifier.weight(1f).fillMaxHeight().padding(horizontal=16.dp)){upNextPart();listPart()}
+            }
+        }else Column(Modifier.fillMaxSize().padding(horizontal=16.dp)){headerPart();nowPart();upNextPart();listPart();transportPart()}
     }
     rowMenu?.let{id->NativeToolDialog("Opções da fila",text,base,{rowMenu=null}){
         PlayerToolButton("Mover para cima",text){val i=upcoming.indexOfFirst{it.optString("id")==id};if(i>0)update(NativeQueueEdits.move(queue,id,upcoming[i-1].optString("id")));rowMenu=null}

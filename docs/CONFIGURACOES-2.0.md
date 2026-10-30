@@ -140,3 +140,15 @@ As mudanças só somam código e só leem as preferências novas. Media3, MediaS
    - as cores do tema ficam em cache no Início e nas Configurações, em vez de 11 medições de estilo a cada atualização;
    - o miniplayer ignora mudanças de estilo longe dele;
    - as Configurações não reagem mais a cada texto que muda na tela.
+
+## Horizontal, Onda Resumido e letras (30/10, tarde)
+- **Player horizontal:** a capa fica à esquerda e os controles à direita. Com as letras abertas, os controles vão para a esquerda e as letras ocupam a direita, embaixo do botão Letras/X.
+- **Fila horizontal:** o que toca e os controles ficam à esquerda; a lista usa toda a altura à direita.
+- **Onda Resumido:**
+  - a hotbar é fixa: Início, Biblioteca, o player, Labs e Configurações;
+  - o player mostra capa, nome, play/pause e progresso, e abre o player completo;
+  - o Início tem Continuar, quatro entradas e as tocadas há pouco;
+  - os atalhos da hotbar que a pessoa salvou voltam ao trocar de estilo.
+- **Letras:** Inter Tight 800, em 30 sp.
+  - A "piscadinha" vinha do relógio das letras: um retrato do serviço chegando atrasado fazia o verso voltar por um instante. Agora, durante a reprodução, recuos menores que 0,7 s são ignorados.
+- **.lrc:** "Escolher arquivo" filtrava por `text/*`, e o Android não dá esse tipo ao .lrc, então o arquivo aparecia cinza no seletor. Agora o seletor mostra tudo e a extensão é conferida depois. Cancelar a escolha não muda mais a fonte da letra.

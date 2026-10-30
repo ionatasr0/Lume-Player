@@ -71,6 +71,10 @@ class SettingsV2RulesTest {
         assertEquals(40_000L, HoldPolicy.seekTarget(30_000, 200_000, 10, forward = true))
         assertEquals(0L, HoldPolicy.seekTarget(4_000, 200_000, 10, forward = false))
         assertEquals(199_000L, HoldPolicy.seekTarget(195_000, 200_000, 10, forward = true))
+        // Lyrics clock: a snapshot a little behind never moves the highlight back while playing (no "piscadinha").
+        assertEquals(10_500L, PlayerLyricClock.steady(10_500, 10_100, advancing = true))
+        assertEquals(9_000L, PlayerLyricClock.steady(10_500, 9_000, advancing = true))
+        assertEquals(10_100L, PlayerLyricClock.steady(10_500, 10_100, advancing = false))
     }
 
     @Test fun widgetStyleAndUpNext() {

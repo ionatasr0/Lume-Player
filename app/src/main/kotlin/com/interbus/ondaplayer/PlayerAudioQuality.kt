@@ -17,9 +17,11 @@ internal object PlayerAudioQuality {
 
 internal object PlayerLyricClock {
     fun position(start:Long,sampledAt:Long,now:Long,speed:Float,advancing:Boolean,duration:Long=0):Long {
-        val elapsed=if(advancing&&sampledAt>0)(now-sampledAt).coerceIn(0,1500) else 0L
+        val elapsed=if(advancing&&sampledAt>0)(now-sampledAt).coerceIn(0,3000) else 0L
         val rate=speed.takeIf{it.isFinite()&&it>0}?.coerceIn(.25f,4f)?:1f
         val value=(start+(elapsed*rate).toLong()).coerceAtLeast(0)
         return if(duration>0)value.coerceAtMost(duration)else value
     }
+    /** While playing, a step back of less than 700 ms is the snapshot catching up, not a seek: keep the clock steady. */
+    fun steady(current:Long,next:Long,advancing:Boolean):Long=if(advancing&&next<current&&current-next<700)current else next
 }

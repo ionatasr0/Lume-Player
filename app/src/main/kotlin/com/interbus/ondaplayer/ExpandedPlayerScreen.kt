@@ -161,10 +161,21 @@ private val PlayerTitleFont=FontFamily(Font(R.font.inter_tight))
                     }
                 }
             }
-            if(landscape){Row(Modifier.weight(1f).fillMaxWidth().padding(bottom=12.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(28.dp)){
-                artwork(Modifier.weight(1f).fillMaxHeight(),minOf(300.dp,availableHeight-76.dp))
-                PlayerDetails(state,nextArt,text,background,compact,Modifier.weight(1.15f),onAction,onSeek,lyrics==null,trackDeck,previous,next){seekBounds=it.translate(-rootInRoot)}
-            }}else{
+            if(landscape){
+                // Horizontal V2: cover on the left, controls on the right. With lyrics the controls move left and the
+                // lyrics take the right side, under the Letras/X button that opened them.
+                Crossfade(lyrics!=null,Modifier.weight(1f).fillMaxWidth(),animationSpec=tween(if(enabled)240 else 0),label="Landscape lyrics"){showLyrics->
+                    Row(Modifier.fillMaxSize().padding(bottom=12.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(28.dp)){
+                        if(showLyrics){
+                            PlayerDetails(state,nextArt,text,background,true,Modifier.weight(1f),onAction,onSeek,true,trackDeck,previous,next){seekBounds=it.translate(-rootInRoot)}
+                            PlayerLyricsPanel(state,art,lyrics?:PlayerLyricText(),text,Modifier.weight(1.15f).fillMaxHeight(),onSeek,onAction,bounds={lyricsBounds=it.translate(-rootInRoot)},speed=lyricsSpeed,advancing=lyricsAdvancing,header=false)
+                        }else{
+                            artwork(Modifier.weight(1f).fillMaxHeight(),minOf(300.dp,availableHeight-76.dp))
+                            PlayerDetails(state,nextArt,text,background,compact,Modifier.weight(1.15f),onAction,onSeek,true,trackDeck,previous,next){seekBounds=it.translate(-rootInRoot)}
+                        }
+                    }
+                }
+            }else{
                 artwork(Modifier.weight(1f).fillMaxWidth(),minOf(300.dp,availableWidth-40.dp,(availableHeight-340.dp).coerceAtLeast(64.dp)))
                 PlayerDetails(state,nextArt,text,background,false,Modifier.fillMaxWidth().padding(bottom=16.dp),onAction,onSeek,lyrics==null,trackDeck,previous,next){seekBounds=it.translate(-rootInRoot)}
             }
