@@ -31,6 +31,10 @@ internal class PlayerLibraryStore private constructor(context:Context):SQLiteOpe
     @Synchronized fun ready()=meta("ready")=="1"
     @Synchronized fun catalog():List<JSONObject> = cachedCatalog?:rows("catalog").also{cachedCatalog=it}
     @Synchronized fun track(id:String):JSONObject? = catalog().firstOrNull{it.optString("id")==id}?.let{JSONObject(it.toString())}
+    /** Temporary Explorer/open-with rows are presentation metadata, never durable playlist identities. */
+    @Synchronized fun playlistCatalog():List<JSONObject> = catalog().filterNot{
+        it.optBoolean("preview")||it.optBoolean("external")||it.optString("id").let{id->id.startsWith(ExternalOpen.PREFIX)&&!NativeMusicFiles.referenced(androidContext,id)}
+    }
     @Synchronized fun playlists():List<JSONObject> = if(ready())rows("playlists") else emptyList()
     @Synchronized fun playlist(id:String):JSONObject? = if(ready())row("playlists",id) else null
     /** Editor writes are atomic with their imported track metadata. A deleted playlist is never recreated. */
@@ -93,7 +97,14 @@ internal class PlayerLibraryStore private constructor(context:Context):SQLiteOpe
                 val id=data.optString("id");val existing=if(id.isNotBlank())row("playlists",id) else null
                 require(id.isBlank()||existing!=null){"Playlist não encontrada."}
                 val record=existing?:JSONObject().put("id",UUID.randomUUID().toString()).put("name",data.getString("name")).put("trackIds",JSONArray()).put("createdAt",System.currentTimeMillis())
-                val ids=record.optJSONArray("trackIds")?:JSONArray();val trackId=data.getString("trackId");if((0 until ids.length()).none{ids.optString(it)==trackId})ids.put(trackId)
+                val ids=record.optJSONArray("trackIds")?:JSONArray();var trackId=data.getString("trackId")
+                if(trackId.startsWith(ExternalOpen.PREFIX)&&!NativeMusicFiles.referenced(androidContext,trackId)){
+                    val uri=ExternalOpen.uri(trackId)?.toString()?:track(trackId)?.optJSONObject("nativeSource")?.optString("uri")
+                    val permanent=uri?.takeIf{it.isNotBlank()}?.let{source->playlistCatalog().firstOrNull{it.optJSONObject("nativeSource")?.optString("uri")==source}}
+                    check(permanent!=null){"Adicione esta faixa à Biblioteca em Pastas antes de guardá-la na playlist."}
+                    trackId=permanent.getString("id")
+                }
+                if((0 until ids.length()).none{ids.optString(it)==trackId})ids.put(trackId)
                 record.put("trackIds",ids).put("updatedAt",System.currentTimeMillis()).put("nativeRevision",record.optLong("nativeRevision",0)+1)
                 replace("playlists",clean(record));out.put("record",record)
             };revision++}

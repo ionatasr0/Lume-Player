@@ -14,7 +14,7 @@ internal class NativePlaylistRepository(
     suspend fun save(id:String,original:JSONObject?,name:String,items:JSONArray,cover:JSONObject):JSONObject {
         require(name.trim().isNotEmpty()){"Dê um nome para a sua playlist."}
         require(items.length() in 1..50000){"Escolha pelo menos uma faixa."}
-        val known=store.catalog().mapNotNull{r->r.optJSONObject("nativeSource")?.optString("uri")?.takeIf{it.isNotBlank()}?.let{it to r}}.toMap()
+        val known=store.playlistCatalog().mapNotNull{r->r.optJSONObject("nativeSource")?.optString("uri")?.takeIf{it.isNotBlank()}?.let{it to r}}.toMap()
         val pending=linkedMapOf<String,JSONObject>()
         for(i in 0 until items.length()){
             val item=items.getJSONObject(i)

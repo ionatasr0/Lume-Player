@@ -13,7 +13,7 @@ class Element{listeners=new Map();value='';hidden=false;disabled=false;innerHTML
 function harness(){
   const elements=new Map();const $=id=>{if(!elements.has(id))elements.set(id,new Element());return elements.get(id);};
   globalThis.document={getElementById:$};
-  const tracks=[{id:'a',title:'Asa branca',artist:'Luiz Gonzaga',duration:164,nativeSource:{uri:'content://a'}},{id:'b',title:'Xote',artist:'Trio',duration:171}];
+  const tracks=[{id:'a',title:'Asa branca',artist:'Luiz Gonzaga',duration:164,nativeSource:{uri:'content://a'}},{id:'b',title:'Xote',artist:'Trio',duration:171},{id:'ext-temporary',title:'Temporária',external:true},{id:'preview',title:'Prévia',preview:true}];
   const opened=[],replies=[],persisted=[],imported=[],selected=[],plays=[];
   const bridge={composePlaylistAvailable:()=>true,composePlaylistOpen:raw=>opened.push(JSON.parse(raw)),composePlaylistResult:raw=>replies.push(JSON.parse(raw))};
   const ui=setupPlaylists({getTracks:()=>tracks,getFilter:()=>'playlists',escape:String,icon:()=>'',notify(){},
@@ -79,3 +79,4 @@ test('welcome is optional: off by default, switch in Configurações, Início gr
   assert.match(home,/welcome:header\?\(win\.__ondaWelcomeState\?\.\(\)\|\|null\):null/);
   assert.match(home,/action==='search'\)doc\.getElementById\('home-search'\)/);
 });
+

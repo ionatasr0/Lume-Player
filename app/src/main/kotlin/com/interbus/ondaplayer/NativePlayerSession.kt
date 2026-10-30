@@ -75,7 +75,7 @@ internal class NativePlayerSession private constructor(private val context:Conte
     @Synchronized fun release(){observers=(observers-1).coerceAtLeast(0);if(observers==0){job?.cancel();job=null}}
     private val commands=kotlinx.coroutines.channels.Channel<Pair<String,JSONObject>>(kotlinx.coroutines.channels.Channel.UNLIMITED)
     init {scope.launch{for((action,data)in commands)runCatching{
-        if(action=="queue"&&data.has("queue")){val queue=data.getJSONArray("queue");NativeModeStore.shuffle(context,data.optBoolean("shuffle"),(0 until queue.length()).map{queue.getJSONObject(it).optString("id")})}
+        if(data.has("queue")&&(action=="queue"||action=="play"&&data.has("shuffle"))){val queue=data.getJSONArray("queue");NativeModeStore.shuffle(context,data.optBoolean("shuffle"),(0 until queue.length()).map{queue.getJSONObject(it).optString("id")})}
         if(action=="favorite")NativeModeStore.favorite(context,data.optString("id"),data.optBoolean("favorite"))
         withContext(Dispatchers.Main.immediate){
             val service=PlaybackService.instance
@@ -102,7 +102,7 @@ internal class NativePlayerSession private constructor(private val context:Conte
         val queue=tracks.filter{MainActivity.validId(it.optString("id"))}.distinctBy{it.optString("id")}
         if(queue.isEmpty())return
         selection=null;directSelection=true;motionHint=0;motionTarget=queue.first().optString("id")
-        commands.trySend("play" to JSONObject().put("action","play").put("track",queue.first()).put("queue",JSONArray(queue)).put("repeat",state.value.state.repeat).put("temporary",false))
+        commands.trySend("play" to JSONObject().put("action","play").put("track",queue.first()).put("queue",JSONArray(queue)).put("repeat",state.value.state.repeat).put("shuffle",false).put("temporary",false))
     }
     fun playTrack(track:JSONObject,direction:Int=0){
         if(!MainActivity.validId(track.optString("id")))return

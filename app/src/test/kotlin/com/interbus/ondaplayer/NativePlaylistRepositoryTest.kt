@@ -67,4 +67,13 @@ class NativePlaylistRepositoryTest {
         try{store.savePlaylist(invalid,null,listOf(track("a","content://a"),track("../invalid","content://bad")));fail("Invalid track accepted")}catch(_:IllegalArgumentException){}
         assertEquals(before,store.playlists().size);assertNull(store.track("a"))
     }
+    @Test fun temporaryExplorerIdentityMustBeImportedBeforeItEntersANativePlaylist()=runBlocking {
+        call("catalog",JSONObject().put("records",JSONArray().put(track("ext-preview","content://preview"))))
+        val repo=NativePlaylistRepository(store){entries->assertEquals("content://preview",entries.getJSONObject(0).getString("uri"));listOf(track("explorer-permanent","content://preview"))}
+        val saved=repo.save("p",null,"Durável",JSONArray().put(JSONObject().put("entry",JSONObject().put("uri","content://preview"))),keep)
+        assertEquals("[\"explorer-permanent\"]",saved.getJSONArray("trackIds").toString())
+        assertTrue(store.track("explorer-permanent")!!.getBoolean("nativePlaylistImport"))
+        val add=JSONObject(store.command("add",JSONObject().put("id","p").put("trackId","ext-unregistered").toString()))
+        assertFalse(add.getBoolean("ok"));assertEquals(saved.toString(),store.playlist("p")!!.toString())
+    }
 }

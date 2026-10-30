@@ -85,7 +85,7 @@ export function setupPlaylists({getTracks,getFilter,persist,erase,notify,onChang
     const motion=!!document.getElementById('settings-animations')?.checked&&!globalThis.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches;
     const payload={editing:!!original,id:original?.id||'',name:original?.name||'',coverTemplate:original?.coverTemplate||'',hasPhoto:!!original?.cover,coverColors:template?{bg:hex6(template.bg),ink:hex6(template.ink)}:null,
       trackIds:original?[...original.trackIds]:trackId?[trackId]:[],motion,colors:themeColors(),
-      tracks:getTracks().filter(t=>t&&typeof t.id==='string'&&!t.preview).map(t=>({id:t.id,title:t.title||'',artist:t.artist||'',album:t.album||'',duration:Number(t.duration)||0,uri:t.nativeSource?.uri||''}))};
+      tracks:getTracks().filter(t=>t&&typeof t.id==='string'&&!t.preview&&!t.external).map(t=>({id:t.id,title:t.title||'',artist:t.artist||'',album:t.album||'',duration:Number(t.duration)||0,uri:t.nativeSource?.uri||''}))};
     try{bridge().composePlaylistOpen(JSON.stringify(payload));return true;}catch{return false;}
   }
   async function nativeCommand(value){
@@ -239,3 +239,4 @@ export function setupPlaylists({getTracks,getFilter,persist,erase,notify,onChang
     forgetTrack(id){records=records.map(record=>({...record,trackIds:record.trackIds.filter(trackId=>trackId!==id)}));onChange();}
   };
 }
+

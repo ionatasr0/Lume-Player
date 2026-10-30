@@ -58,8 +58,8 @@ class ComposePlaylistHost internal constructor(private val activity:ComponentAct
                 check(store.ready()){"Aguarde a importação das playlists da biblioteca."}
                 val value=JSONObject(raw)
                 val record=if(value.optBoolean("editing"))store.playlist(value.optString("id"))?:error("Essa playlist não existe mais.") else null
-                val tracks=store.catalog().associateBy{it.optString("id")}.toMutableMap()
-                for(track in value.optJSONArray("tracks")?.objects().orEmpty())tracks.putIfAbsent(track.optString("id"),track)
+                val tracks=store.playlistCatalog().associateBy{it.optString("id")}.toMutableMap()
+                for(track in value.optJSONArray("tracks")?.objects().orEmpty())if(!track.optString("id").startsWith(ExternalOpen.PREFIX))tracks.putIfAbsent(track.optString("id"),track)
                 if(record!=null){
                     for(field in listOf("id","name","trackIds","coverTemplate")){
                         value.remove(field);if(record.has(field))value.put(field,record.opt(field))
