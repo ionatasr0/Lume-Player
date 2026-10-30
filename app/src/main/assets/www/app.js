@@ -146,6 +146,7 @@ const viewTracks=()=>visibleLibraryTracks(viewTracksUnfiltered().filter(t=>!t.ex
 const isPlaying = () => !audio.paused && !audio.ended;
 
 function saveSettings() {
+  globalThis.OndaAndroid?.nativeLaunchConfigure?.(state.animations,state.launchAnimation,!!systemMotion.matches);
   // A session-only folder queue must not overwrite the last durable library bookmark.
   const previousSettings=(()=>{try{return JSON.parse(localStorage.getItem('onda:settings')||'{}');}catch{return {};}})();
   const ephemeral=!!deviceQueueSession||state.currentId?.startsWith('ext-');
@@ -1693,12 +1694,22 @@ offlineControls=setupOffline({notify:toast,getLibrarySummary:()=>({loaded:librar
 // 0.14.15.2: nome da música numa linha; se for longo, rola e espera 6,5 s no começo.
 bindMarquee($('expanded-title'),{active:()=>state.expanded,motion:motionAllowed,watch:$('expanded-player')});
 const cascadeAllowed=()=>motionAllowed()&&state.iconCascade;
-const launchIntro=setupLaunchIntro({dialog:$('launch-intro'),button:$('launch-enter'),motionEnabled:()=>motionAllowed()&&state.launchAnimation,systemMotion,
+const launchIntro=setupLaunchIntro({dialog:$('launch-intro'),button:$('launch-enter'),nativeSettings:()=>({animations:state.animations,launch:state.launchAnimation}),motionEnabled:()=>motionAllowed()&&state.launchAnimation,systemMotion,
   // O app aparece por baixo enquanto a abertura sai (só transform/opacity): em cascata, ou num único movimento.
   reveal:()=>{if(!cascadeAllowed()||!cascadeIn())$('navigation-swipe').animate?.([{opacity:0,transform:'translateY(18px) scale(.985)'},{opacity:1,transform:'none'}],{duration:520,easing:'cubic-bezier(.16,1,.3,1)'});}});
 // Sem abertura, a entrada dos ícones acontece sozinha no primeiro quadro.
-if(!launchIntro.active&&cascadeAllowed()&&!document.hidden)(globalThis.requestAnimationFrame||setTimeout)(()=>cascadeIn());
+if(!globalThis.OndaAndroid?.nativeLaunchAvailable?.()&&!launchIntro.active&&cascadeAllowed()&&!document.hidden)(globalThis.requestAnimationFrame||setTimeout)(()=>cascadeIn());
 dbReady=restoreLibrary();
+// Readiness is data + final web frame + (when active) the first native Home draw.
+// No timer releases an unprepared Home; WebView confirms its own visual frame on Android.
+if(globalThis.OndaAndroid?.nativeLaunchAvailable?.()){
+  Promise.resolve(dbReady).then(()=>document.fonts?.ready).then(()=>{
+    requestAnimationFrame(()=>requestAnimationFrame(()=>{
+      const needsHome=document.body.classList.contains('native-home-owned')&&document.body.dataset.section==='home'&&!document.querySelector('dialog[open],#expanded-player.is-expanded');
+      globalThis.OndaAndroid.nativeLaunchReady(needsHome);
+    }));
+  }).catch(error=>console.error('Onda Launch readiness',error));
+}
 // 0.14.15.2: "Abrir com Onda" — o Android entrega o arquivo; áudio toca no player, vídeo no player de vídeo.
 async function handleExternalOpen(){
   let raw='';try{raw=globalThis.OndaAndroid?.consumeExternalOpen?.()||'';}catch{}
@@ -1968,3 +1979,4 @@ globalThis.__ondaNativePlayerResume=()=>{
 
 // Recover native playlist imports after a cold start, including a failed compatibility mirror.
 dbReady.then(()=>globalThis.__ondaNativeLibraryChanged?.());
+

@@ -17,12 +17,12 @@ import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.ComposeView
@@ -118,6 +118,12 @@ class OndaLaunchHost(
         activity.contentResolver.unregisterContentObserver(observer)
         onFinished.run()
     }
+    fun isActive(): Boolean = !destroyed && !dismissed
+    fun back(): Boolean {
+        if (!isActive()) return false
+        if (stopped) activity.moveTaskToBack(true) else skipAnimation()
+        return true
+    }
     fun destroy() {
         if (destroyed) return
         destroyed = true
@@ -143,10 +149,11 @@ class OndaLaunchHost(
     }
     fun progress(start: Float, duration: Float) = ((clock.value - start) / duration).coerceIn(0f, 1f)
     val font = remember { FontFamily(Font(R.font.inter)) }
-    Box(modifier.fillMaxSize().background(Color(palette.background)).safeDrawingPadding()
+    BoxWithConstraints(modifier.fillMaxSize().background(Color(palette.background)).safeDrawingPadding()
         .clickable(role = Role.Button, onClickLabel = "Entrar no Onda", onClick = skip), contentAlignment = Alignment.Center) {
-        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(22.dp), modifier = Modifier.padding(24.dp)) {
-            Canvas(Modifier.size(150.dp)) {
+        val compact=maxHeight<450.dp
+        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(if(compact)12.dp else 22.dp), modifier = Modifier.padding(24.dp)) {
+            Canvas(Modifier.size(if(compact)96.dp else minOf(150.dp,maxWidth*.38f))) {
                 val t = clock.value
                 val s = size.width / 512f
                 val fall = if (reduced) 1f else progress(0f, 560f)
@@ -171,14 +178,16 @@ class OndaLaunchHost(
                     for(back in listOf(true,false)) {
                         val wave=Path()
                         for(i in 0..96){val x=size.width*(.3125f+.375f*i/96f);val waveY=size.height*(.60f+(1f-fill)*.34f)+sin(i/96f*4f*PI.toFloat()+(if(reduced)0f else t/(if(back)1400f else 900f)*2*PI.toFloat()))*size.height*.065f; if(i==0)wave.moveTo(x,waveY) else wave.lineTo(x,waveY)}
-                        drawPath(wave,brand.copy(alpha=if(back).35f else 1f),style=Stroke(3.dp.toPx(),cap=StrokeCap.Round))
+                        clipRect(size.width*.3125f,size.height*.4414f,size.width*.6875f,size.height*.7617f) {
+                            drawPath(wave,brand.copy(alpha=if(back).35f else 1f),style=Stroke(3.dp.toPx(),cap=StrokeCap.Round))
+                        }
                     }
                 }
             }
-            BasicText("onda.",Modifier.graphicsLayer { alpha=if(reduced)1f else progress(1000f,560f);translationY=10.dp.toPx()*(1-alpha) },style=TextStyle(color=Color(palette.text),fontFamily=font,fontWeight=FontWeight.ExtraBold,fontSize=44.sp,letterSpacing=(-2.5).sp))
-            BasicText("Aperte o play. Desligue o resto.",Modifier.widthIn(max=280.dp).graphicsLayer {alpha=if(reduced)1f else progress(1150f,560f);translationY=10.dp.toPx()*(1-alpha)},style=TextStyle(color=Color(palette.text),fontFamily=font,fontWeight=FontWeight.Medium,fontSize=22.sp,lineHeight=30.sp,textAlign=TextAlign.Center))
+            BasicText(androidx.compose.ui.text.buildAnnotatedString { append("onda"); pushStyle(androidx.compose.ui.text.SpanStyle(color=brand)); append("."); pop() },Modifier.graphicsLayer { alpha=if(reduced)1f else progress(1000f,560f);translationY=10.dp.toPx()*(1-alpha) },style=TextStyle(color=Color(palette.text),fontFamily=font,fontWeight=FontWeight.ExtraBold,fontSize=if(compact)34.sp else 44.sp,letterSpacing=(-2.5).sp))
+            BasicText("Aperte o play. Desligue o resto.",Modifier.widthIn(max=280.dp).graphicsLayer {alpha=if(reduced)1f else progress(1150f,560f);translationY=10.dp.toPx()*(1-alpha)},style=TextStyle(color=Color(palette.text),fontFamily=font,fontWeight=FontWeight.Medium,fontSize=if(compact)19.sp else 22.sp,lineHeight=if(compact)26.sp else 30.sp,textAlign=TextAlign.Center))
         }
-        BasicText("JoojDevs",Modifier.align(Alignment.BottomCenter).padding(bottom=30.dp).graphicsLayer { alpha=if(reduced).85f else progress(1350f,600f)*.85f },style=TextStyle(color=Color(palette.text2),fontFamily=font,fontSize=12.5.sp,letterSpacing=2.sp))
+        BasicText("JoojDevs",Modifier.align(Alignment.BottomCenter).padding(bottom=if(compact)14.dp else 30.dp).graphicsLayer { alpha=if(reduced).85f else progress(1350f,600f)*.85f },style=TextStyle(color=Color(palette.text2),fontFamily=font,fontSize=12.5.sp,letterSpacing=2.sp))
         if(slow)BasicText("Ainda carregando. Tentar novamente",Modifier.align(Alignment.BottomCenter).padding(bottom=64.dp).clickable(role=Role.Button,onClick=retry),style=TextStyle(color=Color(palette.text),fontFamily=font,fontSize=14.sp,textAlign=TextAlign.Center))
     }
 }

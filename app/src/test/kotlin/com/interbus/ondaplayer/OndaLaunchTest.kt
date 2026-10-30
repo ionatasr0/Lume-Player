@@ -67,6 +67,45 @@ class OndaLaunchTest {
         assertEquals(0,root.childCount)
         ui.runOnIdle {host.destroy()}
     }
+    @Test fun coldNativeHostCompletesTimelineAndFadeOnlyOnce() {
+        ui.mainClock.autoAdvance=false
+        lateinit var host: OndaLaunchHost
+        var finished=0
+        ui.runOnIdle {
+            ui.activity.getSharedPreferences("onda-launch",0).edit().clear().commit()
+            val root=FrameLayout(ui.activity)
+            ui.activity.setContentView(root)
+            host=OndaLaunchHost(ui.activity,root,"dark",false,Runnable{finished++},Runnable{})
+            host.configure(true,true,false)
+            host.contentReady(true)
+        }
+        ui.mainClock.advanceTimeBy(2600)
+        ui.waitForIdle()
+        assertEquals(0,finished)
+        ui.runOnIdle {host.homeDrawn()}
+        ui.mainClock.advanceTimeBy(500)
+        ui.waitForIdle()
+        assertEquals(1,finished)
+        ui.runOnIdle {host.destroy()}
+        ui.mainClock.autoAdvance=true
+    }
+    @Test fun nativeQuickLaunchRequiresBothWebFrameAndHomeFrame() {
+        lateinit var host: OndaLaunchHost
+        var finished=0
+        ui.runOnIdle {
+            val root=FrameLayout(ui.activity)
+            ui.activity.setContentView(root)
+            host=OndaLaunchHost(ui.activity,root,"light",true,Runnable{finished++},Runnable{})
+            host.configure(false,true,true)
+            host.contentReady(true)
+        }
+        ui.waitForIdle()
+        assertEquals(0,finished)
+        ui.runOnIdle {host.homeDrawn()}
+        ui.waitForIdle()
+        assertEquals(1,finished)
+        ui.runOnIdle {host.destroy()}
+    }
     @Test fun reducedSceneRendersSignaturePhraseAndSkipWithoutWaiting() {
         var done=0;var skipped=0
         ui.runOnIdle {ui.activity.findViewById<ComposeView>(R.id.onda_compose_lab).setContent {

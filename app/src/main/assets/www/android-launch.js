@@ -1,5 +1,18 @@
 // A brief visual welcome. It never calls the playback or library bridges.
-export function setupLaunchIntro({dialog,button,motionEnabled=()=>true,systemMotion,document:doc=globalThis.document,duration=2400,reveal=null,startedAt=globalThis.__ondaLaunchStartedAt}){
+export function setupLaunchIntro({dialog,button,motionEnabled=()=>true,systemMotion,document:doc=globalThis.document,duration=2400,reveal=null,startedAt=globalThis.__ondaLaunchStartedAt,nativeSettings=null}){
+  // The DOM reference remains available for the browser; Android has exactly one native owner.
+  const bridge=globalThis.OndaAndroid;
+  if(bridge?.nativeLaunchAvailable?.()){
+    let active=true;
+    if(dialog.open)dialog.close();
+    dialog.hidden=true;
+    const configure=()=>{const value=nativeSettings?.()||{animations:motionEnabled(),launch:true};bridge.nativeLaunchConfigure(value.animations,value.launch,!!systemMotion?.matches);};
+    const complete=()=>{if(!active)return;active=false;systemMotion?.removeEventListener?.('change',configure);dialog.dispatchEvent(new Event('close'));};
+    globalThis.__ondaNativeLaunchFinished=complete;
+    systemMotion?.addEventListener?.('change',configure);
+    configure();
+    return {finish:()=>bridge.nativeLaunchSkip(),get active(){return active;}};
+  }
   let started=false,finished=false,leaving=false,leaveTimer=null,finishTimer=null;
   function clear(){clearTimeout(leaveTimer);clearTimeout(finishTimer);leaveTimer=finishTimer=null;}
   function finish(){
@@ -39,3 +52,4 @@ export function setupLaunchIntro({dialog,button,motionEnabled=()=>true,systemMot
   start();
   return {finish,get active(){return started&&!finished;}};
 }
+

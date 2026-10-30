@@ -28,6 +28,7 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
   private final Handler main = new Handler(Looper.getMainLooper());
   private WebView web;
   private ComposeHomeHost composeHome;
+  private OndaLaunchHost ondaLaunch;
   private ComposeLibraryHost composeLibrary;
   private ComposePastasHost composePastas;
   private ComposePlaylistHost composePlaylist;
@@ -182,6 +183,7 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
       @Override public void handleOnBackPressed(){handleBack();}
     });
     composeHome=new ComposeHomeHost(this,root,web);
+    composeHome.setOnFirstDraw(()->{if(ondaLaunch!=null)ondaLaunch.homeDrawn();});
     composeLibrary=new ComposeLibraryHost(this,root,web);
     composePastas=new ComposePastasHost(this,root,web,explorer,libraryEngine,id->new Bridge().explorerPermission(id),id->new Bridge().explorerChooseTree(id));
     nativeMini=new NativeMiniHost(this,root,web);
@@ -190,6 +192,10 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
     // Configurações 2.0 em Kotlin, no lugar da tela de configurações da WebView (que segue guardando as preferências antigas).
     composeSettings=new ComposeSettingsHost(this,root,web,json->new Bridge().command(json));
     composeLabs=new ComposeLabsHost(this,root,web,json->new Bridge().command(json));
+    boolean skipLaunch=state!=null || !Intent.ACTION_MAIN.equals(getIntent().getAction());
+    ondaLaunch=new OndaLaunchHost(this,root,launchTheme,skipLaunch,
+      ()->{if(web!=null)web.evaluateJavascript("window.__ondaNativeLaunchFinished?.()",null);},
+      ()->recreate());
     web.loadUrl(ORIGIN+"assets/www/index.html");
   }
 
@@ -333,6 +339,7 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
   }
   // Existing per-activity manifest opt-out keeps the WebView back bridge in use.
   private void handleBack() {
+    if(ondaLaunch!=null && ondaLaunch.back())return;
     if(fullscreenController!=null&&fullscreenController.isShowing()){hideFullscreen();return;}
     if(composeLabs!=null&&composeLabs.back())return;
     if(composePlaylist!=null&&composePlaylist.back())return;
@@ -423,9 +430,10 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
       main.post(()->{if(web!=null)web.evaluateJavascript("window.__ondaSubtitle && window.__ondaSubtitle("+message.toString()+")",null);});
     }).start();
   }
-  @Override protected void onPause(){visible=false;if(libraryEngine!=null)libraryEngine.setActive(false);SpectrumTap tap=PlaybackService.audioLabSpectrumTap();if(tap!=null)tap.lease(false);super.onPause();}
-  @Override protected void onResume(){super.onResume();visible=true;if(libraryEngine!=null)libraryEngine.setActive(true);if(web!=null)web.onResume();if(composePastas!=null)composePastas.resume();if(composeLabs!=null)composeLabs.resume();if(composeSettings!=null)composeSettings.resume();publishState(PlaybackService.snapshot);if(web!=null)web.evaluateJavascript("window.__ondaLibraryResume && window.__ondaLibraryResume()",null);}
+  @Override protected void onPause(){if(ondaLaunch!=null)ondaLaunch.pause();visible=false;if(libraryEngine!=null)libraryEngine.setActive(false);SpectrumTap tap=PlaybackService.audioLabSpectrumTap();if(tap!=null)tap.lease(false);super.onPause();}
+  @Override protected void onResume(){super.onResume();if(ondaLaunch!=null)ondaLaunch.resume();visible=true;if(libraryEngine!=null)libraryEngine.setActive(true);if(web!=null)web.onResume();if(composePastas!=null)composePastas.resume();if(composeLabs!=null)composeLabs.resume();if(composeSettings!=null)composeSettings.resume();publishState(PlaybackService.snapshot);if(web!=null)web.evaluateJavascript("window.__ondaLibraryResume && window.__ondaLibraryResume()",null);}
   @Override protected void onDestroy(){
+    if(ondaLaunch!=null)ondaLaunch.destroy();
     if(composeHome!=null)composeHome.destroy();
     if(composeLibrary!=null)composeLibrary.destroy();
     if(nativeMini!=null)nativeMini.destroy();
@@ -451,6 +459,15 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
     @JavascriptInterface public void nativePlayerChrome(String raw){if(nativeMini!=null)nativeMini.update(raw);try{JSONObject value=new JSONObject(raw);nativePlayerOrigin=value.optString("origin","Onda Player");nativePlayerOptions=value.optJSONObject("options")==null?"{}":value.optJSONObject("options").toString();}catch(Exception ignored){}}
     @JavascriptInterface public void nativePlayerSelection(String raw){if(raw!=null&&raw.length()<200000)try{NativePlayerSession.get(MainActivity.this).select(new JSONObject(raw));}catch(Exception ignored){}}
     @JavascriptInterface public String playerLibrary(String operation,String payload){return PlayerLibraryStore.get(MainActivity.this).command(operation,payload==null?"{}":payload);}
+    @JavascriptInterface public boolean nativeLaunchAvailable(){return ondaLaunch!=null;}
+    @JavascriptInterface public void nativeLaunchConfigure(boolean animations,boolean launch,boolean reduced){main.post(()->{if(ondaLaunch!=null)ondaLaunch.configure(animations,launch,reduced);});}
+    @JavascriptInterface public void nativeLaunchSkip(){main.post(()->{if(ondaLaunch!=null)ondaLaunch.skipAnimation();});}
+    @JavascriptInterface public void nativeLaunchReady(boolean needsHome){main.post(()->{
+      if(web==null||ondaLaunch==null)return;
+      web.postVisualStateCallback(0,new WebView.VisualStateCallback(){
+        @Override public void onComplete(long requestId){if(ondaLaunch!=null)ondaLaunch.contentReady(needsHome);}
+      });
+    });}
     @JavascriptInterface public boolean composeHomeAvailable(){return composeHome!=null;}
     @JavascriptInterface public void composePastasMembership(String json){if(composePastas!=null&&json!=null)composePastas.membership(json);}
     @JavascriptInterface public void composePastasAuthorize(){if(composePastas!=null)composePastas.authorize();}
@@ -804,5 +821,6 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
     }
   }
 }
+
 
 

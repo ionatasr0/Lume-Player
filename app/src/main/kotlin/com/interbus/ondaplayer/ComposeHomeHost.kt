@@ -21,6 +21,7 @@ import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.draw.clip
@@ -44,6 +45,9 @@ import kotlin.math.roundToInt
 /** Single content viewport. WebView retains chrome, all routes and the single audio session. */
 class ComposeHomeHost(private val activity: ComponentActivity, root: FrameLayout, private val web: WebView) {
     private var model by mutableStateOf<JSONObject?>(null)
+    private var onFirstDraw: Runnable? = null
+    private var firstDrawSent = false
+    fun setOnFirstDraw(callback: Runnable) { onFirstDraw = callback }
     private var latestRevision = 0
     private val tabMotion=NativeTabMotion()
     private var failed by mutableStateOf(false)
@@ -56,7 +60,12 @@ class ComposeHomeHost(private val activity: ComponentActivity, root: FrameLayout
     private val view=HomeContentViewport(activity).apply{addView(compose,FrameLayout.LayoutParams(-1,-1));visibility=View.GONE}
     init {
         root.addView(view, FrameLayout.LayoutParams(1, 1))
-        compose.setContent { if(failed)Column(Modifier.fillMaxSize().background(Color.Black).padding(24.dp),verticalArrangement=Arrangement.Center){PlayerText("Não foi possível carregar a Home",Color.White,18);PlayerToolButton("Tentar novamente",Color.White){action("retry")}} else model?.let { Home(it, ::action) } }
+        compose.setContent { if(failed)Column(Modifier.fillMaxSize().background(Color.Black).padding(24.dp),verticalArrangement=Arrangement.Center){PlayerText("Não foi possível carregar a Home",Color.White,18);PlayerToolButton("Tentar novamente",Color.White){action("retry")}} else model?.let { value ->
+            Box(Modifier.drawWithContent {
+                drawContent()
+                if (!firstDrawSent) { firstDrawSent=true; compose.post { onFirstDraw?.run() } }
+            }) { Home(value, ::action) }
+        } }
     }
     fun update(raw: String) {
         if (raw.length > 65536) { fail(); return }
@@ -272,3 +281,4 @@ internal class HomeContentViewport(context:android.content.Context):FrameLayout(
         return super.dispatchTouchEvent(event)
     }
 }
+

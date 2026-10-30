@@ -59,3 +59,8 @@ body.reduce-motion #launch-intro,body.reduce-motion #launch-intro *{animation:no
 /* Ajustes: opções que dependem de "Animações e gracejos". */
 .settings-row.settings-sub{padding-left:18px}
 .settings-row.settings-sub:has(input:disabled){opacity:.5}
+
+
+/* Android uses OndaLaunchHost. Keep this reference only for the web preview. */
+html.native-launch #launch-intro{display:none!important}
+html.native-launch #launch-intro *{animation:none!important;transition:none!important}
