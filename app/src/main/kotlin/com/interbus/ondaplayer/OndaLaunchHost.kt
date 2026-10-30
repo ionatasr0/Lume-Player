@@ -152,8 +152,9 @@ class OndaLaunchHost(
     BoxWithConstraints(modifier.fillMaxSize().background(Color(palette.background)).safeDrawingPadding()
         .clickable(role = Role.Button, onClickLabel = "Entrar no Onda", onClick = skip), contentAlignment = Alignment.Center) {
         val compact=maxHeight<450.dp
+        val markSize=if(compact)96.dp else minOf(150.dp,maxWidth*.38f)
         Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(if(compact)12.dp else 22.dp), modifier = Modifier.padding(24.dp)) {
-            Canvas(Modifier.size(if(compact)96.dp else minOf(150.dp,maxWidth*.38f))) {
+            Canvas(Modifier.size(markSize)) {
                 val t = clock.value
                 val s = size.width / 512f
                 val fall = if (reduced) 1f else progress(0f, 560f)
