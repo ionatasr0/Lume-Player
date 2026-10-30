@@ -38,12 +38,10 @@ internal class LyricsRepository(private val context: Context) : AutoCloseable {
     private val cache = linkedMapOf<String, Cached>()
     private var bytes = 0
 
-    fun read(id: String, force: Boolean, listener: Listener) {
-        scope.launch {
+    fun read(id: String, force: Boolean, listener: Listener): Job = scope.launch {
             try { listener.result(mutex.withLock { readNow(id, force) }) }
             catch (_: CancellationException) { /* Activity closed; no late reply. */ }
             catch (_: Exception) { listener.result(JSONObject().put("sidecar", "").put("warnings", JSONArray().put("Não foi possível ler as letras locais. A reprodução continua normalmente."))) }
-        }
     }
     private fun cached(key: String, force: Boolean): JSONObject? {
         val c = cache[key] ?: return null
@@ -118,6 +116,7 @@ internal class LyricsRepository(private val context: Context) : AutoCloseable {
         out.put("synced", embedded.optString("synced")).put("plain", embedded.optString("plain"))
         val folder = folderSource(s)
         out.put("canReadSibling", folder != null).put("sidecar", "")
+        if(folder==null)out.put("message","Para carregar o .lrc da pasta, autorize a pasta em Pastas ou escolha o arquivo de letra.")
         if (folder != null) try { out.put("sidecar", sibling(folder.first, folder.second, s.name, force)) }
         catch (e: CancellationException) { throw e }
         catch (_: Exception) { warnings.put("Não foi possível ler o .lrc da pasta. Confira o acesso ou selecione a letra.") }
@@ -199,3 +198,4 @@ internal class LyricsRepository(private val context: Context) : AutoCloseable {
     }
     override fun close() { scope.cancel(); signals.forEach { it.cancel() } }
 }
+

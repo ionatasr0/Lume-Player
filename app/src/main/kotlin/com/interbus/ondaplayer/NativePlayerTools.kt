@@ -33,6 +33,7 @@ internal class NativePlayerTools(private val activity:OndaPlayerActivity):AutoCl
     var tool by mutableStateOf("")
     var lyrics by mutableStateOf(PlayerLyricText());private set
     private var lyricId=""
+    private var lyricRequest=0L
     private var lyricData=JSONObject()
     private val lyricPrefs=activity.getSharedPreferences("onda_native_lyrics_ui",0)
     private fun refreshLyrics(){lyrics=PlayerLyricText.read(lyricData,lyricPrefs.getString("source:"+lyricId,"").orEmpty(),lyricPrefs.getFloat("shift:"+lyricId,0f))}
@@ -42,8 +43,12 @@ internal class NativePlayerTools(private val activity:OndaPlayerActivity):AutoCl
     private var status by mutableStateOf("")
     private var progress by mutableFloatStateOf(0f)
     private var preview:Job?=null
-    private val repository=NativeLyrics(activity){value->activity.runOnUiThread{
-        if(value.optString("id")==lyricId){if(value.optString("type")=="saved")repositoryRead() else {lyricData=value;refreshLyrics()}}
+    private val repository=NativeLyricsStore(activity){value->activity.runOnUiThread{
+        if(value.optString("id")==lyricId)when(value.optString("type")){
+            "saved"->repositoryRead(true)
+            "error"->{lyrics=lyrics.copy(loading=false,error=value.optString("message"));message(value.optString("message"))}
+            "done"->if(value.optString("requestId")=="player-lyrics-$lyricRequest"){lyricData=value;refreshLyrics()}
+        }
     }}
     private val share=NativeShare(activity){event->activity.runOnUiThread{status=event.optString("message").ifBlank{if(event.optString("type")=="saved")"Imagem salva na galeria." else ""}}}
     private val trimmer=NativeTrimmer(activity){event->activity.runOnUiThread{
@@ -51,7 +56,7 @@ internal class NativePlayerTools(private val activity:OndaPlayerActivity):AutoCl
     }}
     private val picker=activity.registerForActivityResult(ActivityResultContracts.OpenDocument()){uri->val target=activity.pendingLyricsTrack?:lyricId;activity.pendingLyricsTrack=null;if(uri!=null&&MainActivity.validId(target))repository.selected("player-lyrics",target,uri)}
     fun bind(value:NativePlayback){current=value;if(lyricId!=value.state.id){lyricId=value.state.id;lyricData=JSONObject();lyrics=PlayerLyricText();if(MainActivity.validId(lyricId))repositoryRead()}}
-    private fun repositoryRead(){repository.read("player-lyrics",lyricId,true)}
+    private fun repositoryRead(force:Boolean=false){repository.read("player-lyrics-${++lyricRequest}",lyricId,force)}
     fun open(value:String){status="";tool=value;if(value=="folder")folder()}
     private fun message(value:String){Toast.makeText(activity,value,Toast.LENGTH_SHORT).show()}
     private fun folder(){
@@ -112,7 +117,8 @@ internal class NativePlayerTools(private val activity:OndaPlayerActivity):AutoCl
                 ToolInput(draft,"Letra local (texto ou LRC sincronizado)",text){draft=it.take(128000);edited=true}
                 PlayerToolButton("Salvar letra",text){preferSource("user");repository.save("player-lyrics",playback.state.id,draft,"Letra adicionada");close()}
                 PlayerToolButton("Usar letra do arquivo novamente",text){preferSource("");repository.save("player-lyrics",playback.state.id,"","Letra adicionada");close()}
-                PlayerToolButton("Recarregar letras",text){repositoryRead();close()}
+                PlayerToolButton("Recarregar letras",text){repositoryRead(true);close()}
+                if(!lyricData.optBoolean("canReadSibling"))PlayerText("Para buscar o LRC ao lado da música, autorize a pasta em Pastas. Você também pode escolher o arquivo acima.",text.copy(alpha=.65f),13)
                 for((key,label)in listOf("sidecar" to "LRC da pasta","synced" to "Letra embutida sincronizada","plain" to "Letra embutida","user" to "Letra adicionada")){
                     val available=if(key=="user")lyricData.optJSONObject("user")?.optString("text").orEmpty() else lyricData.optString(key)
                     if(available.isNotBlank())PlayerToolButton(label,text){preferSource(key);close()}
@@ -166,3 +172,4 @@ internal class NativePlayerTools(private val activity:OndaPlayerActivity):AutoCl
         drawLine(text.copy(alpha=.2f),androidx.compose.ui.geometry.Offset(0f,size.height/2),androidx.compose.ui.geometry.Offset(size.width,size.height/2),4.dp.toPx());drawCircle(text,7.dp.toPx(),androidx.compose.ui.geometry.Offset(size.width*fraction,size.height/2))
     }
 }
+

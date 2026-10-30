@@ -57,7 +57,7 @@ import java.util.Locale
  *  1. escolher faixas por Pastas (o mesmo índice da aba Pastas) ou pela Biblioteca;
  *  2. dentro de uma pasta: marcar faixas ou a pasta inteira (com subpastas);
  *  3. revisar: arrastar para ordenar, tirar faixas, embaralhar; criar e tocar.
- * O WebView continua dono do banco de playlists: esta tela só monta a seleção e pede para salvar.
+ * A seleção é gravada diretamente no armazenamento Kotlin/SQLite.
  */
 
 /** One library track as the WebView sends it. [uri] links it to the same file seen in Pastas. */
@@ -65,7 +65,7 @@ internal data class PlaylistLibraryTrack(val id:String,val title:String,val arti
 
 /**
  * One chosen song. Library songs carry [trackId]. Files from Pastas that are not in the library yet
- * carry the explorer [entry]: the WebView adds them to the library when the playlist is saved.
+ * carry the explorer [entry]: the native importer registers them before the SQLite commit.
  */
 internal data class PlaylistSong(val key:String,val title:String,val artist:String,val duration:Double,val trackId:String?,val entry:JSONObject?,val folder:String){
     val pending get()=trackId==null
@@ -95,7 +95,7 @@ internal object PlaylistSelection{
     }
     fun plural(n:Int,one:String,many:String)="$n ${if(n==1)one else many}"
     fun time(seconds:Double):String{val s=seconds.coerceAtLeast(0.0).toInt();return "${s/60}:${(s%60).toString().padStart(2,'0')}"}
-    /** Payload items for the WebView: library ids, or explorer entries to add first. */
+    /** Native repository items: library ids, or explorer entries to add first. */
     fun items(list:List<PlaylistSong>)=JSONArray(list.map{s->if(s.trackId!=null)JSONObject().put("trackId",s.trackId)else JSONObject().put("entry",s.entry)})
 }
 
@@ -464,3 +464,4 @@ internal object PlIcons{
     LaunchedEffect(Unit){rise.animateTo(0f,tween(if(motion)240 else 0,easing=FastOutSlowInEasing))}
     Box(Modifier.fillMaxSize().graphicsLayer{translationY=rise.value*48.dp.toPx();alpha=1f-rise.value}){content()}
 }
+

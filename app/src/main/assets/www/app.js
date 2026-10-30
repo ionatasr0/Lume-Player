@@ -1,5 +1,5 @@
 import {setupNativePlayerChrome} from './android-native-chrome.js';
-import {nativePlaylists,readNativePlaylistsWithoutLegacy,migrateNativePlaylists,readNativePlaylists,persistNativePlaylist,deleteNativePlaylist,forgetNativePlaylistTrack,syncPlayerCatalog,syncPlayerSelection} from './android-player-library.js';
+import {nativePlaylists,readNativePlaylistsWithoutLegacy,migrateNativePlaylists,readNativePlaylists,readNativePlaylistTracks,persistNativePlaylist,deleteNativePlaylist,forgetNativePlaylistTrack,syncPlayerCatalog,syncPlayerSelection} from './android-player-library.js';
 import {composePlayerEnabled} from './android-compose-player.js';
 import {setupComposeHome} from './android-compose-home.js';
 import {setupComposeLibrary} from './android-compose-library.js';
@@ -1182,7 +1182,31 @@ function requestRemoveTrack(id) {
   deletionId=id;$('remove-description').textContent=`O arquivo “${track.title}” será removido do ONDA e das suas playlists.`;$('remove-dialog').showModal();
 }
 
-globalThis.__ondaNativeLibraryChanged=async()=>{if(!nativePlaylists()||!playlists)return;try{const records=readNativePlaylists();playlists.restore(records);if(db){for(const record of records)await dbRequest('readwrite',store=>store.put(record),'playlists');}renderLibrary();updateSettingsPanel();}catch(error){toast(error.message);}};
+globalThis.__ondaNativeLibraryChanged=async()=>{
+  if(!nativePlaylists()||!playlists)return;
+  await dbReady;
+  try{
+    const entries=readNativePlaylistTracks().filter(t=>t.nativeSource&&!t.video);
+    // IndexedDB is a compatibility projection. Its failure cannot undo a native commit.
+    if(entries.length){
+      try{if(db)await applyLibraryBatch(entries);}catch(error){console.warn(error.message);}
+      const byId=new Map(state.tracks.map((track,index)=>[track.id,index]));
+      for(const record of withoutRemoved(entries,loadRemoved())){
+        if(!byId.has(record.id)){byId.set(record.id,state.tracks.length);state.tracks.push(materialize(record));savedTrackIds.add(record.id);}
+      }
+    }
+    const records=readNativePlaylists();playlists.restore(records);
+    if(db)try{
+      const ids=new Set(records.map(record=>record.id));
+      const old=await dbRequest('readonly',store=>store.getAll(),'playlists');
+      const tx=db.transaction('playlists','readwrite'),store=tx.objectStore('playlists');
+      for(const record of old)if(!ids.has(record.id))store.delete(record.id);
+      for(const record of records)store.put(record);
+      await new Promise((resolve,reject)=>{tx.oncomplete=resolve;tx.onerror=tx.onabort=()=>reject(tx.error);});
+    }catch(error){console.warn(error?.message);}
+    renderLibrary();updateSettingsPanel();
+  }catch(error){toast(error.message);}
+};
 
 function setupWorkspace() {
   playlists=setupPlaylists({
@@ -1894,3 +1918,7 @@ globalThis.__ondaNativePlayerResume=()=>{
     if(['off','all','one'].includes(snapshot.repeat)){state.repeat=snapshot.repeat;updateModes();saveSettings();}
   }catch{}
 };
+
+
+// Recover native playlist imports after a cold start, including a failed compatibility mirror.
+dbReady.then(()=>globalThis.__ondaNativeLibraryChanged?.());

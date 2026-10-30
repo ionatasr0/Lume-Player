@@ -98,6 +98,12 @@ internal class NativePlayerSession private constructor(private val context:Conte
         commands.trySend(action to data)
     }
     /** One command, no synthetic paused presentation while Media3 changes the real track. */
+    fun playPlaylist(tracks:List<JSONObject>) {
+        val queue=tracks.filter{MainActivity.validId(it.optString("id"))}.distinctBy{it.optString("id")}
+        if(queue.isEmpty())return
+        selection=null;directSelection=true;motionHint=0;motionTarget=queue.first().optString("id")
+        commands.trySend("play" to JSONObject().put("action","play").put("track",queue.first()).put("queue",JSONArray(queue)).put("repeat",state.value.state.repeat).put("temporary",false))
+    }
     fun playTrack(track:JSONObject,direction:Int=0){
         if(!MainActivity.validId(track.optString("id")))return
         val value=state.value;motionHint=direction;motionTarget=track.optString("id");selection=null;directSelection=true
@@ -175,3 +181,4 @@ internal data class ArtResolution(val art:NativePlayerArt.Art?,val ready:Boolean
     }
     return visual
 }
+

@@ -18,19 +18,27 @@ import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.ViewCompositionStrategy
 import androidx.lifecycle.ViewModelProvider
 import kotlinx.coroutines.*
+import org.json.JSONArray
 import org.json.JSONObject
 import java.io.ByteArrayOutputStream
 
 /**
  * Full-screen native editor for creating and editing playlists, above the WebView.
- * Folders come from the same index as Pastas; saving goes through the WebView, which owns playlists.
+ * Folders share the Pastas index. SQLite commits are native; the WebView receives a read-only refresh.
  */
-class ComposePlaylistHost internal constructor(private val activity:ComponentActivity,root:FrameLayout,private val web:WebView){
+class ComposePlaylistHost internal constructor(private val activity:ComponentActivity,root:FrameLayout,private val web:WebView,explorer:NativeExplorer){
     private val folders=ViewModelProvider(activity)[PastasViewModel::class.java]
     private val scope=CoroutineScope(SupervisorJob()+Dispatchers.Main.immediate)
     private var editor by mutableStateOf<PlaylistEditorState?>(null)
     private var motion by mutableStateOf(true)
-    private var token="";private var timeout:Job?=null
+    private val store=PlayerLibraryStore.get(activity)
+    private val importer=NativePlaylistImporter(explorer)
+    private val repository=NativePlaylistRepository(store,importer::import)
+    private var original:JSONObject?=null
+    private var saveId=""
+    private var opening=0
+    private var writing=false
+    fun event(value:JSONObject)=importer.event(value)
     private val compose=ComposeView(activity).apply{id=R.id.onda_compose_playlist;visibility=View.GONE;setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)}
     private val picker=activity.registerForActivityResult(ActivityResultContracts.PickVisualMedia()){uri->if(uri!=null)photo(uri)}
     init{
@@ -41,16 +49,41 @@ class ComposePlaylistHost internal constructor(private val activity:ComponentAct
         }
     }
     val showing get()=editor!=null
-    /** Opens the editor. The WebView sends the library, the theme and, when editing, the playlist. */
-    fun open(raw:String){if(raw.length>48*1024*1024)return;activity.runOnUiThread{runCatching{
-        val value=JSONObject(raw);motion=value.optBoolean("motion",true)
-        editor=PlaylistEditorState(PlaylistOpen(value))
-        compose.visibility=View.VISIBLE;compose.bringToFront()
-        val pastas=folders.state.value
-        if(pastas.index.nodes.isEmpty()&&!pastas.loading)folders.refresh()
-    }.onFailure{Toast.makeText(activity,"Não foi possível abrir a playlist.",Toast.LENGTH_SHORT).show()}}}
+    /** Theme/navigation may come from the shell; playlist data and revisions come from SQLite. */
+    fun open(raw:String){if(raw.length>48*1024*1024)return;activity.runOnUiThread{
+        if(writing)return@runOnUiThread
+        val generation=++opening
+        scope.launch{try{
+            val loaded=withContext(Dispatchers.IO){
+                check(store.ready()){"Aguarde a importação das playlists da biblioteca."}
+                val value=JSONObject(raw)
+                val record=if(value.optBoolean("editing"))store.playlist(value.optString("id"))?:error("Essa playlist não existe mais.") else null
+                val tracks=store.catalog().associateBy{it.optString("id")}.toMutableMap()
+                for(track in value.optJSONArray("tracks")?.objects().orEmpty())tracks.putIfAbsent(track.optString("id"),track)
+                if(record!=null){
+                    for(field in listOf("id","name","trackIds","coverTemplate")){
+                        value.remove(field);if(record.has(field))value.put(field,record.opt(field))
+                    }
+                    value.put("hasPhoto",record.optString("coverData").isNotBlank())
+                    val ids=record.optJSONArray("trackIds")?:JSONArray()
+                    for(i in 0 until ids.length()){val id=ids.getString(i);tracks.putIfAbsent(id,JSONObject().put("id",id).put("title","Faixa indisponível"))}
+                }
+                value.put("tracks",JSONArray(tracks.values.map{t->JSONObject(t.toString()).put("uri",t.optJSONObject("nativeSource")?.optString("uri")?:t.optString("uri"))}))
+                value to record
+            }
+            if(generation!=opening||writing)return@launch
+            motion=loaded.first.optBoolean("motion",true);original=loaded.second
+            saveId=original?.getString("id")?:java.util.UUID.randomUUID().toString()
+            editor=PlaylistEditorState(PlaylistOpen(loaded.first))
+            compose.visibility=View.VISIBLE;compose.bringToFront()
+            val pastas=folders.state.value
+            if(pastas.index.nodes.isEmpty()&&!pastas.loading)folders.refresh()
+        }catch(e:CancellationException){throw e}catch(e:Exception){Toast.makeText(activity,e.message?:"Não foi possível abrir a playlist.",Toast.LENGTH_SHORT).show()}}
+    }}
     /** Android Voltar: one step back inside the editor, then closes it. */
     fun back():Boolean{
+        if(writing)return true
+        if(editor==null){opening++;return false}
         val e=editor?:return false
         when{
             e.confirmDelete->e.confirmDelete=false
@@ -61,18 +94,28 @@ class ComposePlaylistHost internal constructor(private val activity:ComponentAct
         return true
     }
     private fun close(){
-        timeout?.cancel();token="";editor=null;compose.visibility=View.GONE
+        if(writing)return
+        opening++;original=null;editor=null;compose.visibility=View.GONE
         (activity.getSystemService(android.content.Context.INPUT_METHOD_SERVICE) as? InputMethodManager)?.hideSoftInputFromWindow(compose.windowToken,0)
     }
     private fun action(type:String){
         val e=editor?:return
+        if(writing||e.busy)return
         when(type){
             "close"->close()
             "save"->save(e)
-            "delete"->send(e,JSONObject().put("type","delete").put("id",e.open.id))
+            "delete"->write(e,true,null)
             "photo"->runCatching{picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))}.onFailure{e.error="O seletor de fotos não está disponível."}
             "permission"->folders.permission()
-            "open","play"->{web.evaluateJavascript("window.__ondaPlaylistNative?.(${JSONObject.quote(JSONObject().put("type",type).put("id",e.savedId).toString())})",null);close()}
+            "open"->{
+                val command=JSONObject().put("type","open").put("id",e.savedId)
+                web.evaluateJavascript("Promise.resolve(window.__ondaNativeLibraryChanged?.()).then(()=>window.__ondaPlaylistNative?.(${JSONObject.quote(command.toString())}))",null);close()
+            }
+            "play"->scope.launch{
+                val queue=withContext(Dispatchers.IO){val catalog=store.catalog().associateBy{it.optString("id")};store.playlist(e.savedId)?.optJSONArray("trackIds")?.let{ids->(0 until ids.length()).mapNotNull{catalog[ids.getString(it)]?:NativeMusicFiles.record(activity,ids.getString(it))}}.orEmpty()}
+                if(queue.isNotEmpty())NativePlayerSession.get(activity).playPlaylist(queue)
+                close()
+            }
         }
     }
     private fun save(e:PlaylistEditorState){
@@ -83,27 +126,29 @@ class ComposePlaylistHost internal constructor(private val activity:ComponentAct
             ""->JSONObject().put("kind","none")
             else->JSONObject().put("kind","template").put("id",e.cover)
         }
-        send(e,JSONObject().put("type","save").put("id",if(e.open.editing)e.open.id else "").put("name",e.name.trim()).put("cover",cover).put("items",PlaylistSelection.items(e.selected)))
+        write(e,false,cover)
     }
-    private fun send(e:PlaylistEditorState,payload:JSONObject){
-        val mine="pl-"+java.util.UUID.randomUUID();token=mine;e.busy=true;e.error=""
-        timeout?.cancel();timeout=scope.launch{delay(180000);if(token==mine){token="";e.busy=false;e.error="Demorou para salvar. Confira a biblioteca e tente de novo."}}
-        scope.launch{
-            val script=withContext(Dispatchers.Default){"(window.__ondaPlaylistNative?(window.__ondaPlaylistNative(${JSONObject.quote(payload.put("token",mine).toString())}),true):false)"}
-            web.evaluateJavascript(script){if(it!="true"&&token==mine){token="";timeout?.cancel();e.busy=false;e.error="Atualize o app para salvar playlists por aqui."}}
-        }
+    private fun refreshShell(){web.evaluateJavascript("window.__ondaNativeLibraryChanged?.()",null)}
+    private fun write(e:PlaylistEditorState,delete:Boolean,cover:JSONObject?){
+        if(writing||e.busy)return
+        writing=true;e.busy=true;e.error=""
+        // Capture the draft before leaving the UI thread. The commit never waits for JavaScript.
+        val base=original?.let{JSONObject(it.toString())};val name=e.name;val items=PlaylistSelection.items(e.selected);val id=saveId
+        scope.launch{try{
+            val saved=withContext(Dispatchers.IO){
+                if(delete){store.deletePlaylist(base?:error("Playlist não encontrada."));null}
+                else repository.save(id,base,name,items,cover?:error("Capa inválida"))
+            }
+            writing=false;e.busy=false;refreshShell()
+            if(editor!==e)return@launch
+            if(delete){close();Toast.makeText(activity,"Playlist excluída. As faixas continuam na biblioteca.",Toast.LENGTH_SHORT).show()}
+            else{original=saved;e.savedId=saved!!.getString("id");e.step="done"}
+        }catch(e:CancellationException){throw e}catch(error:Exception){if(editor===e)e.error=error.message?:"Não foi possível salvar. Sua seleção continua aqui."}
+        finally{writing=false;e.busy=false}}
     }
-    /** Answer from the WebView: {token, ok, id, error, deleted, message}. */
-    fun result(raw:String){if(raw.length>32768)return;activity.runOnUiThread{runCatching{
-        val r=JSONObject(raw);val e=editor?:return@runOnUiThread
-        if(r.optString("token")!=token||token.isEmpty())return@runOnUiThread
-        token="";timeout?.cancel();e.busy=false
-        if(!r.optBoolean("ok")){e.error=r.optString("error").ifBlank{"Não foi possível salvar. Sua seleção continua aqui."};return@runOnUiThread}
-        if(r.optBoolean("deleted")){close();Toast.makeText(activity,"Playlist excluída. As faixas continuam na biblioteca.",Toast.LENGTH_SHORT).show();return@runOnUiThread}
-        e.savedId=r.optString("id");e.step="done"
-        r.optString("message").takeIf{it.isNotBlank()}?.let{Toast.makeText(activity,it,Toast.LENGTH_LONG).show()}
-    }}}
-    /** Reads, rotates nothing and downsizes the chosen photo to a light JPEG for the WebView. */
+    /** Old bundled callers can still answer; native writes never depend on these replies. */
+    fun result(raw:String)=Unit
+    /** Reads, rotates nothing and downsizes the chosen photo to a light JPEG for native persistence. */
     private fun photo(uri:Uri){
         val e=editor?:return
         scope.launch{
@@ -121,5 +166,6 @@ class ComposePlaylistHost internal constructor(private val activity:ComponentAct
             result.onSuccess{(bitmap,data)->e.photo=bitmap.asImageBitmap();e.photoData=data;e.cover="photo"}.onFailure{e.error="Não foi possível usar essa foto."}
         }
     }
-    fun destroy(){scope.cancel();compose.disposeComposition()}
+    fun destroy(){scope.cancel();importer.close();compose.disposeComposition()}
 }
+

@@ -65,6 +65,7 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
       if(web!=null)web.evaluateJavascript("window.__ondaLibraryEvent && window.__ondaLibraryEvent("+message.toString()+")",null);
     }));
     explorer=new NativeExplorer(this,musicDiscovery,message->main.post(()->{
+      if(composePlaylist!=null&&composePlaylist.event(message))return;
       if(composePastas!=null&&composePastas.event(message))return;
       if(web!=null)web.evaluateJavascript("window.__ondaExplorerEvent && window.__ondaExplorerEvent("+message.toString()+")",null);
     }));
@@ -175,7 +176,7 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
     composeLibrary=new ComposeLibraryHost(this,root,web);
     composePastas=new ComposePastasHost(this,root,web,explorer,libraryEngine,id->new Bridge().explorerPermission(id),id->new Bridge().explorerChooseTree(id));
     nativeMini=new NativeMiniHost(this,root,web);
-    composePlaylist=new ComposePlaylistHost(this,root,web);
+    composePlaylist=new ComposePlaylistHost(this,root,web,explorer);
     web.loadUrl(ORIGIN+"assets/www/index.html");
   }
 
@@ -703,6 +704,7 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
     @JavascriptInterface public void removeTrack(String id) {
       if(!validId(id))return;NativeMusicFiles.forget(MainActivity.this,id);musicFile(MainActivity.this,id).delete();artFile(MainActivity.this,id).delete();
       OndaVault.forget(MainActivity.this,id); // A música saiu da biblioteca: a cópia do Vault não fica órfã.
+      try{PlayerLibraryStore.get(MainActivity.this).command("track-patch",new JSONObject().put("id",id).put("deleted",true).toString());}catch(org.json.JSONException ignored){}
     }
     // Sua Onda: estatísticas locais. Nada sai do aparelho.
     @JavascriptInterface public String listeningStats(String period){return ListeningStats.get(MainActivity.this).report(period==null?"month":period).toString();}
@@ -760,4 +762,5 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
     }
   }
 }
+
 

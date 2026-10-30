@@ -32,8 +32,9 @@ internal data class PlayerLyricText(val text:String="",val source:String="",val 
         fun read(value:org.json.JSONObject,preferred:String="",shift:Float=0f):PlayerLyricText {
             val user=value.optJSONObject("user")?.optString("text").orEmpty()
             val candidates=listOf("sidecar" to (value.optString("sidecar") to "Arquivo LRC da pasta"),"synced" to (value.optString("synced") to "Letra embutida sincronizada"),"plain" to (value.optString("plain") to "Letra embutida"),"user" to (user to "Letra adicionada")).sortedBy{if(it.first==preferred)-1 else 0}.map{it.second}
-            val selected=candidates.firstOrNull{it.first.isNotBlank()}
-            return PlayerLyricText(selected?.first.orEmpty(),selected?.second.orEmpty(),false,value.optString("message"),shift)
+            val selected=candidates.firstOrNull{entry->PlayerLyrics.parse(entry.first).any{it.text.isNotBlank()}}
+            val warning=value.optString("message").ifBlank{value.optJSONArray("warnings")?.let{a->(0 until a.length()).map{a.optString(it)}.filter{it.isNotBlank()}.joinToString(" ")}.orEmpty()}
+            return PlayerLyricText(selected?.first.orEmpty(),selected?.second.orEmpty(),false,warning,shift)
         }
     }
 }
@@ -43,11 +44,12 @@ internal data class PlayerLyricText(val text:String="",val source:String="",val 
     val lines=remember(lyrics.text){PlayerLyrics.parse(lyrics.text)}
     // Interpolate only the presentation clock between real service snapshots. Never seek audio here.
     val clock=remember(state.id){mutableLongStateOf((state.position*1000).toLong())}
-    LaunchedEffect(state.id,state.position,state.sampledAtMs,advancing,speed,state.duration){
+    LaunchedEffect(state.id,state.position,state.sampledAtMs,advancing,speed,state.duration,lines){
         val anchor=state.sampledAtMs.takeIf{it>0}?:SystemClock.elapsedRealtime();val start=(state.position*1000).toLong()
+        if(lines.firstOrNull()?.time==null){clock.longValue=start;return@LaunchedEffect}
         do{
             clock.longValue=PlayerLyricClock.position(start,anchor,SystemClock.elapsedRealtime(),speed,advancing,(state.duration*1000).toLong())
-            if(!advancing)break;delay(16)
+            if(!advancing)break;delay(32)
         }while(isActive)
     }
     val cue by remember(lines,lyrics.shift){derivedStateOf{
@@ -116,3 +118,4 @@ internal data class PlayerLyricText(val text:String="",val source:String="",val 
 @Composable internal fun PlayerToolButton(label:String,color:Color,click:()->Unit) {
     Box(Modifier.heightIn(min=44.dp).clip(RoundedCornerShape(14.dp)).clickable(interactionSource=remember{androidx.compose.foundation.interaction.MutableInteractionSource()},indication=null,onClickLabel=label,onClick=click).padding(10.dp),contentAlignment=Alignment.Center){PlayerText(label,color,13)}
 }
+

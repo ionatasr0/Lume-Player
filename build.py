@@ -64,7 +64,7 @@ os.environ['ANDROID_HOME']=str(SDK.resolve())
 wrapper=ROOT/('gradlew.bat' if sys.platform=='win32' else 'gradlew')
 if sys.platform!='win32':wrapper.chmod(wrapper.stat().st_mode|0o111)
 # Build the independent Labs variant; Gradle tasks must include the flavor name.
-run(wrapper,'--no-daemon','--continue',':app:assembleLabsDebug',':app:testLabsDebugUnitTest',':app:lintLabsDebug')
+run(wrapper,'--no-daemon','--continue',':app:assembleLabsDebug',':app:testLabsDebugUnitTest',':app:testStandardDebugUnitTest',':app:lintLabsDebug')
 built=ROOT/'app/build/outputs/apk/labs/debug/app-labs-debug.apk'
 if not built.is_file():raise RuntimeError('Gradle did not generate the Labs debug APK')
 def manifest_dump(apk):
@@ -83,4 +83,5 @@ run(tools/('zipalign.exe' if sys.platform=='win32' else 'zipalign'),'-c','4',out
 digest=hashlib.sha256(out.read_bytes()).hexdigest()
 (ROOT/'SHA256SUMS.txt').write_text(digest+'  '+out.name+'\n',encoding='utf-8')
 print('APK:',out,'\nSHA-256:',digest)
+
 

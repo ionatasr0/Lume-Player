@@ -9,6 +9,8 @@ async function encode(record){
 }
 function decode(record){const {coverData,...value}=record;if(coverData){const [header,body]=coverData.split(',');const binary=atob(body);value.cover=new Blob([Uint8Array.from(binary,c=>c.charCodeAt(0))],{type:header.slice(5,-7)});}else value.cover=null;return value;}
 export function readNativePlaylists(){let offset=0,records=[],more=true;while(more){const result=call('list',{offset,limit:20});records.push(...result.records.map(decode));more=result.more;offset+=20;}return records;}
+// UI projection of tracks already committed by Kotlin. This never performs the native save.
+export function readNativePlaylistTracks(){let offset=0,records=[],more=true;while(more){const result=call('native-tracks',{offset,limit:100});records.push(...result.records);more=result.more;offset+=100;}return records;}
 export async function migrateNativePlaylists(records){
  if(!nativePlaylists())return records;
  let shifts={};try{shifts=JSON.parse(globalThis.localStorage?.getItem('onda:lyrics-shift')||'{}');}catch{}call('lyrics-import',{shifts});
@@ -27,3 +29,4 @@ export function syncPlayerCatalog(tracks){
 export function syncPlayerSelection(track){if(!track||!bridge()?.nativePlayerSelection)return;const fields=['id','title','artist','album','duration','format','sampleRate','bitDepth','channels','fileName','fileSize','lastModified','nativeSource','path','demo'];const value=Object.fromEntries(fields.map(k=>[k,track[k]]).filter(([,v])=>v!==undefined));if(track.demo)value.asset=track.url;bridge().nativePlayerSelection(JSON.stringify(value));}
 
 export function readNativePlaylistsWithoutLegacy(){if(!call('status').ready)throw Error('Não foi possível ler as playlists antigas. A importação foi adiada e os dados foram mantidos.');return readNativePlaylists();}
+

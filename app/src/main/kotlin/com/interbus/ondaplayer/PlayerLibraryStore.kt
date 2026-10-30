@@ -25,13 +25,42 @@ internal class PlayerLibraryStore private constructor(context:Context):SQLiteOpe
     private fun meta(key:String):String=readableDatabase.query("meta",arrayOf("value"),"id=?",arrayOf(key),null,null,null).use{if(it.moveToFirst())it.getString(0) else ""}
     private fun meta(key:String,value:String){writableDatabase.insertWithOnConflict("meta",null,ContentValues().apply{put("id",key);put("value",value)},SQLiteDatabase.CONFLICT_REPLACE)}
     private fun write(table:String,row:JSONObject){writableDatabase.insertOrThrow(table,null,ContentValues().apply{put("id",row.getString("id"));put("value",row.toString())})}
-    private fun replace(table:String,row:JSONObject){writableDatabase.insertWithOnConflict(table,null,ContentValues().apply{put("id",row.getString("id"));put("value",row.toString())},SQLiteDatabase.CONFLICT_REPLACE)}
+    private fun replace(table:String,row:JSONObject){check(writableDatabase.insertWithOnConflict(table,null,ContentValues().apply{put("id",row.getString("id"));put("value",row.toString())},SQLiteDatabase.CONFLICT_REPLACE)!=-1L){"Não foi possível guardar os dados."}}
     private fun row(table:String,id:String):JSONObject?=readableDatabase.query(table,arrayOf("value"),"id=?",arrayOf(id),null,null,null).use{if(it.moveToFirst())JSONObject(it.getString(0)) else null}
     private fun rows(table:String)=readableDatabase.query(table,arrayOf("value"),null,null,null,null,"rowid").use{c->buildList{while(c.moveToNext())add(JSONObject(c.getString(0)))}}
     @Synchronized fun ready()=meta("ready")=="1"
     @Synchronized fun catalog():List<JSONObject> = cachedCatalog?:rows("catalog").also{cachedCatalog=it}
     @Synchronized fun track(id:String):JSONObject? = catalog().firstOrNull{it.optString("id")==id}?.let{JSONObject(it.toString())}
     @Synchronized fun playlists():List<JSONObject> = if(ready())rows("playlists") else emptyList()
+    @Synchronized fun playlist(id:String):JSONObject? = if(ready())row("playlists",id) else null
+    /** Editor writes are atomic with their imported track metadata. A deleted playlist is never recreated. */
+    @Synchronized fun savePlaylist(record:JSONObject,original:JSONObject?,tracks:List<JSONObject>):JSONObject {
+        check(ready()){"Aguarde a importação das playlists da biblioteca."}
+        val input=clean(record)
+        val saved=transaction {
+            val old=row("playlists",input.getString("id"))
+            checkVersion(old,original)
+            input.put("nativeRevision",(old?.optLong("nativeRevision")?:0)+1)
+            for(track in tracks){
+                require(MainActivity.validId(track.optString("id")))
+                replace("catalog",JSONObject(track.toString()).put("nativePlaylistImport",true))
+            }
+            replace("playlists",input)
+            JSONObject(input.toString())
+        }
+        cachedCatalog=null;revision++
+        return saved
+    }
+    @Synchronized fun deletePlaylist(original:JSONObject) {
+        check(ready())
+        transaction {val id=original.getString("id");checkVersion(row("playlists",id),original);writableDatabase.delete("playlists","id=?",arrayOf(id))}
+        revision++
+    }
+    private fun checkVersion(current:JSONObject?,original:JSONObject?) {
+        check(if(original==null)current==null else current!=null&&current.optString("id")==original.optString("id")&&current.optLong("nativeRevision")==original.optLong("nativeRevision")){
+            "Esta playlist mudou ou foi excluída. Reabra antes de salvar."
+        }
+    }
     private fun clean(input:JSONObject):JSONObject {
         val id=input.optString("id");require(id.isNotBlank()&&id.length<=200&&!id.contains('\u0000'))
         val name=input.optString("name").trim().take(80);require(name.isNotBlank())
@@ -57,6 +86,7 @@ internal class PlayerLibraryStore private constructor(context:Context):SQLiteOpe
                 meta("ready","1");writableDatabase.delete("staging",null,null)
             };revision++};out.put("ready",ready())}
             "list"->{require(ready());val list=playlists();val offset=data.optInt("offset").coerceAtLeast(0);val limit=data.optInt("limit",20).coerceIn(1,100);out.put("records",JSONArray(list.drop(offset).take(limit))).put("more",offset+limit<list.size).put("revision",revision)}
+            "native-tracks"->{val list=catalog().filter{it.optBoolean("nativePlaylistImport")};val offset=data.optInt("offset").coerceAtLeast(0);val limit=data.optInt("limit",100).coerceIn(1,100);out.put("records",JSONArray(list.drop(offset).take(limit))).put("more",offset+limit<list.size)}
             "put"->{require(ready());val input=clean(data.getJSONObject("record"));val old=row("playlists",input.getString("id"));if(old!=null)require(input.optLong("nativeRevision",0)==old.optLong("nativeRevision",0)){"Esta playlist mudou. Reabra antes de salvar."};input.put("nativeRevision",(old?.optLong("nativeRevision")?:0)+1);replace("playlists",input);revision++;out.put("record",input)}
             "delete"->{require(ready());writableDatabase.delete("playlists","id=?",arrayOf(data.getString("id")));revision++}
             "add"->{require(ready());transaction{
@@ -73,8 +103,13 @@ internal class PlayerLibraryStore private constructor(context:Context):SQLiteOpe
             }};revision++}
             "lyrics-import"->{val prefs=androidContext.getSharedPreferences("onda_native_lyrics_ui",0);if(!prefs.getBoolean("imported",false)){val editor=prefs.edit();val shifts=data.optJSONObject("shifts")?:JSONObject();for(id in shifts.keys().asSequence().take(500)){val shift=shifts.optDouble(id,0.0);if(MainActivity.validId(id)&&shift.isFinite())editor.putFloat("shift:"+id,(kotlin.math.round(shift.coerceIn(-10.0,10.0)*10)/10).toFloat())};editor.putBoolean("imported",true).commit()}}
             "track-patch"->{val id=data.getString("id");val existing=row("catalog",id)?:JSONObject().put("id",id);for(field in listOf("track","file")){val patch=data.optJSONObject(field);if(patch!=null)for(k in patch.keys())existing.put(k,patch.opt(k))};if(data.optBoolean("deleted")){writableDatabase.delete("catalog","id=?",arrayOf(id));command("remove-track",JSONObject().put("id",id).toString())}else replace("catalog",existing);cachedCatalog=null;revision++}
-            "catalog"->{val records=data.getJSONArray("records");require(records.length()<=50000);transaction{writableDatabase.delete("catalog",null,null);for(i in 0 until records.length()){val r=records.getJSONObject(i);if(MainActivity.validId(r.optString("id"))&&!r.optBoolean("video"))replace("catalog",r)}};cachedCatalog=null;revision++}
+            "catalog"->{val records=data.getJSONArray("records");require(records.length()<=50000);val owned=catalog().filter{it.optBoolean("nativePlaylistImport")}.associateBy{it.getString("id")};transaction{
+                writableDatabase.delete("catalog",null,null)
+                for(r in owned.values)replace("catalog",r)
+                for(i in 0 until records.length()){val r=JSONObject(records.getJSONObject(i).toString());if(MainActivity.validId(r.optString("id"))&&!r.optBoolean("video")){if(r.optString("id") in owned)r.put("nativePlaylistImport",true);replace("catalog",r)}}
+            };cachedCatalog=null;revision++}
             else->error("Operação inválida")
         };out.toString()
     }catch(e:Exception){JSONObject().put("ok",false).put("message",e.message?:"Não foi possível atualizar as playlists. Os dados anteriores foram preservados.").toString()}
 }
+
