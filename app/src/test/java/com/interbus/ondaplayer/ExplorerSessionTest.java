@@ -14,13 +14,19 @@ import org.robolectric.annotation.*;
 @Config(sdk=28)
 @LooperMode(LooperMode.Mode.PAUSED)
 public class ExplorerSessionTest {
-  @Test public void processOnlySourcesDoNotReplaceTheDurableBookmark()throws Exception{
+  /** 30/10: playing from Pastas › No aparelho is the last song too; reopening the app must come back to it. */
+  @Test public void deviceSessionsBecomeTheBookmarkAndCarryWhatRestoresThem()throws Exception{
     Context c=RuntimeEnvironment.getApplication();JSONObject track=new JSONObject().put("id","durable").put("title","Saved");JSONArray queue=new JSONArray().put(track);
     NativeSessionStore.save(c,track,queue,"off",9000,30000,.7f,false);
     String id=ExternalOpen.register(Uri.parse("content://files/session-song"),"audio/flac","song.flac",42);
     assertTrue("preview IDs must pass the bridge gate before Media3 Play",MainActivity.hasPlayableTrack(c,id));
-    JSONObject temporary=new JSONObject().put("id",id);NativeSessionStore.save(c,temporary,new JSONArray().put(temporary),"all",0,0,.7f,false);
-    NativeSessionStore.State restored=NativeSessionStore.read(c);assertEquals("durable",restored.track.getString("id"));assertEquals(9000,restored.position);assertEquals("durable",restored.queue.getJSONObject(0).getString("id"));ExternalOpen.release(id);assertFalse(MainActivity.hasPlayableTrack(c,id));
+    JSONObject temporary=new JSONObject().put("id",id).put("title","Song");NativeSessionStore.save(c,temporary,new JSONArray().put(temporary),"all",4000,0,.7f,false,true);
+    NativeSessionStore.State restored=NativeSessionStore.read(c);assertEquals(id,restored.track.getString("id"));assertEquals(4000,restored.position);assertTrue(restored.temporary);
+    JSONObject externals=new JSONObject(c.getSharedPreferences("onda_native_session",Context.MODE_PRIVATE).getString("externals","{}"));
+    assertEquals("content://files/session-song",externals.getJSONObject(id).getString("uri"));
+    ExternalOpen.release(id);assertFalse(MainActivity.hasPlayableTrack(c,id));
+    // After a restart the file must still be readable to come back; an unreadable one is not offered.
+    assertFalse(NativeSessionStore.restoreExternal(c,id));assertEquals("{}",NativeSessionStore.snapshot(c));
   }
   @Test public void temporaryFolderOfCanonicalTracksAlsoKeepsTheLastLibraryBookmark()throws Exception{
     Context c=RuntimeEnvironment.getApplication();JSONObject track=new JSONObject().put("id","demo-orbita").put("demo",true).put("asset","audio/orbita.mp3").put("title","Orbita");JSONArray original=new JSONArray().put(track);
