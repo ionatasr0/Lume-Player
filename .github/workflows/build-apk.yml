@@ -47,7 +47,7 @@ jobs:
           npm install --no-audit --no-fund --package-lock=false
           set -o pipefail
           # Falhas viram anotações (os logs do Actions não são lidos daqui).
-          npm test 2>&1 | tee jstest.log || { grep -E "^not ok|^    not ok|error: |did not match|Expected|actual:|expected:" jstest.log | head -40 | while IFS= read -r line; do echo "::error title=npm test::$(echo "$line" | sed 's/%/%25/g' | cut -c1-400)"; done; exit 1; }
+          npm test 2>&1 | tee jstest.log || { grep -E "✖|not ok|Error|did not match|actual|expected" jstest.log | grep -v "^ℹ" | head -60 | while IFS= read -r line; do echo "::error title=npm test::$(echo "$line" | sed 's/%/%25/g' | cut -c1-400)"; done; exit 1; }
 
       - name: Integração JSDOM
         # Falha vira anotação (os logs do Actions não são lidos daqui).
