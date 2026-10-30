@@ -17,7 +17,8 @@ internal object PlayerAudioQuality {
 
 internal object PlayerLyricClock {
     fun position(start:Long,sampledAt:Long,now:Long,speed:Float,advancing:Boolean,duration:Long=0):Long {
-        val elapsed=if(advancing&&sampledAt>0)(now-sampledAt).coerceIn(0,3000) else 0L
+        // Snapshots chegam a cada 500 ms; além de 1,5 s a amostra é velha (serviço parado) e a letra não corre sozinha.
+        val elapsed=if(advancing&&sampledAt>0)(now-sampledAt).coerceIn(0,1500) else 0L
         val rate=speed.takeIf{it.isFinite()&&it>0}?.coerceIn(.25f,4f)?:1f
         val value=(start+(elapsed*rate).toLong()).coerceAtLeast(0)
         return if(duration>0)value.coerceAtMost(duration)else value

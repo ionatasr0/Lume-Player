@@ -164,6 +164,12 @@ class PlayerSmoothV2Test{
   assertEquals(11500L,PlayerLyricClock.position(10000,1000,100000,1f,true))
   assertEquals(10000L,PlayerLyricClock.position(10000,2000,1000,1f,true))
  }
+ @Test fun lyricClockIgnoresSmallStepsBackWhilePlayingButFollowsSeeks(){
+  assertEquals("snapshot atrasado não faz o verso voltar",12000L,PlayerLyricClock.steady(12000,11600,true))
+  assertEquals("busca para trás é seguida",5000L,PlayerLyricClock.steady(12000,5000,true))
+  assertEquals("avançar sempre segue",12500L,PlayerLyricClock.steady(12000,12500,true))
+  assertEquals("pausado segue o serviço",11600L,PlayerLyricClock.steady(12000,11600,false))
+ }
  @Test fun qualityComesFromRealFileHeadersAndNeverInventsDepth(){
   for((file,label)in listOf("flac-16-44100.flac" to "FLAC • 44.1 kHz • 16 bits","flac-24-96000.flac" to "FLAC • 96 kHz • 24 bits")){
    val info=File(System.getProperty("onda.projectDir"),"tests/fixtures/flac/$file").inputStream().use{AudioFileProbe.inspect(it)}!!
