@@ -222,9 +222,9 @@ private val PlayerTitleFont=FontFamily(Font(R.font.inter_tight))
         PlayerProgress(s.id,s.position,s.duration,text,seek,bounds)
         Row(Modifier.fillMaxWidth().height(if(compact)54.dp else 86.dp),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=Alignment.CenterVertically){
             PlayerIcon("shuffle","Aleatório",if(s.shuffle)text else text.copy(alpha=.55f)){action("shuffle")}
-            PlayerIcon("previous","Anterior",text){action("previous")}
+            PlayerIcon("previous","Anterior",text,onHold={if(it)action("hold-previous-start")}){action("previous")}
             PlayerIcon(if(s.playing)"pause" else "play",if(s.playing)"Pausar" else "Reproduzir",text,if(compact)54 else 66,true){action(if(s.playing)"pause" else "play")}
-            PlayerIcon("next","Próxima",text){action("next")}
+            PlayerIcon("next","Próxima",text,onHold={action(if(it)"hold-next-start" else "hold-next-end")}){action("next")}
             PlayerIcon(if(s.repeat=="one")"repeat-one" else "repeat","Repetir",if(s.repeat!="off")text else text.copy(alpha=.55f)){action("repeat")}
         }
         PlayerNext(s,nextArt,text,background,if(compact)44 else 66){action("queue")}
@@ -255,12 +255,19 @@ private val PlayerTitleFont=FontFamily(Font(R.font.inter_tight))
 @Composable internal fun PlayerText(value:String,color:Color,size:Int,bold:Boolean=false,modifier:Modifier=Modifier) {
     BasicText(value,modifier,style=TextStyle(color=color,fontSize=size.sp,fontFamily=if(bold)PlayerTitleFont else PlayerFont,fontWeight=if(bold)FontWeight.ExtraBold else FontWeight.Normal,lineHeight=(size+4).sp),maxLines=1,overflow=TextOverflow.Ellipsis)
 }
-@Composable internal fun PlayerIcon(kind:String,label:String,color:Color,size:Int=44,filled:Boolean=false,onClick:()->Unit) {
+@Composable internal fun PlayerIcon(kind:String,label:String,color:Color,size:Int=44,filled:Boolean=false,onHold:((Boolean)->Unit)?=null,onClick:()->Unit) {
     val interaction=remember{MutableInteractionSource()}
-    val pressed by interaction.collectIsPressedAsState()
+    val clickPressed by interaction.collectIsPressedAsState()
+    var holdPressed by remember{mutableStateOf(false)}
+    val pressed=clickPressed||holdPressed
     val motion=LocalPlayerMotion.current
     val scale by animateFloatAsState(if(pressed&&motion).92f else 1f,tween(if(motion)140 else 0),label="Control press")
-    Box(Modifier.size(size.dp).graphicsLayer{scaleX=scale;scaleY=scale}.clip(RoundedCornerShape(100.dp)).background(if(filled)color else Color.Transparent).clickable(interactionSource=interaction,indication=null,role=Role.Button,onClickLabel=label,onClick=onClick).semantics{contentDescription=label},contentAlignment=Alignment.Center){
+    val click by rememberUpdatedState(onClick);val hold by rememberUpdatedState(onHold)
+    // Configurações 2.0: a long press reaches onHold(true) and the release onHold(false); a tap stays a click.
+    val input=if(onHold==null)Modifier.clickable(interactionSource=interaction,indication=null,role=Role.Button,onClickLabel=label,onClick=onClick)
+        else Modifier.pointerInput(Unit){var holding=false;detectTapGestures(onPress={holdPressed=true;tryAwaitRelease();holdPressed=false;if(holding){holding=false;hold?.invoke(false)}},onLongPress={holding=true;hold?.invoke(true)},onTap={click()})}
+            .semantics{role=Role.Button;onClick(label){click();true};onLongClick("Segurar"){hold?.invoke(true);hold?.invoke(false);true}}
+    Box(Modifier.size(size.dp).graphicsLayer{scaleX=scale;scaleY=scale}.clip(RoundedCornerShape(100.dp)).background(if(filled)color else Color.Transparent).then(input).semantics{contentDescription=label},contentAlignment=Alignment.Center){
         val ink=if(filled){if(color.luminance()>.5f)Color.Black else Color.White}else color
         Crossfade(kind,animationSpec=tween(if(motion)140 else 0),label="Control state"){symbol->
         Canvas(Modifier.size(if(filled)26.dp else 22.dp)){

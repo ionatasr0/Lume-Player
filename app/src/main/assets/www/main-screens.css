@@ -217,3 +217,7 @@ body.native-home-owned[data-section="home"]:not(.native-home-modal) #home-screen
 html[data-theme] body[data-section=folders] .app-shell>.topbar{display:none}
 /* V2: o Início nativo desenha o próprio topo (logo + pesquisa); a barra do WebView fica só como referência de posição. */
 body.compose-home-active[data-section="home"]:not(.native-home-modal) .app-shell>.topbar{visibility:hidden!important;pointer-events:none!important}
+/* Configurações 2.0: the native settings screen covers #settings-screen; the hotbar can hide shortcuts. */
+body.compose-settings-active{overflow:hidden!important}
+body.compose-settings-active[data-section="settings"] .app-shell>.topbar{visibility:hidden!important;pointer-events:none!important}
+#onda-navigation>button[hidden]{display:none!important}

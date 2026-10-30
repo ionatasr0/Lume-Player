@@ -84,6 +84,7 @@ internal class NativePlayerSession private constructor(private val context:Conte
         }
     }}}
     fun command(action:String,payload:JSONObject=JSONObject()){
+        if(action.startsWith("hold-")){hold(action);return}
         if(action=="swipe-previous"){
             val current=state.value;val previous=current.previousTrack()
             if(previous!=null&&previous.optString("id")!=current.state.id){playTrack(previous,-1)}else command("seek",JSONObject().put("position",0));return
@@ -96,6 +97,19 @@ internal class NativePlayerSession private constructor(private val context:Conte
         }
         if(action=="favorite")selection?.takeIf{it.optString("id")==data.optString("id")}?.put("favorite",data.optBoolean("favorite"))
         commands.trySend(action to data)
+    }
+    /** Configurações 2.0 › toque prolongado: "próxima" acelera para 2× (ou pula à frente); "anterior" volta segundos. */
+    private fun hold(action:String){
+        val mode=OndaSettings.choice(context,OndaSettings.HOLD_MODE);val seconds=OndaSettings.number(context,OndaSettings.HOLD_SECONDS)
+        val s=state.value.state
+        val elapsed=if(s.playing&&s.sampledAtMs>0)(android.os.SystemClock.elapsedRealtime()-s.sampledAtMs).coerceIn(0,5000) else 0
+        val position=(s.position*1000).toLong()+elapsed;val duration=(s.duration*1000).toLong()
+        fun seek(forward:Boolean)=command("seek",JSONObject().put("position",HoldPolicy.seekTarget(position,duration,seconds,forward)))
+        when(action){
+            "hold-next-start"->if(mode=="speed")command("holdSpeed",JSONObject().put("value",HoldPolicy.FAST_SPEED.toDouble())) else seek(true)
+            "hold-next-end"->if(mode=="speed")command("holdSpeed",JSONObject().put("value",0.0))
+            "hold-previous-start"->seek(false)
+        }
     }
     /** One command, no synthetic paused presentation while Media3 changes the real track. */
     fun playPlaylist(tracks:List<JSONObject>) {

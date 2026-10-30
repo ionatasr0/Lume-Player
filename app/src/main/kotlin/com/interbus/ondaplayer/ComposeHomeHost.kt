@@ -176,7 +176,13 @@ private fun color(raw: String): Color {
                 }
             }
         }
-        Row(Modifier.fillMaxWidth().graphicsLayer {scaleX=labsScale;scaleY=labsScale}.clip(RoundedCornerShape(24.dp)).background(surface).border(1.dp,border,RoundedCornerShape(24.dp))
+        // Configurações 2.0: Sua Onda fora da hotbar ganha um cartão; Onda Resumido deixa o Início só com o essencial.
+        if(data.optBoolean("suaOnda"))Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(surface).border(1.dp,border,RoundedCornerShape(24.dp))
+            .clickable(role=Role.Button,onClickLabel="Abrir Sua Onda"){action("sua","")}.padding(horizontal=20.dp,vertical=18.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(14.dp)) {
+            Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(4.dp)){Label("Sua Onda",text,24,true);Label("O que você mais ouviu",palette[9],13)}
+            SettingsGlyph("sua",brand,32.dp,2.4f)
+        }
+        if(data.optString("style")!="resumido")Row(Modifier.fillMaxWidth().graphicsLayer {scaleX=labsScale;scaleY=labsScale}.clip(RoundedCornerShape(24.dp)).background(surface).border(1.dp,border,RoundedCornerShape(24.dp))
             .clickable(interactionSource=labsInteraction,indication=null,role=Role.Button) { action("labs","") }.padding(horizontal=20.dp,vertical=18.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)) {
             Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(8.dp)) {
                 Label("Onda Labs",text,24,true)

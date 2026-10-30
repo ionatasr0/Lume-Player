@@ -50,6 +50,8 @@ class PlaybackService : MediaSessionService() {
     @JvmField val ACTION_SHUFFLE: String = "onda.shuffle"
     @JvmField val ACTION_FAVORITE: String = "onda.favorite"
     @JvmField @Volatile var pendingSleepDeadline: Long = 0
+    /** Configurações 2.0 › Equalizador › Android: the session the system equalizer panel attaches to. */
+    @JvmStatic fun audioSessionId(): Int = (instance?.player as? ExoPlayer)?.audioSessionId ?: 0
     @JvmField @Volatile var pendingSleepAfterTrack: Boolean = false
     const val NOTIFICATION = 8
 
@@ -175,6 +177,17 @@ class PlaybackService : MediaSessionService() {
   private var volume = 0.75f
   private var sleepGain = 1f
   private var fadeGain = 1f
+  // Configurações 2.0: fade ao pausar e retomar, fones e toque prolongado (preferências em OndaSettings).
+  private var pauseGain = 1f
+  private var pauseFading = 0
+  private var pauseFadeFrom = 1f
+  private var pauseFadeStart = 0L
+  private val pauseFader = object : Runnable {
+    override fun run() { stepPauseFade() }
+  }
+  private var headsets: HeadsetWatcher? = null
+  private var pausedByDisconnect = false
+  private var disconnectedAt = 0L
   // Onda Labs: fade de saída (0.200 b2: só na saída).
   private var fadeEnabled = false
   private var fadeMs: Int = FadePolicy.DEFAULT_MS
@@ -306,9 +319,15 @@ class PlaybackService : MediaSessionService() {
     val provider = DefaultMediaNotificationProvider.Builder(this).setNotificationId(NOTIFICATION).setChannelId("onda_playback").build()
     provider.setSmallIcon(R.drawable.ic_wave)
     setMediaNotificationProvider(provider)
+    headsets = HeadsetWatcher(this, handler) { kind -> onHeadsetConnected(kind) }
     val transport = SessionTransport(player, object : SessionTransport.Commands {
-      override fun play() { this@PlaybackService.play() }
-      override fun pause() { this@PlaybackService.pause() }
+      override fun play() {
+        // Some cars and headsets send "play" right after disconnecting: never through the speaker.
+        if (HeadsetPolicy.blockSystemPlay(OndaSettings.flag(this@PlaybackService, OndaSettings.NO_SPEAKER), pausedByDisconnect,
+            SystemClock.elapsedRealtime() - disconnectedAt, headsets?.headsetConnected() == true)) return
+        userPlay()
+      }
+      override fun pause() { userPause() }
       override fun stop() { shutdown() }
       override fun next() { advance(1, false) }
       override fun previous() { this@PlaybackService.previous() }
@@ -493,10 +512,10 @@ class PlaybackService : MediaSessionService() {
           resumePosition = max(0L, data.optLong("position", 0))
           load(track, true)
         } else {
-          play()
+          userPlay()
         }
       }
-      "pause" -> pause()
+      "pause" -> userPause()
       "stop" -> shutdown()
       "seek" -> seek(data.optLong("position"))
       "volume" -> {
@@ -550,6 +569,21 @@ class PlaybackService : MediaSessionService() {
       // Operação FLAC nativo: "Saída em alta resolução" (Configurações › Seu som).
       // Objetivo 3: alta resolução não tem mais chave; o comando antigo é aceito e ignorado.
       "hires" -> {}
+      // Configurações 2.0: a preferência já foi salva pela tela; aqui só o que precisa valer na hora.
+      "settings" -> (player as? ExoPlayer)?.setHandleAudioBecomingNoisy(OndaSettings.flag(this, OndaSettings.PAUSE_ON_DISCONNECT))
+      // Toque prolongado em "próxima": 2× enquanto o dedo está na tela, sem salvar a velocidade.
+      "holdSpeed" -> {
+        val value = data.optDouble("value", 0.0).toFloat()
+        val fidelity = controller!!.fidelity()
+        if (value > 0f) {
+          if (fidelity != null) fidelity.speed = value
+          controller!!.reapplyAudioPath()
+          player!!.setPlaybackSpeed(value)
+        } else {
+          applySpeed()
+          refreshFidelity()
+        }
+      }
     }
     // Ajustes que decidem entre o caminho processado e o fiel: aplica na hora, na mesma posição.
     when (action) {
@@ -622,8 +656,8 @@ class PlaybackService : MediaSessionService() {
       (player!!.mediaItemCount > 0 || NativeSessionStore.available(this, current))
     val action = WidgetPlaybackPolicy.action(request, isPlaying(), playWhenReady, available)
     when (action) {
-      "play" -> play()
-      "pause" -> pause()
+      "play" -> userPlay()
+      "pause" -> userPause()
       "next" -> {
         resumeTrackId = ""
         resumePosition = 0
@@ -771,6 +805,61 @@ class PlaybackService : MediaSessionService() {
     player!!.play()
   }
 
+  /** Play asked by the person (app, notification, widget, headset): fades in when "Fade ao pausar e retomar" is on. */
+  private fun userPlay() {
+    val fade = OndaSettings.flag(this, OndaSettings.PAUSE_FADE)
+    if (fade && (pauseFading == -1 || !isPlaying())) {
+      if (pauseFading != -1) pauseGain = 0f
+      play()
+      beginPauseFade(1)
+    } else {
+      cancelPauseFade()
+      play()
+    }
+  }
+
+  /** Pause asked by the person: the volume goes down first, then the player pauses. */
+  private fun userPause() {
+    if (pauseFading == -1) return
+    if (OndaSettings.flag(this, OndaSettings.PAUSE_FADE) && isPlaying() && !closing) beginPauseFade(-1)
+    else { cancelPauseFade(); pause() }
+  }
+
+  private fun beginPauseFade(direction: Int) {
+    pauseFadeFrom = pauseGain
+    pauseFading = direction
+    pauseFadeStart = SystemClock.elapsedRealtime()
+    handler.removeCallbacks(pauseFader)
+    handler.post(pauseFader)
+  }
+
+  private fun stepPauseFade() {
+    if (closing || pauseFading == 0) return
+    val ms = OndaSettings.number(this, OndaSettings.PAUSE_FADE_MS)
+    val elapsed = SystemClock.elapsedRealtime() - pauseFadeStart
+    val x = PauseFadePolicy.gain(elapsed, ms, pauseFading > 0)
+    pauseGain = if (pauseFading > 0) pauseFadeFrom + (1f - pauseFadeFrom) * x else pauseFadeFrom * x
+    applyVolume()
+    if (elapsed < ms) { handler.postDelayed(pauseFader, 16); return }
+    val out = pauseFading < 0
+    pauseFading = 0
+    if (out) { pause(); pauseGain = 1f } else pauseGain = 1f
+    applyVolume()
+  }
+
+  private fun cancelPauseFade() {
+    handler.removeCallbacks(pauseFader)
+    pauseFading = 0
+    if (pauseGain != 1f) { pauseGain = 1f; applyVolume() }
+  }
+
+  private fun onHeadsetConnected(kind: HeadsetPolicy.Kind) {
+    val rules = HeadsetPolicy.Rules(OndaSettings.flag(this, OndaSettings.RESUME_BLUETOOTH), OndaSettings.flag(this, OndaSettings.RESUME_WIRED), OndaSettings.flag(this, OndaSettings.ONLY_IF_CAUSED))
+    if (!HeadsetPolicy.shouldResume(rules, kind, isPlaying(), current != null && !current!!.optBoolean("video"), pausedByDisconnect)) return
+    // Bluetooth takes a moment to become the audio route; starting earlier would blip on the speaker.
+    handler.postDelayed({ if (!closing && !isPlaying() && headsets?.headsetConnected() == true) { pausedByDisconnect = false; userPlay() } }, 1200)
+  }
+
   private fun pause() {
     playWhenReady = false
     stopSampling()
@@ -872,6 +961,10 @@ class PlaybackService : MediaSessionService() {
 
     override fun onPlayWhenReadyChanged(ready: Boolean, reason: Int) {
       if (!closing) playWhenReady = ready
+      if (!ready && reason == Player.PLAY_WHEN_READY_CHANGE_REASON_AUDIO_BECOMING_NOISY) {
+        pausedByDisconnect = true
+        disconnectedAt = SystemClock.elapsedRealtime()
+      } else if (ready) pausedByDisconnect = false
       if (!closing && !ready && reason == Player.PLAY_WHEN_READY_CHANGE_REASON_END_OF_MEDIA_ITEM && sleepAfterTrack) {
         finishTrackForSleep()
       }
@@ -1111,7 +1204,7 @@ class PlaybackService : MediaSessionService() {
     if (player != null) {
       player!!.volume =
         if (muted) 0f
-        else sleepGain * fadeGain * equalizer!!.volumeScale() * (if (normalizer != null) normalizer!!.gain() else 1f)
+        else pauseGain * sleepGain * fadeGain * equalizer!!.volumeScale() * (if (normalizer != null) normalizer!!.gain() else 1f)
     }
   }
 
@@ -1240,13 +1333,25 @@ class PlaybackService : MediaSessionService() {
   }
 
   private fun shutdown() {
+    cancelPauseFade()
     pause()
     stopForeground(STOP_FOREGROUND_REMOVE)
     stopSelf()
   }
 
+  /** Configurações 2.0 › Comportamento › "Parar ao fechar nos recentes". */
+  override fun onTaskRemoved(rootIntent: Intent?) {
+    if (OndaSettings.flag(this, OndaSettings.STOP_ON_RECENTS)) {
+      shutdown()
+      return
+    }
+    super.onTaskRemoved(rootIntent)
+  }
+
   override fun onDestroy() {
     persistSession()
+    headsets?.close()
+    headsets = null
     stopSampling()
     closing = true
     instance = null

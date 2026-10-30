@@ -1,6 +1,7 @@
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
- android:id="@+id/widget_root" android:layout_width="match_parent" android:layout_height="match_parent"
- android:background="@drawable/widget_background_dark" android:orientation="vertical" android:gravity="center_vertical" android:padding="12dp">
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+ android:id="@+id/widget_root" android:layout_width="match_parent" android:layout_height="match_parent">
+ <ImageView android:id="@+id/widget_bg" android:layout_width="match_parent" android:layout_height="match_parent" android:src="@drawable/widget_shape" android:scaleType="fitXY" android:importantForAccessibility="no"/>
+<LinearLayout android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="vertical" android:gravity="center_vertical" android:padding="12dp">
  <LinearLayout android:layout_width="match_parent" android:layout_height="64dp" android:orientation="horizontal" android:gravity="center_vertical">
   <ImageView android:id="@+id/widget_cover" android:layout_width="64dp" android:layout_height="64dp" android:layout_marginEnd="14dp" android:src="@drawable/ic_launcher" android:scaleType="centerCrop" android:contentDescription="Abrir o player completo"/>
   <LinearLayout android:id="@+id/widget_information" android:layout_width="0dp" android:layout_weight="1" android:layout_height="match_parent" android:orientation="vertical" android:gravity="center_vertical">
@@ -16,3 +17,4 @@
  </LinearLayout>
  <ProgressBar android:id="@+id/widget_progress" style="?android:attr/progressBarStyleHorizontal" android:layout_width="match_parent" android:layout_height="3dp" android:layout_marginTop="8dp" android:max="1000" android:progress="0" android:indeterminate="false" android:progressDrawable="@drawable/widget_progress" android:contentDescription="Progresso da música"/>
 </LinearLayout>
+</FrameLayout>

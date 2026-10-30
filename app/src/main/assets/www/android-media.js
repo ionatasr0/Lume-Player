@@ -180,6 +180,8 @@ export function createNativeMedia(element) {
   media.restoreNativeSession=()=>{
     if(!restoring)return;restoring=false;
     try{const state=JSON.parse(bridge.snapshot());if(state.id)receive(state,{restore:true});else command({action:'queue',queue,repeat,...modes});}catch{}
+    // Configurações 2.0 › Comportamento › "Tocar ao abrir": toca a música retomada assim que o app abre.
+    try{const restored=JSON.parse(bridge.snapshot());const v2=JSON.parse(bridge.settingsV2?.()||'{}');if(v2.autoplay&&restored.id&&!restored.playing)setTimeout(()=>command({action:'play'}),400);}catch{}
     // Mudanças feitas pela notificação com o app fechado; temporizador pedido antes do primeiro play.
     consumeModes();
     if(!sleep&&bridge.pendingSleep){try{const pending=JSON.parse(bridge.pendingSleep());if(pending?.mode){sleep=pending;sleepAt=performance.now();emit('sleepchange');}}catch{}}

@@ -2,6 +2,7 @@ import {setupNativePlayerChrome} from './android-native-chrome.js';
 import {nativePlaylists,readNativePlaylistsWithoutLegacy,migrateNativePlaylists,readNativePlaylists,readNativePlaylistTracks,persistNativePlaylist,deleteNativePlaylist,forgetNativePlaylistTrack,syncPlayerCatalog,syncPlayerSelection} from './android-player-library.js';
 import {composePlayerEnabled} from './android-compose-player.js';
 import {setupComposeHome} from './android-compose-home.js';
+import {setupComposeSettings,setupSettingsV2} from './android-compose-settings.js';
 import {setupComposeLibrary} from './android-compose-library.js';
 import {setupLibraryV2} from './android-library-v2.js';
 import {reconcileLibraryRows,appendLibraryRows} from './library-rows.js';
@@ -1513,7 +1514,11 @@ function setupWorkspace() {
   const labs=setupLabs({escape,icon,notify:toast});
   setupNativePlayerChrome({getConfig:()=>({hasTrack:!!current(),initialCollapsed:state.barCollapsed,video:current()?.kind==='video',theme:state.theme,origin:playerBeta?.origin()||'Onda Player',options:{motion:motionAllowed(),background:state.dynamicBackground,coverStyle:playerView.coverStyle}})});
   setupComposePastas();
+  // Configurações 2.0: hotbar, estilo do Início e a tela nativa de configurações.
+  setupSettingsV2({actions:{pastas:()=>{if(!openPastasEntry({root:true}))navigation.show('folders',{resetScroll:true});},player:()=>globalThis.__ondaShowPlayer(),labs:()=>globalThis.OndaLabs?.open()}});
   setupComposeHome();
+  setupComposeSettings();
+  setupWidgetShelf();
   setupComposeLibrary({getTracks:()=>viewTracks().map(t=>({...t,favorite:state.favorites.has(t.id),playing:t.id===state.currentId})),trackAction:(action,id)=>{
     if(action==='track'){chooseTrack(id,viewTracks().map(t=>t.id));rememberLibrarySelection();}
     else if(action==='favorite')toggleFavorite(id);
@@ -1708,6 +1713,30 @@ async function handleExternalOpen(){
   toast('Tocando o arquivo aberto de outro app. Ele não entra na sua biblioteca.');
 }
 globalThis.__ondaExternalOpen=()=>{handleExternalOpen();};
+globalThis.__ondaShowPlayer=()=>{if(current())setExpanded(true);else toast('Escolha uma música para abrir o player.');};
+/** Configurações 2.0 › Widgets: o widget "Playlists e pastas" mostra até 4 coleções e abre o app nelas. */
+function widgetShelfItems(){
+  const lists=(playlists?.records||[]).slice(0,4).map(p=>({kind:'playlist',id:p.id,name:p.name||'Playlist'}));
+  const folders=starredGroups(libraryVisible(),savedExplorerFolders,knownFolders).slice(0,4).map(g=>({kind:'folder',id:g.id,name:g.name||'Pasta'}));
+  const out=[];for(let i=0;out.length<4&&(i<lists.length||i<folders.length);i++){if(lists[i])out.push(lists[i]);if(folders[i]&&out.length<4)out.push(folders[i]);}
+  return out;
+}
+function setupWidgetShelf(){
+  if(typeof globalThis.OndaAndroid?.widgetShelf!=='function')return;
+  let timer=0;const publish=()=>{clearTimeout(timer);timer=setTimeout(()=>{try{globalThis.OndaAndroid.widgetShelf(JSON.stringify(widgetShelfItems()));}catch{}},1500);};
+  document.addEventListener('visibilitychange',()=>{if(document.hidden)publish();});
+  globalThis.__ondaWidgetShelfOpen=async()=>{
+    await dbReady;let item=null;try{item=JSON.parse(globalThis.OndaAndroid.consumeWidgetShelf?.()||'null');}catch{}
+    if(!item)return;
+    if(item.kind==='playlist'&&playlists?.records?.some(p=>p.id===item.id)){navigation.show('files');playlists.select(item.id);setFilter('playlists',true);return;}
+    const group=starredGroups(libraryVisible(),savedExplorerFolders,knownFolders).find(g=>g.id===item.id);
+    if(group&&openStarredFolder(group))return;
+    if(group){navigation.show('files');setFilter('starred',true);groupSelection=group.id;renderLibrary();return;}
+    toast('Essa coleção não está mais na biblioteca.');
+  };
+  // setupWorkspace runs before dbReady exists: wait for the module to finish first.
+  setTimeout(()=>Promise.resolve(dbReady).then(()=>{publish();globalThis.__ondaWidgetShelfOpen();}),0);
+}
 globalThis.__ondaOpenPlayer=async()=>{await dbReady;if(globalThis.OndaAndroid?.consumeOpenPlayer?.()&&current())setExpanded(true);};
 dbReady.then(()=>{audio.restoreNativeSession?.();globalThis.__ondaOpenPlayer();handleExternalOpen();});
 for(const kind of ['compact','large'])document.getElementById('pin-widget-'+kind)?.addEventListener('click',()=>{

@@ -32,6 +32,8 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
   private ComposePastasHost composePastas;
   private ComposePlaylistHost composePlaylist;
   private ComposeLabsHost composeLabs;
+  private ComposeSettingsHost composeSettings;
+  private volatile String pendingShelf;
   private NativeMiniHost nativeMini;
   private volatile String nativePlayerOptions="{}",nativePlayerOrigin="Onda Player";
   private volatile boolean nativePlayerOpen;
@@ -81,6 +83,7 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
     folderShortcuts.open(getIntent());
     active = new WeakReference<>(this);
     openPlayerRequested=getIntent().getBooleanExtra(OndaWidgets.EXTRA_OPEN_PLAYER,false);
+    pendingShelf=getIntent().getStringExtra(OndaWidgetStyle.EXTRA_SHELF);
     ExternalOpen.cleanOldArt(this);handleExternal(getIntent());
     setVolumeControlStream(android.media.AudioManager.STREAM_MUSIC);
     root = new FrameLayout(this);
@@ -179,6 +182,8 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
     nativeMini=new NativeMiniHost(this,root,web);
     composePlaylist=new ComposePlaylistHost(this,root,web,explorer);
     // Onda Labs e Audio Lab Pro em Kotlin: os comandos seguem o mesmo caminho da WebView.
+    // Configurações 2.0 em Kotlin, no lugar da tela de configurações da WebView (que segue guardando as preferências antigas).
+    composeSettings=new ComposeSettingsHost(this,root,web,json->new Bridge().command(json));
     composeLabs=new ComposeLabsHost(this,root,web,json->new Bridge().command(json));
     web.loadUrl(ORIGIN+"assets/www/index.html");
   }
@@ -327,6 +332,7 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
     if(composeLabs!=null&&composeLabs.back())return;
     if(composePlaylist!=null&&composePlaylist.back())return;
     if(composePastas!=null&&composePastas.back())return;
+    if(composeSettings!=null&&composeSettings.back())return;
     web.evaluateJavascript("(()=>{if(window.__ondaMenuBack?.())return true;const d=document.querySelector('dialog[open]');if(d){d.close();return true;}if(window.__ondaQueueBack?.())return true;if(document.querySelector('#expanded-player.is-expanded')){document.querySelector('#back-to-library').click();return true;}return window.__ondaNavigateBack?.()||false;})()",value->{if(!"true".equals(value))moveTaskToBack(true);});
   }
   /** Arquivo de áudio/vídeo aberto por outro app: lê as etiquetas fora da tela principal e avisa o app. */
@@ -348,6 +354,17 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
       openPlayerRequested=true;
       if(web!=null)web.evaluateJavascript("window.__ondaOpenPlayer && window.__ondaOpenPlayer()",null);
     }
+    String shelf=intent.getStringExtra(OndaWidgetStyle.EXTRA_SHELF);
+    if(shelf!=null){pendingShelf=shelf;if(web!=null)web.evaluateJavascript("window.__ondaWidgetShelfOpen && window.__ondaWidgetShelfOpen()",null);}
+  }
+  /** Configurações 2.0 › Comportamento: "Tocar em segundo plano" e "Continuar com a tela bloqueada". */
+  @Override protected void onStop(){
+    super.onStop();
+    if(isChangingConfigurations()||PlaybackService.instance==null)return;
+    android.os.PowerManager power=(android.os.PowerManager)getSystemService(POWER_SERVICE);
+    boolean locked=power!=null&&!power.isInteractive();
+    boolean keep=locked?OndaSettings.INSTANCE.flag(this,OndaSettings.INSTANCE.getKEEP_LOCKED()):OndaSettings.INSTANCE.flag(this,OndaSettings.INSTANCE.getBACKGROUND());
+    if(!keep&&!isInPictureInPictureMode())new Bridge().command("{\"action\":\"pause\"}");
   }
   private void applyVideoMode(boolean on){
     Window window=getWindow();
@@ -402,7 +419,7 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
     }).start();
   }
   @Override protected void onPause(){visible=false;if(libraryEngine!=null)libraryEngine.setActive(false);SpectrumTap tap=PlaybackService.audioLabSpectrumTap();if(tap!=null)tap.lease(false);super.onPause();}
-  @Override protected void onResume(){super.onResume();visible=true;if(libraryEngine!=null)libraryEngine.setActive(true);if(web!=null)web.onResume();if(composePastas!=null)composePastas.resume();if(composeLabs!=null)composeLabs.resume();publishState(PlaybackService.snapshot);if(web!=null)web.evaluateJavascript("window.__ondaLibraryResume && window.__ondaLibraryResume()",null);}
+  @Override protected void onResume(){super.onResume();visible=true;if(libraryEngine!=null)libraryEngine.setActive(true);if(web!=null)web.onResume();if(composePastas!=null)composePastas.resume();if(composeLabs!=null)composeLabs.resume();if(composeSettings!=null)composeSettings.resume();publishState(PlaybackService.snapshot);if(web!=null)web.evaluateJavascript("window.__ondaLibraryResume && window.__ondaLibraryResume()",null);}
   @Override protected void onDestroy(){
     if(composeHome!=null)composeHome.destroy();
     if(composeLibrary!=null)composeLibrary.destroy();
@@ -413,6 +430,7 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
     if(composePastas!=null)composePastas.destroy();
     if(composePlaylist!=null)composePlaylist.destroy();
     if(composeLabs!=null)composeLabs.destroy();
+    if(composeSettings!=null)composeSettings.destroy();
     if(explorer!=null)explorer.close();
     if(vault!=null)vault.close();
     if(musicDiscovery!=null)musicDiscovery.close();
@@ -434,6 +452,16 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
     @JavascriptInterface public void composePastasPermission(){if(composePastas!=null)composePastas.permission();}
     @JavascriptInterface public boolean composePastasAvailable(){return composePastas!=null;}
     @JavascriptInterface public boolean composePlaylistAvailable(){return composePlaylist!=null;}
+    @JavascriptInterface public boolean composeSettingsAvailable(){return composeSettings!=null;}
+    @JavascriptInterface public void composeSettingsUpdate(String json){if(composeSettings!=null&&json!=null)composeSettings.update(json);}
+    @JavascriptInterface public String settingsV2(){return OndaSettings.INSTANCE.snapshot(MainActivity.this).toString();}
+    @JavascriptInterface public void widgetShelf(String json){if(json!=null&&json.length()<65536)OndaWidgetStyle.INSTANCE.saveShelf(MainActivity.this,json);}
+    @JavascriptInterface public synchronized String consumeWidgetShelf(){String value=pendingShelf;pendingShelf=null;return value==null?"":value;}
+    @JavascriptInterface public void restoreLibraryFolder(String request,String uri){
+      if(!validId(request)||uri==null||uri.length()>=8192)return;
+      if(!ExcludedFolders.INSTANCE.readable(MainActivity.this,uri)){libraryEngine.error(request,"O Android não guarda mais o acesso a esta pasta. Use Adicionar pasta.");return;}
+      libraryEngine.addFolder(request,Uri.parse(uri));
+    }
     @JavascriptInterface public boolean composeLabsAvailable(){return composeLabs!=null;}
     @JavascriptInterface public void composeLabsOpen(String json){if(composeLabs!=null&&json!=null)composeLabs.open(json);}
     @JavascriptInterface public void composePlaylistOpen(String json){if(composePlaylist!=null&&json!=null)composePlaylist.open(json);}
@@ -590,6 +618,8 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
     /** 0.200: Forçar volume e fade (valem antes de o serviço nascer). */
     @JavascriptInterface public String audioExtras(){try{return new JSONObject().put("boost",PlaybackService.boost(MainActivity.this)).put("fade",PlaybackService.fadeEnabled(MainActivity.this)).put("fadeMs",PlaybackService.fadeMs(MainActivity.this)).toString();}catch(Exception e){return "{}";}}
     @JavascriptInterface public String snapshot(){
+      // Configurações 2.0 › "Retomar a última música" desligado: o app abre sem a faixa e a posição anteriores.
+      if(PlaybackService.instance==null&&!OndaSettings.INSTANCE.flag(MainActivity.this,OndaSettings.INSTANCE.getRESUME_LAST()))return "{}";
       if(PlaybackService.instance==null)return NativeSessionStore.snapshot(MainActivity.this);
       try{return new JSONObject(PlaybackService.snapshot).put("queue",new org.json.JSONArray(PlaybackService.queueSnapshot)).toString();}catch(Exception e){return "{}";}
     }

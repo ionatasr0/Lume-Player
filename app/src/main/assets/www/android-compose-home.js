@@ -12,6 +12,7 @@ export function setupComposeHome({doc=document,win=window,bridge=win.OndaAndroid
     // Actions resolve against current DOM keys, never positions from an old snapshot.
     if(action==='retry'){retries=0;last='';schedule();}
     else if(action==='labs')win.OndaLabs?.open();
+    else if(action==='sua')doc.getElementById('nav-sua-onda')?.click();
     else if(action==='search')doc.getElementById('home-search')?.click();
     else if(action==='files')doc.getElementById('section-files')?.click();
     else if(action==='device')doc.getElementById('home-device')?.click();
@@ -25,7 +26,9 @@ export function setupComposeHome({doc=document,win=window,bridge=win.OndaAndroid
   function snapshot(){
     const visible=e=>e&&(win.getComputedStyle(e).visibility!=='hidden'||e.id==='player-bar'&&doc.body.classList.contains('native-player-chrome'))&&win.getComputedStyle(e).display!=='none'&&e.getBoundingClientRect().height>0;
     const modal=!!doc.querySelector('dialog[open]');doc.body.classList.toggle('native-home-modal',modal);
-    const active=doc.body.dataset.section==='home'&&!doc.querySelector('dialog[open],#expanded-player.is-expanded,.queue-panel.open')&&!doc.hidden;
+    // Configurações 2.0 › Onda Clássico: the WebView Home (big cards, songs, playlists, favorite folders).
+    const classic=doc.body.dataset.homeStyle==='classico';doc.body.classList.toggle('native-home-owned',!classic);
+    const active=!classic&&doc.body.dataset.section==='home'&&!doc.querySelector('dialog[open],#expanded-player.is-expanded,.queue-panel.open')&&!doc.hidden;
     if(!active)return {version:1,active:false};
     if(!doc.body.classList.contains('compose-home-active'))win.scrollTo(0,0);
     // Navigation animates/translates home itself. Its visual bounding rect is transient.
@@ -58,12 +61,12 @@ export function setupComposeHome({doc=document,win=window,bridge=win.OndaAndroid
       total:doc.getElementById('home-folder-total')?.textContent||'0',
       folders:[...home.querySelectorAll('[data-home-folder-key]')].slice(0,4).map(e=>({key:e.dataset.homeFolderKey,name:e.querySelector('.v2-folder-name')?.textContent||'',count:e.querySelector('.v2-folder-count')?.textContent||'0',favorite:!!e.querySelector('.v2-folder-star')})),
       chips:[...home.querySelectorAll('.labs-card-chips>span')].map(e=>e.textContent).slice(0,4),
-      header,welcome:header?(win.__ondaWelcomeState?.()||null):null};
+      header,welcome:header?(win.__ondaWelcomeState?.()||null):null,style:doc.body.dataset.homeStyle||'pastas',suaOnda:doc.body.classList.contains('sua-onda-home')};
   }
   function publish(){frame=0;try{const value=snapshot(),raw=JSON.stringify(value);if(raw===last)return;last=raw;revision++;win.clearTimeout(ackTimer);if(value.active)ackTimer=win.setTimeout(win.__ondaComposeHomeFailed,1500);bridge.composeHomeUpdate(JSON.stringify({...value,revision}));if(!value.active)restore();}catch{win.__ondaComposeHomeFailed();}}
   function schedule(){if(!frame)frame=win.requestAnimationFrame(publish);}
   const observer=new MutationObserver(records=>{if(records.some(r=>home.contains(r.target)||r.target===doc.body||r.target===doc.documentElement||r.target.tagName==='DIALOG'||['player-bar','collapsed-player','onda-navigation','expanded-player'].includes(r.target.id)))schedule();});
-  observer.observe(doc.body,{subtree:true,childList:true,attributes:true,attributeFilter:['hidden','class','open','style','data-section']});
+  observer.observe(doc.body,{subtree:true,childList:true,attributes:true,attributeFilter:['hidden','class','open','style','data-section','data-home-style']});
   observer.observe(doc.documentElement,{attributes:true,attributeFilter:['data-theme']});
   const resize=typeof win.ResizeObserver==='function'?new win.ResizeObserver(schedule):null;resize?.observe(stage);
   win.addEventListener('resize',schedule);win.addEventListener('scroll',schedule,{passive:true});doc.addEventListener('visibilitychange',schedule);doc.addEventListener('change',schedule);

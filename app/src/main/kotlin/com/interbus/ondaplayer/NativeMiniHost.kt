@@ -90,7 +90,7 @@ class NativeMiniHost(private val activity:MainActivity,root:FrameLayout,private 
             }
             }
             PlayerIcon(if(state.playing)"pause" else "play",if(state.playing)"Pausar" else "Reproduzir",text,44,true){action(if(state.playing)"pause" else "play")}
-            PlayerIcon("next","Próxima",text){action("next")}
+            PlayerIcon("next","Próxima",text,onHold={action(if(it)"hold-next-start" else "hold-next-end")}){action("next")}
             PlayerIcon("queue","Abrir fila",text){queue()}
         }
         Canvas(Modifier.align(Alignment.BottomStart).fillMaxWidth().height(3.dp)){

@@ -1,0 +1,129 @@
+# Configurações 2.0 em Kotlin
+
+Base: `labs/audiotrack-engine`.
+
+As preferências existentes continuam onde estavam. As opções novas ficam num arquivo próprio, `onda_settings`.
+
+- **Continuam onde estavam:**
+  - os controles da WebView, `onda_audio`, a biblioteca, as playlists e os favoritos;
+  - as letras, o Onda Vault e os presets do Audio Lab.
+
+## Como a tela funciona
+
+`ComposeSettingsHost` desenha a tela no lugar de `#settings-screen` e deixa a hotbar visível embaixo.
+
+**Opções antigas** (tema, normalização, miniplayer, nome, boas-vindas, biblioteca):
+- continuam guardadas nos controles da WebView;
+- a tela nativa grava pelo `android-compose-settings.js`, que muda o controle e dispara o mesmo `change` de um toque.
+
+**Diálogos da WebView** (Vault, Músicas removidas, Sobre, recepção):
+- abrem por cima;
+- a tela nativa se esconde enquanto o diálogo está aberto e volta na mesma página.
+
+**Busca:** procura em todas as páginas, nos três idiomas.
+
+## O que cada seção faz
+
+### Áudio e reprodução
+- **Fade ao pausar e retomar:** de 0,1 a 2 s, no `PlaybackService` (`userPlay` e `userPause`).
+- **Equalizador:**
+  - Desligado: desliga o Audio Lab.
+  - Android: abre o painel do sistema com a sessão de áudio.
+  - Onda AudioLab: liga o Audio Lab.
+- **Decodificador** (só na build Labs): Standard (Media3) ou Onda Pulse Engine. Vale quando o player é criado, ou seja, na próxima abertura.
+- **Saída de áudio:** mostra o dispositivo, a taxa do sistema, o motor e o caminho, e tem link para o diagnóstico completo.
+- **Toque prolongado em próxima:** 2× enquanto o dedo está no botão (`holdSpeed`, sem salvar a velocidade) ou pula N segundos.
+- **Toque prolongado em anterior:** sempre volta N segundos.
+
+### Fones e alto-falantes
+- **Pausar ao desconectar:** `setHandleAudioBecomingNoisy`, ligado ou desligado.
+- **Retomar com Bluetooth ou com fio:** usa `AudioDeviceCallback`, com 1,2 s de espera para o Bluetooth virar a rota de áudio.
+- **Só se a pausa foi pela desconexão:** usa o motivo `AUDIO_BECOMING_NOISY` do Media3.
+- **Não tocar pelo alto-falante:** ignora o "play" da sessão nos 4 s depois da desconexão, sem fone conectado.
+
+### Aparência
+- **Estilos do Início:**
+  - Pastas: o atual.
+  - Clássico: o Início da WebView, com cards, músicas, playlists e pastas.
+  - Resumido: sem miniplayer e sem o cartão do Labs, com Player na hotbar quando há espaço.
+- **Tema:** Branco, Escuro OLED ou Clássico. Mais a capa e o fundo do player.
+- **Ícone do app:** Original, Onda Smile ou Onda Flow, com um `activity-alias` para cada um.
+- **Hotbar:**
+  - adicionar, tirar, mover e restaurar o padrão;
+  - no máximo 5 atalhos, e Configurações fica sempre;
+  - atalhos novos: Pastas, Player e Labs.
+- **Sua Onda no Início:** um cartão quando ela sai da hotbar.
+- **Deslizar entre Labs e Sua Onda:** um gesto horizontal nas duas telas.
+- **Também aqui:** movimento, nome e boas-vindas.
+
+### Widgets
+- **Modelos:** pequeno (2 × 1, novo), médio, grande, avançado (novo, com as próximas faixas) e playlists e pastas (novo).
+- **Aparência:** cores da capa, transparência de 0 a 80% e tema (seguir o app, claro ou escuro), valendo para todos os widgets.
+  - O fundo virou uma forma branca tingida com `setColorFilter` e `setImageAlpha`.
+  - Por isso funciona desde o Android 8.
+- **Prévia:** a tela mostra o widget antes de adicionar.
+
+### Biblioteca e pastas
+- **Atualizar:** busca músicas novas, alteradas e removidas, com progresso e Cancelar.
+- **Pastas autorizadas:** cada uma tem o botão **Excluir**.
+- **Pastas excluídas:** restaurar uma por uma ou todas.
+  - O acesso do Android continua guardado, então restaurar não pede a pasta de novo.
+- **Atalhos:** permissões e originais de versões anteriores.
+
+### Comportamento
+- **Tocar ao abrir:** toca a música retomada.
+- **Retomar a última música:** desligada, o app abre sem a faixa e a posição.
+- **Tocar em segundo plano e continuar com a tela bloqueada:** tratados no `onStop` da `MainActivity`.
+- **Parar ao fechar nos recentes:** `onTaskRemoved`.
+
+### Idioma
+- Seguir o sistema, Português, English ou Español.
+- Por enquanto só as Configurações trocam de idioma.
+
+### Onda Labs
+- Atalhos para o Labs, o Pro e o Labs Tempo.
+- Detalhes do Pulse Engine e diagnóstico de reprodução.
+
+### Dados e armazenamento
+- **Espaço por tipo:** cache, letras, Vault, cópias antigas e dados do app.
+- **Limpar cache.**
+- **Onda Vault.**
+- **Restaurar configurações:**
+  - pede confirmação;
+  - limpa só o `onda_settings`;
+  - volta fade, velocidade e volume forçado ao padrão;
+  - volta os controles da WebView ao padrão, menos o nome.
+
+### Sobre
+- **O app:** logo, versão, build, JoojDevs e motor de áudio.
+- **Mais:** novidades, licenças, créditos e informações técnicas.
+- **Ajuda:** copiar diagnóstico, enviar feedback e relatar um problema (pelo compartilhamento do Android).
+
+## PlaybackService
+As mudanças só somam código e só leem as preferências novas. Media3, MediaSession e AudioSink não mudaram.
+
+- **Novas ações:**
+  - `userPlay`, `userPause` e a rampa `pauseGain`;
+  - `HeadsetWatcher`;
+  - `onTaskRemoved`;
+  - os comandos `settings` e `holdSpeed`.
+
+## O que ficou de fora
+- **Reler metadados e capas de todas as músicas:** o motor de biblioteca só relê arquivos alterados. Não existe um "reprocessar tudo".
+- **Tradução do resto do app:** fica para depois.
+- **Ícone do app na tela inicial:** trocar o ícone desativa o alias anterior. Na primeira atualização, o atalho antigo da `MainActivity` sai da tela inicial e precisa ser colocado de novo.
+
+## Testes
+- `SettingsV2Test.kt`:
+  - valores padrão e validação;
+  - hotbar;
+  - fones, fade e toque prolongado;
+  - estilo do widget e "A seguir";
+  - busca nos três idiomas;
+  - a tela: navegação, chaves, hotbar, estilos, ícone, idioma e confirmação de restauração.
+- `tests/settings-v2.test.js`:
+  - os controles da WebView, os eventos e a hotbar;
+  - os estilos do Início;
+  - a tela nativa ao lado dos diálogos;
+  - o manifest com os aliases.
+- `tests/check_widgets.py`: os cinco widgets.

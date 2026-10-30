@@ -3,5 +3,11 @@
   <string name="widget_compact_name">ONDA · Compacto</string>
   <string name="widget_large_description">Capa, faixa atual, progresso e controles de reprodução.</string>
   <string name="widget_compact_description">Uma faixa compacta para controlar sua música na tela inicial.</string>
+  <string name="widget_small_name">ONDA · Pequeno</string>
+  <string name="widget_small_description">Capa, nome e o botão de tocar, em 2 × 1.</string>
+  <string name="widget_queue_name">ONDA · Avançado</string>
+  <string name="widget_queue_description">Capa, controles e as próximas faixas da fila.</string>
+  <string name="widget_shelf_name">ONDA · Playlists e pastas</string>
+  <string name="widget_shelf_description">Atalhos para suas playlists e pastas favoritas.</string>
   <dimen name="widget_corner_radius">22dp</dimen>
 </resources>

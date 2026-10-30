@@ -73,7 +73,7 @@ export function createLibraryBridge(native=globalThis.OndaAndroid,automatic={}){
       try{native[method](id,...args);}catch(error){jobs.delete(id);reject(error);}
     });
   }
-  return {status:()=>request('libraryStatus'),add:()=>request('addLibraryFolder'),remove:uri=>request('removeLibraryFolder',[uri]),configure:(automatic,recursive)=>request('configureLibrary',[automatic,recursive]),sync:(force,launch,handlers)=>request('syncLibrary',[force,launch],handlers),cancel:()=>native.cancelLibrarySync?.()};
+  return {status:()=>request('libraryStatus'),add:()=>request('addLibraryFolder'),remove:uri=>request('removeLibraryFolder',[uri]),restore:uri=>request('restoreLibraryFolder',[uri]),configure:(automatic,recursive)=>request('configureLibrary',[automatic,recursive]),sync:(force,launch,handlers)=>request('syncLibrary',[force,launch],handlers),cancel:()=>native.cancelLibrarySync?.()};
 }
 
 export function setupLibraryEngine({ready,onBatch,onComplete,onFilter,notify,document:doc=globalThis.document}){
@@ -117,6 +117,10 @@ export function setupLibraryEngine({ready,onBatch,onComplete,onFilter,notify,doc
   $('cancel').addEventListener('click',()=>{bridge?.cancel();message('Interrompendo a atualização…');});
   for(const id of ['automatic','recursive'])$(id).addEventListener('change',async()=>{try{const r=await bridge.configure($('automatic').checked,$('recursive').checked);setStatus(r.status);message(id==='recursive'?'Preferência salva. Atualize a biblioteca para conferir as subpastas.':'Preferência de atualização automática salva.');}catch(e){message(e.message,true);}});
   globalThis.__ondaLibraryResume=()=>sync(false,false);
+  // Configurações 2.0 (Kotlin) reads the same status and drives the same actions.
+  globalThis.__ondaLibraryEngine={get status(){return status;},get busy(){return busy;},message:()=>$('message').textContent||'',
+    remove:async uri=>{if(!bridge)return;try{const r=await bridge.remove(uri);setStatus(r.status);message('Pasta excluída da biblioteca. As músicas cadastradas, playlists e favoritos foram mantidos.');}catch(e){message(e.message,true);}},
+    restore:async uris=>{if(!bridge)return;for(const uri of uris){try{const r=await bridge.restore(uri);setStatus(r.status);}catch(e){message(e.message,true);}}await sync(true);}};
   doc.addEventListener('visibilitychange',()=>{if(!doc.hidden)sync(false,false);});
   render();onFilter(flacOnly);
   if(bridge)ready().then(refresh).then(()=>sync(false,true)).catch(e=>message(e.message,true));

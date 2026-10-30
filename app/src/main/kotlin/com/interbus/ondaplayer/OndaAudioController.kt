@@ -61,7 +61,7 @@ internal class OndaAudioController(
                 AudioAttributes.Builder().setUsage(C.USAGE_MEDIA)
                     .setContentType(C.AUDIO_CONTENT_TYPE_MUSIC).build(), true
             )
-            .setHandleAudioBecomingNoisy(true).setWakeMode(C.WAKE_MODE_LOCAL).build(),
+            .setHandleAudioBecomingNoisy(OndaSettings.flag(context, OndaSettings.PAUSE_ON_DISCONNECT)).setWakeMode(C.WAKE_MODE_LOCAL).build(),
         sources, loudness, audioLab
     ) {
         // Native session effects need PCM through AudioTrack rather than offload.
