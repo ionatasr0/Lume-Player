@@ -49,6 +49,7 @@ test('settings v2 applies Home style and the Sua Onda card; the miniplayer optio
   assert.equal(doc.getElementById('settings-bar').checked,true,'Resumido no longer rewrites the old miniplayer preference');
   win.__ondaSettingsChanged({homeStyle:'classico',hotbar:['home','settings'],suaOndaHome:false});
   assert.equal(doc.body.classList.contains('sua-onda-home'),false);
+  dom.window.close();
 });
 
 test('native settings take the settings tab only, step aside for dialogs and read the library status',async()=>{
@@ -103,12 +104,12 @@ test('Onda Resumido: fixed hotbar with the player inside it and Labs, without to
     assert.deepEqual(visible,['section-home','section-files','nav-player-pill','nav-shortcut-labs','section-settings']);
     const pill=doc.getElementById('nav-player-pill');
     assert.equal(pill.querySelector('strong').textContent,'This Song');assert.equal(pill.querySelector('.nav-player-toggle').getAttribute('aria-label'),'Pausar');
-    assert.equal(pill.querySelector('.nav-player-progress>span').style.width,'50.0%');
+    assert.equal(pill.querySelector('.nav-player-progress>span').style.width,'50%','canonical CSS value, as browsers return it');
     pill.querySelector('.nav-player-toggle').click();pill.querySelector('.nav-player-open').click();doc.getElementById('nav-shortcut-labs').click();
     assert.deepEqual(calls,['toggle','player','labs']);
     assert.equal(doc.getElementById('nav-sua-onda').hidden,true);
     win.__ondaSettingsChanged({homeStyle:'pastas',hotbar:['sua','home','files','settings']});
     assert.equal(doc.getElementById('nav-player-pill').hidden,true);assert.equal(doc.getElementById('nav-sua-onda').hidden,false);
     assert.equal(stored.hotbar.join(),'sua,home,files,settings','the saved shortcuts are untouched');
-  }finally{v2.destroy();}
+  }finally{v2.destroy();dom.window.close();}
 });

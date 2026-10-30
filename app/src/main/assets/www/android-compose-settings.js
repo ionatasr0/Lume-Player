@@ -135,13 +135,22 @@ export function renderPlayerPill(doc,data,actions){
   const playing=!!now?.playing;
   if(toggle.dataset.playing!==String(playing)){toggle.dataset.playing=String(playing);toggle.innerHTML=playing?PAUSE_ICON:PLAY_ICON;toggle.setAttribute('aria-label',playing?'Pausar':'Reproduzir');}
   const fraction=Number.isFinite(data?.progress)?Math.max(0,Math.min(1,data.progress)):0;
-  pill.querySelector('.nav-player-progress>span').style.width=(fraction*100).toFixed(1)+'%';
+  // Valor canônico ("50%", "12.3%"): é o que o CSS devolve, então a comparação e a leitura batem.
+  const width=`${+(fraction*100).toFixed(1)}%`,bar=pill.querySelector('.nav-player-progress>span');
+  if(bar.style.width!==width)bar.style.width=width;
   return pill;
 }
 
 export function setupSettingsV2({doc=document,win=window,bridge=win.OndaAndroid,actions={}}={}){
   const read=()=>{try{return JSON.parse(bridge?.settingsV2?.()||'{}');}catch{return {};}};
   let value=read();
+  // The pill follows the music with a light refresh (cheaper than wiring every player event). The timer exists only
+  // while Onda Resumido is on: an always-on interval kept test runners (and idle WebViews) awake for nothing.
+  let pillTimer=0;
+  function follow(on){
+    if(on&&!pillTimer)pillTimer=win.setInterval(()=>{if(!doc.hidden)renderPlayerPill(doc,win.__ondaResumidoData?.(),actions);},700);
+    else if(!on&&pillTimer){win.clearInterval(pillTimer);pillTimer=0;}
+  }
   function apply(next){
     value=next||read();
     const style=['pastas','classico','resumido'].includes(value.homeStyle)?value.homeStyle:'pastas';
@@ -152,6 +161,7 @@ export function setupSettingsV2({doc=document,win=window,bridge=win.OndaAndroid,
     const shortcut=doc.getElementById('nav-shortcut-player');
     if(resumido&&nav){const pill=renderPlayerPill(doc,win.__ondaResumidoData?.(),actions);if(shortcut){shortcut.hidden=true;shortcut.after(pill);}else nav.append(pill);pill.hidden=false;}
     else doc.getElementById('nav-player-pill')?.setAttribute('hidden','');
+    follow(resumido&&!!nav);
     doc.body.dataset.homeStyle=style;
     doc.body.classList.toggle('sua-onda-home',value.suaOndaHome!==false&&!(value.hotbar||[]).includes('sua'));
     win.__ondaHomeRefresh?.();
@@ -160,8 +170,6 @@ export function setupSettingsV2({doc=document,win=window,bridge=win.OndaAndroid,
   win.__ondaSettingsChanged=next=>{
     apply(next);
   };
-  // The pill follows the music; a light refresh is cheaper than wiring every player event, and stops off Resumido.
-  const pillTimer=win.setInterval(()=>{if(doc.body.dataset.homeStyle==='resumido'&&!doc.hidden)renderPlayerPill(doc,win.__ondaResumidoData?.(),actions);},700);
   apply(value);
-  return {apply,get value(){return value;},destroy(){win.clearInterval(pillTimer);}};
+  return {apply,get value(){return value;},destroy(){follow(false);}};
 }
