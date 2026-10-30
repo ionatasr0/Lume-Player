@@ -2,6 +2,8 @@ package com.interbus.ondaplayer
 
 import org.junit.Assert.*
 import org.junit.Test
+import org.junit.Rule
+import org.junit.rules.Timeout
 import java.io.File
 import java.io.IOException
 import java.nio.ByteBuffer
@@ -9,6 +11,7 @@ import java.nio.ByteOrder
 
 /** Uses actual libFLAC frame JNI, independent reference samples and FFprobe packet boundaries. */
 class OndaFlacFrameNativeTest {
+    @get:Rule val timeout: Timeout = Timeout.seconds(20)
     private val root = File(System.getProperty("onda.jni.fixtures"))
     private data class Packet(val offset: Int, val size: Int, val sample: Long)
     private fun packets(name: String) = File(root, "$name.frames").readLines().map {
@@ -87,5 +90,45 @@ class OndaFlacFrameNativeTest {
         } finally { decoder.close(); decoder.close() }
         try { decodePacket(decoder, bytes, packet); fail("Closed decoder must reject") }
         catch (_: IllegalStateException) { }
+    }
+
+    @Test fun truncatedFramesFailAndTheSameHandleStillDecodesTheNextValidFrame() {
+        val name = "edge24stereo"
+        val bytes = File(root, "$name.flac").readBytes()
+        val packet = packets(name)[0]
+        OndaFlacFrameDecoder(header(bytes)).use { decoder ->
+            val pcm = ByteBuffer.allocateDirect(decoder.info.maximumBlockSize * decoder.bytesPerFrame)
+            for (size in listOf(1, 2, packet.size / 2)) {
+                try {
+                    decoder.decode(direct(bytes.copyOfRange(packet.offset, packet.offset + size)), pcm.apply { clear() })
+                    fail("Truncated frame was accepted")
+                } catch (_: IOException) { }
+                checkSamples(name, decoder, packet, decodePacket(decoder, bytes, packet))
+            }
+        }
+    }
+
+    @Test fun concurrentDecodeAndReleaseFinishWithinADeadlineWithoutUseAfterFree() {
+        val bytes = File(root, "edge24stereo.flac").readBytes()
+        val packet = packets("edge24stereo")[0]
+        repeat(12) {
+            val decoder = OndaFlacFrameDecoder(header(bytes))
+            val gate = java.util.concurrent.CountDownLatch(1)
+            val workers = java.util.concurrent.Executors.newFixedThreadPool(2)
+            try {
+                val decoding = workers.submit(java.util.concurrent.Callable {
+                    check(gate.await(2, java.util.concurrent.TimeUnit.SECONDS))
+                    try { decodePacket(decoder, bytes, packet); true }
+                    catch (_: IllegalStateException) { false } // release won the monitor; no JNI call allowed
+                })
+                val closing = workers.submit(java.util.concurrent.Callable {
+                    check(gate.await(2, java.util.concurrent.TimeUnit.SECONDS))
+                    decoder.close()
+                })
+                gate.countDown()
+                decoding.get(3, java.util.concurrent.TimeUnit.SECONDS)
+                closing.get(3, java.util.concurrent.TimeUnit.SECONDS)
+            } finally { workers.shutdownNow(); decoder.close() }
+        }
     }
 }

@@ -10,6 +10,8 @@ import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import org.junit.Assert.*
 import org.junit.Test
+import org.junit.Rule
+import org.junit.rules.Timeout
 
 /**
  * Operação Labs 29/10 — Etapa 2 (AL-01 a AL-08 no nível do PCM). Verifica amostras reais saindo da camada
@@ -17,9 +19,10 @@ import org.junit.Test
  */
 @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
 class OndaFlacDspTest {
+    @get:Rule val timeout: Timeout = Timeout.seconds(30)
     private val rate = 48000
 
-    private class Recorder(val maxWrite: Int = Int.MAX_VALUE) {
+    private class Recorder(var maxWrite: Int = Int.MAX_VALUE) {
         val bytes = ByteArrayOutputStream()
         val seen = ArrayList<ByteBuffer>()
         var flushes = 0
@@ -82,7 +85,13 @@ class OndaFlacDspTest {
         return Math.sqrt(s1 * s1 + s2 * s2 - k * s1 * s2) / n
     }
 
-    private fun run(sink: OndaFlacDspSink, input: ByteBuffer) { while (!sink.handleBuffer(input, 0, 1)) Unit }
+    private fun run(sink: OndaFlacDspSink, input: ByteBuffer) {
+        val deadline = System.nanoTime() + 2_000_000_000L
+        while (!sink.handleBuffer(input, 0, 1)) {
+            check(System.nanoTime() < deadline) { "PCM sink made no progress before test deadline" }
+            Thread.yield()
+        }
+    }
 
     private fun gains(at: Int, db: Double) = DoubleArray(10).also { it[at] = db }
 
@@ -167,7 +176,7 @@ class OndaFlacDspTest {
         val total = input.remaining()
         assertFalse(sink.handleBuffer(input, 0, 1))
         assertEquals(1000, input.position())
-        while (!sink.handleBuffer(input, 0, 1)) Unit
+        run(sink, input)
         assertEquals(total, input.position())
         assertEquals("uma cópia só, reenviada até o fim", 1, rec.seen.size)
         assertNotSame(input, rec.seen.single())
@@ -191,5 +200,40 @@ class OndaFlacDspTest {
         val out = samples(rec.bytes.toByteArray(), C.ENCODING_PCM_FLOAT)
         val late = out.copyOfRange(out.size / 2, out.size).maxOf { Math.abs(it) }
         assertTrue("200% dobra o nível ($late)", late > .35 && late < .45)
+    }
+
+    @Test fun zeroWritesReturnWithoutSpinningAndResumeTheSamePcmOnlyOnce() {
+        for (encoding in listOf(C.ENCODING_PCM_16BIT, C.ENCODING_PCM_FLOAT)) {
+            val config = DspConfig.preset("warm", true)
+            val input = tones(1200, encoding)
+            val expectedInput = tones(1200, encoding)
+            val (reference, _, expected) = chain(config, encoding)
+            run(reference, expectedInput)
+            val rec = Recorder(maxWrite = 0)
+            val (sink, lab, _) = chain(config, encoding, recorder = rec)
+            repeat(16) { assertFalse(sink.handleBuffer(input, 0, 1)); assertEquals(0, input.position()) }
+            assertEquals(1200L, lab.processedFrames)
+            assertEquals(1, rec.seen.size)
+            rec.maxWrite = 128
+            run(sink, input)
+            assertEquals(1200L, lab.processedFrames)
+            assertArrayEquals(expected.bytes.toByteArray(), rec.bytes.toByteArray())
+        }
+    }
+
+    @Test fun replacingAPendingBufferFailsBeforeDroppingItsPcmAndFlushAllowsReplacement() {
+        val rec = Recorder(maxWrite = 0)
+        val (sink, _, _) = chain(DspConfig.preset("warm", true), C.ENCODING_PCM_FLOAT, recorder = rec)
+        val first = tones(1200, C.ENCODING_PCM_FLOAT)
+        assertFalse(sink.handleBuffer(first, 0, 1))
+        val next = tones(1200, C.ENCODING_PCM_FLOAT, offset = 1200)
+        try { sink.handleBuffer(next, 1, 1); fail("Pending PCM was silently replaced") }
+        catch (_: IllegalStateException) { }
+        assertEquals(0, first.position()); assertEquals(0, next.position())
+        rec.maxWrite = Int.MAX_VALUE
+        run(sink, first)
+        sink.flush()
+        run(sink, next)
+        assertEquals(first.limit() + next.limit(), rec.bytes.size())
     }
 }

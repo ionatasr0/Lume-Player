@@ -207,6 +207,9 @@ internal class OndaFlacDspSink(
     }
 
     override fun handleBuffer(buffer: ByteBuffer, presentationTimeUs: Long, encodedAccessUnitCount: Int): Boolean {
+        // Media3 requires the same input until handleBuffer returns true. Do not silently discard
+        // a partially written PCM copy if a caller violates that contract.
+        check(source == null || buffer === source) { "Pending FLAC PCM must be consumed before replacing its buffer" }
         var out = if (buffer === source) target else null
         if (out == null) {
             source = buffer; sourceStart = buffer.position()

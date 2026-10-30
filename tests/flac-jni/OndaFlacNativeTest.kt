@@ -2,6 +2,8 @@ package com.interbus.ondaplayer
 
 import org.junit.Assert.*
 import org.junit.Test
+import org.junit.Rule
+import org.junit.rules.Timeout
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.io.File
@@ -12,6 +14,7 @@ import java.util.concurrent.Executors
 
 /** Real JVM -> JNI -> pinned libFLAC tests, never MediaCodec or a simulated decoder. */
 class OndaFlacNativeTest {
+    @get:Rule val timeout: Timeout = Timeout.seconds(20)
     private val fixtures = File(System.getProperty("onda.jni.fixtures"))
     private fun file(name: String) = File(fixtures, name)
     private fun decode(bytes: ByteArray, consumer: (OndaFlacDecoder.PcmBlock) -> Boolean = { true }) =
@@ -218,7 +221,7 @@ class OndaFlacNativeTest {
                     assertArrayEquals(file("edge24stereo.pcm").readBytes(), output.toByteArray())
                 })
             }
-            jobs.forEach { it.get() }
+            jobs.forEach { it.get(5, java.util.concurrent.TimeUnit.SECONDS) }
         } finally { executor.shutdownNow() }
     }
 }

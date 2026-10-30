@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 """Build and verify the signed Media3 APK through the pinned Gradle wrapper."""
 import hashlib
+import json
+import re
 import os
 from pathlib import Path
 import shutil
@@ -9,6 +11,7 @@ import sys
 import urllib.request
 import xml.etree.ElementTree as ET
 import zipfile
+from tools.bounded_process import run_command
 
 ROOT=Path(__file__).resolve().parent
 SDK=Path(os.environ.get('ONDA_ANDROID_SDK',ROOT/'.toolchain'))
@@ -17,8 +20,9 @@ KEYTOOL=shutil.which('keytool')
 if not JAVA or not KEYTOOL:
     sys.exit('Instale Java 17+ (JDK), com java e keytool no PATH.')
 
-def run(*args):
-    subprocess.run([str(a) for a in args],cwd=ROOT,check=True)
+def run(*args, timeout_s=1200, phase='android-build', capture=False):
+    return run_command(args, cwd=ROOT, timeout_s=timeout_s, phase=phase, capture=capture,
+                       record_path=ROOT / 'app/build/reports/native-recovery/build-commands.jsonl')
 
 def package(path):
     parts=path.split(';')
@@ -36,7 +40,8 @@ def package(path):
             checksum=archive.find('./complete/checksum')
             target.mkdir(parents=True,exist_ok=True)
             temporary=SDK/Path(url).name
-            urllib.request.urlretrieve('https://dl.google.com/android/repository/'+url,temporary)
+            with urllib.request.urlopen('https://dl.google.com/android/repository/'+url, timeout=30) as source, temporary.open('wb') as archive_output:
+                shutil.copyfileobj(source,archive_output)
             if checksum is not None:
                 algorithm=checksum.attrib.get('type','sha1')
                 digest=hashlib.new(algorithm,temporary.read_bytes()).hexdigest()
@@ -56,6 +61,8 @@ def package(path):
 
 # Media3 is packaged by Android Gradle Plugin; the old javac/D8-only path cannot
 # resolve AAR resources, manifests or transitive AndroidX dependencies.
+run(sys.executable,'-m','unittest','discover','-s','tests/python','-p','test_bounded_process.py',
+    timeout_s=15,phase='watchdog-self-tests')
 configured=os.environ.get('ONDA_ANDROID_SDK') or os.environ.get('ANDROID_SDK_ROOT') or os.environ.get('ANDROID_HOME')
 if configured:SDK=Path(configured)
 platform=package('platforms;android-36')
@@ -63,13 +70,24 @@ tools=package('build-tools;36.0.0')
 os.environ['ANDROID_HOME']=str(SDK.resolve())
 wrapper=ROOT/('gradlew.bat' if sys.platform=='win32' else 'gradlew')
 if sys.platform!='win32':wrapper.chmod(wrapper.stat().st_mode|0o111)
+# Bind this experimental APK to the actual checked-out Git source. This asset is Labs-only.
+source_commit=subprocess.check_output(['git','rev-parse','HEAD'],cwd=ROOT,text=True,timeout=5).strip()
+source_dirty=subprocess.run(['git','diff','--quiet','HEAD','--'],cwd=ROOT,timeout=5).returncode!=0
+build_id=os.environ.get('GITHUB_RUN_ID','local')
+if not re.fullmatch(r'[A-Za-z0-9_-]+',build_id):raise RuntimeError('Invalid build identity')
+identity={'operation':'resgate-nativo','source_commit':source_commit,'source_dirty':source_dirty,
+          'build_id':build_id,'source_ref':os.environ.get('GITHUB_REF_NAME','local'),
+          'variant':'labsDebug'}
+identity_file=ROOT/'app/src/labs/assets/onda-native-build.json'
+identity_file.parent.mkdir(parents=True,exist_ok=True)
+identity_file.write_text(json.dumps(identity,indent=2)+'\n',encoding='utf-8')
 # Build the independent Labs variant; Gradle tasks must include the flavor name.
 run(wrapper,'--no-daemon','--continue',':app:assembleLabsDebug',':app:testLabsDebugUnitTest',':app:testStandardDebugUnitTest',':app:lintLabsDebug')
 built=ROOT/'app/build/outputs/apk/labs/debug/app-labs-debug.apk'
 if not built.is_file():raise RuntimeError('Gradle did not generate the Labs debug APK')
 def manifest_dump(apk):
-    return subprocess.check_output([str(tools/('aapt2.exe' if sys.platform=='win32' else 'aapt2')),
-        'dump','xmltree','--file','AndroidManifest.xml',str(apk)],text=True)
+    return run(tools/('aapt2.exe' if sys.platform=='win32' else 'aapt2'),
+        'dump','xmltree','--file','AndroidManifest.xml',apk,timeout_s=30,phase='verify-labs-manifest',capture=True).stdout
 debug_manifest=manifest_dump(built)
 if 'com.interbus.ondaplayer.labs' not in debug_manifest:
     raise RuntimeError('Labs application ID missing from manifest')
@@ -78,10 +96,12 @@ if 'OndaDeviceInfoActivity' not in debug_manifest:
 print('Labs variant verified: separate Android application ID.')
 out=ROOT/'Onda-Player-Labs-1.0.3.apk'
 shutil.copyfile(built,out)
-run(JAVA,'-jar',tools/'lib/apksigner.jar','verify','--verbose',out)
-run(tools/('zipalign.exe' if sys.platform=='win32' else 'zipalign'),'-c','4',out)
+run(JAVA,'-jar',tools/'lib/apksigner.jar','verify','--verbose',out,timeout_s=30,phase='verify-apk-signature')
+run(tools/('zipalign.exe' if sys.platform=='win32' else 'zipalign'),'-c','4',out,timeout_s=30,phase='verify-apk-alignment')
 digest=hashlib.sha256(out.read_bytes()).hexdigest()
 (ROOT/'SHA256SUMS.txt').write_text(digest+'  '+out.name+'\n',encoding='utf-8')
-print('APK:',out,'\nSHA-256:',digest)
+with zipfile.ZipFile(out) as archive:
+    if json.loads(archive.read('assets/onda-native-build.json'))!=identity:raise RuntimeError('APK source identity mismatch')
+print('APK:',out,'\nSHA-256:',digest,'\nSOURCE:',source_commit,'\nBUILD:',build_id)
 
 

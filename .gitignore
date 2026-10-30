@@ -8,3 +8,6 @@ local.properties
 node_modules/
 .kotlin/
 .cxx/
+
+app/src/labs/assets/onda-native-build.json
+__pycache__/
