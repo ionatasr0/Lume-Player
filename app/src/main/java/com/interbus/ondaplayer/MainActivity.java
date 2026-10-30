@@ -150,7 +150,10 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
     web.setWebChromeClient(new WebChromeClient() {
       @Override public boolean onShowFileChooser(WebView view,ValueCallback<Uri[]> callback,FileChooserParams params) {
         String[] accepts=params.getAcceptTypes();
-        if(accepts.length==0||accepts[0]==null||!accepts[0].startsWith("image/")){
+        // Letras (.lrc/.txt): o Android não tem tipo padrão para .lrc, então o seletor mostra todos os arquivos.
+        // Antes este input caía no seletor de músicas (audio/*) e o .lrc ficava cinza, impossível de escolher.
+        boolean text=false;for(String a:accepts)if(a!=null){String v=a.trim().toLowerCase(java.util.Locale.ROOT);if(v.equals(".lrc")||v.equals(".txt")||v.startsWith("text/"))text=true;}
+        if(!text&&(accepts.length==0||accepts[0]==null||!accepts[0].startsWith("image/"))){
           callback.onReceiveValue(null);main.post(()->{if(web!=null)web.evaluateJavascript("window.__ondaChooseNativeFiles && window.__ondaChooseNativeFiles()",null);});return true;
         }
         if (fileCallback!=null) fileCallback.onReceiveValue(null);
@@ -159,7 +162,9 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
         picker.addCategory(Intent.CATEGORY_OPENABLE);
         picker.setType("*/*");
         String[] types=params.getAcceptTypes();
-        if (types.length>0 && types[0]!=null && types[0].startsWith("image/")) picker.putExtra(Intent.EXTRA_MIME_TYPES,new String[]{"image/*"});
+        // Letra: sem filtro de tipo (o conteúdo é conferido depois de escolhido).
+        if (text) picker.putExtra(Intent.EXTRA_ALLOW_MULTIPLE,false);
+        else if (types.length>0 && types[0]!=null && types[0].startsWith("image/")) picker.putExtra(Intent.EXTRA_MIME_TYPES,new String[]{"image/*"});
         else picker.putExtra(Intent.EXTRA_MIME_TYPES,new String[]{"audio/*","application/ogg","application/octet-stream"});
         picker.putExtra(Intent.EXTRA_ALLOW_MULTIPLE,params.getMode()==FileChooserParams.MODE_OPEN_MULTIPLE);
         picker.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION|Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);

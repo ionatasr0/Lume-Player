@@ -61,7 +61,7 @@ internal class LyricsRepository(private val context: Context) : AutoCloseable {
     }
     private fun Cursor.text(column: String): String { val i = getColumnIndex(column); return if (i < 0 || isNull(i)) "" else getString(i) }
     private fun Cursor.number(column: String): Long { val i = getColumnIndex(column); return if (i < 0 || isNull(i)) 0 else getLong(i) }
-    private data class Source(val uri: Uri, val source: JSONObject?, val name: String, val size: Long, val modified: Long, val relative: String, val volume: String)
+    private data class Source(val uri: Uri, val source: JSONObject?, val name: String, val size: Long, val modified: Long, val relative: String, val volume: String, val title: String = "", val artist: String = "")
 
     private fun source(id: String): Source? {
         val external = ExternalOpen.entry(id)
@@ -94,7 +94,15 @@ internal class LyricsRepository(private val context: Context) : AutoCloseable {
                 if (media && Build.VERSION.SDK_INT >= 29) { relative = c.text(MediaStore.MediaColumns.RELATIVE_PATH); volume = c.text(MediaStore.MediaColumns.VOLUME_NAME).ifEmpty { volume } }
             }
         }
-        return Source(uri, descriptor, name, size, modified, relative, volume)
+        // Música aberta pelo seletor na raiz "Áudio" (media documents, "audio:123"): a pasta vem do MediaStore.
+        if (relative.isEmpty() && Build.VERSION.SDK_INT >= 29 && uri.authority == MEDIA_DOCUMENTS) runCatching {
+            val docId = DocumentsContract.getDocumentId(uri)
+            if (docId.startsWith("audio:")) query(android.content.ContentUris.withAppendedId(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, docId.substringAfter(':').toLong()),
+                arrayOf(MediaStore.MediaColumns.RELATIVE_PATH, MediaStore.MediaColumns.VOLUME_NAME))?.use { c ->
+                if (c.moveToFirst()) { relative = c.text(MediaStore.MediaColumns.RELATIVE_PATH); volume = c.text(MediaStore.MediaColumns.VOLUME_NAME).ifEmpty { volume } }
+            }
+        }
+        return Source(uri, descriptor, name, size, modified, relative, volume, record?.optString("title").orEmpty(), record?.optString("artist").orEmpty())
     }
     private suspend fun readNow(id: String, force: Boolean): JSONObject {
         currentCoroutineContext().ensureActive()
@@ -120,7 +128,7 @@ internal class LyricsRepository(private val context: Context) : AutoCloseable {
         val legacy = if (folder == null) runCatching { legacySibling(s) }.getOrNull() else null
         out.put("canReadSibling", folder != null || legacy != null).put("sidecar", legacy.orEmpty())
         if (folder == null && legacy == null) out.put("message", "Para achar o .lrc ao lado da música, autorize a pasta dela.").put("folderHint", s.relative.trimEnd('/')).put("folderVolume", s.volume)
-        if (folder != null) try { out.put("sidecar", sibling(folder.first, folder.second, s.name, force)) }
+        if (folder != null) try { out.put("sidecar", sibling(folder.first, folder.second, s, force)) }
         catch (e: CancellationException) { throw e }
         catch (_: Exception) { warnings.put("Não foi possível ler o .lrc da pasta. Confira o acesso ou selecione a letra.") }
         return out.put("warnings", warnings)
@@ -131,9 +139,9 @@ internal class LyricsRepository(private val context: Context) : AutoCloseable {
         if (s.volume.isNotEmpty() && s.volume != "external_primary" && s.volume != "external") return null
         val dir = File(android.os.Environment.getExternalStorageDirectory(), s.relative)
         if (!dir.isDirectory || !dir.canRead()) return null
-        val wanted = s.name.substringBeforeLast('.') + ".lrc"
-        val matches = dir.listFiles { f -> f.isFile && f.name.equals(wanted, true) }?.toList() ?: return null
-        val file = matches.singleOrNull() ?: return ""
+        val all = dir.listFiles { f -> f.isFile && f.name.lowercase(Locale.ROOT).endsWith(".lrc") }?.toList() ?: return null
+        val chosen = LyricsSidecarMatch.pick(all.map { it.name }, s.name, s.title, s.artist) ?: return ""
+        val file = all.first { it.name == chosen }
         if (file.length() > LyricsMetadata.MAX_TEXT) return ""
         return file.inputStream().use { LyricsMetadata.clean(LocalLyricsText.decode(LyricsMetadata.limitedText(it))) }
     }
@@ -150,9 +158,10 @@ internal class LyricsRepository(private val context: Context) : AutoCloseable {
             if (!NativeMusicFiles.validTree(tree) || !NativeMusicFiles.hasTreePermission(context, tree)) continue
             val doc = try {
                 if (s.uri.authority == tree.authority) DocumentsContract.buildDocumentUriUsingTree(tree, DocumentsContract.getDocumentId(s.uri))
-                else if (s.uri.authority == MediaStore.AUTHORITY && tree.authority == "com.android.externalstorage.documents" && NativeExplorer.safePath(s.relative) && s.relative.endsWith("/") && !s.name.contains('/')) {
+                else if ((s.uri.authority == MediaStore.AUTHORITY || s.uri.authority == MEDIA_DOCUMENTS) && tree.authority == "com.android.externalstorage.documents" && NativeExplorer.safePath(s.relative) && s.relative.endsWith("/") && !s.name.contains('/')) {
                     val treeVolume = DocumentsContract.getTreeDocumentId(tree).substringBefore(':')
-                    val mediaVolume = if (s.volume == "external_primary") "primary" else s.volume
+                    // O MediaStore chama o armazenamento interno de "external_primary" ou só "external"; a árvore, de "primary".
+                    val mediaVolume = if (s.volume == "external_primary" || s.volume == "external" || s.volume.isEmpty()) "primary" else s.volume
                     if (!treeVolume.equals(mediaVolume, true)) continue
                     DocumentsContract.buildDocumentUriUsingTree(tree, "$treeVolume:${s.relative}${s.name}")
                 } else continue
@@ -161,12 +170,12 @@ internal class LyricsRepository(private val context: Context) : AutoCloseable {
         }
         return null
     }
-    private suspend fun sibling(tree: Uri, music: Uri, name: String, force: Boolean): String {
+    private suspend fun sibling(tree: Uri, music: Uri, s: Source, force: Boolean): String {
+        val name = s.name
         if (name.lastIndexOf('.') < 1) return ""
         val parent = parent(tree, music) ?: return ""
         val parentUri = DocumentsContract.buildDocumentUriUsingTree(tree, parent)
         if (!NativeMusicFiles.belongsToTree(context, tree, parentUri)) throw SecurityException()
-        val wanted = name.substringBeforeLast('.') + ".lrc"
         val directoryKey = "directory|$tree|$parent"
         val files = cached(directoryKey, force)?.optJSONArray("files") ?: run {
             val result = JSONArray(); var visited = 0
@@ -186,8 +195,10 @@ internal class LyricsRepository(private val context: Context) : AutoCloseable {
             } } ?: throw java.io.FileNotFoundException()
             remember(directoryKey, JSONObject().put("files", result)); result
         }
-        val matches = (0 until files.length()).map { files.getJSONObject(it) }.filter { it.optString("name").equals(wanted, true) }
-        val file = matches.singleOrNull() ?: return "" // Ambiguous case-sensitive names: never guess.
+        val listed = (0 until files.length()).map { files.getJSONObject(it) }
+        // Nome do áudio, depois nome parecido, depois título/artista; empate = não escolhe (nunca adivinha).
+        val chosen = LyricsSidecarMatch.pick(listed.map { it.optString("name") }, name, s.title, s.artist) ?: return ""
+        val file = listed.first { it.optString("name") == chosen }
         if (file.optLong("size") > LyricsMetadata.MAX_TEXT) throw java.io.IOException("Letra grande")
         val uri = DocumentsContract.buildDocumentUriUsingTree(tree, file.getString("id"))
         if (!NativeMusicFiles.belongsToTree(context, tree, uri)) throw SecurityException()
@@ -216,5 +227,6 @@ internal class LyricsRepository(private val context: Context) : AutoCloseable {
         return null
     }
     override fun close() { scope.cancel(); signals.forEach { it.cancel() } }
+    private companion object { const val MEDIA_DOCUMENTS = "com.android.providers.media.documents" }
 }
 

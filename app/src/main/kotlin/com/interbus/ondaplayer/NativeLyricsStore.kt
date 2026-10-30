@@ -9,7 +9,6 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import org.json.JSONObject
 import java.io.File
-import java.util.Locale
 
 /** Native lyric discovery/import/persistence. The old Java adapter remains as a rollback reference. */
 internal class NativeLyricsStore(context:Context,private val listener:(JSONObject)->Unit):AutoCloseable {
@@ -55,12 +54,14 @@ internal class NativeLyricsStore(context:Context,private val listener:(JSONObjec
             var name="Letra adicionada"
             context.contentResolver.query(uri,arrayOf(OpenableColumns.DISPLAY_NAME,OpenableColumns.SIZE),null,null,null)?.use{cursor->
                 if(cursor.moveToFirst()){
-                    name=cursor.getString(0).orEmpty()
-                    require(name.lowercase(Locale.ROOT).let{it.endsWith(".lrc")||it.endsWith(".txt")})
+                    if(!cursor.isNull(0))name=cursor.getString(0).orEmpty().ifBlank{name}
                     require(cursor.isNull(1)||cursor.getLong(1)<=LyricsMetadata.MAX_TEXT)
                 }
             }
+            // O seletor mostra todos os arquivos (o Android não tem tipo padrão para .lrc) e vários gerenciadores entregam
+            // o nome sem extensão. Por isso vale o conteúdo: texto de letra é aceito; áudio, imagem ou outro binário não.
             val text=context.contentResolver.openInputStream(uri)?.use{LocalLyricsText.decode(LyricsMetadata.limitedText(it))}?:error("Arquivo indisponível")
+            require(LyricsFileCheck.looksLikeText(text))
             val user=userIo.withLock{saveNow(id,text,name);readUser(id)}
             emit(request,id,"saved",JSONObject().put("user",user))
         }catch(e:CancellationException){throw e}
