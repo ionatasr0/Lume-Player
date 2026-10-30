@@ -17,8 +17,9 @@ export function writeControl(doc,key,value){
   const e=doc.getElementById(CONTROLS[key]);if(!e)return false;
   if(e.type==='checkbox'){const next=!!value;if(e.checked===next)return true;e.checked=next;}
   else{const next=String(value??'');if(e.tagName==='SELECT'&&![...e.options].some(o=>o.value===next))return false;if(e.value===next)return true;e.value=next;}
-  if(e.tagName==='INPUT'&&e.type==='text')e.dispatchEvent(new Event('input',{bubbles:true}));
-  e.dispatchEvent(new Event('change',{bubbles:true}));return true;
+  const E=doc.defaultView?.Event||Event;
+  if(e.tagName==='INPUT'&&e.type==='text')e.dispatchEvent(new E('input',{bubbles:true}));
+  e.dispatchEvent(new E('change',{bubbles:true}));return true;
 }
 
 export function setupComposeSettings({doc=document,win=window,bridge=win.OndaAndroid}={}){
