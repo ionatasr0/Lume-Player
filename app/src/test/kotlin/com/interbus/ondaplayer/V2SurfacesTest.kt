@@ -95,9 +95,9 @@ class V2SurfacesComposeTest {
         ui.runOnIdle{assertEquals("parametric",actions.commands.last().getJSONObject("settings").getString("mode"))}
         ui.onNodeWithText("Adicionar filtro").performScrollTo().assertExists()
         ui.onNodeWithText("Manter").performScrollTo().assertExists()
-        ui.onNodeWithContentDescription("Voltar para o Onda Labs").performClick()
+        ui.onNodeWithContentDescription("Voltar para o Onda Labs").performScrollTo().performClick()
         ui.runOnIdle{assertEquals("labs",state.page)}
-        ui.onNodeWithContentDescription("Voltar").performClick()
+        ui.onNodeWithContentDescription("Voltar").performScrollTo().performClick()
         ui.runOnIdle{assertTrue(actions.closed)}
     }
     @Test fun lyricsCloseSitsWhereLyricsWasOpened(){

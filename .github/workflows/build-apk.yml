@@ -69,7 +69,7 @@ jobs:
           set -o pipefail
           python3 build.py 2>&1 | tee build.log || {
             # Os logs do Actions não são legíveis daqui: cada erro do compilador/teste vira uma anotação.
-            grep -E "^e: |FAILED$|Test.*FAILED|AssertionError|Exception:" build.log | head -40 | while IFS= read -r line; do echo "::error title=Gradle::${line//%/%25}"; done
+            { grep -E "^e: |FAILED$|Test.*FAILED|AssertionError|Exception:" build.log; for f in app/build/test-results/*/TEST-*.xml; do grep -h -A3 "<failure" "$f" 2>/dev/null; done | tr '\n' ' ' | sed 's/<failure/\n<failure/g'; } | head -40 | while IFS= read -r line; do echo "::error title=Gradle::${line//%/%25}"; done
             exit 1; }
 
       - name: Conferir isolamento da Standard
