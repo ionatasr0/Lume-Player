@@ -433,7 +433,8 @@ class PlaybackService : MediaSessionService() {
     val saved = NativeSessionStore.read(this)
     if (NativeSessionStore.available(this, saved.track)) {
       current = saved.track
-      queue = saved.queue
+      queue = NativeSessionStore.restoredQueue(this, saved.queue)
+      temporaryQueue = saved.temporary
       queueSnapshot = queue.toString()
       repeat = saved.repeat
       volume = saved.volume
@@ -683,12 +684,12 @@ class PlaybackService : MediaSessionService() {
   }
 
   private fun persistSession() {
-    if (temporaryQueue) return
+    // Pastas › No aparelho sessions are saved too (ExternalOpen descriptions), so reopening resumes them.
     var at = position()
     if (player!!.mediaItemCount == 0 && resumeTrackId == (if (current != null) current!!.optString("id") else "")) {
       at = resumePosition
     }
-    NativeSessionStore.save(this, current, queue, repeat, at, duration(), volume, muted)
+    NativeSessionStore.save(this, current, queue, repeat, at, duration(), volume, muted, temporaryQueue)
   }
 
   private fun syncWidgets(force: Boolean) {

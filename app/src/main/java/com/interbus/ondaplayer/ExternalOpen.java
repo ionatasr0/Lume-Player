@@ -77,6 +77,20 @@ final class ExternalOpen {
   static Uri uri(String id){Entry e=id==null?null:entries.get(id);return e==null?null:e.uri;}
   static JSONObject record(String id){Entry e=entry(id);try{return e==null||e.record==null?null:new JSONObject(e.record.toString());}catch(Exception ignored){return null;}}
   static Entry entry(String id){return id==null?null:entries.get(id);}
+  /** What it takes to register the same audio again after the app restarts (Pastas › No aparelho sessions). */
+  static JSONObject describe(String id){
+    Entry e=entry(id);if(e==null||e.video)return null;
+    try{JSONObject out=new JSONObject().put("uri",e.uri.toString()).put("mime",e.mime).put("name",e.name==null?"":e.name).put("size",e.size);if(e.record!=null)out.put("record",e.record);return out;}catch(Exception ignored){return null;}
+  }
+  /** Registers a described audio again if the file is still readable (the folder grant survived). */
+  static boolean restore(Context context,String id,JSONObject description){
+    if(has(id))return true;if(description==null)return false;
+    try{
+      Uri uri=Uri.parse(description.optString("uri"));if(!idFor(uri).equals(id))return false;
+      try(Cursor c=context.getContentResolver().query(uri,new String[]{OpenableColumns.DISPLAY_NAME},null,null,null)){if(c==null||!c.moveToFirst())return false;}
+      return id.equals(register(uri,description.optString("mime"),description.optString("name"),description.optLong("size",-1),description.optJSONObject("record")));
+    }catch(Exception e){return false;}
+  }
 
   /** Lê nome, tamanho e etiquetas (título, artista, álbum, duração, capa) e devolve o registro para o app. */
   static JSONObject open(Context c,Uri uri,String typeHint)throws Exception{

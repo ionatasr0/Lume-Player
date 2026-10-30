@@ -68,14 +68,14 @@ class ComposeSettingsHost internal constructor(private val activity: ComponentAc
                 OndaSettings.PAUSE_ON_DISCONNECT.name -> dispatch.accept(JSONObject().put("action", "settings").toString())
                 OndaSettings.APP_ICON.name -> { AppIcons.apply(activity, value as String); message(text("Ícone trocado. A tela inicial atualiza em instantes.", "Icon changed. The home screen updates in a moment.", "Icono cambiado. La pantalla de inicio se actualiza en un momento.")) }
                 OndaSettings.EQUALIZER.name -> equalizer(value as String)
-                // Onda Resumido puts the player in the hotbar when there is room (the miniplayer goes away).
+                // Onda Resumido has no miniplayer: the player goes in the hotbar when there is room.
                 OndaSettings.HOME_STYLE.name -> if (value == "resumido" && "player" !in state.hotbar && state.hotbar.size < OndaSettings.HOTBAR_MAX) {
                     OndaSettings.setHotbar(activity, state.hotbar.filter { it != "settings" } + "player"); state.hotbar = OndaSettings.hotbar(activity)
                 }
                 OndaSettings.DECODER.name -> message(text("Vale na próxima vez que o Onda abrir.", "Applies the next time Onda opens.", "Se aplica la próxima vez que Onda se abra."))
                 OndaSettings.WIDGET_ADAPTIVE.name, OndaSettings.WIDGET_ALPHA.name, OndaSettings.WIDGET_THEME.name -> OndaWidgets.updateAll(activity)
             }
-            if (name in listOf(OndaSettings.HOTBAR, OndaSettings.HOME_STYLE.name, OndaSettings.SUA_ONDA_HOME.name, OndaSettings.SWIPE_LABS.name))
+            if (name in listOf(OndaSettings.HOTBAR, OndaSettings.HOME_STYLE.name, OndaSettings.SUA_ONDA_HOME.name))
                 js("window.__ondaSettingsChanged&&window.__ondaSettingsChanged(" + OndaSettings.snapshot(activity) + ")")
         }
         override fun web(key: String, value: Any) {
@@ -166,7 +166,7 @@ class ComposeSettingsHost internal constructor(private val activity: ComponentAc
                 v.optJSONArray("colors")?.let { a -> if (a.length() > 0) state.colors = PlaylistColors((0 until a.length()).map { playlistColor(a.optString(it)) }) }
                 state.motion = v.optBoolean("motion", true)
                 state.web = v
-                if (v.optBoolean("entered")) { state.page = "hub"; state.query = ""; state.copied = false; reload() }
+                if (v.optBoolean("entered")) { state.page = "hub"; state.query = ""; state.copied = false; reload(); state.enterTick++ }
                 position(v)
                 if (!active) { active = true; compose.visibility = View.VISIBLE; compose.bringToFront() }
             }.onFailure { hide() }

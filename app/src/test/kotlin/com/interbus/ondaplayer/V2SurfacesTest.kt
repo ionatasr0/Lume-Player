@@ -91,9 +91,20 @@ class V2SurfacesComposeTest {
         ui.onNodeWithText("Motor FLAC nativo").performScrollTo().assertExists()
         ui.onNodeWithText("Audio Lab Pro").performScrollTo().performClick()
         ui.runOnIdle{assertEquals("pro",state.page)}
+        // The Pro curve is a preview; editing needs the dedicated screen.
+        ui.onNodeWithText("Paramétrico").assertDoesNotExist()
+        val before=actions.commands.size
+        ui.onNodeWithContentDescription("Prévia da curva do equalizador").performClick()
+        ui.runOnIdle{assertEquals(before,actions.commands.size);assertEquals("pro",state.page)}
+        ui.onNodeWithText("Abrir equalizador").performScrollTo().performClick()
+        ui.runOnIdle{assertEquals("pro-eq",state.page)}
         ui.onNodeWithText("Paramétrico").performClick()
         ui.runOnIdle{assertEquals("parametric",actions.commands.last().getJSONObject("settings").getString("mode"))}
         ui.onNodeWithText("Adicionar filtro").performScrollTo().assertExists()
+        ui.onNodeWithText("Desfazer").performScrollTo().performClick()
+        ui.runOnIdle{assertNotEquals("parametric",actions.commands.last().getJSONObject("settings").optString("mode"))}
+        ui.onNodeWithText("Concluir").performClick()
+        ui.runOnIdle{assertEquals("pro",state.page)}
         ui.onNodeWithText("Manter").performScrollTo().assertExists()
         ui.onNodeWithContentDescription("Voltar para o Onda Labs").performScrollTo().performClick()
         ui.runOnIdle{assertEquals("labs",state.page)}

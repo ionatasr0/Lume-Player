@@ -1,6 +1,10 @@
 package com.interbus.ondaplayer
 
+import androidx.compose.animation.*
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -62,6 +66,8 @@ internal class SettingsUiState(colors: PlaylistColors, motion: Boolean, val flav
     var copied by mutableStateOf(false)
     var outputOpen by mutableStateOf(false)
     var engineOpen by mutableStateOf(false)
+    /** Bumped each time the person comes into Configurações from another tab (plays the entry animation). */
+    var enterTick by mutableStateOf(0)
 
     fun load(snapshot: JSONObject) {
         for (key in OndaSettings.KEYS) if (snapshot.has(key.name)) v2[key.name] = snapshot.get(key.name)
@@ -226,17 +232,19 @@ internal object SettingsPages {
                     SItem.Seg(t("Tema", "Theme", "Tema"), when (s.webValue("theme", "dark")) { "light" -> t("Fundo claro, para o dia.", "Light background, for the day.", "Fondo claro, para el día."); "classic" -> t("O verde original do Onda.", "Onda's original green.", "El verde original de Onda."); else -> t("Preto puro: economiza bateria em telas OLED.", "Pure black: saves battery on OLED screens.", "Negro puro: ahorra batería en pantallas OLED.") },
                         listOf("light" to t("Branco", "White", "Blanco"), "dark" to t("Escuro OLED", "OLED dark", "Oscuro OLED"), "classic" to t("Clássico", "Classic", "Clásico")), s.webValue("theme", "dark")) { a.web("theme", it) },
                     SItem.Seg(t("Capa no player", "Cover in the player", "Portada en el reproductor"), "", listOf("cover" to t("Capa do álbum", "Album cover", "Portada"), "vinyl" to t("Vinil", "Vinyl", "Vinilo")), s.webValue("coverStyle", "cover")) { a.web("coverStyle", it) },
-                    SItem.Seg(t("Fundo do player", "Player background", "Fondo del reproductor"), "", listOf("dynamic" to t("Dinâmico", "Dynamic", "Dinámico"), "reduced" to t("Reduzido", "Reduced", "Reducido"), "off" to t("Desligado", "Off", "Apagado")), s.webValue("background", "dynamic")) { a.web("background", it) }
+                    SItem.Seg(t("Fundo do player", "Player background", "Fondo del reproductor"), when (s.webValue("background", "dynamic")) {
+                        "reduced" -> t("A cor da capa, quase sólida.", "The cover's color, nearly solid.", "El color de la portada, casi sólido.")
+                        "off" -> t("A cor do tema, sem a capa.", "The theme color, no cover.", "El color del tema, sin portada.")
+                        else -> t("A capa desfocada atrás do player.", "The blurred cover behind the player.", "La portada desenfocada detrás del reproductor.")
+                    }, listOf("dynamic" to t("Dinâmico", "Dynamic", "Dinámico"), "reduced" to t("Reduzido", "Reduced", "Reducido"), "off" to t("Desligado", "Off", "Apagado")), s.webValue("background", "dynamic")) { a.web("background", it) }
                 )),
                 SSection(t("ÍCONE DO APP", "APP ICON", "ICONO DE LA APP"), listOf(SItem.Block("app-icons", t("Ícone do app", "App icon", "Icono de la app"), "Original Smile Flow")),
                     note = t("A tela inicial pode levar alguns segundos para mostrar o ícone novo.", "The home screen may take a few seconds to show the new icon.", "La pantalla de inicio puede tardar unos segundos en mostrar el icono nuevo.")),
                 SSection(t("HOTBAR", "HOTBAR", "BARRA"), listOf(
                     SItem.Block("hotbar", t("Atalhos da hotbar", "Hotbar shortcuts", "Accesos de la barra"), t("adicionar remover reordenar restaurar padrão", "add remove reorder restore default", "añadir quitar ordenar restaurar")),
-                    web("bar", t("Mostrar miniplayer", "Show the mini player", "Mostrar el minirreproductor"), t("A mesma reprodução no Início, na biblioteca e aqui.", "The same playback on Home, the library and here.", "La misma reproducción en Inicio, la biblioteca y aquí."), true, s.choice(OndaSettings.HOME_STYLE) != "resumido"),
                     flag(OndaSettings.SUA_ONDA_HOME, t("Sua Onda no Início", "Sua Onda on Home", "Sua Onda en Inicio"),
                         if ("sua" !in s.hotbar) t("Sua Onda saiu da hotbar: um cartão no Início leva até ela.", "Sua Onda left the hotbar: a card on Home takes you there.", "Sua Onda salió de la barra: una tarjeta en Inicio lleva hasta ella.")
                         else t("Quando Sua Onda sair da hotbar, um cartão aparece no Início.", "When Sua Onda leaves the hotbar, a card shows up on Home.", "Cuando Sua Onda salga de la barra, aparece una tarjeta en Inicio.")),
-                    flag(OndaSettings.SWIPE_LABS, t("Deslizar entre Labs e Sua Onda", "Swipe between Labs and Sua Onda", "Deslizar entre Labs y Sua Onda"), t("Deslize para o lado em Sua Onda para abrir o Labs, e de volta.", "Swipe sideways on Sua Onda to open Labs, and back.", "Desliza de lado en Sua Onda para abrir Labs, y de vuelta.")),
                     web("swipe", t("Deslizar entre as abas", "Swipe between tabs", "Deslizar entre pestañas"), t("Deslize entre as telas da hotbar.", "Swipe between the hotbar screens.", "Desliza entre las pantallas de la barra."), true)
                 )),
                 SSection(t("MOVIMENTO", "MOTION", "MOVIMIENTO"), listOf(
@@ -411,7 +419,22 @@ private val parsed = mutableMapOf<String, Path>()
     val c = s.colors
     val t = SettingsText(s.lang)
     Box(Modifier.fillMaxSize().background(c.bg).testTag("settings-v2")) {
-        if (s.page == "hub") SettingsHub(s, a, t, bottomInset) else SettingsPage(s, a, t, bottomInset)
+        // Entering Configurações: the content rises and fades in. Pages slide sideways (forward to the right).
+        val enter = remember { Animatable(1f) }
+        LaunchedEffect(s.enterTick) { if (s.enterTick > 0 && s.motion) { enter.snapTo(0f); enter.animateTo(1f, tween(300, easing = FastOutSlowInEasing)) } }
+        Box(Modifier.fillMaxSize().graphicsLayer { alpha = enter.value; translationY = (1f - enter.value) * 28.dp.toPx() }) {
+            AnimatedContent(s.page, Modifier.fillMaxSize(), transitionSpec = {
+                if (!s.motion) EnterTransition.None togetherWith ExitTransition.None
+                else {
+                    val forward = initialState == "hub" || SettingsPages.SUBPAGES[targetState] == initialState
+                    val dir = if (forward) 1 else -1
+                    (slideInHorizontally(tween(260, easing = FastOutSlowInEasing)) { dir * it / 5 } + fadeIn(tween(220))) togetherWith
+                        (slideOutHorizontally(tween(260, easing = FastOutSlowInEasing)) { -dir * it / 8 } + fadeOut(tween(150)))
+                }
+            }, label = "Settings page") { page ->
+                if (page == "hub") SettingsHub(s, a, t, bottomInset) else SettingsPage(s, page, a, t, bottomInset)
+            }
+        }
         if (s.confirmReset) ResetSheet(s, a, t)
     }
 }
@@ -482,16 +505,16 @@ private val parsed = mutableMapOf<String, Path>()
     }
 }
 
-@Composable private fun SettingsPage(s: SettingsUiState, a: SettingsActions, t: SettingsText, bottomInset: Dp) {
+@Composable private fun SettingsPage(s: SettingsUiState, page: String, a: SettingsActions, t: SettingsText, bottomInset: Dp) {
     val c = s.colors
-    val sections = SettingsPages.build(s.page, s, a, t)
+    val sections = SettingsPages.build(page, s, a, t)
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(start = 20.dp, end = 20.dp, top = 20.dp, bottom = bottomInset), verticalArrangement = Arrangement.spacedBy(18.dp)) {
         Row(Modifier.heightIn(min = 44.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-            val parent = SettingsPages.SUBPAGES[s.page]
+            val parent = SettingsPages.SUBPAGES[page]
             RoundButton(if (parent != null) t("Voltar para ", "Back to ", "Volver a ") + SettingsPages.title(parent, t) else t("Voltar para Configurações", "Back to Settings", "Volver a Ajustes"), c, click = { s.page = parent ?: "hub" }) { SettingsGlyph("back", c.text, 20.dp, 2.2f) }
             Column(Modifier.weight(1f).semantics(mergeDescendants = true) { heading() }) {
-                PlText(if (SettingsPages.SUBPAGES.containsKey(s.page)) SettingsPages.title("sobre", t) else t("Configurações", "Settings", "Ajustes"), c.muted, 12, FontWeight.Normal)
-                PlText(SettingsPages.title(s.page, t), c.text, 24, title = true)
+                PlText(if (SettingsPages.SUBPAGES.containsKey(page)) SettingsPages.title("sobre", t) else t("Configurações", "Settings", "Ajustes"), c.muted, 12, FontWeight.Normal)
+                PlText(SettingsPages.title(page, t), c.text, 24, title = true)
             }
         }
         for (section in sections) Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {

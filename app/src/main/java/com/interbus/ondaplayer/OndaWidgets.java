@@ -9,6 +9,7 @@ import android.os.Bundle;
 import android.view.View;
 import android.widget.RemoteViews;
 import java.io.File;
+import org.json.JSONObject;
 
 /** RemoteViews for the launcher; transport goes directly to PlaybackService. */
 final class OndaWidgets {
@@ -78,10 +79,24 @@ final class OndaWidgets {
   private static Bitmap cover(Context context,String id){
     File file=MainActivity.validId(id)?MainActivity.artFile(context,id):null;
     String key=id+":"+(file!=null?file.lastModified():0);
-    if(key.equals(artworkKey))return artwork;
-    artworkKey=key;artwork=null;if(file==null||!file.isFile())return null;
+    if(key.equals(artworkKey)&&artwork!=null)return artwork;
+    artworkKey=key;artwork=null;
+    // Songs linked to the device (MediaStore, folders) and Pastas › No aparelho have no copied art file: their
+    // cover comes from the file itself, the same way the app reads it. Before this the widget showed no cover.
+    if(file==null||!file.isFile()){artwork=linkedCover(context,id);return artwork;}
     BitmapFactory.Options options=new BitmapFactory.Options();options.inJustDecodeBounds=true;BitmapFactory.decodeFile(file.getAbsolutePath(),options);
     options.inSampleSize=1;while(options.outWidth/options.inSampleSize>160||options.outHeight/options.inSampleSize>160)options.inSampleSize*=2;
     options.inJustDecodeBounds=false;artwork=BitmapFactory.decodeFile(file.getAbsolutePath(),options);return artwork;
+  }
+  private static Bitmap linkedCover(Context context,String id){
+    if(!MainActivity.validId(id))return null;
+    try{
+      JSONObject record=NativeMusicFiles.record(context,id);
+      Uri source=ExternalOpen.uri(id);if(source==null&&record!=null)source=NativeMusicFiles.checkedUri(context,record);
+      if(source==null)return null;
+      String revision=record==null?"":record.optLong("fileSize")+"|"+record.optLong("lastModified");
+      byte[] bytes=AudioArt.thumb(context,source,160,revision);
+      return bytes==null?null:BitmapFactory.decodeByteArray(bytes,0,bytes.length);
+    }catch(RuntimeException e){return null;}
   }
 }

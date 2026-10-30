@@ -2,7 +2,7 @@
 export function setupComposeHome({doc=document,win=window,bridge=win.OndaAndroid}={}) {
   if(!bridge?.composeHomeAvailable?.())return null;
   const home=doc.getElementById('home-screen'),stage=doc.getElementById('navigation-swipe');if(!home||!stage)return null;
-  let last='',revision=0,frame=0,ackTimer=0,retryTimer=0,retries=0;
+  let colorKey='',colorCache=[],last='',revision=0,frame=0,ackTimer=0,retryTimer=0,retries=0;
   // Native Android Home is the default presentation; the DOM remains its library-data adapter.
   doc.body.classList.add('native-home-owned');
   const restore=()=>{home.style.visibility='';home.inert=home.hidden;doc.body.classList.remove('compose-home-active');};
@@ -24,7 +24,7 @@ export function setupComposeHome({doc=document,win=window,bridge=win.OndaAndroid
     last='';schedule();
   };
   function snapshot(){
-    const visible=e=>e&&(win.getComputedStyle(e).visibility!=='hidden'||e.id==='player-bar'&&doc.body.classList.contains('native-player-chrome'))&&win.getComputedStyle(e).display!=='none'&&e.getBoundingClientRect().height>0;
+    const visible=e=>e&&(win.getComputedStyle(e).visibility!=='hidden'||e.id==='player-bar'&&doc.body.classList.contains('native-player-chrome')&&doc.body.dataset.homeStyle!=='resumido')&&win.getComputedStyle(e).display!=='none'&&e.getBoundingClientRect().height>0;
     const modal=!!doc.querySelector('dialog[open]');doc.body.classList.toggle('native-home-modal',modal);
     // Configurações 2.0 › Onda Clássico: the WebView Home (big cards, songs, playlists, favorite folders).
     const classic=doc.body.dataset.homeStyle==='classico';doc.body.classList.toggle('native-home-owned',!classic);
@@ -55,8 +55,10 @@ export function setupComposeHome({doc=document,win=window,bridge=win.OndaAndroid
       if(miniTop>top)clearance=Math.min(clearance,miniTop);
     }
     const css=win.getComputedStyle(doc.documentElement),color=name=>{const probe=doc.createElement('span');probe.style.color=css.getPropertyValue(name);doc.head.append(probe);const c=win.getComputedStyle(probe).color;probe.remove();return c;};
+    // Fluidez: the theme colors only change with the theme; probing 11 colors forced a style pass on every publish.
+    const themeKey=(doc.documentElement.getAttribute('data-theme')||'')+'|'+doc.documentElement.getAttribute('style');
     return {version:1,active:bottom-top>40,rect:{x:Math.max(0,left),y:top,width:right-Math.max(0,left),height:bottom-top},bottomInset:Math.max(24,bottom-clearance+12),navigation:navRect?{x:navRect.left,y:navRect.top,width:navRect.width,height:navRect.height,radius:parseFloat(win.getComputedStyle(nav).borderTopLeftRadius)||28}:null,scale:win.devicePixelRatio||1,
-      colors:['--color-bg','--color-text','--color-surface','--color-surface-2','--color-border','--color-brand','--color-on-brand','--color-home-chip','--color-card-potion','--color-text-2','--color-folder-dashed'].map(color),
+      colors:themeKey===colorKey?colorCache:(colorKey=themeKey,colorCache=['--color-bg','--color-text','--color-surface','--color-surface-2','--color-border','--color-brand','--color-on-brand','--color-home-chip','--color-card-potion','--color-text-2','--color-folder-dashed'].map(color)),
       transition:win.__ondaNativeNavigation||null,swipe:!!doc.getElementById('settings-swipe')?.checked,motion:!!doc.getElementById('settings-animations')?.checked&&!win.matchMedia('(prefers-reduced-motion: reduce)').matches,
       total:doc.getElementById('home-folder-total')?.textContent||'0',
       folders:[...home.querySelectorAll('[data-home-folder-key]')].slice(0,4).map(e=>({key:e.dataset.homeFolderKey,name:e.querySelector('.v2-folder-name')?.textContent||'',count:e.querySelector('.v2-folder-count')?.textContent||'0',favorite:!!e.querySelector('.v2-folder-star')})),

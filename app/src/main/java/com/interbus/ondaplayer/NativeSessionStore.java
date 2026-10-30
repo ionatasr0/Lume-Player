@@ -13,11 +13,12 @@ final class NativeSessionStore {
     String repeat="off",error="";
     long position,duration;
     float volume=.75f;
-    boolean muted,playing,buffering,light,amoled;
+    boolean muted,playing,buffering,light,amoled,temporary;
   }
   static State read(Context context){
     SharedPreferences p=prefs(context);State state=new State();
     try{String json=p.getString("track","");if(!json.isEmpty())state.track=new JSONObject(json);state.queue=new JSONArray(p.getString("queue","[]"));}catch(JSONException ignored){}
+    state.temporary=p.getBoolean("temporary",false);
     state.position=p.getLong("position",0);state.duration=p.getLong("duration",0);state.repeat=p.getString("repeat","off");
     state.volume=p.getFloat("volume",.75f);state.muted=p.getBoolean("muted",false);state.light="light".equals(theme(context));state.amoled="amoled".equals(theme(context));
     if(PlaybackService.instance!=null)try{
@@ -36,17 +37,43 @@ final class NativeSessionStore {
   }
   static boolean available(Context context,JSONObject track){
     if(track==null||track.optBoolean("video")||!MainActivity.validId(track.optString("id")))return false;
-    if(ExternalOpen.has(track.optString("id")))return true;
+    if(ExternalOpen.has(track.optString("id"))||restoreExternal(context,track.optString("id")))return true;
     return track.optBoolean("demo")?track.optString("asset").matches("audio/(orbita|horizonte|mare)\\.mp3"):(MainActivity.musicFile(context,track.optString("id")).isFile()||NativeMusicFiles.uri(context,track.optString("id"))!=null||OndaVault.has(context,track.optString("id")));
   }
-  static void save(Context context,JSONObject track,JSONArray queue,String repeat,long position,long duration,float volume,boolean muted){
-    if(track==null||track.optString("id").startsWith(ExternalOpen.PREFIX))return;
+  static void save(Context context,JSONObject track,JSONArray queue,String repeat,long position,long duration,float volume,boolean muted){save(context,track,queue,repeat,position,duration,volume,muted,false);}
+  /**
+   * Songs played from Pastas › No aparelho (ext- ids) are saved too, with what it takes to register them again,
+   * so reopening the app comes back to the last song even when it never entered the library.
+   */
+  static void save(Context context,JSONObject track,JSONArray queue,String repeat,long position,long duration,float volume,boolean muted,boolean temporary){
+    if(track==null)return;
+    String trackId=track.optString("id");
+    if(trackId.startsWith(ExternalOpen.PREFIX)&&ExternalOpen.describe(trackId)==null)return;
     SharedPreferences p=prefs(context);SharedPreferences.Editor edit=p.edit();
-    JSONArray durable=new JSONArray();for(int i=0;i<queue.length();i++){JSONObject item=queue.optJSONObject(i);if(item!=null&&!item.optString("id").startsWith(ExternalOpen.PREFIX))durable.put(item);}
+    JSONObject externals=new JSONObject();
+    JSONArray durable=new JSONArray();for(int i=0;i<queue.length()&&i<2000;i++){JSONObject item=queue.optJSONObject(i);if(item==null)continue;String id=item.optString("id");
+      if(id.startsWith(ExternalOpen.PREFIX)){JSONObject d=ExternalOpen.describe(id);if(d==null)continue;try{externals.put(id,d);}catch(JSONException ignored){}}
+      durable.put(item);}
+    if(trackId.startsWith(ExternalOpen.PREFIX))try{externals.put(trackId,ExternalOpen.describe(trackId));}catch(JSONException ignored){}
+    String externalJson=externals.toString();
+    if(!externalJson.equals(p.getString("externals","{}")))edit.putString("externals",externalJson);
+    edit.putBoolean("temporary",temporary||trackId.startsWith(ExternalOpen.PREFIX));
     String trackJson=track.toString(),queueJson=durable.toString();
     if(!trackJson.equals(p.getString("track","")))edit.putString("track",trackJson);
     if(!queueJson.equals(p.getString("queue","[]")))edit.putString("queue",queueJson);
     edit.putString("repeat",repeat).putLong("position",Math.max(0,position)).putLong("duration",Math.max(0,duration)).putFloat("volume",volume).putBoolean("muted",muted).apply();
+  }
+  /** Registers a saved ext- song again (after a restart) if its file is still readable. */
+  static boolean restoreExternal(Context context,String id){
+    if(id==null||!id.startsWith(ExternalOpen.PREFIX))return false;
+    try{return ExternalOpen.restore(context,id,new JSONObject(prefs(context).getString("externals","{}")).optJSONObject(id));}catch(JSONException e){return false;}
+  }
+  /** The saved queue with only the songs that can still play (ext- songs are registered again on the way). */
+  static JSONArray restoredQueue(Context context,JSONArray queue){
+    JSONArray out=new JSONArray();
+    for(int i=0;i<queue.length();i++){JSONObject item=queue.optJSONObject(i);if(item==null)continue;String id=item.optString("id");
+      if(!id.startsWith(ExternalOpen.PREFIX)||ExternalOpen.has(id)||restoreExternal(context,id))out.put(item);}
+    return out;
   }
   static void selectVideo(Context context,JSONObject data){
     JSONObject track=data.optJSONObject("track");if(track==null||!track.optBoolean("video"))return;
@@ -78,7 +105,7 @@ final class NativeSessionStore {
     State s=read(context);if(!available(context,s.track))return "{}";
     try{return new JSONObject().put("id",s.track.optString("id")).put("playing",false).put("buffering",false)
       .put("position",s.position/1000.0).put("duration",s.duration/1000.0).put("volume",s.volume).put("muted",s.muted)
-      .put("video",false).put("repeat",s.repeat).put("error","").put("queue",s.queue).toString();}catch(JSONException e){return "{}";}
+      .put("video",false).put("repeat",s.repeat).put("error","").put("queue",restoredQueue(context,s.queue)).put("temporary",s.temporary).toString();}catch(JSONException e){return "{}";}
   }
 }
 

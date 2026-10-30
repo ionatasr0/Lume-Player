@@ -45,7 +45,8 @@ As preferências existentes continuam onde estavam. As opções novas ficam num 
 - **Estilos do Início:**
   - Pastas: o atual.
   - Clássico: o Início da WebView, com cards, músicas, playlists e pastas.
-  - Resumido: sem miniplayer e sem o cartão do Labs, com Player na hotbar quando há espaço.
+  - Resumido: sem miniplayer (o nativo some) e sem o cartão do Labs, com Player na hotbar quando há espaço.
+- **Fundo do player:** Dinâmico mostra a capa desfocada; Reduzido usa a cor da capa quase sólida; Desligado usa a cor do tema.
 - **Tema:** Branco, Escuro OLED ou Clássico. Mais a capa e o fundo do player.
 - **Ícone do app:** Original, Onda Smile ou Onda Flow, com um `activity-alias` para cada um.
 - **Hotbar:**
@@ -53,7 +54,6 @@ As preferências existentes continuam onde estavam. As opções novas ficam num 
   - no máximo 5 atalhos, e Configurações fica sempre;
   - atalhos novos: Pastas, Player e Labs.
 - **Sua Onda no Início:** um cartão quando ela sai da hotbar.
-- **Deslizar entre Labs e Sua Onda:** um gesto horizontal nas duas telas.
 - **Também aqui:** movimento, nome e boas-vindas.
 
 ### Widgets
@@ -127,3 +127,16 @@ As mudanças só somam código e só leem as preferências novas. Media3, MediaS
   - a tela nativa ao lado dos diálogos;
   - o manifest com os aliases.
 - `tests/check_widgets.py`: os cinco widgets.
+
+## Revisão de 30/10
+1. **Última música ao reabrir:** quem tocava pelas Pastas (No aparelho) nunca era salvo, porque a fila era "só desta sessão". Agora a sessão é salva com o necessário para registrar os arquivos de novo, e o app volta na mesma música e no mesmo ponto.
+2. **Widget sem capa:** músicas ligadas ao aparelho e tocadas pelas Pastas não têm cópia da capa. O widget agora lê a capa do próprio arquivo, como o app.
+3. **Saiu:** "Deslizar entre Labs e Sua Onda".
+4. **Audio Lab Pro:** a curva virou só uma prévia. "Abrir equalizador" leva a uma tela própria, com Concluir, Desfazer e Curva neutra.
+5. **Fundo do player:** o desfoque é uma cópia de 12 px da capa esticada, então funciona em qualquer Android e custa quase nada.
+6. **Saiu:** "Mostrar miniplayer". O miniplayer nativo nunca obedecia a essa chave.
+7. **Configurações:** o conteúdo sobe ao entrar, e as páginas deslizam para o lado.
+8. **Fluidez:**
+   - as cores do tema ficam em cache no Início e nas Configurações, em vez de 11 medições de estilo a cada atualização;
+   - o miniplayer ignora mudanças de estilo longe dele;
+   - as Configurações não reagem mais a cada texto que muda na tela.

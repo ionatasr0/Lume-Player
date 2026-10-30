@@ -1,5 +1,8 @@
 package com.interbus.ondaplayer
 
+import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.graphics.asImageBitmap
+
 import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -91,7 +94,9 @@ class OndaPlayerActivity:ComponentActivity() {
         val previousArt=rememberPreparedTrackArt(this@OndaPlayerActivity,previous,768)
         val nextArt=rememberPreparedTrackArt(this@OndaPlayerActivity,playback.next,768)
         val style=intent.getStringExtra("background")?:"dynamic"
-        val intensity=if(style=="off")0f else if(style=="reduced").3f else if(light).35f else .75f
+        // Fundo do player: Dinâmico = capa desfocada; Reduzido = a cor da capa quase sólida; Desligado = a cor do tema.
+        val intensity=if(style=="off")0f else if(style=="reduced").22f else if(light).35f else .75f
+        val backdrop=remember(art,style){if(style=="dynamic"&&art!=null)playerBackdrop(art) else null}
         val target=remember(base,visual.accent,intensity){var color=lerp(base,visual.accent?:base,intensity);if(!light)while(color.luminance()>.16f)color=lerp(Color.Black,color,.9f);color}
         var started by remember{mutableStateOf(lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.STARTED))}
         DisposableEffect(Unit){val observer=androidx.lifecycle.LifecycleEventObserver{_,_->started=lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.STARTED)};lifecycle.addObserver(observer);onDispose{lifecycle.removeObserver(observer)}}
@@ -110,7 +115,7 @@ class OndaPlayerActivity:ComponentActivity() {
                     "shuffle"->hub.command("shuffle_toggle")
                     "repeat"->hub.command("queue",JSONObject().put("repeat",when(playback.state.repeat){"off"->"all";"all"->"one";else->"off"}))
                     else->hub.command(action)
-                }},onSeek={if(!queueBlocking)hub.command("seek",JSONObject().put("position",it))},onClose={if(!queueBlocking)finish()},lyrics=if(lyricsOpen)tools.lyrics else null,coverStyle=intent.getStringExtra("coverStyle")?:"cover",previous=neighborFrame(previous,previousArt.art?.image,previousArt.ready),next=neighborFrame(playback.next,nextArt.art?.image,nextArt.ready),direction=playback.direction,source=SmoothPlayerHandoff.source,alreadyExpanded=playerShown,visualFrame=visual.frame,foreground=started,active=!queueBlocking,lyricsSpeed=playback.snapshot.optDouble("speed",1.0).toFloat(),lyricsAdvancing=started&&!queueBlocking&&playback.snapshot.optBoolean("playing")&&!playback.snapshot.optBoolean("buffering"))
+                }},onSeek={if(!queueBlocking)hub.command("seek",JSONObject().put("position",it))},onClose={if(!queueBlocking)finish()},lyrics=if(lyricsOpen)tools.lyrics else null,coverStyle=intent.getStringExtra("coverStyle")?:"cover",previous=neighborFrame(previous,previousArt.art?.image,previousArt.ready),next=neighborFrame(playback.next,nextArt.art?.image,nextArt.ready),direction=playback.direction,source=SmoothPlayerHandoff.source,alreadyExpanded=playerShown,visualFrame=visual.frame,foreground=started,active=!queueBlocking,lyricsSpeed=playback.snapshot.optDouble("speed",1.0).toFloat(),lyricsAdvancing=started&&!queueBlocking&&playback.snapshot.optBoolean("playing")&&!playback.snapshot.optBoolean("buffering"),backdrop=backdrop,flat=style!="dynamic")
             if(!queueOnly)SideEffect{playerShown=true}
             SmoothQueueLayer(queueTransition,motion,base){NativeQueueScreen(playback,text,base,intent.getStringExtra("origin")?:"Onda Player",{queueOpen=false},{action->when(action){
                 "shuffle"->hub.command("shuffle_toggle")
@@ -121,3 +126,12 @@ class OndaPlayerActivity:ComponentActivity() {
         }}
     }
 }
+
+/** A 12 px copy of the cover: stretched over the screen with bilinear filtering it reads as a strong blur, on any Android and at almost no cost. */
+internal fun playerBackdrop(art:androidx.compose.ui.graphics.ImageBitmap):androidx.compose.ui.graphics.ImageBitmap?=runCatching{
+    val source=art.asAndroidBitmap()
+    val mid=android.graphics.Bitmap.createScaledBitmap(source,48,48,true)
+    val tiny=android.graphics.Bitmap.createScaledBitmap(mid,12,12,true)
+    if(mid!==source&&mid!==tiny)mid.recycle()
+    tiny.asImageBitmap()
+}.getOrNull()

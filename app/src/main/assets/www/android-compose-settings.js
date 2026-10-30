@@ -2,12 +2,12 @@
 // The WebView controls stay as the storage of the older preferences: the native screen reads them here and
 // writes back by setting the control and firing the same "change" event a tap would.
 const CONTROLS={theme:'settings-theme',coverStyle:'settings-cover-style',background:'settings-background',animations:'settings-animations',launch:'settings-launch',
-  cascade:'settings-cascade',swipe:'settings-swipe',normalize:'settings-normalize',bar:'settings-bar',name:'settings-name',welcome:'settings-welcome',
+  cascade:'settings-cascade',swipe:'settings-swipe',normalize:'settings-normalize',name:'settings-name',welcome:'settings-welcome',
   autoAdd:'settings-auto-add',scope:'settings-library-scope',libAuto:'library-engine-automatic',recursive:'library-engine-recursive'};
 const CLICKS=new Set(['settings-welcome-open','settings-equalizer','pin-widget-compact','pin-widget-large','library-engine-add','library-engine-sync','library-engine-cancel',
   'vault-manage','android-link-originals','settings-removed','settings-about']);
 /** Defaults of a fresh install (the name is personal data, so a reset keeps it). */
-export const WEB_DEFAULTS={theme:'dark',coverStyle:'cover',background:'dynamic',animations:true,launch:true,cascade:true,swipe:true,normalize:true,bar:true,welcome:false,autoAdd:false,scope:'folders',libAuto:true,recursive:true};
+export const WEB_DEFAULTS={theme:'dark',coverStyle:'cover',background:'dynamic',animations:true,launch:true,cascade:true,swipe:true,normalize:true,welcome:false,autoAdd:false,scope:'folders',libAuto:true,recursive:true};
 
 export function readControl(doc,key){
   const e=doc.getElementById(CONTROLS[key]);if(!e)return undefined;
@@ -25,7 +25,7 @@ export function writeControl(doc,key,value){
 export function setupComposeSettings({doc=document,win=window,bridge=win.OndaAndroid}={}){
   if(!bridge?.composeSettingsAvailable?.())return null;
   const screen=doc.getElementById('settings-screen');if(!screen)return null;
-  let last='',frame=0,wasActive=false,wasSettings=false;
+  let last='',frame=0,wasActive=false,wasSettings=false,colorKey='',colorCache=[];
   doc.body.classList.add('native-settings-owned');
   const restore=()=>{screen.style.visibility='';doc.body.classList.remove('compose-settings-active');};
   win.__ondaSettingsNative={
@@ -42,7 +42,10 @@ export function setupComposeSettings({doc=document,win=window,bridge=win.OndaAnd
     const active=doc.body.dataset.section==='settings'&&!modal&&!doc.querySelector('#expanded-player.is-expanded,.queue-panel.open')&&!doc.hidden;
     if(!active)return {active:false};
     const css=win.getComputedStyle(doc.documentElement),color=name=>{const probe=doc.createElement('span');probe.style.color=css.getPropertyValue(name);doc.head.append(probe);const c=win.getComputedStyle(probe).color;probe.remove();return c;};
-    const visible=e=>e&&win.getComputedStyle(e).display!=='none'&&win.getComputedStyle(e).visibility!=='hidden'&&e.getBoundingClientRect().height>0;
+    const themeKey=(doc.documentElement.getAttribute('data-theme')||'')+'|'+doc.documentElement.getAttribute('style');
+    // The native miniplayer draws over the WebView bar: its space counts even though the bar itself is hidden.
+    const nativeMini=e=>e?.id==='player-bar'&&doc.body.classList.contains('native-player-chrome')&&doc.body.dataset.homeStyle!=='resumido';
+    const visible=e=>e&&win.getComputedStyle(e).display!=='none'&&(win.getComputedStyle(e).visibility!=='hidden'||nativeMini(e))&&e.getBoundingClientRect().height>0;
     const topbar=doc.querySelector('.app-shell>.topbar');const bar=topbar&&win.getComputedStyle(topbar).display!=='none'?topbar.getBoundingClientRect():null;
     const top=Math.max(0,bar&&bar.height>0?bar.top:screen.getBoundingClientRect().top);
     const nav=doc.getElementById('onda-navigation');const navRect=visible(nav)?nav.getBoundingClientRect():null;
@@ -57,7 +60,7 @@ export function setupComposeSettings({doc=document,win=window,bridge=win.OndaAnd
       folders:(status?.folders||[]).map(f=>({uri:f.uri,name:f.name||'',detail:f.error||`${f.count||0} músicas`})),
       removedVisible:!doc.getElementById('settings-removed')?.hidden,removedSummary:doc.getElementById('settings-removed-summary')?.textContent?.trim()||''};
     return {active:true,entered,rect:{x:0,y:top,width:win.innerWidth,height:Math.max(40,clearance-top)},bottomInset:24,scale:win.devicePixelRatio||1,
-      colors:['--color-bg','--color-text','--color-surface','--color-surface-2','--color-border','--color-brand','--color-on-brand','--color-home-chip','--color-card-potion','--color-text-2','--color-folder-dashed'].map(color),
+      colors:themeKey===colorKey?colorCache:(colorKey=themeKey,colorCache=['--color-bg','--color-text','--color-surface','--color-surface-2','--color-border','--color-brand','--color-on-brand','--color-home-chip','--color-card-potion','--color-text-2','--color-folder-dashed'].map(color)),
       motion:!!values.animations&&!win.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches,values,library,
       vault:{count:doc.getElementById('vault-count')?.textContent?.trim()||'',size:doc.getElementById('vault-size')?.textContent?.trim()||''},
       trackCount:Number.parseInt(doc.getElementById('all-count')?.textContent||'0',10)||0};
@@ -74,11 +77,12 @@ export function setupComposeSettings({doc=document,win=window,bridge=win.OndaAnd
   }
   function schedule(){if(!frame)frame=win.requestAnimationFrame(publish);}
   const observer=new MutationObserver(()=>{if(doc.body.dataset.section==='settings'||wasActive)schedule();});
-  observer.observe(doc.body,{subtree:true,childList:true,attributes:true,characterData:true,attributeFilter:['hidden','class','open','style','data-section']});
+  observer.observe(doc.body,{subtree:true,childList:true,attributes:true,attributeFilter:['hidden','class','open','style','data-section']});
   observer.observe(doc.documentElement,{attributes:true,attributeFilter:['data-theme']});
   win.addEventListener('resize',schedule);doc.addEventListener('visibilitychange',schedule);doc.addEventListener('change',schedule);
   // Library progress arrives as text updates; a light poll keeps the scan card live while it runs.
-  const poll=win.setInterval(()=>{if(doc.body.dataset.section==='settings'&&win.__ondaLibraryEngine?.busy)schedule();},700);
+  let pollAfterBusy=0;
+  const poll=win.setInterval(()=>{if(doc.body.dataset.section==='settings'&&(win.__ondaLibraryEngine?.busy||pollAfterBusy-->0))schedule();if(win.__ondaLibraryEngine?.busy)pollAfterBusy=2;},700);
   schedule();
   return {refresh:schedule,destroy(){observer.disconnect();win.clearInterval(poll);win.cancelAnimationFrame(frame);doc.body.classList.remove('native-settings-owned');restore();}};
 }
@@ -122,18 +126,8 @@ export function setupSettingsV2({doc=document,win=window,bridge=win.OndaAndroid,
   }
   win.__ondaSettingsV2=()=>value;
   win.__ondaSettingsChanged=next=>{
-    const before=value.homeStyle;apply(next);
-    // Onda Resumido: player in the hotbar and no miniplayer; leaving it brings the miniplayer back.
-    if(value.homeStyle==='resumido'&&before!=='resumido')writeControl(doc,'bar',false);
-    else if(before==='resumido'&&value.homeStyle!=='resumido')writeControl(doc,'bar',true);
+    apply(next);
   };
-  // Labs ↔ Sua Onda: a horizontal swipe on Sua Onda opens Labs (Labs swipes back natively).
-  let start=null;
-  doc.addEventListener('touchstart',e=>{const page=e.target.closest?.('#sua-onda');start=page&&value.swipeLabs&&e.touches.length===1?{x:e.touches[0].clientX,y:e.touches[0].clientY}:null;},{passive:true});
-  doc.addEventListener('touchend',e=>{
-    if(!start)return;const t=e.changedTouches[0],dx=t.clientX-start.x,dy=t.clientY-start.y;start=null;
-    if(dx<-90&&Math.abs(dy)<Math.abs(dx)*.5){doc.getElementById('sua-onda')?.close?.();win.OndaLabs?.open?.();}
-  },{passive:true});
   apply(value);
   return {apply,get value(){return value;}};
 }

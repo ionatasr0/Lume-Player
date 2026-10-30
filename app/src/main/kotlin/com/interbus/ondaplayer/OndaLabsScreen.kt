@@ -192,7 +192,7 @@ private fun statusLine(s:JSONObject,pro:Boolean):Pair<String,Boolean>{
 @Composable internal fun OndaLabsScreen(state:LabsUiState,actions:LabsActions){
     val c=state.colors
     Box(Modifier.fillMaxSize().background(c.bg).pointerInput(Unit){detectTapGestures{}}.windowInsetsPadding(WindowInsets.safeDrawing)){
-        if(state.page=="pro")AudioLabProScreen(state,actions) else LabsHome(state,actions)
+        when(state.page){"pro"->AudioLabProScreen(state,actions);"pro-eq"->ProEqualizerEditor(state,actions);else->LabsHome(state,actions)}
     }
 }
 
@@ -322,21 +322,16 @@ internal fun fadeLabel(ms:Int):String{val s=Math.round(ms/100.0)/10.0;return (if
             }
             LabSwitch(cfg.enabled,"Audio Lab Pro",c){edit(cfg.copy(enabled=it))}
         }
-        Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){
-            LabSegmented(listOf("graphic" to "Gráfico","parametric" to "Paramétrico"),if(cfg.parametric)"parametric" else "graphic",c,"Modo",Modifier.weight(1f)){m->if(m=="parametric"&&!cfg.parametric)edit(cfg.asParametric()) else if(m=="graphic"&&cfg.parametric)edit(cfg.asGraphic(16))}
-            if(!cfg.parametric)LabSegmented(LabConfig.COUNTS.filter{it!=64||cfg.experimental64}.map{it.toString() to it.toString()},cfg.bandCount.toString(),c,"Bandas",Modifier.width(if(cfg.experimental64)176.dp else 136.dp)){n->if(n.toInt()!=cfg.bandCount)edit(cfg.asGraphic(n.toInt()))}
-        }
-        LabCurve(cfg,state.rate,c,140.dp,editable=true,dim=!cfg.enabled,edit={i,g,f->cfg=cfg.withHandle(i,g,f);send(cfg.json(),false)},commit={send(cfg.json(),true)})
-        PlText(if(cfg.parametric)"Arraste os pontos: altura é o ganho, lado é a frequência." else "Arraste os pontos ou as barras: ganho de ±12 dB por banda.",c.muted,12,FontWeight.Normal,lines=2)
-        if(cfg.parametric)Filters(cfg,state,c){next,now->cfg=next;send(next.json(),now)}
-        else Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(if(cfg.bandCount<=16)6.dp else 2.dp)){
-            cfg.gains.forEachIndexed{i,g->val hz=LabMath.graphicFrequency(cfg.bandCount,i);val available=hz<=.45*state.rate
-                Column(horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(4.dp)){
-                    PlText(if(g==0.0)"0" else LabMath.signed(g),c.text.copy(alpha=.85f),10)
-                    LabVSlider(g,"${LabMath.shortHz(hz)} hertz",c,available,120.dp,change={v->cfg=cfg.withHandle(i,v);send(cfg.json(),false)},done={send(cfg.json(),true)})
-                    PlText(LabMath.shortHz(hz),c.muted,9,FontWeight.Normal)
+        // The curve here is only a preview: editing happens in its own screen, so a stray touch while scrolling never changes the sound.
+        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(c.surface).border(1.dp,c.border,RoundedCornerShape(24.dp)).padding(18.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
+            Row(verticalAlignment=Alignment.CenterVertically){
+                Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(2.dp)){
+                    PlText("Equalizador",c.text,17,FontWeight.Bold)
+                    PlText(proSummary(cfg),c.muted,12,FontWeight.Normal)
                 }
             }
+            Box(Modifier.semantics(mergeDescendants=true){contentDescription="Prévia da curva do equalizador"}){LabCurve(cfg,state.rate,c,110.dp,editable=false,dim=!cfg.enabled)}
+            Pill("Abrir equalizador",c.brand,c.onBrand,48.dp,modifier=Modifier.fillMaxWidth(),click={state.page="pro-eq"})
         }
         LabCard(c){
             LabRow("Pré-amplificação","${LabMath.signed(cfg.preampDb)} dB",c)
@@ -373,6 +368,47 @@ internal fun fadeLabel(ms:Int):String{val s=Math.round(ms/100.0)/10.0;return (if
         PlText("Trocar a resolução ou voltar ao modo gráfico começa uma curva neutra: guarde a anterior em A ou B. Pré-amplificação positiva pode acionar o limitador de picos."+if(state.labsBuild)" FLAC de 24 bits é processado em float, sem cair para 16 bits." else "",c.muted,12,FontWeight.Normal,lines=5)
         Box(Modifier.fillMaxWidth().height(48.dp).clip(RoundedCornerShape(16.dp)).clickable(role=Role.Button){send(cfg.json(),true);actions.command(JSONObject().put("action","audioLab").put("operation","basic"));state.page="labs"},contentAlignment=Alignment.Center){
             PlText(if(state.labsBuild)"Voltar ao equalizador básico do Labs" else "Voltar ao Audio Lab de 10 bandas",c.muted,14)
+        }
+    }
+}
+internal fun proSummary(cfg:LabConfig):String{
+    val active=if(cfg.parametric)cfg.filters.count{it.gain!=0.0} else cfg.gains.count{it!=0.0}
+    val mode=if(cfg.parametric)"Paramétrico · ${cfg.filters.size} filtros" else "Gráfico · ${cfg.bandCount} bandas"
+    return mode+" · "+if(active==0)"curva neutra" else "$active ${if(active==1)"ajuste" else "ajustes"}"
+}
+
+/** Audio Lab Pro › Equalizador: full screen editor. Opening it is deliberate; "Desfazer" brings back the curve it opened with. */
+@Composable private fun ProEqualizerEditor(state:LabsUiState,actions:LabsActions){
+    val c=state.colors;val s=state.snapshot;val send=rememberSender(actions)
+    var cfg by remember(state.revision){mutableStateOf(LabConfig.pro(s))}
+    val original=remember{LabConfig.pro(s)}
+    fun edit(next:LabConfig,now:Boolean=true){cfg=next;send(next.json(),now)}
+    val changed=cfg.json().toString()!=original.json().toString()
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(start=20.dp,end=20.dp,top=16.dp,bottom=32.dp),verticalArrangement=Arrangement.spacedBy(16.dp)){
+        Row(Modifier.fillMaxWidth().heightIn(min=44.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)){
+            RoundButton("Voltar para o Audio Lab Pro",c,click={send(cfg.json(),true);state.page="pro"}){PlGlyph(PlIcons.BACK,c.text,20.dp,2.2f)}
+            Column(Modifier.weight(1f).padding(start=4.dp)){PlText("Audio Lab Pro",c.muted,12,FontWeight.Normal);PlText("Equalizador",c.text,26,title=true,modifier=Modifier.semantics{heading()})}
+            Pill("Concluir",c.brand,c.onBrand,40.dp,click={send(cfg.json(),true);state.page="pro"})
+        }
+        Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){
+            LabSegmented(listOf("graphic" to "Gráfico","parametric" to "Paramétrico"),if(cfg.parametric)"parametric" else "graphic",c,"Modo",Modifier.weight(1f)){m->if(m=="parametric"&&!cfg.parametric)edit(cfg.asParametric()) else if(m=="graphic"&&cfg.parametric)edit(cfg.asGraphic(cfg.bandCount))}
+            if(!cfg.parametric)LabSegmented(LabConfig.COUNTS.filter{it!=64||cfg.experimental64}.map{it.toString() to it.toString()},cfg.bandCount.toString(),c,"Bandas",Modifier.width(if(cfg.experimental64)176.dp else 136.dp)){n->if(n.toInt()!=cfg.bandCount)edit(cfg.asGraphic(n.toInt()))}
+        }
+        LabCurve(cfg,state.rate,c,220.dp,editable=true,dim=!cfg.enabled,edit={i,g,f->cfg=cfg.withHandle(i,g,f);send(cfg.json(),false)},commit={send(cfg.json(),true)})
+        PlText(if(cfg.parametric)"Arraste os pontos: altura é o ganho, lado é a frequência." else "Arraste os pontos ou as barras: ganho de ±12 dB por banda.",c.muted,12,FontWeight.Normal,lines=2)
+        if(cfg.parametric)Filters(cfg,state,c){next,now->cfg=next;send(next.json(),now)}
+        else Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(if(cfg.bandCount<=16)6.dp else 2.dp)){
+            cfg.gains.forEachIndexed{i,g->val hz=LabMath.graphicFrequency(cfg.bandCount,i);val available=hz<=.45*state.rate
+                Column(horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(4.dp)){
+                    PlText(if(g==0.0)"0" else LabMath.signed(g),c.text.copy(alpha=.85f),10)
+                    LabVSlider(g,"${LabMath.shortHz(hz)} hertz",c,available,160.dp,change={v->cfg=cfg.withHandle(i,v);send(cfg.json(),false)},done={send(cfg.json(),true)})
+                    PlText(LabMath.shortHz(hz),c.muted,9,FontWeight.Normal)
+                }
+            }
+        }
+        Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){
+            Pill("Desfazer",c.chip,if(changed)c.text else c.muted,44.dp,enabled=changed,modifier=Modifier.weight(1f),click={edit(original)})
+            Pill("Curva neutra",c.chip,c.text,44.dp,modifier=Modifier.weight(1f),click={edit(if(cfg.parametric)cfg.copy(filters=cfg.filters.map{it.copy(gain=0.0)}) else cfg.copy(gains=cfg.gains.map{0.0}))})
         }
     }
 }

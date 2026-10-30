@@ -7,9 +7,9 @@ import {setupComposeSettings,setupSettingsV2,cleanHotbar,applyHotbar,writeContro
 const html=readFileSync(new URL('../app/src/main/assets/www/index.html',import.meta.url),'utf8');
 
 test('Configurações 2.0 keeps every older WebView control as the storage of its preference',()=>{
-  for(const id of ['settings-theme','settings-cover-style','settings-background','settings-animations','settings-launch','settings-cascade','settings-swipe','settings-normalize','settings-bar','settings-name','settings-welcome','settings-auto-add','settings-library-scope','library-engine-automatic','library-engine-recursive'])
+  for(const id of ['settings-theme','settings-cover-style','settings-background','settings-animations','settings-launch','settings-cascade','settings-swipe','settings-normalize','settings-name','settings-welcome','settings-auto-add','settings-library-scope','library-engine-automatic','library-engine-recursive'])
     assert.match(html,new RegExp(`id="${id}"`),id);
-  assert.deepEqual(Object.keys(WEB_DEFAULTS).sort(),['animations','autoAdd','background','bar','cascade','coverStyle','launch','libAuto','normalize','recursive','scope','swipe','theme','welcome']);
+  assert.deepEqual(Object.keys(WEB_DEFAULTS).sort(),['animations','autoAdd','background','cascade','coverStyle','launch','libAuto','normalize','recursive','scope','swipe','theme','welcome']);
   assert.ok(!('name' in WEB_DEFAULTS),'a reset keeps the person\'s name');
 });
 
@@ -38,7 +38,7 @@ test('hotbar: settings always stays last, at most five, shortcuts created once a
   doc.getElementById('nav-shortcut-labs').click();assert.deepEqual(opened,['labs']);
 });
 
-test('settings v2 applies Home style and the Sua Onda card, and Resumido hides the miniplayer',()=>{
+test('settings v2 applies Home style and the Sua Onda card; the miniplayer option is gone',()=>{
   const dom=new JSDOM('<body><nav id="onda-navigation"><button id="nav-sua-onda"></button><button id="section-home"></button><button id="section-files"></button><button id="section-settings"></button></nav><input id="settings-bar" type="checkbox" checked></body>');
   const win=dom.window,doc=win.document;let stored={homeStyle:'pastas',hotbar:['sua','home','files','settings'],suaOndaHome:true};
   const bridge={settingsV2:()=>JSON.stringify(stored)};
@@ -46,9 +46,9 @@ test('settings v2 applies Home style and the Sua Onda card, and Resumido hides t
   assert.equal(doc.body.dataset.homeStyle,'pastas');assert.equal(doc.body.classList.contains('sua-onda-home'),false);
   win.__ondaSettingsChanged({homeStyle:'resumido',hotbar:['home','player','settings'],suaOndaHome:true});
   assert.equal(doc.body.dataset.homeStyle,'resumido');assert.equal(doc.body.classList.contains('sua-onda-home'),true);
-  assert.equal(doc.getElementById('settings-bar').checked,false);
+  assert.equal(doc.getElementById('settings-bar').checked,true,'Resumido no longer rewrites the old miniplayer preference');
   win.__ondaSettingsChanged({homeStyle:'classico',hotbar:['home','settings'],suaOndaHome:false});
-  assert.equal(doc.getElementById('settings-bar').checked,true);assert.equal(doc.body.classList.contains('sua-onda-home'),false);
+  assert.equal(doc.body.classList.contains('sua-onda-home'),false);
 });
 
 test('native settings take the settings tab only, step aside for dialogs and read the library status',async()=>{
@@ -85,5 +85,6 @@ test('the APK side wires settings, icons, widgets and service hooks without touc
   assert.match(main,/composeSettings\.back\(\)/);assert.match(main,/RESUME_LAST/);assert.match(main,/KEEP_LOCKED/);
   const service=read('kotlin/com/interbus/ondaplayer/PlaybackService.kt');
   assert.match(service,/override fun onTaskRemoved/);assert.match(service,/PLAY_WHEN_READY_CHANGE_REASON_AUDIO_BECOMING_NOISY/);assert.match(service,/"holdSpeed"/);
+  assert.match(read('assets/www/android-native-chrome.js'),/homeStyle!=='resumido'/,'Resumido has no native miniplayer');
   const app=read('assets/www/app.js');assert.match(app,/setupComposeSettings\(\)/);assert.match(app,/__ondaWidgetShelfOpen/);
 });

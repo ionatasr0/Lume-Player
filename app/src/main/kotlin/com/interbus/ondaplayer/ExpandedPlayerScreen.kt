@@ -17,6 +17,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.*
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.layout.onSizeChanged
@@ -73,7 +74,8 @@ private val PlayerTitleFont=FontFamily(Font(R.font.inter_tight))
     state:ExpandedPlayerState,art:ImageBitmap?,nextArt:ImageBitmap?,background:Color,base:Color,text:Color,
     origin:String,motion:Boolean=true,onAction:(String)->Unit,onSeek:(Long)->Unit,onClose:()->Unit,
     lyrics:PlayerLyricText?=null,coverStyle:String="cover",previous:SmoothFrame?=null,next:SmoothFrame?=null,direction:Int=0,
-    source:SmoothPlayerHandoff.Source?=null,alreadyExpanded:Boolean=false,active:Boolean=true,lyricsSpeed:Float=1f,lyricsAdvancing:Boolean=state.playing,visualFrame:SmoothFrame=SmoothFrame(state,art),foreground:Boolean=true
+    source:SmoothPlayerHandoff.Source?=null,alreadyExpanded:Boolean=false,active:Boolean=true,lyricsSpeed:Float=1f,lyricsAdvancing:Boolean=state.playing,visualFrame:SmoothFrame=SmoothFrame(state,art),foreground:Boolean=true,
+    backdrop:ImageBitmap?=null,flat:Boolean=false
 ) {
     val enabled=smoothMotion(motion)&&active;val density=LocalDensity.current;val scope=rememberCoroutineScope()
     val trackDeck=remember{SmoothDeckState(visualFrame)}
@@ -135,7 +137,18 @@ private val PlayerTitleFont=FontFamily(Font(R.font.inter_tight))
         val reveal=if(closing&&enabled)(progress/.22f).coerceIn(0f,1f) else 1f
         Canvas(Modifier.fillMaxSize().graphicsLayer{alpha=reveal}){
             val startColor=handoff?.background?.takeIf{it!=Color.Unspecified}?:base
-            drawRoundRect(Brush.verticalGradient(listOf(lerp(startColor,background,progress),lerp(startColor,base,progress))),topLeft=bounds.topLeft,size=bounds.size,cornerRadius=androidx.compose.ui.geometry.CornerRadius(24.dp.toPx()*(1-progress)))
+            val corner=androidx.compose.ui.geometry.CornerRadius(24.dp.toPx()*(1-progress))
+            val top=lerp(startColor,background,progress);val bottom=lerp(startColor,if(flat)background else base,progress)
+            drawRoundRect(Brush.verticalGradient(listOf(top,bottom)),topLeft=bounds.topLeft,size=bounds.size,cornerRadius=corner)
+            // Fundo do player › Dinâmico: the cover, blurred (a tiny copy stretched with bilinear filtering), under a scrim.
+            if(backdrop!=null){
+                val clip=Path().apply{addRoundRect(androidx.compose.ui.geometry.RoundRect(bounds,corner))}
+                clipPath(clip){
+                    val side=maxOf(bounds.width,bounds.height)
+                    drawImage(backdrop,dstOffset=androidx.compose.ui.unit.IntOffset((bounds.center.x-side/2).toInt(),(bounds.center.y-side/2).toInt()),dstSize=androidx.compose.ui.unit.IntSize(side.toInt(),side.toInt()),alpha=progress,filterQuality=FilterQuality.High)
+                    drawRect(Brush.verticalGradient(listOf(top.copy(alpha=.42f),bottom.copy(alpha=.82f))),topLeft=bounds.topLeft,size=bounds.size)
+                }
+            }
         }
         val hero=handoff!=null&&lyrics==null&&progress<.999f
         Column(Modifier.fillMaxSize().drawWithContent{clipRect(bounds.left,bounds.top,bounds.right,bounds.bottom){this@drawWithContent.drawContent()}}.graphicsLayer{alpha=((progress-.2f)/.8f).coerceIn(0f,1f)}.padding(horizontal=20.dp)) {

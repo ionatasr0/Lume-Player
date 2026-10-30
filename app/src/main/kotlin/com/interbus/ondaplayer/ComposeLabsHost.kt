@@ -9,9 +9,6 @@ import android.widget.FrameLayout
 import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.compose.runtime.*
-import androidx.compose.foundation.gestures.detectHorizontalDragGestures
-import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.unit.dp
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.ViewCompositionStrategy
 import org.json.JSONObject
@@ -46,14 +43,7 @@ class ComposeLabsHost internal constructor(private val activity:ComponentActivit
     private var waitReload=false
     init{
         root.addView(compose,FrameLayout.LayoutParams(-1,-1))
-        compose.setContent{state?.let{s->key(s){PlaylistEnter(s.motion){
-            // Configurações 2.0 › "Deslizar entre Labs e Sua Onda": a swipe to the right goes back to Sua Onda.
-            val swipe=s.page=="labs"&&OndaSettings.flag(activity,OndaSettings.SWIPE_LABS)
-            androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.then(if(swipe)androidx.compose.ui.Modifier.pointerInput(Unit){
-                var total=0f
-                detectHorizontalDragGestures(onDragStart={total=0f},onDragEnd={if(total>120.dp.toPx()){close();web.evaluateJavascript("document.getElementById('nav-sua-onda')?.click()",null)}}){_,d->total+=d}
-            } else androidx.compose.ui.Modifier)){OndaLabsScreen(s,actions)}
-        }}}}
+        compose.setContent{state?.let{s->key(s){PlaylistEnter(s.motion){OndaLabsScreen(s,actions)}}}}
     }
     /** {experiment, colors, motion}. "audio-lab-pro" opens the Pro directly. */
     fun open(raw:String){if(raw.length>65536)return;activity.runOnUiThread{runCatching{
@@ -79,7 +69,7 @@ class ComposeLabsHost internal constructor(private val activity:ComponentActivit
         s.snapshot=value
         if(replaced){waitReload=false;s.revision++}
     }}
-    fun back():Boolean{val s=state?:return false;if(s.page=="pro")s.page="labs" else close();return true}
+    fun back():Boolean{val s=state?:return false;when(s.page){"pro-eq"->s.page="pro";"pro"->s.page="labs";else->close()};return true}
     val showing get()=state!=null
     private fun close(){actions.spectrum(false);state=null;compose.visibility=View.GONE;web.evaluateJavascript("window.__ondaLabsClosed?.()",null)}
     fun resume(){state?.let{refresh(it)}}

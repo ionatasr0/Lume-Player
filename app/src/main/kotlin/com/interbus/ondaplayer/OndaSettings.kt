@@ -39,7 +39,6 @@ internal object OndaSettings {
     val HOME_STYLE = Key.Choice("homeStyle", "pastas", listOf("pastas", "classico", "resumido"))
     val APP_ICON = Key.Choice("appIcon", "original", AppIcons.IDS)
     val SUA_ONDA_HOME = Key.Flag("suaOndaHome", true)
-    val SWIPE_LABS = Key.Flag("swipeLabs", false)
 
     val WIDGET_ADAPTIVE = Key.Flag("widgetAdaptive", false)
     val WIDGET_ALPHA = Key.Number("widgetAlpha", 0, 0, 80, 5)
@@ -56,7 +55,7 @@ internal object OndaSettings {
 
     val KEYS: List<Key> = listOf(PAUSE_FADE, PAUSE_FADE_MS, EQUALIZER, DECODER, HOLD_MODE, HOLD_SECONDS,
         PAUSE_ON_DISCONNECT, RESUME_BLUETOOTH, RESUME_WIRED, NO_SPEAKER, ONLY_IF_CAUSED,
-        HOME_STYLE, APP_ICON, SUA_ONDA_HOME, SWIPE_LABS, WIDGET_ADAPTIVE, WIDGET_ALPHA, WIDGET_THEME,
+        HOME_STYLE, APP_ICON, SUA_ONDA_HOME, WIDGET_ADAPTIVE, WIDGET_ALPHA, WIDGET_THEME,
         AUTOPLAY, RESUME_LAST, STOP_ON_RECENTS, KEEP_LOCKED, BACKGROUND, LANGUAGE)
 
     private fun prefs(context: Context): SharedPreferences = context.getSharedPreferences(FILE, Context.MODE_PRIVATE)
