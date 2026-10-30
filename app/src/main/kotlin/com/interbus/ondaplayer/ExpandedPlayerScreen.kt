@@ -255,18 +255,23 @@ private val PlayerTitleFont=FontFamily(Font(R.font.inter_tight))
 @Composable internal fun PlayerText(value:String,color:Color,size:Int,bold:Boolean=false,modifier:Modifier=Modifier) {
     BasicText(value,modifier,style=TextStyle(color=color,fontSize=size.sp,fontFamily=if(bold)PlayerTitleFont else PlayerFont,fontWeight=if(bold)FontWeight.ExtraBold else FontWeight.Normal,lineHeight=(size+4).sp),maxLines=1,overflow=TextOverflow.Ellipsis)
 }
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable internal fun PlayerIcon(kind:String,label:String,color:Color,size:Int=44,filled:Boolean=false,onHold:((Boolean)->Unit)?=null,onClick:()->Unit) {
     val interaction=remember{MutableInteractionSource()}
     val clickPressed by interaction.collectIsPressedAsState()
     var holdPressed by remember{mutableStateOf(false)}
-    val pressed=clickPressed||holdPressed
+    val pressed=clickPressed
     val motion=LocalPlayerMotion.current
     val scale by animateFloatAsState(if(pressed&&motion).92f else 1f,tween(if(motion)140 else 0),label="Control press")
     val click by rememberUpdatedState(onClick);val hold by rememberUpdatedState(onHold)
     // Configurações 2.0: a long press reaches onHold(true) and the release onHold(false); a tap stays a click.
+    // The release is only observed (Initial pass, nothing consumed), so parents keep their own gestures.
     val input=if(onHold==null)Modifier.clickable(interactionSource=interaction,indication=null,role=Role.Button,onClickLabel=label,onClick=onClick)
-        else Modifier.pointerInput(Unit){var holding=false;detectTapGestures(onPress={holdPressed=true;tryAwaitRelease();holdPressed=false;if(holding){holding=false;hold?.invoke(false)}},onLongPress={holding=true;hold?.invoke(true)},onTap={click()})}
-            .semantics{role=Role.Button;onClick(label){click();true};onLongClick("Segurar"){hold?.invoke(true);hold?.invoke(false);true}}
+        else Modifier.pointerInput(Unit){awaitEachGesture{
+                awaitFirstDown(requireUnconsumed=false)
+                do{val event=awaitPointerEvent(androidx.compose.ui.input.pointer.PointerEventPass.Initial)}while(event.changes.any{it.pressed})
+                if(holdPressed){holdPressed=false;hold?.invoke(false)}
+            }}.combinedClickable(interactionSource=interaction,indication=null,role=Role.Button,onClickLabel=label,onLongClickLabel="Segurar",onLongClick={holdPressed=true;hold?.invoke(true)},onClick={click()})
     Box(Modifier.size(size.dp).graphicsLayer{scaleX=scale;scaleY=scale}.clip(RoundedCornerShape(100.dp)).background(if(filled)color else Color.Transparent).then(input).semantics{contentDescription=label},contentAlignment=Alignment.Center){
         val ink=if(filled){if(color.luminance()>.5f)Color.Black else Color.White}else color
         Crossfade(kind,animationSpec=tween(if(motion)140 else 0),label="Control state"){symbol->

@@ -32,7 +32,7 @@ internal object OndaWidgetStyle {
         views.setInt(R.id.widget_bg, "setImageAlpha", alpha(transparency))
     }
     /** 0–80% transparency over the original 94% opaque background. */
-    fun alpha(transparency: Int): Int = (240 * (1f - transparency.coerceIn(0, 80) / 100f)).toInt()
+    fun alpha(transparency: Int): Int = Math.round(240 * (1f - transparency.coerceIn(0, 80) / 100f))
 
     /** Average of the cover, darkened under light text or lightened under dark text. */
     fun adaptiveColor(cover: Bitmap, light: Boolean): Int {

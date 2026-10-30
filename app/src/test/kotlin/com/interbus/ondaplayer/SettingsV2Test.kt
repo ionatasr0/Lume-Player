@@ -126,7 +126,7 @@ class SettingsV2ComposeTest {
 
     @Test fun hubOpensPagesTogglesAndEditsTheHotbar() {
         val state = SettingsUiState(PlaylistColors(emptyList()), false, "labs").apply {
-            version = "1.0.3"; build = 42
+            version = "1.0.3"; build = 42; v2["language"] = "pt"
             web = JSONObject().put("values", JSONObject().put("theme", "dark").put("normalize", true))
         }
         val actions = Recorder(state)
@@ -151,7 +151,7 @@ class SettingsV2ComposeTest {
     }
 
     @Test fun languageAndResetConfirmation() {
-        val state = SettingsUiState(PlaylistColors(emptyList()), false, "standard").apply { page = "idioma" }
+        val state = SettingsUiState(PlaylistColors(emptyList()), false, "standard").apply { page = "idioma"; v2["language"] = "pt" }
         val actions = Recorder(state)
         ui.runOnIdle { ui.activity.findViewById<ComposeView>(R.id.onda_compose_lab).setContent { SettingsScreen(state, actions) } }
         ui.onNodeWithText("English").performClick()
