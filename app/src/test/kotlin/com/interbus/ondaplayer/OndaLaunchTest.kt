@@ -68,7 +68,6 @@ class OndaLaunchTest {
         ui.runOnIdle {host.destroy()}
     }
     @Test fun coldNativeHostCompletesTimelineAndFadeOnlyOnce() {
-        ui.mainClock.autoAdvance=false
         lateinit var host: OndaLaunchHost
         var finished=0
         ui.runOnIdle {
@@ -79,15 +78,12 @@ class OndaLaunchTest {
             host.configure(true,true,false)
             host.contentReady(true)
         }
-        ui.mainClock.advanceTimeBy(2600)
         ui.waitForIdle()
         assertEquals(0,finished)
         ui.runOnIdle {host.homeDrawn()}
-        ui.mainClock.advanceTimeBy(500)
         ui.waitForIdle()
         assertEquals(1,finished)
         ui.runOnIdle {host.destroy()}
-        ui.mainClock.autoAdvance=true
     }
     @Test fun nativeQuickLaunchRequiresBothWebFrameAndHomeFrame() {
         lateinit var host: OndaLaunchHost
