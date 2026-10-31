@@ -182,6 +182,45 @@ class LibraryCatalogTest {
         repository.put("saf","a",row("a"));repository.put("saf","b",row("b"));repository.publish()
         db.rawQuery("SELECT sequence FROM catalog_journal ORDER BY sequence",null).use { assertTrue(it.moveToFirst());val first=it.getLong(0);assertTrue(it.moveToNext());val last=it.getLong(0);repository.ackRange(last,last);assertEquals(first,sequence()) }
     }
+    // ── Discovery 2X ──
+    private fun entryWrites(): String=db.rawQuery("SELECT group_concat(record,'|') FROM (SELECT record FROM catalog_entries ORDER BY source,identity)",null).use { it.moveToFirst();it.getString(0).orEmpty() }
+    @Test @Config(sdk=[30]) fun unchangedDirtySyncAdvancesCheckpointWithoutRewritingOrRepublishing() {
+        val (scanner,platform)=modern();scanner.sync(false,false,CancellationSignal())
+        val journal=sequence();repository.ackRange(1,journal);val before=entryWrites()
+        // A photo bumps the volume generation; no audio row changed.
+        platform.generation=7;assertEquals(0,scanner.sync(false,true,CancellationSignal()))
+        assertEquals("nothing republished",0,sequence());assertEquals(before,entryWrites())
+        assertEquals(7,repository.checkpoint("media:external_primary")!!.getLong("generation"))
+        // A real change still reaches the journal, and only for that song.
+        provider.ids=listOf(1,3);platform.generation=8
+        scanner.sync(false,true,CancellationSignal())
+        db.rawQuery("SELECT record FROM catalog_journal",null).use { c -> assertEquals(1,c.count);c.moveToFirst();assertEquals("missing",JSONObject(c.getString(0)).getString("availability")) }
+    }
+    @Test fun availabilityCountUsesSqlAndMatchesJson() {
+        repository.put("saf","a",row("a"));repository.put("saf","b",row("b",state="missing"))
+        repository.put("saf","c",row("c",state="missing").put("title","\"availability\":\"available\""));repository.put("saf","d",row("d").put("title","Uma faixa"));repository.publish()
+        val parsed=db.rawQuery("SELECT record FROM catalog_published",null).use { c -> buildSet { while(c.moveToNext()) JSONObject(c.getString(0)).takeIf { it.optString("availability")=="available" }?.let { add(it.getString("id")) } } }
+        assertEquals(setOf("a","d"),parsed);assertEquals(parsed,repository.availableIds())
+    }
+    @Test fun publishingMoreThanSqliteParameterLimitIsChunked() {
+        db.beginTransaction();try{ for(i in 0 until 1200)repository.put("saf","doc$i",row("id$i"));db.setTransactionSuccessful() }finally{db.endTransaction()}
+        repository.publishIds((0 until 1200).map { "id$it" })
+        db.rawQuery("SELECT COUNT(*) FROM catalog_published",null).use { it.moveToFirst();assertEquals(1200,it.getInt(0)) }
+    }
+    @Test fun photosAndVideosDoNotWakeTheLibraryButAudioDoes() {
+        val calls=java.util.concurrent.atomic.AtomicInteger()
+        val coordinator=LibrarySyncCoordinator(context) { calls.incrementAndGet() }
+        try {
+            context.contentResolver.notifyChange(Uri.parse("content://media/external/images/media/9"),null)
+            context.contentResolver.notifyChange(Uri.parse("content://media/external/video/media/9"),null)
+            Shadows.shadowOf(Looper.getMainLooper()).idle();Thread.sleep(900)
+            assertEquals(0,calls.get());assertFalse(coordinator.takeDirty())
+            context.contentResolver.notifyChange(Uri.parse("content://media/external/audio/media/9"),null)
+            Shadows.shadowOf(Looper.getMainLooper()).idle()
+            val deadline=System.currentTimeMillis()+4000;while(calls.get()==0&&System.currentTimeMillis()<deadline)Thread.sleep(20)
+            assertEquals(1,calls.get())
+        }finally{coordinator.close()}
+    }
     private fun sequence(): Long=db.rawQuery("SELECT COALESCE(MAX(sequence),0) FROM catalog_journal",null).use { it.moveToFirst();it.getLong(0) }
     class Provider: ContentProvider() {
         var ids=listOf(1L,2L);var fail=false;var opens=0;var queries=0;var generations=mutableMapOf(1L to 1L,2L to 1L);var pending=emptySet<Long>();var trashed=emptySet<Long>()

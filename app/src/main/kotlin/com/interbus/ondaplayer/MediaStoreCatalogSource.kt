@@ -40,7 +40,9 @@ internal class MediaStoreCatalogSource @JvmOverloads constructor(private val con
         val scope=if(NativeMusicFiles.wholeDevice(context)) "device" else "folders"
         val checkpoint=repository.checkpoint(source)
         val last=checkpoint?.optLong("generation") ?: -1
-        val recovering=repository.records(source).any { !it.first.startsWith("retired:") && it.second.optString("availability") in setOf("unavailable","permission") }
+        // Discovery 2X: one read (and one JSON parse per row) of this source's catalog, shared by recovery and reconciliation.
+        val stored=repository.records(source)
+        val recovering=stored.any { !it.first.startsWith("retired:") && it.second.optString("availability") in setOf("unavailable","permission") }
         val full=force || recovering || checkpoint==null || checkpoint.optString("version")!=version || checkpoint.optString("scope")!=scope || upper<last
         // Recovery after a failed read must revalidate, including when generation has not changed.
         if(!full && !dirty && !recovering && if(generations) upper==last else System.currentTimeMillis()-checkpoint!!.optLong("lastScan")<LibraryScanPolicy.RESUME_INTERVAL) return 0
@@ -49,7 +51,7 @@ internal class MediaStoreCatalogSource @JvmOverloads constructor(private val con
         val columns=mutableListOf("_id","_display_name","mime_type",pathColumn,"title","artist","album","album_id","duration","_size","date_modified","track","is_ringtone","is_alarm","is_notification")
         if(generations) columns.addAll(listOf("generation_modified","is_trashed","genre"))
         if(modern) columns.add("is_pending")
-        val existing=repository.records(source).toMap()
+        val existing=stored.toMap()
         val found=linkedMapOf<String,JSONObject>()
         var after=-1L; var examined=0
         // Stable keyset pagination; generation upper bound prevents advancing past unseen changes.
@@ -89,18 +91,23 @@ internal class MediaStoreCatalogSource @JvmOverloads constructor(private val con
         context.contentResolver.query(collection,arrayOf("_id"),null,null,null,signal)?.use { c -> while(c.moveToNext()) { signal.throwIfCanceled(); present.add(c.getLong(0).toString()) } } ?: throw IOException("Incomplete ID reconciliation")
         signal.throwIfCanceled()
         if(!NativeMusicFiles.permitted(context) || platform.version(volume)!=version) throw IOException("Access/version changed")
+        // Discovery 2X: write and publish only what changed. A photo or an unchanged rescan used to rewrite this source
+        // and republish the whole catalog (every row parsed, one lookup per song); now it only advances the checkpoint.
+        val affected=linkedSetOf<String>()
         db.beginTransaction()
         try {
-            for((id,r) in existing) if(id !in found) {
-                if(id !in present) repository.put(source,id,JSONObject(r.toString()).put("availability","missing"))
-
+            for((id,r) in existing) if(id !in found && id !in present && r.optString("availability")!="missing") {
+                repository.put(source,id,JSONObject(r.toString()).put("availability","missing"));affected.add(r.optString("id"))
             }
             for((id,r) in found) {
                 val old=existing[id]
-                if(old!=null && old.optString("id")!=r.optString("id")) repository.put(source,"retired:${old.optString("id")}",JSONObject(old.toString()).put("availability","missing"))
-                repository.put(source,id,r)
+                if(old!=null && old.optString("id")!=r.optString("id")) {
+                    repository.put(source,"retired:${old.optString("id")}",JSONObject(old.toString()).put("availability","missing"));affected.add(old.optString("id"))
+                }
+                if(old!=null && old.toString()==r.toString()) continue
+                repository.put(source,id,r);affected.add(r.optString("id"))
             }
-            repository.publish()
+            if(affected.isNotEmpty()) repository.publishIds(affected.toList())
             repository.saveCheckpoint(source,version,upper,scope)
             db.setTransactionSuccessful()
         } finally { db.endTransaction() }

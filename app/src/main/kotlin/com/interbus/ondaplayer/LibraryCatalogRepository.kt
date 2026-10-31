@@ -89,10 +89,19 @@ internal class LibraryCatalogRepository(private val context: Context, private va
         db.insertWithOnConflict("catalog_entries",null,ContentValues().apply { put("source",source); put("identity",identity); put("id",record.getString("id")); put("record",record.toString()) },SQLiteDatabase.CONFLICT_REPLACE)
     }
     /** Coalesce by canonical ID, preferring a still-readable alias over a missing one. */
-    fun publish() = publishIds(emptyList())
+    fun publish() = publishSelected(null)
+    /** Republish only these canonical IDs (all of their aliases). Chunked under SQLite's 999-parameter limit. */
     fun publishIds(ids: List<String>) {
+        if(ids.isEmpty()) { publishSelected(null); return }
+        for(chunk in ids.distinct().chunked(400)) publishSelected(chunk)
+    }
+    /** IDs of published songs that are playable now. SQL text match, no JSON parse per row (org.json writes it compactly). */
+    fun availableIds(): Set<String> = db.rawQuery("SELECT id FROM catalog_published WHERE record LIKE ?",arrayOf("%\"availability\":\"available\"%")).use {
+        buildSet { while(it.moveToNext()) add(it.getString(0)) }
+    }
+    private fun publishSelected(ids: List<String>?) {
         val merged=linkedMapOf<String,JSONObject>()
-        db.rawQuery("SELECT record FROM catalog_entries"+(if(ids.isEmpty()) "" else " WHERE id IN (${ids.joinToString(",") { "?" }})")+" ORDER BY source,identity",if(ids.isEmpty()) null else ids.toTypedArray()).use { c -> while(c.moveToNext()) {
+        db.rawQuery("SELECT record FROM catalog_entries"+(if(ids==null) "" else " WHERE id IN (${ids.joinToString(",") { "?" }})")+" ORDER BY source,identity",ids?.toTypedArray()).use { c -> while(c.moveToNext()) {
             val r=JSONObject(c.getString(0)); val id=r.getString("id"); val prior=merged[id]
             if(prior==null || prior.optString("availability")!="available") merged[id]=r
         } }
