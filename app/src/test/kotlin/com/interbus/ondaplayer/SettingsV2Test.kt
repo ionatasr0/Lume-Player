@@ -77,7 +77,8 @@ class SettingsV2RulesTest {
         assertEquals(10_100L, PlayerLyricClock.steady(10_500, 10_100, advancing = false))
         // Bateria: the lyrics sleep until the next verse starts or ends.
         val verses = listOf(PlayerLyrics.Line(1_000, "a"), PlayerLyrics.Line(4_000, "b", rest = 6_000), PlayerLyrics.Line(9_000, "c"))
-        assertEquals(1_500L, PlayerLyricClock.wait(verses, 2_500, 1f))
+        assertEquals(1_000L, PlayerLyricClock.wait(verses, 2_500, 1f)) // never more than 1 s
+        assertEquals(500L, PlayerLyricClock.wait(verses, 3_500, 1f))
         assertEquals(1_000L, PlayerLyricClock.wait(verses, 5_000, 1f))
         assertEquals(500L, PlayerLyricClock.wait(verses, 5_000, 2f))
         assertEquals(1_000L, PlayerLyricClock.wait(verses, 9_500, 1f))
