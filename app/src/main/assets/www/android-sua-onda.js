@@ -62,6 +62,7 @@ export function chartBars(report,now=new Date()){
 export function setupSuaOnda({getTracks,play,escape=v=>String(v),icon=()=>'',notify=()=>{},bridge=globalThis.OndaAndroid,doc=document}){
   const $=id=>doc.getElementById(id);
   const supported=typeof bridge?.listeningStats==='function';
+  const native=bridge?.nativeSuaOndaAvailable?.()===true;
   let period='month',report=cleanReport({},period);
   const load=p=>{try{return cleanReport(JSON.parse(bridge.listeningStats(p)||'{}'),p);}catch{return cleanReport({},p);}};
   const byId=()=>new Map(getTracks().map(t=>[t.id,t]));
@@ -71,14 +72,42 @@ export function setupSuaOnda({getTracks,play,escape=v=>String(v),icon=()=>'',not
   const card=$('home-sua-onda');
   function renderCard(){
     if(!card)return;card.hidden=!supported;if(!supported)return;
-    const month=load('month'),tracks=byId(),top=month.tracks[0],artist=month.artists[0];
+    if(native&&typeof bridge.nativeSuaOndaSummary==='function'){bridge.nativeSuaOndaSummary();return;}
+    renderMonthCard(load('month'));
+  }
+  function renderMonthCard(month){
+    if(!card)return;
+    const tracks=byId(),top=month.tracks[0],artist=month.artists[0];
     card.innerHTML=`<button class="sua-onda-card" type="button" id="sua-onda-open" aria-haspopup="dialog">
       <span class="sua-onda-eyebrow">${icon('wave-notes')}SUA ONDA</span>
       <span class="sua-onda-card-title">Sua Onda neste mês</span>
       <strong class="sua-onda-card-time">${month.totalMs?escape(formatListening(month.totalMs)):'Cada minuto tem uma trilha sonora.'}</strong>
       <span class="sua-onda-card-detail">${top?`${top.id&&tracks.get(top.id)?`<img src="${artFor(tracks,top.id)}" alt="">`:''}<span>Mais ouvida: <b>${escape(top.title||'Música')}</b>${artist?` · Artista: <b>${escape(artist.name)}</b>`:''}</span>`:'<span>Dê play: suas estatísticas aparecem aqui.</span>'}</span>
       <span class="sua-onda-card-more">Ver Sua Onda ${icon('arrow')}</span>${ondaArt()}</button>`;
-    $('sua-onda-open').addEventListener('click',open);
+    $('sua-onda-open').addEventListener('click',()=>{if(native){const theme=doc.documentElement.getAttribute('data-theme')||'dark';const motion=doc.getElementById('settings-animations')?.checked!==false&&!globalThis.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches;bridge.nativeSuaOndaOpen(JSON.stringify({theme,motion}));}else open();});
+  }
+
+  // Native page ownership is unconditional on Android. Only this empty modal marker remains in the shell.
+  // It tells the other native viewports/hotbar that a full-screen page is covering them.
+  if(native){
+    const page=doc.createElement('dialog');page.id='sua-onda';page.hidden=true;page.setAttribute('aria-hidden','true');doc.body.append(page);
+    let nativeCloses=0;
+    function open(){
+      const theme=doc.documentElement.getAttribute('data-theme')||'dark';
+      const motion=doc.getElementById('settings-animations')?.checked!==false&&!globalThis.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches;
+      bridge.nativeSuaOndaOpen(JSON.stringify({theme,motion}));
+    }
+    globalThis.__ondaSuaOndaVisibility=visible=>{
+      if(visible&&!page.open)page.showModal();else if(!visible&&page.open){nativeCloses++;page.close();}
+      if(!visible)renderCard();
+    };
+    globalThis.__ondaSuaOndaSummary=raw=>{try{renderMonthCard(cleanReport(typeof raw==='string'?JSON.parse(raw):raw,'month'));}catch{}};
+    page.addEventListener('cancel',event=>{event.preventDefault();bridge.nativeSuaOndaClose?.();});
+    page.addEventListener('close',()=>{if(nativeCloses>0)nativeCloses--;else bridge.nativeSuaOndaClose?.();});
+    renderCard();
+    doc.addEventListener('visibilitychange',()=>{if(!doc.hidden)renderCard();});
+    $('section-home')?.addEventListener('click',()=>setTimeout(renderCard,0));
+    return {open,refresh:renderCard,page};
   }
 
   // Tela Sua Onda
@@ -144,3 +173,4 @@ export function setupSuaOnda({getTracks,play,escape=v=>String(v),icon=()=>'',not
   setInterval(()=>{if(!doc.hidden&&doc.querySelector('#home-screen:not([hidden])'))renderCard();},60000);
   return {open,refresh:renderCard,page};
 }
+

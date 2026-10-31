@@ -1,6 +1,7 @@
 package com.interbus.ondaplayer
 
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.update
 
 import android.content.Context
 import android.graphics.BitmapFactory
@@ -50,8 +51,8 @@ internal class NativePlayerSession private constructor(private val context:Conte
         var seen=PlaybackSignal.version.value
         while(isActive){
             val snapshotRaw=PlaybackService.snapshot;val queueRaw=PlaybackService.queueSnapshot;val chosenNow=selection;val revisionNow=library.revision
-            // Bateria: dorme até o serviço avisar que algo mudou (ou 1 s, pela biblioteca), em vez de olhar a cada 80 ms.
-            if(lastSnapshot==snapshotRaw&&lastQueue==queueRaw&&lastSelection===chosenNow&&lastRevision==revisionNow){PlaybackSignal.await(seen,1000);seen=PlaybackSignal.version.value;continue}
+            // Bateria: dorme até o serviço avisar que algo mudou (ou 5 s de segurança, pela biblioteca), em vez de olhar a cada 80 ms.
+            if(lastSnapshot==snapshotRaw&&lastQueue==queueRaw&&lastSelection===chosenNow&&lastRevision==revisionNow){PlaybackSignal.await(seen,5000);seen=PlaybackSignal.version.value;continue}
             lastSnapshot=snapshotRaw;lastQueue=queueRaw;lastSelection=chosenNow;lastRevision=revisionNow
             val live=runCatching{JSONObject(snapshotRaw)}.getOrDefault(JSONObject()).let{if(deleted.contains(it.optString("id")))JSONObject() else it}
             val raw=queueRaw
@@ -73,7 +74,7 @@ internal class NativePlayerSession private constructor(private val context:Conte
             val direction=if(id==old.state.id)old.direction else if(directSelection)motionHint else smoothDirection(old,id,currentQueue,if(motionTarget==id)motionHint else 0)
             if(id!=old.state.id){motionHint=0;motionTarget="";directSelection=false}
             state.value=NativePlayback(ExpandedPlayerState.read(resolved.snapshot,track,next),track,currentQueue,next,resolved.snapshot,direction)
-            delay(80)
+            // No fixed transport delay: the next iteration sleeps on PlaybackSignal when unchanged.
         }
     }}
     @Synchronized fun release(){observers=(observers-1).coerceAtLeast(0);if(observers==0){job?.cancel();job=null}}
@@ -132,12 +133,12 @@ internal class NativePlayerSession private constructor(private val context:Conte
     private fun merge(base:JSONObject,extra:JSONObject?):JSONObject=JSONObject(base.toString()).also{out->if(extra!=null)for(k in extra.keys())if(extra.opt(k)!=JSONObject.NULL)out.put(k,extra.opt(k))}
 }
 
-@Composable internal fun observeNativePlayer(activity:ComponentActivity):NativePlayback {
+@Composable internal fun observeNativePlayer(activity:ComponentActivity,enabled:Boolean=true):NativePlayback {
     val hub=remember(activity){NativePlayerSession.get(activity)}
     var active by remember {mutableStateOf(activity.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED))}
     var value by remember {mutableStateOf(hub.state.value)}
     DisposableEffect(activity){val observer=LifecycleEventObserver{_,_->active=activity.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)};activity.lifecycle.addObserver(observer);onDispose{activity.lifecycle.removeObserver(observer)}}
-    LaunchedEffect(active){if(active){hub.acquire();try{hub.state.collect{value=it}}finally{hub.release()}}}
+    LaunchedEffect(active,enabled){if(active&&enabled){hub.acquire();try{hub.state.collect{value=it}}finally{hub.release()}}}
     return value
 }
 
@@ -204,6 +205,7 @@ internal data class ArtResolution(val art:NativePlayerArt.Art?,val ready:Boolean
 /** Bumped whenever the service publishes a new state or queue, so observers can sleep instead of polling. */
 internal object PlaybackSignal {
     val version=kotlinx.coroutines.flow.MutableStateFlow(0L)
-    @JvmStatic fun bump(){version.value=version.value+1}
+    @JvmStatic fun bump(){version.update{it+1}}
     suspend fun await(seen:Long,timeoutMs:Long){kotlinx.coroutines.withTimeoutOrNull(timeoutMs){version.first{it!=seen}}}
 }
+

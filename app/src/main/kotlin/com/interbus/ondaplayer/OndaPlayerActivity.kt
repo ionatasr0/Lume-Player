@@ -47,6 +47,7 @@ class OndaPlayerActivity:ComponentActivity() {
     }
     internal fun editPlayerFile(track:JSONObject,theme:String){editorWasPlaying=NativePlayerSession.get(this).state.value.state.playing;fileEditor.launch(Intent(this,OndaMusicFileActivity::class.java).putExtra(OndaMusicFileActivity.EXTRA_TRACK,track.toString()).putExtra(OndaMusicFileActivity.EXTRA_THEME,theme))}
     internal fun navigateFromPlayer(payload:JSONObject){setResult(RESULT_OK,Intent().putExtra("player_navigation",payload.toString()).putExtra("file_result",fileResult));finish()}
+    private val handoffOwner=Any()
     override fun onCreate(savedInstanceState:Bundle?){
         super.onCreate(savedInstanceState)
         setVolumeControlStream(android.media.AudioManager.STREAM_MUSIC)
@@ -61,13 +62,13 @@ class OndaPlayerActivity:ComponentActivity() {
         androidx.core.view.WindowCompat.getInsetsController(window,view).apply{isAppearanceLightStatusBars=theme=="light";isAppearanceLightNavigationBars=theme=="light"}
         window.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(android.graphics.Color.TRANSPARENT))
         @Suppress("DEPRECATION") overridePendingTransition(0,0)
-        SmoothPlayerHandoff.expanded=true;live++
+        SmoothPlayerHandoff.expanded=true;SmoothPlayerHandoff.showPlayer(handoffOwner);live++
         view.setContent{Player(theme)}
     }
     override fun onSaveInstanceState(out:Bundle){super.onSaveInstanceState(out);out.putString("file_result",fileResult);out.putString("lyrics_target",pendingLyricsTrack);out.putBoolean("editor_playing",editorWasPlaying)}
     // A player reopened quickly must not be hidden by the previous instance being destroyed late.
-    override fun onDestroy(){if(::tools.isInitialized)tools.close();live--;if(!isChangingConfigurations&&live<=0){SmoothPlayerHandoff.expanded=false;SmoothPlayerHandoff.source=null};super.onDestroy()}
-    override fun finish(){SmoothPlayerHandoff.expanded=false;super.finish();@Suppress("DEPRECATION") overridePendingTransition(0,0)}
+    override fun onDestroy(){if(::tools.isInitialized)tools.close();live--;if(!isChangingConfigurations&&live<=0){SmoothPlayerHandoff.expanded=false;SmoothPlayerHandoff.hidePlayer(handoffOwner);SmoothPlayerHandoff.source=null};super.onDestroy()}
+    override fun finish(){if(SmoothPlayerHandoff.hidePlayer(handoffOwner))SmoothPlayerHandoff.expanded=false;super.finish();@Suppress("DEPRECATION") overridePendingTransition(0,0)}
     private companion object{var live=0}
     @Composable private fun Player(theme:String){
         val playback=observeNativePlayer(this)
@@ -135,3 +136,4 @@ internal fun playerBackdrop(art:androidx.compose.ui.graphics.ImageBitmap):androi
     if(mid!==source&&mid!==tiny)mid.recycle()
     tiny.asImageBitmap()
 }.getOrNull()
+

@@ -56,7 +56,7 @@ class ComposeLibraryHost(private val activity:ComponentActivity,root:FrameLayout
                 val height=(coordinate("height")*scale).roundToInt().coerceIn(0,web.height-y)
                 active=width>0&&height>0
                 if(active){
-                    view.layoutParams=FrameLayout.LayoutParams(width,height).apply{leftMargin=x;topMargin=y}
+                    applyNativeViewport(view,width,height,x,y)
                     view.chrome=data.optJSONObject("navigation")?.let{n->android.graphics.RectF((n.getDouble("x")*scale-x).toFloat(),(n.getDouble("y")*scale-y).toFloat(),((n.getDouble("x")+n.getDouble("width"))*scale-x).toFloat(),((n.getDouble("y")+n.getDouble("height"))*scale-y).toFloat())}
                     view.radius=(28*scale).toFloat();view.invalidate()
                 }
@@ -113,3 +113,4 @@ internal class LibraryArtwork(private val context:android.content.Context,privat
     fun complete(key:String,data:String){webImages[key]?.complete(data)}
     fun clear(){pending.values.forEach{it.cancel()};pending.clear();webImages.values.forEach{it.cancel()};webImages.clear();cache.evictAll()}
 }
+

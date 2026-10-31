@@ -5,6 +5,8 @@ import android.webkit.WebView
 import android.widget.FrameLayout
 import androidx.activity.ComponentActivity
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
@@ -56,13 +58,15 @@ internal object HotbarModel {
  * and as the place where navigation happens: a native tap clicks the same WebView button. The native bar draws above
  * the content screens (translationZ) and below full-screen overlays (Labs, playlist editor, launch).
  */
-class ComposeHotbarHost internal constructor(private val activity: ComponentActivity, root: FrameLayout, private val web: WebView) {
+class ComposeHotbarHost internal constructor(private val activity: ComponentActivity, root: FrameLayout, private val web: WebView, private val openSuaOnda: Runnable? = null) {
     private var items by mutableStateOf(emptyList<HotbarItem>())
     private var vertical by mutableStateOf(false)
     private var colors by mutableStateOf(PlaylistColors(emptyList()))
     private var radius by mutableStateOf(28f)
     private var motion by mutableStateOf(true)
     private var last = ""
+    private var barActive by mutableStateOf(false)
+    private var pending by mutableStateOf<String?>(null)
     private val compose = ComposeView(activity).apply {
         id = R.id.onda_compose_hotbar; visibility = View.GONE
         setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
@@ -71,10 +75,19 @@ class ComposeHotbarHost internal constructor(private val activity: ComponentActi
     init {
         root.addView(compose, FrameLayout.LayoutParams(1, 1))
         compose.setContent {
-            val playback = observeNativePlayer(activity)
+            val playback = observeNativePlayer(activity, barActive && !SmoothPlayerHandoff.playerVisible && items.any { it.kind == "cover" })
             val cover = if (items.any { it.kind == "cover" }) rememberPreparedTrackArt(activity, playback.track.takeIf { playback.state.id.isNotBlank() }, 160).art?.image else null
-            OndaHotbar(items, vertical, colors, radius.dp, motion, cover, playback.state.playing) { id ->
-                web.evaluateJavascript("window.__ondaHotbarTap&&window.__ondaHotbarTap(" + JSONObject.quote(id) + ")", null)
+            val shown=barActive && !SmoothPlayerHandoff.playerVisible
+            val enabled=smoothMotion(motion)
+            val reveal=remember{Animatable(0f)}
+            LaunchedEffect(shown,enabled){if(!shown)reveal.snapTo(0f) else reveal.animateTo(1f,tween(if(enabled)280 else 0,easing=FastOutSlowInEasing))}
+            LaunchedEffect(pending){if(pending!=null){kotlinx.coroutines.delay(350);pending=null}}
+            Box(Modifier.fillMaxSize().graphicsLayer{alpha=reveal.value;translationY=if(vertical)0f else (1f-reveal.value)*24.dp.toPx();translationX=if(vertical)(reveal.value-1f)*16.dp.toPx() else 0f}){
+                OndaHotbar(if(pending==null)items else items.map{it.copy(active=it.id==pending)}, vertical, colors, radius.dp, enabled, cover, playback.state.playing) { id ->
+                    pending=id
+                    if(id=="nav-sua-onda"&&openSuaOnda!=null)openSuaOnda.run()
+                    else web.evaluateJavascript("window.__ondaHotbarTap&&window.__ondaHotbarTap(" + JSONObject.quote(id) + ")", null)
+                }
             }
         }
     }
@@ -86,7 +99,7 @@ class ComposeHotbarHost internal constructor(private val activity: ComponentActi
         activity.runOnUiThread {
             runCatching {
                 val v = JSONObject(raw)
-                if (!v.optBoolean("active")) { compose.visibility = View.GONE; return@runCatching }
+                if (!v.optBoolean("active")) { barActive=false;compose.visibility = View.GONE; return@runCatching }
                 val scale = v.optDouble("scale", 1.0)
                 val r = v.getJSONObject("rect")
                 val params = FrameLayout.LayoutParams((r.optDouble("width") * scale).toInt().coerceAtLeast(1), (r.optDouble("height") * scale).toInt().coerceAtLeast(1))
@@ -96,8 +109,10 @@ class ComposeHotbarHost internal constructor(private val activity: ComponentActi
                 v.optJSONArray("colors")?.let { a -> if (a.length() > 0) colors = PlaylistColors((0 until a.length()).map { playlistColor(a.optString(it)) }) }
                 vertical = v.optBoolean("vertical"); radius = v.optDouble("radius", 28.0).toFloat().coerceIn(0f, 60f); motion = v.optBoolean("motion", true)
                 items = HotbarModel.items(v)
+                if(items.any{it.active&&it.id==pending})pending=null
+                barActive=true
                 compose.visibility = View.VISIBLE
-            }.onFailure { compose.visibility = View.GONE }
+            }.onFailure { barActive=false;compose.visibility = View.GONE }
         }
     }
     fun destroy() { compose.disposeComposition() }
@@ -135,3 +150,4 @@ class ComposeHotbarHost internal constructor(private val activity: ComponentActi
         SettingsGlyph(item.kind, tint, 24.dp)
     }
 }
+

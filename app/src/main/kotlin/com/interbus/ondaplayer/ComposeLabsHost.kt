@@ -43,7 +43,7 @@ class ComposeLabsHost internal constructor(private val activity:ComponentActivit
     private var waitReload=false
     init{
         root.addView(compose,FrameLayout.LayoutParams(-1,-1))
-        compose.setContent{state?.let{s->key(s){PlaylistEnter(s.motion){OndaLabsScreen(s,actions)}}}}
+        compose.setContent{state?.let{s->PlaylistEnter(s.motion){OndaLabsScreen(s,actions)}}}
     }
     /** {experiment, colors, motion}. "audio-lab-pro" opens the Pro directly. */
     fun open(raw:String){if(raw.length>65536)return;activity.runOnUiThread{runCatching{
@@ -75,3 +75,4 @@ class ComposeLabsHost internal constructor(private val activity:ComponentActivit
     fun resume(){state?.let{refresh(it)}}
     fun destroy(){compose.disposeComposition()}
 }
+

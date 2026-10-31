@@ -35,6 +35,7 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
   private ComposeLabsHost composeLabs;
   private ComposeSettingsHost composeSettings;
   private ComposeHotbarHost composeHotbar;
+  private ComposeSuaOndaHost composeSuaOnda;
   private volatile String pendingShelf;
   private NativeMiniHost nativeMini;
   private volatile String nativePlayerOptions="{}",nativePlayerOrigin="Onda Player";
@@ -185,7 +186,7 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
     });
     // Hotbar em Compose, logo acima da WebView e abaixo das outras telas nativas: Início, Pastas e Biblioteca já
     // deixam o recorte da barra livre (desenho e toque), e os painéis delas cobrem a barra como antes.
-    composeHotbar=new ComposeHotbarHost(this,root,web);
+    composeHotbar=new ComposeHotbarHost(this,root,web,()->{if(composeSuaOnda!=null)composeSuaOnda.open("{}");});
     composeHome=new ComposeHomeHost(this,root,web);
     composeHome.setOnFirstDraw(()->{if(ondaLaunch!=null)ondaLaunch.homeDrawn();});
     composeLibrary=new ComposeLibraryHost(this,root,web);
@@ -196,6 +197,7 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
     // Configurações 2.0 em Kotlin, no lugar da tela de configurações da WebView (que segue guardando as preferências antigas).
     composeSettings=new ComposeSettingsHost(this,root,web,json->new Bridge().command(json));
     composeLabs=new ComposeLabsHost(this,root,web,json->new Bridge().command(json));
+    composeSuaOnda=new ComposeSuaOndaHost(this,root,web);
     boolean skipLaunch=state!=null || !Intent.ACTION_MAIN.equals(getIntent().getAction());
     ondaLaunch=new OndaLaunchHost(this,root,launchTheme,skipLaunch,
       ()->{if(web!=null)web.evaluateJavascript("window.__ondaNativeLaunchFinished?.()",null);},
@@ -343,6 +345,7 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
   }
   // Existing per-activity manifest opt-out keeps the WebView back bridge in use.
   private void handleBack() {
+    if(composeSuaOnda!=null&&composeSuaOnda.back())return;
     if(ondaLaunch!=null && ondaLaunch.back())return;
     if(fullscreenController!=null&&fullscreenController.isShowing()){hideFullscreen();return;}
     if(composeLabs!=null&&composeLabs.back())return;
@@ -434,8 +437,8 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
       main.post(()->{if(web!=null)web.evaluateJavascript("window.__ondaSubtitle && window.__ondaSubtitle("+message.toString()+")",null);});
     }).start();
   }
-  @Override protected void onPause(){if(ondaLaunch!=null)ondaLaunch.pause();visible=false;if(libraryEngine!=null)libraryEngine.setActive(false);SpectrumTap tap=PlaybackService.audioLabSpectrumTap();if(tap!=null)tap.lease(false);super.onPause();}
-  @Override protected void onResume(){super.onResume();if(ondaLaunch!=null)ondaLaunch.resume();visible=true;if(libraryEngine!=null)libraryEngine.setActive(true);if(web!=null)web.onResume();if(composePastas!=null)composePastas.resume();if(composeLabs!=null)composeLabs.resume();if(composeSettings!=null)composeSettings.resume();publishState(PlaybackService.snapshot);if(web!=null)web.evaluateJavascript("window.__ondaLibraryResume && window.__ondaLibraryResume()",null);}
+  @Override protected void onPause(){if(composeSuaOnda!=null)composeSuaOnda.pause();if(ondaLaunch!=null)ondaLaunch.pause();visible=false;if(libraryEngine!=null)libraryEngine.setActive(false);SpectrumTap tap=PlaybackService.audioLabSpectrumTap();if(tap!=null)tap.lease(false);super.onPause();}
+  @Override protected void onResume(){super.onResume();if(composeSuaOnda!=null)composeSuaOnda.resume();if(ondaLaunch!=null)ondaLaunch.resume();visible=true;if(libraryEngine!=null)libraryEngine.setActive(true);if(web!=null)web.onResume();if(composePastas!=null)composePastas.resume();if(composeLabs!=null)composeLabs.resume();if(composeSettings!=null)composeSettings.resume();publishState(PlaybackService.snapshot);if(web!=null)web.evaluateJavascript("window.__ondaLibraryResume && window.__ondaLibraryResume()",null);}
   @Override protected void onDestroy(){
     if(ondaLaunch!=null)ondaLaunch.destroy();
     if(composeHome!=null)composeHome.destroy();
@@ -449,6 +452,7 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
     if(composeLabs!=null)composeLabs.destroy();
     if(composeSettings!=null)composeSettings.destroy();
     if(composeHotbar!=null)composeHotbar.destroy();
+    if(composeSuaOnda!=null)composeSuaOnda.destroy();
     if(explorer!=null)explorer.close();
     if(vault!=null)vault.close();
     if(musicDiscovery!=null)musicDiscovery.close();
@@ -479,6 +483,10 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
     @JavascriptInterface public void composePastasPermission(){if(composePastas!=null)composePastas.permission();}
     @JavascriptInterface public boolean composePastasAvailable(){return composePastas!=null;}
     @JavascriptInterface public boolean composePlaylistAvailable(){return composePlaylist!=null;}
+    @JavascriptInterface public boolean nativeSuaOndaAvailable(){return composeSuaOnda!=null;}
+    @JavascriptInterface public void nativeSuaOndaOpen(String json){if(composeSuaOnda!=null&&json!=null)composeSuaOnda.open(json);}
+    @JavascriptInterface public void nativeSuaOndaSummary(){if(composeSuaOnda!=null)composeSuaOnda.summary();}
+    @JavascriptInterface public void nativeSuaOndaClose(){main.post(()->{if(composeSuaOnda!=null)composeSuaOnda.back();});}
     @JavascriptInterface public boolean composeHotbarAvailable(){return composeHotbar!=null;}
     @JavascriptInterface public void composeHotbarUpdate(String json){if(composeHotbar!=null&&json!=null)composeHotbar.update(json);}
     @JavascriptInterface public boolean composeSettingsAvailable(){return composeSettings!=null;}
@@ -828,6 +836,7 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
     }
   }
 }
+
 
 
 

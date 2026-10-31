@@ -72,13 +72,24 @@ final class ListeningStats {
     try{done.get(2,TimeUnit.SECONDS);}catch(Exception ignored){}
   }
 
-  void clear(Context c){
+  /** Read behind pending writes on the I/O caller, never on the Android UI thread. */
+  JSONObject snapshot(String period){
+    Future<JSONObject> done=writer.submit(()->report(period));
+    try{return done.get(5,TimeUnit.SECONDS);}
+    catch(InterruptedException e){Thread.currentThread().interrupt();throw new IllegalStateException("Leitura interrompida",e);}
+    catch(Exception e){throw new IllegalStateException("Não foi possível ler suas estatísticas",e);}
+  }
+
+  void clear(Context c){clearChecked(c);}
+  boolean clearChecked(Context c){
     Future<?> done=writer.submit(()->{
-      SQLiteDatabase db=index.getWritableDatabase();
-      db.execSQL("DELETE FROM plays");db.execSQL("DELETE FROM tracks");db.execSQL("DELETE FROM history");
+      SQLiteDatabase db=index.getWritableDatabase();db.beginTransaction();
+      try{db.execSQL("DELETE FROM plays");db.execSQL("DELETE FROM tracks");db.execSQL("DELETE FROM history");db.setTransactionSuccessful();}
+      finally{db.endTransaction();}
     });
-    try{done.get(5,TimeUnit.SECONDS);}catch(Exception ignored){}
-    NativeSessionStore.clearListeningHistory(c);
+    try{done.get(5,TimeUnit.SECONDS);NativeSessionStore.clearListeningHistory(c);return true;}
+    catch(InterruptedException e){Thread.currentThread().interrupt();return false;}
+    catch(Exception e){return false;}
   }
 
   private static int[] range(String period){
@@ -145,3 +156,4 @@ final class ListeningStats {
   }
   private static JSONArray top(List<JSONObject> list,int limit){JSONArray out=new JSONArray();for(int i=0;i<list.size()&&i<limit;i++)out.put(list.get(i));return out;}
 }
+

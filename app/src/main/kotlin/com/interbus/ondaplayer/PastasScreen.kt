@@ -36,7 +36,7 @@ internal fun pastasPath(node:PastasNode):String{val location=org.json.JSONObject
 @Composable internal fun PastasScreen(state:PastasState,currentUri:String?,bottom:Float=170f,inset:Float=20f,motion:Boolean=true,swipe:Boolean=true,load:suspend(PastasNode)->ImageBitmap?,action:(String,PastasNode?)->Unit,query:(String)->Unit,sort:(String)->Unit,filter:(String)->Unit){
     var menu by remember{mutableStateOf<PastasNode?>(null)};var topMenu by remember{mutableStateOf(false)};var search by remember{mutableStateOf(false)};var details by remember{mutableStateOf<PastasNode?>(null)}
     val entries=remember(state.index,state.sd,state.trail,state.all,state.query,state.sort,state.filter){state.entries}
-    val tracks=remember(state.index,state.trail,state.all,state.query,state.filter){state.tracks}
+    val tracks=remember(state.index,state.sd,state.trail,state.all,state.query,state.sort,state.filter){state.tracks}
     // Re-reading storage in the background is silent: the list, buttons and counts stay as they are.
     val firstLoad=state.loading&&state.index.nodes.isEmpty()
     val current=state.current;val detail=state.all||current!=null&&state.index.children[current.key].orEmpty().any{state.index.nodes[it]?.let{n->!n.directory&&n.audio}==true}
@@ -56,7 +56,7 @@ internal fun pastasPath(node:PastasNode):String{val location=org.json.JSONObject
     scrollStates.SaveableStateProvider(route){
     val list=rememberLazyListState()
     Box(Modifier.fillMaxSize().background(Color.Black).clipToBounds()){
-    LazyColumn(state=list,modifier=Modifier.fillMaxSize().offset{IntOffset((entry.value*side*32.dp.toPx()).toInt(),0)}.graphicsLayer{alpha=1f-entry.value*.6f}.sectionSwipe(swipe){if(it<0)action("home",null)else action("library",null)},contentPadding=PaddingValues(start=inset.dp,end=inset.dp,top=12.dp,bottom=bottom.dp)){
+    LazyColumn(state=list,modifier=Modifier.fillMaxSize().graphicsLayer{translationX=entry.value*side*32.dp.toPx();alpha=1f-entry.value*.25f}.sectionSwipe(swipe){if(it<0)action("home",null)else action("library",null)},contentPadding=PaddingValues(start=inset.dp,end=inset.dp,top=12.dp,bottom=bottom.dp)){
         item("header"){
             if(detail){
                 Row(Modifier.fillMaxWidth().height(44.dp),verticalAlignment=Alignment.CenterVertically){PIcon("back",backLabel,Color.White){action("back",null)}
@@ -165,3 +165,4 @@ internal fun pastasPath(node:PastasNode):String{val location=org.json.JSONObject
         else->{line(.35f,.7f,.35f,.2f);line(.35f,.2f,.85f,.1f);line(.85f,.1f,.85f,.65f);drawOval(color,Offset(w*.08f,h*.65f),androidx.compose.ui.geometry.Size(w*.27f,h*.2f),style=Stroke(s));drawOval(color,Offset(w*.58f,h*.6f),androidx.compose.ui.geometry.Size(w*.27f,h*.2f),style=Stroke(s))}
     }
 }}
+

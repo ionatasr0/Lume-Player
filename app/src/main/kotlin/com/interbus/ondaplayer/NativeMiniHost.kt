@@ -35,7 +35,7 @@ class NativeMiniHost(private val activity:MainActivity,root:FrameLayout,private 
     private var collapsed by mutableStateOf(preferences.getBoolean("miniCollapsed",false))
     private val view=ComposeView(activity).apply{id=R.id.onda_miniplayer_native;visibility=View.GONE;setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)}
     init {root.addView(view,FrameLayout.LayoutParams(1,1));view.setContent{
-        val playback=observeNativePlayer(activity)
+        val playback=observeNativePlayer(activity,presentationActive&&!SmoothPlayerHandoff.expanded)
         val visual=rememberPlayerVisual(activity,playback,256)
         val art=visual.frame.art
         val previous=playback.previousTrack()
@@ -63,7 +63,7 @@ class NativeMiniHost(private val activity:MainActivity,root:FrameLayout,private 
             val x=(rect.getDouble("x")*scale).roundToInt().coerceIn(0,web.width);val y=(rect.getDouble("y")*scale).roundToInt().coerceIn(0,web.height)
             val width=(rect.getDouble("width")*scale).roundToInt().coerceIn(0,web.width-x);val height=(rect.getDouble("height")*scale).roundToInt().coerceIn(0,web.height-y)
             active=width>0&&height>0
-            if(active)view.layoutParams=FrameLayout.LayoutParams(width,height).apply{leftMargin=x;topMargin=y}
+            if(active)applyNativeViewport(view,width,height,x,y)
         }
         presentationActive=active
         view.visibility=if(active)View.VISIBLE else View.GONE
@@ -102,3 +102,4 @@ class NativeMiniHost(private val activity:MainActivity,root:FrameLayout,private 
 }
 
 }
+

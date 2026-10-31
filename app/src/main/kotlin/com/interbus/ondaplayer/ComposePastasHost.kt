@@ -14,6 +14,8 @@ import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.ViewCompositionStrategy
 import androidx.lifecycle.ViewModelProvider
 import kotlinx.coroutines.*
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.distinctUntilChanged
 import org.json.JSONArray
 import org.json.JSONObject
 import java.util.function.Consumer
@@ -42,9 +44,9 @@ class ComposePastasHost internal constructor(private val activity:ComponentActiv
         compose.setContent{
             val state by model.presentation.collectAsState()
             val hub=remember{NativePlayerSession.get(activity)}
-            var playback by remember{mutableStateOf(hub.state.value)}
-            LaunchedEffect(active){if(active){hub.acquire();try{hub.state.collect{playback=it}}finally{hub.release()}}}
-            val uri by produceState<String?>(null,playback.state.id){value=withContext(Dispatchers.IO){NativeMusicFiles.uri(activity,playback.state.id)?.toString()?:ExternalOpen.uri(playback.state.id)?.toString()}}
+            var playingId by remember{mutableStateOf(hub.state.value.state.id)}
+            LaunchedEffect(active){if(active){hub.acquire();try{hub.state.map{it.state.id}.distinctUntilChanged().collect{playingId=it}}finally{hub.release()}}}
+            val uri by produceState<String?>(null,playingId){value=withContext(Dispatchers.IO){NativeMusicFiles.uri(activity,playingId)?.toString()?:ExternalOpen.uri(playingId)?.toString()}}
             PastasScreen(state,uri,bottom,inset,motion,swipe,artwork::load,::action,model::query,model::sort,model::filter)
         }
     }
@@ -56,7 +58,7 @@ class ComposePastasHost internal constructor(private val activity:ComponentActiv
             val r=v.getJSONObject("rect");val scale=v.getDouble("scale");require(scale.isFinite()&&scale in .5..8.0)
             fun n(key:String)=r.getDouble(key).also{require(it.isFinite())}*scale
             val x=n("x").roundToInt().coerceIn(0,web.width);val y=n("y").roundToInt().coerceIn(0,web.height);val w=n("width").roundToInt().coerceIn(0,web.width-x);val h=n("height").roundToInt().coerceIn(0,web.height-y)
-            require(w>0&&h>0);view.layoutParams=FrameLayout.LayoutParams(w,h).apply{leftMargin=x;topMargin=y}
+            require(w>0&&h>0);applyNativeViewport(view,w,h,x,y)
             view.chrome=v.optJSONObject("navigation")?.let{c->android.graphics.RectF((c.getDouble("x")*scale-x).toFloat(),(c.getDouble("y")*scale-y).toFloat(),((c.getDouble("x")+c.getDouble("width"))*scale-x).toFloat(),((c.getDouble("y")+c.getDouble("height"))*scale-y).toFloat())};view.radius=(28*scale).toFloat();view.invalidate()
             bottom=v.optDouble("bottomInset",170.0).toFloat().coerceIn(24f,2000f);inset=v.optDouble("contentInset",20.0).toFloat().coerceIn(0f,40f);motion=v.optBoolean("motion",true);swipe=v.optBoolean("swipe",true)
             if(!initialized||stale){model.refresh();initialized=true;stale=false}
@@ -160,3 +162,4 @@ class ComposePastasHost internal constructor(private val activity:ComponentActiv
     private companion object{const val BATCH=100}
     fun destroy(){active=false;activity.contentResolver.unregisterContentObserver(observer);model.unbind();repository.close();scope.cancel();artwork.clear();compose.disposeComposition()}
 }
+

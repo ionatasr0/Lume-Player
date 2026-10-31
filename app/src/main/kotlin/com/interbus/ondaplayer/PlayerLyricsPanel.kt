@@ -1,9 +1,7 @@
 package com.interbus.ondaplayer
 
 import androidx.compose.foundation.*
-import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.LinearOutSlowInEasing
 import androidx.compose.foundation.interaction.collectIsDraggedAsState
 import androidx.compose.foundation.gestures.animateScrollBy
@@ -56,11 +54,9 @@ internal data class PlayerLyricText(val text:String="",val source:String="",val 
             if(!advancing)break;delay(PlayerLyricClock.wait(lines,clock.longValue+(lyrics.shift*1000).toLong(),speed))
         }while(isActive)
     }
-    val cue by remember(lines,lyrics.shift){derivedStateOf{
-        val position=clock.longValue+(lyrics.shift*1000).toLong();val index=PlayerLyrics.active(lines,position)
-        index to (lines.getOrNull(index)?.rest?.let{position<it}?:true)
+    val active by remember(lines,lyrics.shift){derivedStateOf{
+        PlayerLyrics.active(lines,clock.longValue+(lyrics.shift*1000).toLong())
     }}
-    val active=cue.first
     val list=key(state.id,lyrics.text){rememberLazyListState()}
     var positioned by remember(state.id,lyrics.text){mutableStateOf(active<0)}
     var follow by remember(state.id){mutableStateOf(true)}
@@ -79,7 +75,7 @@ internal data class PlayerLyricText(val text:String="",val source:String="",val 
             else list.animateScrollToItem(active)
         }
     }
-    val linesAlpha by animateFloatAsState(if(active<0||positioned)1f else 0f,tween(if(motion)160 else 0),label="Lyrics ready")
+    // Keep the list opaque during positioning and cue changes; only its scroll position moves.
     BoxWithConstraints(modifier.fillMaxSize()) {
     val compact=maxHeight<350.dp||maxWidth<280.dp
     // Horizontal (sem cabeçalho) ou tela baixa: verso menor, mesmo peso 800, para caberem mais linhas sem cortar.
@@ -112,9 +108,9 @@ internal data class PlayerLyricText(val text:String="",val source:String="",val 
             when {
                 lyrics.loading->PlayerText("Carregando letras…",text.copy(alpha=.6f),16)
                 lines.isEmpty()->Column {PlayerText(lyrics.error.ifBlank{"Nenhuma letra disponível para esta música."},text.copy(alpha=.65f),16);PlayerToolButton("Adicionar letra",text){action("lyrics-options")}}
-                else->LazyColumn(state=list,modifier=Modifier.fillMaxSize().graphicsLayer{alpha=linesAlpha;compositingStrategy=CompositingStrategy.Offscreen}.drawWithContent{drawContent();drawRect(Brush.verticalGradient(0f to Color.Transparent,.08f to Color.Black,.84f to Color.Black,1f to Color.Transparent),blendMode=BlendMode.DstIn)},contentPadding=PaddingValues(top=anchor,bottom=maxHeight*.75f)) {
+                else->LazyColumn(state=list,modifier=Modifier.fillMaxSize().graphicsLayer{compositingStrategy=CompositingStrategy.Offscreen}.drawWithContent{drawContent();drawRect(Brush.verticalGradient(0f to Color.Transparent,.08f to Color.Black,.84f to Color.Black,1f to Color.Transparent),blendMode=BlendMode.DstIn)},contentPadding=PaddingValues(top=anchor,bottom=maxHeight*.75f)) {
                     itemsIndexed(lines){i,line->
-                        val color by animateColorAsState(if((i==active&&cue.second)||line.time==null)text else text.copy(alpha=.32f),tween(if(motion)260 else 0,easing=androidx.compose.animation.core.FastOutSlowInEasing),label="Verse emphasis")
+                        val color=if(i==active||line.time==null)text else text.copy(alpha=.32f)
                         // Inter Tight is a variable font: the weight must be set as a variation (800), or it stays thin.
                         BasicText(line.text,style=TextStyle(color=color,fontFamily=PlTitle,fontSize=verseSize.sp,fontWeight=FontWeight.ExtraBold,lineHeight=verseLine.sp,letterSpacing=(-0.4).sp),modifier=Modifier.fillMaxWidth().clickable(interactionSource=remember{androidx.compose.foundation.interaction.MutableInteractionSource()},indication=null,enabled=line.time!=null,onClickLabel="Ir para este verso"){line.time?.let{seek((it-lyrics.shift*1000).toLong().coerceAtLeast(0))};follow=true}.padding(vertical=versePad))
                     }
@@ -130,4 +126,5 @@ internal data class PlayerLyricText(val text:String="",val source:String="",val 
 @Composable internal fun PlayerToolButton(label:String,color:Color,click:()->Unit) {
     Box(Modifier.heightIn(min=44.dp).clip(RoundedCornerShape(14.dp)).clickable(interactionSource=remember{androidx.compose.foundation.interaction.MutableInteractionSource()},indication=null,onClickLabel=label,onClick=click).padding(10.dp),contentAlignment=Alignment.Center){PlayerText(label,color,13)}
 }
+
 

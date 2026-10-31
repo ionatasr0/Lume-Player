@@ -21,3 +21,11 @@ internal class NativeTabMotion {
         visible=true
     }
 }
+
+
+/** Snapshot updates often change only labels or progress; unchanged bounds must not force a new layout pass. */
+internal fun applyNativeViewport(view:View,width:Int,height:Int,left:Int,top:Int){
+    val current=view.layoutParams as? android.widget.FrameLayout.LayoutParams
+    if(current!=null&&current.width==width&&current.height==height&&current.leftMargin==left&&current.topMargin==top)return
+    view.layoutParams=android.widget.FrameLayout.LayoutParams(width,height).apply{leftMargin=left;topMargin=top}
+}

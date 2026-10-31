@@ -14,7 +14,7 @@
   <!-- 0.14.2.4: definir o trecho cortado como toque (o usuário autoriza em "Alterar configurações do sistema"). -->
   <uses-permission android:name="android.permission.WRITE_SETTINGS" tools:ignore="ProtectedPermissions" />
   <application android:label="${ondaAppLabel}" android:icon="@mipmap/ic_launcher_original" android:roundIcon="@mipmap/ic_launcher_original" android:theme="@style/AppTheme" android:allowBackup="false" android:usesCleartextTraffic="false" android:supportsRtl="true">
-    <activity android:name=".OndaPlayerActivity" android:theme="@style/PlayerSmoothTheme" android:exported="false" android:label="Onda Player experimental" />
+    <activity android:name=".OndaPlayerActivity" android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden" android:theme="@style/PlayerSmoothTheme" android:exported="false" android:label="Onda Player experimental" />
     <activity android:name=".OndaDeviceInfoActivity" android:exported="false" android:launchMode="singleTop" android:label="@string/device_info_title" />
     <activity android:name=".OndaPlaybackDiagnosticsActivity" android:exported="false" android:launchMode="singleTop" android:label="@string/playback_diagnostics_title" />
     <activity android:name=".OndaMusicFileActivity" android:exported="false" android:label="@string/music_file_title" android:windowSoftInputMode="adjustResize" />
@@ -78,4 +78,5 @@
     <service android:name=".PlaybackService" android:exported="true" android:foregroundServiceType="mediaPlayback" android:stopWithTask="false"><intent-filter><action android:name="androidx.media3.session.MediaSessionService" /></intent-filter></service>
   </application>
 </manifest>
+
 

@@ -87,7 +87,7 @@ class ComposeHomeHost(private val activity: ComponentActivity, root: FrameLayout
                     val height = (r.getDouble("height") * scale).roundToInt().coerceIn(0, web.height - y.coerceAtMost(web.height))
                     active = width > 0 && height > 0
                     if (active) {
-                        view.layoutParams = FrameLayout.LayoutParams(width,height).apply { leftMargin=x; topMargin=y }
+                        applyNativeViewport(view,width,height,x,y)
                         require(value.getJSONArray("colors").length() == 11)
                         for (i in 0..10) {
                             color(value.getJSONArray("colors").getString(i))
@@ -281,4 +281,5 @@ internal class HomeContentViewport(context:android.content.Context):FrameLayout(
         return super.dispatchTouchEvent(event)
     }
 }
+
 

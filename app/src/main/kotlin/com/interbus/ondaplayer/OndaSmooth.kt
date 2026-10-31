@@ -71,15 +71,27 @@ internal data class SmoothFrame(val state:ExpandedPlayerState,val art:ImageBitma
     LaunchedEffect(frame.state.id){
         job?.cancel()
         job=scope.launch{
-            if(shown.state.id!=frame.state.id){
-                val d=if(pending!=0&&expected==frame.state.id)pending else direction
+            // Finish the tuple already on screen before accepting another rapid skip. Replacing its
+            // incoming slot halfway through a slide swapped visible covers/metadata under the same pixels.
+            incoming?.let{interrupted->
+                val side=incomingDirection
+                settle(-side*width);ensureActive()
+                shown=incoming?:interrupted;offset=0f;incoming=null
+            }
+            if(deck.neutralOld.value!=null&&neutral<1f){
+                if(motion)Animatable(neutral).animateTo(1f,tween(160)){neutral=value} else neutral=1f
+                ensureActive();deck.neutralOld.value=null
+            }
+            val target=latestFrame
+            if(shown.state.id!=target.state.id){
+                val d=if(pending!=0&&expected==target.state.id)pending else direction
                 pending=0;expected=""
                 if(d!=0&&motion){
-                    incoming=frame;incomingDirection=d;neutral=1f;deck.neutralOld.value=null
+                    incoming=target;incomingDirection=d;neutral=1f;deck.neutralOld.value=null
                     settle(-d*width)
-                    ensureActive();shown=incoming?:frame;offset=0f;incoming=null
+                    ensureActive();shown=incoming?:target;offset=0f;incoming=null
                 }else{
-                    val old=shown;shown=frame;incoming=null;offset=0f
+                    val old=shown;shown=target;incoming=null;offset=0f
                     if(motion){deck.neutralOld.value=old;neutral=0f;Animatable(0f).animateTo(1f,tween(200)){neutral=value};deck.neutralOld.value=null}
                 }
                 pending=0;expected="";dragging=false
@@ -136,6 +148,13 @@ internal object SmoothPlayerHandoff {
     data class Source(val rect:androidx.compose.ui.geometry.Rect,val cover:androidx.compose.ui.geometry.Rect,val frame:SmoothFrame,val background:Color=Color.Unspecified)
     var source:Source?=null
     var expanded by mutableStateOf(false)
+    var playerVisible by mutableStateOf(false); private set
+    private var playerOwner:Any?=null
+    fun showPlayer(owner:Any){playerOwner=owner;playerVisible=true}
+    fun hidePlayer(owner:Any):Boolean{
+        if(playerOwner!==owner)return false
+        playerOwner=null;playerVisible=false;return true
+    }
     var lyricsOpen=false
 }
 
@@ -202,3 +221,4 @@ internal fun Modifier.sectionSwipe(enabled:Boolean,onSwipe:(Int)->Unit):Modifier
         }
     }
 }
+
