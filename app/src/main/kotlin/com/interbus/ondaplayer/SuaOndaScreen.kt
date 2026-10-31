@@ -136,10 +136,10 @@ private val SuaTitle=FontFamily(Font(R.font.inter_tight,FontWeight.ExtraBold,var
             item("footer","footer"){
                 Column(Modifier.fillMaxWidth().padding(top=34.dp).borderTop(border).padding(top=18.dp)){
                     Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){
-                        SettingsGlyph("info",muted,16.dp)
+                        SuaInfoIcon(muted)
                         SText("Suas estatísticas ficam somente neste aparelho. Nada é enviado para a internet.",muted,modifier=Modifier.weight(1f))
                     }
-                    SButton("Apagar histórico e estatísticas",Color(p.danger),!state.loading&&!state.clearing,Modifier.fillMaxWidth()){action("confirm")}
+                    SButton("Apagar histórico e estatísticas",Color(p.danger),!state.loading&&!state.clearing,Modifier.fillMaxWidth(),"trash"){action("confirm")}
                 }
             }
         }
@@ -157,8 +157,8 @@ private val SuaTitle=FontFamily(Font(R.font.inter_tight,FontWeight.ExtraBold,var
 }
 
 private fun Modifier.borderTop(color:Color)=drawBehind{drawLine(color,androidx.compose.ui.geometry.Offset.Zero,androidx.compose.ui.geometry.Offset(size.width,0f),1.dp.toPx())}
-@Composable private fun SButton(label:String,color:Color,enabled:Boolean=true,modifier:Modifier=Modifier,click:()->Unit){
-    Box(modifier.heightIn(min=48.dp).clip(RoundedCornerShape(14.dp)).clickable(enabled=enabled,role=Role.Button,onClick=click).padding(horizontal=12.dp,vertical=14.dp),contentAlignment=Alignment.Center){SText(label,color.copy(alpha=if(enabled)1f else .5f),bold=true)}
+@Composable private fun SButton(label:String,color:Color,enabled:Boolean=true,modifier:Modifier=Modifier,glyph:String?=null,click:()->Unit){
+    Box(modifier.heightIn(min=48.dp).clip(RoundedCornerShape(14.dp)).clickable(enabled=enabled,role=Role.Button,onClick=click).padding(horizontal=12.dp,vertical=14.dp),contentAlignment=Alignment.Center){Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){if(glyph=="trash")SuaTrashIcon(color);SText(label,color.copy(alpha=if(enabled)1f else .5f),bold=true)}}
 }
 @Composable private fun SHeading(value:String,color:Color){SText(value,color,19,true,Modifier.padding(top=28.dp,bottom=10.dp).semantics{heading()})}
 @Composable private fun SArt(id:String,catalog:Map<String,JSONObject>,modifier:Modifier,radius:Dp=12.dp,round:Boolean=false,pixels:Int=192){
@@ -194,5 +194,27 @@ private val LocaleForSua=java.util.Locale("pt","BR")
             SText(detail,Color(p.text2),13,lines=1)
         }
         Column(horizontalAlignment=Alignment.End){SText(value,Color(p.text2),13,lines=1);if(subvalue.isNotEmpty())SText(subvalue,Color(p.text3),11,lines=1)}
+    }
+}
+
+/** Footer pictograms from the existing info/trash controls, drawn without loading another bitmap. */
+@Composable private fun SuaInfoIcon(color:Color){
+    Canvas(Modifier.size(16.dp)){
+        fun p(x:Float,y:Float)=androidx.compose.ui.geometry.Offset(x.dp.toPx(),y.dp.toPx())
+        drawCircle(color,6.5.dp.toPx(),p(8f,8f),style=androidx.compose.ui.graphics.drawscope.Stroke(1.4.dp.toPx()))
+        drawCircle(color,.8.dp.toPx(),p(8f,5f))
+        drawLine(color,p(8f,7.5f),p(8f,11f),1.4.dp.toPx(),cap=StrokeCap.Round)
+    }
+}
+@Composable private fun SuaTrashIcon(color:Color){
+    Canvas(Modifier.size(16.dp)){
+        fun p(x:Float,y:Float)=androidx.compose.ui.geometry.Offset(x.dp.toPx(),y.dp.toPx())
+        val width=1.4.dp.toPx()
+        drawLine(color,p(3f,4f),p(13f,4f),width,cap=StrokeCap.Round)
+        drawLine(color,p(6f,2f),p(10f,2f),width,cap=StrokeCap.Round)
+        val bin=Path().apply{moveTo(4.dp.toPx(),4.dp.toPx());lineTo(5.dp.toPx(),14.dp.toPx());lineTo(11.dp.toPx(),14.dp.toPx());lineTo(12.dp.toPx(),4.dp.toPx())}
+        drawPath(bin,color,style=androidx.compose.ui.graphics.drawscope.Stroke(width,cap=StrokeCap.Round,join=StrokeJoin.Round))
+        drawLine(color,p(7f,7f),p(7f,11f),width,cap=StrokeCap.Round)
+        drawLine(color,p(9f,7f),p(9f,11f),width,cap=StrokeCap.Round)
     }
 }
