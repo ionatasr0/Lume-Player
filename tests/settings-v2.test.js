@@ -90,26 +90,46 @@ test('the APK side wires settings, icons, widgets and service hooks without touc
   const app=read('assets/www/app.js');assert.match(app,/setupComposeSettings\(\)/);assert.match(app,/__ondaWidgetShelfOpen/);
 });
 
-test('Onda Resumido: fixed hotbar with the player inside it and Labs, without touching the saved shortcuts',async()=>{
+test('Onda Resumido: fixed hotbar with only the cover of what plays (it opens the player) and Labs, saved shortcuts untouched',async()=>{
   const {setupSettingsV2,RESUMIDO_HOTBAR}=await import('../app/src/main/assets/www/android-compose-settings.js');
   const dom=new JSDOM('<body><nav id="onda-navigation"><button id="nav-sua-onda"></button><button id="section-home"></button><button id="section-files"></button><button id="section-settings"></button></nav></body>');
   const win=dom.window,doc=win.document,calls=[];
   let now={current:{id:'t1',title:'This Song',artist:'Conan Gray',artwork:'art.jpg',playing:true},progress:.5};
   win.__ondaResumidoData=()=>now;
   const stored={homeStyle:'resumido',hotbar:['sua','home','files','settings']};
-  const v2=setupSettingsV2({doc,win,bridge:{settingsV2:()=>JSON.stringify(stored)},actions:{player:()=>calls.push('player'),toggle:()=>calls.push('toggle'),labs:()=>calls.push('labs')}});
+  const v2=setupSettingsV2({doc,win,bridge:{settingsV2:()=>JSON.stringify(stored)},actions:{player:()=>calls.push('player'),labs:()=>calls.push('labs')}});
   try{
     assert.deepEqual(RESUMIDO_HOTBAR,['home','files','player','labs','settings']);
     const visible=[...doc.getElementById('onda-navigation').children].filter(e=>!e.hidden).map(e=>e.id);
-    assert.deepEqual(visible,['section-home','section-files','nav-player-pill','nav-shortcut-labs','section-settings']);
-    const pill=doc.getElementById('nav-player-pill');
-    assert.equal(pill.querySelector('strong').textContent,'This Song');assert.equal(pill.querySelector('.nav-player-toggle').getAttribute('aria-label'),'Pausar');
-    assert.equal(pill.querySelector('.nav-player-progress>span').style.width,'50%','canonical CSS value, as browsers return it');
-    pill.querySelector('.nav-player-toggle').click();pill.querySelector('.nav-player-open').click();doc.getElementById('nav-shortcut-labs').click();
-    assert.deepEqual(calls,['toggle','player','labs']);
+    assert.deepEqual(visible,['section-home','section-files','nav-player-cover','nav-shortcut-labs','section-settings']);
+    const cover=doc.getElementById('nav-player-cover');
+    assert.equal(cover.getAttribute('aria-label'),'Abrir o player: This Song, Conan Gray');assert.equal(cover.querySelector('img').getAttribute('src'),'art.jpg');
+    assert.equal(cover.querySelectorAll('button').length,0,'no play button or title: only the cover');
+    cover.click();doc.getElementById('nav-shortcut-labs').click();
+    assert.deepEqual(calls,['player','labs']);
     assert.equal(doc.getElementById('nav-sua-onda').hidden,true);
     win.__ondaSettingsChanged({homeStyle:'pastas',hotbar:['sua','home','files','settings']});
-    assert.equal(doc.getElementById('nav-player-pill').hidden,true);assert.equal(doc.getElementById('nav-sua-onda').hidden,false);
+    assert.equal(doc.getElementById('nav-player-cover').hidden,true);assert.equal(doc.getElementById('nav-sua-onda').hidden,false);
     assert.equal(stored.hotbar.join(),'sua,home,files,settings','the saved shortcuts are untouched');
   }finally{v2.destroy();dom.window.close();}
+});
+
+test('Compose hotbar: describes the WebView bar (geometry and buttons), hides under dialogs, taps click the same button',async()=>{
+  const {setupComposeHotbar,hotbarItems}=await import('../app/src/main/assets/www/android-compose-hotbar.js');
+  const dom=new JSDOM('<body data-section="home"><nav id="onda-navigation"><button id="section-home" class="nav-tab active" aria-label="Início"></button><button id="section-files" class="nav-tab" aria-label="Biblioteca"></button><button id="nav-shortcut-labs" hidden aria-label="Labs"></button><button id="nav-player-cover" aria-label="Abrir o player"></button></nav><dialog id="d"></dialog></body>',{pretendToBeVisual:true});
+  const win=dom.window,doc=win.document,calls=[],frames=[];win.requestAnimationFrame=f=>{frames.push(f);return frames.length;};win.cancelAnimationFrame=()=>{};win.matchMedia=()=>({matches:false});
+  const nav=doc.getElementById('onda-navigation');nav.getBoundingClientRect=()=>({left:12,top:760,width:366,height:68});
+  const flush=async()=>{await new Promise(setImmediate);for(let i=0;i<3;i++)for(const f of frames.splice(0))f();};
+  const bridge={composeHotbarAvailable:()=>true,composeHotbarUpdate:raw=>calls.push(JSON.parse(raw))};
+  const adapter=setupComposeHotbar({doc,win,bridge});
+  try{
+    await flush();
+    const v=calls.at(-1);assert.equal(v.active,true);assert.deepEqual(v.rect,{x:12,y:760,width:366,height:68});assert.equal(v.vertical,false);
+    assert.deepEqual(v.items.map(i=>i.id),['section-home','section-files','nav-player-cover']);assert.equal(v.items[0].active,true);
+    assert.ok(doc.body.classList.contains('native-hotbar'),'the WebView bar is kept for geometry but not drawn');
+    let clicked=0;doc.getElementById('section-files').addEventListener('click',()=>clicked++);
+    win.__ondaHotbarTap('section-files');win.__ondaHotbarTap('d');assert.equal(clicked,1);
+    doc.getElementById('d').setAttribute('open','');await flush();assert.equal(calls.at(-1).active,false);
+    assert.deepEqual(hotbarItems(nav,win).map(i=>i.label),['Início','Biblioteca','Abrir o player']);
+  }finally{adapter.destroy();dom.window.close();}
 });

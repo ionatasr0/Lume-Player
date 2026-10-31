@@ -75,6 +75,20 @@ class SettingsV2RulesTest {
         assertEquals(10_500L, PlayerLyricClock.steady(10_500, 10_100, advancing = true))
         assertEquals(9_000L, PlayerLyricClock.steady(10_500, 9_000, advancing = true))
         assertEquals(10_100L, PlayerLyricClock.steady(10_500, 10_100, advancing = false))
+        // Bateria: the lyrics sleep until the next verse starts or ends.
+        val verses = listOf(PlayerLyrics.Line(1_000, "a"), PlayerLyrics.Line(4_000, "b", rest = 6_000), PlayerLyrics.Line(9_000, "c"))
+        assertEquals(1_500L, PlayerLyricClock.wait(verses, 2_500, 1f))
+        assertEquals(1_000L, PlayerLyricClock.wait(verses, 5_000, 1f))
+        assertEquals(500L, PlayerLyricClock.wait(verses, 5_000, 2f))
+        assertEquals(1_000L, PlayerLyricClock.wait(verses, 9_500, 1f))
+        assertEquals(16L, PlayerLyricClock.wait(verses, 3_999, 1f))
+        // Hotbar: only known WebView buttons become native buttons, in order.
+        val bar = HotbarModel.items(JSONObject().put("items", JSONArray(listOf(
+            JSONObject().put("id", "section-home").put("label", "Início").put("active", true),
+            JSONObject().put("id", "evil").put("label", "x"),
+            JSONObject().put("id", "nav-player-cover").put("label", "Abrir o player"),
+            JSONObject().put("id", "nav-shortcut-labs").put("label", "Labs")))))
+        assertEquals(listOf("home", "cover", "labs"), bar.map { it.kind }); assertTrue(bar.first().active)
     }
 
     @Test fun widgetStyleAndUpNext() {

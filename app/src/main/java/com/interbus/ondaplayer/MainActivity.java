@@ -34,6 +34,7 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
   private ComposePlaylistHost composePlaylist;
   private ComposeLabsHost composeLabs;
   private ComposeSettingsHost composeSettings;
+  private ComposeHotbarHost composeHotbar;
   private volatile String pendingShelf;
   private NativeMiniHost nativeMini;
   private volatile String nativePlayerOptions="{}",nativePlayerOrigin="Onda Player";
@@ -182,6 +183,9 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
     getOnBackPressedDispatcher().addCallback(this,new androidx.activity.OnBackPressedCallback(true){
       @Override public void handleOnBackPressed(){handleBack();}
     });
+    // Hotbar em Compose, logo acima da WebView e abaixo das outras telas nativas: Início, Pastas e Biblioteca já
+    // deixam o recorte da barra livre (desenho e toque), e os painéis delas cobrem a barra como antes.
+    composeHotbar=new ComposeHotbarHost(this,root,web);
     composeHome=new ComposeHomeHost(this,root,web);
     composeHome.setOnFirstDraw(()->{if(ondaLaunch!=null)ondaLaunch.homeDrawn();});
     composeLibrary=new ComposeLibraryHost(this,root,web);
@@ -444,6 +448,7 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
     if(composePlaylist!=null)composePlaylist.destroy();
     if(composeLabs!=null)composeLabs.destroy();
     if(composeSettings!=null)composeSettings.destroy();
+    if(composeHotbar!=null)composeHotbar.destroy();
     if(explorer!=null)explorer.close();
     if(vault!=null)vault.close();
     if(musicDiscovery!=null)musicDiscovery.close();
@@ -474,6 +479,8 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
     @JavascriptInterface public void composePastasPermission(){if(composePastas!=null)composePastas.permission();}
     @JavascriptInterface public boolean composePastasAvailable(){return composePastas!=null;}
     @JavascriptInterface public boolean composePlaylistAvailable(){return composePlaylist!=null;}
+    @JavascriptInterface public boolean composeHotbarAvailable(){return composeHotbar!=null;}
+    @JavascriptInterface public void composeHotbarUpdate(String json){if(composeHotbar!=null&&json!=null)composeHotbar.update(json);}
     @JavascriptInterface public boolean composeSettingsAvailable(){return composeSettings!=null;}
     @JavascriptInterface public void composeSettingsUpdate(String json){if(composeSettings!=null&&json!=null)composeSettings.update(json);}
     @JavascriptInterface public String settingsV2(){return OndaSettings.INSTANCE.snapshot(MainActivity.this).toString();}

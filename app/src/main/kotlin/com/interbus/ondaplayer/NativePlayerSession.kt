@@ -1,5 +1,7 @@
 package com.interbus.ondaplayer
 
+import kotlinx.coroutines.flow.first
+
 import android.content.Context
 import android.graphics.BitmapFactory
 import androidx.activity.ComponentActivity
@@ -33,7 +35,7 @@ internal class NativePlayerSession private constructor(private val context:Conte
     fun select(track:JSONObject){
         if(!MainActivity.validId(track.optString("id")))return
         directSelection=true;motionHint=0
-        selection=JSONObject(track.toString())
+        selection=JSONObject(track.toString());PlaybackSignal.bump()
         val live=runCatching{JSONObject(PlaybackService.snapshot)}.getOrDefault(JSONObject())
         val matching=live.optString("id")==track.optString("id")
         val snapshot=if(matching)live else JSONObject().put("id",track.optString("id")).put("duration",track.optDouble("duration")).put("repeat",state.value.state.repeat)
@@ -45,9 +47,11 @@ internal class NativePlayerSession private constructor(private val context:Conte
         val library=PlayerLibraryStore.get(context)
         var lastSnapshot:String?=null;var lastQueue:String?=null;var lastSelection:JSONObject?=null;var lastRevision=Long.MIN_VALUE
         var cachedQueue="";var cachedRevision=-1L;var queue=emptyList<JSONObject>();var catalog=emptyMap<String,JSONObject>()
+        var seen=PlaybackSignal.version.value
         while(isActive){
             val snapshotRaw=PlaybackService.snapshot;val queueRaw=PlaybackService.queueSnapshot;val chosenNow=selection;val revisionNow=library.revision
-            if(lastSnapshot==snapshotRaw&&lastQueue==queueRaw&&lastSelection===chosenNow&&lastRevision==revisionNow){delay(80);continue}
+            // Bateria: dorme até o serviço avisar que algo mudou (ou 1 s, pela biblioteca), em vez de olhar a cada 80 ms.
+            if(lastSnapshot==snapshotRaw&&lastQueue==queueRaw&&lastSelection===chosenNow&&lastRevision==revisionNow){PlaybackSignal.await(seen,1000);seen=PlaybackSignal.version.value;continue}
             lastSnapshot=snapshotRaw;lastQueue=queueRaw;lastSelection=chosenNow;lastRevision=revisionNow
             val live=runCatching{JSONObject(snapshotRaw)}.getOrDefault(JSONObject()).let{if(deleted.contains(it.optString("id")))JSONObject() else it}
             val raw=queueRaw
@@ -96,7 +100,7 @@ internal class NativePlayerSession private constructor(private val context:Conte
             if(value.state.id.isNotBlank())data.put("track",value.track).put("queue",JSONArray(if(value.queue.any{it.optString("id")==value.state.id})value.queue else value.queue+value.track)).put("repeat",value.state.repeat).put("temporary",value.snapshot.optBoolean("temporary"))
         }
         if(action=="favorite")selection?.takeIf{it.optString("id")==data.optString("id")}?.put("favorite",data.optBoolean("favorite"))
-        commands.trySend(action to data)
+        PlaybackSignal.bump();commands.trySend(action to data)
     }
     /** Configurações 2.0 › toque prolongado: "próxima" acelera para 2× (ou pula à frente); "anterior" volta segundos. */
     private fun hold(action:String){
@@ -116,14 +120,14 @@ internal class NativePlayerSession private constructor(private val context:Conte
         val queue=tracks.filter{MainActivity.validId(it.optString("id"))}.distinctBy{it.optString("id")}
         if(queue.isEmpty())return
         selection=null;directSelection=true;motionHint=0;motionTarget=queue.first().optString("id")
-        commands.trySend("play" to JSONObject().put("action","play").put("track",queue.first()).put("queue",JSONArray(queue)).put("repeat",state.value.state.repeat).put("shuffle",false).put("temporary",false))
+        PlaybackSignal.bump();commands.trySend("play" to JSONObject().put("action","play").put("track",queue.first()).put("queue",JSONArray(queue)).put("repeat",state.value.state.repeat).put("shuffle",false).put("temporary",false))
     }
     fun playTrack(track:JSONObject,direction:Int=0){
         if(!MainActivity.validId(track.optString("id")))return
         val value=state.value;motionHint=direction;motionTarget=track.optString("id");selection=null;directSelection=true
         val queue=if(value.queue.any{it.optString("id")==track.optString("id")})value.queue else value.queue+track
         val data=JSONObject().put("action","play").put("track",track).put("queue",JSONArray(queue)).put("repeat",value.state.repeat).put("temporary",value.snapshot.optBoolean("temporary"))
-        commands.trySend("play" to data)
+        PlaybackSignal.bump();commands.trySend("play" to data)
     }
     private fun merge(base:JSONObject,extra:JSONObject?):JSONObject=JSONObject(base.toString()).also{out->if(extra!=null)for(k in extra.keys())if(extra.opt(k)!=JSONObject.NULL)out.put(k,extra.opt(k))}
 }
@@ -196,3 +200,10 @@ internal data class ArtResolution(val art:NativePlayerArt.Art?,val ready:Boolean
     return visual
 }
 
+
+/** Bumped whenever the service publishes a new state or queue, so observers can sleep instead of polling. */
+internal object PlaybackSignal {
+    val version=kotlinx.coroutines.flow.MutableStateFlow(0L)
+    @JvmStatic fun bump(){version.value=version.value+1}
+    suspend fun await(seen:Long,timeoutMs:Long){kotlinx.coroutines.withTimeoutOrNull(timeoutMs){version.first{it!=seen}}}
+}

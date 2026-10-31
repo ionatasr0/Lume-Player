@@ -95,7 +95,7 @@ class OndaPlayerActivity:ComponentActivity() {
         val nextArt=rememberPreparedTrackArt(this@OndaPlayerActivity,playback.next,768)
         val style=intent.getStringExtra("background")?:"dynamic"
         // Fundo do player: Dinâmico = capa desfocada; Reduzido = a cor da capa quase sólida; Desligado = a cor do tema.
-        val intensity=if(style=="off")0f else if(style=="reduced").22f else if(light).35f else .75f
+        val intensity=if(style=="off")0f else if(style=="reduced")(if(light).3f else .62f) else if(light).35f else .75f
         val backdrop=remember(art,style){if(style=="dynamic"&&art!=null)playerBackdrop(art) else null}
         val target=remember(base,visual.accent,intensity){var color=lerp(base,visual.accent?:base,intensity);if(!light)while(color.luminance()>.16f)color=lerp(Color.Black,color,.9f);color}
         var started by remember{mutableStateOf(lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.STARTED))}

@@ -601,6 +601,7 @@ class PlaybackService : MediaSessionService() {
       temporaryQueue = data.optBoolean("temporary")
       queue = incoming
       queueSnapshot = incoming.toString()
+      PlaybackSignal.bump()
     }
     if (data.has("repeat")) repeat = data.optString("repeat", "off")
     if (data.has("shuffle")) shuffle = data.optBoolean("shuffle")
@@ -1308,6 +1309,7 @@ class PlaybackService : MediaSessionService() {
         .toString()
       // Atualizações periódicas (posição) só vão ao WebView com o app na tela; ao voltar, onResume publica o estado.
       if (notify || MainActivity.visible) MainActivity.publishState(snapshot)
+      PlaybackSignal.bump()
     } catch (_: JSONException) {}
     if (notify) updateButtons()
     syncWidgets(notify)

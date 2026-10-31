@@ -3,6 +3,7 @@ import {nativePlaylists,readNativePlaylistsWithoutLegacy,migrateNativePlaylists,
 import {composePlayerEnabled} from './android-compose-player.js';
 import {setupComposeHome} from './android-compose-home.js';
 import {setupComposeSettings,setupSettingsV2} from './android-compose-settings.js';
+import {setupComposeHotbar} from './android-compose-hotbar.js';
 import {setupComposeLibrary} from './android-compose-library.js';
 import {setupLibraryV2} from './android-library-v2.js';
 import {reconcileLibraryRows,appendLibraryRows} from './library-rows.js';
@@ -1519,6 +1520,7 @@ function setupWorkspace() {
   setupSettingsV2({actions:{pastas:()=>{if(!openPastasEntry({root:true}))navigation.show('folders',{resetScroll:true});},player:()=>globalThis.__ondaShowPlayer(),toggle:()=>togglePlay(),labs:()=>globalThis.OndaLabs?.open()}});
   setupComposeHome();
   setupComposeSettings();
+  setupComposeHotbar();
   setupWidgetShelf();
   setupComposeLibrary({getTracks:()=>viewTracks().map(t=>({...t,favorite:state.favorites.has(t.id),playing:t.id===state.currentId})),trackAction:(action,id)=>{
     if(action==='track'){chooseTrack(id,viewTracks().map(t=>t.id));rememberLibrarySelection();}

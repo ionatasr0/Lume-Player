@@ -221,16 +221,9 @@ body.compose-home-active[data-section="home"]:not(.native-home-modal) .app-shell
 body.compose-settings-active{overflow:hidden!important}
 body.compose-settings-active[data-section="settings"] .app-shell>.topbar{visibility:hidden!important;pointer-events:none!important}
 #onda-navigation>button[hidden]{display:none!important}
-/* Onda Resumido: the player lives in the hotbar (no floating miniplayer). */
-#onda-navigation.nav-resumido{gap:2px}
-#onda-navigation .nav-player-pill{position:relative;flex:1 1 auto;min-width:0;height:52px;display:flex;align-items:center;gap:6px;padding:0 4px 0 6px;border-radius:18px;background:var(--color-surface-2);overflow:hidden;box-sizing:border-box}
-#onda-navigation .nav-player-pill[hidden]{display:none}
-#onda-navigation .nav-player-open{flex:1 1 auto;min-width:0;height:52px;display:flex;align-items:center;gap:8px;padding:0;border:0;background:transparent;color:var(--color-text);text-align:left;cursor:pointer}
-#onda-navigation .nav-player-cover{width:38px;height:38px;border-radius:10px;object-fit:cover;flex:0 0 auto;background:var(--color-surface)}
-#onda-navigation .nav-player-text{min-width:0;display:flex;flex-direction:column;line-height:1.2}
-#onda-navigation .nav-player-text strong{font-size:13px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-#onda-navigation .nav-player-text small{font-size:11px;color:var(--color-text-2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-#onda-navigation .nav-player-toggle{width:40px;height:40px;flex:0 0 auto;border:0;border-radius:20px;background:var(--color-text);color:var(--color-bg);display:grid;place-items:center;padding:0;cursor:pointer}
-#onda-navigation .nav-player-toggle svg{width:15px;height:15px}
-#onda-navigation .nav-player-progress{position:absolute;left:10px;right:10px;bottom:3px;height:2px;border-radius:1px;background:color-mix(in srgb,var(--color-text) 15%,transparent)}
-#onda-navigation .nav-player-progress>span{display:block;height:2px;border-radius:1px;background:var(--color-brand);transition:width .6s linear}
+/* Onda Resumido: only the cover of what plays sits in the hotbar (no floating miniplayer). */
+#onda-navigation .nav-player-cover{padding:0}
+#onda-navigation .nav-player-cover-art{width:40px;height:40px;border-radius:11px;object-fit:cover;border:1px solid var(--color-border);box-sizing:border-box}
+#onda-navigation .nav-player-cover.is-playing .nav-player-cover-art{border:2px solid var(--color-brand)}
+/* Compose hotbar: the WebView bar keeps its place (geometry for the other screens) but is not drawn or tapped. */
+body.native-hotbar #onda-navigation{opacity:0!important;pointer-events:none!important}

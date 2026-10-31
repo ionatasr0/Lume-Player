@@ -49,7 +49,12 @@ export function setupComposeSettings({doc=document,win=window,bridge=win.OndaAnd
     const topbar=doc.querySelector('.app-shell>.topbar');const bar=topbar&&win.getComputedStyle(topbar).display!=='none'?topbar.getBoundingClientRect():null;
     const top=Math.max(0,bar&&bar.height>0?bar.top:screen.getBoundingClientRect().top);
     const nav=doc.getElementById('onda-navigation');const navRect=visible(nav)?nav.getBoundingClientRect():null;
-    let clearance=navRect&&navRect.top>top?navRect.top:win.innerHeight;
+    // Landscape: the hotbar becomes a side rail. The screen starts after it instead of ending above it
+    // (before, the rail's top was taken as the bottom edge and the page shrank to a sliver).
+    const rail=!!navRect&&navRect.width<win.innerWidth*.4&&navRect.height>navRect.width;
+    const left=rail&&navRect.left<win.innerWidth/2?Math.round(navRect.right+12):0;
+    const right=rail&&navRect.left>=win.innerWidth/2?Math.round(navRect.left-12):win.innerWidth;
+    let clearance=!rail&&navRect&&navRect.top>top?navRect.top:win.innerHeight;
     const mini=doc.getElementById('player-bar');
     if(visible(mini)&&!doc.body.classList.contains('native-mini-collapsed')){const r=mini.getBoundingClientRect();if(r.top>top)clearance=Math.min(clearance,r.top);}
     const values={};for(const key of Object.keys(CONTROLS))values[key]=readControl(doc,key);
@@ -59,7 +64,7 @@ export function setupComposeSettings({doc=document,win=window,bridge=win.OndaAnd
     const library={busy:!!engine?.busy,message:engine?.message?.()||'',summary:doc.getElementById('library-engine-summary')?.textContent?.trim()||'',last:doc.getElementById('library-engine-last')?.textContent?.trim()||'',
       folders:(status?.folders||[]).map(f=>({uri:f.uri,name:f.name||'',detail:f.error||`${f.count||0} músicas`})),
       removedVisible:!doc.getElementById('settings-removed')?.hidden,removedSummary:doc.getElementById('settings-removed-summary')?.textContent?.trim()||''};
-    return {active:true,entered,rect:{x:0,y:top,width:win.innerWidth,height:Math.max(40,clearance-top)},bottomInset:24,scale:win.devicePixelRatio||1,
+    return {active:true,entered,rect:{x:left,y:top,width:Math.max(120,right-left),height:Math.max(40,clearance-top)},bottomInset:24,scale:win.devicePixelRatio||1,
       colors:themeKey===colorKey?colorCache:(colorKey=themeKey,colorCache=['--color-bg','--color-text','--color-surface','--color-surface-2','--color-border','--color-brand','--color-on-brand','--color-home-chip','--color-card-potion','--color-text-2','--color-folder-dashed'].map(color)),
       motion:!!values.animations&&!win.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches,values,library,
       vault:{count:doc.getElementById('vault-count')?.textContent?.trim()||'',size:doc.getElementById('vault-size')?.textContent?.trim()||''},
@@ -115,41 +120,31 @@ export function applyHotbar(doc,items,actions){
 
 /** Onda Resumido: fixed hotbar (Início, Biblioteca, player, Labs, Configurações). The player lives in the bar. */
 export const RESUMIDO_HOTBAR=['home','files','player','labs','settings'];
-const PLAY_ICON='<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 4.5v15l12-7.5z"/></svg>';
-const PAUSE_ICON='<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6" y="5" width="4" height="14" rx="1.2"/><rect x="14" y="5" width="4" height="14" rx="1.2"/></svg>';
-export function renderPlayerPill(doc,data,actions){
-  let pill=doc.getElementById('nav-player-pill');
-  if(!pill){
-    pill=doc.createElement('div');pill.id='nav-player-pill';pill.className='nav-player-pill';
-    pill.innerHTML='<button type="button" class="nav-player-open"><img alt="" class="nav-player-cover"><span class="nav-player-text"><strong></strong><small></small></span></button><button type="button" class="nav-player-toggle"></button><span class="nav-player-progress" aria-hidden="true"><span></span></span>';
-    pill.querySelector('.nav-player-open').addEventListener('click',()=>actions?.player?.());
-    pill.querySelector('.nav-player-toggle').addEventListener('click',()=>actions?.toggle?.());
+/** Onda Resumido: only the cover of what is playing sits in the hotbar; tapping it opens the player. */
+export function renderPlayerCover(doc,data,actions){
+  let button=doc.getElementById('nav-player-cover');
+  if(!button){
+    button=doc.createElement('button');button.type='button';button.id='nav-player-cover';button.className='nav-tab nav-player-cover';
+    button.innerHTML='<img alt="" class="nav-player-cover-art">';
+    button.addEventListener('click',()=>actions?.player?.());
   }
-  const now=data?.current;
-  const open=pill.querySelector('.nav-player-open'),toggle=pill.querySelector('.nav-player-toggle'),cover=pill.querySelector('.nav-player-cover');
-  const title=now?.title||'Escolha uma música',artist=now?.artist||'Onda';
-  if(pill.querySelector('strong').textContent!==title)pill.querySelector('strong').textContent=title;
-  if(pill.querySelector('small').textContent!==artist)pill.querySelector('small').textContent=artist;
-  const art=now?.artwork||'assets/icon-512.png';if(cover.getAttribute('src')!==art)cover.setAttribute('src',art);
-  open.setAttribute('aria-label',now?`Abrir o player: ${title}, ${artist}`:'Abrir o player');
-  const playing=!!now?.playing;
-  if(toggle.dataset.playing!==String(playing)){toggle.dataset.playing=String(playing);toggle.innerHTML=playing?PAUSE_ICON:PLAY_ICON;toggle.setAttribute('aria-label',playing?'Pausar':'Reproduzir');}
-  const fraction=Number.isFinite(data?.progress)?Math.max(0,Math.min(1,data.progress)):0;
-  // Valor canônico ("50%", "12.3%"): é o que o CSS devolve, então a comparação e a leitura batem.
-  const width=`${+(fraction*100).toFixed(1)}%`,bar=pill.querySelector('.nav-player-progress>span');
-  if(bar.style.width!==width)bar.style.width=width;
-  return pill;
+  const now=data?.current,label=now?`Abrir o player: ${now.title||'Música'}${now.artist?', '+now.artist:''}`:'Abrir o player';
+  if(button.getAttribute('aria-label')!==label){button.setAttribute('aria-label',label);button.title=label;}
+  const img=button.querySelector('img'),art=now?.artwork||'assets/icon-512.png';if(img.getAttribute('src')!==art)img.setAttribute('src',art);
+  button.classList.toggle('is-playing',!!now?.playing);
+  return button;
 }
 
 export function setupSettingsV2({doc=document,win=window,bridge=win.OndaAndroid,actions={}}={}){
   const read=()=>{try{return JSON.parse(bridge?.settingsV2?.()||'{}');}catch{return {};}};
   let value=read();
-  // The pill follows the music with a light refresh (cheaper than wiring every player event). The timer exists only
-  // while Onda Resumido is on: an always-on interval kept test runners (and idle WebViews) awake for nothing.
-  let pillTimer=0;
+  // With the Compose hotbar the cover is drawn natively from the player state: no timer at all. Only the WebView
+  // fallback (no native hotbar) refreshes the cover image, slowly, while Onda Resumido is on.
+  const nativeBar=!!bridge?.composeHotbarAvailable?.();
+  let coverTimer=0;
   function follow(on){
-    if(on&&!pillTimer)pillTimer=win.setInterval(()=>{if(!doc.hidden)renderPlayerPill(doc,win.__ondaResumidoData?.(),actions);},700);
-    else if(!on&&pillTimer){win.clearInterval(pillTimer);pillTimer=0;}
+    if(on&&!nativeBar&&!coverTimer)coverTimer=win.setInterval(()=>{if(!doc.hidden)renderPlayerCover(doc,win.__ondaResumidoData?.(),actions);},2000);
+    else if((!on||nativeBar)&&coverTimer){win.clearInterval(coverTimer);coverTimer=0;}
   }
   function apply(next){
     value=next||read();
@@ -157,10 +152,10 @@ export function setupSettingsV2({doc=document,win=window,bridge=win.OndaAndroid,
     const resumido=style==='resumido',nav=doc.getElementById('onda-navigation');
     applyHotbar(doc,resumido?RESUMIDO_HOTBAR:(value.hotbar||['sua','home','files','settings']),actions);
     nav?.classList.toggle('nav-resumido',resumido);
-    // Resumido: the player shortcut becomes the player itself (cover, title and play), in the hotbar's middle.
+    // Resumido: the player shortcut becomes the cover of what is playing, in the hotbar's middle.
     const shortcut=doc.getElementById('nav-shortcut-player');
-    if(resumido&&nav){const pill=renderPlayerPill(doc,win.__ondaResumidoData?.(),actions);if(shortcut){shortcut.hidden=true;shortcut.after(pill);}else nav.append(pill);pill.hidden=false;}
-    else doc.getElementById('nav-player-pill')?.setAttribute('hidden','');
+    if(resumido&&nav){const cover=renderPlayerCover(doc,win.__ondaResumidoData?.(),actions);if(shortcut){shortcut.hidden=true;shortcut.after(cover);}else nav.append(cover);cover.hidden=false;}
+    else doc.getElementById('nav-player-cover')?.setAttribute('hidden','');
     follow(resumido&&!!nav);
     doc.body.dataset.homeStyle=style;
     doc.body.classList.toggle('sua-onda-home',value.suaOndaHome!==false&&!(value.hotbar||[]).includes('sua'));

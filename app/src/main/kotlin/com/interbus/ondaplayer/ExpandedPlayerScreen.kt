@@ -165,13 +165,16 @@ private val PlayerTitleFont=FontFamily(Font(R.font.inter_tight))
                 // Horizontal V2: cover on the left, controls on the right. With lyrics the controls move left and the
                 // lyrics take the right side, under the Letras/X button that opened them.
                 Crossfade(lyrics!=null,Modifier.weight(1f).fillMaxWidth(),animationSpec=tween(if(enabled)240 else 0),label="Landscape lyrics"){showLyrics->
-                    Row(Modifier.fillMaxSize().padding(bottom=12.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(28.dp)){
+                    Row(Modifier.fillMaxSize().padding(start=4.dp,end=4.dp,bottom=12.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(32.dp)){
                         if(showLyrics){
-                            PlayerDetails(state,nextArt,text,background,true,Modifier.weight(1f),onAction,onSeek,true,trackDeck,previous,next){seekBounds=it.translate(-rootInRoot)}
+                            // The cover stays visible next to the title while the lyrics use the right side.
+                            PlayerDetails(state,nextArt,text,background,true,Modifier.weight(1f),onAction,onSeek,true,trackDeck,previous,next,cover=art){seekBounds=it.translate(-rootInRoot)}
                             PlayerLyricsPanel(state,art,lyrics?:PlayerLyricText(),text,Modifier.weight(1.15f).fillMaxHeight(),onSeek,onAction,bounds={lyricsBounds=it.translate(-rootInRoot)},speed=lyricsSpeed,advancing=lyricsAdvancing,header=false)
                         }else{
-                            artwork(Modifier.weight(1f).fillMaxHeight(),minOf(300.dp,availableHeight-76.dp))
-                            PlayerDetails(state,nextArt,text,background,compact,Modifier.weight(1.15f),onAction,onSeek,true,trackDeck,previous,next){seekBounds=it.translate(-rootInRoot)}
+                            // The cover takes the full height it has (a square), so there is no empty margin on its left.
+                            val side=(availableHeight-88.dp).coerceIn(160.dp,360.dp).coerceAtMost(availableWidth*.42f)
+                            artwork(Modifier.size(side),side)
+                            PlayerDetails(state,nextArt,text,background,compact,Modifier.weight(1f),onAction,onSeek,true,trackDeck,previous,next){seekBounds=it.translate(-rootInRoot)}
                         }
                     }
                 }
@@ -226,10 +229,11 @@ private val PlayerTitleFont=FontFamily(Font(R.font.inter_tight))
         }
     }
 }
-@Composable private fun PlayerDetails(s:ExpandedPlayerState,nextArt:ImageBitmap?,text:Color,background:Color,compact:Boolean,modifier:Modifier,action:(String)->Unit,seek:(Long)->Unit,showTrackInfo:Boolean=true,deck:SmoothDeckState,previous:SmoothFrame?,next:SmoothFrame?,bounds:(Rect)->Unit) {
+@Composable private fun PlayerDetails(s:ExpandedPlayerState,nextArt:ImageBitmap?,text:Color,background:Color,compact:Boolean,modifier:Modifier,action:(String)->Unit,seek:(Long)->Unit,showTrackInfo:Boolean=true,deck:SmoothDeckState,previous:SmoothFrame?,next:SmoothFrame?,cover:ImageBitmap?=null,bounds:(Rect)->Unit) {
     Column(modifier) {
         if(showTrackInfo)SmoothDeckMetadata(deck,previous,next){s->Column{
-        Row(Modifier.fillMaxWidth().height(if(compact)52.dp else 44.dp),verticalAlignment=Alignment.CenterVertically){
+        Row(Modifier.fillMaxWidth().height(if(cover!=null)72.dp else if(compact)52.dp else 44.dp),verticalAlignment=Alignment.CenterVertically){
+            if(cover!=null){Image(cover,"Capa de ${s.title}",Modifier.size(64.dp).clip(RoundedCornerShape(14.dp)).clickable(onClickLabel="Informações da faixa"){action("info")},contentScale=ContentScale.Crop);Spacer(Modifier.width(14.dp))}
             Column(Modifier.weight(1f)) {
                 PlayerMarquee(s.title,text,if(compact)22 else 27,true)
                 if(compact)PlayerText(listOf(s.artist,s.quality).filter{it.isNotBlank()}.joinToString(" · "),text.copy(alpha=.75f),13)
@@ -334,12 +338,16 @@ private fun clock(seconds:Float):String {val s=seconds.toInt().coerceAtLeast(0);
     LaunchedEffect(value,overflow,viewport,textWidth,motion,density){
         offset=0f
         if(motion&&overflow){
-            var last=withInfiniteAnimationFrameNanos{it}
-            var reading=0f
-            while(kotlinx.coroutines.currentCoroutineContext().isActive){withInfiniteAnimationFrameNanos{now->
-                val elapsed=((now-last)/1_000_000_000f).coerceIn(0f,.05f);last=now
-                if(reading<.65f)reading+=elapsed else offset=(offset+elapsed*42*density)%(textWidth+gap)
-            }}
+            // Bateria: one pass, then a pause with no frames at all (before, the title redrew every frame forever).
+            val cycle=textWidth+gap;var pause=650L
+            while(kotlinx.coroutines.currentCoroutineContext().isActive){
+                offset=0f;delay(pause);pause=2600L
+                var last=withInfiniteAnimationFrameNanos{it};var moved=0f
+                while(moved<cycle&&kotlinx.coroutines.currentCoroutineContext().isActive){withInfiniteAnimationFrameNanos{now->
+                    val elapsed=((now-last)/1_000_000_000f).coerceIn(0f,.05f);last=now
+                    moved+=elapsed*42*density;offset=moved.coerceAtMost(cycle)
+                }}
+            }
         }
     }
     val style=TextStyle(color=color,fontSize=size.sp,fontFamily=if(bold)PlayerTitleFont else PlayerFont,fontWeight=if(bold)FontWeight.ExtraBold else FontWeight.Normal,lineHeight=(size+4).sp)

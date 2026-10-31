@@ -52,7 +52,8 @@ internal data class PlayerLyricText(val text:String="",val source:String="",val 
             // A fresh service snapshot can land a few hundred ms behind the interpolated clock. Going back made the
             // highlight jump to the previous verse and return (the "piscadinha"); while playing, small steps back are ignored.
             clock.longValue=PlayerLyricClock.steady(clock.longValue,next,advancing)
-            if(!advancing)break;delay(32)
+            // Bateria: acorda só perto do próximo verso (ou do fim dele), não 30 vezes por segundo.
+            if(!advancing)break;delay(PlayerLyricClock.wait(lines,clock.longValue+(lyrics.shift*1000).toLong(),speed))
         }while(isActive)
     }
     val cue by remember(lines,lyrics.shift){derivedStateOf{

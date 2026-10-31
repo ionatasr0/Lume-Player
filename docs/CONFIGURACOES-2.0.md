@@ -152,3 +152,21 @@ As mudanças só somam código e só leem as preferências novas. Media3, MediaS
 - **Letras:** Inter Tight 800, em 30 sp.
   - A "piscadinha" vinha do relógio das letras: um retrato do serviço chegando atrasado fazia o verso voltar por um instante. Agora, durante a reprodução, recuos menores que 0,7 s são ignorados.
 - **.lrc:** "Escolher arquivo" filtrava por `text/*`, e o Android não dá esse tipo ao .lrc, então o arquivo aparecia cinza no seletor. Agora o seletor mostra tudo e a extensão é conferida depois. Cancelar a escolha não muda mais a fonte da letra.
+
+## 31/10: hotbar em Compose, horizontal e bateria
+- **Configurações na horizontal:** a barra vira um trilho lateral. Antes, o topo do trilho era lido como o fim da tela e a página encolhia até sumir. Agora a tela começa depois do trilho.
+- **Player horizontal:**
+  - a capa usa a altura toda (um quadrado), sem a margem vazia à esquerda;
+  - com as letras abertas, a capa aparece ao lado do título.
+- **Fundo Reduzido:** a cor da capa, sólida (62%, escurecida no tema escuro). Antes era 22% e parecia sem cor.
+- **Hotbar em Compose (`ComposeHotbarHost`):**
+  - **Posição:** a barra da WebView fica na página, invisível, como geometria; Início, Pastas, Ajustes e o miniplayer continuam medindo por ela.
+  - **Toque:** um toque nativo clica o mesmo botão da WebView, então a navegação continua num lugar só.
+  - **Camadas:** a barra nativa fica logo acima da WebView. As telas nativas já deixam o recorte da barra livre, e os painéis delas cobrem a barra como antes.
+  - **Onda Resumido:** só a capa do que está tocando, com borda verde enquanto toca; tocar abre o player. A capa vem do estado do player, sem timer.
+- **Bateria e fluidez:**
+  - **Letras:** dormem até o próximo verso, em vez de 30 despertares por segundo.
+  - **Título que rola (marquee):** uma passada e uma pausa sem quadros, em vez de redesenhar para sempre (o miniplayer fica no Início o tempo todo).
+  - **Sessão nativa do player:** acorda quando o serviço publica um estado (`PlaybackSignal`), em vez de olhar a cada 80 ms.
+  - **Widgets:** sem widget na tela inicial, nada é lido. A fila salva só é lida de novo quando muda.
+- **Migrado para Kotlin:** `NativeSessionStore`, `OndaWidgets`, `OndaWidgetProvider` e `OndaCompactWidgetProvider`.
