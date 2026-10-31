@@ -375,8 +375,13 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
     if(shelf!=null){pendingShelf=shelf;if(web!=null)web.evaluateJavascript("window.__ondaWidgetShelfOpen && window.__ondaWidgetShelfOpen()",null);}
   }
   /** Configurações 2.0 › Comportamento: "Tocar em segundo plano" e "Continuar com a tela bloqueada". */
+  // Butter/Battery: fora da tela a página fica "hidden" (document.hidden/visibilitychange). As guardas de tempo do JS
+  // dependem disso; sem web.onPause() a página se achava visível em segundo plano e seus timers seguiam trabalhando.
+  // onStart/onStop (não onPause): o player translúcido e o PiP mantêm a Activity iniciada e a página continua ativa.
+  @Override protected void onStart(){super.onStart();if(web!=null)web.onResume();}
   @Override protected void onStop(){
     super.onStop();
+    if(web!=null&&!isChangingConfigurations()&&!isInPictureInPictureMode())web.onPause();
     if(isChangingConfigurations()||PlaybackService.instance==null)return;
     android.os.PowerManager power=(android.os.PowerManager)getSystemService(POWER_SERVICE);
     boolean locked=power!=null&&!power.isInteractive();

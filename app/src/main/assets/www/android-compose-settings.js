@@ -81,15 +81,21 @@ export function setupComposeSettings({doc=document,win=window,bridge=win.OndaAnd
     }catch{restore();}
   }
   function schedule(){if(!frame)frame=win.requestAnimationFrame(publish);}
-  const observer=new MutationObserver(()=>{if(doc.body.dataset.section==='settings'||wasActive)schedule();});
+  // Library progress arrives as text updates; a light poll keeps the scan card live while it runs.
+  // Butter/Battery: the poll exists only while the Settings tab is on screen (it used to tick every 700 ms forever,
+  // also in the background), and stops as soon as the person leaves it or the app is hidden.
+  let pollAfterBusy=0,poll=0;
+  function follow(){
+    const want=doc.body.dataset.section==='settings'&&!doc.hidden;
+    if(want&&!poll)poll=win.setInterval(()=>{if(doc.body.dataset.section==='settings'&&(win.__ondaLibraryEngine?.busy||pollAfterBusy-->0))schedule();if(win.__ondaLibraryEngine?.busy)pollAfterBusy=2;},700);
+    else if(!want&&poll){win.clearInterval(poll);poll=0;}
+  }
+  const observer=new MutationObserver(()=>{follow();if(doc.body.dataset.section==='settings'||wasActive)schedule();});
   observer.observe(doc.body,{subtree:true,childList:true,attributes:true,attributeFilter:['hidden','class','open','style','data-section']});
   observer.observe(doc.documentElement,{attributes:true,attributeFilter:['data-theme']});
-  win.addEventListener('resize',schedule);doc.addEventListener('visibilitychange',schedule);doc.addEventListener('change',schedule);
-  // Library progress arrives as text updates; a light poll keeps the scan card live while it runs.
-  let pollAfterBusy=0;
-  const poll=win.setInterval(()=>{if(doc.body.dataset.section==='settings'&&(win.__ondaLibraryEngine?.busy||pollAfterBusy-->0))schedule();if(win.__ondaLibraryEngine?.busy)pollAfterBusy=2;},700);
-  schedule();
-  return {refresh:schedule,destroy(){observer.disconnect();win.clearInterval(poll);win.cancelAnimationFrame(frame);doc.body.classList.remove('native-settings-owned');restore();}};
+  win.addEventListener('resize',schedule);doc.addEventListener('visibilitychange',()=>{follow();schedule();});doc.addEventListener('change',schedule);
+  follow();schedule();
+  return {refresh:schedule,destroy(){observer.disconnect();if(poll)win.clearInterval(poll);poll=0;win.cancelAnimationFrame(frame);doc.body.classList.remove('native-settings-owned');restore();}};
 }
 
 // ── Options that change the WebView itself: hotbar, Home style, Sua Onda card, Labs ↔ Sua Onda gesture ──
