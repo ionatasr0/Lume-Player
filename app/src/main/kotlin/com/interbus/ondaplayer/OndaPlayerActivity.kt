@@ -58,6 +58,10 @@ class OndaPlayerActivity:ComponentActivity() {
         val view=OndaComposeExperiment.createHostView(this,R.id.onda_player_native)
         setContentView(view)
         androidx.core.view.WindowCompat.setDecorFitsSystemWindows(window,false)
+        // Barras do sistema transparentes: a superfície do player (fundo da música) passa por baixo delas.
+        // Antes elas ficavam opacas (padrão do tema) e pretas por cima do fundo adaptativo.
+        window.statusBarColor=android.graphics.Color.TRANSPARENT;window.navigationBarColor=android.graphics.Color.TRANSPARENT
+        if(android.os.Build.VERSION.SDK_INT>=29){window.isStatusBarContrastEnforced=false;window.isNavigationBarContrastEnforced=false}
         val theme=OndaTheme.clean(intent.getStringExtra("theme"))
         androidx.core.view.WindowCompat.getInsetsController(window,view).apply{isAppearanceLightStatusBars=theme=="light";isAppearanceLightNavigationBars=theme=="light"}
         window.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(android.graphics.Color.TRANSPARENT))
@@ -103,8 +107,12 @@ class OndaPlayerActivity:ComponentActivity() {
         DisposableEffect(Unit){val observer=androidx.lifecycle.LifecycleEventObserver{_,_->started=lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.STARTED)};lifecycle.addObserver(observer);onDispose{lifecycle.removeObserver(observer)}}
         val motion=smoothMotion(intent.getBooleanExtra("motion",true))
         val background by animateColorAsState(target,tween(if(motion)380 else 0),label="Cover palette")
+        // Ícones das barras acompanham o fundo da música; só trocam quando o lado claro/escuro muda (sem piscar).
+        val lightBars=PlayerSystemBars.lightIcons(background)
+        LaunchedEffect(lightBars){PlayerSystemBars.apply(window,window.decorView,lightBars)}
         CompositionLocalProvider(LocalPlayerMotion provides (motion&&started)){
-        Box(Modifier.fillMaxSize().systemBarsPadding()){
+        // Sem recuo aqui: a superfície vai até as bordas; o conteúdo do player e a fila recuam das barras.
+        Box(Modifier.fillMaxSize()){
             if(!queueOnly)ExpandedPlayerScreen(playback.state,art?:SmoothPlayerHandoff.source?.takeIf{it.frame.state.id==playback.state.id}?.frame?.art,nextArt.art?.image,background,base,text,intent.getStringExtra("origin")?:"Onda Player",motion,
                 onAction={action->if(!queueBlocking)when(action){
                     "lyrics"->lyricsOpen=!lyricsOpen
@@ -137,3 +145,12 @@ internal fun playerBackdrop(art:androidx.compose.ui.graphics.ImageBitmap):androi
     tiny.asImageBitmap()
 }.getOrNull()
 
+
+/** Barras do sistema do player: cor vem da superfície (transparentes); aqui só o contraste dos ícones. */
+internal object PlayerSystemBars {
+    /** Ícones escuros sobre fundo claro. Limiar no meio da luminância relativa, como o Material usa. */
+    @JvmStatic fun lightIcons(background:Color):Boolean=background.luminance()>.5f
+    @JvmStatic fun apply(window:android.view.Window,view:android.view.View,light:Boolean){
+        androidx.core.view.WindowCompat.getInsetsController(window,view).apply{isAppearanceLightStatusBars=light;isAppearanceLightNavigationBars=light}
+    }
+}

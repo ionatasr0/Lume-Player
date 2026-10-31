@@ -188,7 +188,9 @@ internal object SmoothPlayerHandoff {
         enter=androidx.compose.animation.slideInVertically(tween(if(motion)340 else 0,easing=LinearOutSlowInEasing)){it}+androidx.compose.animation.fadeIn(tween(if(motion)220 else 0)),
         exit=androidx.compose.animation.slideOutVertically(tween(if(motion)280 else 0,easing=FastOutSlowInEasing)){it}+androidx.compose.animation.fadeOut(tween(if(motion)240 else 0))){
         Box(Modifier.fillMaxSize().background(base).clickable(interactionSource=remember{androidx.compose.foundation.interaction.MutableInteractionSource()},indication=null){}
-            .pointerInput(transition.targetState){if(!transition.targetState)awaitPointerEventScope{while(true)awaitPointerEvent(PointerEventPass.Initial).changes.forEach{it.consume()}}}){content()}
+            .pointerInput(transition.targetState){if(!transition.targetState)awaitPointerEventScope{while(true)awaitPointerEvent(PointerEventPass.Initial).changes.forEach{it.consume()}}}){
+            // O fundo da fila vai até as bordas (debaixo das barras); a lista recua delas.
+            Box(Modifier.fillMaxSize().systemBarsPadding()){content()}}
     }
 }
 

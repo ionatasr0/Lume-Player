@@ -151,7 +151,7 @@ private val PlayerTitleFont=FontFamily(Font(R.font.inter_tight))
             }
         }
         val hero=handoff!=null&&lyrics==null&&progress<.999f
-        Column(Modifier.fillMaxSize().drawWithContent{clipRect(bounds.left,bounds.top,bounds.right,bounds.bottom){this@drawWithContent.drawContent()}}.graphicsLayer{alpha=((progress-.2f)/.8f).coerceIn(0f,1f)}.padding(horizontal=20.dp)) {
+        Column(Modifier.fillMaxSize().drawWithContent{clipRect(bounds.left,bounds.top,bounds.right,bounds.bottom){this@drawWithContent.drawContent()}}.graphicsLayer{alpha=((progress-.2f)/.8f).coerceIn(0f,1f)}.systemBarsPadding().padding(horizontal=20.dp)) {
             PlayerHeader(origin,text,onAction,close,compact,lyrics==null)
             val artwork:@Composable (Modifier,Dp)->Unit={modifier,side->
                 Crossfade(lyrics!=null,modifier=modifier,animationSpec=tween(if(enabled)240 else 0),label="Cover lyrics") {showLyrics->
