@@ -57,7 +57,7 @@ internal data class PlayerLyricText(val text:String="",val source:String="",val 
     val active by remember(lines,lyrics.shift){derivedStateOf{
         PlayerLyrics.active(lines,clock.longValue+(lyrics.shift*1000).toLong())
     }}
-    val list=key(state.id,lyrics.text){rememberLazyListState()}
+    val list=key(state.id,lyrics.text){rememberLazyListState(initialFirstVisibleItemIndex=active.coerceAtLeast(0))}
     var positioned by remember(state.id,lyrics.text){mutableStateOf(active<0)}
     var follow by remember(state.id){mutableStateOf(true)}
     val dragging by list.interactionSource.collectIsDraggedAsState()
