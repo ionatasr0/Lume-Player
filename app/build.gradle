@@ -54,6 +54,7 @@ dependencies {
 
     // ComponentActivity hosts the first native information surface.
     implementation 'androidx.activity:activity:1.11.0'
+    implementation 'androidx.core:core-splashscreen:1.0.1'
     testImplementation 'androidx.compose.ui:ui-test-junit4'
 
     def media3Version = '1.11.1'
@@ -69,3 +70,8 @@ dependencies {
 }
 
 
+
+// Bound each test worker task; build.py also terminates process groups on deadline.
+tasks.withType(Test).configureEach {
+    timeout = java.time.Duration.ofMinutes(8)
+}

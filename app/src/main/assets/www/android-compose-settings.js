@@ -1,13 +1,13 @@
 // Configurações 2.0: the native (Kotlin) settings screen takes the place of #settings-screen.
 // The WebView controls stay as the storage of the older preferences: the native screen reads them here and
 // writes back by setting the control and firing the same "change" event a tap would.
-const CONTROLS={theme:'settings-theme',coverStyle:'settings-cover-style',background:'settings-background',animations:'settings-animations',launch:'settings-launch',
+const CONTROLS={theme:'settings-theme',coverStyle:'settings-cover-style',background:'settings-background',animations:'settings-animations',
   cascade:'settings-cascade',swipe:'settings-swipe',normalize:'settings-normalize',name:'settings-name',welcome:'settings-welcome',
   autoAdd:'settings-auto-add',scope:'settings-library-scope',libAuto:'library-engine-automatic',recursive:'library-engine-recursive'};
 const CLICKS=new Set(['settings-welcome-open','settings-equalizer','pin-widget-compact','pin-widget-large','library-engine-add','library-engine-sync','library-engine-cancel',
   'vault-manage','android-link-originals','settings-removed','settings-about']);
 /** Defaults of a fresh install (the name is personal data, so a reset keeps it). */
-export const WEB_DEFAULTS={theme:'dark',coverStyle:'cover',background:'dynamic',animations:true,launch:true,cascade:true,swipe:true,normalize:true,welcome:false,autoAdd:false,scope:'folders',libAuto:true,recursive:true};
+export const WEB_DEFAULTS={theme:'dark',coverStyle:'cover',background:'dynamic',animations:true,cascade:true,swipe:true,normalize:true,welcome:false,autoAdd:false,scope:'folders',libAuto:true,recursive:true};
 
 export function readControl(doc,key){
   const e=doc.getElementById(CONTROLS[key]);if(!e)return undefined;

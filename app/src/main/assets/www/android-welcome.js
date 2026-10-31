@@ -22,7 +22,7 @@ const EYEBROW={madrugada:'O SOM BAIXINHO É TODO SEU',manha:'O DIA COMEÇA NO SE
 export function greeting(name,date=new Date()){const base=SALUTE[dayPeriod(date)],n=cleanName(name);return n?`${base}, ${n}`:base;}
 export const greetingEyebrow=(date=new Date())=>EYEBROW[dayPeriod(date)];
 
-export function setupWelcome({getTracks,discovery,explorer={},autoAdd=()=>false,notify=()=>{},launch,doc=document,bridge=globalThis.OndaAndroid,storage=globalThis.localStorage}){
+export function setupWelcome({getTracks,discovery,explorer={},autoAdd=()=>false,notify=()=>{},doc=document,bridge=globalThis.OndaAndroid,storage=globalThis.localStorage}){
   const $=id=>doc.getElementById(id);
   let profile;try{profile=cleanProfile(JSON.parse(storage.getItem(PROFILE_KEY)||'{}'));}catch{profile=cleanProfile();}
   const save=()=>{try{storage.setItem(PROFILE_KEY,JSON.stringify(profile));}catch{}};
@@ -77,7 +77,13 @@ export function setupWelcome({getTracks,discovery,explorer={},autoAdd=()=>false,
     finally{scanning=false;}
   }
   doc.addEventListener('visibilitychange',()=>{if(!doc.hidden){renderGreeting();autoScan();}});
-  setInterval(()=>{if(!doc.hidden)renderGreeting();},60000);
+  // A single visible-page timer; background playback never wakes this greeting clock.
+  let greetingTimer=null;
+  function scheduleGreeting(){
+    clearTimeout(greetingTimer);greetingTimer=null;
+    if(!doc.hidden&&profile.enabled)greetingTimer=setTimeout(()=>{renderGreeting();scheduleGreeting();},60000);
+  }
+  doc.addEventListener('visibilitychange',scheduleGreeting);
 
   // Recepção: aparece uma vez (também para quem atualiza, para escolher o nome e a biblioteca).
   const dialog=doc.createElement('dialog');dialog.id='welcome';dialog.className='welcome';dialog.setAttribute('aria-labelledby','welcome-title');
@@ -174,19 +180,13 @@ export function setupWelcome({getTracks,discovery,explorer={},autoAdd=()=>false,
   // Chave "Boas-vindas": ligar mostra a saudação e, na primeira vez, a recepção; o botão reabre quando quiser.
   const welcomeSwitch=$('settings-welcome'),welcomeOpen=$('settings-welcome-open');
   function renderSwitch(){if(welcomeSwitch)welcomeSwitch.checked=profile.enabled;if(welcomeOpen)welcomeOpen.hidden=!profile.enabled;}
-  welcomeSwitch?.addEventListener('change',()=>{profile.enabled=welcomeSwitch.checked;save();renderSwitch();renderGreeting();refreshHome();if(profile.enabled&&!profile.welcomed)setTimeout(open,200);});
+  welcomeSwitch?.addEventListener('change',()=>{profile.enabled=welcomeSwitch.checked;save();renderSwitch();renderGreeting();refreshHome();scheduleGreeting();if(profile.enabled&&!profile.welcomed)setTimeout(open,200);});
   welcomeOpen?.addEventListener('click',()=>open());
   renderSwitch();
-  function maybeOpen(){
-    if(profile.welcomed||!profile.enabled)return;
-    if(doc.querySelector('dialog[open]')){setTimeout(maybeOpen,400);return;}
-    open();
-  }
-  // Espera a abertura animada terminar, se estiver na tela.
-  if(launch?.active){$('launch-intro')?.addEventListener('close',()=>setTimeout(maybeOpen,120),{once:true});}
-  else setTimeout(maybeOpen,150);
+  // Reception remains an explicit Settings action. Startup goes directly to Home.
+  scheduleGreeting();
 
   renderGreeting();
   setTimeout(()=>autoScan(true),1500);
-  return {open,get profile(){return {...profile};},renderGreeting,autoScan,setScope,setEnabled(value){profile.enabled=!!value;save();renderSwitch();refreshHome();}};
+  return {open,get profile(){return {...profile};},renderGreeting,autoScan,setScope,setEnabled(value){profile.enabled=!!value;save();renderSwitch();refreshHome();scheduleGreeting();}};
 }

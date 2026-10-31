@@ -15,8 +15,6 @@ import {setupAudioFidelity} from './audio-fidelity.js';
 import {setupDeviceVideos,deviceVideoMeta,sortVideos,filterVideos} from './videos-beta.js';
 import {createExplorerPanel,setupExplorer,commitExplorerRecords,createLibraryMutationQueue,explorerThumb as explorerThumbForMenu} from './android-explorer.js';
 import {cleanBackground,averageColor} from './android-ambient.js';
-import {setupLaunchIntro} from './android-launch.js';
-import {cascadeIn} from './android-cascade.js';
 import {setupPlayerModes,migratePlayerSettings,cleanCoverStyle} from './android-player-modes.js';
 import {setupHoldSeek,setupSleepTimer} from './android-player-extras.js';
 import {setupStory} from './android-story.js';
@@ -89,7 +87,7 @@ for(const track of demos)Object.assign(track,{format:'MP3',mime:'audio/mpeg',kin
 const trackOverrides={};
 for(const track of demos){const edit=saved.trackOverrides?.[track.id];if(edit&&typeof edit==='object'){const clean=cleanTrackEdit(edit,track);if(clean){trackOverrides[track.id]=clean;Object.assign(track,clean);}}}
 const storedFavorites = Array.isArray(saved.favorites) ? saved.favorites.filter(id => typeof id === 'string') : [];
-const state = { normalize:saved.normalize!==false, dynamicBackground:cleanBackground(saved.dynamicBackground), section:'home', homePlaylistId:typeof saved.homePlaylistId==='string' ? saved.homePlaylistId : null, tracks:[...demos], favorites:new Set(storedFavorites), filter:'collection', query:'', sort:'recent', currentId:null, queue:[], manualQueueIds:[], baseQueue:[], shuffle:false, ...cleanAppearance(saved), equalizer:cleanEqualizer(saved.equalizer), repeat:['off','all','one'].includes(saved.repeat) ? saved.repeat : 'off', importing:false, expanded:false, layoutMode:'expanded', animations:saved.animations!==false,launchAnimation:saved.launchAnimation!==false,iconCascade:saved.iconCascade!==false,autoAddDevice:saved.autoAddDevice!==false, swipeTabs:saved.swipeTabs!==false, barCollapsed:saved.barCollapsed===true };
+const state = { normalize:saved.normalize!==false, dynamicBackground:cleanBackground(saved.dynamicBackground), section:'home', homePlaylistId:typeof saved.homePlaylistId==='string' ? saved.homePlaylistId : null, tracks:[...demos], favorites:new Set(storedFavorites), filter:'collection', query:'', sort:'recent', currentId:null, queue:[], manualQueueIds:[], baseQueue:[], shuffle:false, ...cleanAppearance(saved), equalizer:cleanEqualizer(saved.equalizer), repeat:['off','all','one'].includes(saved.repeat) ? saved.repeat : 'off', importing:false, expanded:false, layoutMode:'expanded', animations:saved.animations!==false,iconCascade:saved.iconCascade!==false,autoAddDevice:saved.autoAddDevice!==false, swipeTabs:saved.swipeTabs!==false, barCollapsed:saved.barCollapsed===true };
 // Os três temas são escolhas explícitas. Automático antigo é resolvido uma vez na migração.
 globalThis.__ondaSystemTheme=()=>{};
 let requestedExpanded=state.expanded;
@@ -147,7 +145,6 @@ const viewTracks=()=>visibleLibraryTracks(viewTracksUnfiltered().filter(t=>!t.ex
 const isPlaying = () => !audio.paused && !audio.ended;
 
 function saveSettings() {
-  globalThis.OndaAndroid?.nativeLaunchConfigure?.(state.animations,state.launchAnimation,!!systemMotion.matches);
   // A session-only folder queue must not overwrite the last durable library bookmark.
   const previousSettings=(()=>{try{return JSON.parse(localStorage.getItem('onda:settings')||'{}');}catch{return {};}})();
   const ephemeral=!!deviceQueueSession||state.currentId?.startsWith('ext-');
@@ -157,7 +154,7 @@ function saveSettings() {
     favorites:[...state.favorites],trackOverrides,currentId:ephemeral?previousSettings.currentId:libraryLoaded?state.currentId:saved.currentId,
     queue:ephemeral?previousSettings.queue:libraryLoaded?durableIds(state.queue):saved.queue,baseQueue:ephemeral?previousSettings.baseQueue:libraryLoaded?durableIds(state.baseQueue):saved.baseQueue,shuffle:ephemeral?previousSettings.shuffle:libraryLoaded?state.shuffle:saved.shuffle,
     queueProvenance:ephemeral?previousSettings.queueProvenance:libraryLoaded?manualQueueSnapshot(durableIds(state.queue),state.manualQueueIds):saved.queueProvenance,
-    volume:sound.volume,muted:sound.muted,repeat:state.repeat,layoutMode:'expanded',animations:state.animations,launchAnimation:state.launchAnimation,iconCascade:state.iconCascade,autoAddDevice:state.autoAddDevice,normalize:state.normalize!==false,swipeTabs:state.swipeTabs,
+    volume:sound.volume,muted:sound.muted,repeat:state.repeat,layoutMode:'expanded',animations:state.animations,iconCascade:state.iconCascade,autoAddDevice:state.autoAddDevice,normalize:state.normalize!==false,swipeTabs:state.swipeTabs,
     barCollapsed:state.barCollapsed,homePlaylistId:state.homePlaylistId,theme:state.theme,themeVersion:3,equalizer:state.equalizer,coverStyle:playerView.coverStyle,lyricsOpen:playerView.lyricsOpen,dynamicBackground:state.dynamicBackground
   })); } catch {}
 }
@@ -1160,8 +1157,8 @@ function updateSettingsPanel() {
   if(summary)summary.textContent=`${linked} arquivos vinculados · ${legacyCount} faixas ainda têm cópias antigas${legacyBytes?' · '+(legacyBytes/1048576).toFixed(1)+' MB em cópias antigas':''}. Localize os originais para liberar espaço. Se uma cópia estiver tocando, a liberação termina ao trocar de faixa.`;
 
   $('settings-animations').checked=state.animations;
-  $('settings-launch').checked=state.launchAnimation;$('settings-cascade').checked=state.iconCascade;if($('settings-auto-add'))$('settings-auto-add').checked=state.autoAddDevice;
-  $('settings-launch').disabled=$('settings-cascade').disabled=!state.animations;
+  $('settings-cascade').checked=state.iconCascade;if($('settings-auto-add'))$('settings-auto-add').checked=state.autoAddDevice;
+  $('settings-cascade').disabled=!state.animations;
   $('settings-normalize').checked=state.normalize!==false;
   $('settings-swipe').checked=state.swipeTabs;
   $('settings-bar').checked=!state.barCollapsed;
@@ -1370,10 +1367,9 @@ function setupWorkspace() {
     state.animations=event.target.checked;document.body.classList.toggle('reduce-motion',!state.animations);
     if(modeAnimation){modeAnimation.cancel();modeAnimation=null;modeSerial++;applyExpanded(requestedExpanded,{focus:false});}
     playerLayout?.refreshMotion();waveVisualizer?.refresh();playerModes?.refresh();if(state.animations)logoGreeting.greet();else logoGreeting.reset();
-    $('settings-launch').disabled=$('settings-cascade').disabled=!state.animations;saveSettings();
+    $('settings-cascade').disabled=!state.animations;saveSettings();
   });
-  // 2026: abertura e entrada dos ícones, cada uma desligável (dependem de Animações e gracejos).
-  $('settings-launch').addEventListener('change',event=>{state.launchAnimation=event.target.checked;saveSettings();});
+  // Existing icon preference remains stored for compatibility.
   $('settings-cascade').addEventListener('change',event=>{state.iconCascade=event.target.checked;saveSettings();});
   // 2026: nada entra na biblioteca sozinho, a não ser que a pessoa ligue isto.
   $('settings-auto-add')?.addEventListener('change',event=>{state.autoAddDevice=event.target.checked;saveSettings();globalThis.OndaAndroid?.configureCatalogDiscovery?.(state.autoAddDevice);if(state.autoAddDevice)welcomeControls?.autoScan?.(true);});
@@ -1695,22 +1691,16 @@ loadingVersion=0;
 offlineControls=setupOffline({notify:toast,getLibrarySummary:()=>({loaded:libraryLoaded,saved:savedTrackIds.size,linked:state.tracks.filter(track=>track.nativeSource).length,temporary:state.tracks.filter(track=>!track.demo && !savedTrackIds.has(track.id)).length})});
 // 0.14.15.2: nome da música numa linha; se for longo, rola e espera 6,5 s no começo.
 bindMarquee($('expanded-title'),{active:()=>state.expanded,motion:motionAllowed,watch:$('expanded-player')});
-const cascadeAllowed=()=>motionAllowed()&&state.iconCascade;
-const launchIntro=setupLaunchIntro({dialog:$('launch-intro'),button:$('launch-enter'),nativeSettings:()=>({animations:state.animations,launch:state.launchAnimation}),motionEnabled:()=>motionAllowed()&&state.launchAnimation,systemMotion,
-  // O app aparece por baixo enquanto a abertura sai (só transform/opacity): em cascata, ou num único movimento.
-  reveal:()=>{if(!cascadeAllowed()||!cascadeIn())$('navigation-swipe').animate?.([{opacity:0,transform:'translateY(18px) scale(.985)'},{opacity:1,transform:'none'}],{duration:520,easing:'cubic-bezier(.16,1,.3,1)'});}});
-// Sem abertura, a entrada dos ícones acontece sozinha no primeiro quadro.
-if(!globalThis.OndaAndroid?.nativeLaunchAvailable?.()&&!launchIntro.active&&cascadeAllowed()&&!document.hidden)(globalThis.requestAnimationFrame||setTimeout)(()=>cascadeIn());
 dbReady=restoreLibrary();
 // Readiness is data + final web frame + (when active) the first native Home draw.
 // No timer releases an unprepared Home; WebView confirms its own visual frame on Android.
-if(globalThis.OndaAndroid?.nativeLaunchAvailable?.()){
+if(typeof globalThis.OndaAndroid?.startupReady==='function'){
   Promise.resolve(dbReady).then(()=>document.fonts?.ready).then(()=>{
     requestAnimationFrame(()=>requestAnimationFrame(()=>{
       const needsHome=document.body.classList.contains('native-home-owned')&&document.body.dataset.section==='home'&&!document.querySelector('dialog[open],#expanded-player.is-expanded');
-      globalThis.OndaAndroid.nativeLaunchReady(needsHome);
+      globalThis.OndaAndroid.startupReady(needsHome);
     }));
-  }).catch(error=>console.error('Onda Launch readiness',error));
+  }).catch(error=>console.error('Onda startup readiness',error));
 }
 // 0.14.15.2: "Abrir com Onda" — o Android entrega o arquivo; áudio toca no player, vídeo no player de vídeo.
 async function handleExternalOpen(){
@@ -1718,7 +1708,6 @@ async function handleExternalOpen(){
   if(!raw)return;let record;try{record=JSON.parse(raw);}catch{return;}
   if(record.error){toast(record.error);return;}
   await dbReady;
-  launchIntro?.finish?.();
   if(record.kind==='video'){openVideo({id:record.id,title:record.title||record.fileName,url:`native-media/${record.id}`,artwork:`native-thumb/${record.id}.jpg`,duration:record.duration,format:record.format,fileSize:record.fileSize,storageLabel:'Aberto de outro app'});return;}
   const track={...record,title:record.title||record.fileName||'Arquivo',artist:record.artist||'Aberto de outro app',album:record.album||'',url:`native:${record.id}`,artwork:record.hasArt?`native-art/${record.id}.jpg`:'assets/local-orbita.svg',external:true};
   const index=state.tracks.findIndex(t=>t.id===track.id);if(index>=0)state.tracks[index]=track;else state.tracks.push(track);
@@ -1773,7 +1762,7 @@ for(const kind of ['compact','large'])document.getElementById('pin-widget-'+kind
   if(!globalThis.OndaAndroid?.requestWidget?.(kind))toast('Na tela inicial do Android, abra Widgets e procure ONDA Player.',6500);
 });
 musicDiscoveryControls=setupMusicDiscovery({ready:()=>dbReady,getTracks:()=>state.tracks,fingerprint:trackFingerprint,onConfirm:addIdentifiedTracks,notify:toast});
-welcomeControls=setupWelcome({getTracks:()=>state.tracks,discovery:musicDiscoveryControls,autoAdd:()=>state.autoAddDevice,explorer:{device:()=>globalThis.__ondaExplorerDevice?.(),folders:()=>globalThis.__ondaExplorerAuthorize?.()},notify:toast,launch:launchIntro});
+welcomeControls=setupWelcome({getTracks:()=>state.tracks,discovery:musicDiscoveryControls,autoAdd:()=>state.autoAddDevice,explorer:{device:()=>globalThis.__ondaExplorerDevice?.(),folders:()=>globalThis.__ondaExplorerAuthorize?.()},notify:toast});
 
 globalThis.__ondaChooseNativeFiles=()=>musicDiscoveryControls?.chooseNativeFiles({allFormats:true});
 document.getElementById('android-link-originals')?.addEventListener('click',()=>{

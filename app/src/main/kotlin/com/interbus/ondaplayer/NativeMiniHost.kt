@@ -35,12 +35,12 @@ class NativeMiniHost(private val activity:MainActivity,root:FrameLayout,private 
     private var collapsed by mutableStateOf(preferences.getBoolean("miniCollapsed",false))
     private val view=ComposeView(activity).apply{id=R.id.onda_miniplayer_native;visibility=View.GONE;setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)}
     init {root.addView(view,FrameLayout.LayoutParams(1,1));view.setContent{
-        val playback=observeNativePlayer(activity,presentationActive&&!SmoothPlayerHandoff.expanded)
+        val playback=observeNativePlayer(activity,presentationActive&&!SmoothPlayerHandoff.expanded&&!collapsed)
         val visual=rememberPlayerVisual(activity,playback,256)
         val art=visual.frame.art
         val previous=playback.previousTrack()
-        val previousArt=rememberPreparedTrackArt(activity,previous,768)
-        val nextArt=rememberPreparedTrackArt(activity,playback.next,768)
+        val previousArt=rememberPreparedTrackArt(activity,previous,256)
+        val nextArt=rememberPreparedTrackArt(activity,playback.next,256)
         val motion=smoothMotion(allowMotion)&&presentationActive&&!SmoothPlayerHandoff.expanded
 
         val palette=OndaPalette.forTheme(theme)
@@ -67,7 +67,7 @@ class NativeMiniHost(private val activity:MainActivity,root:FrameLayout,private 
         }
         presentationActive=active
         view.visibility=if(active)View.VISIBLE else View.GONE
-    }.onFailure{view.visibility=View.GONE}}}
+    }.onFailure{presentationActive=false;view.visibility=View.GONE}}}
     fun destroy(){view.disposeComposition()}
 }
 

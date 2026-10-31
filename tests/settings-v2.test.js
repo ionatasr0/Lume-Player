@@ -7,9 +7,9 @@ import {setupComposeSettings,setupSettingsV2,cleanHotbar,applyHotbar,writeContro
 const html=readFileSync(new URL('../app/src/main/assets/www/index.html',import.meta.url),'utf8');
 
 test('Configurações 2.0 keeps every older WebView control as the storage of its preference',()=>{
-  for(const id of ['settings-theme','settings-cover-style','settings-background','settings-animations','settings-launch','settings-cascade','settings-swipe','settings-normalize','settings-name','settings-welcome','settings-auto-add','settings-library-scope','library-engine-automatic','library-engine-recursive'])
+  for(const id of ['settings-theme','settings-cover-style','settings-background','settings-animations','settings-cascade','settings-swipe','settings-normalize','settings-name','settings-welcome','settings-auto-add','settings-library-scope','library-engine-automatic','library-engine-recursive'])
     assert.match(html,new RegExp(`id="${id}"`),id);
-  assert.deepEqual(Object.keys(WEB_DEFAULTS).sort(),['animations','autoAdd','background','cascade','coverStyle','launch','libAuto','normalize','recursive','scope','swipe','theme','welcome']);
+  assert.deepEqual(Object.keys(WEB_DEFAULTS).sort(),['animations','autoAdd','background','cascade','coverStyle','libAuto','normalize','recursive','scope','swipe','theme','welcome']);
   assert.ok(!('name' in WEB_DEFAULTS),'a reset keeps the person\'s name');
 });
 

@@ -21,7 +21,7 @@ import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.Alignment
-import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.draw.clip
@@ -45,12 +45,13 @@ import kotlin.math.roundToInt
 /** Single content viewport. WebView retains chrome, all routes and the single audio session. */
 class ComposeHomeHost(private val activity: ComponentActivity, root: FrameLayout, private val web: WebView) {
     private var model by mutableStateOf<JSONObject?>(null)
-    private var onFirstDraw: Runnable? = null
-    private var firstDrawSent = false
-    fun setOnFirstDraw(callback: Runnable) { onFirstDraw = callback }
+    private var onContentReady: Runnable? = null
+    private var contentReadySent = false
+    fun setOnContentReady(callback: Runnable) { onContentReady = callback }
     private var latestRevision = 0
     private val tabMotion=NativeTabMotion()
     private var failed by mutableStateOf(false)
+    private var presentationActive by mutableStateOf(false)
     private val compose = ComposeView(activity).apply {
         id = R.id.onda_compose_home
         setBackgroundColor(android.graphics.Color.TRANSPARENT)
@@ -60,12 +61,17 @@ class ComposeHomeHost(private val activity: ComponentActivity, root: FrameLayout
     private val view=HomeContentViewport(activity).apply{addView(compose,FrameLayout.LayoutParams(-1,-1));visibility=View.GONE}
     init {
         root.addView(view, FrameLayout.LayoutParams(1, 1))
-        compose.setContent { if(failed)Column(Modifier.fillMaxSize().background(Color.Black).padding(24.dp),verticalArrangement=Arrangement.Center){PlayerText("Não foi possível carregar a Home",Color.White,18);PlayerToolButton("Tentar novamente",Color.White){action("retry")}} else model?.let { value ->
-            Box(Modifier.drawWithContent {
-                drawContent()
-                if (!firstDrawSent) { firstDrawSent=true; compose.post { onFirstDraw?.run() } }
-            }) { Home(value, ::action) }
-        } }
+        compose.setContent {
+            Box(Modifier.onGloballyPositioned {
+                if (!contentReadySent && (model != null || failed)) {
+                    contentReadySent = true
+                    compose.post { onContentReady?.run() }
+                }
+            }) {
+                if(failed)Column(Modifier.fillMaxSize().background(Color.Black).padding(24.dp),verticalArrangement=Arrangement.Center){PlayerText("Não foi possível carregar a Home",Color.White,18);PlayerToolButton("Tentar novamente",Color.White){action("retry")}}
+                else model?.let { value -> Home(value, presentationActive, ::action) }
+            }
+        }
     }
     fun update(raw: String) {
         if (raw.length > 65536) { fail(); return }
@@ -100,6 +106,7 @@ class ComposeHomeHost(private val activity: ComponentActivity, root: FrameLayout
                         model = value
                     }
                 }
+                presentationActive = active
                 view.visibility = if (active) View.VISIBLE else View.GONE
                 tabMotion.update(compose,active,value.optJSONObject("transition"))
                 web.evaluateJavascript("window.__ondaComposeHomeAck?.($revision,$active)", null)
@@ -127,7 +134,7 @@ private fun color(raw: String): Color {
     return if(parts.size>=3) Color(parts[0]/255f,parts[1]/255f,parts[2]/255f,parts.getOrElse(3){1f}) else Color(AndroidColor.parseColor(raw))
 }
 @OptIn(ExperimentalFoundationApi::class)
-@Composable internal fun Home(data: JSONObject, action: (String,String)->Unit) {
+@Composable internal fun Home(data: JSONObject, active: Boolean = true, action: (String,String)->Unit) {
     val colors = data.getJSONArray("colors")
     val palette = remember(colors.toString()) { (0 until colors.length()).map { color(colors.getString(it)) } }
     val bg=palette[0]; val text=palette[1]; val surface=palette[2]; val folder=palette[3]; val border=palette[4]; val brand=palette[5]
@@ -145,7 +152,7 @@ private fun color(raw: String): Color {
             HomeHeader(text,surface,border,brand,header.optDouble("brandSize",26.0).toFloat().coerceIn(18f,40f)){action("search","")}
             Spacer(Modifier.height((header.optDouble("content",top+44.0).toFloat()-top-44f).coerceIn(0f,200f).dp))
             val welcome=data.optJSONObject("welcome")
-            if(welcome?.optBoolean("enabled")==true)HomeWelcome(welcome.optString("name"),text,palette[9],brand,Modifier.padding(top=4.dp))
+            if(welcome?.optBoolean("enabled")==true)HomeWelcome(welcome.optString("name"),text,palette[9],brand,Modifier.padding(top=4.dp),active)
         }
         // Configurações 2.0 › Onda Resumido: a simpler Home (continue, four entries, recent songs).
         val resumido=data.optJSONObject("resumido")?.takeIf{data.optString("style")=="resumido"}
@@ -248,9 +255,16 @@ internal object HomeGreeting{
         return "$weekday · ${phrase.getValue(period(hour))}"
     }
 }
-@Composable private fun HomeWelcome(name:String,text:Color,muted:Color,brand:Color,modifier:Modifier=Modifier){
+@Composable private fun HomeWelcome(name:String,text:Color,muted:Color,brand:Color,modifier:Modifier=Modifier,visible:Boolean=true){
     var now by remember{mutableStateOf(java.time.LocalDateTime.now())}
-    LaunchedEffect(Unit){while(true){kotlinx.coroutines.delay(60_000);now=java.time.LocalDateTime.now()}}
+    val activity = androidx.compose.ui.platform.LocalContext.current as? ComponentActivity
+    var started by remember { mutableStateOf(activity?.lifecycle?.currentState?.isAtLeast(androidx.lifecycle.Lifecycle.State.STARTED) == true) }
+    DisposableEffect(activity) {
+        val observer = androidx.lifecycle.LifecycleEventObserver { _, _ -> started = activity?.lifecycle?.currentState?.isAtLeast(androidx.lifecycle.Lifecycle.State.STARTED) == true }
+        activity?.lifecycle?.addObserver(observer)
+        onDispose { activity?.lifecycle?.removeObserver(observer) }
+    }
+    LaunchedEffect(visible,started){if(visible&&started)while(true){now=java.time.LocalDateTime.now();kotlinx.coroutines.delay(60_000)}}
     Column(modifier.fillMaxWidth().semantics(mergeDescendants=true){},verticalArrangement=Arrangement.spacedBy(6.dp)){
         BasicText(HomeGreeting.eyebrow(now.dayOfWeek,now.hour),style=TextStyle(color=muted,fontSize=12.sp,fontFamily=HomeFont,fontWeight=FontWeight.SemiBold,letterSpacing=3.sp),maxLines=1,overflow=TextOverflow.Ellipsis)
         BasicText(androidx.compose.ui.text.buildAnnotatedString{append(HomeGreeting.title(name,now.hour));pushStyle(androidx.compose.ui.text.SpanStyle(color=brand));append("!");pop()},

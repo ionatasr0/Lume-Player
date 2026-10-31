@@ -98,7 +98,7 @@ internal class LibraryArtwork(private val context:android.content.Context,privat
                     }else{
                         val result=CompletableDeferred<String>();webImages[key]=result;request(key)
                         val data=try{withTimeoutOrNull(5000){result.await()}}finally{webImages.remove(key)}
-                        withContext(Dispatchers.IO){runCatching{data?.substringAfter("base64,","")?.takeIf{it.isNotEmpty()}?.let{android.util.Base64.decode(it,android.util.Base64.DEFAULT)}?.let{BitmapFactory.decodeByteArray(it,0,it.size)}}.getOrNull()}
+                        withContext(Dispatchers.IO){runCatching{data?.substringAfter("base64,","")?.takeIf{it.isNotEmpty()}?.let{android.util.Base64.decode(it,android.util.Base64.DEFAULT)}?.let{decodeThumbnail(it)}}.getOrNull()}
                     }
                     bitmap?.asImageBitmap()?.also{cache.put(key,it)}
                 }
@@ -109,6 +109,9 @@ internal class LibraryArtwork(private val context:android.content.Context,privat
             val count=(waiters[key]?:1)-1
             if(count==0){waiters.remove(key);if(!task.isCompleted)task.cancel()}else waiters[key]=count
         }
+    }
+    companion object {
+        internal fun decodeThumbnail(bytes:ByteArray):android.graphics.Bitmap? = AudioArt.decode(bytes,192)
     }
     fun complete(key:String,data:String){webImages[key]?.complete(data)}
     fun clear(){pending.values.forEach{it.cancel()};pending.clear();webImages.values.forEach{it.cancel()};webImages.clear();cache.evictAll()}

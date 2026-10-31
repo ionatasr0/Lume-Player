@@ -74,7 +74,7 @@ test('welcome is optional: off by default, switch in Configurações, Início gr
   assert.equal(cleanProfile({welcomed:false}).enabled,false);
   const html=www('index.html'),welcome=www('android-welcome.js'),home=www('android-compose-home.js');
   assert.match(html,/id="settings-welcome" type="checkbox" role="switch"/);assert.match(html,/id="settings-welcome-open"/);
-  assert.match(welcome,/if\(profile\.welcomed\|\|!profile\.enabled\)return;/,'the reception never opens by itself when off');
+  assert.doesNotMatch(welcome,/maybeOpen|launch\?\.active/,'reception is opened only by an explicit Settings action');
   assert.match(welcome,/__ondaWelcomeState=\(\)=>\(\{enabled:profile\.enabled,name:profile\.name\}\)/);
   assert.match(home,/welcome:header\?\(win\.__ondaWelcomeState\?\.\(\)\|\|null\):null/);
   assert.match(home,/action==='search'\)doc\.getElementById\('home-search'\)/);

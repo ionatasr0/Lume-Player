@@ -62,7 +62,6 @@ function init(){
  assert.equal(await page.evaluate(()=>JSON.stringify(window.commands)),beforeDetails.commands);
  assert.equal(await page.evaluate(()=>localStorage.getItem('onda:settings')),beforeDetails.settings);
  // Existing settings keep working.
- await page.locator('#settings-launch').evaluate(e=>e.click());assert.equal(await page.locator('#settings-launch').isChecked(),false);await page.locator('#settings-launch').evaluate(e=>e.click());
  await page.evaluate(()=>{const s=document.getElementById('settings-theme');s.value='light';s.dispatchEvent(new Event('change'));});assert.equal(await page.evaluate(()=>document.documentElement.dataset.theme),'light');
  assert.deepEqual(errors,[]);console.log('Settings:',results.length,'theme/viewport combinations; app card, about links, device info, copy, FAQ and existing settings passed');
  }catch(e){console.error(e);process.exitCode=1;}finally{await browser?.close();server.close();}})();

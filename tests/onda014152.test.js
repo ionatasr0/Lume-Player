@@ -51,18 +51,10 @@ test('deslizar entre telas: a tela segue o dedo, resiste na borda e volta ao lug
   assert.match(www('android-fluid.css'),/#navigation-swipe\{touch-action:pan-y pinch-zoom\}/);
 });
 
-test('abertura começa no primeiro quadro e o app aparece por baixo',()=>{
-  const html=www('index.html');
-  assert.ok(html.indexOf('<dialog id="launch-intro"')<html.indexOf('<script src="android-launch-early.js"></script>'));
-  assert.ok(html.indexOf('android-launch-early.js')<html.indexOf('<div class="app-shell"'),'logo no começo do body');
-  assert.match(www('android-launch-early.js'),/settings\.animations===false/);assert.match(www('android-launch-early.js'),/prefers-reduced-motion: reduce/);
-  assert.match(www('android-launch.js'),/const early=dialog\.open&&Number\.isFinite\(startedAt\);/);
-  // 2026: o app aparece em cascata (ou num único movimento, se a entrada dos ícones estiver desligada).
-  assert.match(www('app.js'),/reveal:\(\)=>\{if\(!cascadeAllowed\(\)\|\|!cascadeIn\(\)\)\$\('navigation-swipe'\)\.animate/);
-  // A abertura anima só transform/opacity: nada de traço desenhado (stroke-dashoffset) nem blur.
-  const launch=www('android-launch.css');assert.match(launch,/@keyframes onda-launch-run\{to\{transform:translateX\(-50%\)\}\}/);
-  assert.doesNotMatch(launch+www('android-fluid.css'),/stroke-dashoffset|filter:blur|onda-launch-draw/);
-  assert.match(www('android-launch-early.js'),/settings\.launchAnimation===false/);
+test('abertura vai direto à Home sem recursos de introdução',()=>{
+  assert.doesNotMatch(www('index.html'),/launch-intro|android-launch/);
+  assert.doesNotMatch(www('app.js'),/setupLaunchIntro|launchIntro|nativeLaunch/);
+  assert.match(www('app.js'),/startupReady/);
 });
 
 test('Vídeos e "Abrir com Onda": tipos aceitos, vídeo à parte da música e áudio de fora fora da biblioteca',()=>{

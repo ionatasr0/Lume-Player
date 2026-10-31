@@ -27,13 +27,11 @@ function init(){
  const results=[];
  for(const theme of ['dark','classic','light']){
   await page.evaluate(theme=>{const s=JSON.parse(localStorage.getItem('onda:settings'));Object.assign(s,{theme,animations:true,launchAnimation:true,iconCascade:false});localStorage.setItem('onda:settings',JSON.stringify(s));},theme);
-  await page.reload();await page.waitForFunction(()=>window.OndaLabs);assert.equal(await page.locator('#launch-intro').isVisible(),true);
-  const names=await page.locator('#launch-intro').evaluate(e=>e.getAnimations({subtree:true}).map(a=>{a.pause();a.currentTime=1000;return a.animationName;}));
-  for(const part of ['fall','land','fill','ring','drop','sign'])assert.ok(names.includes('onda-launch-'+part),theme+'/'+part);
-  assert.equal(await page.locator('.launch-water').count(),1);assert.equal(await page.locator('.launch-ring').count(),3);assert.equal(await page.locator('.launch-drop').count(),4);
-  assert.equal(await page.locator('.launch-sign').textContent(),'JoojDevs');
-  await page.screenshot({path:path.join(out,theme+'.png')});await page.locator('#launch-enter').click();assert.equal(await page.locator('#launch-intro').isVisible(),false);results.push({theme,animations:names});
+  await page.reload();await page.waitForFunction(()=>window.OndaLabs);
+  assert.equal(await page.locator('#launch-intro').count(),0);
+  assert.equal(await page.locator('#home-screen').isVisible(),true);
+  await page.screenshot({path:path.join(out,theme+'.png')});results.push({theme,introduction:false});
  }
- await page.emulateMedia({reducedMotion:'reduce'});await page.reload();await page.waitForFunction(()=>window.OndaLabs);assert.equal(await page.locator('#launch-intro').isVisible(),false);
- assert.deepEqual(errors,[]);console.log(JSON.stringify({waterSplash:true,themes:results.length,reducedMotionRespected:true,errors},null,2));await context.close();
+ await page.emulateMedia({reducedMotion:'reduce'});await page.reload();await page.waitForFunction(()=>window.OndaLabs);assert.equal(await page.locator('#launch-intro').count(),0);
+ assert.deepEqual(errors,[]);console.log(JSON.stringify({directHome:true,themes:results.length,reducedMotionRespected:true,errors},null,2));await context.close();
  }catch(e){console.error(e);process.exitCode=1;}finally{await browser?.close();server.close();}})();
