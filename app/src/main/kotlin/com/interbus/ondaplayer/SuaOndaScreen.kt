@@ -35,22 +35,23 @@ import org.json.JSONObject
 private val SuaFont=FontFamily(Font(R.font.inter,FontWeight.Normal,variationSettings=FontVariation.Settings(FontVariation.weight(400))),Font(R.font.inter,FontWeight.SemiBold,variationSettings=FontVariation.Settings(FontVariation.weight(600))),Font(R.font.inter,FontWeight.Bold,variationSettings=FontVariation.Settings(FontVariation.weight(700))))
 private val SuaTitle=FontFamily(Font(R.font.inter_tight,FontWeight.ExtraBold,variationSettings=FontVariation.Settings(FontVariation.weight(800))))
 @Composable private fun SText(value:String,color:Color,size:Int=13,bold:Boolean=false,modifier:Modifier=Modifier,lines:Int=Int.MAX_VALUE,title:Boolean=false){
-    BasicText(value,modifier,style=TextStyle(color=color,fontSize=size.sp,lineHeight=(size*1.4f).sp,fontFamily=if(title)SuaTitle else SuaFont,fontWeight=if(title)FontWeight.ExtraBold else if(bold)FontWeight.Bold else FontWeight.Normal,letterSpacing=if(size>=28)(-.8).sp else 0.sp),maxLines=lines,overflow=TextOverflow.Ellipsis)
+    BasicText(value,modifier,style=TextStyle(color=color,fontSize=size.sp,lineHeight=(size*(if(size>=28)1.12f else 1.4f)).sp,fontFamily=if(title)SuaTitle else SuaFont,fontWeight=if(title)FontWeight.ExtraBold else if(bold)FontWeight.Bold else FontWeight.Normal,letterSpacing=if(size>=28)(-.8).sp else 0.sp),maxLines=lines,overflow=TextOverflow.Ellipsis)
 }
 
 /** Port of the existing 760px statistics page: same sections, labels, dimensions, cards and rankings. */
 @Composable internal fun SuaOndaScreen(state:SuaOndaState,theme:String,action:(String)->Unit) {
     val p=OndaPalette.forTheme(theme);val bg=Color(p.background);val panel=Color(p.surface);val text=Color(p.text);val muted=Color(p.text2);val brand=Color(p.brand);val border=Color(p.border)
+    val selectedFill=when(OndaTheme.clean(theme)){"light"->Color(0xffdedede);"classic"->Color(0xff2b4836);else->Color(0xff26262a)}
     val data=state.data;val report=data?.report;val catalog=data?.catalog.orEmpty();val playable=data?.playable.orEmpty()
     val list=rememberLazyListState()
     LaunchedEffect(state.period){list.scrollToItem(0)}
     Box(Modifier.fillMaxSize().background(bg).testTag("sua-onda-native"),contentAlignment=Alignment.TopCenter){
-        LazyColumn(state=list,modifier=Modifier.fillMaxHeight().widthIn(max=760.dp).fillMaxWidth(),contentPadding=PaddingValues(start=20.dp,end=20.dp,top=18.dp,bottom=36.dp)){
+        LazyColumn(state=list,modifier=Modifier.fillMaxHeight().widthIn(max=760.dp).fillMaxWidth().testTag("sua-onda-list"),contentPadding=PaddingValues(start=20.dp,end=20.dp,top=18.dp,bottom=36.dp)){
             item("header","header"){
                 Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(14.dp),verticalAlignment=Alignment.Top){
                     Box(Modifier.padding(top=4.dp)){PlayerIcon("down","Voltar",text,44){action("close")}}
                     Column(Modifier.weight(1f)){
-                        SText("SUAS ESTATÍSTICAS",muted,11,true)
+                        BasicText("SUAS ESTATÍSTICAS",style=TextStyle(color=muted,fontSize=11.sp,lineHeight=15.sp,fontFamily=SuaFont,fontWeight=FontWeight.SemiBold,letterSpacing=1.6.sp))
                         BasicText(buildAnnotatedString{append("Sua Onda");pushStyle(SpanStyle(color=brand));append(".");pop()},Modifier.semantics{heading()},style=TextStyle(color=text,fontSize=34.sp,fontFamily=SuaTitle,fontWeight=FontWeight.ExtraBold,letterSpacing=(-1).sp))
                         SText("Cada minuto tem uma trilha sonora.",muted,modifier=Modifier.padding(top=6.dp))
                     }
@@ -60,7 +61,7 @@ private val SuaTitle=FontFamily(Font(R.font.inter_tight,FontWeight.ExtraBold,var
                 LazyRow(Modifier.padding(top=22.dp,bottom=16.dp),horizontalArrangement=Arrangement.spacedBy(6.dp)){
                     items(SuaOndaFormat.periods,key={it.first}){(id,label)->
                         val selected=state.period==id;val shape=RoundedCornerShape(50)
-                        Box(Modifier.heightIn(min=38.dp).clip(shape).background(if(selected)brand.copy(alpha=.14f) else Color.Transparent).border(1.dp,if(selected)Color.Transparent else border,shape)
+                        Box(Modifier.heightIn(min=38.dp).clip(shape).background(if(selected)selectedFill else Color.Transparent).border(1.dp,if(selected)Color.Transparent else border,shape)
                             .clickable(enabled=!state.clearing,role=Role.Tab){action("period:$id")}.semantics{this.selected=selected}.padding(horizontal=16.dp,vertical=10.dp)){
                             SText(label,if(selected)brand else muted,bold=selected)
                         }
@@ -86,7 +87,7 @@ private val SuaTitle=FontFamily(Font(R.font.inter_tight,FontWeight.ExtraBold,var
                         if(!empty&&bars.isNotEmpty())Row(Modifier.fillMaxWidth().padding(top=18.dp).height(96.dp).semantics(mergeDescendants=true){contentDescription="Tempo ouvido por ${if(report.period=="year"||report.period=="all")"mês" else "dia"}"},horizontalArrangement=Arrangement.spacedBy(3.dp),verticalAlignment=Alignment.Bottom){
                             bars.forEach{bar->Column(Modifier.weight(1f).fillMaxHeight(),verticalArrangement=Arrangement.Bottom,horizontalAlignment=Alignment.CenterHorizontally){
                                 Box(Modifier.widthIn(max=22.dp).fillMaxWidth().height((76f*bar.height).coerceAtLeast(2f).dp).clip(RoundedCornerShape(4.dp)).background(brand.copy(alpha=if(bar.current)1f else .38f)))
-                                SText(bar.label,muted,9,modifier=Modifier.height(19.dp).padding(top=5.dp),lines=1)
+                                SText(bar.label,muted,9,modifier=Modifier.height(19.dp).padding(top=5.dp).wrapContentWidth(unbounded=true),lines=1)
                             }}
                         }
                     }

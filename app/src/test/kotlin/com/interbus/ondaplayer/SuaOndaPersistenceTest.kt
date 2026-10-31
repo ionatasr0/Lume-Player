@@ -35,7 +35,9 @@ class SuaOndaPersistenceTest {
         assertEquals(before,stats.snapshot("all").toString())
         assertEquals(history,NativeSessionStore.listeningHistory(context).toString())
         assertEquals(playlist,library.playlist("playlist-kept")!!.toString())
-        assertTrue(context.getDatabasePath("onda-sua-onda.db").isFile)
+        val index=org.robolectric.util.ReflectionHelpers.getField<android.database.sqlite.SQLiteOpenHelper>(stats,"index")
+        assertEquals("onda-sua-onda.db",index.databaseName)
+        assertEquals(1,index.readableDatabase.version)
         repository.clear()
         val empty=repository.read("all").report
         assertEquals(0L,empty.totalMs);assertEquals(0L,empty.plays);assertTrue(empty.history.isEmpty())

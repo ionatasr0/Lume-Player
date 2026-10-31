@@ -24,10 +24,13 @@ class SuaOndaScreenTest {
     @get:Rule val ui=createAndroidComposeRule<OndaComposeLabActivity>()
     private fun state()=SuaOndaState().apply {
         loading=false
+        val today=java.time.LocalDate.now()
+        val weights=(1..today.dayOfMonth).associateWith{it%7+1}
+        val series=weights.mapKeys{today.year*10000+today.monthValue*100+it.key}.mapValues{(42*3_600_000L+18*60_000L)*it.value/weights.values.sum()}
         data=SuaOndaData(SuaOndaReport(totalMs=42*3_600_000L+18*60_000L,plays=123,distinctTracks=8,allMs=80*3_600_000L,
             tracks=listOf(SuaSong("a","Minha música","Meu artista",120_000,12),SuaSong("unavailable","Faixa indisponível","Outro artista",30_000,1)),
             artists=listOf(SuaRank("Meu artista","a",120_000,12)),albums=listOf(SuaRank("Meu álbum","a",120_000,12,"Meu artista")),
-            history=listOf(SuaSong("a","Minha música","Meu artista",120_000,1,System.currentTimeMillis()))),emptyMap(),setOf("a"))
+            history=listOf(SuaSong("a","Minha música","Meu artista",120_000,1,System.currentTimeMillis())),series=series),emptyMap(),setOf("a"))
     }
     private fun surface(state:SuaOndaState,theme:State<String>,action:(String)->Unit):ComposeView {
         lateinit var view:ComposeView
@@ -51,16 +54,19 @@ class SuaOndaScreenTest {
         for(t in listOf("dark","light","classic")){ui.runOnIdle{theme.value=t};capture(view,t)}
         ui.onNodeWithText("Semana").performClick();ui.waitForIdle()
         assertEquals("period:week",actions.last());ui.onNodeWithText("Semana").assertIsSelected()
-        ui.onNodeWithText("Seu histórico").performScrollTo().assertExists()
+        ui.onNodeWithTag("sua-onda-list").performScrollToNode(hasText("Seu histórico"))
+        ui.onNodeWithText("Seu histórico").assertExists()
         capture(view,"history")
     }
     @Test fun rankedPlayAndExplicitDestructiveConfirmationAreNative(){
         val s=state();val actions=mutableListOf<String>();var erased=0
         surface(s,mutableStateOf("dark")){v->actions.add(v);when(v){"confirm"->s.confirm=true;"keep"->s.confirm=false;"erase"->erased++}}
-        ui.onNodeWithText("Suas músicas").performScrollTo()
-        ui.onNode(hasClickAction() and hasText("Minha música")).performScrollTo().performClick()
+        ui.onNodeWithTag("sua-onda-list").performScrollToNode(hasText("Suas músicas"))
+        ui.onNodeWithTag("sua-onda-list").performScrollToNode(hasClickAction() and hasText("Minha música"))
+        ui.onNode(hasClickAction() and hasText("Minha música")).performClick()
         assertEquals("play:a",actions.last())
-        ui.onNodeWithText("Apagar histórico e estatísticas").performScrollTo().performClick()
+        ui.onNodeWithTag("sua-onda-list").performScrollToNode(hasText("Apagar histórico e estatísticas"))
+        ui.onNodeWithText("Apagar histórico e estatísticas").performClick()
         assertEquals(0,erased)
         ui.onNodeWithText("Apagar sua história musical?").assertExists()
         ui.onNodeWithText("Manter").performClick();assertEquals(0,erased)
@@ -71,7 +77,8 @@ class SuaOndaScreenTest {
         val s=state();s.period="year"
         val view=surface(s,mutableStateOf("light")){}
         ui.onNodeWithText("Ano").assertIsSelected();capture(view,"landscape")
-        ui.onNodeWithText("Apagar histórico e estatísticas").performScrollTo().assertIsDisplayed()
+        ui.onNodeWithTag("sua-onda-list").performScrollToNode(hasText("Apagar histórico e estatísticas"))
+        ui.onNodeWithText("Apagar histórico e estatísticas").assertIsDisplayed()
         assertEquals("year",s.period)
     }
     @Test fun emptyPeriodDoesNotInventHistory(){
