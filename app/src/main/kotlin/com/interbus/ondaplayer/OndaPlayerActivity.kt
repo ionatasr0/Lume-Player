@@ -98,7 +98,8 @@ class OndaPlayerActivity:ComponentActivity() {
         val previous=playback.previousTrack()
         val previousArt=rememberPreparedTrackArt(this@OndaPlayerActivity,previous,768)
         val nextArt=rememberPreparedTrackArt(this@OndaPlayerActivity,playback.next,768)
-        val style=intent.getStringExtra("background")?:"dynamic"
+        // Novo Onda: the blurred "Dinâmico" background is gone; a saved Dinâmico shows as Reduzido.
+        val style=(intent.getStringExtra("background")?:"reduced").let{if(it=="off")"off" else "reduced"}
         // Onda Agora: the same player, with the Onda green on play and a wave under the cover.
         val agora=remember{OndaSettings.choice(this@OndaPlayerActivity,OndaSettings.HOME_STYLE)=="agora"}
         // Fundo do player: Dinâmico = capa desfocada; Reduzido = a cor da capa quase sólida; Desligado = a cor do tema.
@@ -126,7 +127,7 @@ class OndaPlayerActivity:ComponentActivity() {
                     "shuffle"->hub.command("shuffle_toggle")
                     "repeat"->hub.command("queue",JSONObject().put("repeat",when(playback.state.repeat){"off"->"all";"all"->"one";else->"off"}))
                     else->hub.command(action)
-                }},onSeek={if(!queueBlocking)hub.command("seek",JSONObject().put("position",it))},onClose={if(!queueBlocking)finish()},lyrics=if(lyricsOpen)tools.lyrics else null,coverStyle=intent.getStringExtra("coverStyle")?:"cover",previous=neighborFrame(previous,previousArt.art?.image,previousArt.ready),next=neighborFrame(playback.next,nextArt.art?.image,nextArt.ready),direction=playback.direction,source=SmoothPlayerHandoff.source,alreadyExpanded=playerShown,visualFrame=visual.frame,foreground=started,active=!queueBlocking,lyricsSpeed=playback.snapshot.optDouble("speed",1.0).toFloat(),lyricsAdvancing=started&&!queueBlocking&&playback.snapshot.optBoolean("playing")&&!playback.snapshot.optBoolean("buffering"),backdrop=backdrop,flat=style!="dynamic",agora=agora)
+                }},onSeek={if(!queueBlocking)hub.command("seek",JSONObject().put("position",it))},onClose={if(!queueBlocking)finish()},lyrics=if(lyricsOpen)tools.lyrics else null,coverStyle="cover" /* Novo Onda: no vinyl cover */,previous=neighborFrame(previous,previousArt.art?.image,previousArt.ready),next=neighborFrame(playback.next,nextArt.art?.image,nextArt.ready),direction=playback.direction,source=SmoothPlayerHandoff.source,alreadyExpanded=playerShown,visualFrame=visual.frame,foreground=started,active=!queueBlocking,lyricsSpeed=playback.snapshot.optDouble("speed",1.0).toFloat(),lyricsAdvancing=started&&!queueBlocking&&playback.snapshot.optBoolean("playing")&&!playback.snapshot.optBoolean("buffering"),backdrop=backdrop,flat=style!="dynamic",agora=agora)
             if(!queueOnly)SideEffect{playerShown=true}
             SmoothQueueLayer(queueTransition,motion,base){NativeQueueScreen(playback,text,base,intent.getStringExtra("origin")?:"Onda Player",{queueOpen=false},{action->when(action){
                 "shuffle"->hub.command("shuffle_toggle")

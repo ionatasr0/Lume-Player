@@ -230,12 +230,11 @@ internal object SettingsPages {
                 SSection(t("TEMA", "THEME", "TEMA"), listOf(
                     SItem.Seg(t("Tema", "Theme", "Tema"), when (s.webValue("theme", "dark")) { "light" -> t("Fundo claro, para o dia.", "Light background, for the day.", "Fondo claro, para el día."); "classic" -> t("O verde original do Onda.", "Onda's original green.", "El verde original de Onda."); else -> t("Preto puro: economiza bateria em telas OLED.", "Pure black: saves battery on OLED screens.", "Negro puro: ahorra batería en pantallas OLED.") },
                         listOf("light" to t("Branco", "White", "Blanco"), "dark" to t("Escuro OLED", "OLED dark", "Oscuro OLED"), "classic" to t("Clássico", "Classic", "Clásico")), s.webValue("theme", "dark")) { a.web("theme", it) },
-                    SItem.Seg(t("Capa no player", "Cover in the player", "Portada en el reproductor"), "", listOf("cover" to t("Capa do álbum", "Album cover", "Portada"), "vinyl" to t("Vinil", "Vinyl", "Vinilo")), s.webValue("coverStyle", "cover")) { a.web("coverStyle", it) },
-                    SItem.Seg(t("Fundo do player", "Player background", "Fondo del reproductor"), when (s.webValue("background", "dynamic")) {
-                        "reduced" -> t("A cor da capa, quase sólida.", "The cover's color, nearly solid.", "El color de la portada, casi sólido.")
-                        "off" -> t("A cor do tema, sem a capa.", "The theme color, no cover.", "El color del tema, sin portada.")
-                        else -> t("A capa desfocada atrás do player.", "The blurred cover behind the player.", "La portada desenfocada detrás del reproductor.")
-                    }, listOf("dynamic" to t("Dinâmico", "Dynamic", "Dinámico"), "reduced" to t("Reduzido", "Reduced", "Reducido"), "off" to t("Desligado", "Off", "Apagado")), s.webValue("background", "dynamic")) { a.web("background", it) }
+                    // Novo Onda: Dinâmico (capa desfocada) saiu; um Dinâmico salvo aparece como Reduzido.
+                    SItem.Seg(t("Fundo do player", "Player background", "Fondo del reproductor"), if (s.webValue("background", "reduced") == "off")
+                        t("A cor do tema, sem a capa.", "The theme color, no cover.", "El color del tema, sin portada.")
+                        else t("A cor da capa, quase sólida.", "The cover's color, nearly solid.", "El color de la portada, casi sólido."),
+                        listOf("reduced" to t("Reduzido", "Reduced", "Reducido"), "off" to t("Desligado", "Off", "Apagado")), if (s.webValue("background", "reduced") == "off") "off" else "reduced") { a.web("background", it) }
                 )),
                 SSection(t("ÍCONE DO APP", "APP ICON", "ICONO DE LA APP"), listOf(SItem.Block("app-icons", t("Ícone do app", "App icon", "Icono de la app"), "Original Smile Flow")),
                     note = t("A tela inicial pode levar alguns segundos para mostrar o ícone novo.", "The home screen may take a few seconds to show the new icon.", "La pantalla de inicio puede tardar unos segundos en mostrar el icono nuevo.")),

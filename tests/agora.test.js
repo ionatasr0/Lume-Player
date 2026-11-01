@@ -41,6 +41,11 @@ test('Onda Agora is a Home style wired end to end',()=>{
   assert.match(read('assets/www/android-compose-settings.js'),/const style='agora';/);
   assert.match(read('java/com/interbus/ondaplayer/MainActivity.java'),/composeHome\.back\(\)/,'back closes a list opened inside the Home');
   assert.doesNotMatch(read('kotlin/com/interbus/ondaplayer/ExpandedPlayerScreen.kt'),/AgoraWave\(/,'no wave in the player');
+  // No blurred Dinâmico background and no vinyl cover in the player; old saved values fall back.
+  const player=read('kotlin/com/interbus/ondaplayer/OndaPlayerActivity.kt');
+  assert.match(player,/if\(it=="off"\)"off" else "reduced"/);assert.match(player,/coverStyle="cover"/);
+  const settings=read('kotlin/com/interbus/ondaplayer/SettingsScreen.kt');
+  assert.doesNotMatch(settings,/"dynamic" to t\("Dinâmico"/);assert.doesNotMatch(settings,/"vinyl" to t\("Vinil"/);
   assert.match(read('assets/www/android-compose-home.js'),/__ondaAgoraAction/);
   assert.match(read('assets/www/android-compose-home.js'),/__ondaAgoraData/);
   assert.match(read('assets/www/app.js'),/globalThis\.__ondaAgoraAction=/);

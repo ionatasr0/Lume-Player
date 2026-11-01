@@ -247,3 +247,6 @@ Daqui em diante o Onda tem um Início só, o Agora. Os estilos Pastas, Clássico
   - "Padrão" volta a ordem original.
   - Fica salvo em `agoraSections`, `agoraCards2` e `agoraLibraryOpen`.
 - **Playlists de volta:** a página Playlists tem "Nova playlist" e cada playlist tem "Editar playlist". Os dois abrem o editor nativo. Ao salvar, o app volta ao Início e a lista é lida de novo.
+- **Player mais simples:** saíram o fundo **Dinâmico** (a capa desfocada) e a capa em **Vinil**.
+  - O fundo agora é Reduzido (a cor da capa) ou Desligado (a cor do tema).
+  - Quem tinha Dinâmico ou Vinil salvo passa a ver Reduzido e a capa do álbum.
