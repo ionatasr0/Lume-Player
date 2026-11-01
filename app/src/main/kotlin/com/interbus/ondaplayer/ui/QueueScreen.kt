@@ -19,13 +19,18 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.ui.zIndex
+import kotlin.math.roundToInt
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -55,11 +60,12 @@ fun QueueScreen(lib: Library?, onClose: () -> Unit) {
     val rowHeight = 68.dp
     val rowPx = with(LocalDensity.current) { rowHeight.toPx() }
 
-    // Ordem local durante o arraste; volta a seguir o player quando a fila muda.
-    var order by remember(now.upcoming) { mutableStateOf(now.upcoming) }
-    var dragged by remember { mutableStateOf<Int?>(null) }
+    // A lista não muda durante o arraste: só a linha arrastada e as vizinhas se deslocam.
+    // A mudança vai para o player uma vez, ao soltar — assim nenhuma música some.
+    val order = now.upcoming
+    var dragFrom by remember { mutableIntStateOf(-1) }
     var dragOffset by remember { mutableFloatStateOf(0f) }
-    var dragFrom by remember { mutableStateOf(-1) }
+    val dragTarget = if (dragFrom < 0) -1 else (dragFrom + (dragOffset / rowPx).roundToInt()).coerceIn(0, (order.size - 1).coerceAtLeast(0))
 
     val upcomingEntries = order.mapNotNull { idx -> now.queue.getOrNull(idx)?.let { idx to it } }
     val totalMs = upcomingEntries.sumOf { (_, e) -> e.id?.let { lib?.byId?.get(it)?.durationMs } ?: 0L }
@@ -129,53 +135,57 @@ fun QueueScreen(lib: Library?, onClose: () -> Unit) {
             }
 
             LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(bottom = 24.dp)) {
-                items(upcomingEntries, key = { it.first }) { (idx, entry) ->
-                    val isDragged = dragged == idx
+                itemsIndexed(upcomingEntries, key = { _, (idx, e) -> "$idx-${e.id}" }) { pos, (idx, entry) ->
+                    val isDragged = pos == dragFrom
+                    val shift = when {
+                        dragFrom < 0 || isDragged -> 0f
+                        dragFrom < dragTarget && pos in (dragFrom + 1)..dragTarget -> -rowPx
+                        dragTarget < dragFrom && pos in dragTarget until dragFrom -> rowPx
+                        else -> 0f
+                    }
+                    val animatedShift by animateFloatAsState(shift, tween(160), label = "shift")
                     QueueRow(
                         entry = entry,
                         height = rowHeight,
                         dragging = isDragged,
                         modifier = Modifier
+                            .zIndex(if (isDragged) 1f else 0f)
                             .graphicsLayer {
-                                translationY = if (isDragged) dragOffset else 0f
+                                translationY = if (isDragged) dragOffset else animatedShift
                                 shadowElevation = if (isDragged) 18f else 0f
-                            }
-                            .then(if (isDragged) Modifier else Modifier.animateItem()),
+                            },
                         onClick = { Playback.jumpTo(idx) },
                         onRemove = { Playback.removeAt(idx) },
-                        handle = if (!canReorder) Modifier else Modifier.pointerInput(idx) {
+                        handle = if (!canReorder) Modifier else Modifier.pointerInput(idx, pos) {
                             detectDragGesturesAfterLongPress(
                                 onDragStart = {
-                                    dragged = idx
-                                    dragFrom = order.indexOf(idx)
+                                    dragFrom = pos
                                     dragOffset = 0f
                                     haptics.performHapticFeedback(HapticFeedbackType.LongPress)
                                 },
                                 onDragEnd = {
-                                    val to = order.indexOf(idx)
-                                    if (dragFrom >= 0 && to >= 0 && to != dragFrom) {
-                                        val base = now.index + 1
-                                        Playback.moveItem(base + dragFrom, base + to)
+                                    val from = dragFrom
+                                    val to = (from + (dragOffset / rowPx).roundToInt()).coerceIn(0, order.lastIndex)
+                                    if (from >= 0 && to != from) {
+                                        val list = Playback.now?.upcoming.orEmpty()
+                                        val a = list.getOrNull(from)
+                                        val b = list.getOrNull(to)
+                                        if (a != null && b != null) Playback.moveItem(a, b)
                                     }
-                                    dragged = null
+                                    dragFrom = -1
                                     dragOffset = 0f
                                 },
                                 onDragCancel = {
-                                    order = now.upcoming
-                                    dragged = null
+                                    dragFrom = -1
                                     dragOffset = 0f
                                 },
                             ) { change, amount ->
                                 change.consume()
-                                dragOffset += amount.y
-                                val p = order.indexOf(idx)
-                                if (dragOffset > rowPx * 0.55f && p < order.lastIndex) {
-                                    order = order.toMutableList().apply { add(p + 1, removeAt(p)) }
-                                    dragOffset -= rowPx
-                                    haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                } else if (dragOffset < -rowPx * 0.55f && p > 0) {
-                                    order = order.toMutableList().apply { add(p - 1, removeAt(p)) }
-                                    dragOffset += rowPx
+                                val before = (dragOffset / rowPx).roundToInt()
+                                val min = -pos * rowPx
+                                val max = (order.lastIndex - pos) * rowPx
+                                dragOffset = (dragOffset + amount.y).coerceIn(min, max)
+                                if ((dragOffset / rowPx).roundToInt() != before) {
                                     haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                 }
                             }

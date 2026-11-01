@@ -3,6 +3,7 @@ package com.interbus.ondaplayer.ui
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -105,7 +106,8 @@ fun OndaApp(onRequestPermission: () -> Unit) {
                     val screenKey: Any = top ?: tab
                     AnimatedContent(
                         targetState = screenKey,
-                        transitionSpec = { fadeIn(tween(180)) togetherWith fadeOut(tween(120)) },
+                        // Troca de aba quase instantânea: a tela nova entra rápido e a antiga sai na hora.
+                        transitionSpec = { fadeIn(tween(110)) togetherWith ExitTransition.None },
                         label = "screen",
                         modifier = Modifier.fillMaxSize(),
                     ) { key ->

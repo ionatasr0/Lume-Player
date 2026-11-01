@@ -32,6 +32,10 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
@@ -64,24 +68,35 @@ fun GlassNavBar(tabs: List<OndaTab>, selected: OndaTab?, onSelect: (OndaTab) -> 
             .background(OndaColors.Glass)
             .border(1.dp, OndaColors.Line, RoundedCornerShape(32.dp))
             .padding(6.dp),
-        horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
     ) {
+        // Cada aba é um peso na linha: a ativa cresce para caber o nome. Uma mola rápida e sem
+        // quique anima só o peso (layout barato), e o nome entra com um fade curto.
         tabs.forEach { tab ->
             val active = tab == selected
+            val weight by animateFloatAsState(
+                if (active) 2.3f else 1f,
+                spring(dampingRatio = 1f, stiffness = 1600f),
+                label = "tabWeight",
+            )
+            val labelAlpha by animateFloatAsState(if (active) 1f else 0f, tween(if (active) 140 else 60), label = "tabLabel")
+            val bg by animateColorAsState(if (active) Color(0x1FFFFFFF) else Color.Transparent, tween(120), label = "tabBg")
             Row(
                 Modifier
+                    .weight(weight)
                     .height(52.dp)
                     .clip(RoundedCornerShape(26.dp))
-                    .background(if (active) Color(0x1FFFFFFF) else Color.Transparent)
-                    .clickable(onClickLabel = tab.label, role = Role.Tab) { onSelect(tab) }
-                    .animateContentSize(spring(stiffness = 500f))
-                    .padding(horizontal = 15.dp),
+                    .background(bg)
+                    .clickable(onClickLabel = tab.label, role = Role.Tab) { onSelect(tab) },
+                horizontalArrangement = Arrangement.Center,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Icon(tab.icon(), tab.label, Modifier.size(22.dp), tint = if (active) OndaColors.Text else OndaColors.Soft)
-                AnimatedVisibility(active, enter = fadeIn() + expandHorizontally(), exit = fadeOut() + shrinkHorizontally()) {
-                    Text(tab.label, style = OndaType.Button, modifier = Modifier.padding(start = 8.dp), maxLines = 1)
+                if (labelAlpha > 0.01f) {
+                    Text(
+                        tab.label, style = OndaType.Button, maxLines = 1, softWrap = false,
+                        modifier = Modifier.padding(start = 8.dp).graphicsLayer { alpha = labelAlpha },
+                    )
                 }
             }
         }

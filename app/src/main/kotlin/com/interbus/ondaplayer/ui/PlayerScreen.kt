@@ -54,6 +54,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.media3.common.Player
 import com.interbus.ondaplayer.data.Library
 import com.interbus.ondaplayer.data.OndaSettings
@@ -106,42 +107,41 @@ fun PlayerScreen(lib: Library?, onClose: () -> Unit, onOpenQueue: () -> Unit) {
             ) { _, delta -> dragY = (dragY + delta).coerceAtLeast(0f) }
         }
 
-        BoxWithConstraints(Modifier.fillMaxSize()) {
-            // Espaço que os controles ocupam; a capa fica com o resto (sem buraco no meio da tela).
-            val reserved = 430.dp
-            val coverHeight: Dp = (maxHeight - reserved).coerceIn(maxWidth * 0.78f, maxWidth * 1.3f)
-
-            AnimatedContent(
-                targetState = lyricsOn,
-                transitionSpec = { fadeIn(tween(220)) togetherWith fadeOut(tween(160)) },
-                label = "lyrics",
-            ) { showLyrics ->
-                if (!showLyrics) {
-                    Box(Modifier.fillMaxSize()) {
-                        FadingCover(now.albumId, now.id ?: 0L, Modifier.fillMaxWidth().height(coverHeight).then(closeDrag))
+        AnimatedContent(
+            targetState = lyricsOn,
+            transitionSpec = { fadeIn(tween(220)) togetherWith fadeOut(tween(160)) },
+            label = "lyrics",
+            modifier = Modifier.fillMaxSize(),
+        ) { showLyrics ->
+            if (!showLyrics) {
+                // A capa fica com todo o espaço que sobra: nada de buraco entre os controles e a fila.
+                Column(Modifier.fillMaxSize().navigationBarsPadding()) {
+                    Box(Modifier.fillMaxWidth().weight(1f).then(closeDrag)) {
+                        FadingCover(now.albumId, now.id ?: 0L, Modifier.fillMaxSize())
                         // Véu no topo para os botões e o "Tocando de" ficarem legíveis em capas claras.
                         Box(
                             Modifier.fillMaxWidth().height(150.dp)
                                 .background(Brush.verticalGradient(0f to Color(0x8C000000), 1f to Color.Transparent)),
                         )
-                        Column(Modifier.fillMaxSize().navigationBarsPadding().padding(horizontal = 24.dp)) {
-                            Spacer(Modifier.height(coverHeight - 76.dp))
+                        Column(Modifier.align(Alignment.BottomStart).padding(horizontal = 24.dp)) {
                             TitleBlock(now, track)
-                            Transport(now)
-                            Spacer(Modifier.weight(1f).heightIn(min = 8.dp))
-                            NextUpCard(now, onOpenQueue)
-                            BottomActions(lyricsOn = false, onLyrics = { lyricsOn = true }, onClose = onClose, onQueue = onOpenQueue)
                         }
                     }
-                } else {
-                    Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(horizontal = 24.dp)) {
-                        Spacer(Modifier.height(64.dp))
-                        CompactHeader(now, track, Modifier.then(closeDrag))
-                        LyricsPanel(track, now.isPlaying, Modifier.weight(1f).fillMaxWidth())
+                    Column(Modifier.padding(horizontal = 24.dp)) {
                         Transport(now)
-                        Spacer(Modifier.height(12.dp))
-                        BottomActions(lyricsOn = true, onLyrics = { lyricsOn = false }, onClose = onClose, onQueue = onOpenQueue)
+                        Spacer(Modifier.height(14.dp))
+                        NextUpCard(now, onOpenQueue)
+                        BottomActions(lyricsOn = false, onLyrics = { lyricsOn = true }, onClose = onClose)
                     }
+                }
+            } else {
+                Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(horizontal = 24.dp)) {
+                    Spacer(Modifier.height(64.dp))
+                    CompactHeader(now, track, Modifier.then(closeDrag))
+                    LyricsPanel(track, now.isPlaying, Modifier.weight(1f).fillMaxWidth())
+                    Transport(now)
+                    Spacer(Modifier.height(14.dp))
+                    BottomActions(lyricsOn = true, onLyrics = { lyricsOn = false }, onClose = onClose)
                 }
             }
         }
@@ -306,7 +306,7 @@ private fun NextUpCard(now: NowPlaying, onOpenQueue: () -> Unit) {
         Modifier
             .fillMaxWidth()
             .padding(bottom = 10.dp)
-            .height(72.dp)
+            .height(76.dp)
             .clip(RoundedCornerShape(22.dp))
             .background(Color(0x2E000000))
             .border(1.dp, Color(0x14FFFFFF), RoundedCornerShape(22.dp))
@@ -317,9 +317,9 @@ private fun NextUpCard(now: NowPlaying, onOpenQueue: () -> Unit) {
         if (next != null) {
             Cover(next.albumId, Modifier.size(48.dp), RoundedCornerShape(12.dp), next.id ?: 0L)
             Column(Modifier.weight(1f).padding(start = 12.dp)) {
-                Text("PRÓXIMA FAIXA", style = OndaType.Label.copy(fontSize = OndaType.Tiny.fontSize * 0.88f, color = Color(0xB3FFFFFF)))
-                Text(next.title, style = OndaType.Body, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text(next.artist, style = OndaType.Tiny.copy(color = Color(0xB3FFFFFF)), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text("PRÓXIMA FAIXA", style = OndaType.Label.copy(fontSize = 10.sp, lineHeight = 13.sp, color = Color(0xB3FFFFFF)))
+                Text(next.title, style = OndaType.Body.copy(lineHeight = 19.sp), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(next.artist, style = OndaType.Tiny.copy(lineHeight = 15.sp, color = Color(0xB3FFFFFF)), maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         } else {
             Text("FIM DA FILA", style = OndaType.Label.copy(color = Color(0xB3FFFFFF)), modifier = Modifier.weight(1f).padding(start = 4.dp))
@@ -331,7 +331,7 @@ private fun NextUpCard(now: NowPlaying, onOpenQueue: () -> Unit) {
 }
 
 @Composable
-private fun BottomActions(lyricsOn: Boolean, onLyrics: () -> Unit, onClose: () -> Unit, onQueue: () -> Unit) {
+private fun BottomActions(lyricsOn: Boolean, onLyrics: () -> Unit, onClose: () -> Unit) {
     val nav = LocalNav.current
     Row(
         Modifier.fillMaxWidth().padding(bottom = 14.dp).clip(RoundedCornerShape(24.dp)).background(Color(0x38000000))
@@ -343,7 +343,6 @@ private fun BottomActions(lyricsOn: Boolean, onLyrics: () -> Unit, onClose: () -
             onClose()
             nav.open(Route.Labs)
         }
-        BottomAction("Fila", OndaIcons.Queue, OndaColors.Text, Modifier.weight(1f), onClick = onQueue)
     }
 }
 

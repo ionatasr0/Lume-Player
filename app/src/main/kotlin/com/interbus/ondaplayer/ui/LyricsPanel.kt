@@ -109,7 +109,8 @@ private fun SyncedLyrics(l: Lyrics, isPlaying: Boolean, modifier: Modifier) {
             delay(120)
         }
     }
-    val lines = l.synced
+    // Linhas vazias (pausas instrumentais) não aparecem: a linha anterior fica acesa até a próxima entrar.
+    val lines = remember(l) { l.synced.filter { it.text.isNotBlank() } }
     val active = remember(position, lines) {
         var idx = -1
         for (i in lines.indices) { if (lines[i].timeMs <= position + 150) idx = i else break }
@@ -136,10 +137,13 @@ private fun SyncedLyrics(l: Lyrics, isPlaying: Boolean, modifier: Modifier) {
         ) {
             itemsIndexed(lines) { i, line ->
                 val isActive = i == active
-                val alpha by animateFloatAsState(if (isActive) 1f else if (i < active) 0.38f else 0.5f, label = "a")
-                val color by animateColorAsState(if (isActive) OndaColors.Text else OndaColors.Text.copy(alpha = alpha), label = "c")
+                val color by animateColorAsState(
+                    OndaColors.Text.copy(alpha = if (isActive) 1f else if (i < active) 0.38f else 0.5f),
+                    animationSpec = androidx.compose.animation.core.tween(260),
+                    label = "c",
+                )
                 Text(
-                    line.text.ifEmpty { "♪" },
+                    line.text,
                     style = OndaType.Title.copy(fontSize = 24.sp, lineHeight = 32.sp, color = color, fontWeight = FontWeight.Bold),
                     modifier = Modifier
                         .fillMaxWidth()
