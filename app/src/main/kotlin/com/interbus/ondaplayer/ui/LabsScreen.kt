@@ -153,6 +153,16 @@ fun LabsScreen() {
                 OndaSettings.updateLabs { it.copy(bitPerfect = on) }
             }
         }
+        Card(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 14.dp)) {
+            Column {
+                Text("Slowed / Speed Up", style = OndaType.CardTitle)
+                Text(if (cfg.bitPerfect) "Suspenso no modo bit-perfect" else "%.2f×".format(cfg.speed), style = OndaType.Body)
+                Text("Velocidade e tom mudam juntos, em tempo real.", style = OndaType.Tiny)
+                Slider(value = cfg.speed, valueRange = 0.5f..2f, enabled = !cfg.bitPerfect,
+                    onValueChange = { v -> OndaSettings.updateLabs { it.copy(speed = (v*100).roundToInt()/100f) } })
+                TextButton(enabled = !cfg.bitPerfect, onClick = { OndaSettings.updateLabs { it.copy(speed = 1f) } }) { Text("Voltar a 1,00×") }
+            }
+        }
         val engine by com.interbus.ondaplayer.engine.OndaEngine.status.collectAsState()
         Card(Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 14.dp), padding = androidx.compose.foundation.layout.PaddingValues(horizontal = 16.dp, vertical = 4.dp)) {
             Column {

@@ -36,6 +36,7 @@ data class LabsConfig(
     val bass: Int = 0,
     val eqLocked: Boolean = true,
     val bitPerfect: Boolean = false,
+    val speed: Float = 1f,
     val fadeOut: Boolean = false,
     val fadeSeconds: Int = 6,
     val skipSilence: Boolean = false,
@@ -154,6 +155,7 @@ object OndaSettings {
             gains = gains.map { it.coerceIn(-12f,12f) },
             eqLocked = prefs.getBoolean("eq_locked", true),
             bitPerfect = prefs.getBoolean("bit_perfect", false),
+            speed = com.interbus.ondaplayer.engine.PlaybackSpeed.sanitize(prefs.getFloat("speed", 1f)),
             bass = prefs.getInt("bass", 0),
             fadeOut = prefs.getBoolean("fade_out", false),
             fadeSeconds = prefs.getInt("fade_seconds", 6),
@@ -179,13 +181,14 @@ object OndaSettings {
     fun updateLabs(block: (LabsConfig) -> LabsConfig) {
         val raw = block(_labs.value)
         val next = raw.copy(gains = raw.gains.takeIf { it.size in listOf(10,15,31) }?.map { if(it.isFinite()) it.coerceIn(-12f,12f) else 0f } ?: EqPresets.flat,
-            bass = raw.bass.coerceIn(0,1000))
+            bass = raw.bass.coerceIn(0,1000), speed = com.interbus.ondaplayer.engine.PlaybackSpeed.sanitize(raw.speed))
         _labs.value = next
         if (!ready) return
         prefs.edit()
             .putBoolean("eq_enabled", next.eqEnabled)
             .putBoolean("eq_locked", next.eqLocked)
             .putBoolean("bit_perfect", next.bitPerfect)
+            .putFloat("speed", next.speed)
             .putString("eq_preset", next.preset)
             .putString("eq_gains", next.gains.joinToString(","))
             .putInt("bass", next.bass)

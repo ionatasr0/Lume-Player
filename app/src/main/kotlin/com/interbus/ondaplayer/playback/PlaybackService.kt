@@ -12,6 +12,7 @@ import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
+import androidx.media3.common.PlaybackParameters
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
@@ -127,6 +128,11 @@ class PlaybackService : MediaSessionService() {
                 saveResume(force = true)
             }
 
+            override fun onPlaybackParametersChanged(playbackParameters: PlaybackParameters) {
+                val cfg = OndaSettings.labs.value
+                if (cfg.bitPerfect && playbackParameters != PlaybackParameters.DEFAULT) player.playbackParameters = PlaybackParameters.DEFAULT
+            }
+
             override fun onShuffleModeEnabledChanged(shuffleModeEnabled: Boolean) = refreshButtons()
 
             override fun onTimelineChanged(timeline: androidx.media3.common.Timeline, reason: Int) = saveResume(force = true)
@@ -211,6 +217,9 @@ class PlaybackService : MediaSessionService() {
     private fun apply(cfg: LabsConfig) {
         OndaEngine.enabled = cfg.engine
         player.skipSilenceEnabled = cfg.skipSilence && !cfg.bitPerfect
+        val speed = com.interbus.ondaplayer.engine.PlaybackSpeed.effective(cfg.speed, cfg.bitPerfect)
+        val parameters = PlaybackParameters(speed, speed)
+        if (player.playbackParameters != parameters) player.playbackParameters = parameters
         if (cfg.bitPerfect) player.volume = 1f
     }
 
