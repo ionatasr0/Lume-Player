@@ -114,6 +114,14 @@ jobs:
           if-no-files-found: error
           retention-days: 30
 
+      - name: Publicar APK de teste do motor isolado
+        uses: actions/upload-artifact@v4
+        with:
+          name: Onda-Motor-Isolado-APK
+          path: onda-audio-smoke/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
+          retention-days: 30
+
   browser:
     runs-on: ubuntu-latest
     timeout-minutes: 15
