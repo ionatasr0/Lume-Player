@@ -226,3 +226,11 @@ Daqui em diante o Onda tem um Início só, o Agora. Os estilos Pastas, Clássico
 - **Código:**
   - os grupos (artistas e álbuns), as listas e a pesquisa ficam em `android-agora.js`. Os grupos são calculados uma vez a cada mudança da biblioteca;
   - o Kotlin pede as listas por `__ondaAgoraList(kind, key, offset)`.
+- **Deslizar no player:**
+  - **O defeito:** só a primeira troca de música funcionava.
+  - **A causa:**
+    - Depois de deslizar, a capa nova já estava na tela quando o serviço confirmava a troca.
+    - Por isso o deck nunca limpava o pedido "pendente". O plano B de 1,5 s, que limparia, tinha acabado de ser cancelado.
+    - Com o pedido preso, todo gesto seguinte era ignorado. Valia para o player e para o miniplayer.
+  - **A correção:** agora qualquer troca de faixa confirma o pedido.
+  - **O teste:** `everySwipeWorksNotOnlyTheFirst` desliza três vezes seguidas.

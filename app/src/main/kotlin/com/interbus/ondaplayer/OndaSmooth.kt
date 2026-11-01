@@ -94,8 +94,11 @@ internal data class SmoothFrame(val state:ExpandedPlayerState,val art:ImageBitma
                     val old=shown;shown=target;incoming=null;offset=0f
                     if(motion){deck.neutralOld.value=old;neutral=0f;Animatable(0f).animateTo(1f,tween(200)){neutral=value};deck.neutralOld.value=null}
                 }
-                pending=0;expected="";dragging=false
             }
+            // The track changed: the swipe that asked for it is answered. This used to run only when the deck still
+            // had to move; after a swipe the deck is already on the new cover, so "pending" stayed set, the 1.5 s
+            // fallback had just been cancelled above, and every later swipe was ignored (only the first one worked).
+            pending=0;expected="";dragging=false
         }
     }
     Box(modifier.clipToBounds().onSizeChanged{width=it.width.toFloat().coerceAtLeast(1f)}.testTag("smooth-deck").pointerInput(motion){

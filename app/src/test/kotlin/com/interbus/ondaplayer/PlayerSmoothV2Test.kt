@@ -105,6 +105,25 @@ class PlayerSmoothV2Test{
   }}
   assertEquals(listOf(1),steps);ui.mainClock.autoAdvance=true
  }
+ @Test fun everySwipeWorksNotOnlyTheFirst(){
+  // Bug: after the first swipe the deck already showed the new cover when the service confirmed it, so its
+  // "pending" step was never cleared and every later swipe was ignored.
+  val ids=listOf("a","b","c","d","e")
+  var index by mutableStateOf(1)
+  val steps=mutableListOf<Int>()
+  fun at(i:Int)=ids.getOrNull(i)?.let{SmoothFrame(ExpandedPlayerState(it,it.uppercase()))}
+  ui.runOnIdle{ui.activity.findViewById<ComposeView>(R.id.onda_compose_lab).setContent{
+   Box(Modifier.size(300.dp)){
+    SmoothTrackDeck(at(index)!!,at(index-1),at(index+1),0,Modifier.fillMaxSize(),true,{steps.add(it);index+=it}){f->Box(Modifier.fillMaxSize().background(Color.Red))}
+   }
+  }}
+  ui.waitForIdle()
+  ui.onNodeWithTag("smooth-deck").performTouchInput{swipe(Offset(260f,120f),Offset(40f,120f),250)};ui.waitForIdle()
+  ui.onNodeWithTag("smooth-deck").performTouchInput{swipe(Offset(260f,120f),Offset(40f,120f),250)};ui.waitForIdle()
+  ui.onNodeWithTag("smooth-deck").performTouchInput{swipe(Offset(40f,120f),Offset(260f,120f),250)};ui.waitForIdle()
+  assertEquals(listOf(1,1,-1),steps)
+  ui.runOnIdle{assertEquals(2,index)}
+ }
  @Test fun aFailedResolutionUpgradeKeepsTheKnownCoverOfTheSameFile(){
   val image=Bitmap.createBitmap(32,32,Bitmap.Config.ARGB_8888).apply{eraseColor(android.graphics.Color.RED)}.asImageBitmap()
   val art=NativePlayerArt.Art(image,Color.Red);var visual:PlayerVisual?=null
