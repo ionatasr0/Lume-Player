@@ -196,6 +196,30 @@ object Playback {
         }
     }
 
+    fun queueAll(tracks: List<Track>, next: Boolean) {
+        val c=controller ?: return
+        if(tracks.isEmpty()) return
+        if(c.mediaItemCount==0) { play(tracks); return }
+        c.addMediaItems(if(next) c.currentMediaItemIndex+1 else c.mediaItemCount,tracks.map { it.toMediaItem() })
+    }
+    internal fun pauseFiles(ids: Set<Long>) {
+        val p=PlaybackService.exo ?: controller ?: return
+        if(p.currentMediaItem?.mediaId?.toLongOrNull() in ids) p.pause()
+    }
+    internal fun relinkFiles(mapping: Map<Long,Long>, deleted: Set<Long>) {
+        val p=PlaybackService.exo ?: controller ?: return
+        val position=p.currentPosition
+        val current=p.currentMediaItem?.mediaId?.toLongOrNull()
+        for(i in p.mediaItemCount-1 downTo 0) {
+            val item=p.getMediaItemAt(i); val id=item.mediaId.toLongOrNull() ?: continue
+            if(id in deleted) p.removeMediaItem(i)
+            else mapping[id]?.let { replacement -> p.replaceMediaItem(i,item.buildUpon().setMediaId(replacement.toString())
+                .setUri(android.content.ContentUris.withAppendedId(android.provider.MediaStore.Audio.Media.EXTERNAL_CONTENT_URI,replacement)).build()) }
+        }
+        if(current!=null && current in mapping && p.mediaItemCount>0) { p.seekTo(p.currentMediaItemIndex,position); p.prepare() }
+        refresh()
+    }
+
     fun toggleShuffle() { controller?.let { it.shuffleModeEnabled = !it.shuffleModeEnabled } }
 
     fun cycleRepeat() {

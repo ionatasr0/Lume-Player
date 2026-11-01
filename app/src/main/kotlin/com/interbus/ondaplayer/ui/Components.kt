@@ -67,6 +67,8 @@ class OndaNav(
     val openTab: (com.interbus.ondaplayer.data.OndaTab) -> Unit,
     val openQueue: () -> Unit,
     val showInfo: (Track) -> Unit,
+    val manageTrack: (Track, List<Pair<String, ()->Unit>>) -> Unit,
+    val manageFolder: (com.interbus.ondaplayer.data.Folder) -> Unit,
 )
 
 val LocalNav = staticCompositionLocalOf<OndaNav> { error("sem navegação") }
@@ -259,37 +261,10 @@ enum class TrackLeading { Cover, Number }
 
 @Composable
 fun TrackMenu(track: Track, extra: List<Pair<String, () -> Unit>> = emptyList(), icon: ImageVector = OndaIcons.MoreVert, tint: Color = OndaColors.Muted) {
-    val nav = LocalNav.current
-    val user by UserStore.data.collectAsState()
-    var open by remember { mutableStateOf(false) }
-    var pickPlaylist by remember { mutableStateOf(false) }
-    Box {
-        Box(
-            Modifier.size(44.dp).clip(CircleShape).clickable(onClickLabel = "Opções da faixa", role = Role.Button) { open = true },
-            contentAlignment = Alignment.Center,
-        ) { Icon(icon, "Opções da faixa", Modifier.size(18.dp), tint = tint) }
-        DropdownMenu(expanded = open, onDismissRequest = { open = false }, containerColor = OndaColors.Surface2) {
-            val fav = track.id in user.favorites
-            val items = buildList<Pair<String, () -> Unit>> {
-                add("Tocar a seguir" to { Playback.playNext(track) })
-                add("Adicionar à fila" to { Playback.addToQueue(track) })
-                add("Adicionar à playlist…" to { pickPlaylist = true })
-                add((if (fav) "Remover das favoritas" else "Favoritar") to { UserStore.toggleFavorite(track.id) })
-                add("Informações" to { nav.showInfo(track) })
-                add("Criar versão no OndaMix" to { nav.open(Route.Mix(track.id)) })
-                add("Ir para o álbum" to { nav.open(Route.AlbumR(track.albumId)) })
-                add("Ir para o artista" to { nav.open(Route.ArtistR(track.artist)) })
-                addAll(extra)
-            }
-            items.forEach { (label, action) ->
-                DropdownMenuItem(text = { Text(label, style = OndaType.Body.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.Medium)) }, onClick = {
-                    open = false
-                    action()
-                })
-            }
-        }
+    val nav=LocalNav.current
+    Box(Modifier.size(44.dp).clip(CircleShape).clickable(onClickLabel="Opções da faixa",role=Role.Button) { nav.manageTrack(track,extra) },contentAlignment=Alignment.Center) {
+        Icon(icon,"Opções da faixa",Modifier.size(18.dp),tint=tint)
     }
-    if (pickPlaylist) PlaylistPicker(track) { pickPlaylist = false }
 }
 
 @Composable

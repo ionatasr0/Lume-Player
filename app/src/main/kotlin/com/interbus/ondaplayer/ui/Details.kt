@@ -61,7 +61,7 @@ fun ArtistDetail(lib: Library, name: String) {
 fun FolderDetail(lib: Library, user: UserData, path: String) {
     val folder = lib.folderByPath[path] ?: return MissingScreen()
     val first = folder.tracks.firstOrNull()
-    val starred = path in user.favoriteFolders
+    val nav = LocalNav.current
     CollectionScreen(
         title = folder.name,
         link = folder.path,
@@ -71,7 +71,7 @@ fun FolderDetail(lib: Library, user: UserData, path: String) {
         trackId = first?.id ?: 0L,
         tracks = folder.tracks,
         leading = TrackLeading.Cover,
-        menu = listOf((if (starred) "Tirar dos favoritos" else "Favoritar pasta") to { UserStore.toggleFolder(path) }),
+        menu = listOf("Opções da pasta" to { nav.manageFolder(folder) }),
     )
 }
 

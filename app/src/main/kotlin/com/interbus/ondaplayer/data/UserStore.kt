@@ -12,6 +12,7 @@ data class Playlist(val id: Long, val name: String, val trackIds: List<Long>)
 data class UserData(
     val favorites: Set<Long> = emptySet(),
     val favoriteFolders: Set<String> = emptySet(),
+    val pinnedFolders: Set<String> = emptySet(),
     val playCounts: Map<Long, Int> = emptyMap(),
     val recent: List<Long> = emptyList(),
     val playlists: List<Playlist> = emptyList(),
@@ -52,11 +53,11 @@ object UserStore {
                 Playlist(o.getLong("id"), o.getString("name"), List(t.length()) { t.getLong(it) })
             }
         }.getOrDefault(emptyList())
-        return UserData(favs, folders, counts, recent, playlists)
+        return UserData(favorites=favs, favoriteFolders=folders, pinnedFolders=prefs.getStringSet("pinned_folders",emptySet()).orEmpty().toSet(), playCounts=counts, recent=recent, playlists=playlists)
     }
 
     @Synchronized
-    private fun update(block: (UserData) -> UserData) {
+    private fun update(durable: Boolean=false, block: (UserData) -> UserData) {
         if (!ready) return
         val next = block(_data.value)
         _data.value = next
@@ -67,13 +68,14 @@ object UserStore {
                 put(JSONObject().put("id", p.id).put("name", p.name).put("tracks", JSONArray().apply { p.trackIds.forEach { put(it) } }))
             }
         }
-        prefs.edit()
+        val editor=prefs.edit()
             .putStringSet("favorites", next.favorites.map { it.toString() }.toSet())
             .putStringSet("favorite_folders", next.favoriteFolders)
+            .putStringSet("pinned_folders", next.pinnedFolders)
             .putString("play_counts", counts.toString())
             .putString("recent", recent.toString())
             .putString("playlists", playlists.toString())
-            .apply()
+        if(durable) check(editor.commit()) { "Não foi possível salvar as referências" } else editor.apply()
     }
 
     fun toggleFavorite(id: Long) = update { d ->
@@ -83,6 +85,18 @@ object UserStore {
     fun toggleFolder(path: String) = update { d ->
         d.copy(favoriteFolders = if (path in d.favoriteFolders) d.favoriteFolders - path else d.favoriteFolders + path)
     }
+
+    fun togglePinnedFolder(path: String) = update { d -> d.copy(pinnedFolders=if(path in d.pinnedFolders) d.pinnedFolders-path else d.pinnedFolders+path) }
+
+    internal fun remapped(d: UserData, mapping: Map<Long,Long>, deleted: Set<Long>, folder: Pair<String,String>? = null): UserData {
+        fun id(old: Long): Long? = if(old in deleted) null else mapping[old] ?: old
+        fun paths(values: Set<String>) = values.map { path -> if(folder!=null && (path==folder.first || path.startsWith(folder.first+"/"))) folder.second+path.removePrefix(folder.first) else path }.toSet()
+        val counts=HashMap<Long,Int>()
+        d.playCounts.forEach { (key,value) -> id(key)?.let { counts[it]=(counts[it] ?: 0)+value } }
+        return d.copy(favorites=d.favorites.mapNotNull(::id).toSet(),favoriteFolders=paths(d.favoriteFolders),pinnedFolders=paths(d.pinnedFolders),
+            playCounts=counts,recent=d.recent.mapNotNull(::id).distinct(),playlists=d.playlists.map { it.copy(trackIds=it.trackIds.mapNotNull(::id).distinct()) })
+    }
+    fun relinkFiles(mapping: Map<Long,Long>, deleted: Set<Long>, folder: Pair<String,String>? = null) = update(durable=true) { remapped(it,mapping,deleted,folder) }
 
     fun markPlayed(id: Long) = update { d ->
         d.copy(

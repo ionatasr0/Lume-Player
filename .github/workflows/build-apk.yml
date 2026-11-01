@@ -61,6 +61,7 @@ jobs:
           path: |
             build.log
             app/build/reports/tests/
+            app/build/reports/management-screens/
             app/build/test-results/
             app/build/reports/lint-results-debug.*
           retention-days: 30

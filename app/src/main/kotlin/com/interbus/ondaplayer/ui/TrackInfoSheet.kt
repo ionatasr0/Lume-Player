@@ -48,7 +48,7 @@ import kotlinx.coroutines.withContext
 import java.text.DateFormat
 import java.util.Date
 
-private data class FileDetails(
+internal data class FileDetails(
     val sizeBytes: Long,
     val fileName: String,
     val sampleRate: Int,
@@ -57,7 +57,7 @@ private data class FileDetails(
     val bitrateKbps: Int,
 )
 
-private suspend fun readDetails(context: Context, track: Track): FileDetails = withContext(Dispatchers.IO) {
+internal suspend fun readDetails(context: Context, track: Track): FileDetails = withContext(Dispatchers.IO) {
     var size = 0L
     var name = track.dataPath.substringAfterLast('/')
     runCatching {

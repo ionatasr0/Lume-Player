@@ -63,7 +63,7 @@ fun HomeScreen(lib: Library, user: UserData) {
     val nav = LocalNav.current
     val labs by OndaSettings.labs.collectAsState()
     val last: Track? = user.recent.firstNotNullOfOrNull { lib.byId[it] } ?: lib.albums.firstOrNull()?.tracks?.firstOrNull()
-    val folders = lib.folders.filter { it.path in user.favoriteFolders }.ifEmpty { lib.folders.sortedByDescending { it.tracks.size }.take(6) }
+    val folders = (lib.folders.filter { it.path in user.pinnedFolders } + lib.folders.filter { it.path in user.favoriteFolders }.ifEmpty { lib.folders.sortedByDescending { it.tracks.size }.take(6) }).distinctBy { it.path }
     val recentAlbums = user.recent.mapNotNull { lib.byId[it]?.albumId }.distinct().mapNotNull { lib.albumById[it] }.take(12)
 
     LazyColumn(Modifier.fillMaxSize().statusBarsPadding()) {
@@ -282,9 +282,9 @@ fun FoldersScreen(lib: Library, user: UserData) {
                     Text("${f.path} · ${plural(f.tracks.size, "música", "músicas")}", style = OndaType.Tiny, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
                 CircleButton(
-                    if (starred) OndaIcons.StarFilled else OndaIcons.Star,
-                    if (starred) "Tirar dos favoritos" else "Favoritar pasta",
-                    { UserStore.toggleFolder(f.path) },
+                    OndaIcons.MoreVert,
+                    "Opções da pasta",
+                    { nav.manageFolder(f) },
                     background = Color.Transparent, border = false,
                     tint = if (starred) OndaColors.Accent else OndaColors.Soft,
                 )

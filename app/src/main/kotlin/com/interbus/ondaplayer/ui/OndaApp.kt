@@ -59,6 +59,11 @@ fun OndaApp(onRequestPermission: () -> Unit) {
     var queueOpen by rememberSaveable { mutableStateOf(false) }
     var infoTrack by remember { mutableStateOf<com.interbus.ondaplayer.data.Track?>(null) }
 
+    val fileActions=remember { FileActions() }
+    var managedTrack by remember { mutableStateOf<com.interbus.ondaplayer.data.Track?>(null) }
+    var managedFolder by remember { mutableStateOf<com.interbus.ondaplayer.data.Folder?>(null) }
+    var managedExtras by remember { mutableStateOf<List<Pair<String,()->Unit>>>(emptyList()) }
+
     // Se a aba atual for escondida nos ajustes, mostra o Início.
     val tab = if (chosenTab in tabsCfg.visible) chosenTab else OndaTab.Inicio
 
@@ -77,6 +82,8 @@ fun OndaApp(onRequestPermission: () -> Unit) {
             },
             openQueue = { queueOpen = true },
             showInfo = { t -> infoTrack = t },
+            manageTrack = { t, extra -> managedTrack=t;managedExtras=extra },
+            manageFolder = { f -> managedFolder=f },
         )
     }
 
@@ -116,7 +123,7 @@ fun OndaApp(onRequestPermission: () -> Unit) {
         else -> 32.dp
     }
 
-    CompositionLocalProvider(LocalNav provides nav, LocalBottomSpace provides bottomSpace) {
+    CompositionLocalProvider(LocalNav provides nav, LocalBottomSpace provides bottomSpace, LocalFileActions provides fileActions) {
         Box(Modifier.fillMaxSize().background(OndaColors.Bg)) {
             when (val s = libState) {
                 LibraryState.Loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -209,6 +216,9 @@ fun OndaApp(onRequestPermission: () -> Unit) {
                 QueueScreen((libState as? LibraryState.Ready)?.library) { queueOpen = false }
             }
 
+            managedTrack?.let { t -> TrackManagementDialog(t,managedExtras) { managedTrack=null } }
+            managedFolder?.let { f -> FolderManagementDialog(f) { managedFolder=null } }
+            FileActionsHost(fileActions) { managedTrack=null;managedFolder=null }
             infoTrack?.let { t -> TrackInfoSheet(t) { infoTrack = null } }
         }
     }

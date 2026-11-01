@@ -14,13 +14,23 @@ object ResumeStore {
 
     data class Saved(val items: List<MediaItem>, val index: Int, val positionMs: Long, val shuffle: Boolean, val origin: String)
 
-    fun save(context: Context, ids: List<Long>, index: Int, positionMs: Long, shuffle: Boolean) {
-        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+    fun save(context: Context, ids: List<Long>, index: Int, positionMs: Long, shuffle: Boolean, durable: Boolean=false) {
+        val editor=context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
             .putString("ids", ids.joinToString(","))
             .putInt("index", index.coerceIn(0, (ids.size - 1).coerceAtLeast(0)))
             .putLong("position", positionMs.coerceAtLeast(0))
             .putBoolean("shuffle", shuffle)
-            .apply()
+        if(durable) check(editor.commit()) { "Não foi possível salvar a retomada" } else editor.apply()
+    }
+
+    fun relink(context: Context, mapping: Map<Long,Long>, deleted: Set<Long>) {
+        val prefs=context.getSharedPreferences(PREFS,Context.MODE_PRIVATE)
+        val old=prefs.getString("ids",null)?.split(',')?.mapNotNull { it.toLongOrNull() }.orEmpty()
+        val selected=prefs.getInt("index",0)
+        val keep=old.indices.filter { old[it] !in deleted }
+        val ids=keep.map { mapping[old[it]] ?: old[it] }
+        val index=keep.indexOf(selected).takeIf { it>=0 } ?: keep.indexOfFirst { it>selected }.takeIf { it>=0 } ?: ids.lastIndex.coerceAtLeast(0)
+        save(context,ids,index,if(selected in keep) prefs.getLong("position",0) else 0,prefs.getBoolean("shuffle",false),durable=true)
     }
 
     fun saveOrigin(context: Context, origin: String) {

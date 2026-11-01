@@ -409,6 +409,7 @@ private fun PlayerMoreMenu(track: Track?, artist: String, onClose: () -> Unit) {
                     onClick = { timerMenu = true },
                 )
                 if (track != null) {
+                    DropdownMenuItem(text={Text("Opções da música",style=OndaType.Body)},onClick={open=false;nav.manageTrack(track,emptyList())})
                     DropdownMenuItem(
                         text = { Text("Informações da música", style = OndaType.Body) },
                         leadingIcon = { Icon(OndaIcons.Info, null, Modifier.size(18.dp), tint = OndaColors.Soft) },
