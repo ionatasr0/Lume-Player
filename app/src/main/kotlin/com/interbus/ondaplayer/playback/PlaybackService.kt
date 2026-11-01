@@ -212,60 +212,8 @@ class PlaybackService : MediaSessionService() {
         val now = System.currentTimeMillis()
         if (!force && now - lastSave < 5000) return
         lastSave = now
-        val ids = (0 until player.mediaItemCount).take(1000).mapNotNull { player.getMediaItemAt(it).mediaId.toLongOrNull() }
-        getSharedPreferences("onda_resume", Context.MODE_PRIVATE).edit()
-            .putString("ids", ids.joinToString(","))
-            .putInt("index", player.currentMediaItemIndex.coerceIn(0, (ids.size - 1).coerceAtLeast(0)))
-            .putLong("position", player.currentPosition.coerceAtLeast(0))
-            .putBoolean("shuffle", player.shuffleModeEnabled)
-            .apply()
-    }
-
-    private fun loadResume(): MediaSession.MediaItemsWithStartPosition? {
-        val prefs = getSharedPreferences("onda_resume", Context.MODE_PRIVATE)
-        val ids = prefs.getString("ids", null)?.split(',')?.mapNotNull { it.toLongOrNull() }.orEmpty()
-        if (ids.isEmpty()) return null
-        val items = queryItems(ids)
-        if (items.isEmpty()) return null
-        val wantedIndex = prefs.getInt("index", 0)
-        val wantedId = ids.getOrNull(wantedIndex)?.toString()
-        val index = items.indexOfFirst { it.mediaId == wantedId }.let { if (it < 0) 0 else it }
-        val position = if (index >= 0 && items.getOrNull(index)?.mediaId == wantedId) prefs.getLong("position", 0L) else 0L
-        return MediaSession.MediaItemsWithStartPosition(items, index, position)
-    }
-
-    @Suppress("DEPRECATION")
-    private fun queryItems(ids: List<Long>): List<MediaItem> {
-        val found = HashMap<Long, MediaItem>()
-        val projection = arrayOf(
-            MediaStore.Audio.Media._ID, MediaStore.Audio.Media.TITLE, MediaStore.Audio.Media.ARTIST,
-            MediaStore.Audio.Media.ALBUM, MediaStore.Audio.Media.ALBUM_ID,
-        )
-        runCatching {
-            ids.chunked(400).forEach { chunk ->
-                val sel = "${MediaStore.Audio.Media._ID} IN (${chunk.joinToString(",")})"
-                contentResolver.query(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, projection, sel, null, null)?.use { c ->
-                    while (c.moveToNext()) {
-                        val id = c.getLong(0)
-                        val albumId = c.getLong(4)
-                        found[id] = MediaItem.Builder()
-                            .setMediaId(id.toString())
-                            .setUri(ContentUris.withAppendedId(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, id))
-                            .setMediaMetadata(
-                                MediaMetadata.Builder()
-                                    .setTitle(c.getString(1))
-                                    .setArtist(c.getString(2)?.takeIf { it != "<unknown>" } ?: "Artista desconhecido")
-                                    .setAlbumTitle(c.getString(3))
-                                    .setArtworkUri(albumArtUri(albumId))
-                                    .setExtras(Bundle().apply { putLong(Playback.EXTRA_ALBUM, albumId) })
-                                    .build(),
-                            )
-                            .build()
-                    }
-                }
-            }
-        }
-        return ids.mapNotNull { found[it] }
+        val ids = (0 until player.mediaItemCount).take(2000).mapNotNull { player.getMediaItemAt(it).mediaId.toLongOrNull() }
+        ResumeStore.save(this, ids, player.currentMediaItemIndex, player.currentPosition, player.shuffleModeEnabled)
     }
 
     private fun apply(cfg: LabsConfig) {
@@ -358,11 +306,10 @@ class PlaybackService : MediaSessionService() {
         ): ListenableFuture<MediaSession.MediaItemsWithStartPosition> {
             val future = SettableFuture.create<MediaSession.MediaItemsWithStartPosition>()
             scope.launch(Dispatchers.IO) {
-                val result = runCatching { loadResume() }.getOrNull()
-                if (result != null) {
-                    val shuffle = getSharedPreferences("onda_resume", Context.MODE_PRIVATE).getBoolean("shuffle", false)
-                    launch(Dispatchers.Main) { player.shuffleModeEnabled = shuffle }
-                    future.set(result)
+                val saved = runCatching { ResumeStore.load(this@PlaybackService) }.getOrNull()
+                if (saved != null) {
+                    launch(Dispatchers.Main) { player.shuffleModeEnabled = saved.shuffle }
+                    future.set(MediaSession.MediaItemsWithStartPosition(saved.items, saved.index, saved.positionMs))
                 } else {
                     future.setException(UnsupportedOperationException("Nada para retomar"))
                 }

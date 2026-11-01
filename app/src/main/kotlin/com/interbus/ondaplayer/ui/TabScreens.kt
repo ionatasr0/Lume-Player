@@ -54,6 +54,10 @@ import com.interbus.ondaplayer.playback.Playback
 
 // ───────────────────────── Início ─────────────────────────
 
+/** Item de lista que entra suave, em cascata. */
+fun androidx.compose.foundation.lazy.LazyListScope.enterItem(index: Int, content: @Composable () -> Unit) =
+    item { Box(Modifier.enter(index)) { Column { content() } } }
+
 @Composable
 fun HomeScreen(lib: Library, user: UserData) {
     val nav = LocalNav.current
@@ -63,7 +67,7 @@ fun HomeScreen(lib: Library, user: UserData) {
     val recentAlbums = user.recent.mapNotNull { lib.byId[it]?.albumId }.distinct().mapNotNull { lib.albumById[it] }.take(12)
 
     LazyColumn(Modifier.fillMaxSize().statusBarsPadding()) {
-        item {
+        enterItem(0) {
             Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 16.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 LogoMark()
                 Spacer(Modifier.weight(1f))
@@ -75,12 +79,12 @@ fun HomeScreen(lib: Library, user: UserData) {
         // Com música tocando o miniplayer já mostra a atual: aqui entra o que vem a seguir.
         val now = Playback.now
         if (now == null) {
-            if (last != null) item { ContinueCard(last, lib) }
+            if (last != null) enterItem(1) { ContinueCard(last, lib) }
         } else if (now.upcoming.isNotEmpty()) {
-            item { UpNextCard() }
+            enterItem(2) { UpNextCard() }
         }
         if (folders.isNotEmpty()) {
-            item {
+            enterItem(3) {
                 Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 28.dp), verticalAlignment = Alignment.Bottom) {
                     Text("Pastas", style = OndaType.Title, modifier = Modifier.weight(1f))
                     Text("Ver todas", style = OndaType.Small.copy(color = OndaColors.Soft), modifier = Modifier.clickable { nav.openTab(OndaTab.Pastas) })
@@ -103,7 +107,7 @@ fun HomeScreen(lib: Library, user: UserData) {
                 }
             }
         }
-        item {
+        enterItem(4) {
             Card(Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 24.dp), onClick = { nav.open(Route.Labs) }) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Box(Modifier.size(48.dp).clip(RoundedCornerShape(16.dp)).background(OndaColors.Accent), contentAlignment = Alignment.Center) {
@@ -124,7 +128,7 @@ fun HomeScreen(lib: Library, user: UserData) {
             }
         }
         if (recentAlbums.isNotEmpty()) {
-            item {
+            enterItem(5) {
                 Text("Tocadas recentemente", style = OndaType.Title, modifier = Modifier.padding(start = 20.dp, top = 26.dp))
                 LazyRow(contentPadding = PaddingValues(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.padding(top = 14.dp)) {
                     items(recentAlbums, key = { it.id }) { a -> AlbumTile(a, Modifier.width(112.dp)) { nav.open(Route.AlbumR(a.id)) } }
@@ -132,7 +136,7 @@ fun HomeScreen(lib: Library, user: UserData) {
             }
         }
         if (lib.tracks.isEmpty()) {
-            item { EmptyLibrary() }
+            enterItem(6) { EmptyLibrary() }
         }
         item { Spacer(Modifier.height(LocalBottomSpace.current)) }
     }
@@ -233,9 +237,9 @@ fun FoldersScreen(lib: Library, user: UserData) {
     val nav = LocalNav.current
     val favs = lib.folders.filter { it.path in user.favoriteFolders }
     LazyColumn(Modifier.fillMaxSize().statusBarsPadding()) {
-        item { ScreenTitle("Pastas", "${plural(lib.folders.size, "pasta", "pastas")} · ${plural(lib.tracks.size, "música", "músicas")}") }
+        enterItem(0) { ScreenTitle("Pastas", "${plural(lib.folders.size, "pasta", "pastas")} · ${plural(lib.tracks.size, "música", "músicas")}") }
         if (favs.isNotEmpty()) {
-            item { SectionLabel("Favoritadas", Modifier.padding(start = 20.dp, top = 24.dp, bottom = 12.dp)) }
+            enterItem(1) { SectionLabel("Favoritadas", Modifier.padding(start = 20.dp, top = 24.dp, bottom = 12.dp)) }
             items(favs.chunked(2)) { pair ->
                 Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 5.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     pair.forEach { f ->
@@ -263,7 +267,7 @@ fun FoldersScreen(lib: Library, user: UserData) {
                 }
             }
         }
-        item { SectionLabel("Todas as pastas", Modifier.padding(start = 20.dp, top = 26.dp, bottom = 4.dp)) }
+        enterItem(2) { SectionLabel("Todas as pastas", Modifier.padding(start = 20.dp, top = 26.dp, bottom = 4.dp)) }
         items(lib.folders, key = { it.path }) { f ->
             val starred = f.path in user.favoriteFolders
             Row(
@@ -332,13 +336,13 @@ fun ArtistsScreen(lib: Library, user: UserData) {
     val top = lib.artists.map { a -> a to a.tracks.sumOf { user.playCounts[it.id] ?: 0 } }
         .filter { it.second > 0 }.sortedByDescending { it.second }.take(10).map { it.first }
     LazyColumn(Modifier.fillMaxSize().statusBarsPadding()) {
-        item {
+        enterItem(0) {
             ScreenTitle("Artistas", plural(lib.artists.size, "artista", "artistas")) {
                 CircleButton(OndaIcons.Search, "Pesquisar", { nav.open(Route.Search) })
             }
         }
         if (top.isNotEmpty()) {
-            item {
+            enterItem(1) {
                 SectionLabel("Mais ouvidos", Modifier.padding(start = 20.dp, top = 22.dp))
                 LazyRow(contentPadding = PaddingValues(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(16.dp), modifier = Modifier.padding(top = 12.dp)) {
                     items(top, key = { it.name }) { a ->
@@ -350,7 +354,7 @@ fun ArtistsScreen(lib: Library, user: UserData) {
                 }
             }
         }
-        item { SectionLabel("Todos", Modifier.padding(start = 20.dp, top = 24.dp, bottom = 4.dp)) }
+        enterItem(2) { SectionLabel("Todos", Modifier.padding(start = 20.dp, top = 24.dp, bottom = 4.dp)) }
         items(lib.artists, key = { it.name }) { a ->
             Row(
                 Modifier.fillMaxWidth().clickable { nav.open(Route.ArtistR(a.name)) }.padding(horizontal = 20.dp, vertical = 9.dp),
@@ -388,7 +392,7 @@ fun PlaylistsScreen(lib: Library, user: UserData) {
     var creating by remember { mutableStateOf(false) }
     val smart = smartLists(lib, user)
     LazyColumn(Modifier.fillMaxSize().statusBarsPadding()) {
-        item {
+        enterItem(0) {
             ScreenTitle("Playlists", null) {
                 PillButton("Nova", OndaIcons.Plus, { creating = true }, background = OndaColors.Accent, content = OndaColors.AccentInk, height = 44.dp)
             }
@@ -419,9 +423,9 @@ fun PlaylistsScreen(lib: Library, user: UserData) {
                 }
             }
         }
-        item { SectionLabel("Suas playlists", Modifier.padding(start = 20.dp, top = 26.dp, bottom = 6.dp)) }
+        enterItem(1) { SectionLabel("Suas playlists", Modifier.padding(start = 20.dp, top = 26.dp, bottom = 6.dp)) }
         if (user.playlists.isEmpty()) {
-            item { Text("Crie uma playlist com o botão Nova ou pelo menu ⋮ de qualquer música.", style = OndaType.Small, modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp)) }
+            enterItem(2) { Text("Crie uma playlist com o botão Nova ou pelo menu ⋮ de qualquer música.", style = OndaType.Small, modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp)) }
         }
         items(user.playlists, key = { it.id }) { p ->
             val tracks = p.trackIds.mapNotNull { lib.byId[it] }

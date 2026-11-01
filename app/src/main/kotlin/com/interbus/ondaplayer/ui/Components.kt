@@ -6,6 +6,8 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.material3.ripple
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -98,27 +100,35 @@ fun CircleButton(
     tint: Color = OndaColors.Text,
     border: Boolean = true,
 ) {
+    val source = remember { MutableInteractionSource() }
     Box(
         modifier
+            .pressScale(source, 0.88f)
             .size(size)
             .clip(CircleShape)
             .background(background)
             .then(if (border) Modifier.border(1.dp, OndaColors.Line, CircleShape) else Modifier)
-            .clickable(onClickLabel = label, role = Role.Button, onClick = onClick),
+            .clickable(interactionSource = source, indication = ripple(), onClickLabel = label, role = Role.Button, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
-        Icon(icon, label, Modifier.size(iconSize), tint = tint)
+        // Troca de ícone (play ↔ pausa, coração) com crossfade em vez de pular.
+        val animTint by animateColorAsState(tint, label = "tint")
+        androidx.compose.animation.Crossfade(icon, animationSpec = androidx.compose.animation.core.tween(180), label = "icon") { ic ->
+            Icon(ic, label, Modifier.size(iconSize), tint = animTint)
+        }
     }
 }
 
 @Composable
 fun PillButton(text: String, icon: ImageVector?, onClick: () -> Unit, modifier: Modifier = Modifier, background: Color = OndaColors.Text, content: Color = OndaColors.Bg, height: Dp = 52.dp) {
+    val source = remember { MutableInteractionSource() }
     Row(
         modifier
+            .pressScale(source)
             .height(height)
             .clip(RoundedCornerShape(50))
             .background(background)
-            .clickable(role = Role.Button, onClick = onClick)
+            .clickable(interactionSource = source, indication = ripple(), role = Role.Button, onClick = onClick)
             .padding(start = if (icon != null) 22.dp else 26.dp, end = 26.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -187,12 +197,14 @@ fun SectionLabel(text: String, modifier: Modifier = Modifier) {
 
 @Composable
 fun Card(modifier: Modifier = Modifier, padding: PaddingValues = PaddingValues(16.dp), onClick: (() -> Unit)? = null, content: @Composable () -> Unit) {
+    val source = remember { MutableInteractionSource() }
     Box(
         modifier
+            .then(if (onClick != null) Modifier.pressScale(source, 0.97f) else Modifier)
             .clip(RoundedCornerShape(22.dp))
             .background(OndaColors.Surface)
             .border(BorderStroke(1.dp, OndaColors.Line), RoundedCornerShape(22.dp))
-            .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
+            .then(if (onClick != null) Modifier.clickable(interactionSource = source, indication = ripple(), onClick = onClick) else Modifier)
             .padding(padding),
     ) { content() }
 }
@@ -209,13 +221,15 @@ fun TrackRow(
 ) {
     val now = Playback.now
     val playing = now?.id == track.id
-    val titleColor = if (playing) OndaColors.Accent else OndaColors.Text
+    val titleColor by animateColorAsState(if (playing) OndaColors.Accent else OndaColors.Text, label = "rowTitle")
+    val rowBg by animateColorAsState(if (playing) Color(0x14FFFFFF) else Color.Transparent, label = "rowBg")
     Row(
         Modifier
+            .then(if (index < 14) Modifier.enter(index) else Modifier)
             .fillMaxWidth()
             .padding(horizontal = 12.dp)
             .clip(RoundedCornerShape(16.dp))
-            .background(if (playing) Color(0x14FFFFFF) else Color.Transparent)
+            .background(rowBg)
             .clickable { Playback.play(queue, index, from = origin) }
             .padding(start = 8.dp, top = 8.dp, bottom = 8.dp),
         verticalAlignment = Alignment.CenterVertically,

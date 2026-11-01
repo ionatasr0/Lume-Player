@@ -41,6 +41,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Icon
 import kotlinx.coroutines.Dispatchers
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import kotlinx.coroutines.withContext
 import kotlin.math.abs
 
@@ -141,9 +143,11 @@ fun placeholderBrush(seed: Long): Brush {
 @Composable
 fun Cover(albumId: Long, modifier: Modifier, shape: Shape, trackId: Long = 0L, large: Boolean = false) {
     val art = rememberArt(albumId, trackId, large)
+    // Capa que chega depois aparece com fade; a que já estava em cache entra direto.
+    val shown by animateFloatAsState(if (art != null) 1f else 0f, tween(380), label = "coverIn")
     Box(modifier.clip(shape).background(placeholderBrush(albumId)), contentAlignment = Alignment.Center) {
         if (art != null) {
-            Image(art, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop, filterQuality = FilterQuality.Medium)
+            Image(art, null, Modifier.fillMaxSize().graphicsLayer { alpha = shown }, contentScale = ContentScale.Crop, filterQuality = FilterQuality.Medium)
         } else {
             Icon(OndaIcons.Note, null, Modifier.size(28.dp), tint = Color.White.copy(alpha = 0.55f))
         }
@@ -154,13 +158,14 @@ fun Cover(albumId: Long, modifier: Modifier, shape: Shape, trackId: Long = 0L, l
 @Composable
 fun BlurredBackdrop(albumId: Long, trackId: Long, modifier: Modifier = Modifier, radius: Dp = 90.dp, alpha: Float = 0.9f) {
     val art = rememberArt(albumId, trackId, large = false)
+    val shown by animateFloatAsState(if (art != null) 1f else 0f, tween(700), label = "backdropIn")
     Box(modifier.clipToBounds().background(placeholderBrush(albumId))) {
         if (art != null) {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
                 Image(
                     art, null,
                     Modifier.fillMaxSize()
-                        .graphicsLayer { scaleX = 1.35f; scaleY = 1.35f; this.alpha = alpha }
+                        .graphicsLayer { scaleX = 1.35f; scaleY = 1.35f; this.alpha = alpha * shown }
                         .blur(radius, BlurredEdgeTreatment.Rectangle),
                     contentScale = ContentScale.Crop,
                 )
@@ -170,7 +175,7 @@ fun BlurredBackdrop(albumId: Long, trackId: Long, modifier: Modifier = Modifier,
                 }
                 Image(
                     tiny, null,
-                    Modifier.fillMaxSize().graphicsLayer { this.alpha = alpha },
+                    Modifier.fillMaxSize().graphicsLayer { this.alpha = alpha * shown },
                     contentScale = ContentScale.Crop,
                     filterQuality = FilterQuality.High,
                 )
@@ -183,6 +188,7 @@ fun BlurredBackdrop(albumId: Long, trackId: Long, modifier: Modifier = Modifier,
 @Composable
 fun FadingCover(albumId: Long, trackId: Long, modifier: Modifier) {
     val art = rememberArt(albumId, trackId, large = true)
+    val shown by animateFloatAsState(if (art != null) 1f else 0f, tween(520), label = "heroIn")
     Box(
         modifier
             .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
@@ -197,7 +203,15 @@ fun FadingCover(albumId: Long, trackId: Long, modifier: Modifier) {
         contentAlignment = Alignment.Center,
     ) {
         if (art != null) {
-            Image(art, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop, filterQuality = FilterQuality.High)
+            Image(
+                art, null,
+                Modifier.fillMaxSize().graphicsLayer {
+                    alpha = shown
+                    val s = 1.05f - 0.05f * shown
+                    scaleX = s; scaleY = s
+                },
+                contentScale = ContentScale.Crop, filterQuality = FilterQuality.High,
+            )
         } else {
             Icon(OndaIcons.Note, null, Modifier.size(64.dp), tint = Color.White.copy(alpha = 0.45f))
         }

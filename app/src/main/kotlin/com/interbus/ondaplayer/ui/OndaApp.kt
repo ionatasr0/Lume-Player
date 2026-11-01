@@ -3,6 +3,9 @@ package com.interbus.ondaplayer.ui
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -125,8 +128,21 @@ fun OndaApp(onRequestPermission: () -> Unit) {
                     val screenKey: Any = top ?: tab
                     AnimatedContent(
                         targetState = screenKey,
-                        // Troca de aba quase instantânea: a tela nova entra rápido e a antiga sai na hora.
-                        transitionSpec = { fadeIn(tween(110)) togetherWith ExitTransition.None },
+                        transitionSpec = {
+                            val from = initialState
+                            val to = targetState
+                            when {
+                                // Abrindo álbum, pasta, Labs…: a tela vem de leve, crescendo e aparecendo.
+                                to is Route -> (fadeIn(tween(260)) + scaleIn(OndaMotion.soft(), initialScale = 0.94f) +
+                                    slideInVertically(OndaMotion.soft()) { it / 14 }) togetherWith
+                                    (fadeOut(tween(180)) + scaleOut(tween(220), targetScale = 0.97f))
+                                // Voltando: a tela atual encolhe e some, a de baixo reaparece.
+                                from is Route -> (fadeIn(tween(240)) + scaleIn(OndaMotion.soft(), initialScale = 0.97f)) togetherWith
+                                    (fadeOut(tween(200)) + scaleOut(tween(240), targetScale = 0.94f) + slideOutVertically(tween(240)) { it / 14 })
+                                // Entre abas: rápido, com um leve deslize.
+                                else -> (fadeIn(tween(200)) + slideInVertically(OndaMotion.snappy()) { it / 30 }) togetherWith fadeOut(tween(90))
+                            }.apply { targetContentZIndex = if (to is Route) 1f else 0f }
+                        },
                         label = "screen",
                         modifier = Modifier.fillMaxSize(),
                     ) { key ->
@@ -160,7 +176,13 @@ fun OndaApp(onRequestPermission: () -> Unit) {
             Column(
                 Modifier.align(Alignment.BottomCenter).fillMaxWidth().navigationBarsPadding().padding(start = 16.dp, end = 16.dp, bottom = 16.dp),
             ) {
-                MiniPlayer(Modifier.padding(bottom = if (showNav) 12.dp else 0.dp))
+                AnimatedVisibility(
+                    visible = hasMusic && !playerOpen,
+                    enter = slideInVertically(OndaMotion.soft()) { it } + fadeIn(tween(240)),
+                    exit = slideOutVertically(tween(220)) { it / 2 } + fadeOut(tween(160)),
+                ) {
+                    MiniPlayer(Modifier.padding(bottom = if (showNav) 12.dp else 0.dp))
+                }
                 if (showNav) {
                     GlassNavBar(tabsCfg.visible, if (top == null) tab else null, { t ->
                         stack.clear()
@@ -171,16 +193,17 @@ fun OndaApp(onRequestPermission: () -> Unit) {
 
             AnimatedVisibility(
                 visible = playerOpen && hasMusic,
-                enter = slideInVertically(tween(320)) { it } + fadeIn(tween(200)),
-                exit = slideOutVertically(tween(260)) { it } + fadeOut(tween(200)),
+                enter = slideInVertically(spring(dampingRatio = 0.88f, stiffness = 260f)) { it } + fadeIn(tween(260)) +
+                    scaleIn(spring(dampingRatio = 0.88f, stiffness = 260f), initialScale = 0.96f),
+                exit = slideOutVertically(spring(dampingRatio = 1f, stiffness = 380f)) { it } + fadeOut(tween(260)),
             ) {
                 PlayerScreen((libState as? LibraryState.Ready)?.library, onClose = { playerOpen = false }, onOpenQueue = { queueOpen = true })
             }
 
             AnimatedVisibility(
                 visible = queueOpen && hasMusic,
-                enter = slideInVertically(tween(320)) { it } + fadeIn(tween(200)),
-                exit = slideOutVertically(tween(260)) { it } + fadeOut(tween(200)),
+                enter = slideInVertically(spring(dampingRatio = 0.88f, stiffness = 300f)) { it } + fadeIn(tween(220)),
+                exit = slideOutVertically(spring(dampingRatio = 1f, stiffness = 400f)) { it } + fadeOut(tween(220)),
             ) {
                 QueueScreen((libState as? LibraryState.Ready)?.library) { queueOpen = false }
             }

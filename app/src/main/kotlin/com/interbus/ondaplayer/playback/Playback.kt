@@ -40,6 +40,7 @@ object Playback {
         private set
 
     private var connecting = false
+    private var appContext: Context? = null
 
     /** De onde veio a fila (álbum, pasta, playlist…). */
     var origin: String by mutableStateOf("")
@@ -49,6 +50,7 @@ object Playback {
         if (controller != null || connecting) return
         connecting = true
         val app = context.applicationContext
+        appContext = app
         val token = SessionToken(app, ComponentName(app, PlaybackService::class.java))
         val future = MediaController.Builder(app, token).buildAsync()
         future.addListener({
@@ -58,8 +60,24 @@ object Playback {
             c.addListener(object : Player.Listener {
                 override fun onEvents(player: Player, events: Player.Events) = refresh()
             })
+            if (origin.isEmpty()) origin = ResumeStore.origin(app)
             refresh()
+            // Reabriu o app com o serviço parado: devolve a fila inteira, parada na mesma música.
+            if (c.mediaItemCount == 0) restore(app, c)
         }, ContextCompat.getMainExecutor(app))
+    }
+
+    private fun restore(app: Context, c: MediaController) {
+        Thread {
+            val saved = runCatching { ResumeStore.load(app) }.getOrNull() ?: return@Thread
+            ContextCompat.getMainExecutor(app).execute {
+                if (controller !== c || c.mediaItemCount > 0) return@execute
+                origin = saved.origin
+                c.shuffleModeEnabled = saved.shuffle
+                c.setMediaItems(saved.items, saved.index, saved.positionMs)
+                c.prepare()
+            }
+        }.start()
     }
 
     fun release() {
@@ -115,7 +133,10 @@ object Playback {
     fun play(tracks: List<Track>, start: Int = 0, shuffle: Boolean = false, from: String? = null) {
         val c = controller ?: return
         if (tracks.isEmpty()) return
-        if (from != null) origin = from
+        if (from != null) {
+            origin = from
+            appContext?.let { ResumeStore.saveOrigin(it, from) }
+        }
         c.shuffleModeEnabled = shuffle
         val first = if (shuffle) tracks.indices.random() else start.coerceIn(0, tracks.lastIndex)
         c.setMediaItems(tracks.map { it.toMediaItem() }, first, 0L)

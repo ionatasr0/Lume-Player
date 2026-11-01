@@ -133,15 +133,16 @@ fun PlayerScreen(lib: Library?, onClose: () -> Unit, onOpenQueue: () -> Unit) {
                             Modifier.fillMaxWidth().height(150.dp)
                                 .background(Brush.verticalGradient(0f to Color(0x8C000000), 1f to Color.Transparent)),
                         )
-                        Column(Modifier.align(Alignment.BottomStart).padding(horizontal = 24.dp)) {
+                        Column(Modifier.align(Alignment.BottomStart).padding(horizontal = 24.dp).enter(0, distance = 30)) {
                             TitleBlock(now, track)
                         }
                     }
+                    // Ao abrir, os controles entram em cascata.
                     Column(Modifier.padding(horizontal = 24.dp)) {
-                        Transport(now)
+                        Box(Modifier.enter(1, distance = 30)) { Transport(now) }
                         Spacer(Modifier.height(14.dp))
-                        NextUpCard(now, onOpenQueue)
-                        BottomActions(lyricsOn = false, onLyrics = { lyricsOn = true }, onClose = onClose)
+                        Box(Modifier.enter(2, distance = 30)) { NextUpCard(now, onOpenQueue) }
+                        Box(Modifier.enter(3, distance = 30)) { BottomActions(lyricsOn = false, onLyrics = { lyricsOn = true }, onClose = onClose) }
                     }
                 }
             } else {
