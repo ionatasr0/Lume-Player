@@ -82,7 +82,11 @@ identity_file=ROOT/'app/src/labs/assets/onda-native-build.json'
 identity_file.parent.mkdir(parents=True,exist_ok=True)
 identity_file.write_text(json.dumps(identity,indent=2)+'\n',encoding='utf-8')
 # Build the independent Labs variant; Gradle tasks must include the flavor name.
-run(wrapper,'--no-daemon','--continue',':app:assembleLabsDebug',':app:testLabsDebugUnitTest',':app:testStandardDebugUnitTest',':app:lintLabsDebug')
+run(sys.executable,'-m','unittest','discover','-s','tests/python','-p','test_onda_engine_isolation.py',
+    timeout_s=15,phase='audio-module-isolation-tests')
+run(wrapper,'--no-daemon','--continue',':onda-audio-engine:testDebugUnitTest',
+    ':onda-audio-smoke:assembleDebug',':app:assembleLabsDebug',':app:testLabsDebugUnitTest',
+    ':app:testStandardDebugUnitTest',':app:lintLabsDebug')
 built=ROOT/'app/build/outputs/apk/labs/debug/app-labs-debug.apk'
 if not built.is_file():raise RuntimeError('Gradle did not generate the Labs debug APK')
 def manifest_dump(apk):
