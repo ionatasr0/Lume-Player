@@ -38,17 +38,18 @@ test('hotbar: settings always stays last, at most five, shortcuts created once a
   doc.getElementById('nav-shortcut-labs').click();assert.deepEqual(opened,['labs']);
 });
 
-test('settings v2 applies Home style and the Sua Onda card; the miniplayer option is gone',()=>{
+test('Novo Onda: one Home (Agora) whatever was saved; the Sua Onda card rule and the miniplayer option stay as they were',()=>{
   const dom=new JSDOM('<body><nav id="onda-navigation"><button id="nav-sua-onda"></button><button id="section-home"></button><button id="section-files"></button><button id="section-settings"></button></nav><input id="settings-bar" type="checkbox" checked></body>');
   const win=dom.window,doc=win.document;let stored={homeStyle:'pastas',hotbar:['sua','home','files','settings'],suaOndaHome:true};
   const bridge={settingsV2:()=>JSON.stringify(stored)};
   setupSettingsV2({doc,win,bridge});
-  assert.equal(doc.body.dataset.homeStyle,'pastas');assert.equal(doc.body.classList.contains('sua-onda-home'),false);
+  assert.equal(doc.body.dataset.homeStyle,'agora');assert.equal(doc.body.classList.contains('sua-onda-home'),false);
   win.__ondaSettingsChanged({homeStyle:'resumido',hotbar:['home','player','settings'],suaOndaHome:true});
-  assert.equal(doc.body.dataset.homeStyle,'resumido');assert.equal(doc.body.classList.contains('sua-onda-home'),true);
-  assert.equal(doc.getElementById('settings-bar').checked,true,'Resumido no longer rewrites the old miniplayer preference');
+  assert.equal(doc.body.dataset.homeStyle,'agora');assert.equal(doc.body.classList.contains('sua-onda-home'),true);
+  assert.equal(doc.getElementById('settings-bar').checked,true);
+  assert.equal(doc.getElementById('nav-player-cover'),null,'no Resumido cover in the bar');
   win.__ondaSettingsChanged({homeStyle:'classico',hotbar:['home','settings'],suaOndaHome:false});
-  assert.equal(doc.body.classList.contains('sua-onda-home'),false);
+  assert.equal(doc.body.dataset.homeStyle,'agora');assert.equal(doc.body.classList.contains('sua-onda-home'),false);
   dom.window.close();
 });
 
@@ -88,30 +89,6 @@ test('the APK side wires settings, icons, widgets and service hooks without touc
   assert.match(service,/override fun onTaskRemoved/);assert.match(service,/PLAY_WHEN_READY_CHANGE_REASON_AUDIO_BECOMING_NOISY/);assert.match(service,/"holdSpeed"/);
   assert.match(read('assets/www/android-native-chrome.js'),/homeStyle!=='resumido'/,'Resumido has no native miniplayer');
   const app=read('assets/www/app.js');assert.match(app,/setupComposeSettings\(\)/);assert.match(app,/__ondaWidgetShelfOpen/);
-});
-
-test('Onda Resumido: fixed hotbar with only the cover of what plays (it opens the player) and Labs, saved shortcuts untouched',async()=>{
-  const {setupSettingsV2,RESUMIDO_HOTBAR}=await import('../app/src/main/assets/www/android-compose-settings.js');
-  const dom=new JSDOM('<body><nav id="onda-navigation"><button id="nav-sua-onda"></button><button id="section-home"></button><button id="section-files"></button><button id="section-settings"></button></nav></body>');
-  const win=dom.window,doc=win.document,calls=[];
-  let now={current:{id:'t1',title:'This Song',artist:'Conan Gray',artwork:'art.jpg',playing:true},progress:.5};
-  win.__ondaResumidoData=()=>now;
-  const stored={homeStyle:'resumido',hotbar:['sua','home','files','settings']};
-  const v2=setupSettingsV2({doc,win,bridge:{settingsV2:()=>JSON.stringify(stored)},actions:{player:()=>calls.push('player'),labs:()=>calls.push('labs')}});
-  try{
-    assert.deepEqual(RESUMIDO_HOTBAR,['home','files','player','labs','settings']);
-    const visible=[...doc.getElementById('onda-navigation').children].filter(e=>!e.hidden).map(e=>e.id);
-    assert.deepEqual(visible,['section-home','section-files','nav-player-cover','nav-shortcut-labs','section-settings']);
-    const cover=doc.getElementById('nav-player-cover');
-    assert.equal(cover.getAttribute('aria-label'),'Abrir o player: This Song, Conan Gray');assert.equal(cover.querySelector('img').getAttribute('src'),'art.jpg');
-    assert.equal(cover.querySelectorAll('button').length,0,'no play button or title: only the cover');
-    cover.click();doc.getElementById('nav-shortcut-labs').click();
-    assert.deepEqual(calls,['player','labs']);
-    assert.equal(doc.getElementById('nav-sua-onda').hidden,true);
-    win.__ondaSettingsChanged({homeStyle:'pastas',hotbar:['sua','home','files','settings']});
-    assert.equal(doc.getElementById('nav-player-cover').hidden,true);assert.equal(doc.getElementById('nav-sua-onda').hidden,false);
-    assert.equal(stored.hotbar.join(),'sua,home,files,settings','the saved shortcuts are untouched');
-  }finally{v2.destroy();dom.window.close();}
 });
 
 test('Compose hotbar: describes the WebView bar (geometry and buttons), hides under dialogs, taps click the same button',async()=>{

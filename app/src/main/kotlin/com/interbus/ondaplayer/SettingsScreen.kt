@@ -154,7 +154,7 @@ internal object SettingsPages {
         ).joinToString(" · ")
         "fones" -> (if (s.flag(OndaSettings.PAUSE_ON_DISCONNECT)) t("Pausa ao desconectar", "Pauses on disconnect", "Pausa al desconectar") else t("Continua ao desconectar", "Keeps playing on disconnect", "Sigue al desconectar")) +
             (if (s.flag(OndaSettings.RESUME_BLUETOOTH)) t(" · Bluetooth retoma", " · Bluetooth resumes", " · Bluetooth reanuda") else "")
-        "aparencia" -> listOf(homeStyleName(s.choice(OndaSettings.HOME_STYLE), t), themeName(s.webValue("theme", "dark"), t), t("${s.hotbar.size} atalhos", "${s.hotbar.size} shortcuts", "${s.hotbar.size} accesos")).joinToString(" · ")
+        "aparencia" -> listOf(themeName(s.webValue("theme", "dark"), t), t("ícone e movimento", "icon and motion", "icono y movimiento")).joinToString(" · ")
         "widgets" -> t("Pequeno, médio, grande, avançado e playlists", "Small, medium, large, advanced and playlists", "Pequeño, mediano, grande, avanzado y listas")
         "biblioteca" -> s.web.optJSONObject("library")?.optString("summary").orEmpty().ifBlank { t("Pastas, atualização e permissões", "Folders, updates and permissions", "Carpetas, actualización y permisos") }
         "comportamento" -> (if (s.flag(OndaSettings.RESUME_LAST)) t("Retoma a última música", "Resumes the last song", "Reanuda la última canción") else t("Começa do zero", "Starts fresh", "Empieza de cero")) +
@@ -227,7 +227,6 @@ internal object SettingsPages {
                 ), note = t("Funciona enquanto o Onda está tocando ou aberto em segundo plano.", "Works while Onda is playing or open in the background.", "Funciona mientras Onda está sonando o abierto en segundo plano."))
             )
             "aparencia" -> listOf(
-                SSection(t("ESTILO DO INÍCIO", "HOME STYLE", "ESTILO DE INICIO"), listOf(SItem.Block("home-styles", t("Estilo do Início", "Home style", "Estilo de inicio"), "Onda Pastas Clássico Resumido Agora")), plain = true),
                 SSection(t("TEMA", "THEME", "TEMA"), listOf(
                     SItem.Seg(t("Tema", "Theme", "Tema"), when (s.webValue("theme", "dark")) { "light" -> t("Fundo claro, para o dia.", "Light background, for the day.", "Fondo claro, para el día."); "classic" -> t("O verde original do Onda.", "Onda's original green.", "El verde original de Onda."); else -> t("Preto puro: economiza bateria em telas OLED.", "Pure black: saves battery on OLED screens.", "Negro puro: ahorra batería en pantallas OLED.") },
                         listOf("light" to t("Branco", "White", "Blanco"), "dark" to t("Escuro OLED", "OLED dark", "Oscuro OLED"), "classic" to t("Clássico", "Classic", "Clásico")), s.webValue("theme", "dark")) { a.web("theme", it) },
@@ -240,13 +239,6 @@ internal object SettingsPages {
                 )),
                 SSection(t("ÍCONE DO APP", "APP ICON", "ICONO DE LA APP"), listOf(SItem.Block("app-icons", t("Ícone do app", "App icon", "Icono de la app"), "Original Smile Flow")),
                     note = t("A tela inicial pode levar alguns segundos para mostrar o ícone novo.", "The home screen may take a few seconds to show the new icon.", "La pantalla de inicio puede tardar unos segundos en mostrar el icono nuevo.")),
-                SSection(t("HOTBAR", "HOTBAR", "BARRA"), listOf(
-                    SItem.Block("hotbar", t("Atalhos da hotbar", "Hotbar shortcuts", "Accesos de la barra"), t("adicionar remover reordenar restaurar padrão", "add remove reorder restore default", "añadir quitar ordenar restaurar")),
-                    flag(OndaSettings.SUA_ONDA_HOME, t("Sua Onda no Início", "Sua Onda on Home", "Sua Onda en Inicio"),
-                        if ("sua" !in s.hotbar) t("Sua Onda saiu da hotbar: um cartão no Início leva até ela.", "Sua Onda left the hotbar: a card on Home takes you there.", "Sua Onda salió de la barra: una tarjeta en Inicio lleva hasta ella.")
-                        else t("Quando Sua Onda sair da hotbar, um cartão aparece no Início.", "When Sua Onda leaves the hotbar, a card shows up on Home.", "Cuando Sua Onda salga de la barra, aparece una tarjeta en Inicio.")),
-                    web("swipe", t("Deslizar entre as abas", "Swipe between tabs", "Deslizar entre pestañas"), t("Deslize entre as telas da hotbar.", "Swipe between the hotbar screens.", "Desliza entre las pantallas de la barra."), true)
-                ), note = if (s.choice(OndaSettings.HOME_STYLE) == "resumido") t("No Onda Resumido a hotbar é fixa: Início, Biblioteca, o player, Labs e Configurações. Seus atalhos voltam ao trocar de estilo.", "In Onda Compact the hotbar is fixed: Home, Library, the player, Labs and Settings. Your shortcuts return when you switch styles.", "En Onda Resumido la barra es fija: Inicio, Biblioteca, el reproductor, Labs y Ajustes. Tus accesos vuelven al cambiar de estilo.") else ""),
                 SSection(t("MOVIMENTO", "MOTION", "MOVIMIENTO"), listOf(
                     web("animations", t("Animações e gracejos", "Animations and flourishes", "Animaciones y detalles"), t("Movimentos da interface e resposta ao toque.", "Interface motion and touch feedback.", "Movimientos de la interfaz y respuesta al tacto."), true),
                     web("cascade", t("Entrada dos ícones", "Icons cascade in", "Entrada de los iconos"), t("A barra e o Início aparecem em cascata.", "The bar and Home appear in a cascade.", "La barra y el Inicio aparecen en cascada."), true, s.webFlag("animations", true))

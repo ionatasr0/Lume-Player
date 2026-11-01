@@ -350,6 +350,7 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
     if(composePlaylist!=null&&composePlaylist.back())return;
     if(composePastas!=null&&composePastas.back())return;
     if(composeSettings!=null&&composeSettings.back())return;
+    if(composeHome!=null&&composeHome.back())return;
     web.evaluateJavascript("(()=>{if(window.__ondaMenuBack?.())return true;const d=document.querySelector('dialog[open]');if(d){d.close();return true;}if(window.__ondaQueueBack?.())return true;if(document.querySelector('#expanded-player.is-expanded')){document.querySelector('#back-to-library').click();return true;}return window.__ondaNavigateBack?.()||false;})()",value->{if(!"true".equals(value))moveTaskToBack(true);});
   }
   /** Arquivo de áudio/vídeo aberto por outro app: lê as etiquetas fora da tela principal e avisa o app. */

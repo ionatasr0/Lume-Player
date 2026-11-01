@@ -182,8 +182,6 @@ private val PlayerTitleFont=FontFamily(Font(R.font.inter_tight))
                 }
             }else{
                 artwork(Modifier.weight(1f).fillMaxWidth(),minOf(300.dp,availableWidth-40.dp,(availableHeight-340.dp).coerceAtLeast(64.dp)))
-                // The wave stands still while paused, so it costs nothing then.
-                if(accent!=null&&lyrics==null)AgoraWave(accent,state.playing&&enabled&&foreground,Modifier.padding(horizontal=0.dp),height=26.dp,periodMs=9000)
                 PlayerDetails(state,nextArt,text,background,false,Modifier.fillMaxWidth().padding(bottom=16.dp),onAction,onSeek,lyrics==null,trackDeck,previous,next,accent=accent){seekBounds=it.translate(-rootInRoot)}
             }
         }

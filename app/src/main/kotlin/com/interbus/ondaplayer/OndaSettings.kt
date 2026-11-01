@@ -36,7 +36,8 @@ internal object OndaSettings {
     val NO_SPEAKER = Key.Flag("noSpeaker", true)
     val ONLY_IF_CAUSED = Key.Flag("onlyIfCaused", true)
 
-    val HOME_STYLE = Key.Choice("homeStyle", "pastas", listOf("pastas", "classico", "resumido", "agora"))
+    /** Novo Onda: one Home only. Older saved styles fall back to it. */
+    val HOME_STYLE = Key.Choice("homeStyle", "agora", listOf("agora"))
     val APP_ICON = Key.Choice("appIcon", "original", AppIcons.IDS)
     val SUA_ONDA_HOME = Key.Flag("suaOndaHome", true)
 

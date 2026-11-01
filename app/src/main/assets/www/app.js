@@ -36,7 +36,7 @@ import {markDirection} from './android-motion.js';
 import {setupLibraryEngine,mergeLibraryRecord,visibleLibraryTracks,planLibraryBatch} from './android-library-engine.js';
 import {setupPlayerLayout} from './android-player-layout.js';
 import {setupAndroidShell} from './android-shell.js';
-import {agoraQueue,agoraAutoQueue,agoraSummary} from './android-agora.js';
+import {agoraQueue,agoraAutoQueue,agoraSummary,agoraCollections,agoraList,agoraListIds,shuffled} from './android-agora.js';
 import {setupVault} from './android-vault.js';
 import {setupSuaOnda} from './android-sua-onda.js';
 import {setupWelcome} from './android-welcome.js';
@@ -1739,8 +1739,8 @@ const agoraLibrary=()=>({tracks:state.tracks,favorites:state.favorites,folders:l
 globalThis.__ondaAgoraData=()=>{
   const now=current(),lists=playlists?.records||[];
   // The summary only changes with the library: playback ticks reuse it.
-  const key=[state.tracks,state.tracks.length,state.favorites.size,lists,lists.length,libraryFolders()];
-  if(!agoraCache||agoraCache.key.some((v,i)=>v!==key[i]))agoraCache={key,value:agoraSummary({tracks:state.tracks,favorites:state.favorites,folders:libraryFolders(),playlists:lists})};
+  const key=[state.tracks,state.tracks.length,state.favorites.size,lists,lists.length,libraryFolders(),globalThis.__ondaRecentTracks?.(1)?.[0]?.id];
+  if(!agoraCache||agoraCache.key.some((v,i)=>v!==key[i])){const lib=agoraLibrary();agoraCache={key,value:{...agoraSummary(lib),...agoraCollections(lib)}};}
   return {...agoraCache.value,name:globalThis.__ondaWelcomeState?.()?.name||'',
     current:now&&now.kind!=='video'?{id:now.id,title:now.title||'',artist:now.artist||'',playing:isPlaying()}:null};
 };
@@ -1748,8 +1748,12 @@ function playAgora(ids,{resume=false}={}){
   if(!ids.length){toast('Ainda não há músicas para tocar aqui.');return;}
   chooseTrack(ids[0],ids,resume,{resume});
 }
+/** One page of a list opened inside the Início (the native Home asks for it; nothing is navigated). */
+globalThis.__ondaAgoraList=(kind,key,offset)=>{try{return agoraList(String(kind||''),String(key||''),agoraLibrary(),{offset:Math.max(0,Number(offset)||0)});}catch{return null;}};
 globalThis.__ondaAgoraAction=(action,key)=>{
   if(action==='toggle'){togglePlay();return;}
+  // {kind,key,id,shuffle}: play a list shown in the Início, starting at the song touched.
+  if(action==='play'){let v=null;try{v=JSON.parse(key);}catch{}if(!v)return;let ids=agoraListIds(String(v.kind||''),String(v.key||''),agoraLibrary());if(v.shuffle)ids=shuffled(ids);const start=v.id&&ids.includes(v.id)?v.id:ids[0];if(start)chooseTrack(start,ids,false);else toast('Ainda não há músicas aqui.');return;}
   if(action==='auto'){const now=current();playAgora(agoraAutoQueue(agoraLibrary(),{currentId:now?.kind!=='video'?now?.id:null}),{resume:true});return;}
   if(action==='moment'){let value=null;try{value=JSON.parse(key);}catch{}playAgora(agoraQueue(value?.sources,agoraLibrary()));return;}
   if(action!=='card')return;

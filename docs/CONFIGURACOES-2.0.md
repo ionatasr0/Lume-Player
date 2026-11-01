@@ -203,3 +203,26 @@ Novo estilo do Início em Configurações › Aparência, ao lado de Pastas, Cl�
   - Configurações e Pesquisar ficam no topo do Início, ao lado do logo;
   - nas outras telas, o voltar do Android traz de volta ao Início;
   - a barra da WebView some (`display:none`), e com ela a hotbar nativa, que só aparece quando a barra está visível.
+
+## Novo Onda (branch `novo-onda`)
+Daqui em diante o Onda tem um Início só, o Agora. Os estilos Pastas, Clássico e Resumido saíram, junto com a escolha de estilo e o editor da hotbar em Aparência.
+- **Topo:** o dia e a saudação sobem para o lugar do logo, com Pesquisar e Configurações à direita.
+- **Sem queixo:** sem hotbar, o miniplayer desce até 10 px da borda (mais a área segura do sistema).
+- **Player:** a onda embaixo da capa saiu. O verde do Onda continua no play e no favorito.
+- **Sem biblioteca:** no lugar dos momentos ficam **Músicas, Artistas e Álbuns**.
+  - Tocar numa música a toca dentro dessa fila.
+  - Um artista ou um álbum abre a lista dele.
+  - "Ver tudo" abre a lista completa.
+- **Tudo abre dentro do Início:**
+  - Todas as músicas, Favoritas, Playlists, Recentes, Só FLAC e Adicionadas;
+  - um artista, um álbum, uma playlist;
+  - a pesquisa, que acha músicas, artistas e álbuns.
+  - Cada lista tem Tocar e Aleatório e carrega 60 linhas por vez (Mostrar mais).
+  - O voltar do Android fecha a lista antes de sair do Início.
+- **Cartões:**
+  - o novo **Todas as músicas** (todas as do aparelho) entra em primeiro;
+  - os padrão são Todas as músicas, Pastas, Playlists, Favoritas e Audio Lab Pro.
+  - Pastas e Audio Lab Pro continuam abrindo as telas deles.
+- **Código:**
+  - os grupos (artistas e álbuns), as listas e a pesquisa ficam em `android-agora.js`. Os grupos são calculados uma vez a cada mudança da biblioteca;
+  - o Kotlin pede as listas por `__ondaAgoraList(kind, key, offset)`.

@@ -230,3 +230,5 @@ body.native-hotbar #onda-navigation{opacity:0!important;pointer-events:none!impo
 
 /* Onda Agora: sem hotbar. Embaixo fica só o player; Configurações e Pesquisar ficam no topo do Início. */
 html body[data-home-style="agora"] #onda-navigation{display:none!important}
+/* Novo Onda: sem hotbar, o miniplayer desce até a borda (sem o "queixo" reservado para a barra). */
+html[data-theme] body[data-home-style="agora"] .bottom-dock.has-standalone-nav{bottom:calc(10px + var(--safe-bottom));left:calc(12px + var(--safe-left));right:calc(12px + var(--safe-right));margin:0 auto}

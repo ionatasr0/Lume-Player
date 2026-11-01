@@ -154,7 +154,8 @@ export function setupSettingsV2({doc=document,win=window,bridge=win.OndaAndroid,
   }
   function apply(next){
     value=next||read();
-    const style=['pastas','classico','resumido','agora'].includes(value.homeStyle)?value.homeStyle:'pastas';
+    // Novo Onda: there is one Home, the Agora one. The older styles are gone.
+    const style='agora';
     const resumido=style==='resumido',nav=doc.getElementById('onda-navigation');
     applyHotbar(doc,resumido?RESUMIDO_HOTBAR:(value.hotbar||['sua','home','files','settings']),actions);
     nav?.classList.toggle('nav-resumido',resumido);

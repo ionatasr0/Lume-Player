@@ -28,7 +28,7 @@ class SettingsV2RulesTest {
         assertTrue(audio)
         val snap = OndaSettings.snapshot(context)
         assertFalse(snap.getBoolean("pauseFade")); assertEquals(400, snap.getInt("pauseFadeMs")); assertTrue(snap.getBoolean("pauseOnDisconnect"))
-        assertEquals("pastas", snap.getString("homeStyle")); assertEquals("original", snap.getString("appIcon")); assertTrue(snap.getBoolean("resumeLast"))
+        assertEquals("agora", snap.getString("homeStyle")); assertEquals("original", snap.getString("appIcon")); assertTrue(snap.getBoolean("resumeLast"))
         assertEquals(listOf("sua", "home", "files", "settings"), snap.getJSONArray("hotbar").let { a -> (0 until a.length()).map { a.getString(it) } })
         assertTrue(OndaSettings.set(context, "pauseFadeMs", 1234)); assertEquals(1200, OndaSettings.number(context, OndaSettings.PAUSE_FADE_MS))
         assertTrue(OndaSettings.set(context, "pauseFadeMs", 99999)); assertEquals(2000, OndaSettings.number(context, OndaSettings.PAUSE_FADE_MS))
@@ -49,20 +49,18 @@ class SettingsV2RulesTest {
         OndaSettings.reset(context)
     }
 
-    @Test fun agoraMomentsAndCardsAreCleanedAndSaved() {
+    @Test fun novoOndaCardsAndOneHome() {
         OndaSettings.reset(context)
-        assertEquals(listOf("pastas", "playlists", "favoritas", "pro"), AgoraStore.cards(context))
-        assertTrue(AgoraStore.moments(context).isEmpty())
-        assertEquals("agora", OndaSettings.clean(OndaSettings.HOME_STYLE, "agora"))
-        val raw = """[{"id":"m1","name":"  Estudo<script>  ","sources":["fav","folder:abc","bogus","fav"]},{"id":"m1","name":"Dup","sources":["flac"]},{"id":"m2","name":"","sources":["fav"]},{"id":"m3","name":"Igreja","sources":[]}]"""
-        val clean = AgoraStore.cleanMoments(raw)
-        assertEquals(1, clean.size); assertEquals("Estudoscript", clean[0].name); assertEquals(listOf("fav", "folder:abc"), clean[0].sources)
-        AgoraStore.setMoments(context, clean + AgoraStore.Moment(AgoraStore.newId(clean), "Dormir", listOf("playlist:p1")))
-        assertEquals(listOf("Estudoscript", "Dormir"), AgoraStore.moments(context).map { it.name })
-        assertEquals("m2", AgoraStore.moments(context)[1].id)
+        assertEquals(listOf("todas", "pastas", "playlists", "favoritas", "pro"), AgoraStore.cards(context))
+        assertEquals("agora", OndaSettings.clean(OndaSettings.HOME_STYLE, "resumido"))
+        assertFalse(OndaSettings.set(context, "homeStyle", "pastas"))
         AgoraStore.setCards(context, listOf("flac", "nope", "pro", "flac"))
         assertEquals(listOf("flac", "pro"), AgoraStore.cards(context))
-        assertEquals("""{"name":"Dormir","sources":["playlist:p1"]}""", AgoraStore.playKey(AgoraStore.moments(context)[1]))
+        assertEquals("all", AgoraStore.CARD_LIST["todas"]); assertNull(AgoraStore.CARD_LIST["pro"])
+        assertEquals("""{"kind":"artist","key":"gorillaz","id":"t1"}""", AgoraStore.playKey("artist", "gorillaz", "t1"))
+        assertEquals("""{"kind":"all","key":"","shuffle":true}""", AgoraStore.playKey("all", shuffle = true))
+        val nav = AgoraNav(); assertFalse(nav.pop()); nav.push(AgoraPage("artist", "x")); nav.push(AgoraPage("album", "y"))
+        assertEquals("album", nav.top?.kind); assertTrue(nav.pop()); assertEquals("artist", nav.top?.kind)
         assertEquals("SÁBADO · 20:47", agoraEyebrow(java.time.LocalDateTime.of(2026, 10, 31, 20, 47)))
         OndaSettings.reset(context)
         assertEquals(AgoraStore.CARDS_DEFAULT, AgoraStore.cards(context))
@@ -179,11 +177,9 @@ class SettingsV2ComposeTest {
         ui.runOnIdle { assertTrue(actions.calls.contains("set:equalizer=off")) }
         ui.onNodeWithContentDescription("Voltar para Configurações").performClick()
         ui.onNodeWithTag("settings-aparencia").performScrollTo().performClick()
-        ui.onNodeWithContentDescription("Tirar Biblioteca da hotbar").performScrollTo().performClick()
-        ui.runOnIdle { assertEquals(listOf("sua", "home", "settings"), state.hotbar) }
-        ui.onNodeWithContentDescription("Configurações fica sempre na hotbar").performScrollTo().assertIsNotEnabled()
-        ui.onNodeWithText("Onda Clássico").performScrollTo().performClick()
-        ui.runOnIdle { assertTrue(actions.calls.contains("set:homeStyle=classico")) }
+        // Novo Onda: one Home, no hotbar — Aparência has no style picker and no hotbar editor.
+        ui.onNodeWithText("Onda Clássico").assertDoesNotExist()
+        ui.onNodeWithContentDescription("Configurações fica sempre na hotbar").assertDoesNotExist()
         ui.onNodeWithText("Onda Smile").performScrollTo().performClick()
         ui.runOnIdle { assertTrue(actions.calls.contains("set:appIcon=smile")) }
     }
