@@ -26,6 +26,10 @@ import androidx.media3.session.SessionResult
 import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
 import com.google.common.util.concurrent.SettableFuture
+import com.interbus.ondaplayer.playback.NotificationActions.ACTION_FAVORITE
+import com.interbus.ondaplayer.playback.NotificationActions.ACTION_SHUFFLE
+import com.interbus.ondaplayer.playback.NotificationActions.favoriteCommand
+import com.interbus.ondaplayer.playback.NotificationActions.shuffleCommand
 import com.interbus.ondaplayer.MainActivity
 import com.interbus.ondaplayer.data.LabsConfig
 import com.interbus.ondaplayer.data.OndaSettings
@@ -52,11 +56,6 @@ class PlaybackService : MediaSessionService() {
     private var lastSave = 0L
 
     companion object {
-        private const val ACTION_FAVORITE = "onda.FAVORITE"
-        private const val ACTION_SHUFFLE = "onda.SHUFFLE"
-        private val favoriteCommand = SessionCommand(ACTION_FAVORITE, Bundle.EMPTY)
-        private val shuffleCommand = SessionCommand(ACTION_SHUFFLE, Bundle.EMPTY)
-
         /** O player vive no mesmo processo da interface: usado para reordenar a fila no aleatório. */
         @Volatile internal var exo: ExoPlayer? = null
             private set
@@ -185,18 +184,7 @@ class PlaybackService : MediaSessionService() {
         val id = if (::player.isInitialized) player.currentMediaItem?.mediaId?.toLongOrNull() else null
         val liked = id != null && id in UserStore.data.value.favorites
         val shuffle = ::player.isInitialized && player.shuffleModeEnabled
-        return listOf(
-            CommandButton.Builder(if (shuffle) CommandButton.ICON_SHUFFLE_ON else CommandButton.ICON_SHUFFLE_OFF)
-                .setDisplayName(if (shuffle) "Aleatório ligado" else "Aleatório")
-                .setSessionCommand(shuffleCommand)
-                .setSlots(CommandButton.SLOT_BACK_SECONDARY, CommandButton.SLOT_OVERFLOW)
-                .build(),
-            CommandButton.Builder(if (liked) CommandButton.ICON_HEART_FILLED else CommandButton.ICON_HEART_UNFILLED)
-                .setDisplayName(if (liked) "Remover das favoritas" else "Favoritar")
-                .setSessionCommand(favoriteCommand)
-                .setSlots(CommandButton.SLOT_FORWARD_SECONDARY, CommandButton.SLOT_OVERFLOW)
-                .build(),
-        )
+        return NotificationActions.buttons(liked, shuffle)
     }
 
     private fun refreshButtons() {
