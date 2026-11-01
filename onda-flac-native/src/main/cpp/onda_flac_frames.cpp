@@ -135,3 +135,23 @@ Java_com_interbus_ondaplayer_OndaFlacFrameNative_sampleIndex(JNIEnv*, jobject, j
 }
 extern "C" JNIEXPORT void JNICALL
 Java_com_interbus_ondaplayer_OndaFlacFrameNative_release(JNIEnv*, jobject, jlong handle) { delete pointer(handle); }
+
+
+// JNI aliases for the isolated Kotlin audio-engine package; the legacy symbols still work.
+extern "C" JNIEXPORT jlong JNICALL
+Java_com_interbus_ondaplayer_audio_engine_OndaFlacFrameNative_create(JNIEnv* env, jobject bridge, jbyteArray header) {
+    return Java_com_interbus_ondaplayer_OndaFlacFrameNative_create(env, bridge, header);
+}
+extern "C" JNIEXPORT jint JNICALL
+Java_com_interbus_ondaplayer_audio_engine_OndaFlacFrameNative_decode(JNIEnv* env, jobject bridge, jlong handle, jobject input,
+                                                                     jint offset, jint length, jobject output, jint capacity) {
+    return Java_com_interbus_ondaplayer_OndaFlacFrameNative_decode(env, bridge, handle, input, offset, length, output, capacity);
+}
+extern "C" JNIEXPORT jlong JNICALL
+Java_com_interbus_ondaplayer_audio_engine_OndaFlacFrameNative_sampleIndex(JNIEnv* env, jobject bridge, jlong handle) {
+    return Java_com_interbus_ondaplayer_OndaFlacFrameNative_sampleIndex(env, bridge, handle);
+}
+extern "C" JNIEXPORT void JNICALL
+Java_com_interbus_ondaplayer_audio_engine_OndaFlacFrameNative_release(JNIEnv* env, jobject bridge, jlong handle) {
+    Java_com_interbus_ondaplayer_OndaFlacFrameNative_release(env, bridge, handle);
+}

@@ -257,3 +257,16 @@ Java_com_interbus_ondaplayer_OndaFlacNativeBridge_decode(JNIEnv* env, jobject, j
     }
     return run(env, source, sink);
 }
+
+
+// Compatibility entry points for the rewritten, isolated Kotlin engine.
+// Existing Labs JNI symbols remain untouched while the old app is still available.
+extern "C" JNIEXPORT jstring JNICALL
+Java_com_interbus_ondaplayer_audio_engine_OndaFlacNativeBridge_version(JNIEnv* env, jobject bridge) {
+    return Java_com_interbus_ondaplayer_OndaFlacNativeBridge_version(env, bridge);
+}
+
+extern "C" JNIEXPORT jint JNICALL
+Java_com_interbus_ondaplayer_audio_engine_OndaFlacNativeBridge_decode(JNIEnv* env, jobject bridge, jobject source, jobject sink) {
+    return Java_com_interbus_ondaplayer_OndaFlacNativeBridge_decode(env, bridge, source, sink);
+}
