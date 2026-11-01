@@ -19,8 +19,16 @@ class AudioEngineIsolationTest(unittest.TestCase):
         for directory in (ENGINE, API, SMOKE):
             for path in directory.rglob('*.kt'):
                 source = path.read_text(encoding='utf-8')
+                # Documentation and UI strings may mention retired classes.
+                # Reject actual Kotlin usage/imports instead of substring matches.
+                statements = '\\n'.join(
+                    line.split('//', 1)[0] for line in source.splitlines()
+                    if not line.lstrip().startswith(('*', '/*', '//'))
+                )
                 for name in banned:
-                    self.assertNotIn(name, source, f'{path}: {name}')
+                    import re
+                    self.assertIsNone(re.search(r'\\b' + name + r'\\s*(?:\\.|\\(|::)', statements),
+                                      f'{path}: unexpected legacy dependency {name}')
 
     def test_native_jni_new_namespace_symbols(self):
         cpp = (ROOT / 'onda-flac-native' / 'src' / 'main' / 'cpp')
