@@ -96,35 +96,35 @@ object OndaSettings {
 
     private val _presets = MutableStateFlow<Map<String, List<Float>>>(emptyMap())
     val presets: StateFlow<Map<String, List<Float>>> = _presets
-    private val undo = ArrayDeque<Pair<String,List<Float>>>()
-    private val redo = ArrayDeque<Pair<String,List<Float>>>()
-    private var gesture: Pair<String,List<Float>>? = null
+    private val undo = ArrayDeque<Triple<String,List<Float>,Int>>()
+    private val redo = ArrayDeque<Triple<String,List<Float>,Int>>()
+    private var gesture: Triple<String,List<Float>,Int>? = null
     private val _history = MutableStateFlow(false to false)
     val history: StateFlow<Pair<Boolean,Boolean>> = _history
 
-    fun beginEqEdit() { gesture = _labs.value.let { it.preset to it.gains } }
+    fun beginEqEdit() { if(gesture == null) gesture = _labs.value.let { Triple(it.preset, it.gains, it.bass) } }
     fun endEqEdit(cancel: Boolean = false) {
         val before = gesture ?: return
         gesture = null
-        if (cancel) updateLabs { it.copy(preset = before.first, gains = before.second) }
-        else if (before.second != _labs.value.gains) { undo.addLast(before); redo.clear(); trimHistory() }
+        if (cancel) updateLabs { it.copy(preset = before.first, gains = before.second, bass = before.third) }
+        else if (before.second != _labs.value.gains || before.third != _labs.value.bass) { undo.addLast(before); redo.clear(); trimHistory() }
     }
     private fun trimHistory() { while (undo.size > 50) undo.removeFirst(); _history.value = undo.isNotEmpty() to redo.isNotEmpty() }
-    fun editEq(name: String, gains: List<Float>) {
-        if (gesture == null && _labs.value.gains != gains) {
-            undo.addLast(_labs.value.let { it.preset to it.gains }); redo.clear(); trimHistory()
+    fun editEq(name: String, gains: List<Float>, bass: Int = _labs.value.bass) {
+        if (gesture == null && (_labs.value.gains != gains || _labs.value.bass != bass)) {
+            undo.addLast(_labs.value.let { Triple(it.preset, it.gains, it.bass) }); redo.clear(); trimHistory()
         }
-        updateLabs { it.copy(preset = name, gains = gains) }
+        updateLabs { it.copy(preset = name, gains = gains, bass = bass) }
     }
     fun undoEq() {
         if (undo.isEmpty()) return
-        redo.addLast(_labs.value.let { it.preset to it.gains })
-        val v = undo.removeLast(); updateLabs { it.copy(preset = v.first, gains = v.second) }; trimHistory()
+        redo.addLast(_labs.value.let { Triple(it.preset, it.gains, it.bass) })
+        val v = undo.removeLast(); updateLabs { it.copy(preset = v.first, gains = v.second, bass = v.third) }; trimHistory()
     }
     fun redoEq() {
         if (redo.isEmpty()) return
-        undo.addLast(_labs.value.let { it.preset to it.gains })
-        val v = redo.removeLast(); updateLabs { it.copy(preset = v.first, gains = v.second) }; trimHistory()
+        undo.addLast(_labs.value.let { Triple(it.preset, it.gains, it.bass) })
+        val v = redo.removeLast(); updateLabs { it.copy(preset = v.first, gains = v.second, bass = v.third) }; trimHistory()
     }
     fun savePreset(name: String, previous: String? = null) {
         val n = name.trim().take(60)

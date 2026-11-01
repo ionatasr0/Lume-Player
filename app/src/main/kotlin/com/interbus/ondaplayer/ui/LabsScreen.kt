@@ -103,7 +103,7 @@ fun LabsScreen() {
                 Row(Modifier.horizontalScroll(rememberScrollState())) {
                     TextButton(enabled = editable && history.first, onClick = OndaSettings::undoEq) { Text("Desfazer") }
                     TextButton(enabled = editable && history.second, onClick = OndaSettings::redoEq) { Text("Refazer") }
-                    TextButton(enabled = editable, onClick = { OndaSettings.editEq("Plano", List(cfg.gains.size) { 0f }) }) { Text("Zerar") }
+                    TextButton(enabled = editable, onClick = { OndaSettings.editEq("Plano", List(cfg.gains.size) { 0f }, bass = 0) }) { Text("Zerar") }
                     TextButton(enabled = editable, onClick = { renaming = false; presetName = ""; presetDialog = true }) { Text("Salvar preset") }
                 }
                 if (cfg.preset in savedPresets) Row {
@@ -124,7 +124,8 @@ fun LabsScreen() {
                 Slider(
                     value = cfg.bass / 1000f,
                     enabled = editable,
-                    onValueChange = { v -> OndaSettings.updateLabs { it.copy(bass = (v * 1000).roundToInt()) } },
+                    onValueChange = { v -> OndaSettings.beginEqEdit(); OndaSettings.updateLabs { it.copy(bass = (v * 1000).roundToInt()) } },
+                    onValueChangeFinished = { OndaSettings.endEqEdit() },
                     colors = SliderDefaults.colors(thumbColor = OndaColors.Text, activeTrackColor = OndaColors.Accent, inactiveTrackColor = OndaColors.Surface3),
                 )
             }
