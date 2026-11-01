@@ -62,8 +62,9 @@ class EffectsAudioSink(sink: AudioSink) : ForwardingAudioSink(sink) {
                         C.ENCODING_PCM_16BIT -> pcm.getShort(p) / 32768f
                         else -> ((pcm.get(p).toInt() and 255) - 128) / 128f
                     }
-                    val wet = processor.sample(x, channel)
-                    val y = (x + (wet - x) * (ramp / 512f).coerceAtMost(1f)).coerceIn(-1f,1f)
+                    val dry = if(x.isFinite()) x else 0f
+                    val wet = processor.sample(dry, channel)
+                    val y = (dry + (wet - dry) * (ramp / 512f).coerceAtMost(1f)).coerceIn(-1f,1f)
                     when(f.pcmEncoding) {
                         C.ENCODING_PCM_FLOAT -> pcm.putFloat(p, y)
                         C.ENCODING_PCM_32BIT -> pcm.putInt(p, (y.toDouble() * 2147483647).toInt())
