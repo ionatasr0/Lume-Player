@@ -22,6 +22,7 @@ import androidx.media3.session.CommandButton
 import androidx.media3.session.MediaSession
 import androidx.media3.session.MediaSessionService
 import androidx.media3.session.SessionCommand
+import androidx.media3.session.SessionError
 import androidx.media3.session.SessionResult
 import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
@@ -251,7 +252,7 @@ class PlaybackService : MediaSessionService() {
             when (customCommand.customAction) {
                 ACTION_FAVORITE -> player.currentMediaItem?.mediaId?.toLongOrNull()?.let { UserStore.toggleFavorite(it) }
                 ACTION_SHUFFLE -> player.shuffleModeEnabled = !player.shuffleModeEnabled
-                else -> return Futures.immediateFuture(SessionResult(SessionResult.RESULT_ERROR_NOT_SUPPORTED))
+                else -> return Futures.immediateFuture(SessionResult(SessionError.ERROR_NOT_SUPPORTED))
             }
             refreshButtons()
             return Futures.immediateFuture(SessionResult(SessionResult.RESULT_SUCCESS))
