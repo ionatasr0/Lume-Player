@@ -125,10 +125,10 @@ internal class AgoraLayout(private val context: Context) {
     var sections by mutableStateOf(AgoraStore.sections(context)); private set
     var cards by mutableStateOf(AgoraStore.cards(context)); private set
     var libraryOpen by mutableStateOf(AgoraStore.libraryOpen(context)); private set
-    fun setSections(v: List<AgoraStore.Section>) { sections = v; AgoraStore.setSections(context, v) }
-    fun setCards(v: List<String>) { cards = AgoraStore.cleanCards(v); AgoraStore.setCards(context, cards) }
-    fun setLibraryOpen(v: Boolean) { libraryOpen = v; AgoraStore.setLibraryOpen(context, v) }
-    fun reset() { setSections(AgoraStore.SECTIONS_DEFAULT); setCards(AgoraStore.CARDS_DEFAULT); setLibraryOpen(false) }
+    fun updateSections(v: List<AgoraStore.Section>) { sections = v; AgoraStore.setSections(context, v) }
+    fun updateCards(v: List<String>) { cards = AgoraStore.cleanCards(v); AgoraStore.setCards(context, cards) }
+    fun updateLibraryOpen(v: Boolean) { libraryOpen = v; AgoraStore.setLibraryOpen(context, v) }
+    fun reset() { updateSections(AgoraStore.SECTIONS_DEFAULT); updateCards(AgoraStore.CARDS_DEFAULT); updateLibraryOpen(false) }
 }
 /** Pages of a list, asked from the WebView (it owns the library). */
 internal fun interface AgoraLists { fun load(kind: String, key: String, offset: Int, done: (JSONObject?) -> Unit) }
@@ -263,7 +263,7 @@ private val FOLDER_TINTS = listOf(0xffE9B44C to 0xff1A1206, 0xffC5F06A to 0xff10
             Row(Modifier.height(42.dp).clip(RoundedCornerShape(21.dp)).background(if (on) text else Color.Transparent)
                 .border(1.dp, if (on) Color.Transparent else if (sel) muted else border, RoundedCornerShape(21.dp))
                 .semantics { selected = on }
-                .clickable(role = Role.Tab, onClickLabel = if (on) "Fechar $label" else "Abrir $label") { if (sel) layout.setLibraryOpen(!open) else { tab = id; layout.setLibraryOpen(true) } }
+                .clickable(role = Role.Tab, onClickLabel = if (on) "Fechar $label" else "Abrir $label") { if (sel) layout.updateLibraryOpen(!open) else { tab = id; layout.updateLibraryOpen(true) } }
                 .padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 AText(label, if (on) palette[0] else text, 14, FontWeight.Bold)
                 if (sel) AText(if (on) "▴" else "▾", if (on) palette[0].copy(alpha = .6f) else muted, 11, FontWeight.Bold)
@@ -440,11 +440,11 @@ private val FOLDER_TINTS = listOf(0xffE9B44C to 0xff1A1206, 0xffC5F06A to 0xff10
             Row(Modifier.fillMaxWidth().heightIn(min = 64.dp).clip(RoundedCornerShape(18.dp)).background(surface).border(1.dp, border, RoundedCornerShape(18.dp))
                 .graphicsLayer { alpha = if (sec.on) 1f else .55f }.padding(start = 14.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 Column(Modifier.weight(1f)) { AText(name, text, 15, FontWeight.Bold); AText(hint, muted, 12, FontWeight.Normal) }
-                RoundIcon("Subir $name", "M12 19V5M6 11l6-6 6 6", Color.Transparent, Color.Transparent, if (i > 0) text else muted.copy(alpha = .4f)) { layout.setSections(AgoraStore.moved(layout.sections, i, -1)) }
-                RoundIcon("Descer $name", "M12 5v14M6 13l6 6 6-6", Color.Transparent, Color.Transparent, if (i < layout.sections.lastIndex) text else muted.copy(alpha = .4f)) { layout.setSections(AgoraStore.moved(layout.sections, i, 1)) }
+                RoundIcon("Subir $name", "M12 19V5M6 11l6-6 6 6", Color.Transparent, Color.Transparent, if (i > 0) text else muted.copy(alpha = .4f)) { layout.updateSections(AgoraStore.moved(layout.sections, i, -1)) }
+                RoundIcon("Descer $name", "M12 5v14M6 13l6 6 6-6", Color.Transparent, Color.Transparent, if (i < layout.sections.lastIndex) text else muted.copy(alpha = .4f)) { layout.updateSections(AgoraStore.moved(layout.sections, i, 1)) }
                 Box(Modifier.size(50.dp, 30.dp).clip(RoundedCornerShape(15.dp)).background(if (sec.on) brand else border)
                     .semantics { selected = sec.on }.clickable(role = Role.Switch, onClickLabel = if (sec.on) "Ocultar $name" else "Mostrar $name") {
-                        layout.setSections(layout.sections.map { if (it.id == sec.id) it.copy(on = !it.on) else it }) }.padding(3.dp),
+                        layout.updateSections(layout.sections.map { if (it.id == sec.id) it.copy(on = !it.on) else it }) }.padding(3.dp),
                     contentAlignment = if (sec.on) Alignment.CenterEnd else Alignment.CenterStart) { Box(Modifier.size(24.dp).clip(CircleShape).background(Color.White)) }
             }
         }
@@ -460,7 +460,7 @@ private val FOLDER_TINTS = listOf(0xffE9B44C to 0xff1A1206, 0xffC5F06A to 0xff10
                         AText(look.name, Color.White, 14, title = true, lines = 2)
                     }
                     Box(Modifier.align(Alignment.TopEnd).size(28.dp).clip(CircleShape).background(surface2).border(2.dp, palette[0], CircleShape)
-                        .clickable(role = Role.Button, onClickLabel = "Tirar ${look.name} do Início") { layout.setCards(cards - id); if (picked == id) picked = "" }, contentAlignment = Alignment.Center) {
+                        .clickable(role = Role.Button, onClickLabel = "Tirar ${look.name} do Início") { layout.updateCards(cards - id); if (picked == id) picked = "" }, contentAlignment = Alignment.Center) {
                         PlGlyph(PlIcons.CLOSE, text, 12.dp, 2.4f)
                     }
                 }
@@ -470,8 +470,8 @@ private val FOLDER_TINTS = listOf(0xffE9B44C to 0xff1A1206, 0xffC5F06A to 0xff10
         val at = cards.indexOf(picked)
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             AText(if (at >= 0) "${CARD_LOOK.getValue(picked).name} · posição ${at + 1} de ${cards.size}" else "Toque num cartão para mudar a posição.", muted, 13, FontWeight.Normal, lines = 2, modifier = Modifier.weight(1f))
-            RoundIcon("Mover para trás", PlIcons.BACK, surface, border, if (at > 0) text else muted.copy(alpha = .4f)) { if (at > 0) layout.setCards(AgoraStore.moved(cards, at, -1)) }
-            RoundIcon("Mover para frente", PlIcons.CHEVRON, surface, border, if (at in 0 until cards.lastIndex) text else muted.copy(alpha = .4f)) { if (at >= 0) layout.setCards(AgoraStore.moved(cards, at, 1)) }
+            RoundIcon("Mover para trás", PlIcons.BACK, surface, border, if (at > 0) text else muted.copy(alpha = .4f)) { if (at > 0) layout.updateCards(AgoraStore.moved(cards, at, -1)) }
+            RoundIcon("Mover para frente", PlIcons.CHEVRON, surface, border, if (at in 0 until cards.lastIndex) text else muted.copy(alpha = .4f)) { if (at >= 0) layout.updateCards(AgoraStore.moved(cards, at, 1)) }
         }
         val extra = AgoraStore.CARD_IDS.filter { it !in cards }
         if (extra.isNotEmpty()) {
@@ -479,7 +479,7 @@ private val FOLDER_TINTS = listOf(0xffE9B44C to 0xff1A1206, 0xffC5F06A to 0xff10
             for (id in extra) {
                 val look = CARD_LOOK.getValue(id)
                 Row(Modifier.fillMaxWidth().height(58.dp).clip(RoundedCornerShape(18.dp)).background(surface)
-                    .clickable(role = Role.Button, onClickLabel = "Adicionar ${look.name}") { layout.setCards(cards + id); picked = id }
+                    .clickable(role = Role.Button, onClickLabel = "Adicionar ${look.name}") { layout.updateCards(cards + id); picked = id }
                     .padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     Box(Modifier.size(36.dp).clip(RoundedCornerShape(11.dp)).background(Brush.linearGradient(listOf(Color(look.from), Color(look.to)))), contentAlignment = Alignment.Center) { PlGlyph(look.icon, Color.White, 18.dp, 2.2f) }
                     AText(look.name, text, 15, FontWeight.Bold, modifier = Modifier.weight(1f))

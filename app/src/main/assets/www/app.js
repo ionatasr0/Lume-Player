@@ -1216,7 +1216,7 @@ function setupWorkspace() {
     erase:async id=>{await dbReady;if(nativePlaylists())deleteNativePlaylist(id);if(db)await dbRequest('readwrite',store=>store.delete(id),'playlists');},
     onChange:()=>{renderLibrary();updateSettingsPanel();},
     // Novo Onda: there is no library screen; after saving, go back to the Início (its Playlists page reloads).
-    onSelect:id=>{playlists.select(id);state.query='';$('search').value='';if(document.body.dataset.homeStyle==='agora'){navigation.show('home');globalThis.__ondaHomeRefresh?.();}else setFilter('playlists',true);},
+    onSelect:id=>{playlists.select(id);state.query='';$('search').value='';if(agoraPlaylistReturn){agoraPlaylistReturn=false;navigation.show('home');globalThis.__ondaHomeRefresh?.();}else setFilter('playlists',true);},
     onPlay:ids=>{chooseTrack(ids[0],ids,false,{allowDemos:true});rememberLibrarySelection();},onRemoveTrack:requestRemoveTrack,
     // Nova playlist nativa: faixas escolhidas nas Pastas entram na biblioteca (pelo mesmo caminho da estrela/adicionar).
     importEntries:async entries=>{
@@ -1735,7 +1735,7 @@ globalThis.__ondaResumidoAction=(action,key)=>{
   else if(action==='recent'&&key){const ids=(globalThis.__ondaRecentTracks?.(12)||[]).map(t=>t.id);if(ids.includes(key))chooseTrack(key,ids,false);}
 };
 /** Onda Agora: the native Home's moments and cards. The queues come from android-agora.js. */
-let agoraCache=null;
+let agoraCache=null,agoraPlaylistReturn=false;
 const agoraLibrary=()=>({tracks:state.tracks,favorites:state.favorites,folders:libraryFolders(),playlists:playlists?.records||[],recent:globalThis.__ondaRecentTracks?.(40)||[],most:globalThis.__ondaMostPlayed?.(40)||[]});
 globalThis.__ondaAgoraData=()=>{
   const now=current(),lists=playlists?.records||[];
@@ -1754,8 +1754,8 @@ globalThis.__ondaAgoraList=(kind,key,offset)=>{try{return agoraList(String(kind|
 globalThis.__ondaAgoraAction=(action,key)=>{
   if(action==='toggle'){togglePlay();return;}
   // Playlists live inside the Início now: create and edit open the native playlist editor.
-  if(action==='new-playlist'){playlists?.openEditor();return;}
-  if(action==='edit-playlist'){if(playlists?.records?.some(p=>String(p.id)===key))playlists.openEditor(playlists.records.find(p=>String(p.id)===key).id);return;}
+  if(action==='new-playlist'){agoraPlaylistReturn=true;playlists?.openEditor();return;}
+  if(action==='edit-playlist'){agoraPlaylistReturn=true;if(playlists?.records?.some(p=>String(p.id)===key))playlists.openEditor(playlists.records.find(p=>String(p.id)===key).id);return;}
   // {kind,key,id,shuffle}: play a list shown in the Início, starting at the song touched.
   if(action==='play'){let v=null;try{v=JSON.parse(key);}catch{}if(!v)return;let ids=agoraListIds(String(v.kind||''),String(v.key||''),agoraLibrary());if(v.shuffle)ids=shuffled(ids);const start=v.id&&ids.includes(v.id)?v.id:ids[0];if(start)chooseTrack(start,ids,false);else toast('Ainda não há músicas aqui.');return;}
   if(action==='auto'){const now=current();playAgora(agoraAutoQueue(agoraLibrary(),{currentId:now?.kind!=='video'?now?.id:null}),{resume:true});return;}
