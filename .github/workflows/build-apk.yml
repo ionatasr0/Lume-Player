@@ -52,3 +52,15 @@ jobs:
           if-no-files-found: error
           retention-days: 30
 
+
+      - name: Publicar relatórios de verificação
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: Onda-verificacao
+          path: |
+            build.log
+            app/build/reports/tests/
+            app/build/test-results/
+            app/build/reports/lint-results-debug.*
+          retention-days: 30
