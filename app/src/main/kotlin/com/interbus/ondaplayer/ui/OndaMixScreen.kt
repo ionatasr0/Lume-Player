@@ -47,11 +47,12 @@ fun OndaMixScreen(track: Track) {
                 var success=false
                 try {
                     check(uri != track.uri) { "Escolha um novo arquivo" }
-                    file=OndaMixExporter.render(context,track.uri,settings,false) { v -> scope.launch { progress=v } }
+                    val rendered=OndaMixExporter.render(context,track.uri,settings,false) { v -> scope.launch { progress=v } }
+                    file=rendered
                     withContext(Dispatchers.IO) {
                         val job=currentCoroutineContext()
                         context.contentResolver.openOutputStream(uri,"w")?.use { out ->
-                            file.inputStream().use { input ->
+                            rendered.inputStream().use { input ->
                                 val bytes=ByteArray(65536)
                                 while(true) { job.ensureActive(); val n=input.read(bytes); if(n<0) break; out.write(bytes,0,n) }
                             }
