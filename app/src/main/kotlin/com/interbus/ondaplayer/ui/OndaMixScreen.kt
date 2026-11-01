@@ -36,7 +36,10 @@ fun OndaMixScreen(track: Track) {
     var playing by remember { mutableStateOf(false) }
     fun stopPreview() { player?.release(); player=null; playing=false }
     DisposableEffect(track.id) { onDispose { player?.release(); preview?.delete() } }
-    LaunchedEffect(cfg,live.bitPerfect) { stopPreview(); preview?.delete(); preview=null }
+    LaunchedEffect(cfg,live.bitPerfect) {
+        stopPreview(); preview?.delete(); preview=null
+        if(live.bitPerfect) task?.cancel()
+    }
     val blocked=live.bitPerfect
     val create=rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("audio/wav")) { uri ->
         if(uri != null && !busy && !blocked) {
