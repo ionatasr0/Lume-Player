@@ -234,3 +234,16 @@ Daqui em diante o Onda tem um Início só, o Agora. Os estilos Pastas, Clássico
     - Com o pedido preso, todo gesto seguinte era ignorado. Valia para o player e para o miniplayer.
   - **A correção:** agora qualquer troca de faixa confirma o pedido.
   - **O teste:** `everySwipeWorksNotOnlyTheFirst` desliza três vezes seguidas.
+
+## Novo Onda: destaques e organização (01/11)
+- **A ordem padrão do Início:**
+  1. Músicas/Artistas/Álbuns: começa fechada. Uma aba abre a fileira e a aba aberta fecha. O app lembra se ficou aberta.
+  2. Navegar (os cartões).
+  3. Pastas favoritas: cartões em formato de pasta, com estrela. O toque longo abre o menu da pasta.
+  4. Onda Labs em destaque, com o estado do Audio Lab Pro, do Pulse Engine e dos experimentos.
+- **Organizar o Início:** abre por "Organizar" em Navegar, pelo botão no fim do Início ou com um toque longo num cartão.
+  - Sobe, desce, mostra e oculta as seções.
+  - Muda a posição dos cartões (escolhe e move com as setas), tira e adiciona cartões.
+  - "Padrão" volta a ordem original.
+  - Fica salvo em `agoraSections`, `agoraCards2` e `agoraLibraryOpen`.
+- **Playlists de volta:** a página Playlists tem "Nova playlist" e cada playlist tem "Editar playlist". Os dois abrem o editor nativo. Ao salvar, o app volta ao Início e a lista é lida de novo.

@@ -159,6 +159,9 @@ private fun color(raw: String): Color {
     val header = data.optJSONObject("header")
     val agora = data.optJSONObject("agora") ?: JSONObject()
     val motion = data.optBoolean("motion")
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val layout = remember { AgoraLayout(context) }
+    val stamp = agora.optInt("all").toString() + "|" + (agora.optJSONObject("counts")?.toString() ?: "")
     Column(Modifier.fillMaxSize().background(palette[0]).verticalScroll(scroll)
         .padding(top = (header?.optDouble("top", 20.0)?.toFloat()?.coerceIn(0f, 400f) ?: 28f).dp, bottom = data.optDouble("bottomInset", 24.0).toFloat().coerceAtLeast(24f).dp),
         verticalArrangement = Arrangement.spacedBy(18.dp)) {
@@ -170,8 +173,9 @@ private fun color(raw: String): Color {
         }, label = "Agora page") { shown ->
             if (shown == null) Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 AgoraTop(agora.optString("name"), active, palette, onSearch = { nav.push(AgoraPage("search")) }, onSettings = { action("settings", "") })
-                HomeAgora(agora, palette, motion, active, nav, action)
-            } else AgoraPageView(shown, palette, nav, lists, action)
+                HomeAgora(agora, data, palette, motion, active, nav, layout, action)
+            } else if (shown.kind == "organize") AgoraOrganizer(shown, palette, nav, layout)
+            else AgoraPageView(shown, palette, nav, lists, stamp, action)
         }
     }
 }

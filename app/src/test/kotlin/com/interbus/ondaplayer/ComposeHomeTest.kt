@@ -29,23 +29,35 @@ class ComposeHomeTest {
         "artists":[{"kind":"artist","key":"panchiko","name":"Panchiko","count":2,"art":"t1"}],
         "albums":[{"kind":"album","key":"failed","name":"Failed at Math(s)","artist":"Panchiko","count":2,"art":"t1"}],
         "current":{"id":"t1","title":"Until I Know","artist":"Panchiko","playing":false}}"""
+    private val folders="""[{"key":"device/rock","name":"Rock 2000","count":"142","favorite":true}]"""
 
     @Test fun homeHasNoLogoAndListsOpenInsideIt() {
         val actions=mutableListOf<Pair<String,String>>();val asked=mutableListOf<String>()
         val nav=AgoraNav()
         val lists=AgoraLists{kind,key,offset,done->asked+="$kind:$key:$offset"
             done(JSONObject("""{"kind":"$kind","title":"Todas as músicas","subtitle":"3 músicas","total":3,"playable":true,"items":[{"kind":"song","id":"t1","title":"Until I Know","artist":"Panchiko"},{"kind":"song","id":"t2","title":"Life Goes On","artist":"BTS"}]}"""))}
-        val json=JSONObject("""{"colors":$colors,"motion":false,"header":{"top":20},"agora":$agora}""")
+        OndaSettings.reset(androidx.test.core.app.ApplicationProvider.getApplicationContext())
+        val json=JSONObject("""{"colors":$colors,"motion":false,"header":{"top":20},"folders":$folders,"chips":["Fade · beta"],"agora":$agora}""")
         ui.runOnIdle {ui.activity.findViewById<ComposeView>(R.id.onda_compose_lab).setContent {Home(json,true,nav,lists){a,k->actions.add(a to k)}}}
         ui.onNodeWithText("onda.").assertDoesNotExist()
         ui.onNodeWithText("Jooj",substring=true).assertExists()
         ui.onNodeWithContentDescription("Configurações").performClick()
         assertEquals("settings" to "",actions.last())
-        // Músicas, Artistas, Álbuns
+        // Músicas, Artistas, Álbuns: closed by default; a tab opens it, the open tab closes it.
+        ui.onNodeWithText("Until I Know").assertDoesNotExist()
+        ui.onNodeWithText("Músicas").performClick()
         ui.onNodeWithText("Until I Know").performClick()
         assertEquals("agora-play",actions.last().first);assertTrue(actions.last().second.contains("\"id\":\"t1\""))
         ui.onNodeWithText("Artistas").performClick()
         ui.onNodeWithText("Panchiko").assertExists()
+        ui.onNodeWithText("Artistas").performClick()
+        ui.onNodeWithText("Panchiko").assertDoesNotExist()
+        // Highlights: favorite folders and Onda Labs.
+        ui.onNodeWithText("Rock 2000").performScrollTo().performClick()
+        assertEquals("folder" to "device/rock",actions.last())
+        ui.onNodeWithText("Onda Labs").performScrollTo()
+        ui.onNodeWithText("Abrir o Labs").performClick()
+        assertEquals("labs" to "",actions.last())
         // The card "Todas as músicas" opens a list inside the Home; back closes it.
         ui.onNodeWithText("Todas as músicas").performScrollTo().performClick()
         ui.runOnIdle {assertEquals("all",nav.top?.kind);assertEquals(listOf("all::0"),asked)}
@@ -63,5 +75,29 @@ class ComposeHomeTest {
         ui.onNodeWithContentDescription("Voltar").performClick()
         ui.runOnIdle {assertNull(nav.top)}
         ui.onNodeWithText("Navegar").assertExists()
+    }
+
+    @Test fun organizerReordersSectionsAndCardsAndPlaylistsCanBeCreated() {
+        OndaSettings.reset(androidx.test.core.app.ApplicationProvider.getApplicationContext())
+        val actions=mutableListOf<Pair<String,String>>();val nav=AgoraNav()
+        val lists=AgoraLists{kind,_,_,done->done(JSONObject("""{"kind":"$kind","title":"Playlists","subtitle":"0 playlists","total":0,"playable":false,"items":[]}"""))}
+        val json=JSONObject("""{"colors":$colors,"motion":false,"header":{"top":20},"folders":[],"chips":[],"agora":$agora}""")
+        ui.runOnIdle {ui.activity.findViewById<ComposeView>(R.id.onda_compose_lab).setContent {Home(json,true,nav,lists){a,k->actions.add(a to k)}}}
+        ui.onNodeWithText("Organizar").performClick()
+        ui.onNodeWithText("Organizar o Início").assertExists()
+        ui.onNodeWithContentDescription("Subir Navegar").performClick()
+        ui.onNodeWithText("Pastas").performScrollTo().performClick()
+        ui.onNodeWithContentDescription("Mover para trás").performScrollTo().performClick()
+        val context=androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>()
+        ui.runOnIdle {
+            assertEquals(listOf("cards","library","folders","labs"),AgoraStore.sections(context).map{it.id})
+            assertEquals(listOf("pastas","todas","playlists","favoritas","pro"),AgoraStore.cards(context))
+        }
+        ui.onNodeWithText("Concluir").performScrollTo().performClick()
+        ui.runOnIdle {assertNull(nav.top)}
+        // Playlists page: "Nova playlist" is back.
+        ui.onNodeWithText("Playlists").performScrollTo().performClick()
+        ui.onNodeWithText("Nova playlist").performClick()
+        assertEquals("agora-new-playlist" to "",actions.last())
     }
 }

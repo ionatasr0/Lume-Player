@@ -26,6 +26,7 @@ import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
@@ -63,7 +64,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.Dialog
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -78,6 +78,26 @@ internal object AgoraStore {
     val CARDS_DEFAULT = listOf("todas", "pastas", "playlists", "favoritas", "pro")
     /** Cards that open a list inside the Home, and which list. */
     val CARD_LIST = mapOf("todas" to "all", "playlists" to "playlists", "favoritas" to "fav", "recentes" to "recent", "flac" to "flac", "novas" to "new")
+
+    /** Sections of the Home, top to bottom (Organizar o Início can reorder and hide them). */
+    const val SECTIONS_KEY = "agoraSections"
+    const val LIBRARY_OPEN = "agoraLibraryOpen"
+    val SECTION_IDS = listOf("library", "cards", "folders", "labs")
+    data class Section(val id: String, val on: Boolean)
+    val SECTIONS_DEFAULT = SECTION_IDS.map { Section(it, true) }
+    fun cleanSections(raw: String?): List<Section> {
+        val a = raw?.let { runCatching { JSONArray(it) }.getOrNull() } ?: return SECTIONS_DEFAULT
+        val seen = (0 until a.length()).mapNotNull { a.optJSONObject(it) }.filter { it.optString("id") in SECTION_IDS }
+            .distinctBy { it.optString("id") }.map { Section(it.optString("id"), it.optBoolean("on", true)) }
+        return seen + SECTION_IDS.filter { id -> seen.none { it.id == id } }.map { Section(it, true) }
+    }
+    fun sectionsJson(list: List<Section>): String = JSONArray(list.map { JSONObject().put("id", it.id).put("on", it.on) }).toString()
+    fun sections(c: Context) = cleanSections(prefs(c).getString(SECTIONS_KEY, null))
+    fun setSections(c: Context, list: List<Section>) { prefs(c).edit().putString(SECTIONS_KEY, sectionsJson(list)).apply() }
+    /** Músicas/Artistas/Álbuns starts closed; tapping the active tab opens or closes it, and that is remembered. */
+    fun libraryOpen(c: Context) = prefs(c).getBoolean(LIBRARY_OPEN, false)
+    fun setLibraryOpen(c: Context, open: Boolean) { prefs(c).edit().putBoolean(LIBRARY_OPEN, open).apply() }
+    fun <T> moved(list: List<T>, from: Int, by: Int): List<T> { val to = from + by; if (from !in list.indices || to !in list.indices) return list; return list.toMutableList().apply { add(to, removeAt(from)) } }
 
     fun cleanCards(items: List<String>): List<String> = items.filter { it in CARD_IDS }.distinct()
     private fun prefs(c: Context) = c.getSharedPreferences(OndaSettings.FILE, Context.MODE_PRIVATE)
@@ -99,6 +119,16 @@ internal class AgoraNav {
     val top: AgoraPage? get() = stack.lastOrNull()
     fun push(page: AgoraPage) { if (stack.size < 12) stack.add(page) else { stack.removeAt(0); stack.add(page) } }
     fun pop(): Boolean = if (stack.isEmpty()) false else { stack.removeAt(stack.lastIndex); true }
+}
+/** What the person organized: section order/visibility, cards and whether the library row is open. Saved at once. */
+internal class AgoraLayout(private val context: Context) {
+    var sections by mutableStateOf(AgoraStore.sections(context)); private set
+    var cards by mutableStateOf(AgoraStore.cards(context)); private set
+    var libraryOpen by mutableStateOf(AgoraStore.libraryOpen(context)); private set
+    fun setSections(v: List<AgoraStore.Section>) { sections = v; AgoraStore.setSections(context, v) }
+    fun setCards(v: List<String>) { cards = AgoraStore.cleanCards(v); AgoraStore.setCards(context, cards) }
+    fun setLibraryOpen(v: Boolean) { libraryOpen = v; AgoraStore.setLibraryOpen(context, v) }
+    fun reset() { setSections(AgoraStore.SECTIONS_DEFAULT); setCards(AgoraStore.CARDS_DEFAULT); setLibraryOpen(false) }
 }
 /** Pages of a list, asked from the WebView (it owns the library). */
 internal fun interface AgoraLists { fun load(kind: String, key: String, offset: Int, done: (JSONObject?) -> Unit) }
@@ -198,124 +228,267 @@ private const val SETTINGS_ICON = "M4 7h9M19 7h1M4 17h3M13 17h7M16 4.5a2.5 2.5 0
     }
 }
 
-@OptIn(ExperimentalFoundationApi::class)
-@Composable internal fun HomeAgora(data: JSONObject, palette: List<Color>, motion: Boolean, visible: Boolean, nav: AgoraNav, action: (String, String) -> Unit) {
-    val context = LocalContext.current
-    val text = palette[1]; val surface = palette[2]; val surface2 = palette[3]; val border = palette[4]; val brand = palette[5]; val onBrand = palette[6]; val muted = palette[9]
-    val playing = data.optJSONObject("current")?.optBoolean("playing") == true
-    var cards by remember { mutableStateOf(AgoraStore.cards(context)) }
-    var tab by rememberSaveable { mutableStateOf("songs") }
-    var sheet by remember { mutableStateOf(false) }
-    var confirm by remember { mutableStateOf<String?>(null) }
+private val FOLDER_TINTS = listOf(0xffE9B44C to 0xff1A1206, 0xffC5F06A to 0xff101B16, 0xffF2708A to 0xff2A0716, 0xff8C9BFF to 0xff0E1240)
 
+@OptIn(ExperimentalFoundationApi::class)
+@Composable internal fun HomeAgora(data: JSONObject, root: JSONObject, palette: List<Color>, motion: Boolean, visible: Boolean, nav: AgoraNav, layout: AgoraLayout, action: (String, String) -> Unit) {
+    val text = palette[1]; val surface2 = palette[3]; val border = palette[4]; val brand = palette[5]; val muted = palette[9]
+    val playing = data.optJSONObject("current")?.optBoolean("playing") == true
     Column {
         AgoraWave(brand, moving = playing && motion && visible, height = 48.dp)
-
-        // Músicas, Artistas, Álbuns: the library lives here, on the Home.
-        Row(Modifier.fillMaxWidth().padding(top = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            for ((id, label) in listOf("songs" to "Músicas", "artists" to "Artistas", "albums" to "Álbuns")) {
-                val on = tab == id
-                Box(Modifier.height(40.dp).clip(RoundedCornerShape(20.dp)).background(if (on) text else Color.Transparent).border(1.dp, if (on) Color.Transparent else border, RoundedCornerShape(20.dp))
-                    .semantics { selected = on }.clickable(role = Role.Tab, onClickLabel = label) { tab = id }.padding(horizontal = 16.dp), contentAlignment = Alignment.Center) {
-                    AText(label, if (on) palette[0] else text, 13, FontWeight.Bold)
-                }
-            }
-            Spacer(Modifier.weight(1f))
-            AText("Ver tudo", brand, 13, FontWeight.Bold, modifier = Modifier.clip(RoundedCornerShape(12.dp))
-                .clickable(role = Role.Button) { nav.push(AgoraPage(if (tab == "songs") "all" else tab)) }.padding(8.dp))
+        for (section in layout.sections.filter { it.on }) when (section.id) {
+            "library" -> AgoraLibraryRow(data, palette, motion, nav, layout, action)
+            "cards" -> AgoraCards(data, palette, motion, nav, layout, action)
+            "folders" -> AgoraFolders(root, palette, motion, action)
+            "labs" -> AgoraLabs(root, palette, action)
         }
-        AnimatedContent(tab, Modifier.padding(top = 14.dp), transitionSpec = { fadeIn(tween(if (motion) 180 else 0)) togetherWith fadeOut(tween(if (motion) 120 else 0)) }, label = "Agora tab") { current ->
-            val list = data.optJSONArray(current)
-            val entries = (0 until (list?.length() ?: 0)).mapNotNull { list?.optJSONObject(it) }
-            if (entries.isEmpty()) AText(if (current == "songs") "Suas músicas aparecem aqui assim que a biblioteca carregar." else "Nada por aqui ainda.", muted, 14, FontWeight.Normal, lines = 2, modifier = Modifier.height(80.dp))
+        // Always reachable, even with every section hidden.
+        Row(Modifier.fillMaxWidth().padding(top = 26.dp), horizontalArrangement = Arrangement.Center) {
+            Row(Modifier.clip(RoundedCornerShape(20.dp)).border(1.dp, border, RoundedCornerShape(20.dp)).clickable(role = Role.Button) { nav.push(AgoraPage("organize")) }
+                .padding(horizontal = 16.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                PlGlyph(SETTINGS_ICON, text, 16.dp, 2f); AText("Organizar o Início", text, 13, FontWeight.Bold)
+            }
+        }
+    }
+}
+
+/** Músicas, Artistas, Álbuns. Closed by default: a tab opens its row; tapping the open tab closes it. */
+@Composable private fun AgoraLibraryRow(data: JSONObject, palette: List<Color>, motion: Boolean, nav: AgoraNav, layout: AgoraLayout, action: (String, String) -> Unit) {
+    val text = palette[1]; val surface2 = palette[3]; val border = palette[4]; val brand = palette[5]; val muted = palette[9]
+    var tab by rememberSaveable { mutableStateOf("songs") }
+    val open = layout.libraryOpen
+    Row(Modifier.fillMaxWidth().padding(top = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        for ((id, label) in listOf("songs" to "Músicas", "artists" to "Artistas", "albums" to "Álbuns")) {
+            val sel = tab == id; val on = sel && open
+            Row(Modifier.height(42.dp).clip(RoundedCornerShape(21.dp)).background(if (on) text else Color.Transparent)
+                .border(1.dp, if (on) Color.Transparent else if (sel) muted else border, RoundedCornerShape(21.dp))
+                .semantics { selected = on }
+                .clickable(role = Role.Tab, onClickLabel = if (on) "Fechar $label" else "Abrir $label") { if (sel) layout.setLibraryOpen(!open) else { tab = id; layout.setLibraryOpen(true) } }
+                .padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                AText(label, if (on) palette[0] else text, 14, FontWeight.Bold)
+                if (sel) AText(if (on) "▴" else "▾", if (on) palette[0].copy(alpha = .6f) else muted, 11, FontWeight.Bold)
+            }
+        }
+        Spacer(Modifier.weight(1f))
+        if (open) AText("Ver tudo", brand, 13, FontWeight.Bold, modifier = Modifier.clip(RoundedCornerShape(12.dp))
+            .clickable(role = Role.Button) { nav.push(AgoraPage(if (tab == "songs") "all" else tab)) }.padding(8.dp))
+    }
+    androidx.compose.animation.AnimatedVisibility(open, enter = androidx.compose.animation.expandVertically(tween(if (motion) 260 else 0, easing = FastOutSlowInEasing)) + fadeIn(tween(if (motion) 200 else 0)),
+        exit = androidx.compose.animation.shrinkVertically(tween(if (motion) 240 else 0, easing = FastOutSlowInEasing)) + fadeOut(tween(if (motion) 140 else 0))) {
+        val list = data.optJSONArray(tab)
+        val entries = (0 until (list?.length() ?: 0)).mapNotNull { list?.optJSONObject(it) }
+        Box(Modifier.padding(top = 14.dp)) {
+            if (entries.isEmpty()) AText(if (tab == "songs") "Suas músicas aparecem aqui assim que a biblioteca carregar." else "Nada por aqui ainda.", muted, 14, FontWeight.Normal, lines = 2, modifier = Modifier.height(60.dp))
             else LazyRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 items(entries, key = { it.optString("id").ifEmpty { it.optString("key") } }) { item ->
-                    when (current) {
-                        "artists" -> Column(Modifier.width(112.dp).clip(RoundedCornerShape(16.dp)).clickable(role = Role.Button, onClickLabel = "Abrir ${item.optString("name")}") {
-                            nav.push(AgoraPage("artist", item.optString("key"), item.optString("name"))) }, horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            AgoraArt(item.optString("art"), 112.dp, CircleShape, surface2, text)
-                            AText(item.optString("name"), text, 14, FontWeight.Bold)
-                            AText(item.optInt("count").let { "$it ${if (it == 1) "música" else "músicas"}" }, muted, 12, FontWeight.Normal)
-                        }
-                        "albums" -> Column(Modifier.width(132.dp).clip(RoundedCornerShape(16.dp)).clickable(role = Role.Button, onClickLabel = "Abrir ${item.optString("name")}") {
-                            nav.push(AgoraPage("album", item.optString("key"), item.optString("name"))) }, verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            AgoraArt(item.optString("art"), 132.dp, RoundedCornerShape(18.dp), surface2, text)
-                            AText(item.optString("name"), text, 14, FontWeight.Bold)
-                            AText(item.optString("artist"), muted, 12, FontWeight.Normal)
-                        }
-                        else -> Column(Modifier.width(132.dp).clip(RoundedCornerShape(16.dp)).clickable(role = Role.Button, onClickLabel = "Tocar ${item.optString("title")}") {
-                            action("agora-play", AgoraStore.playKey("songs", id = item.optString("id"))) }, verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            AgoraArt(item.optString("id"), 132.dp, RoundedCornerShape(18.dp), surface2, text)
-                            AText(item.optString("title"), text, 14, FontWeight.Bold)
-                            AText(item.optString("artist"), muted, 12, FontWeight.Normal)
-                        }
+                    val artist = tab == "artists"
+                    val size = if (artist) 112.dp else 132.dp
+                    Column(Modifier.width(size).clip(RoundedCornerShape(16.dp)).clickable(role = Role.Button, onClickLabel = if (tab == "songs") "Tocar ${item.optString("title")}" else "Abrir ${item.optString("name")}") {
+                        when (tab) {
+                            "artists" -> nav.push(AgoraPage("artist", item.optString("key"), item.optString("name")))
+                            "albums" -> nav.push(AgoraPage("album", item.optString("key"), item.optString("name")))
+                            else -> action("agora-play", AgoraStore.playKey("songs", id = item.optString("id")))
+                        } }, horizontalAlignment = if (artist) Alignment.CenterHorizontally else Alignment.Start, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        AgoraArt(if (tab == "songs") item.optString("id") else item.optString("art"), size, if (artist) CircleShape else RoundedCornerShape(18.dp), surface2, text)
+                        AText(if (tab == "songs") item.optString("title") else item.optString("name"), text, 14, FontWeight.Bold)
+                        AText(when (tab) { "songs", "albums" -> item.optString("artist"); else -> item.optInt("count").let { "$it ${if (it == 1) "música" else "músicas"}" } }, muted, 12, FontWeight.Normal)
                     }
-                }
-            }
-        }
-
-        // Navegar: colored cards.
-        Row(Modifier.fillMaxWidth().padding(top = 26.dp, bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-            AText("Navegar", text, 20, title = true, modifier = Modifier.weight(1f).semantics { heading() })
-            AText("+ Cartão", brand, 13, FontWeight.Bold, modifier = Modifier.clip(RoundedCornerShape(12.dp)).clickable(role = Role.Button) { sheet = true }.padding(8.dp))
-        }
-        LazyRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            items(cards, key = { it }) { id ->
-                val look = CARD_LOOK.getValue(id)
-                val press = remember { MutableInteractionSource() }
-                val pressed by press.collectIsPressedAsState()
-                val scale by animateFloatAsState(if (pressed && motion) .97f else 1f, label = "Agora card press")
-                Column(Modifier.animateItem().size(170.dp, 210.dp).graphicsLayer { scaleX = scale; scaleY = scale }.clip(RoundedCornerShape(24.dp))
-                    .background(Brush.linearGradient(listOf(Color(look.from), Color(look.to))))
-                    .combinedClickable(interactionSource = press, indication = null, role = Role.Button, onClickLabel = "Abrir ${look.name}",
-                        onLongClickLabel = "Tirar do Início", onLongClick = { confirm = id }) {
-                        val list = AgoraStore.CARD_LIST[id]
-                        if (list != null) nav.push(AgoraPage(list, title = look.name)) else action("agora-card", id)
-                    }
-                    .padding(16.dp), verticalArrangement = Arrangement.SpaceBetween) {
-                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                        AText(look.kind, Color.White.copy(alpha = .85f), 11, FontWeight.Bold, spacing = 1.5f, modifier = Modifier.weight(1f))
-                        PlGlyph(look.icon, Color.White.copy(alpha = .85f), 20.dp, 2.2f)
-                    }
-                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        AText(look.name, Color.White, 22, title = true, lines = 2)
-                        AText(cardMeta(id, data), Color.White.copy(alpha = .85f), 12, FontWeight.Normal, lines = 2)
-                    }
-                }
-            }
-            if (cards.size < AgoraStore.CARD_IDS.size) item(key = "+") {
-                Column(Modifier.animateItem().size(120.dp, 210.dp).clip(RoundedCornerShape(24.dp))
-                    .drawBehind { drawRoundRect(border, cornerRadius = CornerRadius(24.dp.toPx()), style = Stroke(1.5.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(6.dp.toPx(), 5.dp.toPx())))) }
-                    .clickable(role = Role.Button, onClickLabel = "Adicionar cartão") { sheet = true }, verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
-                    AText("+", brand, 28, FontWeight.Bold); AText("Adicionar cartão", text, 13, FontWeight.Bold)
                 }
             }
         }
     }
+}
 
-    if (sheet) AgoraSheet("Adicionar cartão", surface, text, { sheet = false }) {
-        val extra = AgoraStore.CARD_IDS.filter { it !in cards }
-        if (extra.isEmpty()) AText("Todos os cartões já estão no Início.", muted, 14, FontWeight.Normal)
-        for (id in extra) {
+@OptIn(ExperimentalFoundationApi::class)
+@Composable private fun AgoraCards(data: JSONObject, palette: List<Color>, motion: Boolean, nav: AgoraNav, layout: AgoraLayout, action: (String, String) -> Unit) {
+    val text = palette[1]; val border = palette[4]; val brand = palette[5]
+    Row(Modifier.fillMaxWidth().padding(top = 24.dp, bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+        AText("Navegar", text, 22, title = true, modifier = Modifier.weight(1f).semantics { heading() })
+        AText("Organizar", brand, 13, FontWeight.Bold, modifier = Modifier.clip(RoundedCornerShape(12.dp)).clickable(role = Role.Button) { nav.push(AgoraPage("organize")) }.padding(8.dp))
+    }
+    LazyRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        items(layout.cards, key = { it }) { id ->
             val look = CARD_LOOK.getValue(id)
-            Row(Modifier.fillMaxWidth().height(60.dp).clip(RoundedCornerShape(18.dp)).background(surface2)
-                .clickable(role = Role.Button, onClickLabel = "Adicionar ${look.name}") { cards = cards + id; AgoraStore.setCards(context, cards); sheet = false }
-                .padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Box(Modifier.size(38.dp).clip(RoundedCornerShape(12.dp)).background(Brush.linearGradient(listOf(Color(look.from), Color(look.to)))), contentAlignment = Alignment.Center) { PlGlyph(look.icon, Color.White, 20.dp, 2.2f) }
-                AText(look.name, text, 15, FontWeight.Bold, modifier = Modifier.weight(1f))
-                AText("+", brand, 22, FontWeight.Bold)
+            val press = remember { MutableInteractionSource() }
+            val pressed by press.collectIsPressedAsState()
+            val scale by animateFloatAsState(if (pressed && motion) .97f else 1f, label = "Agora card press")
+            Column(Modifier.animateItem().size(160.dp, 196.dp).graphicsLayer { scaleX = scale; scaleY = scale }.clip(RoundedCornerShape(24.dp))
+                .background(Brush.linearGradient(listOf(Color(look.from), Color(look.to))))
+                .combinedClickable(interactionSource = press, indication = null, role = Role.Button, onClickLabel = "Abrir ${look.name}",
+                    onLongClickLabel = "Organizar os cartões", onLongClick = { nav.push(AgoraPage("organize", id)) }) {
+                    val list = AgoraStore.CARD_LIST[id]
+                    if (list != null) nav.push(AgoraPage(list, title = look.name)) else action("agora-card", id)
+                }
+                .padding(16.dp), verticalArrangement = Arrangement.SpaceBetween) {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    AText(look.kind, Color.White.copy(alpha = .85f), 11, FontWeight.Bold, spacing = 1.5f, modifier = Modifier.weight(1f))
+                    PlGlyph(look.icon, Color.White.copy(alpha = .85f), 20.dp, 2.2f)
+                }
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    AText(look.name, Color.White, 22, title = true, lines = 2)
+                    AText(cardMeta(id, data), Color.White.copy(alpha = .85f), 12, FontWeight.Normal, lines = 2)
+                }
+            }
+        }
+        if (layout.cards.size < AgoraStore.CARD_IDS.size) item(key = "+") {
+            Column(Modifier.animateItem().size(116.dp, 196.dp).clip(RoundedCornerShape(24.dp))
+                .drawBehind { drawRoundRect(border, cornerRadius = CornerRadius(24.dp.toPx()), style = Stroke(1.5.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(6.dp.toPx(), 5.dp.toPx())))) }
+                .clickable(role = Role.Button, onClickLabel = "Adicionar cartão") { nav.push(AgoraPage("organize")) }, verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
+                AText("+", brand, 28, FontWeight.Bold); AText("Cartão", text, 13, FontWeight.Bold)
             }
         }
     }
-    confirm?.let { id ->
-        val label = CARD_LOOK[id]?.name.orEmpty()
-        AgoraSheet("Tirar $label do Início?", surface, text, { confirm = null }) {
-            AText("Você pode colocar de volta em + Cartão.", muted, 14, FontWeight.Normal, lines = 3)
-            Row(Modifier.fillMaxWidth().padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Pill("Cancelar", surface2, text, 50.dp, modifier = Modifier.weight(1f), click = { confirm = null })
-                Pill("Tirar", brand, onBrand, 50.dp, modifier = Modifier.weight(1f), click = { cards = cards - id; AgoraStore.setCards(context, cards); confirm = null })
+}
+
+/** Pastas favoritas: folder-shaped cards. Tap opens the folder; long press opens its menu (favoritar, fixar…). */
+@OptIn(ExperimentalFoundationApi::class)
+@Composable private fun AgoraFolders(root: JSONObject, palette: List<Color>, motion: Boolean, action: (String, String) -> Unit) {
+    val text = palette[1]; val border = palette[4]; val brand = palette[5]
+    val list = root.optJSONArray("folders")
+    val folders = (0 until (list?.length() ?: 0)).mapNotNull { list?.optJSONObject(it) }
+    val anyFavorite = folders.any { it.optBoolean("favorite") }
+    Row(Modifier.fillMaxWidth().padding(top = 28.dp), verticalAlignment = Alignment.CenterVertically) {
+        AText(if (anyFavorite || folders.isEmpty()) "Pastas favoritas" else "Suas pastas", text, 22, title = true, modifier = Modifier.weight(1f).semantics { heading() })
+        AText("Todas as pastas", brand, 13, FontWeight.Bold, modifier = Modifier.clip(RoundedCornerShape(12.dp)).clickable(role = Role.Button) { action("all", "") }.padding(8.dp))
+    }
+    LazyRow(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), contentPadding = PaddingValues(top = 10.dp)) {
+        itemsIndexed(folders, key = { _, f -> f.optString("key") }) { i, f ->
+            val (fill, ink) = FOLDER_TINTS[i % FOLDER_TINTS.size].let { Color(it.first) to Color(it.second) }
+            val press = remember { MutableInteractionSource() }
+            val pressed by press.collectIsPressedAsState()
+            val scale by animateFloatAsState(if (pressed && motion) .97f else 1f, label = "Folder press")
+            Box(Modifier.size(156.dp, 118.dp).graphicsLayer { scaleX = scale; scaleY = scale }) {
+                Box(Modifier.offset(y = (-10).dp).size(62.dp, 14.dp).background(fill, RoundedCornerShape(topStart = 10.dp, topEnd = 10.dp)))
+                Column(Modifier.fillMaxSize().clip(RoundedCornerShape(4.dp, 22.dp, 22.dp, 22.dp)).background(fill)
+                    .combinedClickable(interactionSource = press, indication = null, role = Role.Button, onClickLabel = "Abrir pasta ${f.optString("name")}",
+                        onLongClickLabel = "Opções da pasta", onLongClick = { action("folder-menu", f.optString("key")) }) { action("folder", f.optString("key")) }
+                    .padding(14.dp), verticalArrangement = Arrangement.SpaceBetween) {
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
+                        AText(f.optString("count"), ink, 32, title = true, modifier = Modifier.weight(1f))
+                        if (f.optBoolean("favorite")) Box(Modifier.size(30.dp).clip(CircleShape).background(Color.Black.copy(alpha = .16f)), contentAlignment = Alignment.Center) { PlGlyph(PlIcons.STAR, ink, 15.dp, fill = true) }
+                    }
+                    AText(f.optString("name"), ink, 15, FontWeight.Bold)
+                }
             }
         }
+        item(key = "+") {
+            Column(Modifier.size(108.dp, 118.dp).clip(RoundedCornerShape(22.dp))
+                .drawBehind { drawRoundRect(border, cornerRadius = CornerRadius(22.dp.toPx()), style = Stroke(1.5.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(6.dp.toPx(), 5.dp.toPx())))) }
+                .clickable(role = Role.Button, onClickLabel = "Favoritar uma pasta") { action("device", "") }, verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
+                PlGlyph(PlIcons.STAR, brand, 22.dp, 2f); Spacer(Modifier.height(6.dp)); AText("Favoritar", text, 12, FontWeight.Bold); AText("pasta", text, 12, FontWeight.Bold)
+            }
+        }
+    }
+}
+
+/** Onda Labs in the spotlight: what is on right now, and the door to the Labs. */
+@Composable private fun AgoraLabs(root: JSONObject, palette: List<Color>, action: (String, String) -> Unit) {
+    val context = LocalContext.current
+    val lilac = Color(0xffB98CFF); val green = Color(0xffC5F06A)
+    val eq = OndaSettings.choice(context, OndaSettings.EQUALIZER)
+    val pulse = OndaFlavor.NAME == "labs" && OndaSettings.choice(context, OndaSettings.DECODER) == "pulse"
+    val chips = root.optJSONArray("chips")?.let { a -> (0 until a.length()).map { a.optString(it) } }.orEmpty().filter { it.isNotBlank() && !it.startsWith("Audio Lab") }
+    data class Lab(val name: String, val state: String, val tag: String, val on: Boolean, val key: String)
+    val rows = buildList {
+        add(Lab("Audio Lab Pro", if (eq == "lab") "Equalizador ligado" else "Desligado · toque para ajustar", if (eq == "lab") "LIGADO" else "DESLIGADO", eq == "lab", "pro"))
+        if (OndaFlavor.NAME == "labs") add(Lab("Onda Pulse Engine", if (pulse) "Saída de áudio do Onda" else "Usando o Media3", if (pulse) "ATIVO" else "OPCIONAL", pulse, "labs"))
+        for (c in chips.take(2)) add(Lab(c.substringBefore(" ·"), "Experimento", c.substringAfter("· ", "BETA").uppercase(), false, "labs"))
+    }
+    Column(Modifier.padding(top = 28.dp).fillMaxWidth().clip(RoundedCornerShape(28.dp))
+        .background(Brush.linearGradient(listOf(Color(0xff3E2A7A), Color(0xff1A1430), Color(0xff0E0C18))))
+        .clickable(role = Role.Button, onClickLabel = "Abrir o Onda Labs") { action("labs", "") }.padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        Row(verticalAlignment = Alignment.Top) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                AText("EXPERIMENTOS DO ONDA", Color(0xffC9B6FF), 11, FontWeight.Bold, spacing = 2f)
+                AText("Onda Labs", Color.White, 30, title = true, modifier = Modifier.semantics { heading() })
+                AText("O som do jeito que você gosta.", Color.White.copy(alpha = .72f), 13, FontWeight.Normal)
+            }
+            Canvas(Modifier.size(58.dp, 68.dp)) {
+                val sx = size.width / 100; val sy = size.height / 110
+                val liquid = Path().apply { moveTo(27 * sx, 68 * sy); quadraticTo(38 * sx, 61 * sy, 50 * sx, 68 * sy); quadraticTo(61 * sx, 75 * sy, 73 * sx, 68 * sy); lineTo(82 * sx, 92 * sy); quadraticTo(85 * sx, 99 * sy, 76 * sx, 99 * sy); lineTo(24 * sx, 99 * sy); quadraticTo(15 * sx, 99 * sy, 18 * sx, 92 * sy); close() }
+                drawPath(liquid, lilac)
+                val glass = Path().apply { moveTo(34 * sx, 8 * sy); lineTo(66 * sx, 8 * sy); moveTo(40 * sx, 8 * sy); lineTo(40 * sx, 42 * sy); lineTo(16 * sx, 92 * sy); quadraticTo(12 * sx, 102 * sy, 24 * sx, 102 * sy); lineTo(76 * sx, 102 * sy); quadraticTo(88 * sx, 102 * sy, 84 * sx, 92 * sy); lineTo(60 * sx, 42 * sy); lineTo(60 * sx, 8 * sy) }
+                drawPath(glass, Color.White, style = Stroke(4 * sx))
+            }
+        }
+        for (r in rows) Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Color.White.copy(alpha = .07f))
+            .clickable(role = Role.Button, onClickLabel = "Abrir ${r.name}") { if (r.key == "pro") action("agora-card", "pro") else action("labs", "") }
+            .padding(horizontal = 12.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Box(Modifier.size(8.dp).clip(CircleShape).background(if (r.on) green else lilac.copy(alpha = .7f)))
+            Column(Modifier.weight(1f)) { AText(r.name, Color.White, 14, FontWeight.Bold); AText(r.state, Color.White.copy(alpha = .65f), 12, FontWeight.Normal) }
+            AText(r.tag, if (r.on) green else Color(0xffC9B6FF), 11, FontWeight.Bold, spacing = 1f)
+        }
+        Box(Modifier.height(38.dp).clip(RoundedCornerShape(19.dp)).background(lilac).padding(horizontal = 16.dp), contentAlignment = Alignment.Center) { AText("Abrir o Labs", Color(0xff1A1033), 13, FontWeight.ExtraBold) }
+    }
+}
+
+/** Organizar o Início: order and visibility of the sections, and the cards (order, add, remove). */
+@Composable internal fun AgoraOrganizer(page: AgoraPage, palette: List<Color>, nav: AgoraNav, layout: AgoraLayout) {
+    val text = palette[1]; val surface = palette[2]; val surface2 = palette[3]; val border = palette[4]; val brand = palette[5]; val onBrand = palette[6]; val muted = palette[9]
+    var picked by rememberSaveable(page) { mutableStateOf(page.key) }
+    val names = mapOf("library" to ("Músicas, Artistas, Álbuns" to "Abre e fecha tocando na aba"), "cards" to ("Navegar" to "Os cartões coloridos"),
+        "folders" to ("Pastas favoritas" to "As pastas com estrela"), "labs" to ("Onda Labs" to "O destaque dos experimentos"))
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            RoundIcon("Voltar", PlIcons.BACK, surface, border, text) { nav.pop() }
+            AText("Organizar o Início", text, 24, title = true, modifier = Modifier.weight(1f).semantics { heading() })
+            Pill("Padrão", surface2, text, 38.dp, click = { layout.reset(); picked = "" })
+        }
+        AText("SEÇÕES, DE CIMA PARA BAIXO", muted, 12, FontWeight.Bold, spacing = 1.5f, modifier = Modifier.padding(top = 8.dp))
+        layout.sections.forEachIndexed { i, sec ->
+            val (name, hint) = names.getValue(sec.id)
+            Row(Modifier.fillMaxWidth().heightIn(min = 64.dp).clip(RoundedCornerShape(18.dp)).background(surface).border(1.dp, border, RoundedCornerShape(18.dp))
+                .graphicsLayer { alpha = if (sec.on) 1f else .55f }.padding(start = 14.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                Column(Modifier.weight(1f)) { AText(name, text, 15, FontWeight.Bold); AText(hint, muted, 12, FontWeight.Normal) }
+                RoundIcon("Subir $name", "M12 19V5M6 11l6-6 6 6", Color.Transparent, Color.Transparent, if (i > 0) text else muted.copy(alpha = .4f)) { layout.setSections(AgoraStore.moved(layout.sections, i, -1)) }
+                RoundIcon("Descer $name", "M12 5v14M6 13l6 6 6-6", Color.Transparent, Color.Transparent, if (i < layout.sections.lastIndex) text else muted.copy(alpha = .4f)) { layout.setSections(AgoraStore.moved(layout.sections, i, 1)) }
+                Box(Modifier.size(50.dp, 30.dp).clip(RoundedCornerShape(15.dp)).background(if (sec.on) brand else border)
+                    .semantics { selected = sec.on }.clickable(role = Role.Switch, onClickLabel = if (sec.on) "Ocultar $name" else "Mostrar $name") {
+                        layout.setSections(layout.sections.map { if (it.id == sec.id) it.copy(on = !it.on) else it }) }.padding(3.dp),
+                    contentAlignment = if (sec.on) Alignment.CenterEnd else Alignment.CenterStart) { Box(Modifier.size(24.dp).clip(CircleShape).background(Color.White)) }
+            }
+        }
+        AText("CARTÕES · TOQUE PARA ESCOLHER, SETAS PARA MOVER", muted, 12, FontWeight.Bold, spacing = 1.5f, modifier = Modifier.padding(top = 14.dp))
+        val cards = layout.cards
+        for (row in cards.chunked(3)) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            for (id in row) {
+                val look = CARD_LOOK.getValue(id); val sel = picked == id
+                Box(Modifier.weight(1f).height(112.dp)) {
+                    Box(Modifier.fillMaxSize().padding(top = 6.dp, end = 6.dp).clip(RoundedCornerShape(18.dp)).background(Brush.linearGradient(listOf(Color(look.from), Color(look.to))))
+                        .border(2.5.dp, if (sel) Color.White else Color.Transparent, RoundedCornerShape(18.dp))
+                        .semantics { selected = sel }.clickable(role = Role.Button, onClickLabel = "Escolher ${look.name}") { picked = id }.padding(10.dp), contentAlignment = Alignment.BottomStart) {
+                        AText(look.name, Color.White, 14, title = true, lines = 2)
+                    }
+                    Box(Modifier.align(Alignment.TopEnd).size(28.dp).clip(CircleShape).background(surface2).border(2.dp, palette[0], CircleShape)
+                        .clickable(role = Role.Button, onClickLabel = "Tirar ${look.name} do Início") { layout.setCards(cards - id); if (picked == id) picked = "" }, contentAlignment = Alignment.Center) {
+                        PlGlyph(PlIcons.CLOSE, text, 12.dp, 2.4f)
+                    }
+                }
+            }
+            repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
+        }
+        val at = cards.indexOf(picked)
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            AText(if (at >= 0) "${CARD_LOOK.getValue(picked).name} · posição ${at + 1} de ${cards.size}" else "Toque num cartão para mudar a posição.", muted, 13, FontWeight.Normal, lines = 2, modifier = Modifier.weight(1f))
+            RoundIcon("Mover para trás", PlIcons.BACK, surface, border, if (at > 0) text else muted.copy(alpha = .4f)) { if (at > 0) layout.setCards(AgoraStore.moved(cards, at, -1)) }
+            RoundIcon("Mover para frente", PlIcons.CHEVRON, surface, border, if (at in 0 until cards.lastIndex) text else muted.copy(alpha = .4f)) { if (at >= 0) layout.setCards(AgoraStore.moved(cards, at, 1)) }
+        }
+        val extra = AgoraStore.CARD_IDS.filter { it !in cards }
+        if (extra.isNotEmpty()) {
+            AText("ADICIONAR CARTÃO", muted, 12, FontWeight.Bold, spacing = 1.5f, modifier = Modifier.padding(top = 10.dp))
+            for (id in extra) {
+                val look = CARD_LOOK.getValue(id)
+                Row(Modifier.fillMaxWidth().height(58.dp).clip(RoundedCornerShape(18.dp)).background(surface)
+                    .clickable(role = Role.Button, onClickLabel = "Adicionar ${look.name}") { layout.setCards(cards + id); picked = id }
+                    .padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Box(Modifier.size(36.dp).clip(RoundedCornerShape(11.dp)).background(Brush.linearGradient(listOf(Color(look.from), Color(look.to)))), contentAlignment = Alignment.Center) { PlGlyph(look.icon, Color.White, 18.dp, 2.2f) }
+                    AText(look.name, text, 15, FontWeight.Bold, modifier = Modifier.weight(1f))
+                    AText("+", brand, 22, FontWeight.Bold)
+                }
+            }
+        }
+        AText("Tudo fica salvo no aparelho. \"Padrão\" volta a ordem original.", muted, 12, FontWeight.Normal, lines = 2, modifier = Modifier.padding(top = 8.dp))
+        Pill("Concluir", brand, onBrand, 50.dp, modifier = Modifier.fillMaxWidth().padding(top = 6.dp), click = { nav.pop() })
     }
 }
 
@@ -323,7 +496,7 @@ private const val SETTINGS_ICON = "M4 7h9M19 7h1M4 17h3M13 17h7M16 4.5a2.5 2.5 0
  * A list inside the Home: all songs, favorites, an artist, an album, a playlist, the search… It asks the WebView for
  * 60 rows at a time; "Mostrar mais" asks for the next ones.
  */
-@Composable internal fun AgoraPageView(page: AgoraPage, palette: List<Color>, nav: AgoraNav, lists: AgoraLists, action: (String, String) -> Unit) {
+@Composable internal fun AgoraPageView(page: AgoraPage, palette: List<Color>, nav: AgoraNav, lists: AgoraLists, stamp: String = "", action: (String, String) -> Unit) {
     val text = palette[1]; val surface = palette[2]; val surface2 = palette[3]; val border = palette[4]; val brand = palette[5]; val onBrand = palette[6]; val muted = palette[9]
     val search = page.kind == "search"
     var query by rememberSaveable(page) { mutableStateOf(page.key) }
@@ -333,7 +506,8 @@ private const val SETTINGS_ICON = "M4 7h9M19 7h1M4 17h3M13 17h7M16 4.5a2.5 2.5 0
     var loading by remember(page) { mutableStateOf(true) }
     val latestKey by rememberUpdatedState(key)
     fun rows(v: JSONObject?) = v?.optJSONArray("items")?.let { a -> (0 until a.length()).mapNotNull { a.optJSONObject(it) } }.orEmpty()
-    LaunchedEffect(page, key) {
+    // The library changed (a playlist was created, songs arrived): read the page again.
+    LaunchedEffect(page, key, stamp) {
         if (search) { if (key.isEmpty()) { info = null; items = emptyList(); loading = false; return@LaunchedEffect }; kotlinx.coroutines.delay(200) }
         loading = true
         lists.load(page.kind, key, 0) { v -> if (latestKey == key) { info = v; items = rows(v); loading = false } }
@@ -355,6 +529,9 @@ private const val SETTINGS_ICON = "M4 7h9M19 7h1M4 17h3M13 17h7M16 4.5a2.5 2.5 0
                     textStyle = TextStyle(color = text, fontSize = 16.sp, fontFamily = AgoraBody))
             }
         }
+        if (page.kind == "playlists") Pill("Nova playlist", brand, onBrand, 48.dp, modifier = Modifier.fillMaxWidth(), click = { action("agora-new-playlist", "") },
+            lead = { PlGlyph(PlIcons.PLUS, onBrand, 16.dp, 2.4f) })
+        if (page.kind == "playlist") Pill("Editar playlist", surface2, text, 44.dp, click = { action("agora-edit-playlist", page.key) })
         if (info?.optBoolean("playable") == true && items.any { it.optString("kind") == "song" }) Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             Pill("Tocar", brand, onBrand, 48.dp, modifier = Modifier.weight(1f), click = { action("agora-play", AgoraStore.playKey(page.kind, key)) },
                 lead = { PlGlyph(PlIcons.PLAY, onBrand, 16.dp, fill = true) })
@@ -416,18 +593,4 @@ internal fun agoraEyebrow(now: java.time.LocalDateTime): String {
     val pt = java.util.Locale("pt", "BR")
     val day = now.dayOfWeek.getDisplayName(java.time.format.TextStyle.FULL, pt).substringBefore('-').uppercase(pt)
     return "$day · %02d:%02d".format(now.hour, now.minute)
-}
-
-/** A bottom sheet in its own window, so it sits above the miniplayer and the keyboard. */
-@Composable private fun AgoraSheet(title: String, surface: Color, text: Color, onDismiss: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
-    Dialog(onDismissRequest = onDismiss, properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
-        Box(Modifier.fillMaxSize().clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onDismiss), contentAlignment = Alignment.BottomCenter) {
-            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(topStart = 30.dp, topEnd = 30.dp)).background(surface)
-                .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {}
-                .navigationBarsPadding().imePadding().padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                AText(title, text, 24, title = true, lines = 2, modifier = Modifier.semantics { heading() })
-                content()
-            }
-        }
-    }
 }

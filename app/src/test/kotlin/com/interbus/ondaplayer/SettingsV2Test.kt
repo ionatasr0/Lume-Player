@@ -62,6 +62,13 @@ class SettingsV2RulesTest {
         val nav = AgoraNav(); assertFalse(nav.pop()); nav.push(AgoraPage("artist", "x")); nav.push(AgoraPage("album", "y"))
         assertEquals("album", nav.top?.kind); assertTrue(nav.pop()); assertEquals("artist", nav.top?.kind)
         assertEquals("SÁBADO · 20:47", agoraEyebrow(java.time.LocalDateTime.of(2026, 10, 31, 20, 47)))
+        // Organizar o Início: unknown/duplicate sections dropped, missing ones come back visible at the end.
+        assertEquals(listOf("labs" to false, "cards" to true, "library" to true, "folders" to true),
+            AgoraStore.cleanSections("""[{"id":"labs","on":false},{"id":"cards"},{"id":"x"},{"id":"cards","on":false}]""").map { it.id to it.on })
+        assertEquals(AgoraStore.SECTIONS_DEFAULT, AgoraStore.cleanSections("nope"))
+        assertEquals(listOf("b", "a", "c"), AgoraStore.moved(listOf("a", "b", "c"), 1, -1))
+        assertEquals(listOf("a", "b", "c"), AgoraStore.moved(listOf("a", "b", "c"), 0, -1))
+        assertFalse(AgoraStore.libraryOpen(context)); AgoraStore.setLibraryOpen(context, true); assertTrue(AgoraStore.libraryOpen(context))
         OndaSettings.reset(context)
         assertEquals(AgoraStore.CARDS_DEFAULT, AgoraStore.cards(context))
     }
