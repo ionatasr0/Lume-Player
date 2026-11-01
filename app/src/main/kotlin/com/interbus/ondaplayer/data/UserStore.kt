@@ -1,0 +1,113 @@
+package com.interbus.ondaplayer.data
+
+import android.content.Context
+import android.content.SharedPreferences
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import org.json.JSONArray
+import org.json.JSONObject
+
+data class Playlist(val id: Long, val name: String, val trackIds: List<Long>)
+
+data class UserData(
+    val favorites: Set<Long> = emptySet(),
+    val favoriteFolders: Set<String> = emptySet(),
+    val playCounts: Map<Long, Int> = emptyMap(),
+    val recent: List<Long> = emptyList(),
+    val playlists: List<Playlist> = emptyList(),
+)
+
+/** O que é do usuário: favoritas, pastas favoritadas, contagem de plays, recentes e playlists. */
+object UserStore {
+    private lateinit var prefs: SharedPreferences
+    private val _data = MutableStateFlow(UserData())
+    val data: StateFlow<UserData> = _data
+    private var ready = false
+
+    @Synchronized
+    fun init(context: Context) {
+        if (ready) return
+        prefs = context.applicationContext.getSharedPreferences("onda_user", Context.MODE_PRIVATE)
+        _data.value = read()
+        ready = true
+    }
+
+    private fun read(): UserData {
+        val favs = prefs.getStringSet("favorites", emptySet()).orEmpty().mapNotNull { it.toLongOrNull() }.toSet()
+        val folders = prefs.getStringSet("favorite_folders", emptySet()).orEmpty().toSet()
+        val counts = HashMap<Long, Int>()
+        runCatching {
+            val o = JSONObject(prefs.getString("play_counts", "{}") ?: "{}")
+            o.keys().forEach { k -> k.toLongOrNull()?.let { counts[it] = o.optInt(k) } }
+        }
+        val recent = runCatching {
+            val a = JSONArray(prefs.getString("recent", "[]") ?: "[]")
+            List(a.length()) { a.getLong(it) }
+        }.getOrDefault(emptyList())
+        val playlists = runCatching {
+            val a = JSONArray(prefs.getString("playlists", "[]") ?: "[]")
+            List(a.length()) { i ->
+                val o = a.getJSONObject(i)
+                val t = o.getJSONArray("tracks")
+                Playlist(o.getLong("id"), o.getString("name"), List(t.length()) { t.getLong(it) })
+            }
+        }.getOrDefault(emptyList())
+        return UserData(favs, folders, counts, recent, playlists)
+    }
+
+    @Synchronized
+    private fun update(block: (UserData) -> UserData) {
+        if (!ready) return
+        val next = block(_data.value)
+        _data.value = next
+        val counts = JSONObject().apply { next.playCounts.forEach { (k, v) -> put(k.toString(), v) } }
+        val recent = JSONArray().apply { next.recent.forEach { put(it) } }
+        val playlists = JSONArray().apply {
+            next.playlists.forEach { p ->
+                put(JSONObject().put("id", p.id).put("name", p.name).put("tracks", JSONArray().apply { p.trackIds.forEach { put(it) } }))
+            }
+        }
+        prefs.edit()
+            .putStringSet("favorites", next.favorites.map { it.toString() }.toSet())
+            .putStringSet("favorite_folders", next.favoriteFolders)
+            .putString("play_counts", counts.toString())
+            .putString("recent", recent.toString())
+            .putString("playlists", playlists.toString())
+            .apply()
+    }
+
+    fun toggleFavorite(id: Long) = update { d ->
+        d.copy(favorites = if (id in d.favorites) d.favorites - id else d.favorites + id)
+    }
+
+    fun toggleFolder(path: String) = update { d ->
+        d.copy(favoriteFolders = if (path in d.favoriteFolders) d.favoriteFolders - path else d.favoriteFolders + path)
+    }
+
+    fun markPlayed(id: Long) = update { d ->
+        d.copy(
+            playCounts = d.playCounts + (id to (d.playCounts[id] ?: 0) + 1),
+            recent = (listOf(id) + d.recent.filter { it != id }).take(100),
+        )
+    }
+
+    fun createPlaylist(name: String, firstTrack: Long? = null): Long {
+        val id = System.currentTimeMillis()
+        update { d -> d.copy(playlists = d.playlists + Playlist(id, name.trim().ifEmpty { "Nova playlist" }, listOfNotNull(firstTrack))) }
+        return id
+    }
+
+    fun addToPlaylist(playlistId: Long, trackId: Long) = update { d ->
+        d.copy(playlists = d.playlists.map { if (it.id == playlistId && trackId !in it.trackIds) it.copy(trackIds = it.trackIds + trackId) else it })
+    }
+
+    fun removeFromPlaylist(playlistId: Long, trackId: Long) = update { d ->
+        d.copy(playlists = d.playlists.map { if (it.id == playlistId) it.copy(trackIds = it.trackIds - trackId) else it })
+    }
+
+    fun renamePlaylist(playlistId: Long, name: String) = update { d ->
+        d.copy(playlists = d.playlists.map { if (it.id == playlistId) it.copy(name = name.trim().ifEmpty { it.name }) else it })
+    }
+
+    fun deletePlaylist(playlistId: Long) = update { d -> d.copy(playlists = d.playlists.filterNot { it.id == playlistId }) }
+}

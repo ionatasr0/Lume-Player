@@ -1,0 +1,69 @@
+package com.interbus.ondaplayer.ui
+
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.vector.addPathNodes
+import androidx.compose.ui.unit.dp
+
+/** Ícones do Onda, desenhados em traço (24×24). */
+object OndaIcons {
+    private fun circle(cx: Float, cy: Float, r: Float) =
+        "M${cx - r},$cy a$r,$r 0 1,0 ${2 * r},0 a$r,$r 0 1,0 ${-2 * r},0Z"
+
+    private fun icon(
+        name: String,
+        stroke: List<String> = emptyList(),
+        fill: List<String> = emptyList(),
+        width: Float = 2f,
+    ): ImageVector = ImageVector.Builder(name, 24.dp, 24.dp, 24f, 24f).apply {
+        fill.forEach { d ->
+            addPath(pathData = addPathNodes(d), fill = SolidColor(Color.White))
+        }
+        stroke.forEach { d ->
+            addPath(
+                pathData = addPathNodes(d),
+                stroke = SolidColor(Color.White),
+                strokeLineWidth = width,
+                strokeLineCap = StrokeCap.Round,
+                strokeLineJoin = StrokeJoin.Round,
+            )
+        }
+    }.build()
+
+    val Home = icon("home", listOf("M3.5,10.5 L12,3.5 L20.5,10.5 V19 a1.5,1.5 0 0 1 -1.5,1.5 h-4 v-6 h-6 v6 H5 A1.5,1.5 0 0 1 3.5,19 Z"))
+    val Folder = icon("folder", listOf("M3,6.5 A1.5,1.5 0 0 1 4.5,5 H9 l2,2.5 h8.5 A1.5,1.5 0 0 1 21,9 v9.5 a1.5,1.5 0 0 1 -1.5,1.5 h-15 A1.5,1.5 0 0 1 3,18.5 Z"))
+    val Disc = icon("disc", listOf(circle(12f, 12f, 8.5f), circle(12f, 12f, 2.5f)))
+    val Mic = icon("mic", listOf("M9,6 a3,3 0 0 1 6,0 v5 a3,3 0 0 1 -6,0 Z", "M5.5,11 a6.5,6.5 0 0 0 13,0", "M12,17.5 V21"))
+    val Playlist = icon("playlist", listOf("M4,6 h12", "M4,11 h12", "M4,16 h7", circle(16.5f, 17.5f, 2.5f), "M19,17.5 V9.5 l2,-1"))
+    val Search = icon("search", listOf(circle(11f, 11f, 6.5f), "M16,16 l4.5,4.5"))
+    val Sliders = icon("sliders", listOf("M4,7 h9", "M17,7 h3", "M4,17 h3", "M11,17 h9", circle(15f, 7f, 2f), circle(9f, 17f, 2f)))
+    val Play = icon("play", fill = listOf("M7,4.5 v15 l12.5,-7.5 Z"))
+    val Pause = icon("pause", listOf("M8.5,5.5 v13", "M15.5,5.5 v13"), width = 3f)
+    val Next = icon("next", listOf("M18.5,5.5 v13"), fill = listOf("M5.5,5.5 l10,6.5 l-10,6.5 Z"), width = 2.2f)
+    val Previous = icon("prev", listOf("M5.5,5.5 v13"), fill = listOf("M18.5,5.5 l-10,6.5 l10,6.5 Z"), width = 2.2f)
+    val Shuffle = icon("shuffle", listOf("M16,4 h4 v4", "M4,20 L20,4", "M20,16 v4 h-4", "M14.5,14.5 L20,20", "M4,4 l5,5"))
+    val Repeat = icon("repeat", listOf("M17,2.5 l3,3 l-3,3", "M4,11 V9.5 a4,4 0 0 1 4,-4 h12", "M7,21.5 l-3,-3 l3,-3", "M20,13 v1.5 a4,4 0 0 1 -4,4 H4"))
+    val RepeatOne = icon("repeat1", listOf("M17,2.5 l3,3 l-3,3", "M4,11 V9.5 a4,4 0 0 1 4,-4 h12", "M7,21.5 l-3,-3 l3,-3", "M20,13 v1.5 a4,4 0 0 1 -4,4 H4", "M11.5,10.5 l1,-0.8 v4.8"))
+    val Heart = icon("heart", listOf("M12,20 s-7.5,-4.6 -7.5,-10 A4.3,4.3 0 0 1 12,7.4 A4.3,4.3 0 0 1 19.5,10 c0,5.4 -7.5,10 -7.5,10 Z"))
+    val HeartFilled = icon("heartFilled", fill = listOf("M12,20 s-7.5,-4.6 -7.5,-10 A4.3,4.3 0 0 1 12,7.4 A4.3,4.3 0 0 1 19.5,10 c0,5.4 -7.5,10 -7.5,10 Z"))
+    val More = icon("more", fill = listOf(circle(5f, 12f, 1.8f), circle(12f, 12f, 1.8f), circle(19f, 12f, 1.8f)))
+    val MoreVert = icon("moreVert", fill = listOf(circle(12f, 5f, 1.7f), circle(12f, 12f, 1.7f), circle(12f, 19f, 1.7f)))
+    val Back = icon("back", listOf("M15,5 l-7,7 l7,7"), width = 2.2f)
+    val ChevronDown = icon("chevronDown", listOf("M6,9 l6,6 l6,-6"), width = 2.2f)
+    val ChevronRight = icon("chevronRight", listOf("M9,6 l6,6 l-6,6"))
+    val Flask = icon("flask", listOf("M9,3 h6", "M10,3 v6 L4.5,18.5 A1.6,1.6 0 0 0 5.9,21 h12.2 a1.6,1.6 0 0 0 1.4,-2.5 L14,9 V3", "M7,15 h10"))
+    val Plus = icon("plus", listOf("M12,5 v14", "M5,12 h14"), width = 2.2f)
+    val Star = icon("star", listOf("M12,3.5 l2.6,5.3 l5.9,0.9 l-4.3,4.1 l1,5.8 L12,16.9 l-5.2,2.7 l1,-5.8 l-4.3,-4.1 l5.9,-0.9 Z"), width = 1.6f)
+    val StarFilled = icon("starFilled", fill = listOf("M12,3.5 l2.6,5.3 l5.9,0.9 l-4.3,4.1 l1,5.8 L12,16.9 l-5.2,2.7 l1,-5.8 l-4.3,-4.1 l5.9,-0.9 Z"))
+    val Queue = icon("queue", listOf("M4,6 h12", "M4,11 h12", "M4,16 h7"), fill = listOf("M16,14 l4,2.5 l-4,2.5 Z"))
+    val Timer = icon("timer", listOf(circle(12f, 13f, 8f), "M12,9 v4 l2.5,1.5", "M9.5,2.5 h5"))
+    val Grip = icon("grip", fill = listOf(circle(9f, 6f, 1.6f), circle(15f, 6f, 1.6f), circle(9f, 12f, 1.6f), circle(15f, 12f, 1.6f), circle(9f, 18f, 1.6f), circle(15f, 18f, 1.6f)))
+    val Close = icon("close", listOf("M6,6 l12,12", "M18,6 L6,18"))
+    val Sort = icon("sort", listOf("M4,7 h16", "M7,12 h10", "M10,17 h4"))
+    val Phone = icon("phone", listOf("M8,2.5 h8 a2,2 0 0 1 2,2 v15 a2,2 0 0 1 -2,2 h-8 a2,2 0 0 1 -2,-2 v-15 a2,2 0 0 1 2,-2 Z", "M11,18 h2"))
+    val Wave = icon("wave", listOf("M2.5,13 c2,0 2.6,-6.5 4.8,-6.5 S10,18 12,18 s2.6,-12 4.8,-12 S19.5,13 21.5,13"), width = 2.4f)
+    val Note = icon("note", listOf("M9,18 V5.5 l10,-2 V16", circle(6.5f, 18f, 2.5f), circle(16.5f, 16f, 2.5f)))
+}

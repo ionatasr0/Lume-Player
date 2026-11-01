@@ -1,0 +1,168 @@
+package com.interbus.ondaplayer.ui
+
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.expandHorizontally
+import androidx.compose.animation.shrinkHorizontally
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import com.interbus.ondaplayer.data.OndaTab
+import com.interbus.ondaplayer.playback.Playback
+import kotlinx.coroutines.delay
+
+fun OndaTab.icon(): ImageVector = when (this) {
+    OndaTab.Inicio -> OndaIcons.Home
+    OndaTab.Pastas -> OndaIcons.Folder
+    OndaTab.Albuns -> OndaIcons.Disc
+    OndaTab.Artistas -> OndaIcons.Mic
+    OndaTab.Playlists -> OndaIcons.Playlist
+}
+
+/** Barra flutuante: a aba ativa mostra ícone + nome, as outras só o ícone. */
+@Composable
+fun GlassNavBar(tabs: List<OndaTab>, selected: OndaTab?, onSelect: (OndaTab) -> Unit, modifier: Modifier = Modifier) {
+    Row(
+        modifier
+            .fillMaxWidth()
+            .height(64.dp)
+            .shadow(24.dp, RoundedCornerShape(32.dp), ambientColor = Color.Black, spotColor = Color.Black)
+            .clip(RoundedCornerShape(32.dp))
+            .background(OndaColors.Glass)
+            .border(1.dp, OndaColors.Line, RoundedCornerShape(32.dp))
+            .padding(6.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        tabs.forEach { tab ->
+            val active = tab == selected
+            Row(
+                Modifier
+                    .height(52.dp)
+                    .clip(RoundedCornerShape(26.dp))
+                    .background(if (active) Color(0x1FFFFFFF) else Color.Transparent)
+                    .clickable(onClickLabel = tab.label, role = Role.Tab) { onSelect(tab) }
+                    .animateContentSize(spring(stiffness = 500f))
+                    .padding(horizontal = 15.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(tab.icon(), tab.label, Modifier.size(22.dp), tint = if (active) OndaColors.Text else OndaColors.Soft)
+                AnimatedVisibility(active, enter = fadeIn() + expandHorizontally(), exit = fadeOut() + shrinkHorizontally()) {
+                    Text(tab.label, style = OndaType.Button, modifier = Modifier.padding(start = 8.dp), maxLines = 1)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun MiniPlayer(modifier: Modifier = Modifier, subtitle: String? = null) {
+    val now = Playback.now ?: return
+    val nav = LocalNav.current
+    var progress by remember { mutableFloatStateOf(0f) }
+    LaunchedEffect(now.id, now.isPlaying, now.durationMs) {
+        while (true) {
+            progress = if (now.durationMs > 0) Playback.position().toFloat() / now.durationMs else 0f
+            if (!now.isPlaying) break
+            delay(500)
+        }
+    }
+    Box(
+        modifier
+            .fillMaxWidth()
+            .height(64.dp)
+            .clip(RoundedCornerShape(22.dp))
+            .background(Color(0xF2202020))
+            .border(1.dp, OndaColors.Line, RoundedCornerShape(22.dp))
+            .clickable(onClickLabel = "Abrir o player") { nav.openPlayer() },
+    ) {
+        Row(Modifier.fillMaxHeight().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Cover(now.albumId, Modifier.size(46.dp), RoundedCornerShape(14.dp), now.id ?: 0L)
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f)) {
+                Text(now.title, style = OndaType.Body, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(subtitle ?: now.artist, style = OndaType.Small, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+            CircleButton(
+                if (now.isPlaying) OndaIcons.Pause else OndaIcons.Play,
+                if (now.isPlaying) "Pausar" else "Tocar",
+                { Playback.toggle() },
+                background = OndaColors.Text, tint = OndaColors.Bg, border = false, iconSize = 18.dp,
+            )
+            CircleButton(OndaIcons.Next, "Próxima", { Playback.next() }, background = Color.Transparent, border = false)
+        }
+        Box(
+            Modifier.align(Alignment.BottomStart).padding(horizontal = 22.dp).fillMaxWidth().height(2.dp).background(Color(0x1AFFFFFF)),
+        ) {
+            Box(Modifier.fillMaxWidth(progress.coerceIn(0f, 1f)).height(2.dp).background(OndaColors.Accent))
+        }
+    }
+}
+
+@Composable
+fun LogoMark(modifier: Modifier = Modifier) {
+    Row(modifier, verticalAlignment = Alignment.CenterVertically) {
+        Icon(OndaIcons.Wave, null, Modifier.size(30.dp), tint = OndaColors.Accent)
+        Spacer(Modifier.width(8.dp))
+        Text("onda.", style = OndaType.Display.copy(fontSize = OndaType.Title.fontSize * 1.22f))
+    }
+}
+
+@Composable
+fun BackHeader(label: String?, onBack: () -> Unit, modifier: Modifier = Modifier, trailing: @Composable () -> Unit = {}) {
+    Row(modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+        CircleButton(OndaIcons.Back, "Voltar", onBack)
+        if (label != null) {
+            Spacer(Modifier.width(12.dp))
+            SectionLabel(label)
+        }
+        Spacer(Modifier.weight(1f))
+        trailing()
+    }
+}
+
+@Composable
+fun GlassCircle(icon: ImageVector, label: String, onClick: () -> Unit, size: androidx.compose.ui.unit.Dp = 44.dp) {
+    Box(
+        Modifier
+            .size(size)
+            .clip(CircleShape)
+            .background(Color(0x40000000))
+            .border(1.dp, Color(0x1FFFFFFF), CircleShape)
+            .clickable(onClickLabel = label, role = Role.Button, onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) { Icon(icon, label, Modifier.size(20.dp), tint = OndaColors.Text) }
+}

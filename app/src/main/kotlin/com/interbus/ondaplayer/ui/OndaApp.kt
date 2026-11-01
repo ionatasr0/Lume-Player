@@ -1,0 +1,175 @@
+package com.interbus.ondaplayer.ui
+
+import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import com.interbus.ondaplayer.data.LibraryRepository
+import com.interbus.ondaplayer.data.LibraryState
+import com.interbus.ondaplayer.data.OndaSettings
+import com.interbus.ondaplayer.data.OndaTab
+import com.interbus.ondaplayer.data.UserStore
+import com.interbus.ondaplayer.playback.Playback
+
+@Composable
+fun OndaApp(onRequestPermission: () -> Unit) {
+    val libState by LibraryRepository.state.collectAsState()
+    val user by UserStore.data.collectAsState()
+    val tabsCfg by OndaSettings.tabs.collectAsState()
+
+    var chosenTab by rememberSaveable { mutableStateOf(OndaTab.Inicio) }
+    val stack = remember { mutableStateListOf<Route>() }
+    var playerOpen by rememberSaveable { mutableStateOf(false) }
+
+    // Se a aba atual for escondida nos ajustes, mostra o Início.
+    val tab = if (chosenTab in tabsCfg.visible) chosenTab else OndaTab.Inicio
+
+    val nav = remember {
+        OndaNav(
+            open = { r ->
+                playerOpen = false
+                if (stack.lastOrNull() != r) stack.add(r)
+            },
+            back = { if (stack.isNotEmpty()) stack.removeAt(stack.lastIndex) },
+            openPlayer = { playerOpen = true },
+            openTab = { t ->
+                stack.clear()
+                chosenTab = t
+            },
+        )
+    }
+
+    BackHandler(enabled = playerOpen || stack.isNotEmpty() || tab != OndaTab.Inicio) {
+        when {
+            playerOpen -> playerOpen = false
+            stack.isNotEmpty() -> stack.removeAt(stack.lastIndex)
+            else -> chosenTab = OndaTab.Inicio
+        }
+    }
+
+    val hasMusic = Playback.now != null
+    val top = stack.lastOrNull()
+    val showNav = top !is Route.Labs && top !is Route.NavSettings && top !is Route.Search
+    val bottomSpace = when {
+        showNav && hasMusic -> 190.dp
+        showNav -> 120.dp
+        hasMusic -> 110.dp
+        else -> 32.dp
+    }
+
+    CompositionLocalProvider(LocalNav provides nav, LocalBottomSpace provides bottomSpace) {
+        Box(Modifier.fillMaxSize().background(OndaColors.Bg)) {
+            when (val s = libState) {
+                LibraryState.Loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    CircularProgressIndicator(color = OndaColors.Accent)
+                }
+                LibraryState.NoPermission -> PermissionScreen(onRequestPermission)
+                is LibraryState.Ready -> {
+                    val lib = s.library
+                    val screenKey: Any = top ?: tab
+                    AnimatedContent(
+                        targetState = screenKey,
+                        transitionSpec = { fadeIn(tween(180)) togetherWith fadeOut(tween(120)) },
+                        label = "screen",
+                        modifier = Modifier.fillMaxSize(),
+                    ) { key ->
+                        when (key) {
+                            is Route.AlbumR -> AlbumDetail(lib, key.id)
+                            is Route.ArtistR -> ArtistDetail(lib, key.name)
+                            is Route.FolderR -> FolderDetail(lib, user, key.path)
+                            is Route.PlaylistR -> PlaylistDetail(lib, user, key.key)
+                            Route.Labs -> LabsScreen()
+                            Route.NavSettings -> NavSettingsScreen()
+                            Route.Search -> SearchScreen(lib)
+                            OndaTab.Inicio -> HomeScreen(lib, user)
+                            OndaTab.Pastas -> FoldersScreen(lib, user)
+                            OndaTab.Albuns -> AlbumsScreen(lib)
+                            OndaTab.Artistas -> ArtistsScreen(lib, user)
+                            OndaTab.Playlists -> PlaylistsScreen(lib, user)
+                            else -> Unit
+                        }
+                    }
+                }
+            }
+
+            // Véu para o conteúdo não brigar com a barra e o miniplayer.
+            if (showNav || hasMusic) {
+                Box(
+                    Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(if (showNav && hasMusic) 210.dp else 130.dp)
+                        .background(Brush.verticalGradient(0f to Color.Transparent, 0.45f to OndaColors.Bg.copy(alpha = 0.92f), 1f to OndaColors.Bg)),
+                )
+            }
+
+            Column(
+                Modifier.align(Alignment.BottomCenter).fillMaxWidth().navigationBarsPadding().padding(start = 16.dp, end = 16.dp, bottom = 16.dp),
+            ) {
+                MiniPlayer(Modifier.padding(bottom = if (showNav) 12.dp else 0.dp))
+                if (showNav) {
+                    GlassNavBar(tabsCfg.visible, if (top == null) tab else null, { t ->
+                        stack.clear()
+                        chosenTab = t
+                    })
+                }
+            }
+
+            AnimatedVisibility(
+                visible = playerOpen && hasMusic,
+                enter = slideInVertically(tween(320)) { it } + fadeIn(tween(200)),
+                exit = slideOutVertically(tween(260)) { it } + fadeOut(tween(200)),
+            ) {
+                PlayerScreen((libState as? LibraryState.Ready)?.library) { playerOpen = false }
+            }
+        }
+    }
+}
+
+@Composable
+private fun PermissionScreen(onRequest: () -> Unit) {
+    Column(
+        Modifier.fillMaxSize().padding(32.dp),
+        verticalArrangement = androidx.compose.foundation.layout.Arrangement.Center,
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Icon(OndaIcons.Wave, null, Modifier.size(64.dp), tint = OndaColors.Accent)
+        Text("Bem-vindo ao Onda.", style = OndaType.Display, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 20.dp))
+        Text(
+            "Para tocar suas músicas, o Onda precisa ler os arquivos de áudio do aparelho. Nada sai do seu celular.",
+            style = OndaType.Small.copy(fontSize = OndaType.Body.fontSize * 0.95f),
+            textAlign = TextAlign.Center,
+            modifier = Modifier.padding(top = 12.dp),
+        )
+        PillButton("Permitir acesso às músicas", null, onRequest, Modifier.padding(top = 28.dp), background = OndaColors.Accent, content = OndaColors.AccentInk)
+    }
+}

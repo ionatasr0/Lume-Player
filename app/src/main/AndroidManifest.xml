@@ -1,82 +1,41 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android" xmlns:tools="http://schemas.android.com/tools" android:versionCode="42" android:versionName="1.0.3">
-  <uses-sdk android:minSdkVersion="26" android:targetSdkVersion="36" />
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
   <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
   <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
   <uses-permission android:name="android.permission.WAKE_LOCK" />
   <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
   <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
   <uses-permission android:name="android.permission.READ_MEDIA_AUDIO" />
-  <uses-permission android:name="android.permission.READ_MEDIA_VIDEO" />
   <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32" />
-  <!-- 0.14.2.4: salvar cartão story e trechos cortados em Imagens/Música no Android 8–9 (10+ não precisa). -->
-  <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="28" />
-  <!-- 0.14.2.4: definir o trecho cortado como toque (o usuário autoriza em "Alterar configurações do sistema"). -->
-  <uses-permission android:name="android.permission.WRITE_SETTINGS" tools:ignore="ProtectedPermissions" />
-  <application android:label="${ondaAppLabel}" android:icon="@mipmap/ic_launcher_original" android:roundIcon="@mipmap/ic_launcher_original" android:theme="@style/AppTheme" android:allowBackup="false" android:usesCleartextTraffic="false" android:supportsRtl="true">
-    <activity android:name=".OndaPlayerActivity" android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden" android:theme="@style/PlayerSmoothTheme" android:exported="false" android:label="Onda Player experimental" />
-    <activity android:name=".OndaDeviceInfoActivity" android:exported="false" android:launchMode="singleTop" android:label="@string/device_info_title" />
-    <activity android:name=".OndaPlaybackDiagnosticsActivity" android:exported="false" android:launchMode="singleTop" android:label="@string/playback_diagnostics_title" />
-    <activity android:name=".OndaMusicFileActivity" android:exported="false" android:label="@string/music_file_title" android:windowSoftInputMode="adjustResize" />
-    <activity android:name=".MainActivity" android:exported="true" android:launchMode="singleTask" android:theme="@style/StartupTheme" android:screenOrientation="user" android:resizeableActivity="true" android:supportsPictureInPicture="true" android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|uiMode" android:windowSoftInputMode="adjustResize" android:enableOnBackInvokedCallback="false">
-      <!-- 0.14.15.2: "Abrir com Onda" — áudio e vídeo vindos de outros apps (WhatsApp, Arquivos, Drive…). -->
-      <intent-filter android:label="Onda Player">
-        <action android:name="android.intent.action.VIEW" />
-        <category android:name="android.intent.category.DEFAULT" />
-        <data android:scheme="content" />
-        <data android:scheme="file" />
-        <data android:mimeType="audio/*" />
-        <data android:mimeType="video/*" />
-        <data android:mimeType="application/ogg" />
-        <data android:mimeType="application/x-ogg" />
-        <data android:mimeType="application/x-flac" />
+
+  <application
+    android:label="@string/app_name"
+    android:icon="@mipmap/ic_launcher"
+    android:roundIcon="@mipmap/ic_launcher"
+    android:theme="@style/Theme.Onda"
+    android:allowBackup="false"
+    android:supportsRtl="true">
+
+    <activity
+      android:name=".MainActivity"
+      android:exported="true"
+      android:launchMode="singleTask"
+      android:theme="@style/Theme.Onda.Starting"
+      android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|uiMode"
+      android:windowSoftInputMode="adjustResize">
+      <intent-filter>
+        <action android:name="android.intent.action.MAIN" />
+        <category android:name="android.intent.category.LAUNCHER" />
       </intent-filter>
     </activity>
-    <!-- Configurações 2.0 › Aparência › Ícone do app: um alias por ícone; só um fica ativo (AppIconSwitcher). -->
-    <activity-alias android:name=".LauncherOriginal" android:targetActivity=".MainActivity" android:exported="true" android:enabled="true" android:icon="@mipmap/ic_launcher_original" android:roundIcon="@mipmap/ic_launcher_original">
+
+    <service
+      android:name=".playback.PlaybackService"
+      android:exported="true"
+      android:foregroundServiceType="mediaPlayback">
       <intent-filter>
-        <action android:name="android.intent.action.MAIN" />
-        <category android:name="android.intent.category.LAUNCHER" />
+        <action android:name="androidx.media3.session.MediaSessionService" />
       </intent-filter>
-    </activity-alias>
-    <!-- Configurações 2.0 › Aparência › Ícone do app: um alias por ícone; só um fica ativo (AppIconSwitcher). -->
-    <activity-alias android:name=".LauncherSmile" android:targetActivity=".MainActivity" android:exported="true" android:enabled="false" android:icon="@mipmap/ic_launcher_smile" android:roundIcon="@mipmap/ic_launcher_smile">
-      <intent-filter>
-        <action android:name="android.intent.action.MAIN" />
-        <category android:name="android.intent.category.LAUNCHER" />
-      </intent-filter>
-    </activity-alias>
-    <!-- Configurações 2.0 › Aparência › Ícone do app: um alias por ícone; só um fica ativo (AppIconSwitcher). -->
-    <activity-alias android:name=".LauncherFlow" android:targetActivity=".MainActivity" android:exported="true" android:enabled="false" android:icon="@mipmap/ic_launcher_flow" android:roundIcon="@mipmap/ic_launcher_flow">
-      <intent-filter>
-        <action android:name="android.intent.action.MAIN" />
-        <category android:name="android.intent.category.LAUNCHER" />
-      </intent-filter>
-    </activity-alias>
-    <receiver android:name=".FolderShortcutPinnedReceiver" android:exported="false" />
-    <receiver android:name=".OndaWidgetProvider" android:exported="false" android:label="@string/widget_large_name">
-      <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE"/><action android:name="android.intent.action.MY_PACKAGE_REPLACED"/></intent-filter>
-      <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_onda_large"/>
-    </receiver>
-    <receiver android:name=".OndaSmallWidgetProvider" android:exported="false" android:label="@string/widget_small_name">
-      <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE"/></intent-filter>
-      <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_onda_small"/>
-    </receiver>
-    <receiver android:name=".OndaQueueWidgetProvider" android:exported="false" android:label="@string/widget_queue_name">
-      <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE"/></intent-filter>
-      <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_onda_queue"/>
-    </receiver>
-    <receiver android:name=".OndaShelfWidgetProvider" android:exported="false" android:label="@string/widget_shelf_name">
-      <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE"/></intent-filter>
-      <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_onda_shelf"/>
-    </receiver>
-    <receiver android:name=".OndaCompactWidgetProvider" android:exported="false" android:label="@string/widget_compact_name">
-      <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE"/></intent-filter>
-      <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_onda_compact"/>
-    </receiver>
-    <provider android:name=".OndaShareFileProvider" android:authorities="${applicationId}.share" android:exported="false" android:grantUriPermissions="true" />
-    <service android:name=".PlaybackService" android:exported="true" android:foregroundServiceType="mediaPlayback" android:stopWithTask="false"><intent-filter><action android:name="androidx.media3.session.MediaSessionService" /></intent-filter></service>
+    </service>
   </application>
 </manifest>
-
-

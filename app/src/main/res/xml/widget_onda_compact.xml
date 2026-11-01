@@ -1,8 +1,0 @@
-<appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
- android:minWidth="250dp" android:minHeight="64dp"
- android:minResizeWidth="220dp" android:minResizeHeight="64dp"
- android:targetCellWidth="4" android:targetCellHeight="1"
- android:resizeMode="horizontal"
- android:updatePeriodMillis="0" android:widgetCategory="home_screen"
- android:initialLayout="@layout/widget_onda_compact" android:previewLayout="@layout/widget_onda_compact"
- android:description="@string/widget_compact_description"/>

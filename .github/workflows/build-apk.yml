@@ -1,6 +1,5 @@
-# Compila o APK do Onda Player a cada envio (push) e quando você aperta "Run workflow".
-# O APK sai assinado com a mesma chave de teste (signing/onda-test.keystore), então instala por cima.
-# Para baixar: aba Actions > execução mais recente > Artifacts > Onda-Player-APK.
+# Compila o APK do Onda (100% Kotlin) a cada envio e quando você aperta "Run workflow".
+# Para baixar: aba Actions > execução mais recente > Artifacts > Onda-APK.
 name: Compilar APK
 
 on:
@@ -26,122 +25,27 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '24'
+      - uses: gradle/actions/setup-gradle@v4
 
-      # SDK Android baixado pelo build.py (dl.google.com) fica em cache entre execuções.
-      - uses: actions/cache/restore@v4
-        id: deps-cache
-        with:
-          path: |
-            .toolchain
-            ~/.gradle/caches
-            ~/.gradle/wrapper
-            ~/.m2/repository/org/robolectric
-          key: onda-kotlin-2.2.21-compose-2025.10.01-activity-1.11.0-gradle-8.13-sdk36-${{ runner.os }}
-          restore-keys: onda-media3-1.11.1-gradle-8.13-sdk36-${{ runner.os }}
-
-      - name: Testes obrigatórios (JavaScript e regras nativas)
-        timeout-minutes: 4
+      - name: Garantir 100% Kotlin
         run: |
-          npm install --no-audit --no-fund --package-lock=false
-          set -o pipefail
-          # Falhas viram anotações (os logs do Actions não são lidos daqui).
-          timeout --signal=TERM --kill-after=10s 180s npm test 2>&1 | tee jstest.log || { grep -E "✖|not ok|Error|did not match|actual|expected" jstest.log | grep -v "^ℹ" | head -60 | while IFS= read -r line; do echo "::error title=npm test::$(echo "$line" | sed 's/%/%25/g' | cut -c1-400)"; done; exit 1; }
+          bad=$(git ls-files | grep -E '\.(java|js|mjs|cjs|ts|html|css)$' || true)
+          if [ -n "$bad" ]; then echo "::error title=Arquivos fora do Kotlin::$(echo $bad | tr '\n' ' ')"; exit 1; fi
 
-      - name: Integração JSDOM
-        timeout-minutes: 3
-        # Falha vira anotação (os logs do Actions não são lidos daqui).
-        run: |
-          set -o pipefail
-          timeout --signal=TERM --kill-after=10s 90s npm run test:integration 2>&1 | tee jsdom.log || { msg=$(tail -c 1800 jsdom.log | tr '\n' ' ' | sed 's/%/%25/g'); echo "::error title=Integração JSDOM::$msg"; exit 1; }
-          timeout --signal=TERM --kill-after=10s 90s node tests/integration/alpha9.mjs --native --compose-player
-
-      # O runner já traz o SDK Android (ANDROID_HOME); o setup-android@v3 falhava antes de qualquer build.
-      - name: Preparar NDK e CMake da Labs
-        run: |
-          sdk="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
-          manager="$sdk/cmdline-tools/latest/bin/sdkmanager"
-          [ -x "$manager" ] || manager="$(command -v sdkmanager)"
-          yes | "$manager" --sdk_root="$sdk" --licenses >/dev/null || true
-          "$manager" --sdk_root="$sdk" "ndk;27.2.12479018" "cmake;3.22.1"
-
-      - name: Gradle - compilar, testar, lint e assinar o APK
+      - name: Compilar
         shell: bash
         run: |
           set -o pipefail
-          python3 build.py 2>&1 | tee build.log || {
-            # Os logs do Actions não são legíveis daqui: cada erro do compilador/teste vira uma anotação.
-            { grep -E "^e: |FAILED$|Test.*FAILED|AssertionError|Exception:" build.log; for f in app/build/test-results/*/TEST-*.xml; do grep -h -A3 "<failure" "$f" 2>/dev/null; done | tr '\n' ' ' | sed 's/<failure/\n<failure/g'; } | head -40 | while IFS= read -r line; do echo "::error title=Gradle::${line//%/%25}"; done
+          chmod +x gradlew
+          ./gradlew --no-daemon :app:assembleDebug 2>&1 | tee build.log || {
+            grep -E "^e: |error:|FAILED|What went wrong" -A2 build.log | head -60 | while IFS= read -r line; do echo "::error title=Gradle::${line//%/%25}"; done
             exit 1; }
-
-      - name: Conferir isolamento da Standard
-        run: |
-          ./gradlew --no-daemon :app:assembleStandardDebug
-          python3 tests/flac-jni/check-apk.py
-
-      - name: Resumo do lint (anotações)
-        if: always()
-        run: python3 tests/ci_lint_report.py
-
-      - name: Guardar dependências do build
-        if: always() && steps.deps-cache.outputs.cache-hit != 'true'
-        uses: actions/cache/save@v4
-        with:
-          path: |
-            .toolchain
-            ~/.gradle/caches
-            ~/.gradle/wrapper
-            ~/.m2/repository/org/robolectric
-          key: ${{ steps.deps-cache.outputs.cache-primary-key }}
-
-      - name: Relatórios Gradle
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: Onda-Gradle-Reports
-          path: app/build/reports/
-          if-no-files-found: ignore
+          cp app/build/outputs/apk/debug/app-debug.apk "Onda-novo-${GITHUB_SHA::7}.apk"
 
       - name: Publicar o APK
         uses: actions/upload-artifact@v4
         with:
-          name: Onda-Player-APK
-          path: |
-            Onda-Player-*.apk
-            SHA256SUMS.txt
+          name: Onda-APK
+          path: Onda-novo-*.apk
           if-no-files-found: error
           retention-days: 30
-
-  browser:
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '24'
-      - name: Preparar Chromium para regressão da interface
-        run: |
-          npm install --no-audit --no-fund --package-lock=false
-          npm install --no-save --no-audit --no-fund --package-lock=false playwright@1.62.1
-          npx playwright install --with-deps chromium
-      - name: Pastas do Claude, Explorer, Configurações e player
-        env:
-          ONDA_QA_OUTPUT: app/build/reports/browser-stage5
-          ONDA_EXPLORER_REPORT: app/build/reports/browser-stage5/explorer3-performance.json
-        # Each failure becomes an annotation with the test name (the Actions logs are not readable from here).
-        run: |
-          set -o pipefail
-          for t in tests/integration/launch-browser.cjs tests/integration/pastas-compact-browser.cjs tests/integration/compose-pastas-browser.cjs tests/integration/compose-library-browser.cjs tests/integration/compose-home-browser.cjs tests/integration/interface-fluidity-browser.cjs tests/integration/interface-motion-browser.cjs tests/integration/pastas103-browser.cjs tests/integration/explorer2-browser.cjs tests/integration/library-catalog-browser.cjs tests/integration/library-engine-browser.cjs tests/integration/explorer3-shortcuts-browser.cjs tests/integration/explorer3-performance-browser.cjs tests/integration/beta10-settings-browser.cjs tests/integration/beta10-player-browser.cjs tests/integration/compose-player-browser.cjs; do
-            timeout --signal=TERM --kill-after=10s 60s node "$t" 2>&1 | tee browser.log || { msg=$(tail -c 1500 browser.log | tr '\n' ' ' | sed 's/%/%25/g'); echo "::error title=$t::$msg"; exit 1; }
-          done
-      - name: Evidências da interface
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: Onda-Stage5-Browser-Reports
-          path: app/build/reports/browser-stage5/
-          if-no-files-found: ignore
-

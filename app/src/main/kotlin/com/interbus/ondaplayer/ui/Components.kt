@@ -1,0 +1,308 @@
+package com.interbus.ondaplayer.ui
+
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.Icon
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import com.interbus.ondaplayer.data.Track
+import com.interbus.ondaplayer.data.UserStore
+import com.interbus.ondaplayer.playback.Playback
+
+/** Para onde a interface pode ir. */
+sealed interface Route {
+    data class AlbumR(val id: Long) : Route
+    data class ArtistR(val name: String) : Route
+    data class FolderR(val path: String) : Route
+    data class PlaylistR(val key: String) : Route
+    data object Labs : Route
+    data object NavSettings : Route
+    data object Search : Route
+}
+
+class OndaNav(val open: (Route) -> Unit, val back: () -> Unit, val openPlayer: () -> Unit, val openTab: (com.interbus.ondaplayer.data.OndaTab) -> Unit)
+
+val LocalNav = staticCompositionLocalOf<OndaNav> { error("sem navegação") }
+
+/** Espaço livre embaixo para o miniplayer e a barra. */
+val LocalBottomSpace = staticCompositionLocalOf { 180.dp }
+
+fun formatDuration(ms: Long): String {
+    val total = (ms / 1000).coerceAtLeast(0)
+    val h = total / 3600
+    val m = (total % 3600) / 60
+    val s = total % 60
+    return if (h > 0) "%d:%02d:%02d".format(h, m, s) else "%d:%02d".format(m, s)
+}
+
+fun formatLong(ms: Long): String {
+    val min = ms / 60000
+    return if (min >= 60) "${min / 60} h ${"%02d".format(min % 60)} min" else "$min min"
+}
+
+fun plural(n: Int, one: String, many: String) = "$n ${if (n == 1) one else many}"
+
+@Composable
+fun CircleButton(
+    icon: ImageVector,
+    label: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    size: Dp = 44.dp,
+    iconSize: Dp = 20.dp,
+    background: Color = OndaColors.Surface,
+    tint: Color = OndaColors.Text,
+    border: Boolean = true,
+) {
+    Box(
+        modifier
+            .size(size)
+            .clip(CircleShape)
+            .background(background)
+            .then(if (border) Modifier.border(1.dp, OndaColors.Line, CircleShape) else Modifier)
+            .clickable(onClickLabel = label, role = Role.Button, onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(icon, label, Modifier.size(iconSize), tint = tint)
+    }
+}
+
+@Composable
+fun PillButton(text: String, icon: ImageVector?, onClick: () -> Unit, modifier: Modifier = Modifier, background: Color = OndaColors.Text, content: Color = OndaColors.Bg, height: Dp = 52.dp) {
+    Row(
+        modifier
+            .height(height)
+            .clip(RoundedCornerShape(50))
+            .background(background)
+            .clickable(role = Role.Button, onClick = onClick)
+            .padding(start = if (icon != null) 22.dp else 26.dp, end = 26.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        if (icon != null) Icon(icon, null, Modifier.size(18.dp), tint = content)
+        Text(text, style = OndaType.Body.copy(fontSize = OndaType.Body.fontSize, color = content))
+    }
+}
+
+@Composable
+fun Chip(text: String, selected: Boolean, onClick: () -> Unit) {
+    val bg by animateColorAsState(if (selected) OndaColors.Text else Color.Transparent, label = "chip")
+    Box(
+        Modifier
+            .height(36.dp)
+            .clip(RoundedCornerShape(50))
+            .background(bg)
+            .border(1.dp, if (selected) Color.Transparent else Color(0x1AFFFFFF), RoundedCornerShape(50))
+            .clickable(role = Role.Tab, onClick = onClick)
+            .padding(horizontal = 16.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(text, style = OndaType.Button.copy(fontSize = OndaType.Small.fontSize, color = if (selected) OndaColors.Bg else Color(0xFFD6D5CD)))
+    }
+}
+
+@Composable
+fun OndaSwitch(checked: Boolean, onChange: (Boolean) -> Unit, enabled: Boolean = true) {
+    val knob by animateDpAsState(if (checked) 24.dp else 4.dp, label = "knob")
+    val track by animateColorAsState(if (checked) OndaColors.Accent else Color(0xFF2E2E2B), label = "track")
+    Box(
+        Modifier
+            .size(52.dp, 32.dp)
+            .clip(RoundedCornerShape(50))
+            .background(track.copy(alpha = if (enabled) 1f else 0.5f))
+            .clickable(enabled = enabled, role = Role.Switch) { onChange(!checked) },
+    ) {
+        Box(
+            Modifier
+                .padding(start = knob, top = 4.dp)
+                .size(24.dp)
+                .clip(CircleShape)
+                .background(if (checked) OndaColors.AccentInk else OndaColors.Soft),
+        )
+    }
+}
+
+@Composable
+fun ScreenTitle(title: String, subtitle: String?, modifier: Modifier = Modifier, inset: Dp = 20.dp, actions: @Composable () -> Unit = {}) {
+    Row(
+        modifier.fillMaxWidth().padding(start = inset, end = inset, top = 20.dp),
+        verticalAlignment = Alignment.Bottom,
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(title, style = OndaType.Display)
+            if (subtitle != null) Text(subtitle, style = OndaType.Small, modifier = Modifier.padding(top = 8.dp))
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { actions() }
+    }
+}
+
+@Composable
+fun SectionLabel(text: String, modifier: Modifier = Modifier) {
+    Text(text.uppercase(), style = OndaType.Label, modifier = modifier)
+}
+
+@Composable
+fun Card(modifier: Modifier = Modifier, padding: PaddingValues = PaddingValues(16.dp), onClick: (() -> Unit)? = null, content: @Composable () -> Unit) {
+    Box(
+        modifier
+            .clip(RoundedCornerShape(22.dp))
+            .background(OndaColors.Surface)
+            .border(BorderStroke(1.dp, OndaColors.Line), RoundedCornerShape(22.dp))
+            .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
+            .padding(padding),
+    ) { content() }
+}
+
+/** Linha de música com menu. */
+@Composable
+fun TrackRow(
+    track: Track,
+    queue: List<Track>,
+    index: Int,
+    leading: TrackLeading = TrackLeading.Cover,
+    extraMenu: List<Pair<String, () -> Unit>> = emptyList(),
+) {
+    val now = Playback.now
+    val playing = now?.id == track.id
+    val titleColor = if (playing) OndaColors.Accent else OndaColors.Text
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 12.dp)
+            .clip(RoundedCornerShape(16.dp))
+            .background(if (playing) Color(0x14FFFFFF) else Color.Transparent)
+            .clickable { Playback.play(queue, index) }
+            .padding(start = 8.dp, top = 8.dp, bottom = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        when (leading) {
+            TrackLeading.Cover -> Cover(track.albumId, Modifier.size(46.dp), RoundedCornerShape(12.dp), track.id)
+            TrackLeading.Number -> Text(
+                if (track.trackNumber > 0) track.trackNumber.toString() else "${index + 1}",
+                style = OndaType.Small.copy(color = if (playing) OndaColors.Accent else OndaColors.Muted),
+                modifier = Modifier.width(28.dp),
+            )
+        }
+        Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f)) {
+            Text(track.title, style = OndaType.Body.copy(color = titleColor), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(
+                if (leading == TrackLeading.Number) formatDuration(track.durationMs) else "${track.artist} · ${formatDuration(track.durationMs)}",
+                style = OndaType.Tiny, maxLines = 1, overflow = TextOverflow.Ellipsis,
+            )
+        }
+        TrackMenu(track, extraMenu)
+    }
+}
+
+enum class TrackLeading { Cover, Number }
+
+@Composable
+fun TrackMenu(track: Track, extra: List<Pair<String, () -> Unit>> = emptyList(), icon: ImageVector = OndaIcons.MoreVert, tint: Color = OndaColors.Muted) {
+    val nav = LocalNav.current
+    val user by UserStore.data.collectAsState()
+    var open by remember { mutableStateOf(false) }
+    var pickPlaylist by remember { mutableStateOf(false) }
+    Box {
+        Box(
+            Modifier.size(44.dp).clip(CircleShape).clickable(onClickLabel = "Opções da faixa", role = Role.Button) { open = true },
+            contentAlignment = Alignment.Center,
+        ) { Icon(icon, "Opções da faixa", Modifier.size(18.dp), tint = tint) }
+        DropdownMenu(expanded = open, onDismissRequest = { open = false }, containerColor = OndaColors.Surface2) {
+            val fav = track.id in user.favorites
+            val items = buildList<Pair<String, () -> Unit>> {
+                add("Tocar a seguir" to { Playback.playNext(track) })
+                add("Adicionar à fila" to { Playback.addToQueue(track) })
+                add("Adicionar à playlist…" to { pickPlaylist = true })
+                add((if (fav) "Remover das favoritas" else "Favoritar") to { UserStore.toggleFavorite(track.id) })
+                add("Ir para o álbum" to { nav.open(Route.AlbumR(track.albumId)) })
+                add("Ir para o artista" to { nav.open(Route.ArtistR(track.artist)) })
+                addAll(extra)
+            }
+            items.forEach { (label, action) ->
+                DropdownMenuItem(text = { Text(label, style = OndaType.Body.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.Medium)) }, onClick = {
+                    open = false
+                    action()
+                })
+            }
+        }
+    }
+    if (pickPlaylist) PlaylistPicker(track) { pickPlaylist = false }
+}
+
+@Composable
+fun PlaylistPicker(track: Track, onDone: () -> Unit) {
+    val user by UserStore.data.collectAsState()
+    var creating by remember { mutableStateOf(user.playlists.isEmpty()) }
+    var name by remember { mutableStateOf("") }
+    AlertDialog(
+        onDismissRequest = onDone,
+        containerColor = OndaColors.Surface2,
+        title = { Text(if (creating) "Nova playlist" else "Adicionar à playlist", style = OndaType.CardTitle) },
+        text = {
+            if (creating) {
+                OutlinedTextField(value = name, onValueChange = { name = it }, singleLine = true, label = { Text("Nome") })
+            } else {
+                Column {
+                    user.playlists.forEach { p ->
+                        Text(
+                            p.name, style = OndaType.Body,
+                            modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable {
+                                UserStore.addToPlaylist(p.id, track.id)
+                                onDone()
+                            }.padding(vertical = 14.dp, horizontal = 8.dp),
+                        )
+                    }
+                    Text(
+                        "+ Nova playlist", style = OndaType.Body.copy(color = OndaColors.Accent),
+                        modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable { creating = true }.padding(vertical = 14.dp, horizontal = 8.dp),
+                    )
+                }
+            }
+        },
+        confirmButton = {
+            if (creating) TextButton(onClick = {
+                UserStore.createPlaylist(name, track.id)
+                onDone()
+            }) { Text("Criar", color = OndaColors.Accent) }
+        },
+        dismissButton = { TextButton(onClick = onDone) { Text("Cancelar", color = OndaColors.Soft) } },
+    )
+}

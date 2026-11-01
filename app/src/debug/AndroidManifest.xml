@@ -1,7 +1,0 @@
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
-    <application>
-        <!-- Explicit adb-only developer entry. No launcher or production navigation link. -->
-        <activity android:name=".OndaComposeLabActivity" android:exported="true"
-            android:label="@string/compose_lab_title" />
-    </application>
-</manifest>

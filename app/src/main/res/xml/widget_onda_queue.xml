@@ -1,8 +1,0 @@
-<appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
- android:minWidth="250dp" android:minHeight="180dp"
- android:minResizeWidth="220dp" android:minResizeHeight="160dp"
- android:targetCellWidth="4" android:targetCellHeight="3"
- android:resizeMode="horizontal|vertical"
- android:updatePeriodMillis="0" android:widgetCategory="home_screen"
- android:initialLayout="@layout/widget_onda_queue" android:previewLayout="@layout/widget_onda_queue"
- android:description="@string/widget_queue_description"/>

@@ -1,0 +1,194 @@
+package com.interbus.ondaplayer.ui
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.layout.width
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import com.interbus.ondaplayer.data.Album
+import com.interbus.ondaplayer.data.Track
+import com.interbus.ondaplayer.playback.Playback
+
+/**
+ * Tela de coleção (álbum, artista, pasta, playlist): a capa ocupa o topo e se dissolve
+ * num fundo feito dela mesma, desfocado.
+ */
+@Composable
+fun CollectionScreen(
+    title: String,
+    link: String?,
+    onLink: (() -> Unit)?,
+    meta: String,
+    albumId: Long,
+    trackId: Long,
+    tracks: List<Track>,
+    leading: TrackLeading,
+    menu: List<Pair<String, () -> Unit>> = emptyList(),
+    trackExtraMenu: (Track) -> List<Pair<String, () -> Unit>> = { emptyList() },
+    albums: List<Album> = emptyList(),
+    emptyText: String = "Nada aqui ainda.",
+) {
+    val nav = LocalNav.current
+    val listState = rememberLazyListState()
+    val heroShift by remember { derivedStateOf { if (listState.firstVisibleItemIndex == 0) listState.firstVisibleItemScrollOffset else 2000 } }
+
+    Box(Modifier.fillMaxSize().background(OndaColors.Bg)) {
+        BlurredBackdrop(albumId, trackId, Modifier.fillMaxSize(), alpha = 0.85f)
+        Box(
+            Modifier.fillMaxSize().background(
+                Brush.verticalGradient(
+                    0f to Color(0x1A0C0806), 0.45f to Color(0x8C0C0806), 0.8f to Color(0xF20B0B0A), 1f to OndaColors.Bg,
+                ),
+            ),
+        )
+
+        LazyColumn(state = listState, modifier = Modifier.fillMaxSize()) {
+            item(key = "hero") {
+                Box(Modifier.fillMaxWidth()) {
+                    FadingCover(
+                        albumId, trackId,
+                        Modifier.fillMaxWidth().aspectRatio(1f).graphicsLayer { translationY = heroShift * 0.4f },
+                    )
+                    Column(
+                        Modifier.fillMaxWidth().align(Alignment.BottomCenter).padding(horizontal = 24.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                    ) {
+                        Text(title, style = OndaType.Hero, textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        if (link != null) {
+                            Text(
+                                link,
+                                style = OndaType.Body.copy(color = Color(0xFFF6CFA0), fontWeight = androidx.compose.ui.text.font.FontWeight.Medium, textDecoration = if (onLink != null) TextDecoration.Underline else null),
+                                modifier = Modifier.padding(top = 10.dp).then(if (onLink != null) Modifier.clickable(onClick = onLink) else Modifier),
+                            )
+                        }
+                        Text(meta, style = OndaType.Small.copy(color = Color(0xB8F4F3EE)), modifier = Modifier.padding(top = 8.dp), textAlign = TextAlign.Center)
+                    }
+                }
+            }
+            item(key = "actions") {
+                Row(
+                    Modifier.fillMaxWidth().padding(top = 22.dp, bottom = 18.dp),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    GlassCircle(OndaIcons.Shuffle, "Aleatório", { Playback.play(tracks, shuffle = true) }, size = 52.dp)
+                    PillButton("Tocar", OndaIcons.Play, { Playback.play(tracks, 0) })
+                    if (tracks.isNotEmpty()) {
+                        Box(Modifier.width(52.dp), contentAlignment = Alignment.Center) {
+                            Box(Modifier.background(Color(0x40000000), RoundedCornerShape(50))) {
+                                QueueAllMenu(tracks)
+                            }
+                        }
+                    }
+                }
+            }
+            if (albums.size > 1) {
+                item(key = "albums") {
+                    Column(Modifier.padding(bottom = 18.dp)) {
+                        SectionLabel("Álbuns", Modifier.padding(horizontal = 20.dp))
+                        LazyRow(
+                            contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 20.dp),
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            modifier = Modifier.padding(top = 12.dp),
+                        ) {
+                            items(albums, key = { it.id }) { a -> AlbumTile(a, Modifier.width(132.dp)) { nav.open(Route.AlbumR(a.id)) } }
+                        }
+                    }
+                }
+            }
+            if (tracks.isEmpty()) {
+                item { Text(emptyText, style = OndaType.Small, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(32.dp)) }
+            }
+            itemsIndexed(tracks, key = { i, t -> "${t.id}-$i" }) { i, t ->
+                TrackRow(t, tracks, i, leading, trackExtraMenu(t))
+            }
+            item { Spacer(Modifier.height(LocalBottomSpace.current)) }
+        }
+
+        Row(Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 16.dp, vertical = 8.dp)) {
+            GlassCircle(OndaIcons.Back, "Voltar", nav.back)
+            Spacer(Modifier.weight(1f))
+            if (menu.isNotEmpty()) CollectionMenu(menu)
+        }
+    }
+}
+
+@Composable
+private fun QueueAllMenu(tracks: List<Track>) {
+    var open by remember { mutableStateOf(false) }
+    Box {
+        GlassCircle(OndaIcons.Plus, "Adicionar tudo à fila", { open = true }, size = 52.dp)
+        DropdownMenu(open, { open = false }, containerColor = OndaColors.Surface2) {
+            DropdownMenuItem(text = { Text("Tocar tudo a seguir", style = OndaType.Body) }, onClick = {
+                open = false
+                tracks.asReversed().forEach { Playback.playNext(it) }
+            })
+            DropdownMenuItem(text = { Text("Adicionar tudo à fila", style = OndaType.Body) }, onClick = {
+                open = false
+                tracks.forEach { Playback.addToQueue(it) }
+            })
+        }
+    }
+}
+
+@Composable
+private fun CollectionMenu(items: List<Pair<String, () -> Unit>>) {
+    var open by remember { mutableStateOf(false) }
+    Box {
+        GlassCircle(OndaIcons.More, "Mais opções", { open = true })
+        DropdownMenu(open, { open = false }, containerColor = OndaColors.Surface2) {
+            items.forEach { (label, action) ->
+                DropdownMenuItem(text = { Text(label, style = OndaType.Body) }, onClick = {
+                    open = false
+                    action()
+                })
+            }
+        }
+    }
+}
+
+@Composable
+fun AlbumTile(album: Album, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    Column(modifier.clickable(onClick = onClick)) {
+        Cover(album.id, Modifier.fillMaxWidth().aspectRatio(1f), RoundedCornerShape(18.dp), album.firstTrackId)
+        Text(album.title, style = OndaType.Body, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 10.dp))
+        Text(
+            if (album.year > 0) "${album.artist} · ${album.year}" else album.artist,
+            style = OndaType.Small, maxLines = 1, overflow = TextOverflow.Ellipsis,
+        )
+    }
+}
