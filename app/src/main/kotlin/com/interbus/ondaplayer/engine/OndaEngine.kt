@@ -54,10 +54,11 @@ object OndaEngine {
 class OndaFlacException(message: String, cause: Throwable? = null) : DecoderException(message, cause)
 
 /** FLAC → PCM em Kotlin, dentro do pipeline do Media3 (mesmo relógio, fila e MediaSession). */
+@Suppress("UNCHECKED_CAST")
 @OptIn(UnstableApi::class)
 class OndaFlacDecoder(format: Format) : SimpleDecoder<DecoderInputBuffer, SimpleDecoderOutputBuffer, OndaFlacException>(
-    arrayOfNulls<DecoderInputBuffer>(16),
-    arrayOfNulls<SimpleDecoderOutputBuffer>(16),
+    arrayOfNulls<DecoderInputBuffer>(16) as Array<DecoderInputBuffer>,
+    arrayOfNulls<SimpleDecoderOutputBuffer>(16) as Array<SimpleDecoderOutputBuffer>,
 ) {
     val info: FlacStreamInfo = format.initializationData.firstOrNull()?.let { FlacStreamInfo.parse(it) }
         ?: throw OndaFlacException("FLAC sem STREAMINFO")
