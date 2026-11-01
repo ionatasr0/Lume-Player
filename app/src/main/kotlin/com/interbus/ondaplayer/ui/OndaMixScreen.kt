@@ -96,6 +96,15 @@ fun OndaMixScreen(track: Track) {
                 }
                 EqBands(cfg.gains,cfg.frequencies,cfg.eqEnabled && !cfg.eqLocked && !busy && !blocked,
                     onChange={i,v->cfg=cfg.copy(gains=cfg.gains.toMutableList().also{it[i]=v})})
+                Row {
+                    Text("Reverb · ${cfg.reverb.preset}",style=OndaType.Small,modifier=Modifier.weight(1f))
+                    OndaSwitch(cfg.reverb.enabled,{cfg=cfg.copy(reverb=cfg.reverb.copy(enabled=it))},enabled=!busy && !blocked)
+                }
+                Row {
+                    Text("Crossfeed · ${cfg.crossfeed.preset}",style=OndaType.Small,modifier=Modifier.weight(1f))
+                    OndaSwitch(cfg.crossfeed.enabled,{cfg=cfg.copy(crossfeed=cfg.crossfeed.copy(enabled=it))},enabled=!busy && !blocked)
+                }
+                Text("Parâmetros de Reverb e Crossfeed seguem os ajustes dos Labs ao abrir esta tela.",style=OndaType.Tiny)
                 Text("Segure uma banda para arrastar. Graves: ${cfg.bass/10}% (ajuste nos Labs).",style=OndaType.Tiny)
                 if(blocked) Text("Desative a reprodução bit-perfect nos Labs para usar OndaMix.",style=OndaType.Small)
                 if(busy) {

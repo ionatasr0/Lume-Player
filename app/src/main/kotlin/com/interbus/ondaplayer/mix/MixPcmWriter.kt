@@ -2,13 +2,14 @@ package com.interbus.ondaplayer.mix
 
 import com.interbus.ondaplayer.engine.EqualizerDsp
 import com.interbus.ondaplayer.engine.PlaybackSpeed
+import com.interbus.ondaplayer.engine.SpatialEffectsDsp
 import java.io.OutputStream
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import kotlin.math.roundToInt
 
 /** Bounded-memory resampling. Position continues across decoder output buffers. */
-class MixPcmWriter(private val out: OutputStream, private val channels: Int, speed: Float, private val eq: EqualizerDsp?) {
+class MixPcmWriter(private val out: OutputStream, private val channels: Int, speed: Float, private val eq: EqualizerDsp?, private val spatial: SpatialEffectsDsp? = null) {
     private val step = PlaybackSpeed.sanitize(speed).toDouble()
     private val previous = FloatArray(channels)
     private val current = FloatArray(channels)
@@ -19,6 +20,7 @@ class MixPcmWriter(private val out: OutputStream, private val channels: Int, spe
     fun frame(samples: FloatArray) {
         index++
         for(ch in 0 until channels) current[ch] = eq?.sample(samples[ch],ch) ?: samples[ch]
+        spatial?.process(current)
         while(next <= index) {
             val fraction = if(index == 0L) 1f else (next - (index-1)).toFloat().coerceIn(0f,1f)
             for(ch in 0 until channels) {

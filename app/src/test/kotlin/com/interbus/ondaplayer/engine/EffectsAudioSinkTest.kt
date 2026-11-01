@@ -30,7 +30,7 @@ class EffectsAudioSinkTest {
     }
     private fun render(bytes: ByteArray, chunk: Int, perfect: Boolean, encoding: Int): ByteArray {
         OndaSettings.init(RuntimeEnvironment.getApplication())
-        OndaSettings.updateLabs { LabsConfig(gains=List(31){3f},bitPerfect=perfect) }
+        OndaSettings.updateLabs { LabsConfig(gains=List(31){3f},bitPerfect=perfect,reverb=ReverbSettings(enabled=true),crossfeed=CrossfeedSettings(enabled=true)) }
         val target=Target(chunk); val sink=EffectsAudioSink(target)
         sink.configure(AudioSink.AudioSinkConfig.Builder(Format.Builder().setSampleMimeType(MimeTypes.AUDIO_RAW).setSampleRate(48000).setChannelCount(2).setPcmEncoding(encoding).build()).build())
         val input=ByteBuffer.wrap(bytes).asReadOnlyBuffer()
@@ -51,4 +51,33 @@ class EffectsAudioSinkTest {
         assertArrayEquals(bytes,render(bytes,64,true,C.ENCODING_PCM_16BIT))
         assertArrayEquals(bytes,render(bytes,64,true,C.ENCODING_PCM_FLOAT))
     }
+    @Test fun seekFlushDiscontinuityAndNewStreamsClearAllEffectHistory() {
+        OndaSettings.init(RuntimeEnvironment.getApplication())
+        OndaSettings.updateLabs { LabsConfig(eqEnabled=false,reverb=ReverbSettings(enabled=true),crossfeed=CrossfeedSettings(enabled=true)) }
+        val target=Target(65536);val sink=EffectsAudioSink(target)
+        sink.configure(AudioSink.AudioSinkConfig.Builder(Format.Builder().setSampleMimeType(MimeTypes.AUDIO_RAW).setSampleRate(48000).setChannelCount(2).setPcmEncoding(C.ENCODING_PCM_FLOAT).build()).build())
+        fun buffer(impulse:Boolean):ByteBuffer=ByteBuffer.allocate(8000*8).order(ByteOrder.nativeOrder()).apply { if(impulse) putFloat(0,0.7f) }.asReadOnlyBuffer()
+        fun send(b:ByteBuffer) { while(!sink.handleBuffer(b,0,1)) {} }
+        fun assertSilence() {target.received.reset();send(buffer(false));assertTrue(target.received.toByteArray().all{it==0.toByte()})}
+        send(buffer(true));assertTrue(target.received.toByteArray().any{it!=0.toByte()})
+        sink.flush();assertSilence()
+        send(buffer(true));sink.handleDiscontinuity();assertSilence()
+        send(buffer(true));sink.setOutputStreamOffsetUs(1_000_000);assertSilence()
+    }
+    @Test fun decoded16And24BitFlacBuffersKeepTheirFormatWithSimultaneousEffects() {
+        for(bits in listOf(16,24)) {
+            val decoded=FlacPreservationTest().decode(bits)
+            val block=ByteArray(decoded.remaining()).also{decoded.get(it)}
+            val data=ByteArray(block.size*512)
+            repeat(512){block.copyInto(data,it*block.size)}
+            val encoding=if(bits==24) C.ENCODING_PCM_FLOAT else C.ENCODING_PCM_16BIT
+            val result=render(data,64,false,encoding)
+            assertEquals(data.size,result.size)
+            if(bits==24) {
+                val pcm=ByteBuffer.wrap(result).order(ByteOrder.nativeOrder())
+                while(pcm.hasRemaining()) assertTrue(pcm.float.let{it.isFinite() && kotlin.math.abs(it)<=1f})
+            }
+        }
+    }
+
 }

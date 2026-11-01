@@ -131,6 +131,8 @@ fun LabsScreen() {
             }
         }
 
+        SpatialEffectsPanel()
+
         Card(Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 14.dp), padding = androidx.compose.foundation.layout.PaddingValues(horizontal = 16.dp, vertical = 4.dp)) {
             Column {
                 ToggleRow("Fade de saída", "Termina cada faixa suavemente · ${cfg.fadeSeconds} s", cfg.fadeOut) { on ->
@@ -151,7 +153,7 @@ fun LabsScreen() {
         }
 
         Card(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 14.dp)) {
-            ToggleRow("Reprodução bit-perfect", "Suspende equalização, graves, velocidade, fade e corte de silêncios. A saída Android ainda depende do aparelho.", cfg.bitPerfect) { on ->
+            ToggleRow("Reprodução bit-perfect", "Suspende equalização, graves, Reverb, Crossfeed, velocidade, fade e corte de silêncios. A saída Android ainda depende do aparelho.", cfg.bitPerfect) { on ->
                 OndaSettings.updateLabs { it.copy(bitPerfect = on) }
             }
         }

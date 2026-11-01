@@ -37,6 +37,8 @@ data class LabsConfig(
     val eqLocked: Boolean = true,
     val bitPerfect: Boolean = false,
     val speed: Float = 1f,
+    val reverb: ReverbSettings = ReverbSettings(),
+    val crossfeed: CrossfeedSettings = CrossfeedSettings(),
     val fadeOut: Boolean = false,
     val fadeSeconds: Int = 6,
     val skipSilence: Boolean = false,
@@ -96,6 +98,20 @@ object OndaSettings {
 
     private val _presets = MutableStateFlow<Map<String, List<Float>>>(emptyMap())
     val presets: StateFlow<Map<String, List<Float>>> = _presets
+    private val _spatialPresets=MutableStateFlow<Map<String,SpatialPreset>>(emptyMap())
+    val spatialPresets: StateFlow<Map<String,SpatialPreset>> = _spatialPresets
+    fun saveSpatialPreset(name:String,previous:String?=null) {
+        val n=name.trim().take(60)
+        if(n.isEmpty()) return
+        val value=previous?.let{_spatialPresets.value[it]} ?: SpatialPreset(_labs.value.reverb,_labs.value.crossfeed)
+        _spatialPresets.value=(_spatialPresets.value-listOfNotNull(previous))+(n to value)
+        persistSpatialPresets()
+    }
+    fun deleteSpatialPreset(name:String) {_spatialPresets.value=_spatialPresets.value-name;persistSpatialPresets()}
+    private fun persistSpatialPresets() {
+        if(ready) prefs.edit().putString("spatial_presets",JSONObject().apply{_spatialPresets.value.forEach{(name,value)->put(name,SpatialPresetCodec.encode(value))}}.toString()).apply()
+    }
+
     private val undo = ArrayDeque<Triple<String,List<Float>,Int>>()
     private val redo = ArrayDeque<Triple<String,List<Float>,Int>>()
     private var gesture: Triple<String,List<Float>,Int>? = null
@@ -149,7 +165,13 @@ object OndaSettings {
         prefs = context.applicationContext.getSharedPreferences("onda_settings", Context.MODE_PRIVATE)
         val gains = prefs.getString("eq_gains", null)?.split(',')?.mapNotNull { it.toFloatOrNull() }
             ?.takeIf { it.size in listOf(10,15,31) && it.all(Float::isFinite) } ?: EqPresets.flat
+        val spatial=runCatching {SpatialPresetCodec.decode(JSONObject(prefs.getString("spatial_config","{}") ?: "{}"))}.getOrDefault(SpatialPreset(ReverbSettings(),CrossfeedSettings()))
+        runCatching {
+            val stored=JSONObject(prefs.getString("spatial_presets","{}") ?: "{}")
+            _spatialPresets.value=stored.keys().asSequence().mapNotNull { name->stored.optJSONObject(name)?.let{name to SpatialPresetCodec.decode(it)} }.toMap()
+        }
         _labs.value = LabsConfig(
+            reverb=spatial.reverb,crossfeed=spatial.crossfeed,
             eqEnabled = prefs.getBoolean("eq_enabled", true),
             preset = prefs.getString("eq_preset", "Plano") ?: "Plano",
             gains = gains.map { it.coerceIn(-12f,12f) },
@@ -181,6 +203,7 @@ object OndaSettings {
     fun updateLabs(block: (LabsConfig) -> LabsConfig) {
         val raw = block(_labs.value)
         val next = raw.copy(gains = raw.gains.takeIf { it.size in listOf(10,15,31) }?.map { if(it.isFinite()) it.coerceIn(-12f,12f) else 0f } ?: EqPresets.flat,
+            reverb=raw.reverb.normalized(),crossfeed=raw.crossfeed.normalized(),
             bass = raw.bass.coerceIn(0,1000), speed = com.interbus.ondaplayer.engine.PlaybackSpeed.sanitize(raw.speed))
         _labs.value = next
         if (!ready) return
@@ -189,6 +212,7 @@ object OndaSettings {
             .putBoolean("eq_locked", next.eqLocked)
             .putBoolean("bit_perfect", next.bitPerfect)
             .putFloat("speed", next.speed)
+            .putString("spatial_config",SpatialPresetCodec.encode(SpatialPreset(next.reverb,next.crossfeed)).toString())
             .putString("eq_preset", next.preset)
             .putString("eq_gains", next.gains.joinToString(","))
             .putInt("bass", next.bass)

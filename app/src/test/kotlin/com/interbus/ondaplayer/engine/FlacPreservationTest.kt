@@ -5,7 +5,7 @@ import java.nio.ByteOrder
 import org.junit.Assert.*
 import org.junit.Test
 class FlacPreservationTest {
-    private fun decode(bits: Int): ByteBuffer {
+    internal fun decode(bits: Int): ByteBuffer {
         val info=FlacStreamInfo(16,16,0,48000,2,bits,16)
         val bytes=ByteArrayOutputStream()
         bytes.write(byteArrayOf(0xff.toByte(),0xf8.toByte(),0x60,(0x10 or ((if(bits==16)4 else 6) shl 1)).toByte(),0,15,0))

@@ -7,6 +7,7 @@ import android.media.MediaExtractor
 import android.media.MediaFormat
 import android.net.Uri
 import com.interbus.ondaplayer.data.LabsConfig
+import com.interbus.ondaplayer.engine.SpatialEffectsDsp
 import com.interbus.ondaplayer.engine.EqualizerDsp
 import com.interbus.ondaplayer.engine.FlacFrameDecoder
 import com.interbus.ondaplayer.engine.FlacStreamInfo
@@ -46,7 +47,8 @@ object OndaMixExporter {
                 fun consume(pcm: ByteBuffer, encoding: Int) {
                     job.ensureActive()
                     if(writer == null) writer = MixPcmWriter(out,channels,cfg.speed,
-                        if(cfg.eqEnabled) EqualizerDsp(rate,channels,cfg.frequencies,cfg.gains,cfg.bass) else null)
+                        if(cfg.eqEnabled) EqualizerDsp(rate,channels,cfg.frequencies,cfg.gains,cfg.bass) else null,
+                        SpatialEffectsDsp(rate,channels).apply { configure(cfg.reverb,cfg.crossfeed) })
                     val w = writer!!
                     val sampleBytes = when(encoding) { AudioFormat.ENCODING_PCM_FLOAT, AudioFormat.ENCODING_PCM_32BIT -> 4; AudioFormat.ENCODING_PCM_24BIT_PACKED -> 3; AudioFormat.ENCODING_PCM_8BIT -> 1; else -> 2 }
                     pcm.order(ByteOrder.LITTLE_ENDIAN)
