@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {agoraSourceIds,agoraQueue,agoraAutoQueue,agoraSummary} from '../app/src/main/assets/www/agora.js';
+import {agoraSourceIds,agoraQueue,agoraAutoQueue,agoraSummary} from '../app/src/main/assets/www/android-agora.js';
 
 const read=path=>readFileSync(new URL('../app/src/main/'+path,import.meta.url),'utf8');
 const tracks=[

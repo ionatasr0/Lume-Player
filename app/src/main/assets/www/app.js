@@ -36,7 +36,7 @@ import {markDirection} from './android-motion.js';
 import {setupLibraryEngine,mergeLibraryRecord,visibleLibraryTracks,planLibraryBatch} from './android-library-engine.js';
 import {setupPlayerLayout} from './android-player-layout.js';
 import {setupAndroidShell} from './android-shell.js';
-import {agoraQueue,agoraAutoQueue,agoraSummary} from './agora.js';
+import {agoraQueue,agoraAutoQueue,agoraSummary} from './android-agora.js';
 import {setupVault} from './android-vault.js';
 import {setupSuaOnda} from './android-sua-onda.js';
 import {setupWelcome} from './android-welcome.js';
@@ -1733,7 +1733,7 @@ globalThis.__ondaResumidoAction=(action,key)=>{
   else if(action==='pastas'){if(!openPastasEntry({root:true}))navigation.show('folders',{resetScroll:true});}
   else if(action==='recent'&&key){const ids=(globalThis.__ondaRecentTracks?.(12)||[]).map(t=>t.id);if(ids.includes(key))chooseTrack(key,ids,false);}
 };
-/** Onda Agora: the native Home's moments and cards. The queues come from agora.js. */
+/** Onda Agora: the native Home's moments and cards. The queues come from android-agora.js. */
 let agoraCache=null;
 const agoraLibrary=()=>({tracks:state.tracks,favorites:state.favorites,folders:libraryFolders(),playlists:playlists?.records||[],recent:globalThis.__ondaRecentTracks?.(40)||[],most:globalThis.__ondaMostPlayed?.(40)||[]});
 globalThis.__ondaAgoraData=()=>{

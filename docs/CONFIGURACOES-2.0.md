@@ -193,7 +193,7 @@ Novo estilo do Início em Configurações › Aparência, ao lado de Pastas, Cl�
   - o resumo da biblioteca é calculado de novo só quando a biblioteca muda.
 - **Código:**
   - `HomeAgora.kt` (tela e `AgoraStore`);
-  - `agora.js` (as filas, testadas em `tests/agora.test.js`);
+  - `android-agora.js` (as filas, testadas em `tests/agora.test.js`);
   - `__ondaAgoraData` e `__ondaAgoraAction` em `app.js`.
 - **Ficou de fora:**
   - "mais lentas" e "mais rápidas", porque o Onda ainda não mede o ritmo das músicas;
