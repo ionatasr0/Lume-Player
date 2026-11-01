@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -44,6 +45,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
@@ -57,21 +59,9 @@ import com.interbus.ondaplayer.playback.QueueEntry
 @Composable
 fun QueueScreen(lib: Library?, onClose: () -> Unit) {
     val now = Playback.now ?: return
-    val haptics = LocalHapticFeedback.current
-    val rowHeight = 68.dp
-    val rowPx = with(LocalDensity.current) { rowHeight.toPx() }
-
-    // A lista não muda durante o arraste: só a linha arrastada e as vizinhas se deslocam.
-    // A mudança vai para o player uma vez, ao soltar — assim nenhuma música some.
     val order = now.upcoming
-    val keys = order.map { now.queue[it].key }
-    var dragFrom by remember(keys) { mutableIntStateOf(-1) }
-    var dragOffset by remember(keys) { mutableFloatStateOf(0f) }
-    val dragTarget = if (dragFrom < 0) -1 else (dragFrom + (dragOffset / rowPx).roundToInt()).coerceIn(0, (order.size - 1).coerceAtLeast(0))
-
     val upcomingEntries = order.mapNotNull { idx -> now.queue.getOrNull(idx)?.let { idx to it } }
     val totalMs = upcomingEntries.sumOf { (_, e) -> e.id?.let { lib?.byId?.get(it)?.durationMs } ?: 0L }
-    val canReorder = true
 
     Box(Modifier.fillMaxSize().background(OndaColors.Bg)) {
         BlurredBackdrop(now.albumId, now.id ?: 0L, Modifier.fillMaxSize(), radius = 110.dp, alpha = 0.7f)
@@ -136,68 +126,93 @@ fun QueueScreen(lib: Library?, onClose: () -> Unit) {
                 )
             }
 
-            LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(bottom = 24.dp)) {
-                itemsIndexed(upcomingEntries, key = { _, (_, e) -> e.key }) { pos, (idx, entry) ->
-                    val isDragged = pos == dragFrom
-                    val shift = when {
-                        dragFrom < 0 || isDragged -> 0f
-                        dragFrom < dragTarget && pos in (dragFrom + 1)..dragTarget -> -rowPx
-                        dragTarget < dragFrom && pos in dragTarget until dragFrom -> rowPx
-                        else -> 0f
-                    }
-                    val animatedShift by animateFloatAsState(shift, tween(160), label = "shift")
-                    QueueRow(
-                        entry = entry,
-                        height = rowHeight,
-                        dragging = isDragged,
-                        modifier = Modifier
-                            .animateItem()
-                            .zIndex(if (isDragged) 1f else 0f)
-                            .graphicsLayer {
-                                translationY = if (isDragged) dragOffset else if (dragFrom >= 0) animatedShift else 0f
-                                shadowElevation = if (isDragged) 18f else 0f
-                            },
-                        onClick = { Playback.jumpTo(idx) },
-                        onLongClick = {
-                            if (pos > 0) {
-                                haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-                                Playback.reorderUpcoming(pos, 0)
-                            }
-                        },
-                        onRemove = { Playback.removeAt(idx) },
-                        handle = if (!canReorder) Modifier else Modifier.pointerInput(entry.key, keys) {
-                            detectDragGesturesAfterLongPress(
-                                onDragStart = {
-                                    dragFrom = pos
-                                    dragOffset = 0f
-                                    haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-                                },
-                                onDragEnd = {
-                                    val from = dragFrom
-                                    val to = (from + (dragOffset / rowPx).roundToInt()).coerceIn(0, order.lastIndex)
-                                    if (from >= 0 && to != from) Playback.reorderUpcoming(from, to, keys)
-                                    dragFrom = -1
-                                    dragOffset = 0f
-                                },
-                                onDragCancel = {
-                                    dragFrom = -1
-                                    dragOffset = 0f
-                                },
-                            ) { change, amount ->
-                                change.consume()
-                                val before = (dragOffset / rowPx).roundToInt()
-                                val min = -pos * rowPx
-                                val max = (order.lastIndex - pos) * rowPx
-                                dragOffset = (dragOffset + amount.y).coerceIn(min, max)
-                                if ((dragOffset / rowPx).roundToInt() != before) {
-                                    haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                }
-                            }
-                        },
-                        showHandle = canReorder,
-                    )
-                }
+            QueueUpcomingList(upcomingEntries, Modifier.weight(1f), Playback::jumpTo, Playback::removeAt) { from, to, expected ->
+                Playback.reorderUpcoming(from, to, expected)
             }
+        }
+    }
+}
+
+@Composable
+internal fun QueueUpcomingList(
+    entries: List<Pair<Int, QueueEntry>>,
+    modifier: Modifier = Modifier,
+    onJump: (Int) -> Unit,
+    onRemove: (Int) -> Unit,
+    onReorder: (Int, Int, List<String>) -> Unit,
+) {
+    val haptics = LocalHapticFeedback.current
+    val rowHeight = 68.dp
+    val rowPx = with(LocalDensity.current) { rowHeight.toPx() }
+
+    // A lista não muda durante o arraste: só a linha arrastada e as vizinhas se deslocam.
+    // A mudança vai para o player uma vez, ao soltar — assim nenhuma música some.
+    val order = entries
+    val keys = entries.map { it.second.key }
+    var dragFrom by remember(keys) { mutableIntStateOf(-1) }
+    var dragOffset by remember(keys) { mutableFloatStateOf(0f) }
+    val dragTarget = if (dragFrom < 0) -1 else (dragFrom + (dragOffset / rowPx).roundToInt()).coerceIn(0, (order.size - 1).coerceAtLeast(0))
+
+    LazyColumn(modifier.testTag("queue_list"), contentPadding = PaddingValues(bottom = 24.dp)) {
+        itemsIndexed(entries, key = { _, (_, e) -> e.key }) { pos, (idx, entry) ->
+            val isDragged = pos == dragFrom
+            val shift = when {
+                dragFrom < 0 || isDragged -> 0f
+                dragFrom < dragTarget && pos in (dragFrom + 1)..dragTarget -> -rowPx
+                dragTarget < dragFrom && pos in dragTarget until dragFrom -> rowPx
+                else -> 0f
+            }
+            val animatedShift by animateFloatAsState(shift, tween(160), label = "shift")
+            QueueRow(
+                entry = entry,
+                height = rowHeight,
+                dragging = isDragged,
+                modifier = Modifier
+                    .animateItem()
+                    .zIndex(if (isDragged) 1f else 0f)
+                    .graphicsLayer {
+                        translationY = if (isDragged) dragOffset else if (dragFrom >= 0) animatedShift else 0f
+                        shadowElevation = if (isDragged) 18f else 0f
+                    }.testTag("queue_row_${entry.key}"),
+                onClick = { onJump(idx) },
+                onLongClick = {
+                    if (pos > 0) {
+                        haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                        onReorder(pos, 0, keys)
+                    }
+                },
+                onRemove = { onRemove(idx) },
+                handle = Modifier.testTag("queue_grip_${entry.key}").pointerInput(entry.key, keys) {
+                    detectDragGesturesAfterLongPress(
+                        onDragStart = {
+                            dragFrom = pos
+                            dragOffset = 0f
+                            haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                        },
+                        onDragEnd = {
+                            val from = dragFrom
+                            val to = (from + (dragOffset / rowPx).roundToInt()).coerceIn(0, order.lastIndex)
+                            if (from >= 0 && to != from) onReorder(from, to, keys)
+                            dragFrom = -1
+                            dragOffset = 0f
+                        },
+                        onDragCancel = {
+                            dragFrom = -1
+                            dragOffset = 0f
+                        },
+                    ) { change, amount ->
+                        change.consume()
+                        val before = (dragOffset / rowPx).roundToInt()
+                        val min = -pos * rowPx
+                        val max = (order.lastIndex - pos) * rowPx
+                        dragOffset = (dragOffset + amount.y).coerceIn(min, max)
+                        if ((dragOffset / rowPx).roundToInt() != before) {
+                            haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        }
+                    }
+                },
+                showHandle = true,
+            )
         }
     }
 }
@@ -220,14 +235,19 @@ private fun QueueRow(
             .height(height)
             .clip(RoundedCornerShape(16.dp))
             .background(if (dragging) OndaColors.Surface2 else Color.Transparent)
-            .combinedClickable(onClick = onClick, onLongClickLabel = "Tocar a seguir", onLongClick = onLongClick)
             .padding(start = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Cover(entry.albumId, Modifier.size(48.dp), RoundedCornerShape(12.dp), entry.id ?: 0L)
-        Column(Modifier.weight(1f).padding(start = 12.dp)) {
-            Text(entry.title, style = OndaType.Body, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(entry.artist, style = OndaType.Tiny, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        // Only the song body owns the play-next shortcut. A long press on the
+        // grip must not also reorder the queue before its drag has finished.
+        Row(Modifier.weight(1f).fillMaxHeight()
+            .combinedClickable(onClick = onClick, onLongClickLabel = "Tocar a seguir", onLongClick = onLongClick),
+            verticalAlignment = Alignment.CenterVertically) {
+            Cover(entry.albumId, Modifier.size(48.dp), RoundedCornerShape(12.dp), entry.id ?: 0L)
+            Column(Modifier.weight(1f).padding(start = 12.dp)) {
+                Text(entry.title, style = OndaType.Body, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(entry.artist, style = OndaType.Tiny, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
         }
         CircleButton(OndaIcons.Close, "Tirar da fila", onRemove, background = Color.Transparent, border = false, tint = OndaColors.Muted, iconSize = 16.dp)
         if (showHandle) {

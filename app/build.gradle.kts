@@ -12,8 +12,8 @@ android {
         applicationId = "com.interbus.ondaplayer"
         minSdk = 26
         targetSdk = 36
-        versionCode = 54
-        versionName = "2.0.4-ondamix-fix-experimental"
+        versionCode = 55
+        versionName = "2.0.5-queue-fix-experimental"
     }
 
     signingConfigs {
