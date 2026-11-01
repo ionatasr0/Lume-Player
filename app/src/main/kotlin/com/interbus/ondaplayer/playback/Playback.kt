@@ -145,17 +145,8 @@ object Playback {
         c.play()
     }
 
-    fun playNext(track: Track) {
-        val c = controller ?: return
-        if (c.mediaItemCount == 0) return play(listOf(track))
-        c.addMediaItem(c.currentMediaItemIndex + 1, track.toMediaItem())
-    }
-
-    fun addToQueue(track: Track) {
-        val c = controller ?: return
-        if (c.mediaItemCount == 0) return play(listOf(track))
-        c.addMediaItem(track.toMediaItem())
-    }
+    fun playNext(track: Track) = queueAll(listOf(track),next=true)
+    fun addToQueue(track: Track) = queueAll(listOf(track),next=false)
 
     fun toggle() {
         val c = controller ?: return
@@ -197,16 +188,28 @@ object Playback {
     }
 
     fun queueAll(tracks: List<Track>, next: Boolean) {
-        val c=controller ?: return
+        val p=PlaybackService.exo ?: controller ?: return
         if(tracks.isEmpty()) return
-        if(c.mediaItemCount==0) { play(tracks); return }
-        c.addMediaItems(if(next) c.currentMediaItemIndex+1 else c.mediaItemCount,tracks.map { it.toMediaItem() })
+        if(p.mediaItemCount==0) {p.setMediaItems(tracks.map{it.toMediaItem()});p.prepare();p.play();return}
+        val upcoming=ArrayList<Int>()
+        if(p.shuffleModeEnabled) {
+            var i=p.currentMediaItemIndex
+            while(upcoming.size<p.mediaItemCount) {
+                i=p.currentTimeline.getNextWindowIndex(i,Player.REPEAT_MODE_OFF,true)
+                if(i==C.INDEX_UNSET) break
+                upcoming+=i
+            }
+        }
+        val at=if(next) p.currentMediaItemIndex+1 else p.mediaItemCount
+        p.addMediaItems(at,tracks.map { it.toMediaItem() })
+        if(p.shuffleModeEnabled) PlaybackService.setUpcomingShuffleOrder(QueueOrder.afterInsertion(upcoming,at,tracks.size,next))
     }
     internal fun pauseFiles(ids: Set<Long>) {
         val p=PlaybackService.exo ?: controller ?: return
         if(p.currentMediaItem?.mediaId?.toLongOrNull() in ids) p.pause()
     }
-    internal fun relinkFiles(mapping: Map<Long,Long>, deleted: Set<Long>) {
+    internal fun relinkFiles(mapping: Map<Long,Long>, deleted: Set<Long>, folder: Pair<String,String>? = null) {
+        if(folder!=null) origin=when(origin) { folder.first->folder.second;folder.first.substringAfterLast('/')->folder.second.substringAfterLast('/');else->origin }
         val p=PlaybackService.exo ?: controller ?: return
         val position=p.currentPosition
         val current=p.currentMediaItem?.mediaId?.toLongOrNull()

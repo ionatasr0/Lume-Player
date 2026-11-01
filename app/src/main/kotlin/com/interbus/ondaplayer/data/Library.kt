@@ -121,6 +121,7 @@ object LibraryRepository {
     val state: StateFlow<LibraryState> = _state
     private var observer: ContentObserver? = null
     private var reloadJob: Job? = null
+    private val generation=java.util.concurrent.atomic.AtomicLong()
 
     fun start(context: Context, hasPermission: Boolean) {
         val app = context.applicationContext
@@ -149,9 +150,12 @@ object LibraryRepository {
         scope.launch { load(app) }
     }
 
+    suspend fun refresh(context: Context) = kotlinx.coroutines.withContext(Dispatchers.IO) { load(context.applicationContext) }
+
     private fun load(context: Context) {
+        val ticket=generation.incrementAndGet()
         val tracks = runCatching { query(context) }.getOrElse { emptyList() }
-        _state.value = LibraryState.Ready(Library(tracks))
+        if(ticket==generation.get()) _state.value = LibraryState.Ready(Library(tracks))
     }
 
     @Suppress("DEPRECATION")

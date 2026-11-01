@@ -64,6 +64,21 @@ fun OndaApp(onRequestPermission: () -> Unit) {
     var managedFolder by remember { mutableStateOf<com.interbus.ondaplayer.data.Folder?>(null) }
     var managedExtras by remember { mutableStateOf<List<Pair<String,()->Unit>>>(emptyList()) }
 
+    androidx.compose.runtime.LaunchedEffect(Unit) {
+        com.interbus.ondaplayer.files.LibraryFileOperations.changes.collect { change ->
+            val updated=stack.mapNotNull { route ->
+                when(route) {
+                    is Route.FolderR -> change.folder?.let { (old,new) ->
+                        if(route.path==old || route.path.startsWith(old+"/")) Route.FolderR(new+route.path.removePrefix(old)) else route
+                    } ?: route
+                    is Route.Mix -> if(route.trackId in change.deleted) null else Route.Mix(change.mapping[route.trackId] ?: route.trackId)
+                    else -> route
+                }
+            }
+            stack.clear();stack.addAll(updated)
+        }
+    }
+
     // Se a aba atual for escondida nos ajustes, mostra o Início.
     val tab = if (chosenTab in tabsCfg.visible) chosenTab else OndaTab.Inicio
 

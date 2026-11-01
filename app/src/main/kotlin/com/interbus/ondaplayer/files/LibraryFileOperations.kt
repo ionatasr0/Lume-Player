@@ -12,13 +12,19 @@ import com.interbus.ondaplayer.playback.ResumeStore
 import kotlinx.coroutines.*
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
 import kotlin.coroutines.resume
 
 /** Folder mutation belongs to the document provider; audio decoding is never involved. */
+internal data class FileReferenceChange(val mapping:Map<Long,Long>,val deleted:Set<Long>,val folder:Pair<String,String>?=null)
+
 object LibraryFileOperations {
+    private val _changes=MutableSharedFlow<FileReferenceChange>(extraBufferCapacity=16)
+    internal val changes=_changes.asSharedFlow()
     private val mutex=Mutex()
     private const val PREFS="onda_file_operations"
     private const val DELETIONS="pending_deletions"
@@ -134,7 +140,7 @@ object LibraryFileOperations {
         }
         // A consent request that never deleted its row must never be repeated automatically.
         check(p.edit().remove(DELETIONS).commit())
-        if(deleted.isNotEmpty()) LibraryRepository.reload(context)
+        if(deleted.isNotEmpty()) { LibraryRepository.refresh(context);_changes.emit(FileReferenceChange(emptyMap(),deleted)) }
         return deleted.isNotEmpty()
     }
     suspend fun recover(context: Context): Boolean = mutex.withLock {
@@ -165,11 +171,13 @@ object LibraryFileOperations {
         }
         // Scan old names too, removing stale MediaStore rows left behind by providers.
         MediaScannerConnection.scanFile(context,originals.map { it.getString("path") }.toTypedArray(),null,null)
-        UserStore.relinkFiles(remap,emptySet(),journal.getString("oldDisplay") to FolderPaths.display(newRoot))
-        ResumeStore.relink(context,remap,emptySet())
-        withContext(Dispatchers.Main) { Playback.relinkFiles(remap,emptySet()) }
+        val folder=journal.getString("oldDisplay") to FolderPaths.display(newRoot)
+        UserStore.relinkFiles(remap,emptySet(),folder)
+        ResumeStore.relink(context,remap,emptySet(),folder)
+        withContext(Dispatchers.Main) { Playback.relinkFiles(remap,emptySet(),folder) }
         check(context.getSharedPreferences(PREFS,Context.MODE_PRIVATE).edit().remove(JOURNAL).commit()) { "Referências atualizadas; não foi possível finalizar o registro" }
-        LibraryRepository.reload(context)
+        LibraryRepository.refresh(context)
+        _changes.emit(FileReferenceChange(remap,emptySet(),folder))
     }
     private suspend fun scan(context: Context,path: String): Uri?=suspendCancellableCoroutine { continuation ->
         MediaScannerConnection.scanFile(context,arrayOf(path),null) { _,uri -> if(continuation.isActive) continuation.resume(uri) }
@@ -182,6 +190,7 @@ object LibraryFileOperations {
         ResumeStore.relink(context,emptyMap(),setOf(track.id))
         withContext(Dispatchers.Main) { Playback.relinkFiles(emptyMap(),setOf(track.id)) }
         cancelDeletion(context,track.id)
-        LibraryRepository.reload(context)
+        LibraryRepository.refresh(context)
+        _changes.emit(FileReferenceChange(emptyMap(),setOf(track.id)))
     }
 }

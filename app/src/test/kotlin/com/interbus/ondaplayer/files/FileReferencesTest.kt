@@ -22,9 +22,11 @@ class FileReferencesTest {
     }
     @Test fun resumePreservesDuplicateOccurrencesPositionAndSelectionAfterMove() {
         val context=RuntimeEnvironment.getApplication() as Context
+        ResumeStore.saveOrigin(context,"a")
         ResumeStore.save(context,listOf(1,2,1,3),2,12345,true)
-        ResumeStore.relink(context,mapOf(1L to 11L),setOf(2))
+        ResumeStore.relink(context,mapOf(1L to 11L),setOf(2),"/Music/a" to "/Music/new")
         val p=context.getSharedPreferences("onda_resume",Context.MODE_PRIVATE)
+        assertEquals("new",p.getString("origin",null))
         assertEquals("11,11,3",p.getString("ids",null));assertEquals(1,p.getInt("index",-1));assertEquals(12345,p.getLong("position",0));assertTrue(p.getBoolean("shuffle",false))
         ResumeStore.relink(context,emptyMap(),setOf(11))
         assertEquals("3",p.getString("ids",null));assertEquals(0,p.getInt("index",-1));assertEquals(0,p.getLong("position",-1))

@@ -23,13 +23,18 @@ object ResumeStore {
         if(durable) check(editor.commit()) { "Não foi possível salvar a retomada" } else editor.apply()
     }
 
-    fun relink(context: Context, mapping: Map<Long,Long>, deleted: Set<Long>) {
+    fun relink(context: Context, mapping: Map<Long,Long>, deleted: Set<Long>, folder: Pair<String,String>? = null) {
         val prefs=context.getSharedPreferences(PREFS,Context.MODE_PRIVATE)
         val old=prefs.getString("ids",null)?.split(',')?.mapNotNull { it.toLongOrNull() }.orEmpty()
         val selected=prefs.getInt("index",0)
         val keep=old.indices.filter { old[it] !in deleted }
         val ids=keep.map { mapping[old[it]] ?: old[it] }
         val index=keep.indexOf(selected).takeIf { it>=0 } ?: keep.indexOfFirst { it>selected }.takeIf { it>=0 } ?: ids.lastIndex.coerceAtLeast(0)
+        if(folder!=null) {
+            val old=prefs.getString("origin","")
+            val next=when(old) { folder.first->folder.second;folder.first.substringAfterLast('/')->folder.second.substringAfterLast('/');else->old }
+            check(prefs.edit().putString("origin",next).commit())
+        }
         save(context,ids,index,if(selected in keep) prefs.getLong("position",0) else 0,prefs.getBoolean("shuffle",false),durable=true)
     }
 
