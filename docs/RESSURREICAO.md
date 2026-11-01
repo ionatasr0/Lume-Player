@@ -1,5 +1,7 @@
 # Ressurreição do Novo Onda — entrega experimental
 
+Evolução posterior de interfaces e efeitos: [LABS-INTERFACES.md](LABS-INTERFACES.md).
+
 Base exclusiva: `novo-onda`, commit `b462ff231567011fe0401000b5e3102f77e3b7c2`.
 Branch de trabalho: `codex/ressurreicao-novo-onda`. PR: https://github.com/ionatasr0/Onda-Player/pull/34
 Nenhum arquivo da branch `labs/audiotrack-engine` foi recuperado.
