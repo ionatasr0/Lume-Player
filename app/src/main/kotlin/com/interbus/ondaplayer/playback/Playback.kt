@@ -213,13 +213,28 @@ object Playback {
         val p=PlaybackService.exo ?: controller ?: return
         val position=p.currentPosition
         val current=p.currentMediaItem?.mediaId?.toLongOrNull()
-        for(i in p.mediaItemCount-1 downTo 0) {
-            val item=p.getMediaItemAt(i); val id=item.mediaId.toLongOrNull() ?: continue
-            if(id in deleted) p.removeMediaItem(i)
-            else mapping[id]?.let { replacement -> p.replaceMediaItem(i,item.buildUpon().setMediaId(replacement.toString())
-                .setUri(android.content.ContentUris.withAppendedId(android.provider.MediaStore.Audio.Media.EXTERNAL_CONTENT_URI,replacement)).build()) }
+        val selectedIndex=p.currentMediaItemIndex
+        val count=p.mediaItemCount
+        val oldOrder=ArrayList<Int>()
+        if(p.shuffleModeEnabled && !p.currentTimeline.isEmpty) {
+            var next=p.currentTimeline.getFirstWindowIndex(true)
+            while(next!=C.INDEX_UNSET && oldOrder.size<count) {
+                oldOrder+=next;next=p.currentTimeline.getNextWindowIndex(next,Player.REPEAT_MODE_OFF,true)
+            }
         }
-        if(current!=null && current in mapping && p.mediaItemCount>0) { p.seekTo(p.currentMediaItemIndex,position); p.prepare() }
+        val kept=(0 until count).filter {p.getMediaItemAt(it).mediaId.toLongOrNull() !in deleted}
+        val newIndex=kept.withIndex().associate {it.value to it.index}
+        PlaybackService.updateFileReferences {
+            for(i in count-1 downTo 0) {
+                val item=p.getMediaItemAt(i); val id=item.mediaId.toLongOrNull() ?: continue
+                if(id in deleted) p.removeMediaItem(i)
+                else mapping[id]?.let { replacement -> p.replaceMediaItem(i,item.buildUpon().setMediaId(replacement.toString())
+                    .setUri(android.content.ContentUris.withAppendedId(android.provider.MediaStore.Audio.Media.EXTERNAL_CONTENT_URI,replacement)).build()) }
+            }
+            if(oldOrder.isNotEmpty()) PlaybackService.setFullShuffleOrder(oldOrder.mapNotNull {newIndex[it]})
+            val restoredIndex=newIndex[selectedIndex]
+            if(current!=null && current in mapping && restoredIndex!=null) {p.seekTo(restoredIndex,position);p.prepare()}
+        }
         refresh()
     }
 

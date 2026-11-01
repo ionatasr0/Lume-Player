@@ -61,6 +61,20 @@ class PlaybackService : MediaSessionService() {
         @Volatile internal var exo: ExoPlayer? = null
             private set
 
+        internal var updatingReferences=false
+            private set
+        private var onReferencesChanged:(()->Unit)?=null
+        internal fun updateFileReferences(block:()->Unit) {
+            val previous=updatingReferences
+            updatingReferences=true
+            try {block()} finally {updatingReferences=previous;if(!previous) onReferencesChanged?.invoke()}
+        }
+        internal fun setFullShuffleOrder(order:List<Int>) {
+            val p=exo ?: return
+            if(p.mediaItemCount==0 || order.size!=p.mediaItemCount || order.toSet().size!=order.size || order.any{it !in 0 until p.mediaItemCount}) return
+            p.setShuffleOrder(ShuffleOrder.DefaultShuffleOrder(order.toIntArray(),Random.nextLong()))
+        }
+
         /** Define a ordem do aleatório: o que já tocou, a atual e, depois, [upcoming] nesta ordem. */
         fun setUpcomingShuffleOrder(upcoming: List<Int>) {
             val p = exo ?: return
@@ -75,9 +89,13 @@ class PlaybackService : MediaSessionService() {
                 before += i
                 i = tl.getNextWindowIndex(i, Player.REPEAT_MODE_OFF, true)
             }
-            val used = HashSet<Int>(before).apply { add(cur); addAll(upcoming) }
-            val rest = (0 until count).filter { it !in used }
-            val order = (before + cur + upcoming.filter { it in 0 until count && it != cur } + rest).distinct()
+            val next=upcoming.filter {it in 0 until count && it!=cur}.distinct()
+            // A newly inserted item may have been shuffled before the current track.
+            // Its requested upcoming placement must take precedence over that random insertion.
+            val stableBefore=before.filterNot {it in next}
+            val used=HashSet<Int>(stableBefore).apply{add(cur);addAll(next)}
+            val rest=(0 until count).filter{it !in used}
+            val order=stableBefore+cur+next+rest
             if (order.size != count) return
             p.setShuffleOrder(ShuffleOrder.DefaultShuffleOrder(order.toIntArray(), Random.nextLong()))
         }
@@ -98,6 +116,7 @@ class PlaybackService : MediaSessionService() {
             .setWakeMode(C.WAKE_MODE_LOCAL)
             .build()
         exo = player
+        onReferencesChanged={saveResume(force=true);refreshButtons()}
 
         val sessionId = (getSystemService(AUDIO_SERVICE) as AudioManager).generateAudioSessionId()
         player.audioSessionId = sessionId
@@ -123,9 +142,11 @@ class PlaybackService : MediaSessionService() {
 
             override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
                 player.volume = 1f
-                mediaItem?.mediaId?.toLongOrNull()?.let { UserStore.markPlayed(it) }
-                refreshButtons()
-                saveResume(force = true)
+                if(!updatingReferences) {
+                    mediaItem?.mediaId?.toLongOrNull()?.let { UserStore.markPlayed(it) }
+                    refreshButtons()
+                    saveResume(force = true)
+                }
             }
 
             override fun onPlaybackParametersChanged(playbackParameters: PlaybackParameters) {
@@ -135,7 +156,7 @@ class PlaybackService : MediaSessionService() {
 
             override fun onShuffleModeEnabledChanged(shuffleModeEnabled: Boolean) = refreshButtons()
 
-            override fun onTimelineChanged(timeline: androidx.media3.common.Timeline, reason: Int) = saveResume(force = true)
+            override fun onTimelineChanged(timeline: androidx.media3.common.Timeline, reason: Int) { if(!updatingReferences) saveResume(force = true) }
         })
 
         val open = PendingIntent.getActivity(
@@ -170,6 +191,7 @@ class PlaybackService : MediaSessionService() {
     override fun onDestroy() {
         saveResume(force = true)
         exo = null
+        onReferencesChanged=null
         scope.cancel()
         session?.run {
             player.release()

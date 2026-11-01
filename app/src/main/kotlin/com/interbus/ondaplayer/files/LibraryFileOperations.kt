@@ -170,7 +170,10 @@ object LibraryFileOperations {
             remap[originals[i].getLong("id")]=ContentUris.parseId(uri)
         }
         // Scan old names too, removing stale MediaStore rows left behind by providers.
-        MediaScannerConnection.scanFile(context,originals.map { it.getString("path") }.toTypedArray(),null,null)
+        for(original in originals) {
+            // Await stale-row cleanup too; otherwise a successful move can briefly duplicate folders.
+            withTimeout(15_000) { scan(context,original.getString("path")) }
+        }
         val folder=journal.getString("oldDisplay") to FolderPaths.display(newRoot)
         UserStore.relinkFiles(remap,emptySet(),folder)
         ResumeStore.relink(context,remap,emptySet(),folder)
