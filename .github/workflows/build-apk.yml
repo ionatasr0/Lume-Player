@@ -37,7 +37,7 @@ jobs:
         run: |
           set -o pipefail
           chmod +x gradlew
-          ./gradlew --no-daemon :app:assembleDebug 2>&1 | tee build.log || {
+          ./gradlew --no-daemon :app:testDebugUnitTest :app:lintDebug :app:assembleDebug 2>&1 | tee build.log || {
             grep -E "^e: |error:|FAILED|What went wrong" -A2 build.log | head -60 | while IFS= read -r line; do echo "::error title=Gradle::${line//%/%25}"; done
             exit 1; }
           cp app/build/outputs/apk/debug/app-debug.apk "Onda-novo-${GITHUB_SHA::7}.apk"
@@ -49,3 +49,4 @@ jobs:
           path: Onda-novo-*.apk
           if-no-files-found: error
           retention-days: 30
+

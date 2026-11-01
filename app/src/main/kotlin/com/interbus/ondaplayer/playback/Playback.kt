@@ -30,7 +30,7 @@ data class NowPlaying(
     val upcoming: List<Int>,
 )
 
-data class QueueEntry(val id: Long?, val title: String, val artist: String, val albumId: Long)
+data class QueueEntry(val key: Any, val id: Long?, val title: String, val artist: String, val albumId: Long)
 
 /** Ponte entre a interface e o PlaybackService (via MediaController). */
 object Playback {
@@ -97,6 +97,7 @@ object Playback {
         val queue = List(c.mediaItemCount) { i ->
             val mi = c.getMediaItemAt(i)
             QueueEntry(
+                key = c.currentTimeline.getWindow(i, androidx.media3.common.Timeline.Window()).uid,
                 id = mi.mediaId.toLongOrNull(),
                 title = mi.mediaMetadata.title?.toString().orEmpty(),
                 artist = mi.mediaMetadata.artist?.toString().orEmpty(),
@@ -183,9 +184,11 @@ object Playback {
      * Muda a ordem do que vem a seguir. Com o aleatório desligado, move na fila;
      * ligado, regrava a ordem sorteada — o aleatório continua ligado.
      */
-    fun reorderUpcoming(from: Int, to: Int) {
+    fun reorderUpcoming(from: Int, to: Int, expectedKeys: List<Any>? = null) {
         val c = controller ?: return
-        val list = now?.upcoming ?: return
+        val snapshot = now ?: return
+        val list = snapshot.upcoming
+        if (expectedKeys != null && expectedKeys != list.map { snapshot.queue[it].key }) return
         if (from !in list.indices || to !in list.indices || from == to) return
         if (c.shuffleModeEnabled) {
             val next = list.toMutableList().apply { add(to, removeAt(from)) }
@@ -226,3 +229,4 @@ fun Track.toMediaItem(): MediaItem = MediaItem.Builder()
             .build(),
     )
     .build()
+

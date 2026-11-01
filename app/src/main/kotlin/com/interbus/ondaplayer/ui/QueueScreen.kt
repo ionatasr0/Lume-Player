@@ -64,8 +64,9 @@ fun QueueScreen(lib: Library?, onClose: () -> Unit) {
     // A lista não muda durante o arraste: só a linha arrastada e as vizinhas se deslocam.
     // A mudança vai para o player uma vez, ao soltar — assim nenhuma música some.
     val order = now.upcoming
-    var dragFrom by remember { mutableIntStateOf(-1) }
-    var dragOffset by remember { mutableFloatStateOf(0f) }
+    val keys = order.map { now.queue[it].key }
+    var dragFrom by remember(keys) { mutableIntStateOf(-1) }
+    var dragOffset by remember(keys) { mutableFloatStateOf(0f) }
     val dragTarget = if (dragFrom < 0) -1 else (dragFrom + (dragOffset / rowPx).roundToInt()).coerceIn(0, (order.size - 1).coerceAtLeast(0))
 
     val upcomingEntries = order.mapNotNull { idx -> now.queue.getOrNull(idx)?.let { idx to it } }
@@ -136,7 +137,7 @@ fun QueueScreen(lib: Library?, onClose: () -> Unit) {
             }
 
             LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(bottom = 24.dp)) {
-                itemsIndexed(upcomingEntries, key = { _, (idx, e) -> "$idx-${e.id}" }) { pos, (idx, entry) ->
+                itemsIndexed(upcomingEntries, key = { _, (_, e) -> e.key }) { pos, (idx, entry) ->
                     val isDragged = pos == dragFrom
                     val shift = when {
                         dragFrom < 0 || isDragged -> 0f
@@ -150,9 +151,10 @@ fun QueueScreen(lib: Library?, onClose: () -> Unit) {
                         height = rowHeight,
                         dragging = isDragged,
                         modifier = Modifier
+                            .animateItem()
                             .zIndex(if (isDragged) 1f else 0f)
                             .graphicsLayer {
-                                translationY = if (isDragged) dragOffset else animatedShift
+                                translationY = if (isDragged) dragOffset else if (dragFrom >= 0) animatedShift else 0f
                                 shadowElevation = if (isDragged) 18f else 0f
                             },
                         onClick = { Playback.jumpTo(idx) },
@@ -163,7 +165,7 @@ fun QueueScreen(lib: Library?, onClose: () -> Unit) {
                             }
                         },
                         onRemove = { Playback.removeAt(idx) },
-                        handle = if (!canReorder) Modifier else Modifier.pointerInput(idx, pos) {
+                        handle = if (!canReorder) Modifier else Modifier.pointerInput(entry.key, keys) {
                             detectDragGesturesAfterLongPress(
                                 onDragStart = {
                                     dragFrom = pos
@@ -173,7 +175,7 @@ fun QueueScreen(lib: Library?, onClose: () -> Unit) {
                                 onDragEnd = {
                                     val from = dragFrom
                                     val to = (from + (dragOffset / rowPx).roundToInt()).coerceIn(0, order.lastIndex)
-                                    if (from >= 0 && to != from) Playback.reorderUpcoming(from, to)
+                                    if (from >= 0 && to != from) Playback.reorderUpcoming(from, to, keys)
                                     dragFrom = -1
                                     dragOffset = 0f
                                 },
@@ -245,3 +247,4 @@ private fun QueueToggle(icon: androidx.compose.ui.graphics.vector.ImageVector, l
         tint = if (on) OndaColors.Accent else OndaColors.Soft,
     )
 }
+
