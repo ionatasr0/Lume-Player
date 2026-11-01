@@ -418,7 +418,7 @@ private val FOLDER_TINTS = listOf(0xffE9B44C to 0xff1A1206, 0xffC5F06A to 0xff10
             Column(Modifier.weight(1f)) { AText(r.name, Color.White, 14, FontWeight.Bold); AText(r.state, Color.White.copy(alpha = .65f), 12, FontWeight.Normal) }
             AText(r.tag, if (r.on) green else Color(0xffC9B6FF), 11, FontWeight.Bold, spacing = 1f)
         }
-        Box(Modifier.height(38.dp).clip(RoundedCornerShape(19.dp)).background(lilac).padding(horizontal = 16.dp), contentAlignment = Alignment.Center) { AText("Abrir o Labs", Color(0xff1A1033), 13, FontWeight.ExtraBold) }
+        Box(Modifier.height(38.dp).clip(RoundedCornerShape(19.dp)).background(lilac).clickable(role = Role.Button, onClickLabel = "Abrir o Labs") { action("labs", "") }.padding(horizontal = 16.dp), contentAlignment = Alignment.Center) { AText("Abrir o Labs", Color(0xff1A1033), 13, FontWeight.ExtraBold) }
     }
 }
 

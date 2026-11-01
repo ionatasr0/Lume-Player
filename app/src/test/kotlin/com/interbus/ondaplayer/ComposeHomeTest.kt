@@ -56,7 +56,7 @@ class ComposeHomeTest {
         ui.onNodeWithText("Rock 2000").performScrollTo().performClick()
         assertEquals("folder" to "device/rock",actions.last())
         ui.onNodeWithText("Onda Labs").performScrollTo()
-        ui.onNodeWithText("Abrir o Labs").performClick()
+        ui.onNodeWithText("Abrir o Labs").performScrollTo().performClick()
         assertEquals("labs" to "",actions.last())
         // The card "Todas as músicas" opens a list inside the Home; back closes it.
         ui.onNodeWithText("Todas as músicas").performScrollTo().performClick()
