@@ -96,7 +96,8 @@ fun LabsScreen() {
                 ToggleRow("Bloquear ajustes", "Evita alterações acidentais nas bandas e nos presets", cfg.eqLocked) { on ->
                     OndaSettings.updateLabs { it.copy(eqLocked = on) }
                 }
-                EqBands(cfg.gains, cfg.frequencies, enabled = cfg.eqEnabled && editable) { index, db ->
+                EqBands(cfg.gains, cfg.frequencies, enabled = cfg.eqEnabled && editable,
+                    onStart = OndaSettings::beginEqEdit, onEnd = { OndaSettings.endEqEdit(it) }) { index, db ->
                     OndaSettings.editEq(EqPresets.CUSTOM, OndaSettings.labs.value.gains.toMutableList().also { it[index] = db })
                 }
                 Row(Modifier.horizontalScroll(rememberScrollState())) {
@@ -203,8 +204,10 @@ private fun ToggleRow(title: String, desc: String, checked: Boolean, onChange: (
 
 /** Scroll sideways for 15/31 bands; a long press is required before changing gain. */
 @Composable
-private fun EqBands(gains: List<Float>, frequencies: List<Float>, enabled: Boolean, onChange: (Int, Float) -> Unit) {
+internal fun EqBands(gains: List<Float>, frequencies: List<Float>, enabled: Boolean, onStart: () -> Unit = {}, onEnd: (Boolean) -> Unit = {}, onChange: (Int, Float) -> Unit) {
     val change by rememberUpdatedState(onChange)
+    val start by rememberUpdatedState(onStart)
+    val end by rememberUpdatedState(onEnd)
     Row(Modifier.padding(top = 18.dp).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         gains.forEachIndexed { i, g ->
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -214,9 +217,9 @@ private fun EqBands(gains: List<Float>, frequencies: List<Float>, enabled: Boole
                         if (!enabled) return@pointerInput
                         fun db(y: Float) = ((12f - (y / size.height).coerceIn(0f,1f) * 24f) * 2).roundToInt() / 2f
                         detectDragGesturesAfterLongPress(
-                            onDragStart = { OndaSettings.beginEqEdit() },
-                            onDragEnd = { OndaSettings.endEqEdit() },
-                            onDragCancel = { OndaSettings.endEqEdit(cancel = true) },
+                            onDragStart = { start() },
+                            onDragEnd = { end(false) },
+                            onDragCancel = { end(true) },
                         ) { event, _ -> event.consume(); change(i, db(event.position.y)) }
                     }, contentAlignment = Alignment.TopCenter) {
                     Box(Modifier.width(4.dp).height(150.dp).clip(RoundedCornerShape(2.dp)).background(OndaColors.Surface3))

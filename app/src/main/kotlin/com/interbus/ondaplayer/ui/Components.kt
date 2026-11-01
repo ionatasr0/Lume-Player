@@ -54,6 +54,7 @@ sealed interface Route {
     data class ArtistR(val name: String) : Route
     data class FolderR(val path: String) : Route
     data class PlaylistR(val key: String) : Route
+    data class Mix(val trackId: Long) : Route
     data object Labs : Route
     data object NavSettings : Route
     data object Search : Route
@@ -275,6 +276,7 @@ fun TrackMenu(track: Track, extra: List<Pair<String, () -> Unit>> = emptyList(),
                 add("Adicionar à playlist…" to { pickPlaylist = true })
                 add((if (fav) "Remover das favoritas" else "Favoritar") to { UserStore.toggleFavorite(track.id) })
                 add("Informações" to { nav.showInfo(track) })
+                add("Criar versão no OndaMix" to { nav.open(Route.Mix(track.id)) })
                 add("Ir para o álbum" to { nav.open(Route.AlbumR(track.albumId)) })
                 add("Ir para o artista" to { nav.open(Route.ArtistR(track.artist)) })
                 addAll(extra)
@@ -329,3 +331,4 @@ fun PlaylistPicker(track: Track, onDone: () -> Unit) {
         dismissButton = { TextButton(onClick = onDone) { Text("Cancelar", color = OndaColors.Soft) } },
     )
 }
+

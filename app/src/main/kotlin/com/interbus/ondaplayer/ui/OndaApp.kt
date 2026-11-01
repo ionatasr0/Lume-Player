@@ -108,7 +108,7 @@ fun OndaApp(onRequestPermission: () -> Unit) {
 
     val hasMusic = Playback.now != null
     val top = stack.lastOrNull()
-    val showNav = top !is Route.Labs && top !is Route.NavSettings && top !is Route.Search
+    val showNav = top !is Route.Labs && top !is Route.Mix && top !is Route.NavSettings && top !is Route.Search
     val bottomSpace = when {
         showNav && hasMusic -> 190.dp
         showNav -> 120.dp
@@ -151,6 +151,7 @@ fun OndaApp(onRequestPermission: () -> Unit) {
                             is Route.ArtistR -> ArtistDetail(lib, key.name)
                             is Route.FolderR -> FolderDetail(lib, user, key.path)
                             is Route.PlaylistR -> PlaylistDetail(lib, user, key.key)
+                            is Route.Mix -> lib.byId[key.trackId]?.let { OndaMixScreen(it) }
                             Route.Labs -> LabsScreen()
                             Route.NavSettings -> NavSettingsScreen()
                             Route.Search -> SearchScreen(lib)
@@ -231,3 +232,4 @@ private fun PermissionScreen(onRequest: () -> Unit) {
         PillButton("Permitir acesso às músicas", null, onRequest, Modifier.padding(top = 28.dp), background = OndaColors.Accent, content = OndaColors.AccentInk)
     }
 }
+
