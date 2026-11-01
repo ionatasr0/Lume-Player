@@ -227,3 +227,6 @@ body.compose-settings-active[data-section="settings"] .app-shell>.topbar{visibil
 #onda-navigation .nav-player-cover.is-playing .nav-player-cover-art{border:2px solid var(--color-brand)}
 /* Compose hotbar: the WebView bar keeps its place (geometry for the other screens) but is not drawn or tapped. */
 body.native-hotbar #onda-navigation{opacity:0!important;pointer-events:none!important}
+
+/* Onda Agora: sem hotbar. Embaixo fica só o player; Configurações e Pesquisar ficam no topo do Início. */
+html body[data-home-style="agora"] #onda-navigation{display:none!important}

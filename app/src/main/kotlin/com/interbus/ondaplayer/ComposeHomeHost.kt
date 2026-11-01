@@ -151,7 +151,7 @@ private fun color(raw: String): Color {
         if(header!=null)Column {
             val top=header.optDouble("top",20.0).toFloat().coerceIn(0f,400f)
             Spacer(Modifier.height(top.dp))
-            HomeHeader(text,surface,border,brand,header.optDouble("brandSize",26.0).toFloat().coerceIn(18f,40f)){action("search","")}
+            HomeHeader(text,surface,border,brand,header.optDouble("brandSize",26.0).toFloat().coerceIn(18f,40f),settings=if(data.optString("style")=="agora"){{action("settings","")}}else null){action("search","")}
             Spacer(Modifier.height((header.optDouble("content",top+44.0).toFloat()-top-44f).coerceIn(0f,200f).dp))
             val welcome=data.optJSONObject("welcome")
             if(welcome?.optBoolean("enabled")==true&&data.optString("style")!="agora")HomeWelcome(welcome.optString("name"),text,palette[9],brand,Modifier.padding(top=4.dp),active)
@@ -229,7 +229,8 @@ private fun color(raw: String): Color {
     }
 }
 /** Logo "onda." and the search button, as in the V2 design. */
-@Composable private fun HomeHeader(text:Color,surface:Color,border:Color,brand:Color,brandSize:Float,search:()->Unit){
+/** Onda Agora has no hotbar: Configurações sits next to the search, at the top. */
+@Composable private fun HomeHeader(text:Color,surface:Color,border:Color,brand:Color,brandSize:Float,settings:(()->Unit)?=null,search:()->Unit){
     Row(Modifier.fillMaxWidth().height(44.dp),verticalAlignment=Alignment.CenterVertically){
         Row(Modifier.weight(1f).semantics(mergeDescendants=true){heading();contentDescription="Onda"},verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(7.dp)){
             Canvas(Modifier.size(brandSize.dp)){
@@ -244,6 +245,12 @@ private fun color(raw: String): Color {
                 val s=size.width/24f
                 drawCircle(text,7*s,Offset(11*s,11*s),style=Stroke(2*s))
                 drawLine(text,Offset(16*s,16*s),Offset(20*s,20*s),2*s,cap=androidx.compose.ui.graphics.StrokeCap.Round)
+            }
+        }
+        if(settings!=null){
+            Spacer(Modifier.width(8.dp))
+            Box(Modifier.size(44.dp).clip(androidx.compose.foundation.shape.CircleShape).background(surface).border(1.dp,border,androidx.compose.foundation.shape.CircleShape).clickable(role=Role.Button,onClickLabel="Configurações",onClick=settings).semantics{contentDescription="Configurações"},contentAlignment=Alignment.Center){
+                SettingsGlyph("settings",text,20.dp,2f)
             }
         }
     }

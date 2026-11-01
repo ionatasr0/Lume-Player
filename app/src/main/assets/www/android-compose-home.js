@@ -16,6 +16,7 @@ export function setupComposeHome({doc=document,win=window,bridge=win.OndaAndroid
     else if(action.startsWith('resumido-'))win.__ondaResumidoAction?.(action.slice(9),key);
     else if(action.startsWith('agora-'))win.__ondaAgoraAction?.(action.slice(6),key);
     else if(action==='search')doc.getElementById('home-search')?.click();
+    else if(action==='settings')doc.getElementById('section-settings')?.click();
     else if(action==='files')doc.getElementById('section-files')?.click();
     else if(action==='device')doc.getElementById('home-device')?.click();
     else if(action==='all')doc.getElementById('home-folders-all')?.click();

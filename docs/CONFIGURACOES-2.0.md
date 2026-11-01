@@ -198,3 +198,8 @@ Novo estilo do Início em Configurações › Aparência, ao lado de Pastas, Cl�
 - **Ficou de fora:**
   - "mais lentas" e "mais rápidas", porque o Onda ainda não mede o ritmo das músicas;
   - "Com letra", porque a biblioteca não sabe quais músicas têm .lrc sem abrir cada uma.
+- **Sem hotbar:**
+  - embaixo fica só o miniplayer;
+  - Configurações e Pesquisar ficam no topo do Início, ao lado do logo;
+  - nas outras telas, o voltar do Android traz de volta ao Início;
+  - a barra da WebView some (`display:none`), e com ela a hotbar nativa, que só aparece quando a barra está visível.
