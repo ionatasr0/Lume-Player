@@ -75,8 +75,10 @@ private val PlayerTitleFont=FontFamily(Font(R.font.inter_tight))
     origin:String,motion:Boolean=true,onAction:(String)->Unit,onSeek:(Long)->Unit,onClose:()->Unit,
     lyrics:PlayerLyricText?=null,coverStyle:String="cover",previous:SmoothFrame?=null,next:SmoothFrame?=null,direction:Int=0,
     source:SmoothPlayerHandoff.Source?=null,alreadyExpanded:Boolean=false,active:Boolean=true,lyricsSpeed:Float=1f,lyricsAdvancing:Boolean=state.playing,visualFrame:SmoothFrame=SmoothFrame(state,art),foreground:Boolean=true,
-    backdrop:ImageBitmap?=null,flat:Boolean=false
+    backdrop:ImageBitmap?=null,flat:Boolean=false,agora:Boolean=false
 ) {
+    // Onda Agora: the Onda green (the light theme's darker green when the text is dark).
+    val accent=if(!agora)null else if(text.luminance()>.5f)Color(0xffC5F06A) else Color(0xff47651B)
     val enabled=smoothMotion(motion)&&active;val density=LocalDensity.current;val scope=rememberCoroutineScope()
     val trackDeck=remember{SmoothDeckState(visualFrame)}
     SideEffect{if(lyrics!=null){trackDeck.shown.value=SmoothFrame(state,art);trackDeck.offset.floatValue=0f;trackDeck.incoming.value=null}}
@@ -168,19 +170,21 @@ private val PlayerTitleFont=FontFamily(Font(R.font.inter_tight))
                     Row(Modifier.fillMaxSize().padding(start=4.dp,end=4.dp,bottom=12.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(32.dp)){
                         if(showLyrics){
                             // The cover stays visible next to the title while the lyrics use the right side.
-                            PlayerDetails(state,nextArt,text,background,true,Modifier.weight(1f),onAction,onSeek,true,trackDeck,previous,next,cover=art){seekBounds=it.translate(-rootInRoot)}
+                            PlayerDetails(state,nextArt,text,background,true,Modifier.weight(1f),onAction,onSeek,true,trackDeck,previous,next,cover=art,accent=accent){seekBounds=it.translate(-rootInRoot)}
                             PlayerLyricsPanel(state,art,lyrics?:PlayerLyricText(),text,Modifier.weight(1.15f).fillMaxHeight(),onSeek,onAction,bounds={lyricsBounds=it.translate(-rootInRoot)},speed=lyricsSpeed,advancing=lyricsAdvancing,header=false)
                         }else{
                             // The cover takes the full height it has (a square), so there is no empty margin on its left.
                             val side=(availableHeight-88.dp).coerceIn(160.dp,360.dp).coerceAtMost(availableWidth*.42f)
                             artwork(Modifier.size(side),side)
-                            PlayerDetails(state,nextArt,text,background,compact,Modifier.weight(1f),onAction,onSeek,true,trackDeck,previous,next){seekBounds=it.translate(-rootInRoot)}
+                            PlayerDetails(state,nextArt,text,background,compact,Modifier.weight(1f),onAction,onSeek,true,trackDeck,previous,next,accent=accent){seekBounds=it.translate(-rootInRoot)}
                         }
                     }
                 }
             }else{
                 artwork(Modifier.weight(1f).fillMaxWidth(),minOf(300.dp,availableWidth-40.dp,(availableHeight-340.dp).coerceAtLeast(64.dp)))
-                PlayerDetails(state,nextArt,text,background,false,Modifier.fillMaxWidth().padding(bottom=16.dp),onAction,onSeek,lyrics==null,trackDeck,previous,next){seekBounds=it.translate(-rootInRoot)}
+                // The wave stands still while paused, so it costs nothing then.
+                if(accent!=null&&lyrics==null)AgoraWave(accent,state.playing&&enabled&&foreground,Modifier.padding(horizontal=0.dp),height=26.dp,periodMs=9000)
+                PlayerDetails(state,nextArt,text,background,false,Modifier.fillMaxWidth().padding(bottom=16.dp),onAction,onSeek,lyrics==null,trackDeck,previous,next,accent=accent){seekBounds=it.translate(-rootInRoot)}
             }
         }
         if(hero){
@@ -229,7 +233,7 @@ private val PlayerTitleFont=FontFamily(Font(R.font.inter_tight))
         }
     }
 }
-@Composable private fun PlayerDetails(s:ExpandedPlayerState,nextArt:ImageBitmap?,text:Color,background:Color,compact:Boolean,modifier:Modifier,action:(String)->Unit,seek:(Long)->Unit,showTrackInfo:Boolean=true,deck:SmoothDeckState,previous:SmoothFrame?,next:SmoothFrame?,cover:ImageBitmap?=null,bounds:(Rect)->Unit) {
+@Composable private fun PlayerDetails(s:ExpandedPlayerState,nextArt:ImageBitmap?,text:Color,background:Color,compact:Boolean,modifier:Modifier,action:(String)->Unit,seek:(Long)->Unit,showTrackInfo:Boolean=true,deck:SmoothDeckState,previous:SmoothFrame?,next:SmoothFrame?,cover:ImageBitmap?=null,accent:Color?=null,bounds:(Rect)->Unit) {
     Column(modifier) {
         if(showTrackInfo)SmoothDeckMetadata(deck,previous,next){s->Column{
         Row(Modifier.fillMaxWidth().height(if(cover!=null)72.dp else if(compact)52.dp else 44.dp),verticalAlignment=Alignment.CenterVertically){
@@ -238,7 +242,7 @@ private val PlayerTitleFont=FontFamily(Font(R.font.inter_tight))
                 PlayerMarquee(s.title,text,if(compact)22 else 27,true)
                 if(compact)PlayerText(listOf(s.artist,s.quality).filter{it.isNotBlank()}.joinToString(" · "),text.copy(alpha=.75f),13)
             }
-            PlayerIcon(if(s.favorite)"heart-filled" else "heart","Favorito",text){action("favorite")}
+            PlayerIcon(if(s.favorite)"heart-filled" else "heart","Favorito",if(s.favorite&&accent!=null)accent else text){action("favorite")}
             PlayerIcon("more","Mais opções",text){action("more")}
         }
         if(!compact)Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){
@@ -251,7 +255,7 @@ private val PlayerTitleFont=FontFamily(Font(R.font.inter_tight))
         Row(Modifier.fillMaxWidth().height(if(compact)54.dp else 86.dp),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=Alignment.CenterVertically){
             PlayerIcon("shuffle","Aleatório",if(s.shuffle)text else text.copy(alpha=.55f)){action("shuffle")}
             PlayerIcon("previous","Anterior",text,onHold={if(it)action("hold-previous-start")}){action("previous")}
-            PlayerIcon(if(s.playing)"pause" else "play",if(s.playing)"Pausar" else "Reproduzir",text,if(compact)54 else 66,true){action(if(s.playing)"pause" else "play")}
+            PlayerIcon(if(s.playing)"pause" else "play",if(s.playing)"Pausar" else "Reproduzir",accent?:text,if(compact)54 else 66,true){action(if(s.playing)"pause" else "play")}
             PlayerIcon("next","Próxima",text,onHold={action(if(it)"hold-next-start" else "hold-next-end")}){action("next")}
             PlayerIcon(if(s.repeat=="one")"repeat-one" else "repeat","Repetir",if(s.repeat!="off")text else text.copy(alpha=.55f)){action("repeat")}
         }

@@ -29,8 +29,9 @@ import androidx.compose.ui.unit.dp
 @Composable internal fun SettingsBlock(kind: String, s: SettingsUiState, a: SettingsActions, t: SettingsText) {
     val c = s.colors
     when (kind) {
-        "home-styles" -> Row(Modifier.fillMaxWidth().semantics { contentDescription = t("Estilo do Início", "Home style", "Estilo de inicio") }, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            for (id in listOf("pastas", "classico", "resumido")) {
+        "home-styles" -> Column(Modifier.fillMaxWidth().semantics { contentDescription = t("Estilo do Início", "Home style", "Estilo de inicio") }, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+          for (pair in OndaSettings.HOME_STYLE.options.chunked(2)) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            for (id in pair) {
                 val on = s.choice(OndaSettings.HOME_STYLE) == id
                 Column(Modifier.weight(1f).clip(RoundedCornerShape(16.dp)).background(c.surface).border(2.dp, if (on) c.brand else c.border, RoundedCornerShape(16.dp))
                     .selectable(on, role = Role.RadioButton) { a.set(OndaSettings.HOME_STYLE.name, id) }.padding(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -40,6 +41,7 @@ import androidx.compose.ui.unit.dp
                         when (id) {
                             "pastas" -> { MiniBar(8, .6f, accent); MiniPair(22, block); MiniPair(22, block); MiniBar(18, 1f, block) }
                             "classico" -> { MiniBar(34, 1f, block); MiniBar(7, .5f, accent); MiniPair(14, block); MiniBar(7, .4f, accent); MiniPair(14, block) }
+                            "agora" -> { MiniBar(7, .4f, block); MiniBar(12, .8f, block); MiniBar(4, 1f, accent); MiniBar(16, 1f, block); MiniPair(34, accent) }
                             else -> { MiniBar(7, .5f, accent); MiniBar(13, 1f, block); MiniBar(13, 1f, block); MiniBar(13, 1f, block); Spacer(Modifier.weight(1f)); MiniBar(11, 1f, accent) }
                         }
                     }
@@ -47,10 +49,12 @@ import androidx.compose.ui.unit.dp
                     PlText(when (id) {
                         "pastas" -> t("Pastas e Labs no Início (atual).", "Folders and Labs on Home (current).", "Carpetas y Labs en Inicio (actual).")
                         "classico" -> t("Cards grandes, músicas, playlists e pastas favoritas.", "Big cards, songs, playlists and favorite folders.", "Tarjetas grandes, canciones, listas y carpetas favoritas.")
+                        "agora" -> t("Seus momentos e cartões coloridos para navegar. Sem biblioteca.", "Your moments and colored cards to get around. No library.", "Tus momentos y tarjetas de colores para navegar. Sin biblioteca.")
                         else -> t("Player e Labs na hotbar, sem miniplayer.", "Player and Labs in the hotbar, no mini player.", "Reproductor y Labs en la barra, sin minirreproductor.")
                     }, c.muted, 11, FontWeight.Normal, lines = 4)
                 }
             }
+          }
         }
         "app-icons" -> Row(Modifier.fillMaxWidth().padding(vertical = 14.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             for (id in AppIcons.IDS) {

@@ -170,3 +170,31 @@ As mudanças só somam código e só leem as preferências novas. Media3, MediaS
   - **Sessão nativa do player:** acorda quando o serviço publica um estado (`PlaybackSignal`), em vez de olhar a cada 80 ms.
   - **Widgets:** sem widget na tela inicial, nada é lido. A fila salva só é lida de novo quando muda.
 - **Migrado para Kotlin:** `NativeSessionStore`, `OndaWidgets`, `OndaWidgetProvider` e `OndaCompactWidgetProvider`.
+
+## 31/10, noite: Onda Agora
+Novo estilo do Início em Configurações › Aparência, ao lado de Pastas, Clássico e Resumido. É o Início sem biblioteca.
+- **Momentos:**
+  - começam vazios; existe só o **Automático** (as mais tocadas e as favoritas, com o que está tocando primeiro);
+  - **+ Criar momento** pede um nome e de onde vêm as músicas: Favoritas, Só FLAC, Recentes, Adicionadas, playlists e pastas;
+  - um toque longo no momento o exclui;
+  - ficam no `onda_settings` (`agoraMoments`), no máximo 12, cada um com até 8 fontes.
+- **Cartões para navegar:**
+  - gradientes coloridos;
+  - os padrão são Pastas, Playlists, Favoritas e Audio Lab Pro;
+  - em **+ Cartão** entram Recentes, Só FLAC, Onda Labs e Adicionadas;
+  - um toque longo tira o cartão do Início (`agoraCards`).
+- **Tema:** verde lodo (Clássico) ou AMOLED (Escuro OLED), na escolha de tema que já existe.
+- **Player:** é o mesmo player. No estilo Agora, o play e o favorito ficam no verde do Onda, e uma onda fina passa embaixo da capa.
+- **Fluidez e bateria:**
+  - a onda é desenhada uma vez e só desliza (uma translação de camada, sem redesenhar);
+  - ela só se move enquanto a música toca e a tela está à vista;
+  - o relógio do topo acorda uma vez por minuto, só com o Início visível;
+  - tocar um momento não esconde nem redesenha o Início;
+  - o resumo da biblioteca é calculado de novo só quando a biblioteca muda.
+- **Código:**
+  - `HomeAgora.kt` (tela e `AgoraStore`);
+  - `agora.js` (as filas, testadas em `tests/agora.test.js`);
+  - `__ondaAgoraData` e `__ondaAgoraAction` em `app.js`.
+- **Ficou de fora:**
+  - "mais lentas" e "mais rápidas", porque o Onda ainda não mede o ritmo das músicas;
+  - "Com letra", porque a biblioteca não sabe quais músicas têm .lrc sem abrir cada uma.

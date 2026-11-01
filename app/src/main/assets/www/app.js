@@ -36,6 +36,7 @@ import {markDirection} from './android-motion.js';
 import {setupLibraryEngine,mergeLibraryRecord,visibleLibraryTracks,planLibraryBatch} from './android-library-engine.js';
 import {setupPlayerLayout} from './android-player-layout.js';
 import {setupAndroidShell} from './android-shell.js';
+import {agoraQueue,agoraAutoQueue,agoraSummary} from './agora.js';
 import {setupVault} from './android-vault.js';
 import {setupSuaOnda} from './android-sua-onda.js';
 import {setupWelcome} from './android-welcome.js';
@@ -741,7 +742,7 @@ function rememberLibrarySelection(){
   else if(state.filter==='favorites')libraryOverview?.setSource('favorites','@favorites',state.queue);
 }
 
-function chooseTrack(id, context = null, toggleSame = true,{allowDemos=false,device=false}={}) {
+function chooseTrack(id, context = null, toggleSame = true,{allowDemos=false,device=false,resume=false}={}) {
   if (!state.tracks.some(t=>t.id===id)) return;
   if (context?.length) {
     if(!device){deviceQueueSession=null;explorerControls?.cancelQueue?.();}
@@ -750,7 +751,7 @@ function chooseTrack(id, context = null, toggleSame = true,{allowDemos=false,dev
     state.baseQueue=[...selected];
     state.queue=state.shuffle?[id,...shuffleArray(selected.filter(value=>value!==id))]:[...selected];
   }
-  if (id === state.currentId && toggleSame) { renderQueue(); togglePlay(); return; }
+  if (id === state.currentId && toggleSame) { renderQueue(); if(!(resume&&isPlaying()))togglePlay(); return; }
   if(!state.queue.includes(id)){state.queue.push(id);state.baseQueue.push(id);}
   // Aleatório: escolher uma faixa adiante a traz para logo depois da atual, sem descartar as puladas.
   else if(!context?.length&&state.shuffle&&state.currentId)state.queue=followInShuffle(state.queue,state.currentId,id);
@@ -1731,6 +1732,34 @@ globalThis.__ondaResumidoAction=(action,key)=>{
   else if(action==='albums'){navigation.show('files');setFilter('albums',true);}
   else if(action==='pastas'){if(!openPastasEntry({root:true}))navigation.show('folders',{resetScroll:true});}
   else if(action==='recent'&&key){const ids=(globalThis.__ondaRecentTracks?.(12)||[]).map(t=>t.id);if(ids.includes(key))chooseTrack(key,ids,false);}
+};
+/** Onda Agora: the native Home's moments and cards. The queues come from agora.js. */
+let agoraCache=null;
+const agoraLibrary=()=>({tracks:state.tracks,favorites:state.favorites,folders:libraryFolders(),playlists:playlists?.records||[],recent:globalThis.__ondaRecentTracks?.(40)||[],most:globalThis.__ondaMostPlayed?.(40)||[]});
+globalThis.__ondaAgoraData=()=>{
+  const now=current(),lists=playlists?.records||[];
+  // The summary only changes with the library: playback ticks reuse it.
+  const key=[state.tracks,state.tracks.length,state.favorites.size,lists,lists.length,libraryFolders()];
+  if(!agoraCache||agoraCache.key.some((v,i)=>v!==key[i]))agoraCache={key,value:agoraSummary({tracks:state.tracks,favorites:state.favorites,folders:libraryFolders(),playlists:lists})};
+  return {...agoraCache.value,name:globalThis.__ondaWelcomeState?.()?.name||'',
+    current:now&&now.kind!=='video'?{id:now.id,title:now.title||'',artist:now.artist||'',playing:isPlaying()}:null};
+};
+function playAgora(ids,{resume=false}={}){
+  if(!ids.length){toast('Ainda não há músicas para tocar aqui.');return;}
+  chooseTrack(ids[0],ids,resume,{resume});
+}
+globalThis.__ondaAgoraAction=(action,key)=>{
+  if(action==='toggle'){togglePlay();return;}
+  if(action==='auto'){const now=current();playAgora(agoraAutoQueue(agoraLibrary(),{currentId:now?.kind!=='video'?now?.id:null}),{resume:true});return;}
+  if(action==='moment'){let value=null;try{value=JSON.parse(key);}catch{}playAgora(agoraQueue(value?.sources,agoraLibrary()));return;}
+  if(action!=='card')return;
+  if(key==='pastas'||key==='playlists')globalThis.__ondaResumidoAction(key,'');
+  else if(key==='favoritas')globalThis.__ondaResumidoAction('favorites','');
+  else if(key==='pro')globalThis.OndaLabs?.open('audio-lab-pro');
+  else if(key==='labs')globalThis.OndaLabs?.open();
+  else if(key==='recentes')playAgora(agoraQueue(['recent'],agoraLibrary()));
+  else if(key==='flac')playAgora(agoraQueue(['flac'],agoraLibrary()));
+  else if(key==='novas')playAgora(agoraQueue(['new'],agoraLibrary()));
 };
 globalThis.__ondaShowPlayer=()=>{if(current())setExpanded(true);else toast('Escolha uma música para abrir o player.');};
 /** Configurações 2.0 › Widgets: o widget "Playlists e pastas" mostra até 4 coleções e abre o app nelas. */

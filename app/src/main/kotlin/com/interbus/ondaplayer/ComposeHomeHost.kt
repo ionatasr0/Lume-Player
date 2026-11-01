@@ -121,10 +121,12 @@ class ComposeHomeHost(private val activity: ComponentActivity, root: FrameLayout
     }
     private fun action(name: String, key: String = "") {
         // Hide synchronously before WebView dialogs/routes become visible.
-        if (name != "noop" && name != "retry") view.visibility = View.GONE
+        // Playing from the Home stays on the Home: no hide/show flash.
+        if (name != "noop" && name != "retry" && name !in STAY_ON_HOME) view.visibility = View.GONE
         web.evaluateJavascript("window.__ondaComposeHomeAction?.(${JSONObject.quote(name)},${JSONObject.quote(key)})", null)
     }
     fun destroy() { compose.disposeComposition() }
+    private companion object { val STAY_ON_HOME = setOf("resumido-resume", "agora-auto", "agora-moment", "agora-toggle") }
 }
 
 private val HomeFont = FontFamily(Font(R.font.inter))
@@ -152,11 +154,14 @@ private fun color(raw: String): Color {
             HomeHeader(text,surface,border,brand,header.optDouble("brandSize",26.0).toFloat().coerceIn(18f,40f)){action("search","")}
             Spacer(Modifier.height((header.optDouble("content",top+44.0).toFloat()-top-44f).coerceIn(0f,200f).dp))
             val welcome=data.optJSONObject("welcome")
-            if(welcome?.optBoolean("enabled")==true)HomeWelcome(welcome.optString("name"),text,palette[9],brand,Modifier.padding(top=4.dp),active)
+            if(welcome?.optBoolean("enabled")==true&&data.optString("style")!="agora")HomeWelcome(welcome.optString("name"),text,palette[9],brand,Modifier.padding(top=4.dp),active)
         }
         // Configurações 2.0 › Onda Resumido: a simpler Home (continue, four entries, recent songs).
         val resumido=data.optJSONObject("resumido")?.takeIf{data.optString("style")=="resumido"}
-        if(resumido!=null)HomeResumido(resumido,palette,action) else Column(verticalArrangement=Arrangement.spacedBy(28.dp)){
+        // Onda Agora: moments the person creates and colored cards to navigate (HomeAgora.kt).
+        val agora=data.optJSONObject("agora")?.takeIf{data.optString("style")=="agora"}
+        if(agora!=null)HomeAgora(agora,palette,data.optBoolean("motion"),active,agora.optString("name"),action)
+        else if(resumido!=null)HomeResumido(resumido,palette,action) else Column(verticalArrangement=Arrangement.spacedBy(28.dp)){
         Column(verticalArrangement=Arrangement.spacedBy(12.dp)) {
             Row(Modifier.fillMaxWidth().padding(bottom=2.dp),verticalAlignment=Alignment.Bottom,horizontalArrangement=Arrangement.spacedBy(8.dp)) {
                 Label("Pastas",text,30,true)

@@ -49,6 +49,25 @@ class SettingsV2RulesTest {
         OndaSettings.reset(context)
     }
 
+    @Test fun agoraMomentsAndCardsAreCleanedAndSaved() {
+        OndaSettings.reset(context)
+        assertEquals(listOf("pastas", "playlists", "favoritas", "pro"), AgoraStore.cards(context))
+        assertTrue(AgoraStore.moments(context).isEmpty())
+        assertEquals("agora", OndaSettings.clean(OndaSettings.HOME_STYLE, "agora"))
+        val raw = """[{"id":"m1","name":"  Estudo<script>  ","sources":["fav","folder:abc","bogus","fav"]},{"id":"m1","name":"Dup","sources":["flac"]},{"id":"m2","name":"","sources":["fav"]},{"id":"m3","name":"Igreja","sources":[]}]"""
+        val clean = AgoraStore.cleanMoments(raw)
+        assertEquals(1, clean.size); assertEquals("Estudoscript", clean[0].name); assertEquals(listOf("fav", "folder:abc"), clean[0].sources)
+        AgoraStore.setMoments(context, clean + AgoraStore.Moment(AgoraStore.newId(clean), "Dormir", listOf("playlist:p1")))
+        assertEquals(listOf("Estudoscript", "Dormir"), AgoraStore.moments(context).map { it.name })
+        assertEquals("m2", AgoraStore.moments(context)[1].id)
+        AgoraStore.setCards(context, listOf("flac", "nope", "pro", "flac"))
+        assertEquals(listOf("flac", "pro"), AgoraStore.cards(context))
+        assertEquals("""{"name":"Dormir","sources":["playlist:p1"]}""", AgoraStore.playKey(AgoraStore.moments(context)[1]))
+        assertEquals("SÁBADO · 20:47", agoraEyebrow(java.time.LocalDateTime.of(2026, 10, 31, 20, 47)))
+        OndaSettings.reset(context)
+        assertEquals(AgoraStore.CARDS_DEFAULT, AgoraStore.cards(context))
+    }
+
     @Test fun headphonesPauseFadeAndLongPress() {
         val rules = HeadsetPolicy.Rules(resumeBluetooth = true, resumeWired = false, onlyIfCaused = true)
         assertEquals(HeadsetPolicy.Kind.BLUETOOTH, HeadsetPolicy.kind(AudioDeviceInfo.TYPE_BLUETOOTH_A2DP))

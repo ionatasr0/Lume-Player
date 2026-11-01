@@ -166,7 +166,7 @@ internal object SettingsPages {
         else -> ""
     }
     fun onOff(on: Boolean, t: SettingsText) = if (on) t("ligado", "on", "activado") else t("desligado", "off", "desactivado")
-    fun homeStyleName(id: String, t: SettingsText) = when (id) { "classico" -> t("Onda Clássico", "Onda Classic", "Onda Clásico"); "resumido" -> t("Onda Resumido", "Onda Compact", "Onda Resumido"); else -> "Onda Pastas" }
+    fun homeStyleName(id: String, t: SettingsText) = when (id) { "classico" -> t("Onda Clássico", "Onda Classic", "Onda Clásico"); "resumido" -> t("Onda Resumido", "Onda Compact", "Onda Resumido"); "agora" -> "Onda Agora"; else -> "Onda Pastas" }
     fun themeName(id: String, t: SettingsText) = when (id) { "light" -> t("Branco", "White", "Blanco"); "classic" -> t("Clássico", "Classic", "Clásico"); else -> t("Escuro OLED", "OLED dark", "Oscuro OLED") }
     fun languageName(id: String, t: SettingsText) = when (id) { "pt" -> "Português (Brasil)"; "en" -> "English"; "es" -> "Español"; else -> t("Seguir o sistema", "Follow the system", "Seguir el sistema") }
     fun hotbarName(id: String, t: SettingsText) = when (id) {
@@ -227,7 +227,7 @@ internal object SettingsPages {
                 ), note = t("Funciona enquanto o Onda está tocando ou aberto em segundo plano.", "Works while Onda is playing or open in the background.", "Funciona mientras Onda está sonando o abierto en segundo plano."))
             )
             "aparencia" -> listOf(
-                SSection(t("ESTILO DO INÍCIO", "HOME STYLE", "ESTILO DE INICIO"), listOf(SItem.Block("home-styles", t("Estilo do Início", "Home style", "Estilo de inicio"), "Onda Pastas Clássico Resumido")), plain = true),
+                SSection(t("ESTILO DO INÍCIO", "HOME STYLE", "ESTILO DE INICIO"), listOf(SItem.Block("home-styles", t("Estilo do Início", "Home style", "Estilo de inicio"), "Onda Pastas Clássico Resumido Agora")), plain = true),
                 SSection(t("TEMA", "THEME", "TEMA"), listOf(
                     SItem.Seg(t("Tema", "Theme", "Tema"), when (s.webValue("theme", "dark")) { "light" -> t("Fundo claro, para o dia.", "Light background, for the day.", "Fondo claro, para el día."); "classic" -> t("O verde original do Onda.", "Onda's original green.", "El verde original de Onda."); else -> t("Preto puro: economiza bateria em telas OLED.", "Pure black: saves battery on OLED screens.", "Negro puro: ahorra batería en pantallas OLED.") },
                         listOf("light" to t("Branco", "White", "Blanco"), "dark" to t("Escuro OLED", "OLED dark", "Oscuro OLED"), "classic" to t("Clássico", "Classic", "Clásico")), s.webValue("theme", "dark")) { a.web("theme", it) },

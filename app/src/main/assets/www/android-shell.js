@@ -52,6 +52,8 @@ export function setupAndroidShell({getTracks,getPlaylists,getPreferredPlaylist,s
   document.addEventListener('visibilitychange',()=>{if(!document.hidden){readNativeHistory();render();}});
   media.addEventListener('timeupdate',()=>observe({trackId:current()?.id,time:media.currentTime,playing:!media.paused&&!media.ended}));
   // Onda Resumido: the last songs played, most recent first (same history as Mais tocadas).
+  // Onda Agora: the most played songs feed the Automático moment.
+  globalThis.__ondaMostPlayed=n=>mostPlayed(getTracks(),history,n);
   globalThis.__ondaRecentTracks=n=>{const byId=new Map(getTracks().map(t=>[t.id,t]));return Object.entries(history.entries).filter(([id])=>byId.has(id)).sort((a,b)=>b[1].lastPlayed-a[1].lastPlayed).slice(0,n).map(([id])=>byId.get(id));};
   const art=(track,classes='')=>`<img class="${classes}" src="${escape(track?.artwork||'assets/icon-512.png')}" alt="" loading="lazy">`;
   const countLabel=n=>`${n} ${n===1?'faixa':'faixas'}`;
