@@ -3,6 +3,7 @@ package com.interbus.ondaplayer.ui
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -69,7 +70,7 @@ fun QueueScreen(lib: Library?, onClose: () -> Unit) {
 
     val upcomingEntries = order.mapNotNull { idx -> now.queue.getOrNull(idx)?.let { idx to it } }
     val totalMs = upcomingEntries.sumOf { (_, e) -> e.id?.let { lib?.byId?.get(it)?.durationMs } ?: 0L }
-    val canReorder = !now.shuffle
+    val canReorder = true
 
     Box(Modifier.fillMaxSize().background(OndaColors.Bg)) {
         BlurredBackdrop(now.albumId, now.id ?: 0L, Modifier.fillMaxSize(), radius = 110.dp, alpha = 0.7f)
@@ -123,8 +124,8 @@ fun QueueScreen(lib: Library?, onClose: () -> Unit) {
                     now.repeatMode != Player.REPEAT_MODE_OFF,
                 ) { Playback.cycleRepeat() }
             }
-            if (now.shuffle && order.isNotEmpty()) {
-                Text("No aleatório a ordem é sorteada — desligue para arrastar.", style = OndaType.Tiny, modifier = Modifier.padding(bottom = 6.dp))
+            if (order.size > 1) {
+                Text("Segure ⠿ e arraste para mudar a ordem · toque longo na música para ela tocar a seguir.", style = OndaType.Tiny, modifier = Modifier.padding(bottom = 6.dp))
             }
 
             if (order.isEmpty()) {
@@ -155,6 +156,12 @@ fun QueueScreen(lib: Library?, onClose: () -> Unit) {
                                 shadowElevation = if (isDragged) 18f else 0f
                             },
                         onClick = { Playback.jumpTo(idx) },
+                        onLongClick = {
+                            if (pos > 0) {
+                                haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                                Playback.reorderUpcoming(pos, 0)
+                            }
+                        },
                         onRemove = { Playback.removeAt(idx) },
                         handle = if (!canReorder) Modifier else Modifier.pointerInput(idx, pos) {
                             detectDragGesturesAfterLongPress(
@@ -166,12 +173,7 @@ fun QueueScreen(lib: Library?, onClose: () -> Unit) {
                                 onDragEnd = {
                                     val from = dragFrom
                                     val to = (from + (dragOffset / rowPx).roundToInt()).coerceIn(0, order.lastIndex)
-                                    if (from >= 0 && to != from) {
-                                        val list = Playback.now?.upcoming.orEmpty()
-                                        val a = list.getOrNull(from)
-                                        val b = list.getOrNull(to)
-                                        if (a != null && b != null) Playback.moveItem(a, b)
-                                    }
+                                    if (from >= 0 && to != from) Playback.reorderUpcoming(from, to)
                                     dragFrom = -1
                                     dragOffset = 0f
                                 },
@@ -205,6 +207,7 @@ private fun QueueRow(
     dragging: Boolean,
     modifier: Modifier,
     onClick: () -> Unit,
+    onLongClick: () -> Unit,
     onRemove: () -> Unit,
     handle: Modifier,
     showHandle: Boolean,
@@ -215,7 +218,7 @@ private fun QueueRow(
             .height(height)
             .clip(RoundedCornerShape(16.dp))
             .background(if (dragging) OndaColors.Surface2 else Color.Transparent)
-            .clickable(onClick = onClick)
+            .combinedClickable(onClick = onClick, onLongClickLabel = "Tocar a seguir", onLongClick = onLongClick)
             .padding(start = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {

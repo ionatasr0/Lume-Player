@@ -53,8 +53,21 @@ class MainActivity : ComponentActivity() {
         else if (savedInstanceState == null) askPermissions()
         else LibraryRepository.start(this, false)
 
+        handleIntent(intent)
+
         setContent {
             OndaTheme { OndaApp(onRequestPermission = ::askPermissions) }
+        }
+    }
+
+    override fun onNewIntent(intent: android.content.Intent) {
+        super.onNewIntent(intent)
+        handleIntent(intent)
+    }
+
+    private fun handleIntent(intent: android.content.Intent?) {
+        if (intent?.action == android.provider.MediaStore.INTENT_ACTION_MEDIA_PLAY_FROM_SEARCH) {
+            Playback.pendingSearch = intent.getStringExtra(android.app.SearchManager.QUERY).orEmpty()
         }
     }
 

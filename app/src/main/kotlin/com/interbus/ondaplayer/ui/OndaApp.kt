@@ -54,6 +54,7 @@ fun OndaApp(onRequestPermission: () -> Unit) {
     val stack = remember { mutableStateListOf<Route>() }
     var playerOpen by rememberSaveable { mutableStateOf(false) }
     var queueOpen by rememberSaveable { mutableStateOf(false) }
+    var infoTrack by remember { mutableStateOf<com.interbus.ondaplayer.data.Track?>(null) }
 
     // Se a aba atual for escondida nos ajustes, mostra o Início.
     val tab = if (chosenTab in tabsCfg.visible) chosenTab else OndaTab.Inicio
@@ -72,6 +73,7 @@ fun OndaApp(onRequestPermission: () -> Unit) {
                 chosenTab = t
             },
             openQueue = { queueOpen = true },
+            showInfo = { t -> infoTrack = t },
         )
     }
 
@@ -82,6 +84,23 @@ fun OndaApp(onRequestPermission: () -> Unit) {
             stack.isNotEmpty() -> stack.removeAt(stack.lastIndex)
             else -> chosenTab = OndaTab.Inicio
         }
+    }
+
+    // "Tocar música" pelo sistema: busca o pedido ou toca tudo no aleatório.
+    val pending = Playback.pendingSearch
+    val readyLib = (libState as? LibraryState.Ready)?.library
+    androidx.compose.runtime.LaunchedEffect(pending, readyLib, Playback.controller) {
+        val q = pending ?: return@LaunchedEffect
+        val lib = readyLib ?: return@LaunchedEffect
+        if (Playback.controller == null || lib.tracks.isEmpty()) return@LaunchedEffect
+        Playback.pendingSearch = null
+        val needle = q.trim().lowercase()
+        val hits = if (needle.isEmpty()) emptyList() else lib.tracks.filter {
+            "${it.title} ${it.artist} ${it.album}".lowercase().contains(needle)
+        }
+        if (hits.isNotEmpty()) Playback.play(hits, 0, from = "Busca")
+        else Playback.play(lib.tracks, shuffle = true, from = "Todas as músicas")
+        playerOpen = true
     }
 
     val hasMusic = Playback.now != null
@@ -165,6 +184,8 @@ fun OndaApp(onRequestPermission: () -> Unit) {
             ) {
                 QueueScreen((libState as? LibraryState.Ready)?.library) { queueOpen = false }
             }
+
+            infoTrack?.let { t -> TrackInfoSheet(t) { infoTrack = null } }
         }
     }
 }

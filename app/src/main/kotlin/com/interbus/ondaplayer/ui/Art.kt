@@ -22,6 +22,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.BlurredEdgeTreatment
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
@@ -153,7 +154,7 @@ fun Cover(albumId: Long, modifier: Modifier, shape: Shape, trackId: Long = 0L, l
 @Composable
 fun BlurredBackdrop(albumId: Long, trackId: Long, modifier: Modifier = Modifier, radius: Dp = 90.dp, alpha: Float = 0.9f) {
     val art = rememberArt(albumId, trackId, large = false)
-    Box(modifier.background(placeholderBrush(albumId))) {
+    Box(modifier.clipToBounds().background(placeholderBrush(albumId))) {
         if (art != null) {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
                 Image(

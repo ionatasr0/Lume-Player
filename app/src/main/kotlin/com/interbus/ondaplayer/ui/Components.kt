@@ -63,6 +63,7 @@ class OndaNav(
     val openPlayer: () -> Unit,
     val openTab: (com.interbus.ondaplayer.data.OndaTab) -> Unit,
     val openQueue: () -> Unit,
+    val showInfo: (Track) -> Unit,
 )
 
 val LocalNav = staticCompositionLocalOf<OndaNav> { error("sem navegação") }
@@ -259,6 +260,7 @@ fun TrackMenu(track: Track, extra: List<Pair<String, () -> Unit>> = emptyList(),
                 add("Adicionar à fila" to { Playback.addToQueue(track) })
                 add("Adicionar à playlist…" to { pickPlaylist = true })
                 add((if (fav) "Remover das favoritas" else "Favoritar") to { UserStore.toggleFavorite(track.id) })
+                add("Informações" to { nav.showInfo(track) })
                 add("Ir para o álbum" to { nav.open(Route.AlbumR(track.albumId)) })
                 add("Ir para o artista" to { nav.open(Route.ArtistR(track.artist)) })
                 addAll(extra)

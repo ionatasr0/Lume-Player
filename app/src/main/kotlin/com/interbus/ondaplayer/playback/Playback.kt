@@ -158,6 +158,22 @@ object Playback {
         list.sortedDescending().forEach { if (it < c.mediaItemCount) c.removeMediaItem(it) }
     }
 
+    /**
+     * Muda a ordem do que vem a seguir. Com o aleatório desligado, move na fila;
+     * ligado, regrava a ordem sorteada — o aleatório continua ligado.
+     */
+    fun reorderUpcoming(from: Int, to: Int) {
+        val c = controller ?: return
+        val list = now?.upcoming ?: return
+        if (from !in list.indices || to !in list.indices || from == to) return
+        if (c.shuffleModeEnabled) {
+            val next = list.toMutableList().apply { add(to, removeAt(from)) }
+            PlaybackService.setUpcomingShuffleOrder(next)
+        } else {
+            c.moveMediaItem(list[from], list[to])
+        }
+    }
+
     fun toggleShuffle() { controller?.let { it.shuffleModeEnabled = !it.shuffleModeEnabled } }
 
     fun cycleRepeat() {
@@ -171,6 +187,9 @@ object Playback {
     }
 
     const val EXTRA_ALBUM = "onda.albumId"
+
+    /** Pedido vindo do sistema ("tocar música", assistente): "" toca tudo no aleatório. */
+    var pendingSearch: String? by mutableStateOf(null)
 }
 
 fun Track.toMediaItem(): MediaItem = MediaItem.Builder()

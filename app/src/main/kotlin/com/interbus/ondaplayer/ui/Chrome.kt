@@ -5,6 +5,7 @@ import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.animation.expandHorizontally
 import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.foundation.background
@@ -125,11 +126,23 @@ fun MiniPlayer(modifier: Modifier = Modifier, subtitle: String? = null) {
             .clickable(onClickLabel = "Abrir o player") { nav.openPlayer() },
     ) {
         Row(Modifier.fillMaxHeight().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            Cover(now.albumId, Modifier.size(46.dp), RoundedCornerShape(14.dp), now.id ?: 0L)
-            Spacer(Modifier.width(12.dp))
-            Column(Modifier.weight(1f)) {
-                Text(now.title, style = OndaType.Body, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text(subtitle ?: now.artist, style = OndaType.Small, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            androidx.compose.animation.AnimatedContent(
+                targetState = now,
+                contentKey = { it.id },
+                transitionSpec = {
+                    (fadeIn(tween(280)) + androidx.compose.animation.slideInHorizontally(tween(280)) { it / 10 }) togetherWith fadeOut(tween(140))
+                },
+                label = "mini",
+                modifier = Modifier.weight(1f),
+            ) { n ->
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Cover(n.albumId, Modifier.size(46.dp), RoundedCornerShape(14.dp), n.id ?: 0L)
+                    Spacer(Modifier.width(12.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text(n.title, style = OndaType.Body, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(subtitle ?: n.artist, style = OndaType.Small, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                }
             }
             CircleButton(
                 if (now.isPlaying) OndaIcons.Pause else OndaIcons.Play,

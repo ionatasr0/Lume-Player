@@ -1,6 +1,10 @@
 package com.interbus.ondaplayer.ui
 
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -88,9 +92,13 @@ fun PlayerScreen(lib: Library?, onClose: () -> Unit, onOpenQueue: () -> Unit) {
         Modifier
             .fillMaxSize()
             .graphicsLayer { translationY = dragAnim.coerceAtLeast(0f) }
+            .clipToBounds()
             .background(Color(0xFF140D0A)),
     ) {
-        BlurredBackdrop(now.albumId, now.id ?: 0L, Modifier.fillMaxSize(), radius = 100.dp, alpha = 0.95f)
+        // Troca de música suave: fundo, capa e título fazem crossfade.
+        Crossfade(now.albumId to (now.id ?: 0L), animationSpec = tween(600), label = "backdrop") { (album, id) ->
+            BlurredBackdrop(album, id, Modifier.fillMaxSize(), radius = 100.dp, alpha = 0.95f)
+        }
         Box(
             Modifier.fillMaxSize().background(
                 Brush.verticalGradient(0f to Color(0x260A0705), 0.5f to Color(0x6B0A0705), 1f to Color(0xE60A0705)),
@@ -117,7 +125,9 @@ fun PlayerScreen(lib: Library?, onClose: () -> Unit, onOpenQueue: () -> Unit) {
                 // A capa fica com todo o espaço que sobra: nada de buraco entre os controles e a fila.
                 Column(Modifier.fillMaxSize().navigationBarsPadding()) {
                     Box(Modifier.fillMaxWidth().weight(1f).then(closeDrag)) {
-                        FadingCover(now.albumId, now.id ?: 0L, Modifier.fillMaxSize())
+                        Crossfade(now.albumId to (now.id ?: 0L), animationSpec = tween(420), label = "cover") { (album, id) ->
+                            FadingCover(album, id, Modifier.fillMaxSize())
+                        }
                         // Véu no topo para os botões e o "Tocando de" ficarem legíveis em capas claras.
                         Box(
                             Modifier.fillMaxWidth().height(150.dp)
@@ -172,17 +182,28 @@ private fun ColumnScope.TitleBlock(now: NowPlaying, track: Track?) {
     val user by UserStore.data.collectAsState()
     val liked = now.id != null && now.id in user.favorites
     Row(verticalAlignment = Alignment.Bottom) {
-        Column(Modifier.weight(1f)) {
-            Text(now.title, style = OndaType.Title.copy(fontSize = OndaType.Title.fontSize * 1.3f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+        AnimatedContent(
+            targetState = Triple(now.id, now.title, now.artist),
+            contentKey = { it.first },
+            transitionSpec = {
+                (fadeIn(tween(320)) + slideInHorizontally(tween(320)) { it / 8 }) togetherWith
+                    (fadeOut(tween(180)) + slideOutHorizontally(tween(180)) { -it / 8 })
+            },
+            label = "title",
+            modifier = Modifier.weight(1f),
+        ) { (_, title, artist) ->
+        Column {
+            Text(title, style = OndaType.Title.copy(fontSize = OndaType.Title.fontSize * 1.3f), maxLines = 1, overflow = TextOverflow.Ellipsis)
             Row(Modifier.padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    now.artist,
+                    artist,
                     style = OndaType.Body.copy(color = Warm, fontWeight = FontWeight.Normal),
                     maxLines = 1, overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f, fill = false).clickable { nav.open(Route.ArtistR(now.artist)) },
+                    modifier = Modifier.weight(1f, fill = false).clickable { nav.open(Route.ArtistR(artist)) },
                 )
                 FormatChip(track)
             }
+        }
         }
         LikeButton(now, liked)
     }
@@ -386,6 +407,16 @@ private fun PlayerMoreMenu(track: Track?, artist: String, onClose: () -> Unit) {
                     leadingIcon = { Icon(OndaIcons.Timer, null, Modifier.size(18.dp), tint = if (sleepAt != null) OndaColors.Accent else OndaColors.Soft) },
                     onClick = { timerMenu = true },
                 )
+                if (track != null) {
+                    DropdownMenuItem(
+                        text = { Text("Informações da música", style = OndaType.Body) },
+                        leadingIcon = { Icon(OndaIcons.Info, null, Modifier.size(18.dp), tint = OndaColors.Soft) },
+                        onClick = {
+                            open = false
+                            nav.showInfo(track)
+                        },
+                    )
+                }
                 HorizontalDivider(color = OndaColors.Line)
                 if (track != null) {
                     DropdownMenuItem(text = { Text("Ir para o álbum", style = OndaType.Body) }, onClick = {
