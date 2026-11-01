@@ -4,6 +4,8 @@ name: Compilar APK
 
 on:
   push:
+  pull_request:
+    branches: [novo-onda]
   workflow_dispatch:
 
 permissions:

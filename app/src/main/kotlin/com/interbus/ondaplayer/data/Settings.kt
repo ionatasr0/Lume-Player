@@ -5,6 +5,8 @@ import android.content.SharedPreferences
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlin.math.ln
+import org.json.JSONArray
+import org.json.JSONObject
 
 /** As 5 abas da barra. O Início não pode ser desligado. */
 enum class OndaTab(val key: String, val label: String) {
@@ -32,15 +34,19 @@ data class LabsConfig(
     val preset: String = "Plano",
     val gains: List<Float> = EqPresets.flat,
     val bass: Int = 0,
+    val eqLocked: Boolean = true,
+    val bitPerfect: Boolean = false,
     val fadeOut: Boolean = false,
     val fadeSeconds: Int = 6,
     val skipSilence: Boolean = false,
     /** Motor Onda: FLAC decodificado em Kotlin e entregue ao AudioTrack (24 bits em float). */
     val engine: Boolean = true,
 ) {
+    val frequencies: List<Float> get() = EqPresets.frequenciesFor(gains.size)
+
     /** Ganho em dB numa frequência qualquer, interpolado em escala logarítmica. */
     fun gainAt(hz: Float): Float {
-        val refs = EqPresets.frequencies
+        val refs = frequencies
         if (hz <= refs.first()) return gains.first()
         if (hz >= refs.last()) return gains.last()
         for (i in 0 until refs.size - 1) {
@@ -57,6 +63,15 @@ data class LabsConfig(
 
 object EqPresets {
     val frequencies = listOf(31f, 62f, 125f, 250f, 500f, 1000f, 2000f, 4000f, 8000f, 16000f)
+    fun frequenciesFor(bands: Int): List<Float> = when (bands) {
+        15 -> listOf(25f,40f,63f,100f,160f,250f,400f,630f,1000f,1600f,2500f,4000f,6300f,10000f,16000f)
+        31 -> listOf(20f,25f,31.5f,40f,50f,63f,80f,100f,125f,160f,200f,250f,315f,400f,500f,630f,800f,1000f,1250f,1600f,2000f,2500f,3150f,4000f,5000f,6300f,8000f,10000f,12500f,16000f,20000f)
+        else -> frequencies
+    }
+    fun convert(gains: List<Float>, bands: Int): List<Float> {
+        val curve = LabsConfig(gains = gains)
+        return frequenciesFor(bands).map { curve.gainAt(it) }
+    }
     val labels = listOf("31", "62", "125", "250", "500", "1k", "2k", "4k", "8k", "16k")
     val flat = List(10) { 0f }
     const val CUSTOM = "Personalizado"
@@ -78,6 +93,51 @@ object OndaSettings {
     private val _tabs = MutableStateFlow(TabsConfig())
     val tabs: StateFlow<TabsConfig> = _tabs
 
+    private val _presets = MutableStateFlow<Map<String, List<Float>>>(emptyMap())
+    val presets: StateFlow<Map<String, List<Float>>> = _presets
+    private val undo = ArrayDeque<Pair<String,List<Float>>>()
+    private val redo = ArrayDeque<Pair<String,List<Float>>>()
+    private var gesture: Pair<String,List<Float>>? = null
+    private val _history = MutableStateFlow(false to false)
+    val history: StateFlow<Pair<Boolean,Boolean>> = _history
+
+    fun beginEqEdit() { gesture = _labs.value.let { it.preset to it.gains } }
+    fun endEqEdit(cancel: Boolean = false) {
+        val before = gesture ?: return
+        gesture = null
+        if (cancel) updateLabs { it.copy(preset = before.first, gains = before.second) }
+        else if (before.second != _labs.value.gains) { undo.addLast(before); redo.clear(); trimHistory() }
+    }
+    private fun trimHistory() { while (undo.size > 50) undo.removeFirst(); _history.value = undo.isNotEmpty() to redo.isNotEmpty() }
+    fun editEq(name: String, gains: List<Float>) {
+        if (gesture == null && _labs.value.gains != gains) {
+            undo.addLast(_labs.value.let { it.preset to it.gains }); redo.clear(); trimHistory()
+        }
+        updateLabs { it.copy(preset = name, gains = gains) }
+    }
+    fun undoEq() {
+        if (undo.isEmpty()) return
+        redo.addLast(_labs.value.let { it.preset to it.gains })
+        val v = undo.removeLast(); updateLabs { it.copy(preset = v.first, gains = v.second) }; trimHistory()
+    }
+    fun redoEq() {
+        if (redo.isEmpty()) return
+        undo.addLast(_labs.value.let { it.preset to it.gains })
+        val v = redo.removeLast(); updateLabs { it.copy(preset = v.first, gains = v.second) }; trimHistory()
+    }
+    fun savePreset(name: String, previous: String? = null) {
+        val n = name.trim().take(60)
+        if (n.isEmpty() || n in EqPresets.all || n == EqPresets.CUSTOM) return
+        _presets.value = (_presets.value - listOfNotNull(previous)) + (n to _labs.value.gains.toList())
+        persistPresets(); updateLabs { it.copy(preset = n) }
+    }
+    fun deletePreset(name: String) { _presets.value = _presets.value - name; persistPresets(); updateLabs { it.copy(preset = EqPresets.CUSTOM) } }
+    private fun persistPresets() {
+        if (ready) prefs.edit().putString("user_presets", JSONObject().apply {
+            _presets.value.forEach { (name, gains) -> put(name, JSONArray(gains)) }
+        }.toString()).apply()
+    }
+
     /** Fim do timer de dormir (epoch ms) ou null. */
     private val _sleepAt = MutableStateFlow<Long?>(null)
     val sleepAt: StateFlow<Long?> = _sleepAt
@@ -87,17 +147,28 @@ object OndaSettings {
         if (ready) return
         prefs = context.applicationContext.getSharedPreferences("onda_settings", Context.MODE_PRIVATE)
         val gains = prefs.getString("eq_gains", null)?.split(',')?.mapNotNull { it.toFloatOrNull() }
-            ?.takeIf { it.size == 10 } ?: EqPresets.flat
+            ?.takeIf { it.size in listOf(10,15,31) && it.all(Float::isFinite) } ?: EqPresets.flat
         _labs.value = LabsConfig(
             eqEnabled = prefs.getBoolean("eq_enabled", true),
             preset = prefs.getString("eq_preset", "Plano") ?: "Plano",
-            gains = gains,
+            gains = gains.map { it.coerceIn(-12f,12f) },
+            eqLocked = prefs.getBoolean("eq_locked", true),
+            bitPerfect = prefs.getBoolean("bit_perfect", false),
             bass = prefs.getInt("bass", 0),
             fadeOut = prefs.getBoolean("fade_out", false),
             fadeSeconds = prefs.getInt("fade_seconds", 6),
             skipSilence = prefs.getBoolean("skip_silence", false),
             engine = prefs.getBoolean("engine", true),
         )
+        runCatching {
+            val json = JSONObject(prefs.getString("user_presets", "{}") ?: "{}")
+            _presets.value = json.keys().asSequence().mapNotNull { name ->
+                val a = json.optJSONArray(name) ?: return@mapNotNull null
+                if (a.length() !in listOf(10,15,31)) return@mapNotNull null
+                val v = List(a.length()) { a.optDouble(it, 0.0).toFloat().let { if (it.isFinite()) it.coerceIn(-12f,12f) else 0f } }
+                name to v
+            }.toMap()
+        }
         val order = prefs.getString("tabs_order", null)?.split(',')?.mapNotNull { OndaTab.fromKey(it) }
             ?.takeIf { it.toSet() == OndaTab.entries.toSet() } ?: OndaTab.entries.toList()
         val hidden = prefs.getString("tabs_hidden", "")!!.split(',').mapNotNull { OndaTab.fromKey(it) }.toSet() - OndaTab.Inicio
@@ -106,11 +177,15 @@ object OndaSettings {
     }
 
     fun updateLabs(block: (LabsConfig) -> LabsConfig) {
-        val next = block(_labs.value)
+        val raw = block(_labs.value)
+        val next = raw.copy(gains = raw.gains.takeIf { it.size in listOf(10,15,31) }?.map { if(it.isFinite()) it.coerceIn(-12f,12f) else 0f } ?: EqPresets.flat,
+            bass = raw.bass.coerceIn(0,1000))
         _labs.value = next
         if (!ready) return
         prefs.edit()
             .putBoolean("eq_enabled", next.eqEnabled)
+            .putBoolean("eq_locked", next.eqLocked)
+            .putBoolean("bit_perfect", next.bitPerfect)
             .putString("eq_preset", next.preset)
             .putString("eq_gains", next.gains.joinToString(","))
             .putInt("bass", next.bass)
@@ -135,3 +210,4 @@ object OndaSettings {
         _sleepAt.value = minutes?.let { System.currentTimeMillis() + it * 60_000L }
     }
 }
+

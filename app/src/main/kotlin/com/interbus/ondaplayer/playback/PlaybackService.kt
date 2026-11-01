@@ -5,8 +5,6 @@ import android.content.ContentUris
 import android.content.Context
 import android.content.Intent
 import android.media.AudioManager
-import android.media.audiofx.BassBoost
-import android.media.audiofx.Equalizer
 import android.os.Bundle
 import android.provider.MediaStore
 import androidx.annotation.OptIn
@@ -50,8 +48,6 @@ class PlaybackService : MediaSessionService() {
     private var session: MediaSession? = null
     private lateinit var player: ExoPlayer
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
-    private var equalizer: Equalizer? = null
-    private var bassBoost: BassBoost? = null
     private var lastSave = 0L
 
     companion object {
@@ -104,8 +100,6 @@ class PlaybackService : MediaSessionService() {
 
         val sessionId = (getSystemService(AUDIO_SERVICE) as AudioManager).generateAudioSessionId()
         player.audioSessionId = sessionId
-        equalizer = runCatching { Equalizer(0, sessionId) }.getOrNull()
-        bassBoost = runCatching { BassBoost(0, sessionId) }.getOrNull()
 
         player.addListener(object : Player.Listener {
             override fun onPlayerError(error: PlaybackException) {
@@ -171,8 +165,6 @@ class PlaybackService : MediaSessionService() {
         saveResume(force = true)
         exo = null
         scope.cancel()
-        runCatching { equalizer?.release() }
-        runCatching { bassBoost?.release() }
         session?.run {
             player.release()
             release()
@@ -218,25 +210,8 @@ class PlaybackService : MediaSessionService() {
 
     private fun apply(cfg: LabsConfig) {
         OndaEngine.enabled = cfg.engine
-        player.skipSilenceEnabled = cfg.skipSilence
-        equalizer?.let { eq ->
-            runCatching {
-                eq.setEnabled(cfg.eqEnabled)
-                val range = eq.bandLevelRange
-                val bands = eq.numberOfBands.toInt()
-                for (b in 0 until bands) {
-                    val hz = eq.getCenterFreq(b.toShort()) / 1000f
-                    val mb = (cfg.gainAt(hz) * 100).toInt().coerceIn(range[0].toInt(), range[1].toInt())
-                    eq.setBandLevel(b.toShort(), mb.toShort())
-                }
-            }
-        }
-        bassBoost?.let { bb ->
-            runCatching {
-                bb.setEnabled(cfg.eqEnabled && cfg.bass > 0)
-                if (bb.strengthSupported) bb.setStrength(cfg.bass.coerceIn(0, 1000).toShort())
-            }
-        }
+        player.skipSilenceEnabled = cfg.skipSilence && !cfg.bitPerfect
+        if (cfg.bitPerfect) player.volume = 1f
     }
 
     /** Timer de dormir, fade de saída e posição salva para a retomada. */
@@ -248,11 +223,11 @@ class PlaybackService : MediaSessionService() {
         }
         val cfg = OndaSettings.labs.value
         val duration = player.duration
-        if (cfg.fadeOut && player.isPlaying && duration != C.TIME_UNSET && duration > cfg.fadeSeconds * 3000L) {
+        if (!cfg.bitPerfect && cfg.fadeOut && player.isPlaying && duration != C.TIME_UNSET && duration > cfg.fadeSeconds * 3000L) {
             val fadeMs = cfg.fadeSeconds * 1000L
             val remaining = duration - player.currentPosition
             player.volume = if (remaining < fadeMs) (remaining.toFloat() / fadeMs).coerceIn(0.03f, 1f) else 1f
-        } else if (player.volume != 1f && !cfg.fadeOut) {
+        } else if (player.volume != 1f && (!cfg.fadeOut || cfg.bitPerfect)) {
             player.volume = 1f
         }
         if (player.isPlaying) saveResume()
