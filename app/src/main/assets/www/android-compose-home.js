@@ -60,7 +60,10 @@ export function setupComposeHome({doc=document,win=window,bridge=win.OndaAndroid
     const css=win.getComputedStyle(doc.documentElement),color=name=>{const probe=doc.createElement('span');probe.style.color=css.getPropertyValue(name);doc.head.append(probe);const c=win.getComputedStyle(probe).color;probe.remove();return c;};
     // Fluidez: the theme colors only change with the theme; probing 11 colors forced a style pass on every publish.
     const themeKey=(doc.documentElement.getAttribute('data-theme')||'')+'|'+doc.documentElement.getAttribute('style');
-    return {version:1,active:bottom-top>40,rect:{x:Math.max(0,left),y:top,width:right-Math.max(0,left),height:bottom-top},bottomInset:Math.max(24,bottom-clearance+12),navigation:navRect?{x:navRect.left,y:navRect.top,width:navRect.width,height:navRect.height,radius:parseFloat(win.getComputedStyle(nav).borderTopLeftRadius)||28}:null,scale:win.devicePixelRatio||1,
+    // Novo Onda: the native Home spans the full width; rows of cards slide to the screen edges and the text keeps
+    // the margins of the page (inset). Without this the rows were cut by an invisible margin on both sides.
+    const inset={left:Math.max(0,left),right:Math.max(0,win.innerWidth-right)};
+    return {version:1,active:bottom-top>40,rect:{x:0,y:top,width:win.innerWidth,height:bottom-top},inset,bottomInset:Math.max(24,bottom-clearance+12),navigation:navRect?{x:navRect.left,y:navRect.top,width:navRect.width,height:navRect.height,radius:parseFloat(win.getComputedStyle(nav).borderTopLeftRadius)||28}:null,scale:win.devicePixelRatio||1,
       colors:themeKey===colorKey?colorCache:(colorKey=themeKey,colorCache=['--color-bg','--color-text','--color-surface','--color-surface-2','--color-border','--color-brand','--color-on-brand','--color-home-chip','--color-card-potion','--color-text-2','--color-folder-dashed'].map(color)),
       transition:win.__ondaNativeNavigation||null,swipe:!!doc.getElementById('settings-swipe')?.checked,motion:!!doc.getElementById('settings-animations')?.checked&&!win.matchMedia('(prefers-reduced-motion: reduce)').matches,
       total:doc.getElementById('home-folder-total')?.textContent||'0',

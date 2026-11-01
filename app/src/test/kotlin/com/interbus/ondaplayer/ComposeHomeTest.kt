@@ -55,7 +55,9 @@ class ComposeHomeTest {
         // Highlights: favorite folders and Onda Labs.
         ui.onNodeWithText("Rock 2000").performScrollTo().performClick()
         assertEquals("folder" to "device/rock",actions.last())
-        ui.onNodeWithText("Onda Labs").performScrollTo()
+        // Audio Lab comes first and opens the Audio Lab Pro.
+        ui.onNodeWithText("Abrir Audio Lab").performScrollTo().performClick()
+        assertEquals("agora-card" to "pro",actions.last())
         ui.onNodeWithText("Abrir o Labs").performScrollTo().performClick()
         assertEquals("labs" to "",actions.last())
         // The card "Todas as músicas" opens a list inside the Home; back closes it.
@@ -86,12 +88,14 @@ class ComposeHomeTest {
         ui.onNodeWithText("Organizar").performClick()
         ui.onNodeWithText("Organizar o Início").assertExists()
         ui.onNodeWithContentDescription("Subir Navegar").performClick()
-        ui.onNodeWithText("Pastas").performScrollTo().performClick()
+        // The four basic cards are fixed; the extras are added and reordered.
+        ui.onNodeWithText("Recentes").performScrollTo().performClick()
+        ui.onNodeWithText("Só FLAC").performScrollTo().performClick()
         ui.onNodeWithContentDescription("Mover para trás").performScrollTo().performClick()
         val context=androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>()
         ui.runOnIdle {
-            assertEquals(listOf("cards","library","folders","labs"),AgoraStore.sections(context).map{it.id})
-            assertEquals(listOf("pastas","todas","playlists","favoritas","pro"),AgoraStore.cards(context))
+            assertEquals(listOf("audio","cards","library","folders","labs"),AgoraStore.sections(context).map{it.id})
+            assertEquals(listOf("flac","recentes"),AgoraStore.cards(context))
         }
         ui.onNodeWithText("Concluir").performScrollTo().performClick()
         ui.runOnIdle {assertNull(nav.top)}

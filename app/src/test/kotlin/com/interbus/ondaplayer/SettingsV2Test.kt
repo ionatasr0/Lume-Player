@@ -51,10 +51,11 @@ class SettingsV2RulesTest {
 
     @Test fun novoOndaCardsAndOneHome() {
         OndaSettings.reset(context)
-        assertEquals(listOf("todas", "pastas", "playlists", "favoritas", "pro"), AgoraStore.cards(context))
+        assertEquals(emptyList<String>(), AgoraStore.cards(context))
+        assertEquals(listOf("todas", "pastas", "playlists", "favoritas"), AgoraStore.FIXED_CARDS)
         assertEquals("agora", OndaSettings.clean(OndaSettings.HOME_STYLE, "resumido"))
         assertFalse(OndaSettings.set(context, "homeStyle", "pastas"))
-        AgoraStore.setCards(context, listOf("flac", "nope", "pro", "flac"))
+        AgoraStore.setCards(context, listOf("flac", "nope", "todas", "pro", "flac"))
         assertEquals(listOf("flac", "pro"), AgoraStore.cards(context))
         assertEquals("all", AgoraStore.CARD_LIST["todas"]); assertNull(AgoraStore.CARD_LIST["pro"])
         assertEquals("""{"kind":"artist","key":"gorillaz","id":"t1"}""", AgoraStore.playKey("artist", "gorillaz", "t1"))
@@ -62,8 +63,8 @@ class SettingsV2RulesTest {
         val nav = AgoraNav(); assertFalse(nav.pop()); nav.push(AgoraPage("artist", "x")); nav.push(AgoraPage("album", "y"))
         assertEquals("album", nav.top?.kind); assertTrue(nav.pop()); assertEquals("artist", nav.top?.kind)
         assertEquals("SÁBADO · 20:47", agoraEyebrow(java.time.LocalDateTime.of(2026, 10, 31, 20, 47)))
-        // Organizar o Início: unknown/duplicate sections dropped, missing ones come back visible at the end.
-        assertEquals(listOf("labs" to false, "cards" to true, "library" to true, "folders" to true),
+        // Organizar o Início: unknown/duplicate sections dropped; missing ones come back visible at their default place.
+        assertEquals(listOf("audio" to true, "library" to true, "labs" to false, "folders" to true, "cards" to true),
             AgoraStore.cleanSections("""[{"id":"labs","on":false},{"id":"cards"},{"id":"x"},{"id":"cards","on":false}]""").map { it.id to it.on })
         assertEquals(AgoraStore.SECTIONS_DEFAULT, AgoraStore.cleanSections("nope"))
         assertEquals(listOf("b", "a", "c"), AgoraStore.moved(listOf("a", "b", "c"), 1, -1))

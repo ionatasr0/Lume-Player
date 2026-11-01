@@ -250,3 +250,20 @@ Daqui em diante o Onda tem um Início só, o Agora. Os estilos Pastas, Clássico
 - **Player mais simples:** saíram o fundo **Dinâmico** (a capa desfocada) e a capa em **Vinil**.
   - O fundo agora é Reduzido (a cor da capa) ou Desligado (a cor do tema).
   - Quem tinha Dinâmico ou Vinil salvo passa a ver Reduzido e a capa do álbum.
+
+## Novo Onda: borda a borda, cartões fixos e Audio Lab em primeiro (01/11)
+- **Sem margem invisível:**
+  - O Início nativo ocupa a largura toda. O texto continua com a margem da página (`inset`, que vem da WebView).
+  - As fileiras de cartões, pastas e músicas deslizam até a borda da tela. Antes elas eram cortadas a ~20 px de cada lado.
+- **Cartões fixos:**
+  - **Todas as músicas, Pastas, Playlists e Favoritas** sempre aparecem primeiro e não saem.
+  - Os extras (Audio Lab Pro, Recentes, Só FLAC, Onda Labs, Adicionadas) são adicionados, tirados e reordenados em Organizar.
+  - Ficam salvos em `agoraCards3`.
+- **Audio Lab em primeiro:** é uma seção nova (`audio`), no topo por padrão. Ela mostra:
+  - o equalizador (ligado ou desligado) e o motor (Pulse Engine ou Media3);
+  - a qualidade da música que está tocando (formato, bits e kHz), em verde quando é sem perdas;
+  - os botões "Abrir Audio Lab" (abre o Pro) e "Onda Labs".
+- **Organizar mais visível:**
+  - "Organizar" virou um botão com contorno verde, ao lado de Navegar.
+  - No fim do Início há um cartão "Organizar o Início" que explica o que dá para mudar.
+  - Seções novas entram no lugar padrão delas, não no fim.

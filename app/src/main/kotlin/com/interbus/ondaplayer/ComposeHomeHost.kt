@@ -162,14 +162,20 @@ private fun color(raw: String): Color {
     val context = androidx.compose.ui.platform.LocalContext.current
     val layout = remember { AgoraLayout(context) }
     val stamp = agora.optInt("all").toString() + "|" + (agora.optJSONObject("counts")?.toString() ?: "")
-    Column(Modifier.fillMaxSize().background(palette[0]).verticalScroll(scroll)
+    // Page margins come from the WebView page; rows of cards slide past them to the screen edges.
+    val inset = data.optJSONObject("inset")
+    val left = (inset?.optDouble("left", 20.0) ?: 20.0).toFloat().coerceIn(0f, 400f).dp
+    val right = (inset?.optDouble("right", 20.0) ?: 20.0).toFloat().coerceIn(0f, 400f).dp
+    androidx.compose.runtime.CompositionLocalProvider(LocalAgoraInset provides (left to right)) {
+    Column(Modifier.fillMaxSize().background(palette[0]).verticalScroll(scroll).padding(start = left, end = right)
         .padding(top = (header?.optDouble("top", 20.0)?.toFloat()?.coerceIn(0f, 400f) ?: 28f).dp, bottom = data.optDouble("bottomInset", 24.0).toFloat().coerceAtLeast(24f).dp),
         verticalArrangement = Arrangement.spacedBy(18.dp)) {
         androidx.compose.animation.AnimatedContent(page, transitionSpec = {
             // Opening goes forward (the old page stays in the stack); going back removed it.
             val forward = targetState != null && (initialState == null || nav.stack.contains(initialState))
-            if (!motion) androidx.compose.animation.EnterTransition.None togetherWith androidx.compose.animation.ExitTransition.None
-            else (androidx.compose.animation.slideInHorizontally(tween(240)) { (if (forward) 1 else -1) * it / 6 } + androidx.compose.animation.fadeIn(tween(200))) togetherWith androidx.compose.animation.fadeOut(tween(120))
+            if (!motion) (androidx.compose.animation.EnterTransition.None togetherWith androidx.compose.animation.ExitTransition.None).using(androidx.compose.animation.SizeTransform(clip = false))
+            else ((androidx.compose.animation.slideInHorizontally(tween(240)) { (if (forward) 1 else -1) * it / 6 } + androidx.compose.animation.fadeIn(tween(200))) togetherWith androidx.compose.animation.fadeOut(tween(120)))
+                .using(androidx.compose.animation.SizeTransform(clip = false))
         }, label = "Agora page") { shown ->
             if (shown == null) Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 AgoraTop(agora.optString("name"), active, palette, onSearch = { nav.push(AgoraPage("search")) }, onSettings = { action("settings", "") })
@@ -177,6 +183,7 @@ private fun color(raw: String): Color {
             } else if (shown.kind == "organize") AgoraOrganizer(shown, palette, nav, layout)
             else AgoraPageView(shown, palette, nav, lists, stamp, action)
         }
+    }
     }
 }
 /** Optional greeting (Boas-vindas on in Configurações): "Bom dia, Jooj!" with the day above it. */

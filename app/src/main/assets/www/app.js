@@ -1743,7 +1743,8 @@ globalThis.__ondaAgoraData=()=>{
   const key=[state.tracks,state.tracks.length,state.favorites.size,lists,lists.length,libraryFolders(),globalThis.__ondaRecentTracks?.(1)?.[0]?.id];
   if(!agoraCache||agoraCache.key.some((v,i)=>v!==key[i])){const lib=agoraLibrary();agoraCache={key,value:{...agoraSummary(lib),...agoraCollections(lib)}};}
   return {...agoraCache.value,name:globalThis.__ondaWelcomeState?.()?.name||'',
-    current:now&&now.kind!=='video'?{id:now.id,title:now.title||'',artist:now.artist||'',playing:isPlaying()}:null};
+    // Quality of what plays (format, bits, kHz): the Audio Lab card on the Início shows it.
+    current:now&&now.kind!=='video'?{id:now.id,title:now.title||'',artist:now.artist||'',playing:isPlaying(),format:trackFormatLabel(now),quality:[now.bitDepth>0?`${now.bitDepth} bits`:'',now.sampleRate>0?`${new Intl.NumberFormat('pt-BR',{maximumFractionDigits:1}).format(now.sampleRate/1000)} kHz`:''].filter(Boolean).join(' · ')}:null};
 };
 function playAgora(ids,{resume=false}={}){
   if(!ids.length){toast('Ainda não há músicas para tocar aqui.');return;}
