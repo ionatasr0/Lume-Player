@@ -39,6 +39,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -55,7 +56,7 @@ fun LabsScreen() {
     var presetDialog by remember { mutableStateOf(false) }
     var renaming by remember { mutableStateOf(false) }
     var presetName by remember { mutableStateOf("") }
-    val editable = !cfg.eqLocked && !cfg.bitPerfect
+    val editable = cfg.eqEnabled && !cfg.eqLocked && !cfg.bitPerfect
     if (presetDialog) AlertDialog(
         onDismissRequest = { presetDialog = false },
         title = { Text(if (renaming) "Renomear preset" else "Salvar preset") },
@@ -75,25 +76,32 @@ fun LabsScreen() {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
                         Text("Equalizador", style = OndaType.Body.copy(fontSize = OndaType.CardTitle.fontSize))
-                        Text("Desbloqueie e segure uma banda para arrastar", style = OndaType.Tiny)
+                        Text(when {
+                            cfg.bitPerfect -> "Suspenso no modo bit-perfect"
+                            !cfg.eqEnabled -> "Desligado · ligue para ajustar"
+                            cfg.eqLocked -> "Ajustes bloqueados"
+                            else -> "Segure uma banda e arraste para ajustar"
+                        }, style = OndaType.Tiny)
                     }
-                    OndaSwitch(cfg.eqEnabled, { on -> OndaSettings.updateLabs { it.copy(eqEnabled = on) } })
+                    OndaSwitch(cfg.eqEnabled && !cfg.bitPerfect, { on -> OndaSettings.updateLabs { it.copy(eqEnabled = on) } },enabled=!cfg.bitPerfect)
                 }
+                if(cfg.bitPerfect) TextButton(onClick={OndaSettings.updateLabs{it.copy(bitPerfect=false)}}) { Text("Desativar bit-perfect") }
+                else if(cfg.eqLocked) TextButton(onClick={OndaSettings.updateLabs{it.copy(eqLocked=false)}}) { Text("Desbloquear ajustes") }
                 Row(
                     Modifier.padding(top = 14.dp).horizontalScroll(rememberScrollState()),
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
                     (EqPresets.all + savedPresets).forEach { (name, gains) ->
-                        Chip(name, cfg.preset == name) { if (editable) OndaSettings.editEq(name, if (name in savedPresets) gains else EqPresets.convert(gains, cfg.gains.size)) }
+                        Chip(name, cfg.preset == name,enabled=editable) { OndaSettings.editEq(name, if (name in savedPresets) gains else EqPresets.convert(gains, cfg.gains.size)) }
                     }
-                    if (cfg.preset == EqPresets.CUSTOM) Chip(EqPresets.CUSTOM, true) {}
+                    if (cfg.preset == EqPresets.CUSTOM) Chip(EqPresets.CUSTOM, true,enabled=false) {}
                 }
                 Row(Modifier.padding(top = 12.dp).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    listOf(10,15,31).forEach { bands -> Chip("$bands bandas", cfg.gains.size == bands) {
-                        if (editable) OndaSettings.editEq(EqPresets.CUSTOM, EqPresets.convert(cfg.gains, bands))
+                    listOf(10,15,31).forEach { bands -> Chip("$bands bandas", cfg.gains.size == bands,enabled=editable) {
+                        OndaSettings.editEq(EqPresets.CUSTOM, EqPresets.convert(cfg.gains, bands))
                     } }
                 }
-                ToggleRow("Bloquear ajustes", "Evita alterações acidentais nas bandas e nos presets", cfg.eqLocked) { on ->
+                ToggleRow("Bloquear ajustes", "Bloqueia bandas, presets e graves; a chave de ligar/desligar continua funcionando", cfg.eqLocked) { on ->
                     OndaSettings.updateLabs { it.copy(eqLocked = on) }
                 }
                 EqBands(cfg.gains, cfg.frequencies, enabled = cfg.eqEnabled && editable,
@@ -215,7 +223,7 @@ internal fun EqBands(gains: List<Float>, frequencies: List<Float>, enabled: Bool
         gains.forEachIndexed { i, g ->
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 Text("%.1f".format(java.util.Locale.ROOT, g), style = OndaType.Tiny)
-                Box(Modifier.width(32.dp).height(170.dp).padding(vertical = 10.dp)
+                Box(Modifier.testTag("eq_band_$i").width(32.dp).height(170.dp).padding(vertical = 10.dp)
                     .pointerInput(i, gains.size, enabled) {
                         if (!enabled) return@pointerInput
                         fun db(y: Float) = ((12f - (y / size.height).coerceIn(0f,1f) * 24f) * 2).roundToInt() / 2f

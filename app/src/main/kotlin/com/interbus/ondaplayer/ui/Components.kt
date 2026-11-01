@@ -6,6 +6,10 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.foundation.gestures.draggable
+import androidx.compose.foundation.gestures.rememberDraggableState
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.material3.ripple
 import androidx.compose.foundation.layout.Arrangement
@@ -32,12 +36,18 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
@@ -142,15 +152,16 @@ fun PillButton(text: String, icon: ImageVector?, onClick: () -> Unit, modifier: 
 }
 
 @Composable
-fun Chip(text: String, selected: Boolean, onClick: () -> Unit) {
+fun Chip(text: String, selected: Boolean, enabled: Boolean = true, onClick: () -> Unit) {
     val bg by animateColorAsState(if (selected) OndaColors.Text else Color.Transparent, label = "chip")
     Box(
         Modifier
             .height(36.dp)
+            .alpha(if(enabled) 1f else 0.45f)
             .clip(RoundedCornerShape(50))
             .background(bg)
             .border(1.dp, if (selected) Color.Transparent else Color(0x1AFFFFFF), RoundedCornerShape(50))
-            .clickable(role = Role.Tab, onClick = onClick)
+            .clickable(enabled=enabled, role = Role.Tab, onClick = onClick)
             .padding(horizontal = 16.dp),
         contentAlignment = Alignment.Center,
     ) {
@@ -160,22 +171,30 @@ fun Chip(text: String, selected: Boolean, onClick: () -> Unit) {
 
 @Composable
 fun OndaSwitch(checked: Boolean, onChange: (Boolean) -> Unit, enabled: Boolean = true) {
-    val knob by animateDpAsState(if (checked) 24.dp else 4.dp, label = "knob")
-    val track by animateColorAsState(if (checked) OndaColors.Accent else Color(0xFF2E2E2B), label = "track")
-    Box(
-        Modifier
-            .size(52.dp, 32.dp)
-            .clip(RoundedCornerShape(50))
-            .background(track.copy(alpha = if (enabled) 1f else 0.5f))
-            .clickable(enabled = enabled, role = Role.Switch) { onChange(!checked) },
-    ) {
-        Box(
-            Modifier
-                .padding(start = knob, top = 4.dp)
-                .size(24.dp)
-                .clip(CircleShape)
-                .background(if (checked) OndaColors.AccentInk else OndaColors.Soft),
-        )
+    val currentChecked by rememberUpdatedState(checked)
+    val currentChange by rememberUpdatedState(onChange)
+    val density=LocalDensity.current
+    val direction=if(LocalLayoutDirection.current==LayoutDirection.Rtl) -1f else 1f
+    val threshold=with(density){8.dp.toPx()}
+    var drag by remember { mutableFloatStateOf(0f) }
+    var dragging by remember { mutableStateOf(false) }
+    val target=if(dragging) ((if(checked) 24.dp else 4.dp)+with(density){(drag*direction).toDp()}).coerceIn(4.dp,24.dp)
+        else if(checked) 24.dp else 4.dp
+    val knob by animateDpAsState(target,animationSpec=if(dragging) androidx.compose.animation.core.snap() else androidx.compose.animation.core.tween(120),label="knob")
+    val track by animateColorAsState(if(checked) OndaColors.Accent else Color(0xFF2E2E2B),label="track")
+    Box(Modifier.size(52.dp,48.dp)
+        .toggleable(value=checked,enabled=enabled,role=Role.Switch,onValueChange=onChange)
+        .draggable(state=rememberDraggableState{drag+=it},orientation=Orientation.Horizontal,enabled=enabled,
+            onDragStarted={drag=0f;dragging=true},
+            onDragStopped={
+                val movement=drag*direction
+                if(kotlin.math.abs(movement)>threshold && (movement>0f)!=currentChecked) currentChange(movement>0f)
+                dragging=false;drag=0f
+            }),contentAlignment=Alignment.Center) {
+        Box(Modifier.size(52.dp,32.dp).clip(RoundedCornerShape(50)).background(track.copy(alpha=if(enabled) 1f else 0.5f))) {
+            Box(Modifier.padding(start=knob,top=4.dp).size(24.dp).clip(CircleShape)
+                .background(if(checked) OndaColors.AccentInk else OndaColors.Soft))
+        }
     }
 }
 

@@ -12,8 +12,8 @@ android {
         applicationId = "com.interbus.ondaplayer"
         minSdk = 26
         targetSdk = 36
-        versionCode = 52
-        versionName = "2.0.2-labs-interfaces-experimental"
+        versionCode = 53
+        versionName = "2.0.3-equalizer-fix-experimental"
     }
 
     signingConfigs {
