@@ -191,12 +191,12 @@ class PlaybackService : MediaSessionService() {
             CommandButton.Builder(if (shuffle) CommandButton.ICON_SHUFFLE_ON else CommandButton.ICON_SHUFFLE_OFF)
                 .setDisplayName(if (shuffle) "Aleatório ligado" else "Aleatório")
                 .setSessionCommand(shuffleCommand)
-                .setSlots(CommandButton.SLOT_BACK_SECONDARY)
+                .setSlots(CommandButton.SLOT_BACK_SECONDARY, CommandButton.SLOT_OVERFLOW)
                 .build(),
             CommandButton.Builder(if (liked) CommandButton.ICON_HEART_FILLED else CommandButton.ICON_HEART_UNFILLED)
                 .setDisplayName(if (liked) "Remover das favoritas" else "Favoritar")
                 .setSessionCommand(favoriteCommand)
-                .setSlots(CommandButton.SLOT_FORWARD_SECONDARY)
+                .setSlots(CommandButton.SLOT_FORWARD_SECONDARY, CommandButton.SLOT_OVERFLOW)
                 .build(),
         )
     }
@@ -279,6 +279,7 @@ class PlaybackService : MediaSessionService() {
             when (customCommand.customAction) {
                 ACTION_FAVORITE -> player.currentMediaItem?.mediaId?.toLongOrNull()?.let { UserStore.toggleFavorite(it) }
                 ACTION_SHUFFLE -> player.shuffleModeEnabled = !player.shuffleModeEnabled
+                else -> return Futures.immediateFuture(SessionResult(SessionResult.RESULT_ERROR_NOT_SUPPORTED))
             }
             refreshButtons()
             return Futures.immediateFuture(SessionResult(SessionResult.RESULT_SUCCESS))
@@ -318,3 +319,4 @@ class PlaybackService : MediaSessionService() {
         }
     }
 }
+
