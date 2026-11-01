@@ -58,7 +58,8 @@ function init(){
    await page.setViewportSize(size);await page.waitForTimeout(100);
    const expected=await page.evaluate(()=>window.nativeHomes.at(-1).rect);
    for(let i=0;i<3;i++){
-     await page.locator('#section-files').click();await page.locator('#section-home').click();
+     // Novo Onda: the bar is hidden (one Home, no hotbar); the same buttons still drive navigation.
+     await page.evaluate(()=>document.getElementById('section-files').click());await page.evaluate(()=>document.getElementById('section-home').click());
      await page.waitForTimeout(400);
      assert.deepEqual(await page.evaluate(()=>window.nativeHomes.at(-1).rect),expected,'stable after animated return');
    }
@@ -66,7 +67,7 @@ function init(){
  const transport=await page.evaluate(()=>JSON.stringify(window.commands));
  await page.evaluate(()=>window.__ondaComposeHomeAction('files',''));await page.waitForFunction(()=>!window.nativeHomes.at(-1).active);
  assert.equal(await page.locator('body').getAttribute('data-section'),'files');
- await page.locator('#section-home').click();await page.waitForFunction(()=>window.nativeHomes.at(-1).active);
+ await page.evaluate(()=>document.getElementById('section-home').click());await page.waitForFunction(()=>window.nativeHomes.at(-1).active);
  await page.evaluate(()=>window.__ondaComposeHomeAck(-1,false));assert.equal(await page.locator('body').evaluate(e=>e.classList.contains('compose-home-active')),true);
  assert.equal(await page.locator('#home-screen').evaluate(e=>getComputedStyle(e).visibility),'hidden');
  const geometry=await page.evaluate(()=>window.nativeHomes.at(-1));assert.ok(Math.abs(geometry.rect.y+geometry.rect.height-390)<1);

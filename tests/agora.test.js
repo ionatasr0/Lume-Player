@@ -48,7 +48,7 @@ test('Onda Agora is a Home style wired end to end',()=>{
   assert.match(read('kotlin/com/interbus/ondaplayer/OndaPlayerActivity.kt'),/agora=agora/);
   assert.match(read('assets/www/main-screens.css'),/bottom:calc\(10px \+ var\(--safe-bottom\)\)/,'no chin under the miniplayer');
   // No hotbar in Agora: only the player at the bottom; Configurações and search at the top of the Home.
-  assert.match(read('assets/www/main-screens.css'),/body\[data-home-style="agora"\] #onda-navigation\{display:none!important\}/);
+  assert.match(read('assets/www/main-screens.css'),/body\.native-home-owned\[data-home-style="agora"\] #onda-navigation\{display:none!important\}/);
   assert.match(read('assets/www/android-compose-home.js'),/action==='settings'\)doc\.getElementById\('section-settings'\)/);
   assert.match(read('kotlin/com/interbus/ondaplayer/HomeAgora.kt'),/RoundIcon\("Configurações"/);
 });

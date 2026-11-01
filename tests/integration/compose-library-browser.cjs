@@ -44,7 +44,7 @@ function init(){
  const seed=Array.from({length:210},(_,i)=>({id:'lib-'+i,title:'Faixa '+String(i).padStart(3,'0'),artist:'Artista '+i%7,album:'Álbum '+i%12,fileName:i+'.flac',fileSize:1024*1024,lastModified:2000,contentHash:'compose-'+i,kind:'audio',format:'FLAC',mime:'audio/flac',duration:180,nativeSource:{provider:'mediastore',uri:'content://media/external_primary/audio/media/'+i,volume:'external_primary'},storageVersion:3,availability:'available'}));
  await page.evaluate(items=>{__ondaLibraryEvent({requestId:'catalog-auto',type:'batch',items});__ondaLibraryEvent({requestId:'catalog-auto',type:'done',examined:items.length});},seed);
  await page.waitForFunction(()=>Number(document.getElementById('all-count').textContent)>=210);
- await page.locator('#section-files').click();await page.waitForFunction(()=>document.body.classList.contains('compose-library-active'));
+ await page.evaluate(()=>document.getElementById('section-files').click());await page.waitForFunction(()=>document.body.classList.contains('compose-library-active'));
  const current=()=>page.evaluate(()=>nativeLibraries.filter(v=>v.active).at(-1));
  const send=async(type,key,extra={})=>{await page.evaluate(({type,key,extra})=>{const v=nativeLibraries.filter(v=>v.active).at(-1);return __ondaComposeLibraryAction(JSON.stringify({generation:v.generation,type,key,...extra}));},{type,key,extra});await page.waitForTimeout(100);};
  let v=await current();assert.equal(v.hub,true);assert.deepEqual(v.categories.map(c=>c.key),['all','albums','artists','playlists','favorites','videos']);assert.equal(v.colors.length,9);
@@ -103,10 +103,10 @@ function init(){
  assert.equal(await page.evaluate(()=>nativeMinis.at(-1).active),true);assert.equal(await page.evaluate(()=>nativeMinis.at(-1).video),false);
  await page.evaluate(()=>{const n=document.getElementById('settings-animations');n.checked=true;n.dispatchEvent(new Event('change'));document.getElementById('section-home').click()});await page.waitForTimeout(100);
  const home=await page.evaluate(()=>nativeHomes.at(-1));assert.equal(home.active,true);assert.equal(home.transition.to,'home');assert.equal(home.transition.motion,true);
- await page.locator('#section-files').click();await page.waitForTimeout(100);v=await current();assert.equal(v.transition.to,'files');assert.equal(v.transition.motion,true);assert.notEqual(v.transition.id,home.transition.id);
+ await page.evaluate(()=>document.getElementById('section-files').click());await page.waitForTimeout(100);v=await current();assert.equal(v.transition.to,'files');assert.equal(v.transition.motion,true);assert.notEqual(v.transition.id,home.transition.id);
  await page.evaluate(()=>__ondaComposeLibraryAck(-1,false));assert.equal(await page.locator('body').evaluate(n=>n.classList.contains('compose-library-active')),true);
  assert.equal(await page.locator('#settings-compose-library').count(),0);
- await page.evaluate(()=>localStorage.setItem('onda:library-compose','off'));await page.reload();await page.waitForTimeout(400);await page.locator('#section-files').click();await page.waitForFunction(()=>nativeLibraries.some(v=>v.active));
+ await page.evaluate(()=>localStorage.setItem('onda:library-compose','off'));await page.reload();await page.waitForTimeout(400);await page.evaluate(()=>document.getElementById('section-files').click());await page.waitForFunction(()=>nativeLibraries.some(v=>v.active));
  assert.equal(await page.evaluate(()=>nativeLibraries.filter(v=>v.active).at(-1).active),true);
  await page.evaluate(()=>__ondaComposeLibraryFailed());assert.equal(await page.locator('#library').evaluate(n=>getComputedStyle(n).visibility),'visible');
  assert.deepEqual(errors,[]);
