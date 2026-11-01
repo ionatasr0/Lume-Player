@@ -44,6 +44,7 @@ kotlin {
 }
 
 dependencies {
+    implementation project(':onda-audio-api')
     // Only Labs depends on the native decoder; Standard packages no JNI/libFLAC library.
     labsImplementation project(':onda-flac-native')
     implementation 'org.jetbrains.kotlinx:kotlinx-coroutines-android:1.10.2'
