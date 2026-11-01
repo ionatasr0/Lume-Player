@@ -45,7 +45,7 @@ import org.json.JSONObject
 import kotlin.math.roundToInt
 
 /** Single content viewport. WebView retains chrome, all routes and the single audio session. */
-class ComposeHomeHost(private val activity: ComponentActivity, root: FrameLayout, private val web: WebView) {
+class ComposeHomeHost(private val activity: ComponentActivity, root: FrameLayout, private val web: WebView, private val dispatch: java.util.function.Consumer<String>? = null) {
     private var model by mutableStateOf<JSONObject?>(null)
     private var onContentReady: Runnable? = null
     private var contentReadySent = false
@@ -80,7 +80,7 @@ class ComposeHomeHost(private val activity: ComponentActivity, root: FrameLayout
                 }
             }) {
                 if(failed)Column(Modifier.fillMaxSize().background(Color.Black).padding(24.dp),verticalArrangement=Arrangement.Center){PlayerText("Não foi possível carregar a Home",Color.White,18);PlayerToolButton("Tentar novamente",Color.White){action("retry")}}
-                else model?.let { value -> Home(value, presentationActive, agoraNav, lists, ::action) }
+                else model?.let { value -> Home(value, presentationActive, agoraNav, lists, { dispatch?.accept(it) }, ::action) }
             }
         }
     }
@@ -150,7 +150,7 @@ private fun color(raw: String): Color {
  * Novo Onda: the only Home. The day and the greeting at the top (search and Configurações beside them), then
  * Músicas/Artistas/Álbuns and the cards. Lists open inside the Home; Android back closes them first.
  */
-@Composable internal fun Home(data: JSONObject, active: Boolean = true, nav: AgoraNav = remember { AgoraNav() }, lists: AgoraLists = AgoraLists { _, _, _, done -> done(null) }, action: (String,String)->Unit) {
+@Composable internal fun Home(data: JSONObject, active: Boolean = true, nav: AgoraNav = remember { AgoraNav() }, lists: AgoraLists = AgoraLists { _, _, _, done -> done(null) }, dispatch: (String) -> Unit = {}, action: (String,String)->Unit) {
     val colors = data.getJSONArray("colors")
     val palette = remember(colors.toString()) { (0 until colors.length()).map { color(colors.getString(it)) } }
     val scroll = rememberScrollState()
@@ -178,7 +178,10 @@ private fun color(raw: String): Color {
                 .using(androidx.compose.animation.SizeTransform(clip = false))
         }, label = "Agora page") { shown ->
             if (shown == null) Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                AgoraTop(agora.optString("name"), active, palette, onSearch = { nav.push(AgoraPage("search")) }, onSettings = { action("settings", "") })
+                // Audio Lab switch: read from the engine when the Home shows up; flipped optimistically on tap.
+                var labOn by remember { mutableStateOf(AgoraAudioLab.isOn(context)) }
+                LaunchedEffect(active) { if (active) labOn = AgoraAudioLab.isOn(context) }
+                AgoraTop(agora.optString("name"), active, palette, labOn, onLab = { on -> labOn = on; AgoraAudioLab.set(context, on, dispatch) }, onSearch = { nav.push(AgoraPage("search")) }, onSettings = { action("settings", "") })
                 HomeAgora(agora, data, palette, motion, active, nav, layout, action)
             } else if (shown.kind == "organize") AgoraOrganizer(shown, palette, nav, layout)
             else AgoraPageView(shown, palette, nav, lists, stamp, action)

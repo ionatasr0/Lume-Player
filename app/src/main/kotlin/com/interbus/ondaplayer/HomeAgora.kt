@@ -86,7 +86,7 @@ internal object AgoraStore {
     /** Sections of the Home, top to bottom (Organizar o Início can reorder and hide them). */
     const val SECTIONS_KEY = "agoraSections"
     const val LIBRARY_OPEN = "agoraLibraryOpen"
-    val SECTION_IDS = listOf("audio", "library", "cards", "folders", "labs")
+    val SECTION_IDS = listOf("sua", "library", "cards", "folders", "labs")
     data class Section(val id: String, val on: Boolean)
     val SECTIONS_DEFAULT = SECTION_IDS.map { Section(it, true) }
     fun cleanSections(raw: String?): List<Section> {
@@ -137,6 +137,30 @@ internal class AgoraLayout(private val context: Context) {
     fun updateLibraryOpen(v: Boolean) { libraryOpen = v; AgoraStore.setLibraryOpen(context, v) }
     fun reset() { updateSections(AgoraStore.SECTIONS_DEFAULT); updateCards(AgoraStore.CARDS_DEFAULT); updateLibraryOpen(false) }
 }
+/** Audio Lab on/off from the Home's top switch: the same path as Configurações › Equalizador. */
+internal object AgoraAudioLab {
+    fun isOn(c: Context): Boolean = runCatching { JSONObject(PlaybackService.audioLabSnapshot(c)).optBoolean("enabled") }.getOrDefault(false)
+    fun set(c: Context, on: Boolean, dispatch: (String) -> Unit) {
+        val snap = runCatching { JSONObject(PlaybackService.audioLabSnapshot(c)) }.getOrDefault(JSONObject())
+        val config = if (snap.optBoolean("pro")) LabConfig.pro(snap) else LabConfig.basic(snap)
+        if (config.enabled != on) dispatch(JSONObject().put("action", "audioLab").put("settings", config.copy(enabled = on).json()).toString())
+        OndaSettings.set(c, OndaSettings.EQUALIZER.name, if (on) "lab" else "off")
+    }
+}
+/** Sua Onda on the Home: time listened this week and the most played song (from the native listening history). */
+internal data class AgoraWeek(val totalMs: Long, val title: String, val artist: String, val id: String, val plays: Long, val days: List<Long>)
+internal fun agoraWeek(report: JSONObject?): AgoraWeek? {
+    if (report == null || report.has("error")) return null
+    val top = report.optJSONArray("tracks")?.optJSONObject(0)
+    val series = report.optJSONArray("series")
+    val days = (0 until (series?.length() ?: 0)).map { series!!.optJSONObject(it)?.optLong("ms") ?: 0L }.takeLast(7)
+    return AgoraWeek(report.optLong("totalMs"), top?.optString("title").orEmpty(), top?.optString("artist").orEmpty(), top?.optString("id").orEmpty(), top?.optLong("plays") ?: 0, days)
+}
+internal fun agoraDuration(ms: Long): String {
+    val minutes = ms / 60000; val h = minutes / 60; val m = minutes % 60
+    return when { h > 0 && m > 0 -> "$h h $m min"; h > 0 -> "$h h"; else -> "$m min" }
+}
+
 /** Page margins of the Home. Rows of cards ignore them and slide to the screen edges. */
 internal val LocalAgoraInset = compositionLocalOf { 20.dp to 20.dp }
 @Composable internal fun Modifier.agoraBleed(): Modifier {
@@ -234,13 +258,24 @@ private fun cardMeta(id: String, data: JSONObject): String {
 private const val SETTINGS_ICON = "M4 7h9M19 7h1M4 17h3M13 17h7M16 4.5a2.5 2.5 0 1 1 0 5 2.5 2.5 0 0 1 0-5zM10 14.5a2.5 2.5 0 1 1 0 5 2.5 2.5 0 0 1 0-5z"
 
 /** Top of the Home: the day and the greeting where the logo used to be; search and Configurações on the right. */
-@Composable internal fun AgoraTop(name: String, visible: Boolean, palette: List<Color>, onSearch: () -> Unit, onSettings: () -> Unit) {
-    val text = palette[1]; val surface = palette[2]; val border = palette[4]; val muted = palette[9]
+@Composable internal fun AgoraTop(name: String, visible: Boolean, palette: List<Color>, labOn: Boolean = false, onLab: (Boolean) -> Unit = {}, onSearch: () -> Unit, onSettings: () -> Unit) {
+    val text = palette[1]; val surface = palette[2]; val border = palette[4]; val muted = palette[9]; val brand = palette[5]
     val clock = rememberAgoraClock(visible)
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         Column(Modifier.weight(1f).padding(top = 2.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             AText(clock.first, muted, 12, FontWeight.Bold, spacing = 2f)
             AText(HomeGreeting.title(name, clock.second), text, 32, title = true, lines = 2, modifier = Modifier.semantics { heading() })
+        }
+        // Audio Lab switch: the equalizer on and off in one tap, without leaving the Home.
+        val knob by animateFloatAsState(if (labOn) 1f else 0f, tween(180), label = "Audio Lab switch")
+        Row(Modifier.height(44.dp).clip(RoundedCornerShape(22.dp)).background(if (labOn) brand.copy(alpha = .14f) else surface).border(1.dp, if (labOn) brand.copy(alpha = .6f) else border, RoundedCornerShape(22.dp))
+            .semantics { selected = labOn; contentDescription = if (labOn) "Audio Lab ligado" else "Audio Lab desligado" }
+            .clickable(role = Role.Switch, onClickLabel = if (labOn) "Desligar o Audio Lab" else "Ligar o Audio Lab") { onLab(!labOn) }
+            .padding(start = 10.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            PlGlyph("M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M16 4v4M10 10v4M18 16v4", if (labOn) brand else text, 18.dp, 2.2f)
+            Box(Modifier.size(34.dp, 20.dp).clip(RoundedCornerShape(10.dp)).background(if (labOn) brand else border).padding(2.dp)) {
+                Box(Modifier.offset(x = 14.dp * knob).size(16.dp).clip(CircleShape).background(Color.White))
+            }
         }
         RoundIcon("Pesquisar", PlIcons.SEARCH, surface, border, text, onSearch)
         RoundIcon("Configurações", SETTINGS_ICON, surface, border, text, onSettings)
@@ -255,12 +290,19 @@ private val FOLDER_TINTS = listOf(0xffE9B44C to 0xff1A1206, 0xffC5F06A to 0xff10
     val playing = data.optJSONObject("current")?.optBoolean("playing") == true
     Column {
         AgoraWave(brand, moving = playing && motion && visible, height = 48.dp)
-        for (section in layout.sections.filter { it.on }) when (section.id) {
-            "audio" -> AgoraAudio(data, palette, action)
-            "library" -> AgoraLibraryRow(data, palette, motion, nav, layout, action)
-            "cards" -> AgoraCards(data, palette, motion, nav, layout, action)
-            "folders" -> AgoraFolders(root, palette, motion, action)
-            "labs" -> AgoraLabs(root, palette, action)
+        // Entrance: the sections rise in one after another (a single animation for the whole Home; nothing runs after).
+        val enter = remember { androidx.compose.animation.core.Animatable(if (motion) 0f else 1f) }
+        LaunchedEffect(Unit) { if (motion) enter.animateTo(1f, tween(560, easing = FastOutSlowInEasing)) }
+        layout.sections.filter { it.on }.forEachIndexed { i, section ->
+            Box(Modifier.graphicsLayer { val t = ((enter.value - i * .1f) / .6f).coerceIn(0f, 1f); alpha = t; translationY = (1f - t) * 28.dp.toPx() }) {
+                Column { when (section.id) {
+                    "sua" -> AgoraSuaOnda(data, palette, visible, action)
+                    "library" -> AgoraLibraryRow(data, palette, motion, nav, layout, action)
+                    "cards" -> AgoraCards(data, palette, motion, nav, layout, action)
+                    "folders" -> AgoraFolders(root, palette, motion, action)
+                    "labs" -> AgoraLabs(root, palette, action)
+                } }
+            }
         }
         // Always reachable, even with every section hidden: a clear card, not a hidden link.
         Row(Modifier.padding(top = 28.dp).fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(brand.copy(alpha = .08f)).border(1.5.dp, brand.copy(alpha = .55f), RoundedCornerShape(22.dp))
@@ -408,50 +450,41 @@ private val FOLDER_TINTS = listOf(0xffE9B44C to 0xff1A1206, 0xffC5F06A to 0xff10
     }
 }
 
-/**
- * Audio Lab, first on the Início: the sound of the Onda in one card. The equalizer state, the engine and the quality
- * of the song that is playing; one tap opens the Audio Lab Pro.
- */
-@Composable private fun AgoraAudio(data: JSONObject, palette: List<Color>, action: (String, String) -> Unit) {
+/** Sua Onda: hours listened this week, the most played song and the week in small bars. Opens the Sua Onda page. */
+@Composable private fun AgoraSuaOnda(data: JSONObject, palette: List<Color>, visible: Boolean, action: (String, String) -> Unit) {
     val context = LocalContext.current
-    val brand = Color(0xffC5F06A); val ink = Color(0xff0F1A08)
-    val eqOn = OndaSettings.choice(context, OndaSettings.EQUALIZER) == "lab"
-    val pulse = OndaFlavor.NAME == "labs" && OndaSettings.choice(context, OndaSettings.DECODER) == "pulse"
-    val now = data.optJSONObject("current")
-    val format = now?.optString("format").orEmpty(); val quality = now?.optString("quality").orEmpty()
-    val lossless = format in setOf("FLAC", "ALAC", "WAV", "AIFF", "APE", "WV", "DSF", "DFF")
-    Column(Modifier.padding(top = 12.dp).fillMaxWidth().clip(RoundedCornerShape(28.dp))
-        .background(Brush.linearGradient(listOf(Color(0xff26401A), Color(0xff121F0D), Color(0xff0A0F07))))
-        .border(1.dp, brand.copy(alpha = .25f), RoundedCornerShape(28.dp))
-        .clickable(role = Role.Button, onClickLabel = "Abrir o Audio Lab") { action("agora-card", "pro") }.padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        Row(verticalAlignment = Alignment.Top) {
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                AText("O SOM DO ONDA", brand, 11, FontWeight.Bold, spacing = 2f)
-                AText("Audio Lab", Color.White, 32, title = true, modifier = Modifier.semantics { heading() })
-                AText((if (eqOn) "Equalizador ligado" else "Equalizador desligado") + " · " + (if (pulse) "Onda Pulse Engine" else "Media3"), Color.White.copy(alpha = .75f), 13, FontWeight.Normal, lines = 2)
+    val text = palette[1]; val surface = palette[2]; val surface2 = palette[3]; val border = palette[4]; val brand = palette[5]; val muted = palette[9]
+    var week by remember { mutableStateOf<AgoraWeek?>(null) }
+    val current = data.optJSONObject("current")?.optString("id").orEmpty()
+    // Read when the Home shows up and when the song changes: no timers.
+    LaunchedEffect(visible, current) { if (visible) week = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { agoraWeek(runCatching { ListeningStats.get(context).report("week") }.getOrNull()) } }
+    val w = week
+    Column(Modifier.padding(top = 12.dp).fillMaxWidth().clip(RoundedCornerShape(26.dp)).background(surface).border(1.dp, border, RoundedCornerShape(26.dp))
+        .clickable(role = Role.Button, onClickLabel = "Abrir Sua Onda") { action("sua", "") }.padding(18.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        Row(verticalAlignment = Alignment.Bottom) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                AText("SUA ONDA · ESTA SEMANA", brand, 11, FontWeight.Bold, spacing = 1.5f)
+                AText(if (w == null || w.totalMs < 60000) "Comece a ouvir" else agoraDuration(w.totalMs), text, 30, title = true)
+                AText(if (w == null || w.totalMs < 60000) "Suas horas aparecem aqui." else "escutadas", muted, 13, FontWeight.Normal)
             }
-            // A small equalizer: the bars stand still (decoration only, no animation cost).
-            Canvas(Modifier.size(64.dp, 56.dp)) {
-                val gains = listOf(.45f, .7f, .9f, .6f, .4f, .55f, .8f)
-                val w = size.width / (gains.size * 2 - 1)
-                gains.forEachIndexed { i, g -> val h = size.height * g
-                    drawRoundRect(if (eqOn) brand else Color.White.copy(alpha = .3f), topLeft = androidx.compose.ui.geometry.Offset(i * 2 * w, size.height - h),
-                        size = androidx.compose.ui.geometry.Size(w, h), cornerRadius = CornerRadius(w / 2)) }
+            val days = w?.days.orEmpty()
+            if (days.isNotEmpty()) Canvas(Modifier.size(84.dp, 48.dp)) {
+                val max = (days.maxOrNull() ?: 0L).coerceAtLeast(1L); val n = 7; val bw = size.width / (n * 2 - 1)
+                val padded = List(n - days.size) { 0L } + days
+                padded.forEachIndexed { i, v -> val h = (size.height * v / max).coerceAtLeast(4.dp.toPx())
+                    drawRoundRect(if (i == n - 1) brand else text.copy(alpha = .25f), topLeft = androidx.compose.ui.geometry.Offset(i * 2 * bw, size.height - h),
+                        size = androidx.compose.ui.geometry.Size(bw, h), cornerRadius = CornerRadius(bw / 2)) }
             }
         }
-        if (now != null) Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Color.White.copy(alpha = .07f)).padding(horizontal = 12.dp, vertical = 10.dp),
-            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        if (w != null && w.title.isNotBlank()) Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(surface2).padding(10.dp),
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            AgoraArt(w.id, 48.dp, RoundedCornerShape(12.dp), border, text)
             Column(Modifier.weight(1f)) {
-                AText("TOCANDO AGORA", Color.White.copy(alpha = .6f), 10, FontWeight.Bold, spacing = 1.5f)
-                AText(now.optString("title"), Color.White, 14, FontWeight.Bold)
+                AText("MAIS ESCUTADA", muted, 10, FontWeight.Bold, spacing = 1.5f)
+                AText(w.title, text, 15, FontWeight.Bold)
+                AText(w.artist + if (w.plays > 0) " · ${w.plays} ${if (w.plays == 1L) "vez" else "vezes"}" else "", muted, 12, FontWeight.Normal)
             }
-            if (format.isNotEmpty() || quality.isNotEmpty()) Box(Modifier.clip(RoundedCornerShape(12.dp)).background(if (lossless) brand else Color.White.copy(alpha = .14f)).padding(horizontal = 10.dp, vertical = 6.dp)) {
-                AText(listOf(format, quality).filter { it.isNotEmpty() }.joinToString(" · "), if (lossless) ink else Color.White, 12, FontWeight.Bold)
-            }
-        }
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            Pill("Abrir Audio Lab", brand, ink, 46.dp, modifier = Modifier.weight(1f), click = { action("agora-card", "pro") })
-            Pill("Onda Labs", Color.White.copy(alpha = .1f), Color.White, 46.dp, click = { action("labs", "") })
+            PlGlyph(PlIcons.CHEVRON, muted, 18.dp, 2f)
         }
     }
 }
@@ -501,7 +534,7 @@ private val FOLDER_TINTS = listOf(0xffE9B44C to 0xff1A1206, 0xffC5F06A to 0xff10
 @Composable internal fun AgoraOrganizer(page: AgoraPage, palette: List<Color>, nav: AgoraNav, layout: AgoraLayout) {
     val text = palette[1]; val surface = palette[2]; val surface2 = palette[3]; val border = palette[4]; val brand = palette[5]; val onBrand = palette[6]; val muted = palette[9]
     var picked by rememberSaveable(page) { mutableStateOf(page.key) }
-    val names = mapOf("audio" to ("Audio Lab" to "O som do Onda: equalizador e qualidade"), "library" to ("Músicas, Artistas, Álbuns" to "Abre e fecha tocando na aba"), "cards" to ("Navegar" to "Os cartões coloridos"),
+    val names = mapOf("sua" to ("Sua Onda" to "Horas escutadas e a mais tocada"), "library" to ("Músicas, Artistas, Álbuns" to "Abre e fecha tocando na aba"), "cards" to ("Navegar" to "Os cartões coloridos"),
         "folders" to ("Pastas favoritas" to "As pastas com estrela"), "labs" to ("Onda Labs" to "O destaque dos experimentos"))
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {

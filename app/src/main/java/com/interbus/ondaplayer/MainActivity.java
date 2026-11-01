@@ -190,7 +190,7 @@ public final class MainActivity extends androidx.activity.ComponentActivity {
     // Hotbar em Compose, logo acima da WebView e abaixo das outras telas nativas: Início, Pastas e Biblioteca já
     // deixam o recorte da barra livre (desenho e toque), e os painéis delas cobrem a barra como antes.
     composeHotbar=new ComposeHotbarHost(this,root,web,()->{if(composeSuaOnda!=null)composeSuaOnda.open("{}");});
-    composeHome=new ComposeHomeHost(this,root,web);
+    composeHome=new ComposeHomeHost(this,root,web,json->new Bridge().command(json));
     composeHome.setOnContentReady(()->startup.homeReady());
     composeLibrary=new ComposeLibraryHost(this,root,web);
     composePastas=new ComposePastasHost(this,root,web,explorer,libraryEngine,id->new Bridge().explorerPermission(id),id->new Bridge().explorerChooseTree(id));

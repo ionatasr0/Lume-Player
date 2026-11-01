@@ -63,8 +63,12 @@ class SettingsV2RulesTest {
         val nav = AgoraNav(); assertFalse(nav.pop()); nav.push(AgoraPage("artist", "x")); nav.push(AgoraPage("album", "y"))
         assertEquals("album", nav.top?.kind); assertTrue(nav.pop()); assertEquals("artist", nav.top?.kind)
         assertEquals("SÁBADO · 20:47", agoraEyebrow(java.time.LocalDateTime.of(2026, 10, 31, 20, 47)))
+        assertEquals("6 h 40 min", agoraDuration(24_000_000)); assertEquals("2 h", agoraDuration(7_200_000)); assertEquals("5 min", agoraDuration(300_000))
+        val week = agoraWeek(org.json.JSONObject("""{"totalMs":24000000,"tracks":[{"id":"t1","title":"Until I Know","artist":"Panchiko","plays":12}],"series":[{"ms":1},{"ms":2}]}"""))!!
+        assertEquals("Until I Know", week.title); assertEquals(12L, week.plays); assertEquals(listOf(1L, 2L), week.days)
+        assertNull(agoraWeek(org.json.JSONObject("""{"error":"unavailable"}""")))
         // Organizar o Início: unknown/duplicate sections dropped; missing ones come back visible at their default place.
-        assertEquals(listOf("audio" to true, "library" to true, "labs" to false, "folders" to true, "cards" to true),
+        assertEquals(listOf("sua" to true, "library" to true, "labs" to false, "folders" to true, "cards" to true),
             AgoraStore.cleanSections("""[{"id":"labs","on":false},{"id":"cards"},{"id":"x"},{"id":"cards","on":false}]""").map { it.id to it.on })
         assertEquals(AgoraStore.SECTIONS_DEFAULT, AgoraStore.cleanSections("nope"))
         assertEquals(listOf("b", "a", "c"), AgoraStore.moved(listOf("a", "b", "c"), 1, -1))

@@ -267,3 +267,12 @@ Daqui em diante o Onda tem um Início só, o Agora. Os estilos Pastas, Clássico
   - "Organizar" virou um botão com contorno verde, ao lado de Navegar.
   - No fim do Início há um cartão "Organizar o Início" que explica o que dá para mudar.
   - Seções novas entram no lugar padrão delas, não no fim.
+- **Chave do Audio Lab no topo:**
+  - Uma chave ao lado de Pesquisar liga e desliga o Audio Lab sem sair do Início.
+  - Usa o mesmo caminho de Configurações › Equalizador: manda o comando `audioLab` e grava `equalizer`.
+  - Ao entrar no Início, ela lê o estado real do motor.
+- **Sua Onda no lugar do cartão do Audio Lab:**
+  - Mostra as horas escutadas na semana, a música mais escutada (com capa e quantas vezes) e a semana em barrinhas.
+  - Tocar abre a página Sua Onda.
+  - Os dados vêm do histórico nativo (`ListeningStats`). Eles são lidos quando o Início aparece e quando a música muda, sem timer.
+- **Entrada:** as seções do Início sobem uma depois da outra (uma animação só, 560 ms). Com menos movimento, aparecem direto.

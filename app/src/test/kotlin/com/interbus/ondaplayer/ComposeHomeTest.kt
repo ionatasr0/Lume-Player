@@ -55,9 +55,9 @@ class ComposeHomeTest {
         // Highlights: favorite folders and Onda Labs.
         ui.onNodeWithText("Rock 2000").performScrollTo().performClick()
         assertEquals("folder" to "device/rock",actions.last())
-        // Audio Lab comes first and opens the Audio Lab Pro.
-        ui.onNodeWithText("Abrir Audio Lab").performScrollTo().performClick()
-        assertEquals("agora-card" to "pro",actions.last())
+        // Sua Onda comes first and opens the Sua Onda page.
+        ui.onNodeWithText("SUA ONDA · ESTA SEMANA").performScrollTo().performClick()
+        assertEquals("sua" to "",actions.last())
         ui.onNodeWithText("Abrir o Labs").performScrollTo().performClick()
         assertEquals("labs" to "",actions.last())
         // The card "Todas as músicas" opens a list inside the Home; back closes it.
@@ -84,7 +84,12 @@ class ComposeHomeTest {
         val actions=mutableListOf<Pair<String,String>>();val nav=AgoraNav()
         val lists=AgoraLists{kind,_,_,done->done(JSONObject("""{"kind":"$kind","title":"Playlists","subtitle":"0 playlists","total":0,"playable":false,"items":[]}"""))}
         val json=JSONObject("""{"colors":$colors,"motion":false,"header":{"top":20},"folders":[],"chips":[],"agora":$agora}""")
-        ui.runOnIdle {ui.activity.findViewById<ComposeView>(R.id.onda_compose_lab).setContent {Home(json,true,nav,lists){a,k->actions.add(a to k)}}}
+        val dispatched=mutableListOf<String>()
+        ui.runOnIdle {ui.activity.findViewById<ComposeView>(R.id.onda_compose_lab).setContent {Home(json,true,nav,lists,{dispatched+=it}){a,k->actions.add(a to k)}}}
+        // The Audio Lab switch at the top turns the equalizer on, like Configurações › Equalizador.
+        ui.onNodeWithContentDescription("Audio Lab desligado").performClick()
+        ui.onNodeWithContentDescription("Audio Lab ligado").assertExists()
+        ui.runOnIdle {assertTrue(dispatched.last().contains("\"action\":\"audioLab\""));assertEquals("lab",OndaSettings.choice(androidx.test.core.app.ApplicationProvider.getApplicationContext(),OndaSettings.EQUALIZER))}
         ui.onNodeWithText("Organizar").performClick()
         ui.onNodeWithText("Organizar o Início").assertExists()
         ui.onNodeWithContentDescription("Subir Navegar").performClick()
@@ -94,7 +99,7 @@ class ComposeHomeTest {
         ui.onNodeWithContentDescription("Mover para trás").performScrollTo().performClick()
         val context=androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>()
         ui.runOnIdle {
-            assertEquals(listOf("audio","cards","library","folders","labs"),AgoraStore.sections(context).map{it.id})
+            assertEquals(listOf("sua","cards","library","folders","labs"),AgoraStore.sections(context).map{it.id})
             assertEquals(listOf("flac","recentes"),AgoraStore.cards(context))
         }
         ui.onNodeWithText("Concluir").performScrollTo().performClick()
