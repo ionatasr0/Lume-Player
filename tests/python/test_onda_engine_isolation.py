@@ -1,5 +1,6 @@
-"""Guardrails for the new native playback module; can run without Android SDK."""
+"""Guardrails for the standalone Kotlin audio runtime. Runs without Android SDK."""
 from pathlib import Path
+import re
 import unittest
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -19,20 +20,19 @@ class AudioEngineIsolationTest(unittest.TestCase):
         for directory in (ENGINE, API, SMOKE):
             for path in directory.rglob('*.kt'):
                 source = path.read_text(encoding='utf-8')
-                # Documentation and UI strings may mention retired classes.
-                # Reject actual Kotlin usage/imports instead of substring matches.
-                statements = '\\n'.join(
+                # Check code references, not comments or human-readable UI labels.
+                statements = '\n'.join(
                     line.split('//', 1)[0] for line in source.splitlines()
                     if not line.lstrip().startswith(('*', '/*', '//'))
                 )
                 for name in banned:
-                    import re
-                    self.assertIsNone(re.search(r'\\b' + name + r'\\s*(?:\\.|\\(|::)', statements),
+                    reference = r'\b' + name + r'\s*(?:\.|\(|::)'
+                    self.assertIsNone(re.search(reference, statements),
                                       f'{path}: unexpected legacy dependency {name}')
 
     def test_native_jni_new_namespace_symbols(self):
-        cpp = (ROOT / 'onda-flac-native' / 'src' / 'main' / 'cpp')
-        for symbol in ('OndaFlacNativeBridge_version','OndaFlacNativeBridge_decode'):
+        cpp = ROOT / 'onda-flac-native' / 'src' / 'main' / 'cpp'
+        for symbol in ('OndaFlacNativeBridge_version', 'OndaFlacNativeBridge_decode'):
             self.assertIn('Java_com_interbus_ondaplayer_audio_engine_' + symbol,
                           (cpp / 'onda_flac_jni.cpp').read_text())
         for symbol in ('create', 'decode', 'sampleIndex', 'release'):
