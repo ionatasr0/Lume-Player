@@ -57,7 +57,13 @@ sealed interface Route {
     data object Search : Route
 }
 
-class OndaNav(val open: (Route) -> Unit, val back: () -> Unit, val openPlayer: () -> Unit, val openTab: (com.interbus.ondaplayer.data.OndaTab) -> Unit)
+class OndaNav(
+    val open: (Route) -> Unit,
+    val back: () -> Unit,
+    val openPlayer: () -> Unit,
+    val openTab: (com.interbus.ondaplayer.data.OndaTab) -> Unit,
+    val openQueue: () -> Unit,
+)
 
 val LocalNav = staticCompositionLocalOf<OndaNav> { error("sem navegação") }
 
@@ -198,6 +204,7 @@ fun TrackRow(
     index: Int,
     leading: TrackLeading = TrackLeading.Cover,
     extraMenu: List<Pair<String, () -> Unit>> = emptyList(),
+    origin: String = "",
 ) {
     val now = Playback.now
     val playing = now?.id == track.id
@@ -208,7 +215,7 @@ fun TrackRow(
             .padding(horizontal = 12.dp)
             .clip(RoundedCornerShape(16.dp))
             .background(if (playing) Color(0x14FFFFFF) else Color.Transparent)
-            .clickable { Playback.play(queue, index) }
+            .clickable { Playback.play(queue, index, from = origin) }
             .padding(start = 8.dp, top = 8.dp, bottom = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {

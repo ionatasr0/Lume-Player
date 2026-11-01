@@ -31,6 +31,7 @@ data class Track(
     val folderName: String,
     val mimeType: String,
     val dateAdded: Long,
+    val dataPath: String = "",
 ) {
     val uri: Uri get() = ContentUris.withAppendedId(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, id)
     val artUri: Uri get() = albumArtUri(albumId)
@@ -204,6 +205,7 @@ object LibraryRepository {
                     folderName = File(parent).name.ifEmpty { "Armazenamento" },
                     mimeType = c.getString(iMime).orEmpty(),
                     dateAdded = c.getLong(iAdded),
+                    dataPath = data,
                 )
             }
         }

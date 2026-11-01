@@ -52,6 +52,7 @@ fun OndaApp(onRequestPermission: () -> Unit) {
     var chosenTab by rememberSaveable { mutableStateOf(OndaTab.Inicio) }
     val stack = remember { mutableStateListOf<Route>() }
     var playerOpen by rememberSaveable { mutableStateOf(false) }
+    var queueOpen by rememberSaveable { mutableStateOf(false) }
 
     // Se a aba atual for escondida nos ajustes, mostra o Início.
     val tab = if (chosenTab in tabsCfg.visible) chosenTab else OndaTab.Inicio
@@ -60,6 +61,7 @@ fun OndaApp(onRequestPermission: () -> Unit) {
         OndaNav(
             open = { r ->
                 playerOpen = false
+                queueOpen = false
                 if (stack.lastOrNull() != r) stack.add(r)
             },
             back = { if (stack.isNotEmpty()) stack.removeAt(stack.lastIndex) },
@@ -68,11 +70,13 @@ fun OndaApp(onRequestPermission: () -> Unit) {
                 stack.clear()
                 chosenTab = t
             },
+            openQueue = { queueOpen = true },
         )
     }
 
-    BackHandler(enabled = playerOpen || stack.isNotEmpty() || tab != OndaTab.Inicio) {
+    BackHandler(enabled = queueOpen || playerOpen || stack.isNotEmpty() || tab != OndaTab.Inicio) {
         when {
+            queueOpen -> queueOpen = false
             playerOpen -> playerOpen = false
             stack.isNotEmpty() -> stack.removeAt(stack.lastIndex)
             else -> chosenTab = OndaTab.Inicio
@@ -149,7 +153,15 @@ fun OndaApp(onRequestPermission: () -> Unit) {
                 enter = slideInVertically(tween(320)) { it } + fadeIn(tween(200)),
                 exit = slideOutVertically(tween(260)) { it } + fadeOut(tween(200)),
             ) {
-                PlayerScreen((libState as? LibraryState.Ready)?.library) { playerOpen = false }
+                PlayerScreen((libState as? LibraryState.Ready)?.library, onClose = { playerOpen = false }, onOpenQueue = { queueOpen = true })
+            }
+
+            AnimatedVisibility(
+                visible = queueOpen && hasMusic,
+                enter = slideInVertically(tween(320)) { it } + fadeIn(tween(200)),
+                exit = slideOutVertically(tween(260)) { it } + fadeOut(tween(200)),
+            ) {
+                QueueScreen((libState as? LibraryState.Ready)?.library) { queueOpen = false }
             }
         }
     }

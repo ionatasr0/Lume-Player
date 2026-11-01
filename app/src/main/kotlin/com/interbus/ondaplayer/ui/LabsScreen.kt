@@ -109,6 +109,24 @@ fun LabsScreen() {
             }
         }
 
+        val engine by com.interbus.ondaplayer.engine.OndaEngine.status.collectAsState()
+        Card(Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 14.dp), padding = androidx.compose.foundation.layout.PaddingValues(horizontal = 16.dp, vertical = 4.dp)) {
+            Column {
+                ToggleRow(
+                    "Motor Onda (AudioTrack)",
+                    "FLAC decodificado pelo próprio Onda e entregue direto ao AudioTrack — 24 bits viram float 32, sem reduzir para 16. Vale a partir da próxima música.",
+                    cfg.engine,
+                ) { on -> OndaSettings.updateLabs { it.copy(engine = on) } }
+                if (engine.active) {
+                    Text(
+                        "Agora: FLAC ${engine.bitsPerSample}-bit · ${engine.sampleRate} Hz · ${engine.channels} canais · ${if (engine.floatOutput) "float 32" else "PCM 16"}",
+                        style = OndaType.Tiny.copy(color = OndaColors.Accent),
+                        modifier = Modifier.padding(bottom = 12.dp),
+                    )
+                }
+            }
+        }
+
         Text(
             "Os efeitos valem para tudo o que tocar no Onda.",
             style = OndaType.Tiny,

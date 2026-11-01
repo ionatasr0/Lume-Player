@@ -60,4 +60,5 @@ dependencies {
     implementation("androidx.media3:media3-exoplayer:$media3")
     implementation("androidx.media3:media3-session:$media3")
     implementation("androidx.media3:media3-common:$media3")
+    implementation("androidx.media3:media3-decoder:$media3")
 }

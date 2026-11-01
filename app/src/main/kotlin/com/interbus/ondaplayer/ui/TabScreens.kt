@@ -72,7 +72,13 @@ fun HomeScreen(lib: Library, user: UserData) {
                 CircleButton(OndaIcons.Sliders, "Ajustes", { nav.open(Route.NavSettings) })
             }
         }
-        if (last != null) item { ContinueCard(last, lib) }
+        // Com música tocando o miniplayer já mostra a atual: aqui entra o que vem a seguir.
+        val now = Playback.now
+        if (now == null) {
+            if (last != null) item { ContinueCard(last, lib) }
+        } else if (now.upcoming.isNotEmpty()) {
+            item { UpNextCard() }
+        }
         if (folders.isNotEmpty()) {
             item {
                 Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 28.dp), verticalAlignment = Alignment.Bottom) {
@@ -146,7 +152,7 @@ private fun ContinueCard(track: Track, lib: Library) {
         Row(Modifier.fillMaxSize().padding(horizontal = 18.dp), verticalAlignment = Alignment.CenterVertically) {
             Cover(track.albumId, Modifier.size(128.dp), RoundedCornerShape(18.dp), track.id)
             Column(Modifier.weight(1f).padding(start = 16.dp)) {
-                SectionLabel(if (now != null) "Tocando agora" else "Continuar ouvindo")
+                SectionLabel("Continuar ouvindo")
                 Text(track.title, style = OndaType.Title.copy(fontSize = OndaType.Title.fontSize * 1.1f), maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 4.dp))
                 Text(track.artist, style = OndaType.Small.copy(color = Color(0xD1FFF4E6)), maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Row(Modifier.padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -157,7 +163,7 @@ private fun ContinueCard(track: Track, lib: Library) {
                             if (now != null) Playback.toggle()
                             else {
                                 val list = album?.tracks ?: listOf(track)
-                                Playback.play(list, list.indexOfFirst { it.id == track.id }.coerceAtLeast(0))
+                                Playback.play(list, list.indexOfFirst { it.id == track.id }.coerceAtLeast(0), from = album?.title ?: track.album)
                             }
                         },
                         background = OndaColors.Text, tint = OndaColors.Bg, border = false, iconSize = 18.dp,
@@ -170,6 +176,46 @@ private fun ContinueCard(track: Track, lib: Library) {
 }
 
 private fun Modifier.matchParentSizeCompat(): Modifier = this.fillMaxSize()
+
+/** "A seguir": as próximas da fila, que o miniplayer não mostra. */
+@Composable
+private fun UpNextCard() {
+    val nav = LocalNav.current
+    val now = Playback.now ?: return
+    val next = now.upcoming.take(3).mapNotNull { i -> now.queue.getOrNull(i)?.let { i to it } }
+    Card(Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 14.dp), padding = PaddingValues(start = 16.dp, end = 8.dp, top = 14.dp, bottom = 8.dp)) {
+        Column {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    SectionLabel("A seguir")
+                    if (Playback.origin.isNotBlank()) {
+                        Text("de ${Playback.origin}", style = OndaType.Small.copy(color = OndaColors.Soft), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 2.dp))
+                    }
+                }
+                Text(
+                    "Ver fila",
+                    style = OndaType.Button.copy(fontSize = OndaType.Small.fontSize, color = OndaColors.Accent),
+                    modifier = Modifier.clip(RoundedCornerShape(50)).clickable { nav.openQueue() }.padding(horizontal = 12.dp, vertical = 10.dp),
+                )
+            }
+            next.forEachIndexed { pos, (index, e) ->
+                Row(
+                    Modifier.fillMaxWidth().padding(top = if (pos == 0) 8.dp else 0.dp).clip(RoundedCornerShape(14.dp))
+                        .clickable { Playback.jumpTo(index) }.padding(vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text("${pos + 1}", style = OndaType.Small.copy(color = OndaColors.Faint), modifier = Modifier.width(18.dp))
+                    Cover(e.albumId, Modifier.size(44.dp), RoundedCornerShape(12.dp), e.id ?: 0L)
+                    Column(Modifier.weight(1f).padding(start = 12.dp)) {
+                        Text(e.title, style = OndaType.Body, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(e.artist, style = OndaType.Tiny, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                    Icon(OndaIcons.Play, "Tocar agora", Modifier.padding(end = 8.dp).size(16.dp), tint = OndaColors.Soft)
+                }
+            }
+        }
+    }
+}
 
 @Composable
 fun EmptyLibrary() {

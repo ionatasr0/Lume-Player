@@ -7,6 +7,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.core.content.ContextCompat
+import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
 import androidx.media3.common.Player
@@ -25,6 +26,8 @@ data class NowPlaying(
     val repeatMode: Int,
     val queue: List<QueueEntry>,
     val index: Int,
+    /** Índices da fila na ordem em que vão tocar depois da atual (respeita o aleatório). */
+    val upcoming: List<Int>,
 )
 
 data class QueueEntry(val id: Long?, val title: String, val artist: String, val albumId: Long)
@@ -37,6 +40,10 @@ object Playback {
         private set
 
     private var connecting = false
+
+    /** De onde veio a fila (álbum, pasta, playlist…). */
+    var origin: String by mutableStateOf("")
+        private set
 
     fun connect(context: Context) {
         if (controller != null || connecting) return
@@ -78,6 +85,16 @@ object Playback {
                 albumId = mi.mediaMetadata.extras?.getLong(EXTRA_ALBUM) ?: 0L,
             )
         }
+        val upcoming = ArrayList<Int>()
+        val timeline = c.currentTimeline
+        if (!timeline.isEmpty) {
+            var i = c.currentMediaItemIndex
+            while (upcoming.size < c.mediaItemCount) {
+                i = timeline.getNextWindowIndex(i, Player.REPEAT_MODE_OFF, c.shuffleModeEnabled)
+                if (i == C.INDEX_UNSET) break
+                upcoming += i
+            }
+        }
         now = NowPlaying(
             id = item?.mediaId?.toLongOrNull(),
             title = md?.title?.toString().orEmpty(),
@@ -89,14 +106,16 @@ object Playback {
             repeatMode = c.repeatMode,
             queue = queue,
             index = c.currentMediaItemIndex,
+            upcoming = upcoming,
         )
     }
 
     fun position(): Long = controller?.currentPosition ?: 0L
 
-    fun play(tracks: List<Track>, start: Int = 0, shuffle: Boolean = false) {
+    fun play(tracks: List<Track>, start: Int = 0, shuffle: Boolean = false, from: String? = null) {
         val c = controller ?: return
         if (tracks.isEmpty()) return
+        if (from != null) origin = from
         c.shuffleModeEnabled = shuffle
         val first = if (shuffle) tracks.indices.random() else start.coerceIn(0, tracks.lastIndex)
         c.setMediaItems(tracks.map { it.toMediaItem() }, first, 0L)
@@ -131,6 +150,13 @@ object Playback {
     fun jumpTo(index: Int) { controller?.let { it.seekToDefaultPosition(index); it.play() } }
     fun removeAt(index: Int) { controller?.removeMediaItem(index) }
     fun moveItem(from: Int, to: Int) { controller?.moveMediaItem(from, to) }
+
+    /** Tira da fila tudo o que viria depois da atual. */
+    fun clearUpcoming() {
+        val c = controller ?: return
+        val list = now?.upcoming ?: return
+        list.sortedDescending().forEach { if (it < c.mediaItemCount) c.removeMediaItem(it) }
+    }
 
     fun toggleShuffle() { controller?.let { it.shuffleModeEnabled = !it.shuffleModeEnabled } }
 

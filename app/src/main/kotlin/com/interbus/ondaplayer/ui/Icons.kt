@@ -65,5 +65,6 @@ object OndaIcons {
     val Sort = icon("sort", listOf("M4,7 h16", "M7,12 h10", "M10,17 h4"))
     val Phone = icon("phone", listOf("M8,2.5 h8 a2,2 0 0 1 2,2 v15 a2,2 0 0 1 -2,2 h-8 a2,2 0 0 1 -2,-2 v-15 a2,2 0 0 1 2,-2 Z", "M11,18 h2"))
     val Wave = icon("wave", listOf("M2.5,13 c2,0 2.6,-6.5 4.8,-6.5 S10,18 12,18 s2.6,-12 4.8,-12 S19.5,13 21.5,13"), width = 2.4f)
+    val Lyrics = icon("lyrics", listOf("M4,6 h16", "M4,11 h11", "M4,16 h14", "M4,21 h8"))
     val Note = icon("note", listOf("M9,18 V5.5 l10,-2 V16", circle(6.5f, 18f, 2.5f), circle(16.5f, 16f, 2.5f)))
 }

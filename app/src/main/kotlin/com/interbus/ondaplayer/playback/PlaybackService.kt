@@ -22,6 +22,10 @@ import com.interbus.ondaplayer.MainActivity
 import com.interbus.ondaplayer.data.LabsConfig
 import com.interbus.ondaplayer.data.OndaSettings
 import com.interbus.ondaplayer.data.UserStore
+import com.interbus.ondaplayer.engine.OndaEngine
+import com.interbus.ondaplayer.engine.OndaFlacException
+import com.interbus.ondaplayer.engine.OndaRenderersFactory
+import androidx.media3.common.PlaybackException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -48,7 +52,7 @@ class PlaybackService : MediaSessionService() {
             .setUsage(C.USAGE_MEDIA)
             .setContentType(C.AUDIO_CONTENT_TYPE_MUSIC)
             .build()
-        player = ExoPlayer.Builder(this)
+        player = ExoPlayer.Builder(this, OndaRenderersFactory(this))
             .setAudioAttributes(attributes, true)
             .setHandleAudioBecomingNoisy(true)
             .setWakeMode(C.WAKE_MODE_LOCAL)
@@ -60,6 +64,24 @@ class PlaybackService : MediaSessionService() {
         bassBoost = runCatching { BassBoost(0, sessionId) }.getOrNull()
 
         player.addListener(object : Player.Listener {
+            override fun onPlayerError(error: PlaybackException) {
+                // Se o motor Onda falhar num FLAC, volta para o decodificador do sistema e continua.
+                var cause: Throwable? = error
+                var fromEngine = false
+                while (cause != null) {
+                    if (cause is OndaFlacException) fromEngine = true
+                    cause = cause.cause
+                }
+                if (fromEngine && !OndaEngine.failedThisSession) {
+                    OndaEngine.failedThisSession = true
+                    OndaEngine.clear()
+                    val pos = player.currentPosition
+                    player.prepare()
+                    player.seekTo(pos)
+                    player.play()
+                }
+            }
+
             override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
                 player.volume = 1f
                 mediaItem?.mediaId?.toLongOrNull()?.let { UserStore.markPlayed(it) }
@@ -105,6 +127,7 @@ class PlaybackService : MediaSessionService() {
     }
 
     private fun apply(cfg: LabsConfig) {
+        OndaEngine.enabled = cfg.engine
         player.skipSilenceEnabled = cfg.skipSilence
         equalizer?.let { eq ->
             runCatching {

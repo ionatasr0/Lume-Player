@@ -105,8 +105,8 @@ fun CollectionScreen(
                     horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    GlassCircle(OndaIcons.Shuffle, "Aleatório", { Playback.play(tracks, shuffle = true) }, size = 52.dp)
-                    PillButton("Tocar", OndaIcons.Play, { Playback.play(tracks, 0) })
+                    GlassCircle(OndaIcons.Shuffle, "Aleatório", { Playback.play(tracks, shuffle = true, from = title) }, size = 52.dp)
+                    PillButton("Tocar", OndaIcons.Play, { Playback.play(tracks, 0, from = title) })
                     if (tracks.isNotEmpty()) {
                         Box(Modifier.width(52.dp), contentAlignment = Alignment.Center) {
                             Box(Modifier.background(Color(0x40000000), RoundedCornerShape(50))) {
@@ -134,7 +134,7 @@ fun CollectionScreen(
                 item { Text(emptyText, style = OndaType.Small, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(32.dp)) }
             }
             itemsIndexed(tracks, key = { i, t -> "${t.id}-$i" }) { i, t ->
-                TrackRow(t, tracks, i, leading, trackExtraMenu(t))
+                TrackRow(t, tracks, i, leading, trackExtraMenu(t), origin = title)
             }
             item { Spacer(Modifier.height(LocalBottomSpace.current)) }
         }

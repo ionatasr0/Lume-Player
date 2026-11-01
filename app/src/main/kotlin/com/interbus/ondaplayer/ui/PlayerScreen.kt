@@ -1,6 +1,11 @@
 package com.interbus.ondaplayer.ui
 
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -9,29 +14,23 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.Slider
-import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -40,6 +39,7 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -47,47 +47,41 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.media3.common.Player
 import com.interbus.ondaplayer.data.Library
 import com.interbus.ondaplayer.data.OndaSettings
+import com.interbus.ondaplayer.data.Track
 import com.interbus.ondaplayer.data.UserStore
+import com.interbus.ondaplayer.engine.OndaEngine
+import com.interbus.ondaplayer.playback.NowPlaying
 import com.interbus.ondaplayer.playback.Playback
 import kotlinx.coroutines.delay
 
+private val Warm = Color(0xD1FFF0E1)
+private val WarmSoft = Color(0xB8FFF0E1)
+
 /**
  * Player: a capa ocupa o topo de ponta a ponta e se dissolve num fundo feito dela mesma,
- * desfocado — o mesmo detalhe da tela de álbum.
+ * desfocado — o mesmo detalhe da tela de álbum. Com Letras, a capa vira um cabeçalho compacto.
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun PlayerScreen(lib: Library?, onClose: () -> Unit) {
-    val nav = LocalNav.current
+fun PlayerScreen(lib: Library?, onClose: () -> Unit, onOpenQueue: () -> Unit) {
     val now = Playback.now
     if (now == null) {
         LaunchedEffect(Unit) { onClose() }
         return
     }
-    val user by UserStore.data.collectAsState()
-    val sleepAt by OndaSettings.sleepAt.collectAsState()
     val track = now.id?.let { lib?.byId?.get(it) }
-    val liked = now.id != null && now.id in user.favorites
-    var showQueue by remember { mutableStateOf(false) }
+    var lyricsOn by rememberSaveable { mutableStateOf(false) }
     var dragY by remember { mutableFloatStateOf(0f) }
     val dragAnim by animateFloatAsState(dragY, label = "drag")
-
-    var position by remember { mutableLongStateOf(Playback.position()) }
-    var seeking by remember { mutableStateOf<Float?>(null) }
-    LaunchedEffect(now.id, now.isPlaying) {
-        while (true) {
-            if (seeking == null) position = Playback.position()
-            if (!now.isPlaying) break
-            delay(250)
-        }
-    }
 
     Box(
         Modifier
@@ -98,246 +92,330 @@ fun PlayerScreen(lib: Library?, onClose: () -> Unit) {
         BlurredBackdrop(now.albumId, now.id ?: 0L, Modifier.fillMaxSize(), radius = 100.dp, alpha = 0.95f)
         Box(
             Modifier.fillMaxSize().background(
-                Brush.verticalGradient(0f to Color(0x260A0705), 0.5f to Color(0x590A0705), 1f to Color(0xD90A0705)),
+                Brush.verticalGradient(0f to Color(0x260A0705), 0.5f to Color(0x6B0A0705), 1f to Color(0xE60A0705)),
             ),
         )
 
+        val closeDrag = Modifier.pointerInput(Unit) {
+            detectVerticalDragGestures(
+                onDragEnd = {
+                    if (dragY > 220f) onClose()
+                    dragY = 0f
+                },
+                onDragCancel = { dragY = 0f },
+            ) { _, delta -> dragY = (dragY + delta).coerceAtLeast(0f) }
+        }
+
         BoxWithConstraints(Modifier.fillMaxSize()) {
-            val coverHeight = (maxWidth.value.coerceAtMost(maxHeight.value * 0.56f)).dp
-            FadingCover(
-                now.albumId, now.id ?: 0L,
-                Modifier
-                    .fillMaxWidth()
-                    .height(coverHeight)
-                    .pointerInput(Unit) {
-                        detectVerticalDragGestures(
-                            onDragEnd = {
-                                if (dragY > 220f) onClose()
-                                dragY = 0f
-                            },
-                            onDragCancel = { dragY = 0f },
-                        ) { _, delta -> dragY = (dragY + delta).coerceAtLeast(0f) }
-                    },
-            )
+            // Espaço que os controles ocupam; a capa fica com o resto (sem buraco no meio da tela).
+            val reserved = 430.dp
+            val coverHeight: Dp = (maxHeight - reserved).coerceIn(maxWidth * 0.78f, maxWidth * 1.3f)
 
-            Column(Modifier.fillMaxSize().navigationBarsPadding().padding(horizontal = 24.dp)) {
-                Spacer(Modifier.height(coverHeight - 64.dp))
-
-                Row(verticalAlignment = Alignment.Bottom) {
-                    Column(Modifier.weight(1f)) {
-                        Text(now.title, style = OndaType.Title.copy(fontSize = OndaType.Title.fontSize * 1.3f), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        Row(Modifier.padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Text(
-                                now.artist,
-                                style = OndaType.Body.copy(color = Color(0xD1FFF0E1), fontWeight = androidx.compose.ui.text.font.FontWeight.Normal),
-                                maxLines = 1, overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.weight(1f, fill = false).clickable {
-                                    onClose()
-                                    nav.open(Route.ArtistR(now.artist))
-                                },
-                            )
-                            if (track != null) {
-                                Text(
-                                    track.format,
-                                    style = OndaType.Tiny.copy(color = OndaColors.Text, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold),
-                                    modifier = Modifier.padding(start = 8.dp).clip(RoundedCornerShape(8.dp)).background(Color(0x1FFFFFFF)).padding(horizontal = 8.dp, vertical = 3.dp),
-                                )
-                            }
+            AnimatedContent(
+                targetState = lyricsOn,
+                transitionSpec = { fadeIn(tween(220)) togetherWith fadeOut(tween(160)) },
+                label = "lyrics",
+            ) { showLyrics ->
+                if (!showLyrics) {
+                    Box(Modifier.fillMaxSize()) {
+                        FadingCover(now.albumId, now.id ?: 0L, Modifier.fillMaxWidth().height(coverHeight).then(closeDrag))
+                        // Véu no topo para os botões e o "Tocando de" ficarem legíveis em capas claras.
+                        Box(
+                            Modifier.fillMaxWidth().height(150.dp)
+                                .background(Brush.verticalGradient(0f to Color(0x8C000000), 1f to Color.Transparent)),
+                        )
+                        Column(Modifier.fillMaxSize().navigationBarsPadding().padding(horizontal = 24.dp)) {
+                            Spacer(Modifier.height(coverHeight - 76.dp))
+                            TitleBlock(now, track)
+                            Transport(now)
+                            Spacer(Modifier.weight(1f).heightIn(min = 8.dp))
+                            NextUpCard(now, onOpenQueue)
+                            BottomActions(lyricsOn = false, onLyrics = { lyricsOn = true }, onClose = onClose, onQueue = onOpenQueue)
                         }
                     }
-                    CircleButton(
-                        if (liked) OndaIcons.HeartFilled else OndaIcons.Heart,
-                        if (liked) "Remover das favoritas" else "Favoritar",
-                        { now.id?.let { UserStore.toggleFavorite(it) } },
-                        size = 48.dp, iconSize = 22.dp,
-                        background = Color(0x14FFFFFF),
-                        tint = if (liked) OndaColors.Accent else OndaColors.Text,
-                    )
-                }
-
-                val duration = now.durationMs.coerceAtLeast(1L)
-                val shown = seeking ?: (position.toFloat() / duration).coerceIn(0f, 1f)
-                Slider(
-                    value = shown,
-                    onValueChange = { seeking = it },
-                    onValueChangeFinished = {
-                        seeking?.let {
-                            Playback.seekTo((it * duration).toLong())
-                            position = (it * duration).toLong()
-                        }
-                        seeking = null
-                    },
-                    colors = SliderDefaults.colors(
-                        thumbColor = OndaColors.Text,
-                        activeTrackColor = OndaColors.Text,
-                        inactiveTrackColor = Color(0x2EFFFFFF),
-                    ),
-                    modifier = Modifier.padding(top = 14.dp),
-                )
-                Row {
-                    Text(formatDuration((shown * duration).toLong()), style = OndaType.Tiny.copy(color = Color(0xB8FFF0E1)))
-                    Spacer(Modifier.weight(1f))
-                    Text("−" + formatDuration(duration - (shown * duration).toLong()), style = OndaType.Tiny.copy(color = Color(0xB8FFF0E1)))
-                }
-
-                Row(
-                    Modifier.fillMaxWidth().padding(top = 10.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    CircleButton(OndaIcons.Shuffle, "Aleatório", { Playback.toggleShuffle() }, size = 48.dp, iconSize = 22.dp, background = Color.Transparent, border = false,
-                        tint = if (now.shuffle) OndaColors.Accent else Color(0xCCFFF0E1))
-                    CircleButton(OndaIcons.Previous, "Anterior", { Playback.previous() }, size = 56.dp, iconSize = 30.dp, background = Color.Transparent, border = false)
-                    CircleButton(
-                        if (now.isPlaying) OndaIcons.Pause else OndaIcons.Play,
-                        if (now.isPlaying) "Pausar" else "Tocar",
-                        { Playback.toggle() },
-                        size = 80.dp, iconSize = 30.dp, background = OndaColors.Text, tint = Color(0xFF140D0A), border = false,
-                    )
-                    CircleButton(OndaIcons.Next, "Próxima", { Playback.next() }, size = 56.dp, iconSize = 30.dp, background = Color.Transparent, border = false)
-                    CircleButton(
-                        if (now.repeatMode == Player.REPEAT_MODE_ONE) OndaIcons.RepeatOne else OndaIcons.Repeat,
-                        "Repetir", { Playback.cycleRepeat() }, size = 48.dp, iconSize = 22.dp, background = Color.Transparent, border = false,
-                        tint = if (now.repeatMode != Player.REPEAT_MODE_OFF) OndaColors.Accent else Color(0xCCFFF0E1),
-                    )
-                }
-
-                Spacer(Modifier.weight(1f))
-
-                Row(
-                    Modifier.fillMaxWidth().padding(bottom = 16.dp).clip(RoundedCornerShape(24.dp)).background(Color(0x38000000))
-                        .border(1.dp, OndaColors.Line, RoundedCornerShape(24.dp)).padding(6.dp),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                ) {
-                    BottomAction("Labs", OndaIcons.Flask, OndaColors.Accent, Modifier.weight(1f)) {
-                        onClose()
-                        nav.open(Route.Labs)
+                } else {
+                    Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(horizontal = 24.dp)) {
+                        Spacer(Modifier.height(64.dp))
+                        CompactHeader(now, track, Modifier.then(closeDrag))
+                        LyricsPanel(track, now.isPlaying, Modifier.weight(1f).fillMaxWidth())
+                        Transport(now)
+                        Spacer(Modifier.height(12.dp))
+                        BottomActions(lyricsOn = true, onLyrics = { lyricsOn = false }, onClose = onClose, onQueue = onOpenQueue)
                     }
-                    BottomAction("Fila", OndaIcons.Queue, OndaColors.Text, Modifier.weight(1f)) { showQueue = true }
-                    SleepAction(sleepAt, Modifier.weight(1f))
                 }
             }
         }
 
-        Row(Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            GlassCircle(OndaIcons.ChevronDown, "Fechar player", onClose)
-            Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
-                val source = track?.album ?: ""
-                SectionLabel("Tocando de", Modifier)
-                Text(source, style = OndaType.Button, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 2.dp, start = 8.dp, end = 8.dp))
+        TopBar(now, track, onClose)
+    }
+}
+
+@Composable
+private fun TopBar(now: NowPlaying, track: Track?, onClose: () -> Unit) {
+    Row(Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+        GlassCircle(OndaIcons.ChevronDown, "Fechar player", onClose)
+        Column(Modifier.weight(1f).padding(horizontal = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            Text("TOCANDO DE", style = OndaType.Label.copy(color = Color(0xCCFFFFFF), fontSize = OndaType.Tiny.fontSize * 0.92f))
+            Text(
+                Playback.origin.ifBlank { track?.album ?: "" },
+                style = OndaType.Button, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.padding(top = 2.dp),
+            )
+        }
+        PlayerMoreMenu(track, now.artist, onClose)
+    }
+}
+
+@Composable
+private fun ColumnScope.TitleBlock(now: NowPlaying, track: Track?) {
+    val nav = LocalNav.current
+    val user by UserStore.data.collectAsState()
+    val liked = now.id != null && now.id in user.favorites
+    Row(verticalAlignment = Alignment.Bottom) {
+        Column(Modifier.weight(1f)) {
+            Text(now.title, style = OndaType.Title.copy(fontSize = OndaType.Title.fontSize * 1.3f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Row(Modifier.padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    now.artist,
+                    style = OndaType.Body.copy(color = Warm, fontWeight = FontWeight.Normal),
+                    maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f, fill = false).clickable { nav.open(Route.ArtistR(now.artist)) },
+                )
+                FormatChip(track)
             }
-            PlayerMoreMenu(track?.albumId, now.artist, onClose)
+        }
+        LikeButton(now, liked)
+    }
+}
+
+@Composable
+private fun LikeButton(now: NowPlaying, liked: Boolean) {
+    CircleButton(
+        if (liked) OndaIcons.HeartFilled else OndaIcons.Heart,
+        if (liked) "Remover das favoritas" else "Favoritar",
+        { now.id?.let { UserStore.toggleFavorite(it) } },
+        size = 48.dp, iconSize = 22.dp,
+        background = Color(0x14FFFFFF),
+        tint = if (liked) OndaColors.Accent else OndaColors.Text,
+    )
+}
+
+@Composable
+private fun FormatChip(track: Track?) {
+    track ?: return
+    val engine by OndaEngine.status.collectAsState()
+    val label = if (engine.active && track.format == "FLAC") {
+        val rate = engine.sampleRate
+        val khz = if (rate % 1000 == 0) "${rate / 1000}" else "%.1f".format(rate / 1000f).replace('.', ',')
+        "FLAC · ${engine.bitsPerSample}-bit · $khz kHz"
+    } else track.format
+    Row(
+        Modifier.padding(start = 8.dp).clip(RoundedCornerShape(8.dp)).background(Color(0x1FFFFFFF)).padding(horizontal = 8.dp, vertical = 3.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (engine.active && track.format == "FLAC") {
+            Box(Modifier.size(6.dp).clip(RoundedCornerShape(50)).background(OndaColors.Accent))
+            Spacer(Modifier.size(6.dp))
+        }
+        Text(label, style = OndaType.Tiny.copy(color = OndaColors.Text, fontWeight = FontWeight.SemiBold), maxLines = 1)
+    }
+}
+
+@Composable
+private fun CompactHeader(now: NowPlaying, track: Track?, modifier: Modifier) {
+    val user by UserStore.data.collectAsState()
+    val liked = now.id != null && now.id in user.favorites
+    Row(modifier.fillMaxWidth().padding(bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+        Cover(now.albumId, Modifier.size(56.dp), RoundedCornerShape(14.dp), now.id ?: 0L)
+        Column(Modifier.weight(1f).padding(start = 14.dp)) {
+            Text(now.title, style = OndaType.CardTitle, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(now.artist, style = OndaType.Small.copy(color = Warm), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+                FormatChip(track)
+            }
+        }
+        LikeButton(now, liked)
+    }
+}
+
+@Composable
+private fun Transport(now: NowPlaying) {
+    var position by remember { mutableLongStateOf(Playback.position()) }
+    var seeking by remember { mutableStateOf<Float?>(null) }
+    LaunchedEffect(now.id, now.isPlaying) {
+        while (true) {
+            if (seeking == null) position = Playback.position()
+            if (!now.isPlaying) break
+            delay(250)
         }
     }
+    val duration = now.durationMs.coerceAtLeast(1L)
+    val shown = seeking ?: (position.toFloat() / duration).coerceIn(0f, 1f)
+    Column {
+        SeekBar(
+            value = shown,
+            onChange = { seeking = it },
+            onCommit = {
+                seeking?.let {
+                    val ms = (it * duration).toLong()
+                    Playback.seekTo(ms)
+                    position = ms
+                }
+                seeking = null
+            },
+            dragging = seeking != null,
+            modifier = Modifier.padding(top = 14.dp),
+        )
+        Row {
+            Text(formatDuration((shown * duration).toLong()), style = OndaType.Tiny.copy(color = WarmSoft))
+            Spacer(Modifier.weight(1f))
+            Text("−" + formatDuration(duration - (shown * duration).toLong()), style = OndaType.Tiny.copy(color = WarmSoft))
+        }
+        Row(
+            Modifier.fillMaxWidth().padding(top = 8.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            CircleButton(
+                OndaIcons.Shuffle, "Aleatório", { Playback.toggleShuffle() }, size = 48.dp, iconSize = 22.dp,
+                background = Color.Transparent, border = false, tint = if (now.shuffle) OndaColors.Accent else Warm,
+            )
+            CircleButton(OndaIcons.Previous, "Anterior", { Playback.previous() }, size = 56.dp, iconSize = 30.dp, background = Color.Transparent, border = false)
+            CircleButton(
+                if (now.isPlaying) OndaIcons.Pause else OndaIcons.Play,
+                if (now.isPlaying) "Pausar" else "Tocar",
+                { Playback.toggle() },
+                size = 80.dp, iconSize = 30.dp, background = OndaColors.Text, tint = Color(0xFF140D0A), border = false,
+            )
+            CircleButton(OndaIcons.Next, "Próxima", { Playback.next() }, size = 56.dp, iconSize = 30.dp, background = Color.Transparent, border = false)
+            CircleButton(
+                if (now.repeatMode == Player.REPEAT_MODE_ONE) OndaIcons.RepeatOne else OndaIcons.Repeat,
+                "Repetir", { Playback.cycleRepeat() }, size = 48.dp, iconSize = 22.dp,
+                background = Color.Transparent, border = false,
+                tint = if (now.repeatMode != Player.REPEAT_MODE_OFF) OndaColors.Accent else Warm,
+            )
+        }
+    }
+}
 
-    if (showQueue) {
-        val sheet = rememberModalBottomSheetState(skipPartiallyExpanded = false)
-        ModalBottomSheet(onDismissRequest = { showQueue = false }, sheetState = sheet, containerColor = OndaColors.Surface) {
-            QueueSheet()
+/** O cartão "Próxima faixa" do player antigo, de volta. */
+@Composable
+private fun NextUpCard(now: NowPlaying, onOpenQueue: () -> Unit) {
+    val next = now.upcoming.firstOrNull()?.let { now.queue.getOrNull(it) }
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .padding(bottom = 10.dp)
+            .height(72.dp)
+            .clip(RoundedCornerShape(22.dp))
+            .background(Color(0x2E000000))
+            .border(1.dp, Color(0x14FFFFFF), RoundedCornerShape(22.dp))
+            .clickable(onClickLabel = "Abrir a fila", onClick = onOpenQueue)
+            .padding(start = 12.dp, end = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (next != null) {
+            Cover(next.albumId, Modifier.size(48.dp), RoundedCornerShape(12.dp), next.id ?: 0L)
+            Column(Modifier.weight(1f).padding(start = 12.dp)) {
+                Text("PRÓXIMA FAIXA", style = OndaType.Label.copy(fontSize = OndaType.Tiny.fontSize * 0.88f, color = Color(0xB3FFFFFF)))
+                Text(next.title, style = OndaType.Body, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(next.artist, style = OndaType.Tiny.copy(color = Color(0xB3FFFFFF)), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+        } else {
+            Text("FIM DA FILA", style = OndaType.Label.copy(color = Color(0xB3FFFFFF)), modifier = Modifier.weight(1f).padding(start = 4.dp))
+        }
+        Box(Modifier.size(44.dp), contentAlignment = Alignment.Center) {
+            Icon(OndaIcons.Queue, "Abrir a fila", Modifier.size(22.dp), tint = OndaColors.Text)
         }
     }
 }
 
 @Composable
-private fun BottomAction(label: String, icon: androidx.compose.ui.graphics.vector.ImageVector, iconTint: Color, modifier: Modifier, onClick: () -> Unit) {
+private fun BottomActions(lyricsOn: Boolean, onLyrics: () -> Unit, onClose: () -> Unit, onQueue: () -> Unit) {
+    val nav = LocalNav.current
     Row(
-        modifier.height(44.dp).clip(RoundedCornerShape(18.dp)).clickable(role = Role.Button, onClick = onClick),
+        Modifier.fillMaxWidth().padding(bottom = 14.dp).clip(RoundedCornerShape(24.dp)).background(Color(0x38000000))
+            .border(1.dp, OndaColors.Line, RoundedCornerShape(24.dp)).padding(6.dp),
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        BottomAction("Letras", OndaIcons.Lyrics, if (lyricsOn) OndaColors.AccentInk else OndaColors.Text, Modifier.weight(1f), selected = lyricsOn, onClick = onLyrics)
+        BottomAction("Labs", OndaIcons.Flask, OndaColors.Accent, Modifier.weight(1f)) {
+            onClose()
+            nav.open(Route.Labs)
+        }
+        BottomAction("Fila", OndaIcons.Queue, OndaColors.Text, Modifier.weight(1f), onClick = onQueue)
+    }
+}
+
+@Composable
+private fun BottomAction(label: String, icon: ImageVector, iconTint: Color, modifier: Modifier, selected: Boolean = false, onClick: () -> Unit) {
+    Row(
+        modifier.height(44.dp).clip(RoundedCornerShape(18.dp))
+            .background(if (selected) OndaColors.Accent else Color.Transparent)
+            .clickable(role = Role.Button, onClick = onClick),
         horizontalArrangement = Arrangement.Center,
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(icon, null, Modifier.size(18.dp), tint = iconTint)
-        Text(label, style = OndaType.Button.copy(fontSize = OndaType.Small.fontSize), modifier = Modifier.padding(start = 8.dp))
+        Text(
+            label,
+            style = OndaType.Button.copy(fontSize = OndaType.Small.fontSize, color = if (selected) OndaColors.AccentInk else OndaColors.Text),
+            modifier = Modifier.padding(start = 8.dp),
+        )
     }
 }
 
 @Composable
-private fun SleepAction(sleepAt: Long?, modifier: Modifier) {
+private fun PlayerMoreMenu(track: Track?, artist: String, onClose: () -> Unit) {
+    val nav = LocalNav.current
+    val sleepAt by OndaSettings.sleepAt.collectAsState()
     var open by remember { mutableStateOf(false) }
+    var timerMenu by remember { mutableStateOf(false) }
     var left by remember { mutableLongStateOf(0L) }
     LaunchedEffect(sleepAt) {
         while (sleepAt != null) {
-            left = (sleepAt - System.currentTimeMillis()).coerceAtLeast(0)
+            left = (sleepAt!! - System.currentTimeMillis()).coerceAtLeast(0)
             delay(1000)
         }
     }
-    Box(modifier) {
-        BottomAction(
-            if (sleepAt != null) "${(left / 60000) + 1} min" else "Timer",
-            OndaIcons.Timer,
-            if (sleepAt != null) OndaColors.Accent else OndaColors.Text,
-            Modifier.fillMaxWidth(),
-        ) { open = true }
-        DropdownMenu(open, { open = false }, containerColor = OndaColors.Surface2) {
-            listOf(15, 30, 45, 60, 90).forEach { m ->
-                DropdownMenuItem(text = { Text("Parar em $m min", style = OndaType.Body) }, onClick = {
-                    OndaSettings.setSleepTimer(m)
-                    open = false
-                })
-            }
-            if (sleepAt != null) {
-                DropdownMenuItem(text = { Text("Cancelar timer", style = OndaType.Body.copy(color = OndaColors.Accent)) }, onClick = {
-                    OndaSettings.setSleepTimer(null)
-                    open = false
-                })
-            }
-        }
-    }
-}
-
-@Composable
-private fun PlayerMoreMenu(albumId: Long?, artist: String, onClose: () -> Unit) {
-    val nav = LocalNav.current
-    var open by remember { mutableStateOf(false) }
     Box {
         GlassCircle(OndaIcons.More, "Mais opções", { open = true })
-        DropdownMenu(open, { open = false }, containerColor = OndaColors.Surface2) {
-            if (albumId != null) {
-                DropdownMenuItem(text = { Text("Ir para o álbum", style = OndaType.Body) }, onClick = {
+        DropdownMenu(open, { open = false; timerMenu = false }, containerColor = OndaColors.Surface2) {
+            if (!timerMenu) {
+                DropdownMenuItem(
+                    text = { Text(if (sleepAt != null) "Timer · faltam ${(left / 60000) + 1} min" else "Timer para dormir", style = OndaType.Body) },
+                    leadingIcon = { Icon(OndaIcons.Timer, null, Modifier.size(18.dp), tint = if (sleepAt != null) OndaColors.Accent else OndaColors.Soft) },
+                    onClick = { timerMenu = true },
+                )
+                HorizontalDivider(color = OndaColors.Line)
+                if (track != null) {
+                    DropdownMenuItem(text = { Text("Ir para o álbum", style = OndaType.Body) }, onClick = {
+                        open = false
+                        onClose()
+                        nav.open(Route.AlbumR(track.albumId))
+                    })
+                }
+                DropdownMenuItem(text = { Text("Ir para o artista", style = OndaType.Body) }, onClick = {
                     open = false
                     onClose()
-                    nav.open(Route.AlbumR(albumId))
+                    nav.open(Route.ArtistR(artist))
                 })
-            }
-            DropdownMenuItem(text = { Text("Ir para o artista", style = OndaType.Body) }, onClick = {
-                open = false
-                onClose()
-                nav.open(Route.ArtistR(artist))
-            })
-        }
-    }
-}
-
-@Composable
-private fun QueueSheet() {
-    val now = Playback.now ?: return
-    val state = rememberLazyListState(initialFirstVisibleItemIndex = (now.index - 1).coerceAtLeast(0))
-    Column(Modifier.fillMaxWidth()) {
-        Row(Modifier.padding(horizontal = 20.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text("Fila", style = OndaType.Title, modifier = Modifier.weight(1f))
-            Text(plural(now.queue.size, "música", "músicas"), style = OndaType.Small)
-        }
-        LazyColumn(state = state, modifier = Modifier.fillMaxWidth().height(520.dp)) {
-            itemsIndexed(now.queue) { i, e ->
-                val current = i == now.index
-                Row(
-                    Modifier.fillMaxWidth().padding(horizontal = 12.dp).clip(RoundedCornerShape(16.dp))
-                        .background(if (current) Color(0x14FFFFFF) else Color.Transparent)
-                        .clickable { Playback.jumpTo(i) }.padding(start = 8.dp, top = 6.dp, bottom = 6.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Cover(e.albumId, Modifier.size(44.dp), RoundedCornerShape(12.dp), e.id ?: 0L)
-                    Column(Modifier.weight(1f).padding(start = 12.dp)) {
-                        Text(e.title, style = OndaType.Body.copy(color = if (current) OndaColors.Accent else OndaColors.Text), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        Text(e.artist, style = OndaType.Tiny, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    }
-                    if (!current) {
-                        CircleButton(OndaIcons.Close, "Tirar da fila", { Playback.removeAt(i) }, background = Color.Transparent, border = false, tint = OndaColors.Muted, iconSize = 16.dp)
-                    } else {
-                        Spacer(Modifier.width(44.dp))
-                    }
+            } else {
+                listOf(15, 30, 45, 60, 90).forEach { m ->
+                    DropdownMenuItem(text = { Text("Parar em $m min", style = OndaType.Body) }, onClick = {
+                        OndaSettings.setSleepTimer(m)
+                        open = false
+                        timerMenu = false
+                    })
+                }
+                if (sleepAt != null) {
+                    DropdownMenuItem(text = { Text("Cancelar timer", style = OndaType.Body.copy(color = OndaColors.Accent)) }, onClick = {
+                        OndaSettings.setSleepTimer(null)
+                        open = false
+                        timerMenu = false
+                    })
                 }
             }
         }
-        Spacer(Modifier.navigationBarsPadding().height(12.dp))
     }
 }

@@ -212,7 +212,7 @@ fun SearchScreen(lib: Library) {
             }
             if (tracks.isNotEmpty()) {
                 item { SectionLabel("Músicas", Modifier.padding(start = 20.dp, top = 20.dp, bottom = 6.dp)) }
-                itemsIndexed(tracks, key = { _, t -> t.id }) { i, t -> TrackRow(t, tracks, i) }
+                itemsIndexed(tracks, key = { _, t -> t.id }) { i, t -> TrackRow(t, tracks, i, origin = "Busca") }
             }
             if (q.isNotEmpty() && tracks.isEmpty() && albums.isEmpty() && artists.isEmpty()) {
                 item { Text("Nada encontrado para “${query.trim()}”.", style = OndaType.Small, modifier = Modifier.padding(24.dp)) }
