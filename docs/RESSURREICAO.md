@@ -31,7 +31,7 @@ Esse seletor não promete saída exclusiva nem taxa de amostragem nativa no DAC:
 ## Verificação automática
 
 Workflow `Compilar APK`: `:app:testDebugUnitTest :app:lintDebug :app:assembleDebug`.
-O lint mantém a política não bloqueante da base (`abortOnError=false`); consulte o relatório publicado.
+O lint bloqueia erros (`abortOnError=true`); consulte o relatório publicado. Foram corrigidos o código de erro da sessão e avisos obrigatórios de opt-in/BOM existentes na base.
 
 Testes cobrem permutação de ocorrências duplicadas, arrastos obsoletos, slots/estado dos comandos, DSP em várias taxas e bandas, canais independentes, curva plana e atenuação, edição por gesto, cancelamento, undo/redo, persistência/renomeação/exclusão de presets, buffers somente de leitura e escritas parciais, bypass bit-perfect, limites de velocidade, duração e cabeçalho WAV e decodificação FLAC estéreo 16/24-bit. Testes com Android usam Robolectric API 28.
 
