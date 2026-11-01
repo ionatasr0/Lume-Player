@@ -4,6 +4,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.ExperimentalTextApi
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
@@ -28,11 +29,13 @@ object OndaColors {
     val Glass = Color(0xEB18181A)
 }
 
+@OptIn(ExperimentalTextApi::class)
 private fun interTight(w: Int) = Font(
     R.font.inter_tight, FontWeight(w),
     variationSettings = FontVariation.Settings(FontVariation.weight(w)),
 )
 
+@OptIn(ExperimentalTextApi::class)
 private fun inter(w: Int) = Font(
     R.font.inter, FontWeight(w),
     variationSettings = FontVariation.Settings(FontVariation.weight(w)),
