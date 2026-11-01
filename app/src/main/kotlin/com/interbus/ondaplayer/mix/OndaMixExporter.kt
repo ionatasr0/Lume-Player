@@ -9,8 +9,6 @@ import android.net.Uri
 import com.interbus.ondaplayer.data.LabsConfig
 import com.interbus.ondaplayer.engine.SpatialEffectsDsp
 import com.interbus.ondaplayer.engine.EqualizerDsp
-import com.interbus.ondaplayer.engine.FlacFrameDecoder
-import com.interbus.ondaplayer.engine.FlacStreamInfo
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
@@ -29,17 +27,10 @@ object OndaMixExporter {
         val extractor = MediaExtractor()
         var codec: MediaCodec? = null
         try {
-            extractor.setDataSource(context,source,null)
-            val track = (0 until extractor.trackCount).firstOrNull { extractor.getTrackFormat(it).getString(MediaFormat.KEY_MIME)?.startsWith("audio/") == true }
-                ?: error("Nenhuma faixa de áudio encontrada")
-            extractor.selectTrack(track)
-            val input = extractor.getTrackFormat(track)
-            val mime = input.getString(MediaFormat.KEY_MIME) ?: error("Formato de áudio desconhecido")
-            var rate = input.getInteger(MediaFormat.KEY_SAMPLE_RATE)
-            var channels = input.getInteger(MediaFormat.KEY_CHANNEL_COUNT)
-            require(channels in 1..8 && rate > 0)
-            val durationUs = if(input.containsKey(MediaFormat.KEY_DURATION)) input.getLong(MediaFormat.KEY_DURATION) else 0L
-            val limitUs = if(preview) minOf(if(durationUs>0) durationUs else Long.MAX_VALUE, 20_000_000L) else Long.MAX_VALUE
+            var rate = 0
+            var channels = 0
+            var durationUs = 0L
+            var limitUs = if(preview) 20_000_000L else Long.MAX_VALUE
             var writer: MixPcmWriter? = null
             var lastProgress = -1
             file.outputStream().buffered(65536).use { out ->
@@ -70,24 +61,23 @@ object OndaMixExporter {
                     val percent = if(total == Long.MAX_VALUE) 0 else ((timeUs * 100 / total).toInt()).coerceIn(0,99)
                     if(percent != lastProgress) { lastProgress = percent; progress(percent/100f) }
                 }
-                if(mime == "audio/flac") {
-                    val csd = input.getByteBuffer("csd-0")?.duplicate() ?: error("FLAC sem STREAMINFO")
-                    val info = FlacStreamInfo.parse(ByteArray(csd.remaining()).also { csd.get(it) })
-                    rate=info.sampleRate; channels=info.channels
-                    val decoder=FlacFrameDecoder(info)
-                    val compressed=ByteBuffer.allocate(maxOf(info.maxFrameSize, 1024*1024))
-                    val bytes=ByteArray(compressed.capacity())
-                    val pcm=ByteBuffer.allocate(decoder.maxOutputBytes).order(ByteOrder.LITTLE_ENDIAN)
-                    while(extractor.sampleTime >= 0 && extractor.sampleTime < limitUs) {
-                        job.ensureActive(); compressed.clear()
-                        val size=extractor.readSampleData(compressed,0)
-                        if(size < 0) break
-                        compressed.position(0); compressed.get(bytes,0,size)
-                        pcm.clear(); decoder.decode(bytes,size,pcm); pcm.flip()
-                        consume(pcm,if(decoder.outputFloat) AudioFormat.ENCODING_PCM_FLOAT else AudioFormat.ENCODING_PCM_16BIT)
-                        report(extractor.sampleTime); extractor.advance()
-                    }
-                } else {
+                val flac = (context.contentResolver.openInputStream(source) ?: error("Não foi possível abrir o original")).use { stream ->
+                    MixFlacReader.decode(stream,preview,{job.ensureActive()},
+                        onFormat={ info -> rate=info.sampleRate; channels=info.channels },
+                        onPcm={ pcm, floating -> consume(pcm,if(floating) AudioFormat.ENCODING_PCM_FLOAT else AudioFormat.ENCODING_PCM_16BIT) },
+                        onProgress={ value -> val percent=(value*100).toInt(); if(percent!=lastProgress) {lastProgress=percent;progress(value)} })
+                }
+                if(!flac) {
+                    extractor.setDataSource(context,source,null)
+                    val track = (0 until extractor.trackCount).firstOrNull { extractor.getTrackFormat(it).getString(MediaFormat.KEY_MIME)?.startsWith("audio/") == true }
+                        ?: error("Nenhuma faixa de áudio encontrada")
+                    extractor.selectTrack(track)
+                    val input = extractor.getTrackFormat(track)
+                    val mime = input.getString(MediaFormat.KEY_MIME) ?: error("Formato de áudio desconhecido")
+                    rate=input.getInteger(MediaFormat.KEY_SAMPLE_RATE); channels=input.getInteger(MediaFormat.KEY_CHANNEL_COUNT)
+                    require(channels in 1..8 && rate > 0)
+                    durationUs=if(input.containsKey(MediaFormat.KEY_DURATION)) input.getLong(MediaFormat.KEY_DURATION) else 0L
+                    limitUs=if(preview) minOf(if(durationUs>0) durationUs else Long.MAX_VALUE,20_000_000L) else Long.MAX_VALUE
                     val decoder=MediaCodec.createDecoderByType(mime); codec=decoder
                     decoder.configure(input,null,null,0); decoder.start()
                     val info=MediaCodec.BufferInfo()

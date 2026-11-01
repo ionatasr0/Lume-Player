@@ -5,7 +5,7 @@ name: Compilar APK
 on:
   push:
   pull_request:
-    branches: [novo-onda, codex/ressurreicao-novo-onda, codex/labs-interfaces-pcm]
+    branches: [novo-onda, codex/ressurreicao-novo-onda, codex/labs-interfaces-pcm, codex/fix-equalizer-controls]
   workflow_dispatch:
 
 permissions:

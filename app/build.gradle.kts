@@ -12,8 +12,8 @@ android {
         applicationId = "com.interbus.ondaplayer"
         minSdk = 26
         targetSdk = 36
-        versionCode = 53
-        versionName = "2.0.3-equalizer-fix-experimental"
+        versionCode = 54
+        versionName = "2.0.4-ondamix-fix-experimental"
     }
 
     signingConfigs {
@@ -67,5 +67,6 @@ dependencies {
     implementation("androidx.media3:media3-session:$media3")
     implementation("androidx.media3:media3-common:$media3")
     implementation("androidx.media3:media3-decoder:$media3")
+    implementation("androidx.media3:media3-extractor:$media3")
 }
 
