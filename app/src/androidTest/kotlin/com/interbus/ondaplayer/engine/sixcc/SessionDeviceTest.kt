@@ -11,6 +11,14 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.interbus.ondaplayer.MainActivity
 import com.interbus.ondaplayer.playback.PlaybackService
+import com.interbus.ondaplayer.playback.NotificationActions
+import com.interbus.ondaplayer.playback.QueueCommands
+import com.interbus.ondaplayer.playback.QueueOrder
+import com.interbus.ondaplayer.playback.QueueIdentity
+import com.interbus.ondaplayer.data.UserStore
+import android.os.Bundle
+import androidx.media3.session.SessionResult
+import androidx.media3.session.SessionCommand
 import org.junit.Assert.*
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -37,8 +45,30 @@ class SessionDeviceTest {
         main {future=MediaController.Builder(context,SessionToken(context,ComponentName(context,PlaybackService::class.java))).buildAsync()}
         val controller=future!!.get(10,TimeUnit.SECONDS)
         try {
-            main {controller.volume=0f;controller.setMediaItems(files.map{MediaItem.fromUri(Uri.fromFile(it))});controller.prepare();controller.play()}
+            main {controller.volume=0f;controller.shuffleModeEnabled=false;controller.setMediaItems(files.mapIndexed{i,file->MediaItem.fromUri(Uri.fromFile(file)).buildUpon().setMediaId((9_000_000+i).toString()).build()});controller.prepare();controller.play()}
             waitUntil("ready/play"){controller.isPlaying}
+            fun command(action:SessionCommand,args:Bundle=Bundle.EMPTY) {
+                var result:com.google.common.util.concurrent.ListenableFuture<SessionResult>?=null
+                main{result=controller.sendCustomCommand(action,args)}
+                assertEquals(SessionResult.RESULT_SUCCESS,result!!.get(5,TimeUnit.SECONDS).resultCode)
+            }
+            command(NotificationActions.shuffleCommand);waitUntil("shuffle on"){controller.shuffleModeEnabled}
+            command(NotificationActions.shuffleCommand);waitUntil("shuffle off"){!controller.shuffleModeEnabled}
+            command(NotificationActions.favoriteCommand);assertTrue(9_000_000L in UserStore.data.value.favorites)
+            command(NotificationActions.favoriteCommand);assertFalse(9_000_000L in UserStore.data.value.favorites)
+            main{controller.addMediaItem(MediaItem.fromUri(Uri.fromFile(files[0])).buildUpon().setMediaId("9000000").build())}
+            waitUntil("duplicate queued"){controller.mediaItemCount==4}
+            var args=Bundle.EMPTY;var identities=emptySet<String>();var currentKey:String?=null
+            main {
+                val keys=QueueOrder.upcoming(controller).map{QueueIdentity.key(controller.getMediaItemAt(it))!!}
+                args=QueueCommands.args(2,1,keys)
+                identities=(0 until controller.mediaItemCount).map{QueueIdentity.key(controller.getMediaItemAt(it))!!}.toSet()
+                currentKey=QueueIdentity.key(controller.currentMediaItem!!)
+            }
+            command(QueueCommands.move,args)
+            main{assertEquals(4,controller.mediaItemCount);assertEquals(identities,(0 until controller.mediaItemCount).map{QueueIdentity.key(controller.getMediaItemAt(it))!!}.toSet());assertEquals(currentKey,QueueIdentity.key(controller.currentMediaItem!!))}
+            // Remove the extra duplicate before testing the original next/previous/rate sequence.
+            main{controller.removeMediaItem(2)}
             repeat(3){main{controller.pause()};waitUntil("paused"){!controller.isPlaying};main{controller.play()};waitUntil("resume"){controller.isPlaying}}
             main{controller.pause();controller.seekTo(1000)};waitUntil("seek forward"){controller.currentPosition>=950&&controller.playbackState==Player.STATE_READY}
             main{controller.seekTo(100)};waitUntil("seek backward"){controller.currentPosition in 90..200&&controller.playbackState==Player.STATE_READY}

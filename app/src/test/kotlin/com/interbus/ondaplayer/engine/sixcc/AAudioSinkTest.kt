@@ -60,10 +60,10 @@ class AAudioSinkTest {
         val native=Output();val sink=AAudioSink(native);sink.configure(format(),0,null);sink.handleBuffer(buffer(),0,1);sink.playToEndOfStream()
         assertFalse(sink.isEnded());native.drain();assertTrue(sink.isEnded());sink.release()
     }
-    @Test fun disconnectAndOpenFailureAreTerminalWithoutFallback() {
+    @Test fun disconnectionWaitsForControllerAndOpenFailureRemainsTerminal() {
         val native=Output();val sink=AAudioSink(native);sink.configure(format(),0,null);sink.handleBuffer(buffer(),0,1);native.error=-899
-        try{sink.handleBuffer(buffer(),0,1);fail()}catch(expected:AudioSink.InitializationException){assertFalse(expected.isRecoverable)}
-        try{sink.playToEndOfStream();fail()}catch(expected:AudioSink.WriteException){assertFalse(expected.isRecoverable)}
+        val pending=buffer();assertFalse(sink.handleBuffer(pending,0,1));assertEquals(0,pending.position())
+        sink.playToEndOfStream();assertFalse(sink.isEnded());assertEquals(1,native.id.toInt())
         sink.reset();assertEquals(0,native.active)
         native.error=0;native.failOpen=true;sink.configure(format(),0,null)
         try{sink.handleBuffer(buffer(),0,1);fail()}catch(expected:AudioSink.InitializationException){assertFalse(expected.isRecoverable)}

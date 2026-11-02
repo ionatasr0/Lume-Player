@@ -37,6 +37,7 @@ data class LabsConfig(
     val skipSilence: Boolean = false,
     /** Motor Onda: FLAC decodificado em Kotlin e entregue ao AudioTrack (24 bits em float). */
     val engine: Boolean = true,
+    val resumeOnWired: Boolean = true,
 ) {
     /** Ganho em dB numa frequência qualquer, interpolado em escala logarítmica. */
     fun gainAt(hz: Float): Float {
@@ -97,6 +98,7 @@ object OndaSettings {
             fadeSeconds = prefs.getInt("fade_seconds", 6),
             skipSilence = prefs.getBoolean("skip_silence", false),
             engine = prefs.getBoolean("engine", true),
+            resumeOnWired = prefs.getBoolean("resume_on_wired", true),
         )
         val order = prefs.getString("tabs_order", null)?.split(',')?.mapNotNull { OndaTab.fromKey(it) }
             ?.takeIf { it.toSet() == OndaTab.entries.toSet() } ?: OndaTab.entries.toList()
@@ -118,6 +120,7 @@ object OndaSettings {
             .putInt("fade_seconds", next.fadeSeconds)
             .putBoolean("skip_silence", next.skipSilence)
             .putBoolean("engine", next.engine)
+            .putBoolean("resume_on_wired",next.resumeOnWired)
             .apply()
     }
 

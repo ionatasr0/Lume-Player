@@ -8,6 +8,8 @@ import androidx.media3.exoplayer.audio.AudioSink
 import java.nio.ByteBuffer
 import kotlin.math.max
 
+internal class AAudioControlException(cause:Throwable):IllegalStateException("AAudio: falha de controle",cause)
+
 /** AAudio is the only output. No delegate or AudioTrack fallback exists. */
 @OptIn(UnstableApi::class)
 internal class AAudioSink(private val output:NativeOutput=Native6cc):AudioSink {
@@ -22,6 +24,12 @@ internal class AAudioSink(private val output:NativeOutput=Native6cc):AudioSink {
     private var attributes=AudioAttributes.DEFAULT
     private var discontinuity=false
     private var lastStats=0L
+    private var routeWaitLogged=false
+    private fun waitingForRoute():Boolean {
+        if(native==0L || output.fault(native)!=-899)return false
+        if(!routeWaitLogged){routeWaitLogged=true;Log.i("Onda6CC","AAudio -899: aguardando reconstrução da rota pelo controlador")}
+        return true
+    }
     private fun wire(f:Format)=when(f.pcmEncoding){C.ENCODING_PCM_8BIT->1;C.ENCODING_PCM_16BIT->2;C.ENCODING_PCM_24BIT->3;C.ENCODING_PCM_32BIT->4;C.ENCODING_PCM_FLOAT->5;else->0}
     override fun setListener(listener:AudioSink.Listener) {}
     override fun supportsFormat(format:Format)=format.sampleMimeType==MimeTypes.AUDIO_RAW && format.channelCount in 1..2 && format.sampleRate in 8000..192000 && wire(format)>0
@@ -33,6 +41,7 @@ internal class AAudioSink(private val output:NativeOutput=Native6cc):AudioSink {
     override fun configure(config:AudioSink.AudioSinkConfig)=configure(config.format,config.preferredBufferSizeOverride,null)
     override fun handleBuffer(buffer:ByteBuffer,presentationTimeUs:Long,encodedAccessUnitCount:Int):Boolean {
         try {
+            if(waitingForRoute())return false
             checkStream()
             if(staged!=null) {
                 if(native!=0L && output.pending(native))return false
@@ -63,15 +72,16 @@ internal class AAudioSink(private val output:NativeOutput=Native6cc):AudioSink {
     private fun checkStream(){if(native!=0L && output.fault(native)!=0)throw AudioSink.WriteException(-899,format ?: Format.Builder().build(),false)}
     override fun getCurrentPositionUs(sourceEnded:Boolean):Long {
         if(native==0L || startUs==AudioSink.CURRENT_POSITION_NOT_SET)return AudioSink.CURRENT_POSITION_NOT_SET
+        if(waitingForRoute())return if(lastPosition==AudioSink.CURRENT_POSITION_NOT_SET)startUs else lastPosition
         lastPosition=max(lastPosition,startUs+output.position(native)*1000000L/format!!.sampleRate);return lastPosition
     }
-    override fun play(){playing=true;if(native!=0L)output.play(native)}
+    override fun play(){playing=true;if(native!=0L && !waitingForRoute())try{output.play(native)}catch(e:Exception){throw AAudioControlException(e)}}
     override fun pause(){playing=false;if(native!=0L)output.pause(native)}
     override fun handleDiscontinuity(){discontinuity=true}
-    override fun playToEndOfStream(){checkStream();ended=true;if(native!=0L)output.finish(native)}
+    override fun playToEndOfStream(){if(waitingForRoute())return;checkStream();ended=true;if(native!=0L)output.finish(native)}
     override fun isEnded()=ended&&!hasPendingData()
     override fun hasPendingData():Boolean = native!=0L && (output.fault(native)!=0 || output.pending(native))
-    private fun flushNative(){if(native!=0L){Log.i("Onda6CC","Fechando saída única: ${output.stats(native).joinToString()}");output.close(native);native=0;SixCcStatus.closed()};startUs=AudioSink.CURRENT_POSITION_NOT_SET;lastPosition=startUs;discontinuity=false}
+    private fun flushNative(){if(native!=0L){Log.i("Onda6CC","Fechando saída única: ${output.stats(native).joinToString()}");output.close(native);native=0;SixCcStatus.closed()};startUs=AudioSink.CURRENT_POSITION_NOT_SET;lastPosition=startUs;discontinuity=false;routeWaitLogged=false}
     override fun flush(){flushNative();ended=false}
     override fun reset(){flush();format=null;staged=null;playing=false}
     override fun release()=reset()

@@ -7,19 +7,22 @@ import android.provider.MediaStore
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
 import com.interbus.ondaplayer.data.albumArtUri
+import org.json.JSONArray
 
 /** A fila inteira (com a origem: pasta, álbum…), guardada para voltar igual ao reabrir o app. */
 object ResumeStore {
     private const val PREFS = "onda_resume"
 
-    data class Saved(val items: List<MediaItem>, val index: Int, val positionMs: Long, val shuffle: Boolean, val origin: String)
+    data class Saved(val items: List<MediaItem>, val index: Int, val positionMs: Long, val shuffle: Boolean, val origin: String, val shuffleKeys:List<String> = emptyList())
 
-    fun save(context: Context, ids: List<Long>, index: Int, positionMs: Long, shuffle: Boolean) {
+    fun save(context: Context, ids: List<Long>, index: Int, positionMs: Long, shuffle: Boolean, keys:List<String> = emptyList(),shuffleKeys:List<String> = emptyList()) {
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
             .putString("ids", ids.joinToString(","))
             .putInt("index", index.coerceIn(0, (ids.size - 1).coerceAtLeast(0)))
             .putLong("position", positionMs.coerceAtLeast(0))
             .putBoolean("shuffle", shuffle)
+            .putString("keys",JSONArray(keys).toString())
+            .putString("shuffle_keys",JSONArray(shuffleKeys).toString())
             .apply()
     }
 
@@ -35,13 +38,20 @@ object ResumeStore {
         val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         val ids = prefs.getString("ids", null)?.split(',')?.mapNotNull { it.toLongOrNull() }.orEmpty()
         if (ids.isEmpty()) return null
-        val items = queryItems(context, ids)
-        if (items.isEmpty()) return null
-        val wantedId = ids.getOrNull(prefs.getInt("index", 0))?.toString()
-        val found = items.indexOfFirst { it.mediaId == wantedId }
-        val index = if (found < 0) 0 else found
-        val position = if (found >= 0) prefs.getLong("position", 0L) else 0L
-        return Saved(items, index, position, prefs.getBoolean("shuffle", false), prefs.getString("origin", "").orEmpty())
+        val found=queryItems(context,ids).associateBy{it.mediaId}
+        fun strings(name:String):List<String> = runCatching{val a=JSONArray(prefs.getString(name,"[]"));List(a.length()){a.getString(it)}}.getOrDefault(emptyList())
+        val keys=strings("keys")
+        val surviving=ids.mapIndexedNotNull { original,id -> found[id.toString()]?.let{original to it} }
+        if(surviving.isEmpty())return null
+        val items=QueueIdentity.ensure(surviving.map{(original,item)->keys.getOrNull(original)?.takeIf{it.isNotBlank()}?.let{QueueIdentity.withKey(item,it)} ?: item})
+        val requested=prefs.getInt("index",0)
+        val match=surviving.indexOfFirst{it.first==requested}
+        val index=match.coerceAtLeast(0)
+        val position=if(match>=0)prefs.getLong("position",0L)else 0L
+        val itemKeys=items.mapNotNull{QueueIdentity.key(it)}.toSet()
+        val shuffleKeys=strings("shuffle_keys").filter{it in itemKeys}
+        return Saved(items,index,position,prefs.getBoolean("shuffle",false),prefs.getString("origin","").orEmpty(),shuffleKeys)
+
     }
 
     @Suppress("DEPRECATION")

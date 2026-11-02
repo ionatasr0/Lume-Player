@@ -123,6 +123,11 @@ fun LabsScreen() {
             }
         }
 
+        Card(Modifier.fillMaxWidth().padding(horizontal=20.dp,vertical=14.dp)) {
+            ToggleRow("Continuar ao conectar fone", "Se já estava tocando, retoma no fone após a troca de rota. Retirar o P2 sempre pausa.", cfg.resumeOnWired) {
+                on -> OndaSettings.updateLabs { it.copy(resumeOnWired=on) }
+            }
+        }
         Text(
             "Equalizador, graves, velocidade e efeitos permanecem desativados durante a avaliação do 6CC.",
             style = OndaType.Tiny,

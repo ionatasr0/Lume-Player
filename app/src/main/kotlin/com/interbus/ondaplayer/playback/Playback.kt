@@ -30,7 +30,7 @@ data class NowPlaying(
     val upcoming: List<Int>,
 )
 
-data class QueueEntry(val id: Long?, val title: String, val artist: String, val albumId: Long)
+data class QueueEntry(val key: String, val id: Long?, val title: String, val artist: String, val albumId: Long)
 
 /** Ponte entre a interface e o PlaybackService (via MediaController). */
 object Playback {
@@ -75,6 +75,7 @@ object Playback {
                 origin = saved.origin
                 c.shuffleModeEnabled = saved.shuffle
                 c.setMediaItems(saved.items, saved.index, saved.positionMs)
+                PlaybackService.restoreShuffleOrder(saved.shuffleKeys)
                 c.prepare()
             }
         }.start()
@@ -97,6 +98,7 @@ object Playback {
         val queue = List(c.mediaItemCount) { i ->
             val mi = c.getMediaItemAt(i)
             QueueEntry(
+                key = QueueIdentity.key(mi) ?: c.currentTimeline.getWindow(i, androidx.media3.common.Timeline.Window()).uid.toString(),
                 id = mi.mediaId.toLongOrNull(),
                 title = mi.mediaMetadata.title?.toString().orEmpty(),
                 artist = mi.mediaMetadata.artist?.toString().orEmpty(),
@@ -183,19 +185,16 @@ object Playback {
      * Muda a ordem do que vem a seguir. Com o aleatório desligado, move na fila;
      * ligado, regrava a ordem sorteada — o aleatório continua ligado.
      */
-    fun reorderUpcoming(from: Int, to: Int) {
-        val c = controller ?: return
-        val list = now?.upcoming ?: return
-        if (from !in list.indices || to !in list.indices || from == to) return
-        if (c.shuffleModeEnabled) {
-            val next = list.toMutableList().apply { add(to, removeAt(from)) }
-            PlaybackService.setUpcomingShuffleOrder(next)
-        } else {
-            c.moveMediaItem(list[from], list[to])
-        }
+    fun reorderUpcoming(from:Int,to:Int,expectedKeys:List<String>?=null) {
+        val c=controller ?: return
+        val snapshot=now ?: return
+        val keys=snapshot.upcoming.map{snapshot.queue[it].key}
+        if(expectedKeys!=null && expectedKeys!=keys)return
+        if(from !in keys.indices || to !in keys.indices || from==to)return
+        c.sendCustomCommand(QueueCommands.move,QueueCommands.args(from,to,keys))
     }
 
-    fun toggleShuffle() { controller?.let { it.shuffleModeEnabled = !it.shuffleModeEnabled } }
+    fun toggleShuffle() { controller?.sendCustomCommand(NotificationActions.shuffleCommand,Bundle.EMPTY) }
 
     fun cycleRepeat() {
         controller?.let {
@@ -213,7 +212,7 @@ object Playback {
     var pendingSearch: String? by mutableStateOf(null)
 }
 
-fun Track.toMediaItem(): MediaItem = MediaItem.Builder()
+fun Track.toMediaItem(): MediaItem = QueueIdentity.withKey(MediaItem.Builder()
     .setMediaId(id.toString())
     .setUri(uri)
     .setMediaMetadata(
@@ -225,4 +224,4 @@ fun Track.toMediaItem(): MediaItem = MediaItem.Builder()
             .setExtras(Bundle().apply { putLong(Playback.EXTRA_ALBUM, albumId) })
             .build(),
     )
-    .build()
+    .build(), java.util.UUID.randomUUID().toString())

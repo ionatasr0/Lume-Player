@@ -48,37 +48,31 @@ class PlaybackService : MediaSessionService() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private var lastSave = 0L
     private var faultReported = 0
+    private lateinit var routes:RouteRecovery
+    private lateinit var routeMonitor:WiredRouteMonitor
 
     companion object {
-        private const val ACTION_FAVORITE = "onda.FAVORITE"
-        private const val ACTION_SHUFFLE = "onda.SHUFFLE"
-        private val favoriteCommand = SessionCommand(ACTION_FAVORITE, Bundle.EMPTY)
-        private val shuffleCommand = SessionCommand(ACTION_SHUFFLE, Bundle.EMPTY)
-
+        private val favoriteCommand=NotificationActions.favoriteCommand
+        private val shuffleCommand=NotificationActions.shuffleCommand
         /** O player vive no mesmo processo da interface: usado para reordenar a fila no aleatório. */
         @Volatile internal var exo: ExoPlayer? = null
             private set
 
-        /** Define a ordem do aleatório: o que já tocou, a atual e, depois, [upcoming] nesta ordem. */
-        fun setUpcomingShuffleOrder(upcoming: List<Int>) {
-            val p = exo ?: return
-            val tl = p.currentTimeline
-            if (tl.isEmpty) return
-            val count = p.mediaItemCount
-            val cur = p.currentMediaItemIndex
-            val before = ArrayList<Int>()
-            var i = tl.getFirstWindowIndex(true)
-            var guard = 0
-            while (i != C.INDEX_UNSET && i != cur && guard++ < count) {
-                before += i
-                i = tl.getNextWindowIndex(i, Player.REPEAT_MODE_OFF, true)
-            }
-            val used = HashSet<Int>(before).apply { add(cur); addAll(upcoming) }
-            val rest = (0 until count).filter { it !in used }
-            val order = (before + cur + upcoming.filter { it in 0 until count && it != cur } + rest).distinct()
-            if (order.size != count) return
-            p.setShuffleOrder(ShuffleOrder.DefaultShuffleOrder(order.toIntArray(), Random.nextLong()))
+        private var pendingShuffleKeys:List<String>?=null
+        internal fun restoreShuffleOrder(keys:List<String>) { pendingShuffleKeys=keys.takeIf{it.isNotEmpty()};applyRestoredShuffle() }
+        private fun applyRestoredShuffle() {
+            val p=exo ?: return
+            val wanted=pendingShuffleKeys ?: return
+            val keys=(0 until p.mediaItemCount).map{QueueIdentity.key(p.getMediaItemAt(it)) ?: return}
+            if(keys.size!=wanted.size || keys.toSet()!=wanted.toSet())return
+            pendingShuffleKeys=null
+            val indices=keys.withIndex().associate{it.value to it.index}
+            p.setShuffleOrder(ShuffleOrder.DefaultShuffleOrder(wanted.map{indices.getValue(it)}.toIntArray(),Random.nextLong()))
         }
+
+        /** Define a ordem do aleatório: o que já tocou, a atual e, depois, [upcoming] nesta ordem. */
+        fun setUpcomingShuffleOrder(upcoming:List<Int>) {exo?.let{QueueShuffle.apply(it,upcoming)}}
+
     }
 
     override fun onCreate() {
@@ -97,17 +91,42 @@ class PlaybackService : MediaSessionService() {
             .build()
         exo = player
 
+        val routePlayer=object:RoutePlayer {
+            override fun snapshot():RouteSnapshot? {
+                val item=player.currentMediaItem ?: return null
+                val key=QueueIdentity.key(item) ?: return null
+                val playing=player.playWhenReady && player.playbackState!=Player.STATE_ENDED && (player.playbackState!=Player.STATE_IDLE || player.playerError!=null)
+                return RouteSnapshot(key,player.currentPosition.coerceAtLeast(0),playing)
+            }
+            override fun suspendOutput(){player.pause();player.stop()}
+            override fun matches(snapshot:RouteSnapshot):Boolean {return QueueIdentity.key(player.currentMediaItem ?: return false)==snapshot.key}
+            override fun prepareRoute(snapshot:RouteSnapshot,resume:Boolean) {
+                val index=(0 until player.mediaItemCount).firstOrNull{QueueIdentity.key(player.getMediaItemAt(it))==snapshot.key} ?: return
+                // Stop/flush is ordered before seek/prepare on the same playback thread.
+                player.seekTo(index,snapshot.positionMs);player.prepare();player.playWhenReady=resume
+                android.util.Log.i("Onda6CC","AAudio reconstruído para rota atual; posição=${snapshot.positionMs}, retomar=$resume")
+            }
+        }
+        routes=RouteRecovery(scope,routePlayer,{routeMonitor.present()},{OndaSettings.labs.value.resumeOnWired})
+        routeMonitor=WiredRouteMonitor(this){change->routes.request(change)}
+
         player.addListener(object : Player.Listener {
             override fun onPlayerError(error: PlaybackException) {
-                // AAudio/libFLAC failures are terminal until an explicit user retry.
-                android.util.Log.e("Onda6CC", "Reprodução interrompida sem fallback", error)
-                player.pause()
-                player.stop()
-                if(com.interbus.ondaplayer.engine.sixcc.SixCcStatus.nativeLoaded) faultReported=com.interbus.ondaplayer.engine.sixcc.Native6cc.latestError()
-                OndaEngine.clear()
-                android.widget.Toast.makeText(this@PlaybackService,"6CC: ${error.cause?.message ?: error.message}",android.widget.Toast.LENGTH_LONG).show()
+                val nativeFault=if(com.interbus.ondaplayer.engine.sixcc.SixCcStatus.nativeLoaded)com.interbus.ondaplayer.engine.sixcc.Native6cc.latestError()else 0
+                if(nativeFault==-899 && isOutputError(error)) {
+                    if(routes.pending){faultReported=-899;return}
+                    if(faultReported!=-899){faultReported=-899;if(routes.request(RouteChange.DISCONNECTED))return}
+                }
+                routes.cancel();player.pause();player.stop();OndaEngine.clear()
+                faultReported=nativeFault
+                android.util.Log.e("Onda6CC","Falha sem fallback",error)
+                val message=if(nativeFault!=0 && isOutputError(error))"AAudio: falha $nativeFault; reconecte e tente reproduzir" else "6CC: ${error.cause?.message ?: error.message}"
+                android.widget.Toast.makeText(this@PlaybackService,message,android.widget.Toast.LENGTH_LONG).show()
             }
 
+            override fun onPlayWhenReadyChanged(playWhenReady:Boolean,reason:Int) {
+                if(!playWhenReady && reason==Player.PLAY_WHEN_READY_CHANGE_REASON_AUDIO_FOCUS_LOSS)routes.cancel()
+            }
             override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
                 mediaItem?.mediaId?.toLongOrNull()?.let { UserStore.markPlayed(it) }
                 refreshButtons()
@@ -116,7 +135,7 @@ class PlaybackService : MediaSessionService() {
 
             override fun onShuffleModeEnabledChanged(shuffleModeEnabled: Boolean) = refreshButtons()
 
-            override fun onTimelineChanged(timeline: androidx.media3.common.Timeline, reason: Int) = saveResume(force = true)
+            override fun onTimelineChanged(timeline: androidx.media3.common.Timeline, reason: Int) {applyRestoredShuffle();saveResume(force=true)}
         })
 
         val open = PendingIntent.getActivity(
@@ -127,6 +146,8 @@ class PlaybackService : MediaSessionService() {
         session = MediaSession.Builder(this, player)
             .setSessionActivity(open)
             .setCallback(SessionCallback())
+            .setSessionExtras(NotificationActions.extras())
+            .setCustomLayout(buttons())
             .setMediaButtonPreferences(buttons())
             .build()
 
@@ -151,6 +172,9 @@ class PlaybackService : MediaSessionService() {
     override fun onDestroy() {
         saveResume(force = true)
         exo = null
+        pendingShuffleKeys=null
+        routes.cancel()
+        routeMonitor.close()
         scope.cancel()
         session?.run {
             player.release()
@@ -166,22 +190,11 @@ class PlaybackService : MediaSessionService() {
         val id = if (::player.isInitialized) player.currentMediaItem?.mediaId?.toLongOrNull() else null
         val liked = id != null && id in UserStore.data.value.favorites
         val shuffle = ::player.isInitialized && player.shuffleModeEnabled
-        return listOf(
-            CommandButton.Builder(if (shuffle) CommandButton.ICON_SHUFFLE_ON else CommandButton.ICON_SHUFFLE_OFF)
-                .setDisplayName(if (shuffle) "Aleatório ligado" else "Aleatório")
-                .setSessionCommand(shuffleCommand)
-                .setSlots(CommandButton.SLOT_BACK_SECONDARY)
-                .build(),
-            CommandButton.Builder(if (liked) CommandButton.ICON_HEART_FILLED else CommandButton.ICON_HEART_UNFILLED)
-                .setDisplayName(if (liked) "Remover das favoritas" else "Favoritar")
-                .setSessionCommand(favoriteCommand)
-                .setSlots(CommandButton.SLOT_FORWARD_SECONDARY)
-                .build(),
-        )
+        return NotificationActions.buttons(liked,shuffle,player.currentMediaItem!=null)
     }
 
     private fun refreshButtons() {
-        runCatching { session?.setMediaButtonPreferences(buttons()) }
+        session?.let { it.setCustomLayout(buttons());it.setMediaButtonPreferences(buttons()) }
     }
 
     // ── Retomada: o sistema (central de controle, fone, carro) pode recomeçar a última fila ──
@@ -191,8 +204,13 @@ class PlaybackService : MediaSessionService() {
         val now = System.currentTimeMillis()
         if (!force && now - lastSave < 5000) return
         lastSave = now
-        val ids = (0 until player.mediaItemCount).take(2000).mapNotNull { player.getMediaItemAt(it).mediaId.toLongOrNull() }
-        ResumeStore.save(this, ids, player.currentMediaItemIndex, player.currentPosition, player.shuffleModeEnabled)
+        val ids = (0 until player.mediaItemCount).mapNotNull { player.getMediaItemAt(it).mediaId.toLongOrNull() }
+        val keys=(0 until player.mediaItemCount).map{QueueIdentity.key(player.getMediaItemAt(it)).orEmpty()}
+        val shuffleKeys=ArrayList<String>()
+        val timeline=player.currentTimeline
+        var index=timeline.getFirstWindowIndex(true)
+        while(index!=C.INDEX_UNSET && shuffleKeys.size<keys.size){shuffleKeys+=keys[index];index=timeline.getNextWindowIndex(index,Player.REPEAT_MODE_OFF,true)}
+        ResumeStore.save(this,ids,player.currentMediaItemIndex,player.currentPosition,player.shuffleModeEnabled,keys,shuffleKeys)
     }
 
     private fun apply(cfg: LabsConfig) {
@@ -204,15 +222,20 @@ class PlaybackService : MediaSessionService() {
 
     /** Timer de dormir, fade de saída e posição salva para a retomada. */
     private fun tick() {
-        // Atomic native error polling also catches disconnects while paused. No callback enters JNI.
         if(com.interbus.ondaplayer.engine.sixcc.SixCcStatus.nativeLoaded) {
             val fault=com.interbus.ondaplayer.engine.sixcc.Native6cc.latestError()
-            if(fault==0) faultReported=0
+            if(fault==0)faultReported=0
             else if(fault!=faultReported) {
                 faultReported=fault
-                player.pause();player.stop();OndaEngine.clear()
-                android.util.Log.e("Onda6CC","AAudio interrompido: $fault; sem fallback")
-                android.widget.Toast.makeText(this,"AAudio interrompido ($fault). Reconecte o dispositivo e toque em reproduzir para reabrir.",android.widget.Toast.LENGTH_LONG).show()
+                if(fault==-899) {
+                    if(!routes.pending && !routes.request(RouteChange.DISCONNECTED)) {
+                        routes.cancel();player.pause();player.stop()
+                        android.widget.Toast.makeText(this,"AAudio: rota indisponível; tente reproduzir novamente",android.widget.Toast.LENGTH_LONG).show()
+                    }
+                } else {
+                    routes.cancel();player.pause();player.stop();OndaEngine.clear()
+                    android.widget.Toast.makeText(this,"AAudio: falha $fault; sem fallback",android.widget.Toast.LENGTH_LONG).show()
+                }
             }
         }
         val sleepAt = OndaSettings.sleepAt.value
@@ -223,15 +246,27 @@ class PlaybackService : MediaSessionService() {
         if (player.isPlaying) saveResume()
     }
 
+    private fun isOutputError(error:Throwable):Boolean {
+        var cause:Throwable?=error
+        while(cause!=null){if(cause is com.interbus.ondaplayer.engine.sixcc.AAudioControlException || cause is androidx.media3.exoplayer.audio.AudioSink.InitializationException || cause is androidx.media3.exoplayer.audio.AudioSink.WriteException)return true;cause=cause.cause}
+        return false
+    }
+
     private inner class SessionCallback : MediaSession.Callback {
+        override fun onPlayerCommandRequest(session:MediaSession,controller:MediaSession.ControllerInfo,playerCommand:Int):Int {
+            if(playerCommand in setOf(Player.COMMAND_PLAY_PAUSE,Player.COMMAND_STOP,Player.COMMAND_SEEK_IN_CURRENT_MEDIA_ITEM,Player.COMMAND_SEEK_BACK,Player.COMMAND_SEEK_FORWARD,Player.COMMAND_SEEK_TO_DEFAULT_POSITION,Player.COMMAND_SEEK_TO_NEXT,Player.COMMAND_SEEK_TO_NEXT_MEDIA_ITEM,Player.COMMAND_SEEK_TO_PREVIOUS,Player.COMMAND_SEEK_TO_PREVIOUS_MEDIA_ITEM,Player.COMMAND_SEEK_TO_MEDIA_ITEM,Player.COMMAND_CHANGE_MEDIA_ITEMS))routes.cancel()
+            return SessionResult.RESULT_SUCCESS
+        }
         override fun onConnect(session: MediaSession, controller: MediaSession.ControllerInfo): MediaSession.ConnectionResult =
             MediaSession.ConnectionResult.AcceptedResultBuilder(session)
                 .setAvailableSessionCommands(
                     MediaSession.ConnectionResult.DEFAULT_SESSION_COMMANDS.buildUpon()
                         .add(favoriteCommand)
                         .add(shuffleCommand)
+                        .add(QueueCommands.move)
                         .build(),
                 )
+                .setCustomLayout(buttons())
                 .setMediaButtonPreferences(buttons())
                 .build()
 
@@ -241,27 +276,24 @@ class PlaybackService : MediaSessionService() {
             customCommand: SessionCommand,
             args: Bundle,
         ): ListenableFuture<SessionResult> {
-            when (customCommand.customAction) {
-                ACTION_FAVORITE -> player.currentMediaItem?.mediaId?.toLongOrNull()?.let { UserStore.toggleFavorite(it) }
-                ACTION_SHUFFLE -> player.shuffleModeEnabled = !player.shuffleModeEnabled
-            }
+            val result=if(customCommand.customAction==QueueCommands.ACTION) QueueCommands.execute(player,args)
+                else NotificationActions.execute(player,customCommand.customAction)
             refreshButtons()
-            return Futures.immediateFuture(SessionResult(SessionResult.RESULT_SUCCESS))
+            return Futures.immediateFuture(SessionResult(result))
         }
 
-        override fun onAddMediaItems(
-            mediaSession: MediaSession,
-            controller: MediaSession.ControllerInfo,
-            mediaItems: MutableList<MediaItem>,
-        ): ListenableFuture<MutableList<MediaItem>> {
-            val resolved = mediaItems.map { item ->
-                val id = item.mediaId.toLongOrNull()
-                if (item.localConfiguration != null || id == null) item
-                else item.buildUpon()
-                    .setUri(ContentUris.withAppendedId(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, id))
-                    .build()
-            }.toMutableList()
-            return Futures.immediateFuture(resolved)
+        private fun resolveItems(items:List<MediaItem>):List<MediaItem> = items.map {item->
+            val id=item.mediaId.toLongOrNull()
+            if(item.localConfiguration!=null || id==null)item else item.buildUpon()
+                .setUri(ContentUris.withAppendedId(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI,id)).build()
+        }
+        override fun onAddMediaItems(mediaSession:MediaSession,controller:MediaSession.ControllerInfo,mediaItems:MutableList<MediaItem>):ListenableFuture<MutableList<MediaItem>> {
+            val reserved=(0 until player.mediaItemCount).mapNotNull{QueueIdentity.key(player.getMediaItemAt(it))}.toSet()
+            return Futures.immediateFuture(QueueIdentity.ensure(resolveItems(mediaItems),reserved).toMutableList())
+        }
+        override fun onSetMediaItems(mediaSession:MediaSession,controller:MediaSession.ControllerInfo,mediaItems:MutableList<MediaItem>,startIndex:Int,startPositionMs:Long):ListenableFuture<MediaSession.MediaItemsWithStartPosition> {
+            val resolved=QueueIdentity.ensure(resolveItems(mediaItems))
+            return Futures.immediateFuture(MediaSession.MediaItemsWithStartPosition(resolved,startIndex,startPositionMs))
         }
 
         override fun onPlaybackResumption(
@@ -273,7 +305,7 @@ class PlaybackService : MediaSessionService() {
             scope.launch(Dispatchers.IO) {
                 val saved = runCatching { ResumeStore.load(this@PlaybackService) }.getOrNull()
                 if (saved != null) {
-                    launch(Dispatchers.Main) { player.shuffleModeEnabled = saved.shuffle }
+                    kotlinx.coroutines.withContext(Dispatchers.Main) { restoreShuffleOrder(saved.shuffleKeys);player.shuffleModeEnabled = saved.shuffle }
                     future.set(MediaSession.MediaItemsWithStartPosition(saved.items, saved.index, saved.positionMs))
                 } else {
                     future.setException(UnsupportedOperationException("Nada para retomar"))
