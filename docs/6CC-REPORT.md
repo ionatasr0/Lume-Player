@@ -1,4 +1,6 @@
-# Onda Native Engine 6CC — relatório técnico
+# Onda Native Engine 6CC — implantação inicial (APK 56)
+
+Esta é a documentação da implantação inicial. Para o APK 57, consultar [estabilização e recuperação](6CC-STABILIZATION-REPORT.md), que atualiza notificações, fila e a política de mudança de rota.
 
 ## Escopo e procedência
 
