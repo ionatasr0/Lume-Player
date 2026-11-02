@@ -53,20 +53,20 @@ fun LabsScreen() {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
                         Text("Equalizador", style = OndaType.Body.copy(fontSize = OndaType.CardTitle.fontSize))
-                        Text("Arraste as bandas ou escolha um estilo", style = OndaType.Tiny)
+                        Text("DSP suspenso nesta versão experimental 6CC", style = OndaType.Tiny)
                     }
-                    OndaSwitch(cfg.eqEnabled, { on -> OndaSettings.updateLabs { it.copy(eqEnabled = on) } })
+                    OndaSwitch(false, {}, enabled=false)
                 }
                 Row(
                     Modifier.padding(top = 14.dp).horizontalScroll(rememberScrollState()),
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
                     EqPresets.all.forEach { (name, gains) ->
-                        Chip(name, cfg.preset == name) { OndaSettings.updateLabs { it.copy(preset = name, gains = gains, eqEnabled = true) } }
+                        Chip(name, cfg.preset == name,enabled=false) { OndaSettings.updateLabs { it.copy(preset = name, gains = gains, eqEnabled = true) } }
                     }
-                    if (cfg.preset == EqPresets.CUSTOM) Chip(EqPresets.CUSTOM, true) {}
+                    if (cfg.preset == EqPresets.CUSTOM) Chip(EqPresets.CUSTOM, true,enabled=false) {}
                 }
-                EqBands(cfg.gains, enabled = cfg.eqEnabled) { index, db ->
+                EqBands(cfg.gains, enabled = false) { index, db ->
                     OndaSettings.updateLabs { c ->
                         c.copy(preset = EqPresets.CUSTOM, eqEnabled = true, gains = c.gains.toMutableList().also { it[index] = db })
                     }
@@ -79,11 +79,12 @@ fun LabsScreen() {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
                         Text("Graves reforçados", style = OndaType.Body)
-                        Text(if (cfg.bass == 0) "Desligado" else "Intensidade ${cfg.bass / 10}%", style = OndaType.Tiny, modifier = Modifier.padding(top = 2.dp))
+                        Text("Suspenso no motor 6CC", style = OndaType.Tiny, modifier = Modifier.padding(top = 2.dp))
                     }
                 }
                 Slider(
-                    value = cfg.bass / 1000f,
+                    value = 0f,
+                    enabled = false,
                     onValueChange = { v -> OndaSettings.updateLabs { it.copy(bass = (v * 1000).roundToInt()) } },
                     colors = SliderDefaults.colors(thumbColor = OndaColors.Text, activeTrackColor = OndaColors.Accent, inactiveTrackColor = OndaColors.Surface3),
                 )
@@ -92,30 +93,25 @@ fun LabsScreen() {
 
         Card(Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 14.dp), padding = androidx.compose.foundation.layout.PaddingValues(horizontal = 16.dp, vertical = 4.dp)) {
             Column {
-                ToggleRow("Fade de saída", "Termina cada faixa suavemente · ${cfg.fadeSeconds} s", cfg.fadeOut) { on ->
+                ToggleRow("Fade de saída", "Termina cada faixa suavemente · ${cfg.fadeSeconds} s", false, enabled=false) { on ->
                     OndaSettings.updateLabs { it.copy(fadeOut = on) }
                 }
-                if (cfg.fadeOut) {
-                    Row(Modifier.padding(bottom = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        listOf(3, 6, 10).forEach { s ->
-                            Chip("$s s", cfg.fadeSeconds == s) { OndaSettings.updateLabs { it.copy(fadeSeconds = s) } }
-                        }
-                    }
-                }
                 Box(Modifier.fillMaxWidth().height(1.dp).background(OndaColors.Line))
-                ToggleRow("Pular silêncios", "Corta trechos mudos no começo e no fim", cfg.skipSilence) { on ->
+                ToggleRow("Pular silêncios", "Corta trechos mudos no começo e no fim", false, enabled=false) { on ->
                     OndaSettings.updateLabs { it.copy(skipSilence = on) }
                 }
             }
         }
 
+        val diagnostics by com.interbus.ondaplayer.engine.sixcc.SixCcStatus.description.collectAsState()
+        Text(diagnostics,style=OndaType.Tiny,modifier=Modifier.padding(horizontal=24.dp,vertical=12.dp))
         val engine by com.interbus.ondaplayer.engine.OndaEngine.status.collectAsState()
         Card(Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 14.dp), padding = androidx.compose.foundation.layout.PaddingValues(horizontal = 16.dp, vertical = 4.dp)) {
             Column {
                 ToggleRow(
-                    "Motor Onda (AudioTrack)",
-                    "FLAC decodificado pelo próprio Onda e entregue direto ao AudioTrack — 24 bits viram float 32, sem reduzir para 16. Vale a partir da próxima música.",
-                    cfg.engine,
+                    "Onda Native Engine 6CC",
+                    "Saída AAudio obrigatória · libFLAC · sem fallback e sem DSP nesta operação.",
+                    true, enabled=false,
                 ) { on -> OndaSettings.updateLabs { it.copy(engine = on) } }
                 if (engine.active) {
                     Text(
@@ -128,7 +124,7 @@ fun LabsScreen() {
         }
 
         Text(
-            "Os efeitos valem para tudo o que tocar no Onda.",
+            "Equalizador, graves, velocidade e efeitos permanecem desativados durante a avaliação do 6CC.",
             style = OndaType.Tiny,
             modifier = Modifier.padding(horizontal = 24.dp, vertical = 14.dp),
         )
@@ -137,13 +133,13 @@ fun LabsScreen() {
 }
 
 @Composable
-private fun ToggleRow(title: String, desc: String, checked: Boolean, onChange: (Boolean) -> Unit) {
+private fun ToggleRow(title: String, desc: String, checked: Boolean, enabled: Boolean = true, onChange: (Boolean) -> Unit) {
     Row(Modifier.fillMaxWidth().padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
             Text(title, style = OndaType.Body)
             Text(desc, style = OndaType.Tiny, modifier = Modifier.padding(top = 2.dp))
         }
-        OndaSwitch(checked, onChange)
+        OndaSwitch(checked, onChange,enabled=enabled)
     }
 }
 
@@ -162,14 +158,16 @@ private fun EqBands(gains: List<Float>, enabled: Boolean, onChange: (Int, Float)
                         Modifier
                             .width(28.dp)
                             .fillMaxSize()
-                            .pointerInput(i) {
+                            .pointerInput(i,enabled) {
+                                if(!enabled)return@pointerInput
                                 fun toDb(y: Float): Float {
                                     val f = (y / size.height).coerceIn(0f, 1f)
                                     return ((max - f * 2 * max) * 2).roundToInt() / 2f
                                 }
                                 detectVerticalDragGestures { change, _ -> onChange(i, toDb(change.position.y)) }
                             }
-                            .pointerInput(i) {
+                            .pointerInput(i,enabled) {
+                                if(!enabled)return@pointerInput
                                 detectTapGestures(onDoubleTap = { onChange(i, 0f) }) { off ->
                                     val f = (off.y / size.height).coerceIn(0f, 1f)
                                     onChange(i, ((max - f * 2 * max) * 2).roundToInt() / 2f)

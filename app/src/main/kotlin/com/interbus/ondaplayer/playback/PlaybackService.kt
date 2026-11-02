@@ -4,9 +4,6 @@ import android.app.PendingIntent
 import android.content.ContentUris
 import android.content.Context
 import android.content.Intent
-import android.media.AudioManager
-import android.media.audiofx.BassBoost
-import android.media.audiofx.Equalizer
 import android.os.Bundle
 import android.provider.MediaStore
 import androidx.annotation.OptIn
@@ -32,9 +29,8 @@ import com.interbus.ondaplayer.data.LabsConfig
 import com.interbus.ondaplayer.data.OndaSettings
 import com.interbus.ondaplayer.data.UserStore
 import com.interbus.ondaplayer.data.albumArtUri
+import com.interbus.ondaplayer.engine.sixcc.SixCcRenderers
 import com.interbus.ondaplayer.engine.OndaEngine
-import com.interbus.ondaplayer.engine.OndaFlacException
-import com.interbus.ondaplayer.engine.OndaRenderersFactory
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -44,15 +40,14 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlin.random.Random
 
-/** Serviço de reprodução: ExoPlayer + MediaSession, efeitos do Onda Labs, notificação e retomada. */
+/** Serviço 6CC: timeline Media3 + MediaSession, saída AAudio exclusiva, sem DSP ou fallback. */
 @OptIn(UnstableApi::class)
 class PlaybackService : MediaSessionService() {
     private var session: MediaSession? = null
     private lateinit var player: ExoPlayer
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
-    private var equalizer: Equalizer? = null
-    private var bassBoost: BassBoost? = null
     private var lastSave = 0L
+    private var faultReported = 0
 
     companion object {
         private const val ACTION_FAVORITE = "onda.FAVORITE"
@@ -95,39 +90,25 @@ class PlaybackService : MediaSessionService() {
             .setUsage(C.USAGE_MEDIA)
             .setContentType(C.AUDIO_CONTENT_TYPE_MUSIC)
             .build()
-        player = ExoPlayer.Builder(this, OndaRenderersFactory(this))
+        player = ExoPlayer.Builder(this, SixCcRenderers(this))
             .setAudioAttributes(attributes, true)
             .setHandleAudioBecomingNoisy(true)
             .setWakeMode(C.WAKE_MODE_LOCAL)
             .build()
         exo = player
 
-        val sessionId = (getSystemService(AUDIO_SERVICE) as AudioManager).generateAudioSessionId()
-        player.audioSessionId = sessionId
-        equalizer = runCatching { Equalizer(0, sessionId) }.getOrNull()
-        bassBoost = runCatching { BassBoost(0, sessionId) }.getOrNull()
-
         player.addListener(object : Player.Listener {
             override fun onPlayerError(error: PlaybackException) {
-                // Se o motor Onda falhar num FLAC, volta para o decodificador do sistema e continua.
-                var cause: Throwable? = error
-                var fromEngine = false
-                while (cause != null) {
-                    if (cause is OndaFlacException) fromEngine = true
-                    cause = cause.cause
-                }
-                if (fromEngine && !OndaEngine.failedThisSession) {
-                    OndaEngine.failedThisSession = true
-                    OndaEngine.clear()
-                    val pos = player.currentPosition
-                    player.prepare()
-                    player.seekTo(pos)
-                    player.play()
-                }
+                // AAudio/libFLAC failures are terminal until an explicit user retry.
+                android.util.Log.e("Onda6CC", "Reprodução interrompida sem fallback", error)
+                player.pause()
+                player.stop()
+                if(com.interbus.ondaplayer.engine.sixcc.SixCcStatus.nativeLoaded) faultReported=com.interbus.ondaplayer.engine.sixcc.Native6cc.latestError()
+                OndaEngine.clear()
+                android.widget.Toast.makeText(this@PlaybackService,"6CC: ${error.cause?.message ?: error.message}",android.widget.Toast.LENGTH_LONG).show()
             }
 
             override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
-                player.volume = 1f
                 mediaItem?.mediaId?.toLongOrNull()?.let { UserStore.markPlayed(it) }
                 refreshButtons()
                 saveResume(force = true)
@@ -171,8 +152,6 @@ class PlaybackService : MediaSessionService() {
         saveResume(force = true)
         exo = null
         scope.cancel()
-        runCatching { equalizer?.release() }
-        runCatching { bassBoost?.release() }
         session?.run {
             player.release()
             release()
@@ -217,43 +196,29 @@ class PlaybackService : MediaSessionService() {
     }
 
     private fun apply(cfg: LabsConfig) {
-        OndaEngine.enabled = cfg.engine
-        player.skipSilenceEnabled = cfg.skipSilence
-        equalizer?.let { eq ->
-            runCatching {
-                eq.setEnabled(cfg.eqEnabled)
-                val range = eq.bandLevelRange
-                val bands = eq.numberOfBands.toInt()
-                for (b in 0 until bands) {
-                    val hz = eq.getCenterFreq(b.toShort()) / 1000f
-                    val mb = (cfg.gainAt(hz) * 100).toInt().coerceIn(range[0].toInt(), range[1].toInt())
-                    eq.setBandLevel(b.toShort(), mb.toShort())
-                }
-            }
-        }
-        bassBoost?.let { bb ->
-            runCatching {
-                bb.setEnabled(cfg.eqEnabled && cfg.bass > 0)
-                if (bb.strengthSupported) bb.setStrength(cfg.bass.coerceIn(0, 1000).toShort())
-            }
-        }
+        // Native 6CC is mandatory in this branch. Stored legacy effects cannot reconnect it.
+        OndaEngine.enabled = true
+        player.skipSilenceEnabled = false
+        player.playbackParameters = androidx.media3.common.PlaybackParameters.DEFAULT
     }
 
     /** Timer de dormir, fade de saída e posição salva para a retomada. */
     private fun tick() {
+        // Atomic native error polling also catches disconnects while paused. No callback enters JNI.
+        if(com.interbus.ondaplayer.engine.sixcc.SixCcStatus.nativeLoaded) {
+            val fault=com.interbus.ondaplayer.engine.sixcc.Native6cc.latestError()
+            if(fault==0) faultReported=0
+            else if(fault!=faultReported) {
+                faultReported=fault
+                player.pause();player.stop();OndaEngine.clear()
+                android.util.Log.e("Onda6CC","AAudio interrompido: $fault; sem fallback")
+                android.widget.Toast.makeText(this,"AAudio interrompido ($fault). Reconecte o dispositivo e toque em reproduzir para reabrir.",android.widget.Toast.LENGTH_LONG).show()
+            }
+        }
         val sleepAt = OndaSettings.sleepAt.value
         if (sleepAt != null && System.currentTimeMillis() >= sleepAt) {
             player.pause()
             OndaSettings.setSleepTimer(null)
-        }
-        val cfg = OndaSettings.labs.value
-        val duration = player.duration
-        if (cfg.fadeOut && player.isPlaying && duration != C.TIME_UNSET && duration > cfg.fadeSeconds * 3000L) {
-            val fadeMs = cfg.fadeSeconds * 1000L
-            val remaining = duration - player.currentPosition
-            player.volume = if (remaining < fadeMs) (remaining.toFloat() / fadeMs).coerceIn(0.03f, 1f) else 1f
-        } else if (player.volume != 1f && !cfg.fadeOut) {
-            player.volume = 1f
         }
         if (player.isPlaying) saveResume()
     }

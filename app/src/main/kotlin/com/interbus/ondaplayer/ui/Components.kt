@@ -139,7 +139,7 @@ fun PillButton(text: String, icon: ImageVector?, onClick: () -> Unit, modifier: 
 }
 
 @Composable
-fun Chip(text: String, selected: Boolean, onClick: () -> Unit) {
+fun Chip(text: String, selected: Boolean, enabled: Boolean = true, onClick: () -> Unit) {
     val bg by animateColorAsState(if (selected) OndaColors.Text else Color.Transparent, label = "chip")
     Box(
         Modifier
@@ -147,7 +147,7 @@ fun Chip(text: String, selected: Boolean, onClick: () -> Unit) {
             .clip(RoundedCornerShape(50))
             .background(bg)
             .border(1.dp, if (selected) Color.Transparent else Color(0x1AFFFFFF), RoundedCornerShape(50))
-            .clickable(role = Role.Tab, onClick = onClick)
+            .clickable(enabled=enabled, role = Role.Tab, onClick = onClick)
             .padding(horizontal = 16.dp),
         contentAlignment = Alignment.Center,
     ) {
