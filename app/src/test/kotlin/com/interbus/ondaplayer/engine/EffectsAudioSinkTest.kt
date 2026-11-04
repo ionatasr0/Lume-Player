@@ -80,4 +80,23 @@ class EffectsAudioSinkTest {
         }
     }
 
+    @Test fun disablingBothEffectsKeepsTheSinkAliveUntilItsFadeReachesExactBypass() {
+        OndaSettings.init(RuntimeEnvironment.getApplication())
+        OndaSettings.updateLabs { LabsConfig(eqEnabled=false,reverb=ReverbSettings(enabled=true,mix=0.6f),crossfeed=CrossfeedSettings(enabled=true,amount=0.6f)) }
+        val target=Target(65536);val sink=EffectsAudioSink(target)
+        sink.configure(AudioSink.AudioSinkConfig.Builder(Format.Builder().setSampleMimeType(MimeTypes.AUDIO_RAW).setSampleRate(48000).setChannelCount(2).setPcmEncoding(C.ENCODING_PCM_FLOAT).build()).build())
+        fun constant(frames:Int)=ByteBuffer.allocate(frames*8).order(ByteOrder.LITTLE_ENDIAN).apply { repeat(frames){putFloat(0.2f);putFloat(-0.1f)} }.array()
+        fun send(bytes:ByteArray) {val input=ByteBuffer.wrap(bytes).asReadOnlyBuffer();while(!sink.handleBuffer(input,0,1)) {}}
+        send(constant(48000))
+        val before=ByteBuffer.wrap(target.received.toByteArray()).order(ByteOrder.LITTLE_ENDIAN).getFloat(target.received.size()-8)
+        OndaSettings.updateLabs { it.copy(reverb=it.reverb.copy(enabled=false),crossfeed=it.crossfeed.copy(enabled=false)) }
+        target.received.reset();send(constant(1))
+        val first=ByteBuffer.wrap(target.received.toByteArray()).order(ByteOrder.LITTLE_ENDIAN).float
+        assertTrue("Sink must finish the fade instead of cutting to dry",kotlin.math.abs(first-before)<0.001f)
+        assertNotEquals(0.2f,first)
+        send(constant(24000))
+        target.received.reset();val dry=constant(128);send(dry)
+        assertArrayEquals(dry,target.received.toByteArray())
+    }
+
 }

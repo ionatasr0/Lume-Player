@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -57,6 +58,7 @@ fun OndaApp(onRequestPermission: () -> Unit) {
     val stack = remember { mutableStateListOf<Route>() }
     var playerOpen by rememberSaveable { mutableStateOf(false) }
     var queueOpen by rememberSaveable { mutableStateOf(false) }
+    val queueListState=rememberLazyListState()
     var infoTrack by remember { mutableStateOf<com.interbus.ondaplayer.data.Track?>(null) }
 
     val fileActions=remember { FileActions() }
@@ -130,7 +132,7 @@ fun OndaApp(onRequestPermission: () -> Unit) {
 
     val hasMusic = Playback.now != null
     val top = stack.lastOrNull()
-    val showNav = top !is Route.Labs && top !is Route.Mix && top !is Route.NavSettings && top !is Route.Search
+    val showNav = top !is Route.Labs && top !is Route.Mix && top !is Route.NavSettings && top !is Route.Search && top !is Route.PlaylistOrder
     val bottomSpace = when {
         showNav && hasMusic -> 190.dp
         showNav -> 120.dp
@@ -173,6 +175,7 @@ fun OndaApp(onRequestPermission: () -> Unit) {
                             is Route.ArtistR -> ArtistDetail(lib, key.name)
                             is Route.FolderR -> FolderDetail(lib, user, key.path)
                             is Route.PlaylistR -> PlaylistDetail(lib, user, key.key)
+                            is Route.PlaylistOrder -> PlaylistOrderScreen(lib,user,key.id)
                             is Route.Mix -> lib.byId[key.trackId]?.let { OndaMixScreen(it) }
                             Route.Labs -> LabsScreen()
                             Route.NavSettings -> NavSettingsScreen()
@@ -228,7 +231,7 @@ fun OndaApp(onRequestPermission: () -> Unit) {
                 enter = slideInVertically(spring(dampingRatio = 0.88f, stiffness = 300f)) { it } + fadeIn(tween(220)),
                 exit = slideOutVertically(spring(dampingRatio = 1f, stiffness = 400f)) { it } + fadeOut(tween(220)),
             ) {
-                QueueScreen((libState as? LibraryState.Ready)?.library) { queueOpen = false }
+                QueueScreen((libState as? LibraryState.Ready)?.library,queueListState) { queueOpen = false }
             }
 
             managedTrack?.let { t -> TrackManagementDialog(t,managedExtras) { managedTrack=null } }

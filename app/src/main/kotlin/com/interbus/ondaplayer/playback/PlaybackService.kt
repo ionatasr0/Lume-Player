@@ -53,6 +53,7 @@ import kotlin.random.Random
 class PlaybackService : MediaSessionService() {
     private var session: MediaSession? = null
     private lateinit var player: ExoPlayer
+    private lateinit var shuffleController: FreshShuffleController
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private var lastSave = 0L
 
@@ -116,6 +117,7 @@ class PlaybackService : MediaSessionService() {
             .setWakeMode(C.WAKE_MODE_LOCAL)
             .build()
         exo = player
+        shuffleController = FreshShuffleController(player)
         onReferencesChanged={saveResume(force=true);refreshButtons()}
 
         val sessionId = (getSystemService(AUDIO_SERVICE) as AudioManager).generateAudioSessionId()
@@ -188,6 +190,7 @@ class PlaybackService : MediaSessionService() {
         exo = null
         onReferencesChanged=null
         scope.cancel()
+        shuffleController.release()
         session?.run {
             player.release()
             release()
@@ -287,7 +290,8 @@ class PlaybackService : MediaSessionService() {
                     .setUri(ContentUris.withAppendedId(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, id))
                     .build()
             }.toMutableList()
-            return Futures.immediateFuture(resolved)
+            val occupied=(0 until player.mediaItemCount).mapNotNull { QueueIdentity.key(player.getMediaItemAt(it)) }.toSet()
+            return Futures.immediateFuture(QueueIdentity.unique(resolved,occupied).toMutableList())
         }
 
         override fun onPlaybackResumption(

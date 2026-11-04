@@ -64,6 +64,7 @@ sealed interface Route {
     data class ArtistR(val name: String) : Route
     data class FolderR(val path: String) : Route
     data class PlaylistR(val key: String) : Route
+    data class PlaylistOrder(val id: Long) : Route
     data class Mix(val trackId: Long) : Route
     data object Labs : Route
     data object NavSettings : Route
@@ -133,7 +134,7 @@ fun CircleButton(
 }
 
 @Composable
-fun PillButton(text: String, icon: ImageVector?, onClick: () -> Unit, modifier: Modifier = Modifier, background: Color = OndaColors.Text, content: Color = OndaColors.Bg, height: Dp = 52.dp) {
+fun PillButton(text: String, icon: ImageVector?, onClick: () -> Unit, modifier: Modifier = Modifier, background: Color = OndaColors.Text, content: Color = OndaColors.Bg, height: Dp = 52.dp, enabled: Boolean = true) {
     val source = remember { MutableInteractionSource() }
     Row(
         modifier
@@ -141,7 +142,7 @@ fun PillButton(text: String, icon: ImageVector?, onClick: () -> Unit, modifier: 
             .height(height)
             .clip(RoundedCornerShape(50))
             .background(background)
-            .clickable(interactionSource = source, indication = ripple(), role = Role.Button, onClick = onClick)
+            .clickable(enabled=enabled, interactionSource = source, indication = ripple(), role = Role.Button, onClick = onClick)
             .padding(start = if (icon != null) 22.dp else 26.dp, end = 26.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp),

@@ -44,16 +44,15 @@ class EffectsAudioSink(sink: AudioSink) : ForwardingAudioSink(sink) {
             val f=format
             if(f!=null) {
                 val eqChanged=resetRequested || cfg.gains!=applied?.gains || cfg.eqEnabled!=applied?.eqEnabled || cfg.bass!=applied?.bass || cfg.bitPerfect!=applied?.bitPerfect
-                val wasActive=equalizer!=null || spatial?.active==true
                 if(eqChanged) equalizer=if(cfg.bitPerfect || !cfg.eqEnabled || (cfg.bass==0 && cfg.gains.all{it==0f})) null else EqualizerDsp(f.sampleRate,f.channelCount,cfg.frequencies,cfg.gains,cfg.bass)
-                if(cfg.bitPerfect || (!cfg.reverb.enabled && !cfg.crossfeed.enabled)) spatial=null
+                if(cfg.bitPerfect) spatial=null
                 else {
-                    if(spatial==null) spatial=SpatialEffectsDsp(f.sampleRate,f.channelCount)
-                    if(resetRequested || cfg.reverb!=applied?.reverb || cfg.crossfeed!=applied?.crossfeed) spatial!!.configure(cfg.reverb,cfg.crossfeed)
-                    if(resetRequested) spatial!!.reset()
+                    if(spatial==null && (cfg.reverb.enabled || cfg.crossfeed.enabled)) spatial=SpatialEffectsDsp(f.sampleRate,f.channelCount)
+                    if(resetRequested || cfg.reverb!=applied?.reverb || cfg.crossfeed!=applied?.crossfeed) spatial?.configure(cfg.reverb,cfg.crossfeed)
+                    if(resetRequested) spatial?.reset()
                 }
                 val active=!cfg.bitPerfect && (equalizer!=null || spatial?.active==true)
-                if(eqChanged || (!wasActive && active)) ramp=0
+                if(eqChanged) ramp=0
                 resetRequested=false;applied=cfg
                 if(active) {
                     if(scratch.capacity()<buffer.remaining()) scratch=ByteBuffer.allocateDirect(buffer.remaining()).order(ByteOrder.nativeOrder())
@@ -65,13 +64,15 @@ class EffectsAudioSink(sink: AudioSink) : ForwardingAudioSink(sink) {
                         for(ch in frame.indices) {
                             val input=readSample(scratch,p+ch*bytes,f.pcmEncoding)
                             dry[ch]=if(input.isFinite()) input else 0f
-                            frame[ch]=equalizer?.sample(dry[ch],ch) ?: dry[ch]
+                            val filtered=equalizer?.sample(dry[ch],ch) ?: dry[ch]
+                            // Only the EQ uses this ramp. Spatial stages own their
+                            // rate-independent fade and keep it when being disabled.
+                            frame[ch]=dry[ch]+(filtered-dry[ch])*(ramp/512f).coerceAtMost(1f)
                         }
                         spatial?.process(frame)
-                        val blend=(ramp/512f).coerceAtMost(1f)
                         for(ch in frame.indices) {
                             val wet=if(frame[ch].isFinite()) frame[ch] else 0f
-                            writeSample(scratch,p+ch*bytes,f.pcmEncoding,(dry[ch]+(wet-dry[ch])*blend).coerceIn(-1f,1f))
+                            writeSample(scratch,p+ch*bytes,f.pcmEncoding,wet.coerceIn(-1f,1f))
                         }
                         if(ramp<512) ramp++
                         p+=bytes*f.channelCount

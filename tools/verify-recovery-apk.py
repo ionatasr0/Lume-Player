@@ -17,7 +17,7 @@ cert = subprocess.check_output([str(build_tools / 'apksigner'), 'verify', '--pri
 expected_cert = '03b150ca08f99f2e61776ce7bb74737bfd63f51872f99eb68312a696a09ce8d0'
 assert f'certificate SHA-256 digest: {expected_cert}' in cert, 'Recovery signing certificate changed'
 badging = subprocess.check_output([str(build_tools / 'aapt'), 'dump', 'badging', str(apk)], text=True)
-assert "name='com.interbus.ondaplayer' versionCode='58' versionName='2.0.6-audiotrack-recovery-experimental'" in badging
+assert "name='com.interbus.ondaplayer' versionCode='59' versionName='2.0.7-audio-lab-playlists-experimental'" in badging
 with zipfile.ZipFile(apk) as package:
     libraries = [name for name in package.namelist() if name.endswith('.so')]
     assert all(Path(name).name == 'libandroidx.graphics.path.so' for name in libraries), libraries
@@ -29,20 +29,22 @@ for report in reports:
     root = ET.parse(report).getroot()
     for key in counts:
         counts[key] += int(root.attrib.get(key, 0))
-assert counts['tests'] >= 89 and all(counts[key] == 0 for key in ('failures', 'errors', 'skipped')), counts
+assert counts['tests'] >= 117 and all(counts[key] == 0 for key in ('failures', 'errors', 'skipped')), counts
 subprocess.run(['git', 'diff', '--quiet', 'HEAD', '--'], check=True)
 sha = subprocess.check_output(['git', 'rev-parse', 'HEAD'], text=True).strip()
-base = 'fcf3c77d66bf2cc7beba82432ca663ffb9fbd6b2'
+base = '6967bdbe473df9f24739d65cf4934b0ec833d005'
 subprocess.run(['git', 'merge-base', '--is-ancestor', base, sha], check=True)
+subprocess.run(['git','diff','--exit-code',base,sha,'--','app/src/main/kotlin/com/interbus/ondaplayer/engine/FlacFrameDecoder.kt'],check=True)
 digest = hashlib.sha256(apk.read_bytes()).hexdigest()
 provenance = {
     'commit': sha, 'recovery_base': base,
     'branch': os.environ.get('GITHUB_REF_NAME', subprocess.check_output(['git', 'branch', '--show-current'], text=True).strip()),
     'backend': 'AudioTrackAudioOutputProvider', 'decoder': 'Kotlin FLAC / system MediaCodec',
-    'version_code': 58, 'certificate_sha256': expected_cert, 'apk_sha256': digest,
+    'version_code': 59, 'certificate_sha256': expected_cert, 'apk_sha256': digest,
     'original_apk_sha256': 'dfa1188cc7fcfc1ead386656b770fab7e0197ab64e172ec1d09d7f20c4848b35',
     'tests': counts, 'native_libraries': libraries,
-    'physical_android_tests': 'not executed; see docs/AUDIOTRACK-RECOVERY.md',
+    'figma_visual_status': 'blocked by Figma Starter MCP quota; playlist list/create/detail UI preserved; sequence editor uses existing Novo Onda components',
+    'physical_android_tests': 'not executed; see docs/AUDIO-LAB-PLAYLISTS-V2.md',
     'run_url': f"https://github.com/{os.environ.get('GITHUB_REPOSITORY', 'ionatasr0/Onda-Player')}/actions/runs/{os.environ.get('GITHUB_RUN_ID', 'local')}",
 }
 apk.with_suffix('.provenance.json').write_text(json.dumps(provenance, indent=2) + '\n')

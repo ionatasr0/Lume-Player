@@ -41,7 +41,10 @@ class SpatialEffectsDspTest {
         val dsp=SpatialEffectsDsp(48000,2);dsp.configure(ReverbSettings(enabled=true),CrossfeedSettings(enabled=true))
         repeat(4000){i->dsp.process(floatArrayOf(if(i==0) 1f else 0f,0f))}
         dsp.reset();repeat(6000){val frame=floatArrayOf(0f,0f);dsp.process(frame);assertArrayEquals(floatArrayOf(0f,0f),frame,0f)}
-        dsp.configure(ReverbSettings(),CrossfeedSettings());val frame=floatArrayOf(0.3f,-0.2f);dsp.process(frame)
+        dsp.configure(ReverbSettings(),CrossfeedSettings())
+        // Disabling now finishes the 20 ms fade instead of cutting its state.
+        repeat(24000) { dsp.process(floatArrayOf(0f,0f)) }
+        val frame=floatArrayOf(0.3f,-0.2f);dsp.process(frame)
         assertArrayEquals(floatArrayOf(0.3f,-0.2f),frame,0f)
     }
     @Test fun combinedEffectsRemainFiniteAtSupportedRatesAndChannelCounts() {

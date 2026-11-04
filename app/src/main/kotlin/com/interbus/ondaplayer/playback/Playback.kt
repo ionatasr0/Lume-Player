@@ -28,6 +28,8 @@ data class NowPlaying(
     val index: Int,
     /** Índices da fila na ordem em que vão tocar depois da atual (respeita o aleatório). */
     val upcoming: List<Int>,
+    /** Whole playback order; changing the current item does not remove rows from the queue UI. */
+    val playOrder: List<Int> = queue.indices.toList(),
 )
 
 data class QueueEntry(val key: String, val id: Long?, val title: String, val artist: String, val albumId: Long)
@@ -97,7 +99,7 @@ object Playback {
         val queue = List(c.mediaItemCount) { i ->
             val mi = c.getMediaItemAt(i)
             QueueEntry(
-                key = c.currentTimeline.getWindow(i, androidx.media3.common.Timeline.Window()).uid.toString(),
+                key = QueueIdentity.key(mi) ?: c.currentTimeline.getWindow(i, androidx.media3.common.Timeline.Window()).uid.toString(),
                 id = mi.mediaId.toLongOrNull(),
                 title = mi.mediaMetadata.title?.toString().orEmpty(),
                 artist = mi.mediaMetadata.artist?.toString().orEmpty(),
@@ -106,6 +108,13 @@ object Playback {
         }
         val upcoming = ArrayList<Int>()
         val timeline = c.currentTimeline
+        val playOrder=ArrayList<Int>()
+        if (!timeline.isEmpty) {
+            var i=timeline.getFirstWindowIndex(c.shuffleModeEnabled)
+            while(i!=C.INDEX_UNSET && playOrder.size<c.mediaItemCount) {
+                playOrder+=i;i=timeline.getNextWindowIndex(i,Player.REPEAT_MODE_OFF,c.shuffleModeEnabled)
+            }
+        }
         if (!timeline.isEmpty) {
             var i = c.currentMediaItemIndex
             while (upcoming.size < c.mediaItemCount) {
@@ -126,6 +135,7 @@ object Playback {
             queue = queue,
             index = c.currentMediaItemIndex,
             upcoming = upcoming,
+            playOrder = playOrder,
         )
     }
 
@@ -138,9 +148,9 @@ object Playback {
             origin = from
             appContext?.let { ResumeStore.saveOrigin(it, from) }
         }
-        c.shuffleModeEnabled = shuffle
         val first = if (shuffle) tracks.indices.random() else start.coerceIn(0, tracks.lastIndex)
         c.setMediaItems(tracks.map { it.toMediaItem() }, first, 0L)
+        c.shuffleModeEnabled = shuffle
         c.prepare()
         c.play()
     }
@@ -256,7 +266,7 @@ object Playback {
     var pendingSearch: String? by mutableStateOf(null)
 }
 
-fun Track.toMediaItem(): MediaItem = MediaItem.Builder()
+fun Track.toMediaItem(): MediaItem = QueueIdentity.withKey(MediaItem.Builder()
     .setMediaId(id.toString())
     .setUri(uri)
     .setMediaMetadata(
@@ -268,5 +278,5 @@ fun Track.toMediaItem(): MediaItem = MediaItem.Builder()
             .setExtras(Bundle().apply { putLong(Playback.EXTRA_ALBUM, albumId) })
             .build(),
     )
-    .build()
+    .build())
 

@@ -5,11 +5,16 @@ import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
 import com.interbus.ondaplayer.data.LabsConfig
 import com.interbus.ondaplayer.data.OndaSettings
+import com.interbus.ondaplayer.data.ReverbSettings
+import com.interbus.ondaplayer.data.CrossfeedSettings
 import com.interbus.ondaplayer.playback.PlaybackService
 import java.io.File
 import java.time.Duration
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicInteger
+import java.util.concurrent.atomic.AtomicBoolean
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
 import org.junit.Assert.*
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -28,15 +33,20 @@ class AudioTrackPlaybackTest {
     @Test(timeout=60000) fun playPauseSeekRapidTrackChangesAndContinuousPlaybackUseAudioTrack() {
         val context=RuntimeEnvironment.getApplication()
         OndaSettings::class.java.getDeclaredField("ready").apply { isAccessible=true }.setBoolean(OndaSettings,false)
-        OndaSettings.init(context); OndaSettings.updateLabs { LabsConfig(eqEnabled=false) }
+        OndaSettings.init(context); OndaSettings.updateLabs { LabsConfig(gains=List(10){3f},reverb=ReverbSettings(enabled=true),crossfeed=CrossfeedSettings(enabled=true)) }
         OndaEngine.enabled=true; OndaEngine.failedThisSession=false
         val files=listOf("recovery-16-44100", "recovery-24-48000").map { name ->
             File(context.cacheDir,"$name.flac").apply { writeBytes(AudioTrackPlaybackTest::class.java.getResourceAsStream("/flac/$name.flac")!!.use { it.readBytes() }) }
         }
         val bytesWritten=AtomicInteger()
         val rates=ConcurrentHashMap.newKeySet<Int>()
+        val valid=AtomicBoolean(true)
         val listener=ShadowAudioTrack.OnAudioDataWrittenListener { _, bytes, format ->
             bytesWritten.addAndGet(bytes.size); rates.add(format.sampleRate)
+            val pcm=ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN)
+            if(format.encoding==android.media.AudioFormat.ENCODING_PCM_FLOAT) {
+                while(pcm.remaining()>=4) {val value=pcm.float;if(!value.isFinite() || kotlin.math.abs(value)>1.000001f) valid.set(false)}
+            }
         }
         ShadowAudioTrack.addAudioDataListener(listener)
         // No Activity is created: controls and audio live in the production service.
@@ -76,6 +86,7 @@ class AudioTrackPlaybackTest {
             assertTrue(bytesWritten.get()>0)
             assertEquals(setOf(44100,48000),rates)
             assertFalse(OndaEngine.failedThisSession)
+            assertTrue("AudioTrack capture must remain finite/bounded with all effects",valid.get())
         } finally {
             service.destroy(); ShadowAudioTrack.removeAudioDataListener(listener); files.forEach { it.delete() }
             assertNull(PlaybackService.exo)

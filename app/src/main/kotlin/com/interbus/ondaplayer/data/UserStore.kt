@@ -8,6 +8,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 data class Playlist(val id: Long, val name: String, val trackIds: List<Long>)
+enum class PlaylistOrderResult { Saved, Stale, Invalid, NotFound, StorageError }
 
 data class UserData(
     val favorites: Set<Long> = emptySet(),
@@ -105,8 +106,9 @@ object UserStore {
         )
     }
 
+    @Synchronized
     fun createPlaylist(name: String, firstTrack: Long? = null): Long {
-        val id = System.currentTimeMillis()
+        val id = maxOf(System.currentTimeMillis(),(_data.value.playlists.maxOfOrNull { it.id } ?: 0L)+1L)
         update { d -> d.copy(playlists = d.playlists + Playlist(id, name.trim().ifEmpty { "Nova playlist" }, listOfNotNull(firstTrack))) }
         return id
     }
@@ -117,6 +119,29 @@ object UserStore {
 
     fun removeFromPlaylist(playlistId: Long, trackId: Long) = update { d ->
         d.copy(playlists = d.playlists.map { if (it.id == playlistId) it.copy(trackIds = it.trackIds - trackId) else it })
+    }
+
+    /** Optimistic, durable save; never changes the player or overwrites concurrent track edits. Call on IO. */
+    @Synchronized
+    fun reorderPlaylist(playlistId: Long, expected: List<Long>, ordered: List<Long>): PlaylistOrderResult {
+        if (!ready) return PlaylistOrderResult.NotFound
+        val current = _data.value.playlists.firstOrNull { it.id == playlistId } ?: return PlaylistOrderResult.NotFound
+        if (ordered.size != expected.size || ordered.groupingBy { it }.eachCount() != expected.groupingBy { it }.eachCount()) return PlaylistOrderResult.Invalid
+        if (current.trackIds == ordered) return PlaylistOrderResult.Saved
+        if (current.trackIds != expected) return PlaylistOrderResult.Stale
+        val next = _data.value.copy(playlists = _data.value.playlists.map { if (it.id == playlistId) it.copy(trackIds = ordered.toList()) else it })
+        val encoded = JSONArray().apply { next.playlists.forEach { p ->
+            put(JSONObject().put("id",p.id).put("name",p.name).put("tracks",JSONArray(p.trackIds)))
+        } }.toString()
+        val previous = prefs.getString("playlists",null)
+        if (!runCatching { prefs.edit().putString("playlists",encoded).commit() }.getOrDefault(false)) {
+            val rollback=prefs.edit()
+            if(previous==null) rollback.remove("playlists") else rollback.putString("playlists",previous)
+            runCatching { rollback.commit() }
+            return PlaylistOrderResult.StorageError
+        }
+        _data.value = next
+        return PlaylistOrderResult.Saved
     }
 
     fun renamePlaylist(playlistId: Long, name: String) = update { d ->

@@ -118,4 +118,24 @@ class QueueDragTest {
         compose.onNodeWithText("Faixa 4").performTouchInput {longClick()}
         compose.runOnIdle {assertEquals(listOf(4 to 0),moves)}
     }
+    @Test fun releaseSettlesOnlyTheResidualDistanceWithoutApplyingTheMoveTwice() {
+        val state=mutableStateOf(entries)
+        compose.setContent { OndaTheme {
+            QueueUpcomingList(state.value,Modifier.fillMaxSize(),{}, {}) {from,to,_->
+                state.value=state.value.toMutableList().apply { add(to,removeAt(from)) }
+            }
+        } }
+        val row=compose.onNodeWithTag("queue_row_occ_4",useUnmergedTree=true)
+        val originalTop=row.fetchSemanticsNode().boundsInRoot.top
+        val start=holdGrip(4);moveTo(start+Offset(0f,-50f))
+        compose.mainClock.autoAdvance=false
+        compose.onRoot().performTouchInput { up() }
+        for(time in listOf(16L,32L,64L)) {
+            compose.mainClock.advanceTimeBy(time)
+            val top=row.fetchSemanticsNode().boundsInRoot.top
+            assertTrue("Unexpected double movement: $top",top in (originalTop-69f)..(originalTop-49f))
+        }
+        compose.mainClock.advanceTimeBy(300)
+        assertEquals(originalTop-68f,row.fetchSemanticsNode().boundsInRoot.top,1f)
+    }
 }
