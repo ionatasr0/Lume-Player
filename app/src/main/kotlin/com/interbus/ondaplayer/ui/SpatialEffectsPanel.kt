@@ -64,7 +64,7 @@ internal fun SpatialEffectsPanel() {
             Row(verticalAlignment=Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text("Crossfeed",style=OndaType.CardTitle)
-                    Text(if(enabled) "Mistura estéreo para fones de ouvido" else "Suspenso no modo bit-perfect",style=OndaType.Tiny)
+                    Text(if(enabled) "Crossfeed histórico · preset Natural: 700 Hz" else "Suspenso no modo bit-perfect",style=OndaType.Tiny)
                 }
                 OndaSwitch(cfg.crossfeed.enabled,{on->OndaSettings.updateLabs{it.copy(crossfeed=it.crossfeed.copy(enabled=on))}},enabled)
             }
@@ -74,7 +74,7 @@ internal fun SpatialEffectsPanel() {
             if(cfg.crossfeed.enabled) {
                 SpatialSlider("Intensidade",cfg.crossfeed.amount,0f..0.6f,enabled,"${(cfg.crossfeed.amount*100).roundToInt()}%") {v->OndaSettings.updateLabs{it.copy(crossfeed=it.crossfeed.copy(preset="Personalizado",amount=v))}}
                 SpatialSlider("Corte do filtro",cfg.crossfeed.cutoffHz,300f..1500f,enabled,"${cfg.crossfeed.cutoffHz.roundToInt()} Hz") {v->OndaSettings.updateLabs{it.copy(crossfeed=it.crossfeed.copy(preset="Personalizado",cutoffHz=v))}}
-                SpatialSlider("Atraso entre canais",cfg.crossfeed.delayMs,0.05f..0.8f,enabled,"%.2f ms".format(cfg.crossfeed.delayMs)) {v->OndaSettings.updateLabs{it.copy(crossfeed=it.crossfeed.copy(preset="Personalizado",delayMs=v))}}
+                SpatialSlider("Atraso entre canais",cfg.crossfeed.delayMs,0f..0.8f,enabled,"%.2f ms".format(cfg.crossfeed.delayMs)) {v->OndaSettings.updateLabs{it.copy(crossfeed=it.crossfeed.copy(preset="Personalizado",delayMs=v))}}
             }
             Text("Atua apenas em áudio estéreo. Mono e multicanal não são misturados.",style=OndaType.Tiny)
         }

@@ -100,9 +100,11 @@ class EffectsAudioSinkTest {
         assertArrayEquals(dry,target.received.toByteArray())
     }
 
-    @Test fun historicalReverbChangesDecodedFlacThroughTheProductionSinkAndOffIsExact() {
+    @Test fun historicalReverbAndCrossfeedChangeDecodedFlacThroughTheProductionSinkAndOffIsExact() {
         OndaSettings.init(RuntimeEnvironment.getApplication())
-        for(bits in listOf(16,24)) {
+        for(bits in listOf(16,24)) for(mode in 0..2) {
+            val reverb=ReverbSettings(enabled=mode!=1,mix=.5f)
+            val crossfeed=CrossfeedSettings(enabled=mode!=0,amount=.5f)
             val decoded=FlacPreservationTest().decode(bits)
             val block=ByteArray(decoded.remaining()).also{decoded.get(it)}
             val data=ByteArray(block.size*512)
@@ -111,13 +113,13 @@ class EffectsAudioSinkTest {
             val target=Target(37);val sink=EffectsAudioSink(target)
             sink.configure(AudioSink.AudioSinkConfig.Builder(Format.Builder().setSampleMimeType(MimeTypes.AUDIO_RAW).setSampleRate(48000).setChannelCount(2).setPcmEncoding(encoding).build()).build())
             fun send() {val input=ByteBuffer.wrap(data).asReadOnlyBuffer();while(!sink.handleBuffer(input,0,1)) {}}
-            OndaSettings.updateLabs { LabsConfig(eqEnabled=false,reverb=ReverbSettings(enabled=true,mix=.5f)) }
+            OndaSettings.updateLabs { LabsConfig(eqEnabled=false,reverb=reverb,crossfeed=crossfeed) }
             send()
             val wet=target.received.toByteArray()
-            assertFalse("FLAC$bits must be audibly different in PCM, not only a UI flag",data.contentEquals(wet))
+            assertFalse("FLAC$bits mode=$mode must change PCM, not only a UI flag",data.contentEquals(wet))
             // Match one complete room pass sample by sample, proving that the
             // production sink neither bypasses nor applies the recovered room twice.
-            val reference=ReverbDsp(48000,2).apply { configure(ReverbSettings(enabled=true,mix=.5f)) }
+            val reference=SpatialEffectsDsp(48000,2).apply { configure(reverb,crossfeed) }
             val source=ByteBuffer.wrap(data).order(ByteOrder.LITTLE_ENDIAN)
             val actual=ByteBuffer.wrap(wet).order(ByteOrder.LITTLE_ENDIAN)
             val frame=FloatArray(2)

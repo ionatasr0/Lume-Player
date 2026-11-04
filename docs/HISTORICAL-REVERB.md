@@ -1,6 +1,6 @@
-# Reverb histórico em Kotlin — build experimental 60
+# Reverb e crossfeed históricos em Kotlin — build experimental 61
 
-Recuperação focada do reverb da sala antiga, independente das pendências de
+Recuperação focada do reverb e crossfeed antigos, independente das pendências de
 playlists/fila do Resgate V2. Base da branch `recovery/historical-reverb-kotlin`:
 `b5bd38e754412cc886b1a7b28d825f284c7b7194`. Trabalho de playlists preservado em
 outra árvore de trabalho; esta entrega não o apresenta como concluído.
@@ -27,13 +27,17 @@ até essa seleção explícita. O reverb começa desligado em instalações nova
 ## Ligação ao motor atual
 
 `PlaybackService` → `OndaRenderersFactory` → `EffectsAudioSink` → EQ/pré-amplificação
-existentes → crossfeed existente → **ReverbDsp/HistoricalRoomKernel** →
+existentes → **ReverbDsp/HistoricalRoomKernel** → **CrossfeedDsp histórico** → margem de ganho →
 `DefaultAudioSink/AudioTrackAudioOutputProvider`.
 
 Uma instância por fluxo, reutilizada na thread de reprodução. Escritas parciais
 não reaplicam o DSP. O mesmo estágio é usado no OndaMix. Não há player adicional,
 AAudio, JNI, Java no aplicativo nem alteração do decodificador FLAC.
-Esta operação recupera somente a sala; não declara o crossfeed histórico recuperado.
+O crossfeed Natural usa o passa-baixas histórico de 700 Hz, sem atraso adicional,
+mistura normalizada `(canal + intensidade * opostoFiltrado)/(1+intensidade)` e
+suavização de 20 ms. Mono e surround não são misturados. Ajustes e outros presets
+existentes mantêm corte/atraso configuráveis; selecionar Natural aplica a referência.
+O controle de atraso agora admite zero, sem apagar valores já salvos.
 
 ## Ganho e segurança
 
@@ -48,6 +52,11 @@ de norma L1=2 fornecem o limite da sala. Durante alterações de decay, usa-se o
 feedback já observado até a limpeza do estado, evitando subestimar a energia antiga.
 Por isso a margem pode permanecer conservadora após reduzir um decay alto; desligar
 o efeito até concluir o fade, seek ou novo fluxo reinicializam essa margem.
+
+A atenuação comum é aplicada depois do crossfeed. Seu passa-baixas e delay também
+propagam o limite teórico da sala, separadamente das amostras musicais, para proteger
+a memória do filtro enquanto a cauda muda ou é desligada. Não é um detector de picos
+nem um limitador. A ordem reverb → crossfeed corresponde ao RoomEffects histórico.
 
 A proporção da mistura e o caráter dos filtros são preservados; o volume absoluto
 pode ser menor que no motor antigo, que dependia do limitador. Não há promessa de
@@ -65,25 +74,29 @@ num diretório temporário fora do aplicativo. Gera oráculos numéricos em
 `app/src/test/resources/reverb/` para 44,1/48 kHz, com impulsos, silêncio, sinais
 variáveis e DC em ambos os canais. `manifest.json` registra o commit e os hashes.
 
-`HistoricalReverbTest` compara a saída Kotlin, descontando somente a margem
+`HistoricalReverbTest` e `HistoricalCrossfeedTest` comparam a saída Kotlin, descontando somente a margem
 declarada, com esses oráculos antes do limitador antigo, tolerância absoluta 1e-7.
-Confere também as primeiras reflexões estéreo e a existência de cauda real.
+Os oráculos incluem reverb isolado, crossfeed isolado e os dois simultâneos,
+além das primeiras reflexões estéreo e da existência de cauda real.
 
 `EffectsAudioSinkTest` verifica que FLAC16/24 decodificados mudam efetivamente
-com apenas o reverb ligado, chegam ao sink com escrita parcial e retornam ao
+com reverb isolado, crossfeed isolado e ambos ligados, chegam ao sink com escrita parcial e retornam ao
 bypass byte a byte após desligar/flush. A suíte também cobre EQ + efeitos,
 FLAC16/44,1 e FLAC24/48 via serviço/AudioTrack simulado, amplitude antes do clamp,
 valores inválidos, mudanças de parâmetros, troca de faixa e segundo plano simulado.
 
 Gates locais aprovados em 2026-11-04, JDK 17 / SDK 36 / Gradle 8.13:
 `:app:testDebugUnitTest :app:lintDebug :app:assembleDebug`.
-**121 testes, zero falhas, erros ou ignorados**. Lint: zero erros/fatais,
-37 avisos e 1 hint. Compilação experimental 60 aprovada.
+Build 61: **125 testes aprovados, zero falhas, erros ou ignorados**. Lint sem
+erros/fatais (37 avisos e 1 hint); APK compilado. O teste de interface verifica
+que Sala e Natural ativam os parâmetros históricos sem apagar o EQ e respeitam
+o bypass bit-perfect. Resultados locais de 2026-11-04, JDK 17 / SDK 36 / Gradle 8.13.
 
 ## Como usar a build
 
 Labs → sair de bit-perfect se estiver ligado → Reverb → **Sala** → ajustar
 **Mistura** (por exemplo, 50%, como na captura). Não é necessário trocar o motor.
+Para o crossfeed: selecionar **Natural**, ligar e ajustar **Intensidade**.
 Manter volume do sistema baixo inicialmente, sem fones, e validar com sinal/música
 de baixo nível antes de aumentar. Nenhum teste automático reproduz som físico.
 

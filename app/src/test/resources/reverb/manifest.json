@@ -3,6 +3,10 @@
   "source_sha256": "e4b3bf966607bba27341543922781c6bd8c21e8add24a1bd079282421485e292",
   "position": "RoomEffects output before historical SamplePeakLimiter",
   "fixture_sha256": {
+    "historical-combined-44100.csv": "2bdc100058b211e19a2b29deafc76efe4ca5dcddcc20d224b25b1d7241a00bf8",
+    "historical-combined-48000.csv": "f738d7e614ed42e51b944099a6505c3a1fec8dc028bceb5b372778bff72e15ae",
+    "historical-crossfeed-44100.csv": "6d8dfcd07d9b5fc61c8563b240981d76fb132f24a974410e221d1d033cc62ce2",
+    "historical-crossfeed-48000.csv": "2571c6397b84310383525f0bdfd16c6cbdfba3c03a4473e010d55137ed7ec52b",
     "historical-room-44100.csv": "6d6301d62e8ee2f055110436b0a338251c1b23861122a4dfbfc8882acab27fbf",
     "historical-room-48000.csv": "fa6abc0618c9b5196d03b251a2d704bd68b0c2087bd9b60f674aad94335c6b2e"
   }

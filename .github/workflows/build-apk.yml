@@ -44,20 +44,20 @@ jobs:
           ./gradlew --no-daemon :app:testDebugUnitTest :app:lintDebug :app:assembleDebug 2>&1 | tee build.log || {
             grep -E "^e: |error:|FAILED|What went wrong" -A2 build.log | head -60 | while IFS= read -r line; do echo "::error title=Gradle::${line//%/%25}"; done
             exit 1; }
-          cp app/build/outputs/apk/debug/app-debug.apk "Onda-Reverb-Historico-${GITHUB_SHA::7}.apk"
+          cp app/build/outputs/apk/debug/app-debug.apk "Onda-Reverb-Crossfeed-Historicos-${GITHUB_SHA::7}.apk"
 
       - name: Verificar assinatura, identidade e proveniência AudioTrack
-        run: python3 tools/verify-recovery-apk.py "Onda-Reverb-Historico-${GITHUB_SHA::7}.apk"
+        run: python3 tools/verify-recovery-apk.py "Onda-Reverb-Crossfeed-Historicos-${GITHUB_SHA::7}.apk"
 
       - name: Publicar o APK
         uses: actions/upload-artifact@v4
         with:
-          name: Onda-Reverb-Historico-APK
+          name: Onda-Reverb-Crossfeed-Historicos-APK
           path: |
-            Onda-Reverb-Historico-*.apk
-            Onda-Reverb-Historico-*.provenance.json
-            Onda-Reverb-Historico-*.sha256
-            Onda-Reverb-Historico-*.certificate.txt
+            Onda-Reverb-Crossfeed-Historicos-*.apk
+            Onda-Reverb-Crossfeed-Historicos-*.provenance.json
+            Onda-Reverb-Crossfeed-Historicos-*.sha256
+            Onda-Reverb-Crossfeed-Historicos-*.certificate.txt
           if-no-files-found: error
           retention-days: 30
 

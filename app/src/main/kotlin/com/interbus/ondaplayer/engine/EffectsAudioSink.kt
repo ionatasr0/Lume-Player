@@ -14,7 +14,7 @@ import java.nio.ByteOrder
 import kotlin.math.roundToInt
 import kotlin.math.roundToLong
 
-/** EQ → stereo crossfeed → reverb. Runs on Media3's playback thread, including float FLAC. */
+/** EQ → historical room → stereo crossfeed. Runs on Media3's playback thread, including float FLAC. */
 @OptIn(UnstableApi::class)
 class EffectsAudioSink(sink: AudioSink) : ForwardingAudioSink(sink) {
     private var format: Format?=null

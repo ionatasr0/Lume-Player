@@ -18,9 +18,9 @@ data class CrossfeedSettings(
     val preset: String="Natural",
     val amount: Float=0.25f,
     val cutoffHz: Float=700f,
-    val delayMs: Float=0.25f,
+    val delayMs: Float=0f,
 ) {
-    fun normalized()=copy(amount=bounded(amount,0.25f,0f,0.6f),cutoffHz=bounded(cutoffHz,700f,300f,1500f),delayMs=bounded(delayMs,0.25f,0.05f,0.8f))
+    fun normalized()=copy(amount=bounded(amount,0.25f,0f,0.6f),cutoffHz=bounded(cutoffHz,700f,300f,1500f),delayMs=bounded(delayMs,0f,0f,0.8f))
 }
 data class SpatialPreset(val reverb:ReverbSettings,val crossfeed:CrossfeedSettings)
 object SpatialPresets {

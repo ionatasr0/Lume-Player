@@ -12,8 +12,8 @@ android {
         applicationId = "com.interbus.ondaplayer"
         minSdk = 26
         targetSdk = 36
-        versionCode = 60
-        versionName = "2.0.8-historical-reverb-experimental"
+        versionCode = 61
+        versionName = "2.0.9-historical-effects-experimental"
     }
 
     signingConfigs {
