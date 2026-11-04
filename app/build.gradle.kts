@@ -12,8 +12,8 @@ android {
         applicationId = "com.interbus.ondaplayer"
         minSdk = 26
         targetSdk = 36
-        versionCode = 61
-        versionName = "2.0.9-historical-effects-experimental"
+        versionCode = 62
+        versionName = "2.0.10-build42-dsp-transplant-experimental"
     }
 
     signingConfigs {

@@ -133,7 +133,7 @@ class EffectsAudioSinkTest {
             }
             if(bits==24) {
                 val pcm=ByteBuffer.wrap(wet).order(ByteOrder.LITTLE_ENDIAN)
-                while(pcm.hasRemaining()) {val v=pcm.float;assertTrue(v.isFinite() && kotlin.math.abs(v)<=0.500001f)}
+                while(pcm.hasRemaining()) {val v=pcm.float;assertTrue(v.isFinite() && kotlin.math.abs(v)<=0.944062f)}
             }
             OndaSettings.updateLabs { LabsConfig(eqEnabled=false) }
             sink.flush();target.received.reset();send()

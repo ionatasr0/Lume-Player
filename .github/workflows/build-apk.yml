@@ -44,20 +44,20 @@ jobs:
           ./gradlew --no-daemon :app:testDebugUnitTest :app:lintDebug :app:assembleDebug 2>&1 | tee build.log || {
             grep -E "^e: |error:|FAILED|What went wrong" -A2 build.log | head -60 | while IFS= read -r line; do echo "::error title=Gradle::${line//%/%25}"; done
             exit 1; }
-          cp app/build/outputs/apk/debug/app-debug.apk "Onda-Reverb-Crossfeed-Historicos-${GITHUB_SHA::7}.apk"
+          cp app/build/outputs/apk/debug/app-debug.apk "Onda-DSP-Transplante-Build42-${GITHUB_SHA::7}.apk"
 
       - name: Verificar assinatura, identidade e proveniência AudioTrack
-        run: python3 tools/verify-recovery-apk.py "Onda-Reverb-Crossfeed-Historicos-${GITHUB_SHA::7}.apk"
+        run: python3 tools/verify-recovery-apk.py "Onda-DSP-Transplante-Build42-${GITHUB_SHA::7}.apk"
 
       - name: Publicar o APK
         uses: actions/upload-artifact@v4
         with:
-          name: Onda-Reverb-Crossfeed-Historicos-APK
+          name: Onda-DSP-Transplante-Build42-APK
           path: |
-            Onda-Reverb-Crossfeed-Historicos-*.apk
-            Onda-Reverb-Crossfeed-Historicos-*.provenance.json
-            Onda-Reverb-Crossfeed-Historicos-*.sha256
-            Onda-Reverb-Crossfeed-Historicos-*.certificate.txt
+            Onda-DSP-Transplante-Build42-*.apk
+            Onda-DSP-Transplante-Build42-*.provenance.json
+            Onda-DSP-Transplante-Build42-*.sha256
+            Onda-DSP-Transplante-Build42-*.certificate.txt
           if-no-files-found: error
           retention-days: 30
 
@@ -77,5 +77,7 @@ jobs:
             docs/AUDIOTRACK-RECOVERY.md
             docs/AUDIO-LAB-PLAYLISTS-V2.md
             docs/HISTORICAL-REVERB.md
+            docs/DSP-TRANSPLANT-BUILD42.md
+            app/src/test/resources/build42/manifest.json
             app/src/test/resources/reverb/manifest.json
           retention-days: 30

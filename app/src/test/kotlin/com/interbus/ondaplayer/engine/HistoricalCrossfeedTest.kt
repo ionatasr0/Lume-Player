@@ -12,7 +12,7 @@ class HistoricalCrossfeedTest {
         i>=rate/2 -> ((i*(ch+1)%257)-128)/128f*.01f
         else -> 0f
     }
-    @Test fun crossfeedAndCombinedChainMatchOriginalJavaBeforeDeclaredHeadroom() {
+    @Test fun crossfeedAndCombinedChainMatchBuild42WithoutGainCompensation() {
         for(rate in listOf(44100,48000)) for(combined in listOf(false,true)) {
             val name=if(combined) "combined" else "crossfeed"
             val oracle=javaClass.getResourceAsStream("/reverb/historical-$name-$rate.csv")!!.bufferedReader().useLines { lines ->
@@ -25,7 +25,7 @@ class HistoricalCrossfeedTest {
                 for(ch in 0..1) frame[ch]=input(i,rate,ch)
                 dsp.process(frame)
                 oracle[i]?.let { expected -> for(ch in 0..1) {
-                    assertEquals("$name rate=$rate sample=$i ch=$ch",expected[ch],frame[ch]/dsp.lastHeadroom,0.0000001)
+                    assertEquals("$name rate=$rate sample=$i ch=$ch",expected[ch],frame[ch].toDouble(),0.0000001)
                 } }
             }
         }

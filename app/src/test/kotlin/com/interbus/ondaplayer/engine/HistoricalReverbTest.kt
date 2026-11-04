@@ -12,7 +12,7 @@ class HistoricalReverbTest {
         i>=rate/2 -> ((i*(ch+1)%257)-128)/128f*.01f
         else -> 0f
     }
-    @Test fun currentReverbMatchesOriginalJavaSamplesApartFromDeclaredHeadroom() {
+    @Test fun currentReverbMatchesBuild42JavaWithoutGainCompensation() {
         for(rate in listOf(44100,48000)) {
             val oracle=javaClass.getResourceAsStream("/reverb/historical-room-$rate.csv")!!.bufferedReader().useLines { lines ->
                 lines.filter{!it.startsWith("#")}.associate { line -> val v=line.split(',');v[0].toInt() to doubleArrayOf(v[1].toDouble(),v[2].toDouble()) }
@@ -25,7 +25,7 @@ class HistoricalReverbTest {
                 for(ch in 0..1) frame[ch]=input(i,rate,ch)
                 dsp.process(frame)
                 oracle[i]?.let { expected -> for(ch in 0..1) {
-                    val restored=frame[ch]/dsp.lastHeadroom
+                    val restored=frame[ch].toDouble()
                     maximumError=maxOf(maximumError,abs(restored-expected[ch]))
                     assertEquals("rate=$rate frame=$i ch=$ch",expected[ch],restored,0.0000001)
                 } }
@@ -46,7 +46,7 @@ class HistoricalReverbTest {
         assertEquals(1426,first[0])
         assertEquals(1488,first[1])
     }
-    @Test fun rawHistoricalRoomAddsEnergyAndHeadroomKeepsItsOutputFinite() {
+    @Test fun rawHistoricalRoomProducesAFiniteRealTail() {
         val effect=ReverbDsp(48000,2)
         effect.configure(ReverbSettings(enabled=true,mix=.5f))
         val frame=FloatArray(2)

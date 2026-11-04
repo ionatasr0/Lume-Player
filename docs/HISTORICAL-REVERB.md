@@ -1,3 +1,5 @@
+> Histórico do APK 61. Para a build 62, consulte [o transplante da build 42](DSP-TRANSPLANT-BUILD42.md); a margem de ganho abaixo foi removida.
+
 # Reverb e crossfeed históricos em Kotlin — build experimental 61
 
 Recuperação focada do reverb e crossfeed antigos, independente das pendências de

@@ -1,0 +1,20 @@
+{
+  "donor_commit": "f4716858cec5c03ec9bb9b7f66b709cfa4648815",
+  "donor_run": 40749614224,
+  "version_code": 42,
+  "donor_apk_sha256": "f8ab3e033bdf04178b6ed6afdd4d1a3772b009397a6298ff9405c9437ee59c2a",
+  "sources": {
+    "app/src/main/java/com/interbus/ondaplayer/RoomEffects.java": "e4b3bf966607bba27341543922781c6bd8c21e8add24a1bd079282421485e292",
+    "app/src/main/java/com/interbus/ondaplayer/SamplePeakLimiter.java": "8ff773477af072ae16f6f7be8ffa8c3b67f949902489dcb71b5f8c0a72f9307e",
+    "app/src/main/kotlin/com/interbus/ondaplayer/OndaDspAudioProcessor.kt": "7e2c53dd5dc6f9b4fac62c0b7388559ba922f488cda9031990b103fc74e649d5"
+  },
+  "fixtures": {
+    "chain-44100-0.csv": "bfd43ac2478922674f53f421b40112882d24332570eb309e5002e053cce78a27",
+    "chain-44100-1.csv": "8c68fcb19b48289974a554043740316700ef6427c6fcd09b09e03e1cfee7f53b",
+    "chain-44100-2.csv": "8dc9edc5b7b001256e87b9a24c367a500c51e6ca6408f1c59859907d501bcc4e",
+    "chain-48000-0.csv": "f89a3387ce9f098f9d5c226955ec62e493d842ab98d7fc8547b087b22e219146",
+    "chain-48000-1.csv": "62b19f5b0c51a73c5cb880811d79062cb594917f87abe2e460d08ab802ea78f2",
+    "chain-48000-2.csv": "68bbfd89c2c7a1fbb93be830e78789ae8f7408376284043767c4af3495fc8798",
+    "frequency.csv": "021d16791d4f30de22ea18c62b682ba24cf9746155bbb39436b0c3b797fd22de"
+  }
+}
