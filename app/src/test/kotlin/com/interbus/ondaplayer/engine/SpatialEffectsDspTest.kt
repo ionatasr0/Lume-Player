@@ -56,7 +56,7 @@ class SpatialEffectsDspTest {
     }
     @Test fun preferencesAreFiniteAndBoundedEvenWhenCorrupted() {
         val rv=ReverbSettings(mix=Float.NaN,decaySeconds=Float.POSITIVE_INFINITY,damping=5f,preDelayMs=-3f).normalized()
-        assertEquals(0.18f,rv.mix,0f);assertEquals(1.2f,rv.decaySeconds,0f);assertEquals(0.95f,rv.damping,0f);assertEquals(0f,rv.preDelayMs,0f)
+        assertEquals(0.18f,rv.mix,0f);assertEquals(0.8f,rv.decaySeconds,0f);assertEquals(0.95f,rv.damping,0f);assertEquals(0f,rv.preDelayMs,0f)
         val cf=CrossfeedSettings(amount=100f,cutoffHz=Float.NaN,delayMs=Float.NEGATIVE_INFINITY).normalized()
         assertEquals(0.6f,cf.amount,0f);assertEquals(700f,cf.cutoffHz,0f);assertEquals(0.25f,cf.delayMs,0f)
     }

@@ -9,6 +9,7 @@ import com.interbus.ondaplayer.data.*
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.io.ByteArrayOutputStream
+import kotlin.math.roundToInt
 import org.junit.Assert.*
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -97,6 +98,45 @@ class EffectsAudioSinkTest {
         send(constant(24000))
         target.received.reset();val dry=constant(128);send(dry)
         assertArrayEquals(dry,target.received.toByteArray())
+    }
+
+    @Test fun historicalReverbChangesDecodedFlacThroughTheProductionSinkAndOffIsExact() {
+        OndaSettings.init(RuntimeEnvironment.getApplication())
+        for(bits in listOf(16,24)) {
+            val decoded=FlacPreservationTest().decode(bits)
+            val block=ByteArray(decoded.remaining()).also{decoded.get(it)}
+            val data=ByteArray(block.size*512)
+            repeat(512){block.copyInto(data,it*block.size)}
+            val encoding=if(bits==24) C.ENCODING_PCM_FLOAT else C.ENCODING_PCM_16BIT
+            val target=Target(37);val sink=EffectsAudioSink(target)
+            sink.configure(AudioSink.AudioSinkConfig.Builder(Format.Builder().setSampleMimeType(MimeTypes.AUDIO_RAW).setSampleRate(48000).setChannelCount(2).setPcmEncoding(encoding).build()).build())
+            fun send() {val input=ByteBuffer.wrap(data).asReadOnlyBuffer();while(!sink.handleBuffer(input,0,1)) {}}
+            OndaSettings.updateLabs { LabsConfig(eqEnabled=false,reverb=ReverbSettings(enabled=true,mix=.5f)) }
+            send()
+            val wet=target.received.toByteArray()
+            assertFalse("FLAC$bits must be audibly different in PCM, not only a UI flag",data.contentEquals(wet))
+            // Match one complete room pass sample by sample, proving that the
+            // production sink neither bypasses nor applies the recovered room twice.
+            val reference=ReverbDsp(48000,2).apply { configure(ReverbSettings(enabled=true,mix=.5f)) }
+            val source=ByteBuffer.wrap(data).order(ByteOrder.LITTLE_ENDIAN)
+            val actual=ByteBuffer.wrap(wet).order(ByteOrder.LITTLE_ENDIAN)
+            val frame=FloatArray(2)
+            while(source.hasRemaining()) {
+                for(ch in 0..1) frame[ch]=if(bits==24) source.float else source.short/32768f
+                reference.process(frame)
+                for(ch in 0..1) {
+                    if(bits==24) assertEquals(frame[ch],actual.float,0.0000001f)
+                    else assertEquals((frame[ch]*32768f).roundToInt().coerceIn(-32768,32767).toShort(),actual.short)
+                }
+            }
+            if(bits==24) {
+                val pcm=ByteBuffer.wrap(wet).order(ByteOrder.LITTLE_ENDIAN)
+                while(pcm.hasRemaining()) {val v=pcm.float;assertTrue(v.isFinite() && kotlin.math.abs(v)<=0.500001f)}
+            }
+            OndaSettings.updateLabs { LabsConfig(eqEnabled=false) }
+            sink.flush();target.received.reset();send()
+            assertArrayEquals(data,target.received.toByteArray())
+        }
     }
 
 }

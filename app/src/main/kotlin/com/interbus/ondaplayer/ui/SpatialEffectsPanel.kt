@@ -44,7 +44,7 @@ internal fun SpatialEffectsPanel() {
             Row(verticalAlignment=Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text("Reverb",style=OndaType.CardTitle)
-                    Text(if(enabled) "Ambiência real · sala, estúdio ou hall" else "Suspenso no modo bit-perfect",style=OndaType.Tiny)
+                    Text(if(enabled) "Sala histórica · preset Sala: 0,8 s" else "Suspenso no modo bit-perfect",style=OndaType.Tiny)
                 }
                 OndaSwitch(cfg.reverb.enabled,{on->OndaSettings.updateLabs{it.copy(reverb=it.reverb.copy(enabled=on))}},enabled)
             }

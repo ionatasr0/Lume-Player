@@ -12,8 +12,8 @@ android {
         applicationId = "com.interbus.ondaplayer"
         minSdk = 26
         targetSdk = 36
-        versionCode = 59
-        versionName = "2.0.7-audio-lab-playlists-experimental"
+        versionCode = 60
+        versionName = "2.0.8-historical-reverb-experimental"
     }
 
     signingConfigs {

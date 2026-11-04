@@ -11,7 +11,7 @@ internal object SpatialPresetCodec {
     fun decode(value:JSONObject):SpatialPreset {
         val r=value.optJSONObject("reverb") ?: JSONObject();val c=value.optJSONObject("crossfeed") ?: JSONObject()
         return SpatialPreset(ReverbSettings(r.optBoolean("enabled",false),r.optString("preset","Sala"),r.optDouble("mix",0.18).toFloat(),
-            r.optDouble("decay",1.2).toFloat(),r.optDouble("damping",0.45).toFloat(),r.optDouble("predelay",12.0).toFloat()).normalized(),
+            r.optDouble("decay",0.8).toFloat(),r.optDouble("damping",0.35).toFloat(),r.optDouble("predelay",0.0).toFloat()).normalized(),
             CrossfeedSettings(c.optBoolean("enabled",false),c.optString("preset","Natural"),c.optDouble("amount",0.25).toFloat(),
                 c.optDouble("cutoff",700.0).toFloat(),c.optDouble("delay",0.25).toFloat()).normalized())
     }

@@ -6,12 +6,12 @@ data class ReverbSettings(
     val enabled: Boolean=false,
     val preset: String="Sala",
     val mix: Float=0.18f,
-    val decaySeconds: Float=1.2f,
-    val damping: Float=0.45f,
-    val preDelayMs: Float=12f,
+    val decaySeconds: Float=0.8f,
+    val damping: Float=0.35f,
+    val preDelayMs: Float=0f,
 ) {
-    fun normalized()=copy(mix=bounded(mix,0.18f,0f,0.6f),decaySeconds=bounded(decaySeconds,1.2f,0.2f,8f),
-        damping=bounded(damping,0.45f,0f,0.95f),preDelayMs=bounded(preDelayMs,12f,0f,80f))
+    fun normalized()=copy(mix=bounded(mix,0.18f,0f,0.6f),decaySeconds=bounded(decaySeconds,0.8f,0.2f,8f),
+        damping=bounded(damping,0.35f,0f,0.95f),preDelayMs=bounded(preDelayMs,0f,0f,80f))
 }
 data class CrossfeedSettings(
     val enabled: Boolean=false,

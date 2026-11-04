@@ -1,0 +1,9 @@
+{
+  "source_commit": "169e53b1226908980a8fb2292839afdd816723a9",
+  "source_sha256": "e4b3bf966607bba27341543922781c6bd8c21e8add24a1bd079282421485e292",
+  "position": "RoomEffects output before historical SamplePeakLimiter",
+  "fixture_sha256": {
+    "historical-room-44100.csv": "6d6301d62e8ee2f055110436b0a338251c1b23861122a4dfbfc8882acab27fbf",
+    "historical-room-48000.csv": "fa6abc0618c9b5196d03b251a2d704bd68b0c2087bd9b60f674aad94335c6b2e"
+  }
+}
