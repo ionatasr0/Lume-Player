@@ -21,6 +21,8 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - uses: actions/setup-java@v5
         with:
@@ -42,13 +44,20 @@ jobs:
           ./gradlew --no-daemon :app:testDebugUnitTest :app:lintDebug :app:assembleDebug 2>&1 | tee build.log || {
             grep -E "^e: |error:|FAILED|What went wrong" -A2 build.log | head -60 | while IFS= read -r line; do echo "::error title=Gradle::${line//%/%25}"; done
             exit 1; }
-          cp app/build/outputs/apk/debug/app-debug.apk "Onda-novo-${GITHUB_SHA::7}.apk"
+          cp app/build/outputs/apk/debug/app-debug.apk "Onda-AudioTrack-${GITHUB_SHA::7}.apk"
+
+      - name: Verificar assinatura, identidade e proveniência AudioTrack
+        run: python3 tools/verify-recovery-apk.py "Onda-AudioTrack-${GITHUB_SHA::7}.apk"
 
       - name: Publicar o APK
         uses: actions/upload-artifact@v4
         with:
-          name: Onda-APK
-          path: Onda-novo-*.apk
+          name: Onda-AudioTrack-APK
+          path: |
+            Onda-AudioTrack-*.apk
+            Onda-AudioTrack-*.provenance.json
+            Onda-AudioTrack-*.sha256
+            Onda-AudioTrack-*.certificate.txt
           if-no-files-found: error
           retention-days: 30
 
@@ -64,4 +73,5 @@ jobs:
             app/build/reports/management-screens/
             app/build/test-results/
             app/build/reports/lint-results-debug.*
+            docs/AUDIOTRACK-RECOVERY.md
           retention-days: 30

@@ -125,6 +125,8 @@ class FlacFrameDecoder(val info: FlacStreamInfo) {
 
     /** Decodifica um frame e escreve em [out]. Devolve o número de amostras por canal. */
     fun decode(src: ByteArray, length: Int, out: ByteBuffer): Int {
+        lastFrameBytes = 0
+        if (length !in 0..src.size) throw FlacDecodeException("Limites do frame inválidos")
         var start = 0
         // Procura a sincronia caso venham bytes antes do frame.
         while (start + 1 < length && !((src[start].toInt() and 0xFF) == 0xFF && (src[start + 1].toInt() and 0xFC) == 0xF8)) start++
@@ -155,6 +157,7 @@ class FlacFrameDecoder(val info: FlacStreamInfo) {
             15 -> throw FlacDecodeException("Taxa inválida")
         }
         r.read(8) // CRC-8 do cabeçalho
+        if (FlacCrc.crc8(src, start, r.bytePosition()) != 0) throw FlacDecodeException("CRC-8 FLAC inválido")
         if (blockSize > maxBlock) throw FlacDecodeException("Bloco maior que o STREAMINFO")
 
         val bps = when (sizeCode) {
@@ -166,6 +169,9 @@ class FlacFrameDecoder(val info: FlacStreamInfo) {
             6 -> 24
             else -> throw FlacDecodeException("Profundidade do frame não suportada")
         }
+        // Output encoding is chosen from STREAMINFO. A changed header must not
+        // alter the divisor or the PCM16 shift underneath that encoding.
+        if (bps != info.bitsPerSample) throw FlacDecodeException("Profundidade mudou no meio do arquivo")
         val channels: Int
         val assignment: Int
         if (channelCode < 8) {
@@ -187,7 +193,9 @@ class FlacFrameDecoder(val info: FlacStreamInfo) {
             decodeSubframe(r, channelData[ch], blockSize, bps + extra)
         }
         r.alignToByte()
-        lastFrameBytes = r.bytePosition() + 2 - start
+        r.read(16) // Require the footer even when the caller provides a whole packet.
+        val frameEnd = r.bytePosition()
+        if (FlacCrc.crc16(src, start, frameEnd) != 0) throw FlacDecodeException("CRC-16 FLAC inválido")
 
         // Descorrelação estéreo.
         if (assignment != 0) {
@@ -206,6 +214,13 @@ class FlacFrameDecoder(val info: FlacStreamInfo) {
             }
         }
 
+        // Validate every reconstructed sample before writing any PCM. Clamping
+        // here would hide predictor/scale errors and turn corruption into noise.
+        val minimum = -(1 shl (bps - 1))
+        val maximum = (1 shl (bps - 1)) - 1
+        for (ch in 0 until channels) for (i in 0 until blockSize) {
+            if (channelData[ch][i] !in minimum..maximum) throw FlacDecodeException("Amostra FLAC fora da escala PCM")
+        }
         out.order(ByteOrder.LITTLE_ENDIAN)
         if (outputFloat) {
             val scale = 1f / (1 shl (bps - 1)).toFloat()
@@ -214,6 +229,7 @@ class FlacFrameDecoder(val info: FlacStreamInfo) {
             val shift = 16 - bps
             for (i in 0 until blockSize) for (ch in 0 until channels) out.putShort((channelData[ch][i] shl shift).toShort())
         }
+        lastFrameBytes = frameEnd - start
         return blockSize
     }
 
@@ -238,6 +254,7 @@ class FlacFrameDecoder(val info: FlacStreamInfo) {
         var wasted = 0
         if (r.read(1) == 1) wasted = r.readUnary() + 1
         val bps = bpsIn - wasted
+        if (bps !in 1..bpsIn) throw FlacDecodeException("Bits desperdiçados inválidos")
         when {
             type == 0 -> {
                 val v = r.readSigned(bps)
@@ -246,12 +263,14 @@ class FlacFrameDecoder(val info: FlacStreamInfo) {
             type == 1 -> for (i in 0 until blockSize) out[i] = r.readSigned(bps)
             type in 8..12 -> {
                 val order = type - 8
+                if (order > blockSize) throw FlacDecodeException("Ordem do preditor inválida")
                 for (i in 0 until order) out[i] = r.readSigned(bps)
                 readResidual(r, out, blockSize, order)
                 restoreFixed(out, blockSize, order)
             }
             type in 32..63 -> {
                 val order = type - 31
+                if (order > blockSize) throw FlacDecodeException("Ordem LPC inválida")
                 for (i in 0 until order) out[i] = r.readSigned(bps)
                 val precision = r.read(4) + 1
                 if (precision == 16) throw FlacDecodeException("Precisão LPC inválida")
@@ -262,7 +281,12 @@ class FlacFrameDecoder(val info: FlacStreamInfo) {
             }
             else -> throw FlacDecodeException("Subframe reservado: $type")
         }
-        if (wasted > 0) for (i in 0 until blockSize) out[i] = out[i] shl wasted
+        val minimum = -(1 shl (bps - 1))
+        val maximum = (1 shl (bps - 1)) - 1
+        for (i in 0 until blockSize) {
+            if (out[i] !in minimum..maximum) throw FlacDecodeException("Preditor FLAC fora da escala PCM")
+            if (wasted > 0) out[i] = out[i] shl wasted
+        }
     }
 
     private fun readResidual(r: BitReader, out: IntArray, blockSize: Int, order: Int) {
@@ -272,6 +296,7 @@ class FlacFrameDecoder(val info: FlacStreamInfo) {
         val escape = if (method == 0) 15 else 31
         val partitionOrder = r.read(4)
         val partitions = 1 shl partitionOrder
+        if (blockSize % partitions != 0) throw FlacDecodeException("Partições não dividem o bloco")
         val perPartition = blockSize shr partitionOrder
         var index = order
         for (p in 0 until partitions) {
@@ -302,7 +327,30 @@ class FlacFrameDecoder(val info: FlacStreamInfo) {
         for (i in order until n) {
             var sum = 0L
             for (j in 0 until order) sum += coefs[j].toLong() * s[i - 1 - j]
-            s[i] += (sum shr shift).toInt()
+            val restored = s[i].toLong() + (if (shift >= 0) sum shr shift else sum shl -shift)
+            if (restored !in Int.MIN_VALUE.toLong()..Int.MAX_VALUE.toLong()) throw FlacDecodeException("Overflow LPC")
+            s[i] = restored.toInt()
         }
+    }
+}
+
+/** FLAC CRC polynomials, initial value zero; tables avoid per-bit work in playback. */
+private object FlacCrc {
+    private fun table(width: Int, polynomial: Int) = IntArray(256) { byte ->
+        var value = byte shl (width - 8)
+        repeat(8) { value = if (value and (1 shl (width - 1)) != 0) (value shl 1) xor polynomial else value shl 1 }
+        value and ((1 shl width) - 1)
+    }
+    private val crc8Table = table(8, 0x07)
+    private val crc16Table = table(16, 0x8005)
+    fun crc8(bytes: ByteArray, start: Int, end: Int): Int {
+        var crc = 0
+        for (i in start until end) crc = crc8Table[crc xor (bytes[i].toInt() and 255)]
+        return crc
+    }
+    fun crc16(bytes: ByteArray, start: Int, end: Int): Int {
+        var crc = 0
+        for (i in start until end) crc = ((crc shl 8) xor crc16Table[(crc ushr 8) xor (bytes[i].toInt() and 255)]) and 65535
+        return crc
     }
 }

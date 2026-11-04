@@ -17,6 +17,7 @@ import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.Renderer
 import androidx.media3.exoplayer.audio.AudioRendererEventListener
 import androidx.media3.exoplayer.audio.AudioSink
+import androidx.media3.exoplayer.audio.AudioTrackAudioOutputProvider
 import androidx.media3.exoplayer.audio.DecoderAudioRenderer
 import androidx.media3.exoplayer.audio.DefaultAudioSink
 import androidx.media3.exoplayer.mediacodec.MediaCodecSelector
@@ -53,6 +54,18 @@ object OndaEngine {
 
 @OptIn(UnstableApi::class)
 class OndaFlacException(message: String, cause: Throwable? = null) : DecoderException(message, cause)
+
+/** Never bypass a rejected FLAC frame by retrying its data through another decoder. */
+internal fun allowsSystemDecoderFallback(error: Throwable): Boolean {
+    var cause: Throwable? = error
+    var fromEngine = false
+    while (cause != null) {
+        if (cause is FlacDecodeException) return false
+        if (cause is OndaFlacException) fromEngine = true
+        cause = cause.cause
+    }
+    return fromEngine
+}
 
 /** FLAC → PCM em Kotlin, dentro do pipeline do Media3 (mesmo relógio, fila e MediaSession). */
 @Suppress("UNCHECKED_CAST")
@@ -143,6 +156,9 @@ class OndaFlacRenderer(handler: Handler?, listener: AudioRendererEventListener?,
 class OndaRenderersFactory(context: Context) : DefaultRenderersFactory(context) {
     override fun buildAudioSink(context: Context, enableFloatOutput: Boolean, enableAudioOutputPlaybackParams: Boolean): AudioSink? =
         EffectsAudioSink(DefaultAudioSink.Builder(context)
+            // Recovery build: keep both the Onda and system decoders on AudioTrack.
+            // Do not rely on Media3's default provider when updating dependencies.
+            .setAudioOutputProvider(AudioTrackAudioOutputProvider.Builder(context).build())
             .setEnableFloatOutput(true)
             .setEnableAudioOutputPlaybackParameters(true)
             .build())

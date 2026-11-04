@@ -1,0 +1,16 @@
+{
+  "recovery-16-44100": {
+    "bits": 16,
+    "rate": 44100,
+    "channels": 2,
+    "frames": 44117,
+    "pcm_sha256": "e294d8eea727615b75f813a53fe0d39d203f2ea4edf92b78ed59a6979b628329"
+  },
+  "recovery-24-48000": {
+    "bits": 24,
+    "rate": 48000,
+    "channels": 2,
+    "frames": 48017,
+    "pcm_sha256": "758c979e65badbc5662303f51313acdbc04c065b128696e33f42f51888741a1e"
+  }
+}

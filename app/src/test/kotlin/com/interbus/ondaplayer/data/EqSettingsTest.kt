@@ -10,7 +10,14 @@ import org.robolectric.annotation.Config
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk=[28])
 class EqSettingsTest {
-    @Before fun setup() { OndaSettings.init(RuntimeEnvironment.getApplication()); OndaSettings.updateLabs { LabsConfig() } }
+    @Before fun setup() {
+        val context=RuntimeEnvironment.getApplication()
+        context.getSharedPreferences("onda_settings",0).edit().clear().commit()
+        // Robolectric recreates Application between methods; release the prior
+        // method's cached preferences before testing persistence in this one.
+        OndaSettings::class.java.getDeclaredField("ready").apply { isAccessible=true }.setBoolean(OndaSettings,false)
+        OndaSettings.init(context); OndaSettings.updateLabs { LabsConfig() }
+    }
     @Test fun modeConversionPreservesAFlatCurveAtEveryBandCount() {
         for(n in listOf(10,15,31)) {
             val gains=EqPresets.convert(List(10){3f},n)

@@ -37,7 +37,7 @@ import com.interbus.ondaplayer.data.OndaSettings
 import com.interbus.ondaplayer.data.UserStore
 import com.interbus.ondaplayer.data.albumArtUri
 import com.interbus.ondaplayer.engine.OndaEngine
-import com.interbus.ondaplayer.engine.OndaFlacException
+import com.interbus.ondaplayer.engine.allowsSystemDecoderFallback
 import com.interbus.ondaplayer.engine.OndaRenderersFactory
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -123,14 +123,9 @@ class PlaybackService : MediaSessionService() {
 
         player.addListener(object : Player.Listener {
             override fun onPlayerError(error: PlaybackException) {
-                // Se o motor Onda falhar num FLAC, volta para o decodificador do sistema e continua.
-                var cause: Throwable? = error
-                var fromEngine = false
-                while (cause != null) {
-                    if (cause is OndaFlacException) fromEngine = true
-                    cause = cause.cause
-                }
-                if (fromEngine && !OndaEngine.failedThisSession) {
+                // Falha operacional pode usar o sistema; frame rejeitado por
+                // integridade/escala mantém o erro, sem tentar reproduzi-lo de novo.
+                if (allowsSystemDecoderFallback(error) && !OndaEngine.failedThisSession) {
                     OndaEngine.failedThisSession = true
                     OndaEngine.clear()
                     val pos = player.currentPosition

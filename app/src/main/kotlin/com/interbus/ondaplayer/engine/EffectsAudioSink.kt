@@ -11,6 +11,8 @@ import com.interbus.ondaplayer.data.LabsConfig
 import com.interbus.ondaplayer.data.OndaSettings
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
+import kotlin.math.roundToInt
+import kotlin.math.roundToLong
 
 /** EQ → stereo crossfeed → reverb. Runs on Media3's playback thread, including float FLAC. */
 @OptIn(UnstableApi::class)
@@ -86,7 +88,7 @@ class EffectsAudioSink(sink: AudioSink) : ForwardingAudioSink(sink) {
     }
     private fun readSample(b:ByteBuffer,p:Int,encoding:Int):Float=when(encoding) {
         C.ENCODING_PCM_FLOAT->b.getFloat(p)
-        C.ENCODING_PCM_32BIT->b.getInt(p)/2147483648f
+        C.ENCODING_PCM_32BIT->(b.getInt(p).toDouble()/2147483648.0).toFloat()
         C.ENCODING_PCM_24BIT->((b.get(p).toInt() and 255) or ((b.get(p+1).toInt() and 255) shl 8) or (b.get(p+2).toInt() shl 16))/8388608f
         C.ENCODING_PCM_16BIT->b.getShort(p)/32768f
         else->((b.get(p).toInt() and 255)-128)/128f
@@ -94,10 +96,12 @@ class EffectsAudioSink(sink: AudioSink) : ForwardingAudioSink(sink) {
     private fun writeSample(b:ByteBuffer,p:Int,encoding:Int,y:Float) {
         when(encoding) {
             C.ENCODING_PCM_FLOAT->b.putFloat(p,y)
-            C.ENCODING_PCM_32BIT->b.putInt(p,(y.toDouble()*2147483647).toInt())
-            C.ENCODING_PCM_24BIT->{val value=(y*8388607).toInt();b.put(p,value.toByte());b.put(p+1,(value shr 8).toByte());b.put(p+2,(value shr 16).toByte())}
-            C.ENCODING_PCM_16BIT->b.putShort(p,(y*32767).toInt().toShort())
-            else->b.put(p,(y*127+128).toInt().toByte())
+            // Use the inverse of the input scale, then saturate at the positive
+            // rail. Multiplying by 2^(bits-1)-1 loses one LSB on every DSP pass.
+            C.ENCODING_PCM_32BIT->b.putInt(p,(y.toDouble()*2147483648.0).roundToLong().coerceIn(Int.MIN_VALUE.toLong(),Int.MAX_VALUE.toLong()).toInt())
+            C.ENCODING_PCM_24BIT->{val value=(y.toDouble()*8388608.0).roundToInt().coerceIn(-8388608,8388607);b.put(p,value.toByte());b.put(p+1,(value shr 8).toByte());b.put(p+2,(value shr 16).toByte())}
+            C.ENCODING_PCM_16BIT->b.putShort(p,(y*32768f).roundToInt().coerceIn(-32768,32767).toShort())
+            else->b.put(p,(y*128f+128f).roundToInt().coerceIn(0,255).toByte())
         }
     }
     private fun clearEffects() {pending=null;output=null;applied=null;equalizer=null;spatial=null;ramp=0;resetRequested=true;streamOffsetUs=null}
