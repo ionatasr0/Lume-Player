@@ -15,6 +15,17 @@ import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.displayCutout
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.union
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -132,22 +143,34 @@ fun OndaApp(onRequestPermission: () -> Unit) {
 
     val hasMusic = Playback.now != null
     val top = stack.lastOrNull()
-    val showNav = top !is Route.Labs && top !is Route.Mix && top !is Route.NavSettings && top !is Route.Search && top !is Route.PlaylistOrder
+    val showNav = top !is Route.Labs && top !is Route.Mix && top !is Route.NavSettings && top !is Route.Search &&
+        top !is Route.PlaylistOrder && top !is Route.NewPlaylist
+
+    // Deitado, a tela tem pouca altura: a barra vai para a lateral esquerda e o miniplayer flutua
+    // no canto direito, em vez de empilhar barra + miniplayer embaixo como no celular de pé.
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+    val landscape = maxWidth > maxHeight && maxHeight < 600.dp
     val bottomSpace = when {
+        landscape && hasMusic -> 100.dp
+        landscape -> 32.dp
         showNav && hasMusic -> 190.dp
         showNav -> 120.dp
         hasMusic -> 110.dp
         else -> 32.dp
     }
+    val sideInsets = WindowInsets.displayCutout.union(WindowInsets.navigationBars).only(WindowInsetsSides.Horizontal)
+    val railSpace = if (landscape && showNav) 88.dp else 0.dp
 
-    CompositionLocalProvider(LocalNav provides nav, LocalBottomSpace provides bottomSpace, LocalFileActions provides fileActions) {
+    CompositionLocalProvider(LocalNav provides nav, LocalBottomSpace provides bottomSpace, LocalFileActions provides fileActions, LocalLandscape provides landscape) {
         Box(Modifier.fillMaxSize().background(OndaColors.Bg)) {
             when (val s = libState) {
                 LibraryState.Loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     CircularProgressIndicator(color = OndaColors.Accent)
                 }
                 LibraryState.NoPermission -> PermissionScreen(onRequestPermission)
-                is LibraryState.Ready -> {
+                is LibraryState.Ready -> Box(
+                    Modifier.fillMaxSize().then(if (landscape) Modifier.windowInsetsPadding(sideInsets).padding(start = railSpace) else Modifier),
+                ) {
                     val lib = s.library
                     val screenKey: Any = top ?: tab
                     AnimatedContent(
@@ -180,6 +203,7 @@ fun OndaApp(onRequestPermission: () -> Unit) {
                             Route.Labs -> LabsScreen()
                             Route.NavSettings -> NavSettingsScreen()
                             Route.Search -> SearchScreen(lib)
+                            Route.NewPlaylist -> NewPlaylistScreen(lib)
                             OndaTab.Inicio -> HomeScreen(lib, user)
                             OndaTab.Pastas -> FoldersScreen(lib, user)
                             OndaTab.Albuns -> AlbumsScreen(lib)
@@ -191,15 +215,40 @@ fun OndaApp(onRequestPermission: () -> Unit) {
                 }
             }
 
+            if (landscape) {
+                if (hasMusic && !playerOpen) {
+                    Box(
+                        Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(110.dp)
+                            .background(Brush.verticalGradient(0f to Color.Transparent, 0.5f to OndaColors.Bg.copy(alpha = 0.9f), 1f to OndaColors.Bg)),
+                    )
+                }
+                if (showNav) {
+                    GlassNavRail(
+                        tabsCfg.visible, if (top == null) tab else null,
+                        { t -> stack.clear(); chosenTab = t },
+                        Modifier.align(Alignment.CenterStart).windowInsetsPadding(sideInsets).padding(start = 12.dp),
+                    )
+                }
+                AnimatedVisibility(
+                    visible = hasMusic && !playerOpen,
+                    enter = slideInHorizontally(OndaMotion.soft()) { it } + fadeIn(tween(240)),
+                    exit = slideOutHorizontally(tween(220)) { it / 2 } + fadeOut(tween(160)),
+                    modifier = Modifier.align(Alignment.BottomEnd).windowInsetsPadding(sideInsets).navigationBarsPadding()
+                        .padding(end = 16.dp, bottom = 12.dp).fillMaxWidth(0.46f).widthIn(max = 380.dp),
+                ) {
+                    MiniPlayer()
+                }
+            }
+
             // Véu para o conteúdo não brigar com a barra e o miniplayer.
-            if (showNav || hasMusic) {
+            if (!landscape && (showNav || hasMusic)) {
                 Box(
                     Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(if (showNav && hasMusic) 210.dp else 130.dp)
                         .background(Brush.verticalGradient(0f to Color.Transparent, 0.45f to OndaColors.Bg.copy(alpha = 0.92f), 1f to OndaColors.Bg)),
                 )
             }
 
-            Column(
+            if (!landscape) Column(
                 Modifier.align(Alignment.BottomCenter).fillMaxWidth().navigationBarsPadding().padding(start = 16.dp, end = 16.dp, bottom = 16.dp),
             ) {
                 AnimatedVisibility(
@@ -239,6 +288,7 @@ fun OndaApp(onRequestPermission: () -> Unit) {
             FileActionsHost(fileActions) { managedTrack=null;managedFolder=null }
             infoTrack?.let { t -> TrackInfoSheet(t) { infoTrack = null } }
         }
+    }
     }
 }
 

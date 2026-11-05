@@ -306,7 +306,7 @@ fun AlbumsScreen(lib: Library) {
         else -> lib.albums
     }
     LazyVerticalGrid(
-        columns = GridCells.Fixed(2),
+        columns = if (LocalLandscape.current) GridCells.Adaptive(150.dp) else GridCells.Fixed(2),
         modifier = Modifier.fillMaxSize().statusBarsPadding(),
         contentPadding = PaddingValues(start = 20.dp, end = 20.dp, bottom = LocalBottomSpace.current),
         horizontalArrangement = Arrangement.spacedBy(14.dp),
@@ -389,12 +389,11 @@ fun smartLists(lib: Library, user: UserData): List<SmartList> {
 @Composable
 fun PlaylistsScreen(lib: Library, user: UserData) {
     val nav = LocalNav.current
-    var creating by remember { mutableStateOf(false) }
     val smart = smartLists(lib, user)
     LazyColumn(Modifier.fillMaxSize().statusBarsPadding()) {
         enterItem(0) {
             ScreenTitle("Playlists", null) {
-                PillButton("Nova", OndaIcons.Plus, { creating = true }, background = OndaColors.Accent, content = OndaColors.AccentInk, height = 44.dp)
+                PillButton("Nova", OndaIcons.Plus, { nav.open(Route.NewPlaylist) }, background = OndaColors.Accent, content = OndaColors.AccentInk, height = 44.dp)
             }
         }
         items(smart.chunked(2)) { pair ->
@@ -433,7 +432,7 @@ fun PlaylistsScreen(lib: Library, user: UserData) {
                 Modifier.fillMaxWidth().clickable { nav.open(Route.PlaylistR("u:${p.id}")) }.padding(horizontal = 20.dp, vertical = 9.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Mosaic(tracks, Modifier.size(54.dp))
+                PlaylistCover(p.cover, p.name, tracks, Modifier.size(54.dp), showName = false)
                 Column(Modifier.weight(1f).padding(start = 14.dp)) {
                     Text(p.name, style = OndaType.Body, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     Text("${plural(tracks.size, "música", "músicas")} · ${formatLong(tracks.sumOf { it.durationMs })}", style = OndaType.Tiny)
@@ -442,11 +441,6 @@ fun PlaylistsScreen(lib: Library, user: UserData) {
             }
         }
         item { Spacer(Modifier.height(LocalBottomSpace.current)) }
-    }
-    if (creating) NameDialog("Nova playlist", "", { creating = false }) { name ->
-        val id = UserStore.createPlaylist(name)
-        creating = false
-        nav.open(Route.PlaylistR("u:$id"))
     }
 }
 

@@ -104,6 +104,34 @@ fun GlassNavBar(tabs: List<OndaTab>, selected: OndaTab?, onSelect: (OndaTab) -> 
     }
 }
 
+/** Barra de navegação de pé, para o celular deitado: fica na lateral esquerda, só com os ícones. */
+@Composable
+fun GlassNavRail(tabs: List<OndaTab>, selected: OndaTab?, onSelect: (OndaTab) -> Unit, modifier: Modifier = Modifier) {
+    Column(
+        modifier
+            .width(64.dp)
+            .shadow(24.dp, RoundedCornerShape(32.dp), ambientColor = Color.Black, spotColor = Color.Black)
+            .clip(RoundedCornerShape(32.dp))
+            .background(OndaColors.Glass)
+            .border(1.dp, OndaColors.Line, RoundedCornerShape(32.dp))
+            .padding(6.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        tabs.forEach { tab ->
+            val active = tab == selected
+            val bg by animateColorAsState(if (active) Color(0x1FFFFFFF) else Color.Transparent, tween(120), label = "railBg")
+            Box(
+                Modifier.size(52.dp).clip(RoundedCornerShape(26.dp)).background(bg)
+                    .clickable(onClickLabel = tab.label, role = Role.Tab) { onSelect(tab) },
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(tab.icon(), tab.label, Modifier.size(22.dp), tint = if (active) OndaColors.Accent else OndaColors.Soft)
+            }
+        }
+    }
+}
+
 @Composable
 fun MiniPlayer(modifier: Modifier = Modifier, subtitle: String? = null) {
     val now = Playback.now ?: return

@@ -29,6 +29,11 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -115,6 +120,9 @@ fun PlayerScreen(lib: Library?, onClose: () -> Unit, onOpenQueue: () -> Unit) {
             ) { _, delta -> dragY = (dragY + delta).coerceAtLeast(0f) }
         }
 
+        if (LocalLandscape.current) {
+            LandscapePlayer(now, track, lyricsOn, { lyricsOn = it }, closeDrag, onClose, onOpenQueue)
+        } else {
         AnimatedContent(
             targetState = lyricsOn,
             transitionSpec = { fadeIn(tween(220)) togetherWith fadeOut(tween(160)) },
@@ -158,6 +166,107 @@ fun PlayerScreen(lib: Library?, onClose: () -> Unit, onOpenQueue: () -> Unit) {
         }
 
         TopBar(now, track, onClose)
+        }
+    }
+}
+
+/**
+ * Player deitado (V2 · Player horizontal): capa quadrada à esquerda, com a altura da tela, e título,
+ * progresso, controles e "Próxima" à direita. Com Letras, a capa vira um resumo com os controles
+ * e a letra ganha a coluna da direita inteira. Nada do layout de pé espremido.
+ */
+@Composable
+private fun LandscapePlayer(
+    now: NowPlaying,
+    track: Track?,
+    lyricsOn: Boolean,
+    onLyrics: (Boolean) -> Unit,
+    closeDrag: Modifier,
+    onClose: () -> Unit,
+    onOpenQueue: () -> Unit,
+) {
+    val nav = LocalNav.current
+    Box(
+        Modifier.fillMaxSize().background(
+            Brush.horizontalGradient(0f to Color(0x400A0705), 0.45f to Color(0xA60A0705), 1f to Color(0xD90A0705)),
+        ),
+    )
+    BoxWithConstraints(
+        Modifier.fillMaxSize()
+            .windowInsetsPadding(WindowInsets.safeDrawing)
+            .padding(start = 20.dp, end = 24.dp, top = 12.dp, bottom = 12.dp),
+    ) {
+        val side = (maxHeight - 56.dp).coerceAtMost(maxWidth * 0.42f).coerceAtLeast(120.dp)
+        Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(28.dp)) {
+            Column(Modifier.width(side).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Row(Modifier.fillMaxWidth().height(44.dp), verticalAlignment = Alignment.CenterVertically) {
+                    GlassCircle(OndaIcons.ChevronDown, "Fechar player", onClose)
+                    Column(Modifier.weight(1f).padding(horizontal = 10.dp)) {
+                        Text("TOCANDO DE", style = OndaType.Label.copy(color = Color(0xCCFFFFFF), fontSize = OndaType.Tiny.fontSize * 0.92f))
+                        Text(
+                            Playback.origin.ifBlank { track?.album ?: "" },
+                            style = OndaType.Button, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                    LyricsToggle(lyricsOn) { onLyrics(!lyricsOn) }
+                }
+                if (!lyricsOn) {
+                    Box(Modifier.size(side).then(closeDrag)) {
+                        Crossfade(now.albumId to (now.id ?: 0L), animationSpec = tween(420), label = "coverL") { (album, id) ->
+                            Cover(album, Modifier.fillMaxSize(), RoundedCornerShape(22.dp), id, large = true)
+                        }
+                    }
+                } else {
+                    CompactHeader(now, track, Modifier.then(closeDrag))
+                    Spacer(Modifier.weight(1f))
+                    Transport(now, compact = true)
+                }
+            }
+
+            Column(Modifier.weight(1f).fillMaxHeight()) {
+                if (!lyricsOn) {
+                    Row(verticalAlignment = Alignment.Top, modifier = Modifier.padding(top = 4.dp)) {
+                        Column(Modifier.weight(1f)) { TitleBlock(now, track) }
+                        Box(Modifier.padding(start = 6.dp)) { PlayerMoreMenu(track, now.artist, onClose) }
+                    }
+                    Spacer(Modifier.weight(1f))
+                    Transport(now, compact = true)
+                    Spacer(Modifier.weight(1f))
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Box(Modifier.weight(1f)) { NextUpCard(now, onOpenQueue, compact = true) }
+                        CircleButton(
+                            OndaIcons.Flask, "Abrir o Onda Labs", { onClose(); nav.open(Route.Labs) },
+                            size = 60.dp, iconSize = 22.dp, background = Color(0x2E000000), tint = OndaColors.Accent,
+                        )
+                    }
+                } else {
+                    Row(Modifier.fillMaxWidth().height(44.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Text("Letra", style = OndaType.CardTitle, modifier = Modifier.weight(1f))
+                        PlayerMoreMenu(track, now.artist, onClose)
+                    }
+                    LyricsPanel(track, now.isPlaying, Modifier.weight(1f).fillMaxWidth())
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun LyricsToggle(on: Boolean, onClick: () -> Unit) {
+    Row(
+        Modifier.height(44.dp).clip(RoundedCornerShape(22.dp))
+            .background(if (on) OndaColors.Accent else Color(0x40000000))
+            .border(1.dp, if (on) Color.Transparent else Color(0x1FFFFFFF), RoundedCornerShape(22.dp))
+            .clickable(role = Role.Button, onClickLabel = if (on) "Voltar à capa" else "Mostrar a letra", onClick = onClick)
+            .padding(horizontal = 14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(if (on) OndaIcons.Close else OndaIcons.Lyrics, null, Modifier.size(16.dp), tint = if (on) OndaColors.AccentInk else OndaColors.Text)
+        Text(
+            "Letras",
+            style = OndaType.Button.copy(fontSize = OndaType.Small.fontSize, color = if (on) OndaColors.AccentInk else OndaColors.Text),
+            modifier = Modifier.padding(start = 6.dp),
+        )
     }
 }
 
@@ -261,7 +370,7 @@ private fun CompactHeader(now: NowPlaying, track: Track?, modifier: Modifier) {
 }
 
 @Composable
-private fun Transport(now: NowPlaying) {
+internal fun Transport(now: NowPlaying, compact: Boolean = false) {
     var position by remember { mutableLongStateOf(Playback.position()) }
     var seeking by remember { mutableStateOf<Float?>(null) }
     LaunchedEffect(now.id, now.isPlaying) {
@@ -286,7 +395,7 @@ private fun Transport(now: NowPlaying) {
                 seeking = null
             },
             dragging = seeking != null,
-            modifier = Modifier.padding(top = 14.dp),
+            modifier = Modifier.padding(top = if (compact) 4.dp else 14.dp),
         )
         Row {
             Text(formatDuration((shown * duration).toLong()), style = OndaType.Tiny.copy(color = WarmSoft))
@@ -294,7 +403,7 @@ private fun Transport(now: NowPlaying) {
             Text("−" + formatDuration(duration - (shown * duration).toLong()), style = OndaType.Tiny.copy(color = WarmSoft))
         }
         Row(
-            Modifier.fillMaxWidth().padding(top = 8.dp),
+            Modifier.fillMaxWidth().padding(top = if (compact) 2.dp else 8.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -302,14 +411,14 @@ private fun Transport(now: NowPlaying) {
                 OndaIcons.Shuffle, "Aleatório", { Playback.toggleShuffle() }, size = 48.dp, iconSize = 22.dp,
                 background = Color.Transparent, border = false, tint = if (now.shuffle) OndaColors.Accent else Warm,
             )
-            CircleButton(OndaIcons.Previous, "Anterior", { Playback.previous() }, size = 56.dp, iconSize = 30.dp, background = Color.Transparent, border = false)
+            CircleButton(OndaIcons.Previous, "Anterior", { Playback.previous() }, size = if (compact) 48.dp else 56.dp, iconSize = if (compact) 26.dp else 30.dp, background = Color.Transparent, border = false)
             CircleButton(
                 if (now.isPlaying) OndaIcons.Pause else OndaIcons.Play,
                 if (now.isPlaying) "Pausar" else "Tocar",
                 { Playback.toggle() },
-                size = 80.dp, iconSize = 30.dp, background = OndaColors.Text, tint = Color(0xFF140D0A), border = false,
+                size = if (compact) 64.dp else 80.dp, iconSize = if (compact) 26.dp else 30.dp, background = OndaColors.Text, tint = Color(0xFF140D0A), border = false,
             )
-            CircleButton(OndaIcons.Next, "Próxima", { Playback.next() }, size = 56.dp, iconSize = 30.dp, background = Color.Transparent, border = false)
+            CircleButton(OndaIcons.Next, "Próxima", { Playback.next() }, size = if (compact) 48.dp else 56.dp, iconSize = if (compact) 26.dp else 30.dp, background = Color.Transparent, border = false)
             CircleButton(
                 if (now.repeatMode == Player.REPEAT_MODE_ONE) OndaIcons.RepeatOne else OndaIcons.Repeat,
                 "Repetir", { Playback.cycleRepeat() }, size = 48.dp, iconSize = 22.dp,
@@ -322,13 +431,13 @@ private fun Transport(now: NowPlaying) {
 
 /** O cartão "Próxima faixa" do player antigo, de volta. */
 @Composable
-private fun NextUpCard(now: NowPlaying, onOpenQueue: () -> Unit) {
+private fun NextUpCard(now: NowPlaying, onOpenQueue: () -> Unit, compact: Boolean = false) {
     val next = now.upcoming.firstOrNull()?.let { now.queue.getOrNull(it) }
     Row(
         Modifier
             .fillMaxWidth()
-            .padding(bottom = 10.dp)
-            .height(76.dp)
+            .padding(bottom = if (compact) 0.dp else 10.dp)
+            .height(if (compact) 60.dp else 76.dp)
             .clip(RoundedCornerShape(22.dp))
             .background(Color(0x2E000000))
             .border(1.dp, Color(0x14FFFFFF), RoundedCornerShape(22.dp))
@@ -337,7 +446,7 @@ private fun NextUpCard(now: NowPlaying, onOpenQueue: () -> Unit) {
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (next != null) {
-            Cover(next.albumId, Modifier.size(48.dp), RoundedCornerShape(12.dp), next.id ?: 0L)
+            Cover(next.albumId, Modifier.size(if (compact) 40.dp else 48.dp), RoundedCornerShape(12.dp), next.id ?: 0L)
             Column(Modifier.weight(1f).padding(start = 12.dp)) {
                 Text("PRÓXIMA FAIXA", style = OndaType.Label.copy(fontSize = 10.sp, lineHeight = 13.sp, color = Color(0xB3FFFFFF)))
                 Text(next.title, style = OndaType.Body.copy(lineHeight = 19.sp), maxLines = 1, overflow = TextOverflow.Ellipsis)

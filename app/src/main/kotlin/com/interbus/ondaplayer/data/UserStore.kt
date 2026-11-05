@@ -7,7 +7,10 @@ import kotlinx.coroutines.flow.StateFlow
 import org.json.JSONArray
 import org.json.JSONObject
 
-data class Playlist(val id: Long, val name: String, val trackIds: List<Long>)
+/** [cover]: "onda", "noite", "clara" (capas desenhadas da Nova playlist V2) ou "capas" (mosaico das capas dos álbuns). */
+data class Playlist(val id: Long, val name: String, val trackIds: List<Long>, val cover: String = PLAYLIST_COVER_ALBUMS)
+
+const val PLAYLIST_COVER_ALBUMS = "capas"
 enum class PlaylistOrderResult { Saved, Stale, Invalid, NotFound, StorageError }
 
 data class UserData(
@@ -51,7 +54,7 @@ object UserStore {
             List(a.length()) { i ->
                 val o = a.getJSONObject(i)
                 val t = o.getJSONArray("tracks")
-                Playlist(o.getLong("id"), o.getString("name"), List(t.length()) { t.getLong(it) })
+                Playlist(o.getLong("id"), o.getString("name"), List(t.length()) { t.getLong(it) }, o.optString("cover", PLAYLIST_COVER_ALBUMS))
             }
         }.getOrDefault(emptyList())
         return UserData(favorites=favs, favoriteFolders=folders, pinnedFolders=prefs.getStringSet("pinned_folders",emptySet()).orEmpty().toSet(), playCounts=counts, recent=recent, playlists=playlists)
@@ -66,7 +69,7 @@ object UserStore {
         val recent = JSONArray().apply { next.recent.forEach { put(it) } }
         val playlists = JSONArray().apply {
             next.playlists.forEach { p ->
-                put(JSONObject().put("id", p.id).put("name", p.name).put("tracks", JSONArray().apply { p.trackIds.forEach { put(it) } }))
+                put(JSONObject().put("id", p.id).put("name", p.name).put("cover", p.cover).put("tracks", JSONArray().apply { p.trackIds.forEach { put(it) } }))
             }
         }
         val editor=prefs.edit()
@@ -113,6 +116,14 @@ object UserStore {
         return id
     }
 
+    /** Nova playlist V2: já nasce com as faixas escolhidas, na ordem revisada, e com a capa. */
+    @Synchronized
+    fun createPlaylist(name: String, trackIds: List<Long>, cover: String): Long {
+        val id = maxOf(System.currentTimeMillis(),(_data.value.playlists.maxOfOrNull { it.id } ?: 0L)+1L)
+        update { d -> d.copy(playlists = d.playlists + Playlist(id, name.trim().ifEmpty { "Nova playlist" }, trackIds.distinct(), cover)) }
+        return id
+    }
+
     fun addToPlaylist(playlistId: Long, trackId: Long) = update { d ->
         d.copy(playlists = d.playlists.map { if (it.id == playlistId && trackId !in it.trackIds) it.copy(trackIds = it.trackIds + trackId) else it })
     }
@@ -131,7 +142,7 @@ object UserStore {
         if (current.trackIds != expected) return PlaylistOrderResult.Stale
         val next = _data.value.copy(playlists = _data.value.playlists.map { if (it.id == playlistId) it.copy(trackIds = ordered.toList()) else it })
         val encoded = JSONArray().apply { next.playlists.forEach { p ->
-            put(JSONObject().put("id",p.id).put("name",p.name).put("tracks",JSONArray(p.trackIds)))
+            put(JSONObject().put("id",p.id).put("name",p.name).put("cover",p.cover).put("tracks",JSONArray(p.trackIds)))
         } }.toString()
         val previous = prefs.getString("playlists",null)
         if (!runCatching { prefs.edit().putString("playlists",encoded).commit() }.getOrDefault(false)) {

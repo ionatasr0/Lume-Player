@@ -69,6 +69,7 @@ sealed interface Route {
     data object Labs : Route
     data object NavSettings : Route
     data object Search : Route
+    data object NewPlaylist : Route
 }
 
 class OndaNav(
@@ -83,6 +84,12 @@ class OndaNav(
 )
 
 val LocalNav = staticCompositionLocalOf<OndaNav> { error("sem navegação") }
+
+/**
+ * Celular deitado: largura maior que a altura e pouca altura. Aqui as telas trocam a pilha vertical
+ * por colunas lado a lado, em vez de espremer o layout de pé.
+ */
+val LocalLandscape = staticCompositionLocalOf { false }
 
 /** Espaço livre embaixo para o miniplayer e a barra. */
 val LocalBottomSpace = staticCompositionLocalOf { 180.dp }

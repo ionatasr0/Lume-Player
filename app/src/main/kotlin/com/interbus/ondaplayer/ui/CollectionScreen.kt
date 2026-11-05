@@ -63,6 +63,7 @@ fun CollectionScreen(
     emptyText: String = "Nada aqui ainda.",
 ) {
     val nav = LocalNav.current
+    val landscape = LocalLandscape.current
     val listState = rememberLazyListState()
     val heroShift by remember { derivedStateOf { if (listState.firstVisibleItemIndex == 0) listState.firstVisibleItemScrollOffset else 2000 } }
 
@@ -81,7 +82,10 @@ fun CollectionScreen(
                 Box(Modifier.fillMaxWidth()) {
                     FadingCover(
                         albumId, trackId,
-                        Modifier.fillMaxWidth().aspectRatio(1f).graphicsLayer { translationY = heroShift * 0.4f },
+                        Modifier.fillMaxWidth()
+                            // Deitado, uma capa quadrada da largura toda teria o dobro da altura da tela.
+                            .then(if (landscape) Modifier.height(260.dp) else Modifier.aspectRatio(1f))
+                            .graphicsLayer { translationY = heroShift * 0.4f },
                     )
                     Column(
                         Modifier.fillMaxWidth().align(Alignment.BottomCenter).padding(horizontal = 24.dp),

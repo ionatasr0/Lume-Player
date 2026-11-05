@@ -19,6 +19,9 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
@@ -82,6 +85,68 @@ fun QueueScreen(lib: Library?, listState: LazyListState = rememberLazyListState(
         BlurredBackdrop(now.albumId, now.id ?: 0L, Modifier.fillMaxSize(), radius = 110.dp, alpha = 0.7f)
         Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0f to Color(0x990B0B0A), 0.4f to Color(0xE60B0B0A), 1f to OndaColors.Bg)))
 
+        val onReorder: (Int, Int, List<String>) -> Unit = { from, to, expected ->
+            if (expected == entries.map { it.second.key }) {
+                val first = order.indexOf(entries[from].first); val last = order.indexOf(entries[to].first)
+                Playback.reorderUpcoming(first, last, upcomingEntries.map { it.second.key })
+            }
+        }
+        val meta = listOfNotNull(
+            Playback.origin.takeIf { it.isNotBlank() }?.let { "de $it" },
+            "${plural(order.size, "faixa", "faixas")} a seguir",
+            totalMs.takeIf { it > 0 }?.let { formatLong(it) },
+        ).joinToString(" · ")
+
+        if (LocalLandscape.current) {
+            // Deitado (V2 · Fila horizontal): o que toca e os controles ficam fixos à esquerda,
+            // a lista ganha a altura toda à direita.
+            Row(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
+                Column(
+                    Modifier.width(330.dp).fillMaxHeight().padding(start = 20.dp, end = 16.dp, top = 12.dp, bottom = 12.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    Row(Modifier.fillMaxWidth().height(44.dp), verticalAlignment = Alignment.CenterVertically) {
+                        GlassCircle(OndaIcons.ChevronDown, "Voltar ao player", onClose)
+                        Text("Fila", style = OndaType.Title, modifier = Modifier.weight(1f).padding(start = 12.dp))
+                    }
+                    Row(
+                        Modifier.fillMaxWidth().height(72.dp).clip(RoundedCornerShape(22.dp)).background(Color(0x1FFFFFFF)).padding(start = 10.dp, end = 14.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Cover(now.albumId, Modifier.size(52.dp), RoundedCornerShape(14.dp), now.id ?: 0L)
+                        Column(Modifier.weight(1f).padding(start = 12.dp)) {
+                            Text("TOCANDO AGORA", style = OndaType.Label.copy(fontSize = OndaType.Tiny.fontSize * 0.92f, color = Color(0xC7FFFFFF)))
+                            Text(now.title, style = OndaType.Body, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(now.artist, style = OndaType.Small.copy(color = Color(0xC7FFFFFF)), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
+                    }
+                    Spacer(Modifier.weight(1f))
+                    Transport(now, compact = true)
+                }
+                Column(Modifier.weight(1f).fillMaxHeight().padding(end = 16.dp, top = 12.dp)) {
+                    Row(Modifier.fillMaxWidth().padding(start = 8.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text("A seguir", style = OndaType.CardTitle)
+                            Text(meta, style = OndaType.Tiny, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
+                        Box(
+                            Modifier.height(40.dp).clip(RoundedCornerShape(20.dp)).background(Color(0x14FFFFFF))
+                                .border(1.dp, Color(0x1AFFFFFF), RoundedCornerShape(20.dp))
+                                .clickable(enabled = order.isNotEmpty(), role = Role.Button, onClickLabel = "Tirar da fila as músicas que vêm a seguir") { Playback.clearUpcoming() }
+                                .padding(horizontal = 16.dp),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Text("Limpar", style = OndaType.Button.copy(fontSize = OndaType.Small.fontSize, color = if (order.isNotEmpty()) OndaColors.Text else OndaColors.Faint))
+                        }
+                    }
+                    if (entries.isEmpty()) {
+                        Text("Nada na fila depois desta música.", style = OndaType.Small, modifier = Modifier.padding(8.dp))
+                    }
+                    QueueUpcomingList(entries, Modifier.weight(1f), Playback::jumpTo, Playback::removeAt,
+                        onReorder = onReorder, currentKey = now.queue.getOrNull(now.index)?.key, reorderableKeys = reorderable, listState = listState)
+                }
+            }
+        } else
         Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(horizontal = 16.dp)) {
             Row(Modifier.fillMaxWidth().padding(top = 10.dp, bottom = 14.dp).height(44.dp), verticalAlignment = Alignment.CenterVertically) {
                 GlassCircle(OndaIcons.ChevronDown, "Voltar ao player", onClose)
