@@ -4,7 +4,10 @@ import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.collectIsDraggedAsState
 import androidx.compose.foundation.layout.Arrangement
@@ -142,18 +145,38 @@ private fun SyncedLyrics(l: Lyrics, isPlaying: Boolean, modifier: Modifier) {
                     animationSpec = androidx.compose.animation.core.tween(260),
                     label = "c",
                 )
-                Text(
-                    line.text,
-                    style = OndaType.Title.copy(fontSize = 24.sp, lineHeight = 32.sp, color = color, fontWeight = FontWeight.Bold),
-                    modifier = Modifier
+                // A linha que está tocando cresce (como no Spotify). O crescimento é feito por
+                // graphicsLayer — só redesenha, sem medir o texto de novo a cada quadro — e a
+                // linha é medida um pouco mais estreita para, já crescida, caber na largura.
+                val grow by animateFloatAsState(
+                    if (isActive) 1f else 0f,
+                    spring(dampingRatio = 0.82f, stiffness = 320f),
+                    label = "grow",
+                )
+                val gap by animateDpAsState(if (isActive) 14.dp else 6.dp, spring(dampingRatio = 1f, stiffness = 380f), label = "gap")
+                Box(
+                    Modifier
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(12.dp))
                         .clickable {
                             Playback.seekTo(line.timeMs)
                             lastTouch = 0L
                         }
-                        .padding(vertical = 6.dp),
-                )
+                        .padding(vertical = gap),
+                ) {
+                    Text(
+                        line.text,
+                        style = OndaType.Title.copy(fontSize = 24.sp, lineHeight = 32.sp, color = color, fontWeight = FontWeight.Bold),
+                        modifier = Modifier
+                            .fillMaxWidth(1f / ActiveLyricScale)
+                            .graphicsLayer {
+                                val sc = 1f + (ActiveLyricScale - 1f) * grow
+                                scaleX = sc
+                                scaleY = sc
+                                transformOrigin = TransformOrigin(0f, 0.5f)
+                            },
+                    )
+                }
             }
         }
     }
@@ -177,6 +200,9 @@ private fun NoLyrics(canAuthorize: Boolean, onPickFile: () -> Unit, onPickFolder
         }
     }
 }
+
+/** Quanto a linha que está tocando cresce em relação às outras. */
+private const val ActiveLyricScale = 1.16f
 
 /** Some suavemente nas bordas de cima e de baixo. */
 fun Modifier.fadeEdges(): Modifier = this
