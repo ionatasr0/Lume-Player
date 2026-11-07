@@ -1,5 +1,6 @@
 # Compila o APK do Onda (100% Kotlin) a cada envio e quando você aperta "Run workflow".
-# Para baixar: aba Actions > execução mais recente > Artifacts > Onda-APK.
+# Para baixar: aba Releases > "APK · <branch>" (uma pré-release por branch, atualizada a cada build).
+# Releases não contam no limite de armazenamento de artefatos do GitHub Actions.
 name: Compilar APK
 
 on:
@@ -9,7 +10,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 concurrency:
   group: apk-${{ github.ref }}
@@ -49,21 +50,28 @@ jobs:
       - name: Verificar assinatura, identidade e proveniência AudioTrack
         run: python3 tools/verify-recovery-apk.py "Onda-DSP-Transplante-Build42-${GITHUB_SHA::7}.apk"
 
-      - name: Publicar o APK
-        uses: actions/upload-artifact@v4
-        with:
-          name: Onda-DSP-Transplante-Build42-APK
-          path: |
-            Onda-DSP-Transplante-Build42-*.apk
-            Onda-DSP-Transplante-Build42-*.provenance.json
-            Onda-DSP-Transplante-Build42-*.sha256
-            Onda-DSP-Transplante-Build42-*.certificate.txt
-          if-no-files-found: error
-          retention-days: 30
+      - name: Publicar o APK como pré-release
+        if: github.event_name != 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          tag="apk-${GITHUB_REF_NAME//\//-}"
+          title="APK · ${GITHUB_REF_NAME} · ${GITHUB_SHA::7}"
+          notes="$(git log -1 --format='%s%n%n%b' "$GITHUB_SHA" | grep -v -E '^(Co-Authored-By|Claude-Session):')"
+          # Uma pré-release por branch: a anterior (e a tag dela) sai, a nova aponta para este commit.
+          gh release delete "$tag" --cleanup-tag --yes 2>/dev/null || true
+          shopt -s nullglob
+          files=(Onda-DSP-Transplante-Build42-*.apk Onda-DSP-Transplante-Build42-*.provenance.json \
+                 Onda-DSP-Transplante-Build42-*.sha256 Onda-DSP-Transplante-Build42-*.certificate.txt)
+          [ ${#files[@]} -gt 0 ] || { echo "::error title=APK::nenhum arquivo para publicar"; exit 1; }
+          gh release create "$tag" "${files[@]}" --prerelease --target "$GITHUB_SHA" --title "$title" --notes "$notes"
+          echo "### APK publicado" >> "$GITHUB_STEP_SUMMARY"
+          echo "https://github.com/${GITHUB_REPOSITORY}/releases/tag/${tag}" >> "$GITHUB_STEP_SUMMARY"
 
-
-      - name: Publicar relatórios de verificação
-        if: always()
+      - name: Publicar relatórios de verificação (só se falhar)
+        if: failure()
         uses: actions/upload-artifact@v4
         with:
           name: Onda-verificacao
@@ -80,4 +88,4 @@ jobs:
             docs/DSP-TRANSPLANT-BUILD42.md
             app/src/test/resources/build42/manifest.json
             app/src/test/resources/reverb/manifest.json
-          retention-days: 30
+          retention-days: 7
