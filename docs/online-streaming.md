@@ -44,7 +44,7 @@ A conclusão funcional exige validar em dispositivo/emulador: áudio contínuo, 
 
 ## Teste instrumentado do serviço original
 
-`NativeOnlinePlaybackTest` conecta um MediaController ao PlaybackService real, com a MainActivity original aberta. Exige avanço do relógio de reprodução e mais de 30 buffers de áudio renderizados pelos decodificadores do ExoPlayer; não usa fontes falsas ou URLs de fixture para músicas online. Exercita play/pause, seek nos dois sentidos, próxima e anterior, avanço automático por uma faixa PCM local, reprodução com Activity parada, MediaSession e notificação. Compara toda a sequência de identidades da fila ao final. Testa a referência, Bon Jovi e IRIAS quando encontrado no catálogo público.
+`NativeOnlinePlaybackTest` conecta um MediaController ao PlaybackService real, com a MainActivity original aberta. Exige avanço do relógio de reprodução e mais de 30 buffers de áudio renderizados pelos decodificadores do ExoPlayer; não usa fontes falsas ou URLs de fixture para músicas online. Exercita play/pause, seek nos dois sentidos, próxima e anterior, avanço automático por uma faixa PCM local, reprodução com Activity parada, MediaSession e notificação. Compara toda a sequência de identidades da fila ao final. Usa a referência pública e mantém um cenário separado para Bon Jovi; IRIAS continua no teste real de rede do catálogo.
 
 O job Android usa emulador Android 28 x86_64 com KVM no GitHub Actions. Aceleração ausente, rede recusada, teste não executado, teste ignorado ou falha de reprodução impedem a pré-release. O emulador usa saída de áudio sem dispositivo de som do host; os testes verificam a renderização e o relógio do AudioTrack. Não substitui escuta em aparelho físico nem comprova o caminho JNI FLAC arm64; o item local dessa fila de teste é PCM/WAV. Nenhum código do motor local foi alterado.
 
@@ -52,3 +52,5 @@ O job Android usa emulador Android 28 x86_64 com KVM no GitHub Actions. Acelera�
 ./gradlew --no-daemon :app:assembleDebugAndroidTest
 ./gradlew --no-daemon :app:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=com.interbus.ondaplayer.online.NativeOnlinePlaybackTest
 ```
+
+Os cenários instrumentados são separados: o teste de controles/fila mista usa a referência pública acessível no runner antes e depois do PCM local (duas entradas de fila distintas); um segundo teste mantém Bon Jovi após a faixa local. A indisponibilidade de Bon Jovi não é convertida em aprovação: esse cenário e os testes de rede continuam falhando quando não conseguem reproduzir. A separação permite medir os controles, o avanço automático e o segundo plano com conteúdo acessível, preservando a evidência da falha específica da outra faixa. Os erros registram classes de causa, códigos e operação de timeout, sem mensagens/URLs de rede.

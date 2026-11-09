@@ -11,6 +11,10 @@ import androidx.annotation.OptIn
 import androidx.lifecycle.Lifecycle
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
+import androidx.media3.common.Player
+import androidx.media3.common.PlaybackException
+import androidx.media3.datasource.HttpDataSource
+import androidx.media3.exoplayer.ExoTimeoutException
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
@@ -21,7 +25,6 @@ import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.rule.GrantPermissionRule
 import com.interbus.ondaplayer.MainActivity
 import com.interbus.ondaplayer.playback.PlaybackService
-import kotlinx.coroutines.runBlocking
 import org.junit.Assert.*
 import org.junit.Rule
 import org.junit.Test
@@ -45,6 +48,21 @@ class NativeOnlinePlaybackTest {
     private val instrumentation get() = InstrumentationRegistry.getInstrumentation()
     private var controller: MediaController? = null
     private var phase = "setup"
+    private val errorEvents = mutableListOf<String>()
+    private val errorObserver = object : Player.Listener {
+        override fun onPlayerError(error: PlaybackException) {
+            val causes = generateSequence<Throwable>(error) { it.cause }.take(12).toList()
+            val classes = causes.joinToString("|") { it.javaClass.simpleName.replace(Regex("[^A-Za-z0-9_$]"), "_") }
+            val http = causes.filterIsInstance<HttpDataSource.InvalidResponseCodeException>().firstOrNull()?.responseCode ?: 0
+            val timeout = causes.filterIsInstance<ExoTimeoutException>().firstOrNull()?.timeoutOperation ?: 0
+            val category = causes.filterIsInstance<OnlineStreamException>().firstOrNull()?.category ?: "unknown"
+            val event = "errorCode=${error.errorCode} index=${PlaybackService.exo?.currentMediaItemIndex ?: -1} " +
+                "causes=$classes http=$http timeoutOperation=$timeout streamCategory=$category"
+            if (errorEvents.size == 8) errorEvents.removeAt(0)
+            errorEvents += event
+            println("ONDA_ANDROID_EVENT $event")
+        }
+    }
 
     private fun <T> main(block: () -> T): T {
         val task = FutureTask(Callable { block() })
@@ -75,28 +93,27 @@ class NativeOnlinePlaybackTest {
         }
     }
 
-    @Test fun originalPlayerRendersPublicAudioAndPreservesMixedQueue() {
+    @Test fun originalPlayerRendersPublicAudioAndPreservesMixedQueue() = exercisePlayer("dQw4w9WgXcQ")
+
+    @Test fun bonJoviPlaysAfterLocalTrack() = exercisePlayer("vx2u5uUu3DE")
+
+    private fun exercisePlayer(nextVideoId: String) {
         val context = ApplicationProvider.getApplicationContext<Context>()
         var scenario: ActivityScenario<MainActivity>? = null
         val localFile = silentWav(context)
         try {
-            phase = "catalog_irias"
-            val irias = runBlocking {
-                MusicCatalog().use { catalog -> catalog.search("live my life IRIAS", CatalogFilter.SONGS).items.firstOrNull {
-                    it.title.equals("live my life", true) && (it.artist + " " + it.description).contains("IRIAS", true)
-                } }
-            }
             phase = "connect_session"
             scenario = ActivityScenario.launch(MainActivity::class.java)
             val future = main { MediaController.Builder(context,
                 SessionToken(context, ComponentName(context, PlaybackService::class.java))).buildAsync() }
             controller = future.get(30, TimeUnit.SECONDS)
+            main { PlaybackService.exo!!.addListener(errorObserver) }
             val queue = listOf(
                 OnlineTrack("dQw4w9WgXcQ", "Reference", "Public reference").toMediaItem(),
                 MediaItem.Builder().setMediaId("424242").setUri(Uri.fromFile(localFile))
                     .setMediaMetadata(MediaMetadata.Builder().setTitle("Local PCM fixture").build()).build(),
-                OnlineTrack("vx2u5uUu3DE", "It's My Life", "Bon Jovi").toMediaItem(),
-            ) + listOfNotNull(irias?.toTrack()?.toMediaItem())
+                OnlineTrack(nextVideoId, "Next public track", "Public reference").toMediaItem(),
+            )
             val ids = queue.map { it.mediaId }
             phase = "reference_audio"
             main { controller!!.setMediaItems(queue, 0, 0); controller!!.prepare(); controller!!.play() }
@@ -126,14 +143,14 @@ class NativeOnlinePlaybackTest {
             phase = "next_and_local_audio"
             main { controller!!.seekToNextMediaItem() }
             await("local_ready", 30_000) { controller!!.currentMediaItemIndex == 1 && controller!!.isPlaying }
-            phase = "automatic_next_bon_jovi"
+            phase = "automatic_next_online"
             await("automatic_next") { controller!!.currentMediaItemIndex == 2 && controller!!.isPlaying }
             assertAdvances()
             phase = "previous_control"
             main { controller!!.pause(); controller!!.seekTo(0); controller!!.seekToPreviousMediaItem() }
             await("previous_item", 10_000) { controller!!.currentMediaItemIndex == 1 }
             main { controller!!.seekTo(2, 0); controller!!.play() }
-            await("bon_jovi_ready") { controller!!.currentMediaItemIndex == 2 && controller!!.isPlaying }
+            await("next_online_ready") { controller!!.currentMediaItemIndex == 2 && controller!!.isPlaying }
 
             phase = "background_session_notification"
             scenario.moveToState(Lifecycle.State.CREATED)
@@ -142,25 +159,23 @@ class NativeOnlinePlaybackTest {
                 controller!!.isConnected && (context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager).activeNotifications.isNotEmpty()
             }
             scenario.moveToState(Lifecycle.State.RESUMED)
-            if (irias != null) {
-                phase = "irias_audio"
-                main { controller!!.seekTo(3, 0); controller!!.play() }
-                await("irias_ready") { controller!!.currentMediaItemIndex == 3 && controller!!.isPlaying }
-                assertAdvances()
-            }
             phase = "queue_preserved"
             main {
                 assertEquals(ids, (0 until controller!!.mediaItemCount).map { controller!!.getMediaItemAt(it).mediaId })
                 assertTrue(controller!!.isConnected)
             }
             println("ONDA_ANDROID renderedAudio=true controls=true seeks=2 automaticNext=true background=true mediaSession=true " +
-                "notification=true mixedQueue=true tracks=${ids.size} iriasAvailable=${irias != null}")
+                "notification=true mixedQueue=true tracks=${ids.size} nextVideoId=$nextVideoId")
         } catch (failure: Throwable) {
             // Sanitize test output too: never attach network/library causes to instrumentation reports.
             val code = runCatching { main { controller?.playerError?.errorCode ?: 0 } }.getOrDefault(0)
-            throw AssertionError("ONDA_ANDROID phase=$phase category=${failure.javaClass.simpleName} playerError=$code")
+            val events = runCatching { main { errorEvents.joinToString("; ") } }.getOrDefault("unavailable")
+            throw AssertionError("ONDA_ANDROID phase=$phase category=${failure.javaClass.simpleName} playerError=$code events=$events")
         } finally {
-            main { controller?.stop(); controller?.release(); controller = null }
+            main {
+                PlaybackService.exo?.removeListener(errorObserver)
+                controller?.stop(); controller?.release(); controller = null
+            }
             scenario?.close()
             localFile.delete()
         }

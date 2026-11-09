@@ -30,6 +30,10 @@ try:
         match = pattern.search(line)
         if match:
             result["runtime"].append({"phase": match.group(1), "category": match.group(2), "playerError": int(match.group(3))})
+        elif "ONDA_ANDROID_EVENT " in line:
+            event = re.search(r"ONDA_ANDROID_EVENT errorCode=(\d+) index=(-?\d+) causes=([A-Za-z0-9_$|]+) http=(\d+) timeoutOperation=(\d+) streamCategory=([A-Za-z0-9_]+)", line)
+            if event:
+                result["runtime"].append(dict(zip(("errorCode", "index", "causes", "http", "timeoutOperation", "streamCategory"), event.groups())))
         elif "FATAL EXCEPTION" in line:
             result["runtime"].append({"fatal": True})
         elif "AndroidRuntime" in line:
