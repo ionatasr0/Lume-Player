@@ -32,13 +32,17 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.interbus.ondaplayer.ui.OndaType
+import com.metrolist.innertubex.InnerTubeHttpException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 
-internal class CatalogState(private val scope: CoroutineScope) : AutoCloseable {
-    private val api = lazy { MusicCatalog() }
+internal class CatalogState(
+    private val scope: CoroutineScope,
+    createCatalog: () -> CatalogSource = { MusicCatalog() },
+) : AutoCloseable {
+    private val api = lazy(createCatalog)
     private var request: Job? = null
     private var generation = 0L
     private var lastQuery = ""
@@ -122,8 +126,14 @@ internal class CatalogState(private val scope: CoroutineScope) : AutoCloseable {
                 page = next
             } catch (cancelled: CancellationException) {
                 throw cancelled
-            } catch (_: Exception) {
-                if (current == generation) error = "Não foi possível consultar o catálogo. Tente de novo."
+            } catch (failure: Exception) {
+                if (current == generation) {
+                    error = if (failure is InnerTubeHttpException) {
+                        "O catálogo devolveu HTTP ${failure.status.value}. Tente de novo."
+                    } else {
+                        "Não foi possível consultar o catálogo. Tente de novo."
+                    }
+                }
             } finally {
                 if (current == generation) loading = false
             }

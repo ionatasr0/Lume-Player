@@ -10,9 +10,11 @@ class CatalogLiveTest {
         assumeTrue(System.getenv("ONDA_CATALOG_LIVE") == "1")
         runBlocking {
             MusicCatalog().use { catalog ->
-                val page = catalog.search("The Cardigans", CatalogFilter.SONGS)
-                assertTrue("The public catalog returned no usable video IDs",
-                    page.items.any { it.playerSelection()?.videoId != null })
+                val general = catalog.search("The Cardigans", CatalogFilter.ALL)
+                assertTrue("The unfiltered search returned no entries", general.items.isNotEmpty())
+                val songs = catalog.search("The Cardigans", CatalogFilter.SONGS)
+                assertTrue("The song search returned no usable video IDs",
+                    songs.items.any { it.playerSelection()?.videoId != null })
             }
         }
     }

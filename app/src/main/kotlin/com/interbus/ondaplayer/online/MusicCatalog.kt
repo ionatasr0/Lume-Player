@@ -45,6 +45,11 @@ internal data class CatalogItem(
 
 internal data class CatalogPage(val items: List<CatalogItem>, val continuation: String?)
 
+internal interface CatalogSource : AutoCloseable {
+    suspend fun search(query: String, filter: CatalogFilter, continuation: String? = null): CatalogPage
+    suspend fun browse(id: String, continuation: String? = null): CatalogPage
+}
+
 internal class MusicCatalog(
     private val http: HttpClient = HttpClient(OkHttp) {
         followRedirects = false
@@ -61,10 +66,11 @@ internal class MusicCatalog(
             socketTimeoutMillis = 10_000
         }
     },
-) : AutoCloseable {
+) : CatalogSource {
     private val client = InnerTube(http)
 
-    suspend fun search(query: String, filter: CatalogFilter, continuation: String? = null): CatalogPage {
+    override suspend fun search(query: String, filter: CatalogFilter, continuation: String?): CatalogPage {
+        prepareGuestSession()
         val response = client.search(
             client = YouTubeClient.WEB_REMIX,
             query = query.takeIf { continuation == null },
@@ -79,7 +85,8 @@ internal class MusicCatalog(
         )
     }
 
-    suspend fun browse(id: String, continuation: String? = null): CatalogPage {
+    override suspend fun browse(id: String, continuation: String?): CatalogPage {
+        prepareGuestSession()
         val response = client.browse(
             client = YouTubeClient.WEB_REMIX,
             browseId = id.takeIf { continuation == null },
@@ -87,6 +94,12 @@ internal class MusicCatalog(
             setLogin = false,
         )
         return parsePage(response)
+    }
+
+    private suspend fun prepareGuestSession() {
+        if (client.visitorData.isNullOrBlank()) {
+            client.fetchFreshVisitorData(client.sessionSnapshot())
+        }
     }
 
     private suspend fun parsePage(response: HttpResponse): CatalogPage = withContext(Dispatchers.Default) {
