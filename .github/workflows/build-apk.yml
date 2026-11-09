@@ -18,7 +18,7 @@ jobs:
   validate:
     if: github.event_name != 'pull_request' || startsWith(github.head_ref, 'codex/onda-online') || startsWith(github.head_ref, 'claude/onda-online')
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 40
     env:
       GH_TOKEN: ${{ github.token }}
       TARGET_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
@@ -36,50 +36,40 @@ jobs:
           java-version: '21'
       - uses: gradle/actions/setup-gradle@v4
       - name: Compilar e testar
+        id: build
         run: ./gradlew --no-daemon :app:testDebugUnitTest :app:lintDebug :app:assembleDebug
       - name: Verificar APK assinado
+        id: verify
         run: |
           apk="Onda-Online-${TARGET_SHA::7}.apk"
           cp app/build/outputs/apk/debug/app-debug.apk "$apk"
           python3 tools/verify-online-apk.py "$apk"
-      - name: Guardar APK aprovado na compilação para diagnóstico
-        uses: actions/upload-artifact@v4
-        with:
-          name: Onda-Online-${{ env.TARGET_SHA }}
-          path: |
-            Onda-Online-*.apk
-            Onda-Online-*.sha256
-            Onda-Online-*.certificate.txt
-          if-no-files-found: error
-      - name: Consultar catálogo público
+      - name: Guardar APK aprovado em release privada de diagnóstico
+        id: stage
+        if: success() && github.event.repository.private && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
+        run: |
+          set -euo pipefail
+          tag="apk-onda-online-${TARGET_SHA::7}"
+          apk="Onda-Online-${TARGET_SHA::7}"
+          if ! gh release view "$tag" --repo "$GITHUB_REPOSITORY" --json tagName >/dev/null 2>&1; then
+            gh release create "$tag" "$apk.apk" "$apk.sha256" "$apk.certificate.txt" \
+              --repo "$GITHUB_REPOSITORY" --target "$TARGET_SHA" --draft --prerelease \
+              --title "Diagnóstico Onda Online · ${TARGET_SHA::7}" \
+              --notes "APK privado de diagnóstico. Compilação, testes unitários e lint aprovados. Reprodução real ainda em validação; não significa HTTP 403 resolvido."
+          fi
+      - name: Consultar catálogo e transferir áudio público
         id: live
+        if: ${{ !cancelled() && steps.build.outcome == 'success' && steps.verify.outcome == 'success' }}
         env:
           ONDA_CATALOG_LIVE: '1'
         run: |
-          if ! ./gradlew --no-daemon :app:testDebugUnitTest --tests '*CatalogLiveTest' --tests '*CatalogLiveScreenTest' --tests '*StreamLiveTest'; then
-            python3 - <<'PYTHON'
-          from pathlib import Path
-          import re
-          import xml.etree.ElementTree as ET
-          reports = Path("app/build/test-results/testDebugUnitTest")
-          for report in reports.glob("TEST-*Live*Test.xml"):
-              for failure in ET.parse(report).iter("failure"):
-                  stack = (failure.text or "").splitlines()
-                  print("Catalog failure:", failure.attrib.get("type"))
-                  for line in stack[:12]:
-                      line = re.sub(r"https?://\S+", "[url]", line)
-                      if " at " in line or line.lstrip().startswith("at ") or re.search(r"HTTP [1-5]\d{2}", line):
-                          print(line)
-          PYTHON
-            exit 1
-          fi
+          ./gradlew --no-daemon :app:testDebugUnitTest --tests '*CatalogLiveTest' --tests '*CatalogLiveScreenTest' --tests '*StreamLiveTest'
           python3 - <<'PYTHON'
           from pathlib import Path
           import xml.etree.ElementTree as ET
           path = Path("app/build/test-results/testDebugUnitTest")
           for name in ("CatalogLiveTest", "CatalogLiveScreenTest", "StreamLiveTest"):
-              report = path / f"TEST-com.interbus.ondaplayer.online.{name}.xml"
-              suite = ET.parse(report).getroot()
+              suite = ET.parse(path / f"TEST-com.interbus.ondaplayer.online.{name}.xml").getroot()
               expected = 3 if name == "StreamLiveTest" else 1
               assert int(suite.attrib["tests"]) == expected and all(
                   suite.attrib[key] == "0" for key in ("failures", "errors")
@@ -87,44 +77,20 @@ jobs:
               skipped = [case for case in suite.findall("testcase") if case.find("skipped") is not None]
               assert not skipped or (name == "StreamLiveTest" and len(skipped) == 1 and
                   skipped[0].attrib["name"] == "iriasTransfersAudioAndSeeksWhenPresentInPublicCatalog"), suite.attrib
-              print(f"{name}: {expected - len(skipped)} teste(s) real(is) aprovado(s); indisponíveis={len(skipped)}")
+              print(f"{name}: {expected - len(skipped)} aprovado(s); indisponíveis={len(skipped)}")
               for line in (suite.findtext("system-out") or "").splitlines():
                   if line.startswith(("ONDA_LIVE ", "ONDA_LIVE_STREAM")):
                       print(line)
           PYTHON
-      - name: Registrar resultado
-        if: always()
-        env:
-          RESULT: ${{ job.status }}
-          LIVE: ${{ steps.live.outcome }}
-        run: |
-          case "$RESULT" in
-            success) state=success ;;
-            failure) state=failure ;;
-            *) state=error ;;
-          esac
-          gh api "repos/$GITHUB_REPOSITORY/statuses/$TARGET_SHA" -f state="$state" -f context=onda/catalogo \
-            -f description="Build: $RESULT. Catálogo ao vivo: ${LIVE:-não executado}." \
-            -f target_url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
-
-  android:
-    needs: validate
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          ref: ${{ github.event.pull_request.head.sha || github.sha }}
-      - uses: actions/setup-java@v5
-        with:
-          distribution: temurin
-          java-version: '21'
-      - uses: gradle/actions/setup-gradle@v4
       - name: Habilitar aceleração do emulador
+        id: kvm
+        if: ${{ !cancelled() && steps.build.outcome == 'success' && steps.verify.outcome == 'success' }}
         run: |
           test -e /dev/kvm
           sudo chmod a+rw /dev/kvm
       - name: Player original no Android com rede real
+        id: android
+        if: ${{ !cancelled() && steps.kvm.outcome == 'success' }}
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 28
@@ -133,6 +99,8 @@ jobs:
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -no-snapshot
           script: ./gradlew --no-daemon :app:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=com.interbus.ondaplayer.online.NativeOnlinePlaybackTest
       - name: Verificar execução instrumentada
+        id: androidverify
+        if: ${{ !cancelled() && steps.android.outcome == 'success' }}
         run: |
           python3 - <<'PYTHON'
           from pathlib import Path
@@ -145,35 +113,55 @@ jobs:
           assert all(case.find(tag) is None for case in cases for tag in ("failure", "error", "skipped"))
           print("ONDA_ANDROID_RESULT tests=1 failures=0 skipped=0 runtime=Android28")
           PYTHON
-      - name: Guardar resultados Android
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: Onda-Android-${{ github.event.pull_request.head.sha || github.sha }}
-          path: |
-            app/build/outputs/androidTest-results/connected/
-            app/build/reports/androidTests/connected/
-          if-no-files-found: warn
-
-  publish:
-    needs: [validate, android]
-    if: github.event.repository.private && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
-    runs-on: ubuntu-latest
-    env:
-      GH_TOKEN: ${{ github.token }}
-      TARGET_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
-    steps:
-      - uses: actions/download-artifact@v4
-        with:
-          name: Onda-Online-${{ env.TARGET_SHA }}
-      - name: Disponibilizar APK de teste no repositório privado
-        if: success() && github.event.repository.private && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
+      - name: Guardar diagnóstico sanitizado na release privada
+        if: ${{ always() && steps.stage.outcome == 'success' }}
+        env:
+          LIVE: ${{ steps.live.outcome }}
+          ANDROID: ${{ steps.android.outcome }}
         run: |
-          set -euo pipefail
-          tag="apk-onda-online-${TARGET_SHA::7}"
-          apk="Onda-Online-${TARGET_SHA::7}"
-          if gh release view "$tag" --repo "$GITHUB_REPOSITORY" --json tagName >/dev/null 2>&1; then
-            echo "O APK deste commit já foi publicado."
-          else
-            gh release create "$tag" "$apk.apk" "$apk.sha256" "$apk.certificate.txt" --repo "$GITHUB_REPOSITORY" --target "$TARGET_SHA" --prerelease --title "Onda Online · Player nativo · ${TARGET_SHA::7}" --notes "Build privado para teste. Fonte correspondente nesta revisão. Avisos das dependências incluídos no APK."
-          fi
+          python3 - <<'PYTHON'
+          from pathlib import Path
+          import json, os, re
+          import xml.etree.ElementTree as ET
+          reports = list(Path("app/build/test-results/testDebugUnitTest").glob("TEST-*.xml"))
+          reports += list(Path("app/build/outputs/androidTest-results/connected").rglob("TEST-*.xml"))
+          suites = []
+          for report in reports:
+              root = ET.parse(report).getroot()
+              if not any(word in root.attrib.get("name", "") for word in ("Live", "NativeOnline")):
+                  continue
+              cases = []
+              for case in root.iter("testcase"):
+                  failed = case.find("failure")
+                  category = re.search(r"category=([A-Za-z0-9_]+)", failed.attrib.get("message", "")) if failed is not None else None
+                  cases.append({"name": case.attrib.get("name"), "failed": failed is not None or case.find("error") is not None,
+                      "skipped": case.find("skipped") is not None, "category": category.group(1) if category else None})
+              metrics = [line for line in (root.findtext("system-out") or "").splitlines()
+                  if line.startswith(("ONDA_LIVE ", "ONDA_LIVE_STREAM", "ONDA_ANDROID"))]
+              suites.append({"name": root.attrib.get("name"), "cases": cases, "metrics": metrics})
+          out = {"commit": os.environ["TARGET_SHA"], "network": os.environ["LIVE"], "android": os.environ["ANDROID"], "suites": suites}
+          Path(f"Onda-Online-{os.environ['TARGET_SHA'][:7]}.diagnostics.json").write_text(json.dumps(out, indent=2))
+          PYTHON
+          gh release upload "apk-onda-online-${TARGET_SHA::7}" "Onda-Online-${TARGET_SHA::7}.diagnostics.json" --repo "$GITHUB_REPOSITORY" --clobber
+      - name: Publicar APK após validação de rede e Android
+        if: success() && steps.stage.outcome == 'success' && steps.live.outcome == 'success' && steps.android.outcome == 'success' && steps.androidverify.outcome == 'success'
+        run: |
+          gh release edit "apk-onda-online-${TARGET_SHA::7}" --repo "$GITHUB_REPOSITORY" --draft=false --prerelease \
+            --title "Onda Online · Player nativo · ${TARGET_SHA::7}" \
+            --notes "Compilação, testes unitários, lint, transferência/seek de áudio real e teste do player original no Android 28 aprovados. APK privado para teste. Escuta e validação no aparelho físico continuam recomendadas. Fonte e diagnósticos nesta revisão."
+      - name: Registrar resultado
+        if: always()
+        env:
+          RESULT: ${{ job.status }}
+          BUILD: ${{ steps.build.outcome }}
+          LIVE: ${{ steps.live.outcome }}
+          ANDROID: ${{ steps.android.outcome }}
+        run: |
+          case "$RESULT" in
+            success) state=success ;;
+            failure) state=failure ;;
+            *) state=error ;;
+          esac
+          gh api "repos/$GITHUB_REPOSITORY/statuses/$TARGET_SHA" -f state="$state" -f context=onda/catalogo \
+            -f description="Build: $BUILD. Rede: ${LIVE:-não executada}. Android: ${ANDROID:-não executado}." \
+            -f target_url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
