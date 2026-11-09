@@ -209,7 +209,7 @@ private fun UpNextCard() {
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text("${pos + 1}", style = OndaType.Small.copy(color = OndaColors.Faint), modifier = Modifier.width(18.dp))
-                    Cover(e.albumId, Modifier.size(44.dp), RoundedCornerShape(12.dp), e.id ?: 0L)
+                    Cover(e.cover, Modifier.size(44.dp), RoundedCornerShape(12.dp))
                     Column(Modifier.weight(1f).padding(start = 12.dp)) {
                         Text(e.title, style = OndaType.Body, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         Text(e.artist, style = OndaType.Tiny, maxLines = 1, overflow = TextOverflow.Ellipsis)

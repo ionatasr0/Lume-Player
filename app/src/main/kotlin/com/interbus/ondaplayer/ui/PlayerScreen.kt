@@ -67,8 +67,10 @@ import androidx.compose.ui.unit.sp
 import androidx.media3.common.Player
 import com.interbus.ondaplayer.data.Library
 import com.interbus.ondaplayer.data.OndaSettings
+import com.interbus.ondaplayer.data.OnlineStore
 import com.interbus.ondaplayer.data.Track
 import com.interbus.ondaplayer.data.UserStore
+import com.interbus.ondaplayer.online.OnlineDataSources
 import com.interbus.ondaplayer.engine.OndaEngine
 import com.interbus.ondaplayer.playback.NowPlaying
 import com.interbus.ondaplayer.playback.Playback
@@ -101,8 +103,8 @@ fun PlayerScreen(lib: Library?, onClose: () -> Unit, onOpenQueue: () -> Unit) {
             .background(Color(0xFF140D0A)),
     ) {
         // Troca de música suave: fundo, capa e título fazem crossfade.
-        Crossfade(now.albumId to (now.id ?: 0L), animationSpec = tween(600), label = "backdrop") { (album, id) ->
-            BlurredBackdrop(album, id, Modifier.fillMaxSize(), radius = 100.dp, alpha = 0.95f)
+        Crossfade(now.cover, animationSpec = tween(600), label = "backdrop") { ref ->
+            BlurredBackdrop(ref, Modifier.fillMaxSize(), radius = 100.dp, alpha = 0.95f)
         }
         Box(
             Modifier.fillMaxSize().background(
@@ -133,8 +135,8 @@ fun PlayerScreen(lib: Library?, onClose: () -> Unit, onOpenQueue: () -> Unit) {
                 // A capa fica com todo o espaço que sobra: nada de buraco entre os controles e a fila.
                 Column(Modifier.fillMaxSize().navigationBarsPadding()) {
                     Box(Modifier.fillMaxWidth().weight(1f).then(closeDrag)) {
-                        Crossfade(now.albumId to (now.id ?: 0L), animationSpec = tween(420), label = "cover") { (album, id) ->
-                            FadingCover(album, id, Modifier.fillMaxSize())
+                        Crossfade(now.cover, animationSpec = tween(420), label = "cover") { ref ->
+                            FadingCover(ref, Modifier.fillMaxSize())
                         }
                         // Véu no topo para os botões e o "Tocando de" ficarem legíveis em capas claras.
                         Box(
@@ -157,7 +159,7 @@ fun PlayerScreen(lib: Library?, onClose: () -> Unit, onOpenQueue: () -> Unit) {
                 Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(horizontal = 24.dp)) {
                     Spacer(Modifier.height(64.dp))
                     CompactHeader(now, track, Modifier.then(closeDrag))
-                    LyricsPanel(track, now.isPlaying, Modifier.weight(1f).fillMaxWidth())
+                    LyricsPanel(track, now.isPlaying, Modifier.weight(1f).fillMaxWidth(), online = now.onlineTrack)
                     Transport(now)
                     Spacer(Modifier.height(14.dp))
                     BottomActions(lyricsOn = true, onLyrics = { lyricsOn = false }, onClose = onClose)
@@ -212,8 +214,8 @@ private fun LandscapePlayer(
                 }
                 if (!lyricsOn) {
                     Box(Modifier.size(side).then(closeDrag)) {
-                        Crossfade(now.albumId to (now.id ?: 0L), animationSpec = tween(420), label = "coverL") { (album, id) ->
-                            Cover(album, Modifier.fillMaxSize(), RoundedCornerShape(22.dp), id, large = true)
+                        Crossfade(now.cover, animationSpec = tween(420), label = "coverL") { ref ->
+                            Cover(ref, Modifier.fillMaxSize(), RoundedCornerShape(22.dp), large = true)
                         }
                     }
                 } else {
@@ -244,7 +246,7 @@ private fun LandscapePlayer(
                         Text("Letra", style = OndaType.CardTitle, modifier = Modifier.weight(1f))
                         PlayerMoreMenu(track, now.artist, onClose)
                     }
-                    LyricsPanel(track, now.isPlaying, Modifier.weight(1f).fillMaxWidth())
+                    LyricsPanel(track, now.isPlaying, Modifier.weight(1f).fillMaxWidth(), online = now.onlineTrack)
                 }
             }
         }
@@ -289,11 +291,10 @@ private fun TopBar(now: NowPlaying, track: Track?, onClose: () -> Unit) {
 @Composable
 private fun ColumnScope.TitleBlock(now: NowPlaying, track: Track?) {
     val nav = LocalNav.current
-    val user by UserStore.data.collectAsState()
-    val liked = now.id != null && now.id in user.favorites
+    val liked = isLiked(now)
     Row(verticalAlignment = Alignment.Bottom) {
         AnimatedContent(
-            targetState = Triple(now.id, now.title, now.artist),
+            targetState = Triple(now.trackKey, now.title, now.artist),
             contentKey = { it.first },
             transitionSpec = {
                 (fadeIn(tween(320)) + slideInHorizontally(tween(320)) { it / 8 }) togetherWith
@@ -309,13 +310,27 @@ private fun ColumnScope.TitleBlock(now: NowPlaying, track: Track?) {
                     artist,
                     style = OndaType.Body.copy(color = Warm, fontWeight = FontWeight.Normal),
                     maxLines = 1, overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f, fill = false).clickable { nav.open(Route.ArtistR(artist)) },
+                    modifier = Modifier.weight(1f, fill = false).clickable {
+                        if (now.isOnline) nav.open(Route.OnlineSearch(artist)) else nav.open(Route.ArtistR(artist))
+                    },
                 )
-                FormatChip(track)
+                FormatChip(track, now)
             }
         }
         }
         LikeButton(now, liked)
+    }
+}
+
+/** Favorita local (UserStore) ou online (OnlineStore), conforme a música que está tocando. */
+@Composable
+private fun isLiked(now: NowPlaying): Boolean {
+    val user by UserStore.data.collectAsState()
+    val online by OnlineStore.data.collectAsState()
+    return when {
+        now.onlineId != null -> online.isFavorite(now.onlineId)
+        now.id != null -> now.id in user.favorites
+        else -> false
     }
 }
 
@@ -324,7 +339,10 @@ private fun LikeButton(now: NowPlaying, liked: Boolean) {
     CircleButton(
         if (liked) OndaIcons.HeartFilled else OndaIcons.Heart,
         if (liked) "Remover das favoritas" else "Favoritar",
-        { now.id?.let { UserStore.toggleFavorite(it) } },
+        {
+            now.onlineTrack?.let { OnlineStore.toggleFavorite(it) }
+                ?: now.id?.let { UserStore.toggleFavorite(it) }
+        },
         size = 48.dp, iconSize = 22.dp,
         background = Color(0x14FFFFFF),
         tint = if (liked) OndaColors.Accent else OndaColors.Text,
@@ -332,19 +350,30 @@ private fun LikeButton(now: NowPlaying, liked: Boolean) {
 }
 
 @Composable
-private fun FormatChip(track: Track?) {
-    track ?: return
+private fun FormatChip(track: Track?, now: NowPlaying? = null) {
+    if (track == null && now?.onlineId == null) return
     val engine by OndaEngine.status.collectAsState()
-    val label = if (engine.active && track.format == "FLAC") {
+    val onlineId = now?.onlineId
+    val label = if (onlineId != null) {
+        val stream = OnlineDataSources.resolver.cached(onlineId)
+        val codec = when {
+            stream == null -> null
+            stream.mimeType.contains("mp4") -> "AAC"
+            stream.mimeType.contains("webm") -> "OPUS"
+            else -> stream.mimeType.substringAfter('/').uppercase()
+        }
+        val kbps = stream?.bitrate?.takeIf { it > 0 }?.let { "${it / 1000} kbps" }
+        listOfNotNull("Online", codec, kbps).joinToString(" · ")
+    } else if (track != null && engine.active && track.format == "FLAC") {
         val rate = engine.sampleRate
         val khz = if (rate % 1000 == 0) "${rate / 1000}" else "%.1f".format(rate / 1000f).replace('.', ',')
         "FLAC · ${engine.bitsPerSample}-bit · $khz kHz"
-    } else track.format
+    } else track!!.format
     Row(
         Modifier.padding(start = 8.dp).clip(RoundedCornerShape(8.dp)).background(Color(0x1FFFFFFF)).padding(horizontal = 8.dp, vertical = 3.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        if (engine.active && track.format == "FLAC") {
+        if (now?.onlineId != null || (track != null && engine.active && track.format == "FLAC")) {
             Box(Modifier.size(6.dp).clip(RoundedCornerShape(50)).background(OndaColors.Accent))
             Spacer(Modifier.size(6.dp))
         }
@@ -354,15 +383,14 @@ private fun FormatChip(track: Track?) {
 
 @Composable
 private fun CompactHeader(now: NowPlaying, track: Track?, modifier: Modifier) {
-    val user by UserStore.data.collectAsState()
-    val liked = now.id != null && now.id in user.favorites
+    val liked = isLiked(now)
     Row(modifier.fillMaxWidth().padding(bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-        Cover(now.albumId, Modifier.size(56.dp), RoundedCornerShape(14.dp), now.id ?: 0L)
+        Cover(now.cover, Modifier.size(56.dp), RoundedCornerShape(14.dp))
         Column(Modifier.weight(1f).padding(start = 14.dp)) {
             Text(now.title, style = OndaType.CardTitle, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(now.artist, style = OndaType.Small.copy(color = Warm), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
-                FormatChip(track)
+                FormatChip(track, now)
             }
         }
         LikeButton(now, liked)
@@ -373,7 +401,7 @@ private fun CompactHeader(now: NowPlaying, track: Track?, modifier: Modifier) {
 internal fun Transport(now: NowPlaying, compact: Boolean = false) {
     var position by remember { mutableLongStateOf(Playback.position()) }
     var seeking by remember { mutableStateOf<Float?>(null) }
-    LaunchedEffect(now.id, now.isPlaying) {
+    LaunchedEffect(now.trackKey, now.isPlaying) {
         while (true) {
             if (seeking == null) position = Playback.position()
             if (!now.isPlaying) break
@@ -383,6 +411,24 @@ internal fun Transport(now: NowPlaying, compact: Boolean = false) {
     val duration = now.durationMs.coerceAtLeast(1L)
     val shown = seeking ?: (position.toFloat() / duration).coerceIn(0f, 1f)
     Column {
+        // Estado real do motor: erro com "tentar de novo", ou um aviso discreto enquanto carrega.
+        val error = now.error
+        if (error != null) {
+            Row(
+                Modifier.fillMaxWidth().padding(top = if (compact) 4.dp else 10.dp).clip(RoundedCornerShape(16.dp))
+                    .background(Color(0x33FF6B5B)).border(1.dp, Color(0x40FFFFFF), RoundedCornerShape(16.dp))
+                    .clickable(onClickLabel = "Tentar de novo") { Playback.retry() }
+                    .padding(horizontal = 14.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(OndaIcons.Info, null, Modifier.size(16.dp), tint = OndaColors.Text)
+                Text(
+                    if (now.isOnline) "Não deu para carregar o stream. Toque para tentar de novo." else error,
+                    style = OndaType.Tiny.copy(color = OndaColors.Text), maxLines = 2, overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f).padding(start = 8.dp),
+                )
+            }
+        }
         SeekBar(
             value = shown,
             onChange = { seeking = it },
@@ -412,12 +458,21 @@ internal fun Transport(now: NowPlaying, compact: Boolean = false) {
                 background = Color.Transparent, border = false, tint = if (now.shuffle) OndaColors.Accent else Warm,
             )
             CircleButton(OndaIcons.Previous, "Anterior", { Playback.previous() }, size = if (compact) 48.dp else 56.dp, iconSize = if (compact) 26.dp else 30.dp, background = Color.Transparent, border = false)
-            CircleButton(
-                if (now.isPlaying) OndaIcons.Pause else OndaIcons.Play,
-                if (now.isPlaying) "Pausar" else "Tocar",
-                { Playback.toggle() },
-                size = if (compact) 64.dp else 80.dp, iconSize = if (compact) 26.dp else 30.dp, background = OndaColors.Text, tint = Color(0xFF140D0A), border = false,
-            )
+            Box(contentAlignment = Alignment.Center) {
+                CircleButton(
+                    if (now.isPlaying) OndaIcons.Pause else OndaIcons.Play,
+                    if (now.isPlaying) "Pausar" else "Tocar",
+                    { Playback.toggle() },
+                    size = if (compact) 64.dp else 80.dp, iconSize = if (compact) 26.dp else 30.dp, background = OndaColors.Text, tint = Color(0xFF140D0A), border = false,
+                )
+                // Anel discreto enquanto o stream carrega: o botão continua funcionando.
+                if (now.buffering && now.error == null) {
+                    androidx.compose.material3.CircularProgressIndicator(
+                        modifier = Modifier.size(if (compact) 64.dp else 80.dp),
+                        color = OndaColors.Accent, strokeWidth = 2.dp, trackColor = Color.Transparent,
+                    )
+                }
+            }
             CircleButton(OndaIcons.Next, "Próxima", { Playback.next() }, size = if (compact) 48.dp else 56.dp, iconSize = if (compact) 26.dp else 30.dp, background = Color.Transparent, border = false)
             CircleButton(
                 if (now.repeatMode == Player.REPEAT_MODE_ONE) OndaIcons.RepeatOne else OndaIcons.Repeat,
@@ -446,7 +501,7 @@ private fun NextUpCard(now: NowPlaying, onOpenQueue: () -> Unit, compact: Boolea
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (next != null) {
-            Cover(next.albumId, Modifier.size(if (compact) 40.dp else 48.dp), RoundedCornerShape(12.dp), next.id ?: 0L)
+            Cover(next.cover, Modifier.size(if (compact) 40.dp else 48.dp), RoundedCornerShape(12.dp))
             Column(Modifier.weight(1f).padding(start = 12.dp)) {
                 Text("PRÓXIMA FAIXA", style = OndaType.Label.copy(fontSize = 10.sp, lineHeight = 13.sp, color = Color(0xB3FFFFFF)))
                 Text(next.title, style = OndaType.Body.copy(lineHeight = 19.sp), maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -498,6 +553,8 @@ private fun BottomAction(label: String, icon: ImageVector, iconTint: Color, modi
 @Composable
 private fun PlayerMoreMenu(track: Track?, artist: String, onClose: () -> Unit) {
     val nav = LocalNav.current
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val online = Playback.now?.onlineTrack
     val sleepAt by OndaSettings.sleepAt.collectAsState()
     var open by remember { mutableStateOf(false) }
     var timerMenu by remember { mutableStateOf(false) }
@@ -517,6 +574,17 @@ private fun PlayerMoreMenu(track: Track?, artist: String, onClose: () -> Unit) {
                     leadingIcon = { Icon(OndaIcons.Timer, null, Modifier.size(18.dp), tint = if (sleepAt != null) OndaColors.Accent else OndaColors.Soft) },
                     onClick = { timerMenu = true },
                 )
+                if (online != null) {
+                    DropdownMenuItem(
+                        text = { Text("Opções da música", style = OndaType.Body) },
+                        onClick = { open = false; nav.manageOnline(online) },
+                    )
+                    DropdownMenuItem(
+                        text = { Text("Compartilhar link", style = OndaType.Body) },
+                        leadingIcon = { Icon(OndaIcons.Share, null, Modifier.size(18.dp), tint = OndaColors.Soft) },
+                        onClick = { open = false; shareOnline(context, online) },
+                    )
+                }
                 if (track != null) {
                     DropdownMenuItem(text={Text("Opções da música",style=OndaType.Body)},onClick={open=false;nav.manageTrack(track,emptyList())})
                     DropdownMenuItem(
@@ -539,7 +607,7 @@ private fun PlayerMoreMenu(track: Track?, artist: String, onClose: () -> Unit) {
                 DropdownMenuItem(text = { Text("Ir para o artista", style = OndaType.Body) }, onClick = {
                     open = false
                     onClose()
-                    nav.open(Route.ArtistR(artist))
+                    if (online != null) nav.open(Route.OnlineSearch(artist)) else nav.open(Route.ArtistR(artist))
                 })
             } else {
                 listOf(15, 30, 45, 60, 90).forEach { m ->

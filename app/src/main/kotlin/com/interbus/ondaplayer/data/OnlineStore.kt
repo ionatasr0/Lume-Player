@@ -1,0 +1,152 @@
+package com.interbus.ondaplayer.data
+
+import android.content.Context
+import android.content.SharedPreferences
+import com.interbus.ondaplayer.online.OnlineTrack
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import org.json.JSONArray
+import org.json.JSONObject
+
+/** Onde o usuário parou numa música online (para "Continuar ouvindo"). */
+data class OnlineResume(val videoId: String, val positionMs: Long, val at: Long)
+
+data class OnlineData(
+    /** Metadados das músicas online que o usuário tocou, favoritou ou guardou — para render sem rede. */
+    val tracks: Map<String, OnlineTrack> = emptyMap(),
+    val favorites: List<String> = emptyList(),
+    val recent: List<String> = emptyList(),
+    val playCounts: Map<String, Int> = emptyMap(),
+    val resume: OnlineResume? = null,
+) {
+    fun track(videoId: String): OnlineTrack? = tracks[videoId]
+    fun isFavorite(videoId: String): Boolean = videoId in favorites
+    val favoriteTracks: List<OnlineTrack> get() = favorites.mapNotNull(tracks::get)
+    val recentTracks: List<OnlineTrack> get() = recent.mapNotNull(tracks::get)
+}
+
+/**
+ * O que é do usuário no Onda Online: favoritas, histórico e a música em que parou.
+ * Separado do [UserStore] para os ids online (texto) nunca se misturarem com os locais (número).
+ */
+object OnlineStore {
+    private lateinit var prefs: SharedPreferences
+    private val _data = MutableStateFlow(OnlineData())
+    val data: StateFlow<OnlineData> = _data
+    private var ready = false
+    private const val MAX_TRACKS = 600
+    private const val MAX_RECENT = 100
+
+    @Synchronized
+    fun init(context: Context) {
+        if (ready) return
+        prefs = context.applicationContext.getSharedPreferences("onda_online", Context.MODE_PRIVATE)
+        _data.value = read()
+        ready = true
+    }
+
+    private fun read(): OnlineData = runCatching {
+        val tracks = LinkedHashMap<String, OnlineTrack>()
+        val a = JSONArray(prefs.getString("tracks", "[]") ?: "[]")
+        for (i in 0 until a.length()) decodeTrack(a.getJSONObject(i))?.let { tracks[it.videoId] = it }
+        val counts = HashMap<String, Int>()
+        val c = JSONObject(prefs.getString("play_counts", "{}") ?: "{}")
+        c.keys().forEach { k -> counts[k] = c.optInt(k) }
+        val resume = prefs.getString("resume", null)?.let {
+            val o = JSONObject(it)
+            OnlineResume(o.getString("id"), o.optLong("position"), o.optLong("at"))
+        }
+        OnlineData(
+            tracks = tracks,
+            favorites = strings(prefs.getString("favorites", "[]")),
+            recent = strings(prefs.getString("recent", "[]")),
+            playCounts = counts,
+            resume = resume,
+        )
+    }.getOrDefault(OnlineData())
+
+    private fun strings(raw: String?): List<String> {
+        val a = JSONArray(raw ?: "[]")
+        return List(a.length()) { a.getString(it) }
+    }
+
+    private fun decodeTrack(o: JSONObject): OnlineTrack? {
+        val id = o.optString("id").takeIf { it.isNotBlank() } ?: return null
+        return OnlineTrack(
+            videoId = id,
+            title = o.optString("title"),
+            artist = o.optString("artist"),
+            album = o.optString("album"),
+            durationMs = o.optLong("duration"),
+            thumbnailUrl = o.optString("art").takeIf { it.isNotBlank() },
+        )
+    }
+
+    private fun encodeTrack(t: OnlineTrack) = JSONObject()
+        .put("id", t.videoId).put("title", t.title).put("artist", t.artist).put("album", t.album)
+        .put("duration", t.durationMs).put("art", t.thumbnailUrl ?: "")
+
+    @Synchronized
+    private fun update(block: (OnlineData) -> OnlineData) {
+        if (!ready) return
+        val next = block(_data.value).trimmed()
+        _data.value = next
+        val tracks = JSONArray().apply { next.tracks.values.forEach { put(encodeTrack(it)) } }
+        val counts = JSONObject().apply { next.playCounts.forEach { (k, v) -> put(k, v) } }
+        prefs.edit()
+            .putString("tracks", tracks.toString())
+            .putString("favorites", JSONArray(next.favorites).toString())
+            .putString("recent", JSONArray(next.recent).toString())
+            .putString("play_counts", counts.toString())
+            .putString("resume", next.resume?.let { JSONObject().put("id", it.videoId).put("position", it.positionMs).put("at", it.at).toString() })
+            .apply()
+    }
+
+    /** Guarda só o que ainda interessa: favoritas, recentes e as mais tocadas. */
+    private fun OnlineData.trimmed(): OnlineData {
+        if (tracks.size <= MAX_TRACKS) return this
+        val keep = LinkedHashSet<String>()
+        keep += favorites
+        keep += recent
+        resume?.let { keep += it.videoId }
+        playCounts.entries.sortedByDescending { it.value }.forEach { if (keep.size < MAX_TRACKS) keep += it.key }
+        return copy(tracks = tracks.filterKeys { it in keep }, playCounts = playCounts.filterKeys { it in keep })
+    }
+
+    /** Lembra os metadados de músicas que entraram na fila ou apareceram em listas do usuário. */
+    fun remember(tracks: List<OnlineTrack>) {
+        if (tracks.isEmpty()) return
+        update { d ->
+            val merged = LinkedHashMap(d.tracks)
+            tracks.forEach { t ->
+                val old = merged[t.videoId]
+                merged[t.videoId] = if (old == null) t else t.copy(
+                    title = t.title.ifBlank { old.title },
+                    artist = t.artist.ifBlank { old.artist },
+                    album = t.album.ifBlank { old.album },
+                    durationMs = if (t.durationMs > 0) t.durationMs else old.durationMs,
+                    thumbnailUrl = t.thumbnailUrl ?: old.thumbnailUrl,
+                )
+            }
+            d.copy(tracks = merged)
+        }
+    }
+
+    fun toggleFavorite(track: OnlineTrack) = update { d ->
+        val favs = if (track.videoId in d.favorites) d.favorites - track.videoId else listOf(track.videoId) + d.favorites
+        d.copy(tracks = d.tracks + (track.videoId to (d.tracks[track.videoId] ?: track)), favorites = favs)
+    }
+
+    fun markPlayed(videoId: String) = update { d ->
+        d.copy(
+            playCounts = d.playCounts + (videoId to (d.playCounts[videoId] ?: 0) + 1),
+            recent = (listOf(videoId) + d.recent.filter { it != videoId }).take(MAX_RECENT),
+        )
+    }
+
+    fun saveResume(videoId: String, positionMs: Long) = update { d ->
+        d.copy(resume = OnlineResume(videoId, positionMs.coerceAtLeast(0L), System.currentTimeMillis()))
+    }
+
+    fun clearHistory() = update { it.copy(recent = emptyList(), resume = null) }
+}

@@ -34,7 +34,13 @@ import com.interbus.ondaplayer.playback.NotificationActions.shuffleCommand
 import com.interbus.ondaplayer.MainActivity
 import com.interbus.ondaplayer.data.LabsConfig
 import com.interbus.ondaplayer.data.OndaSettings
+import com.interbus.ondaplayer.data.OnlineStore
 import com.interbus.ondaplayer.data.UserStore
+import com.interbus.ondaplayer.online.OnlineDataSources
+import com.interbus.ondaplayer.online.OnlineIds
+import com.interbus.ondaplayer.online.OnlineTrack
+import androidx.media3.datasource.HttpDataSource
+import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import com.interbus.ondaplayer.data.albumArtUri
 import com.interbus.ondaplayer.engine.OndaEngine
 import com.interbus.ondaplayer.engine.allowsSystemDecoderFallback
@@ -56,6 +62,8 @@ class PlaybackService : MediaSessionService() {
     private lateinit var shuffleController: FreshShuffleController
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private var lastSave = 0L
+    /** Item online que já ganhou uma segunda chance depois de um stream expirado. */
+    private var retriedOnline: String? = null
 
     companion object {
         /** O player vive no mesmo processo da interface: usado para reordenar a fila no aleatório. */
@@ -106,12 +114,16 @@ class PlaybackService : MediaSessionService() {
         super.onCreate()
         OndaSettings.init(this)
         UserStore.init(this)
+        OnlineStore.init(this)
 
         val attributes = AudioAttributes.Builder()
             .setUsage(C.USAGE_MEDIA)
             .setContentType(C.AUDIO_CONTENT_TYPE_MUSIC)
             .build()
+        // Um único ExoPlayer para as duas origens: content:// (motor local, FLAC do Onda incluído)
+        // e onda-online:// (stream resolvido na hora). A fila mistura as duas sem trocar de motor.
         player = ExoPlayer.Builder(this, OndaRenderersFactory(this))
+            .setMediaSourceFactory(DefaultMediaSourceFactory(this).setDataSourceFactory(OnlineDataSources.factory(this)))
             .setAudioAttributes(attributes, true)
             .setHandleAudioBecomingNoisy(true)
             .setWakeMode(C.WAKE_MODE_LOCAL)
@@ -125,6 +137,23 @@ class PlaybackService : MediaSessionService() {
 
         player.addListener(object : Player.Listener {
             override fun onPlayerError(error: PlaybackException) {
+                val current = player.currentMediaItem
+                val onlineId = OnlineIds.videoId(current?.mediaId)
+                if (onlineId != null) {
+                    // Stream online: a URL expira ou o servidor recusa (403/410). Esquece a URL
+                    // guardada e tenta uma vez mais a partir da mesma posição.
+                    OnlineDataSources.forget(current?.localConfiguration?.uri)
+                    val http = error.cause as? HttpDataSource.InvalidResponseCodeException
+                    val recoverable = http == null || http.responseCode in setOf(403, 410, 429, 500, 502, 503)
+                    if (recoverable && retriedOnline != onlineId) {
+                        retriedOnline = onlineId
+                        val pos = player.currentPosition
+                        player.prepare()
+                        player.seekTo(pos)
+                        player.play()
+                    }
+                    return
+                }
                 // Falha operacional pode usar o sistema; frame rejeitado por
                 // integridade/escala mantém o erro, sem tentar reproduzi-lo de novo.
                 if (allowsSystemDecoderFallback(error) && !OndaEngine.failedThisSession) {
@@ -139,8 +168,13 @@ class PlaybackService : MediaSessionService() {
 
             override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
                 player.volume = 1f
+                retriedOnline = null
                 if(!updatingReferences) {
                     mediaItem?.mediaId?.toLongOrNull()?.let { UserStore.markPlayed(it) }
+                    OnlineIds.videoId(mediaItem?.mediaId)?.let { id ->
+                        mediaItem?.let { OnlineTrack.fromMediaItem(it) }?.let { OnlineStore.remember(listOf(it)) }
+                        OnlineStore.markPlayed(id)
+                    }
                     refreshButtons()
                     saveResume(force = true)
                 }
@@ -169,6 +203,7 @@ class PlaybackService : MediaSessionService() {
 
         scope.launch { OndaSettings.labs.collect { apply(it) } }
         scope.launch { UserStore.data.collect { refreshButtons() } }
+        scope.launch { OnlineStore.data.collect { refreshButtons() } }
         scope.launch {
             while (isActive) {
                 tick()
@@ -202,8 +237,11 @@ class PlaybackService : MediaSessionService() {
     // ── Notificação: favoritar e aleatório ao lado dos controles ──
 
     private fun buttons(): List<CommandButton> {
-        val id = if (::player.isInitialized) player.currentMediaItem?.mediaId?.toLongOrNull() else null
-        val liked = id != null && id in UserStore.data.value.favorites
+        val mediaId = if (::player.isInitialized) player.currentMediaItem?.mediaId else null
+        val id = mediaId?.toLongOrNull()
+        val onlineId = OnlineIds.videoId(mediaId)
+        val liked = (id != null && id in UserStore.data.value.favorites) ||
+            (onlineId != null && OnlineStore.data.value.isFavorite(onlineId))
         val shuffle = ::player.isInitialized && player.shuffleModeEnabled
         return NotificationActions.buttons(liked, shuffle)
     }
@@ -219,8 +257,9 @@ class PlaybackService : MediaSessionService() {
         val now = System.currentTimeMillis()
         if (!force && now - lastSave < 5000) return
         lastSave = now
-        val ids = (0 until player.mediaItemCount).take(2000).mapNotNull { player.getMediaItemAt(it).mediaId.toLongOrNull() }
-        ResumeStore.save(this, ids, player.currentMediaItemIndex, player.currentPosition, player.shuffleModeEnabled)
+        val ids = (0 until player.mediaItemCount).take(2000).map { player.getMediaItemAt(it).mediaId }
+        ResumeStore.saveQueue(this, ids, player.currentMediaItemIndex, player.currentPosition, player.shuffleModeEnabled)
+        OnlineIds.videoId(player.currentMediaItem?.mediaId)?.let { OnlineStore.saveResume(it, player.currentPosition) }
     }
 
     private fun apply(cfg: LabsConfig) {
@@ -270,7 +309,11 @@ class PlaybackService : MediaSessionService() {
             args: Bundle,
         ): ListenableFuture<SessionResult> {
             when (customCommand.customAction) {
-                ACTION_FAVORITE -> player.currentMediaItem?.mediaId?.toLongOrNull()?.let { UserStore.toggleFavorite(it) }
+                ACTION_FAVORITE -> {
+                    val item = player.currentMediaItem
+                    item?.mediaId?.toLongOrNull()?.let { UserStore.toggleFavorite(it) }
+                    item?.let { OnlineTrack.fromMediaItem(it) }?.let { OnlineStore.toggleFavorite(it) }
+                }
                 ACTION_SHUFFLE -> player.shuffleModeEnabled = !player.shuffleModeEnabled
                 else -> return Futures.immediateFuture(SessionResult(SessionError.ERROR_NOT_SUPPORTED))
             }

@@ -51,6 +51,7 @@ import kotlinx.coroutines.delay
 
 fun OndaTab.icon(): ImageVector = when (this) {
     OndaTab.Inicio -> OndaIcons.Home
+    OndaTab.Online -> OndaIcons.Globe
     OndaTab.Pastas -> OndaIcons.Folder
     OndaTab.Albuns -> OndaIcons.Disc
     OndaTab.Artistas -> OndaIcons.Mic
@@ -137,7 +138,7 @@ fun MiniPlayer(modifier: Modifier = Modifier, subtitle: String? = null) {
     val now = Playback.now ?: return
     val nav = LocalNav.current
     var progress by remember { mutableFloatStateOf(0f) }
-    LaunchedEffect(now.id, now.isPlaying, now.durationMs) {
+    LaunchedEffect(now.trackKey, now.isPlaying, now.durationMs) {
         while (true) {
             progress = if (now.durationMs > 0) Playback.position().toFloat() / now.durationMs else 0f
             if (!now.isPlaying) break
@@ -156,7 +157,7 @@ fun MiniPlayer(modifier: Modifier = Modifier, subtitle: String? = null) {
         Row(Modifier.fillMaxHeight().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             androidx.compose.animation.AnimatedContent(
                 targetState = now,
-                contentKey = { it.id },
+                contentKey = { it.trackKey },
                 transitionSpec = {
                     (fadeIn(tween(280)) + androidx.compose.animation.slideInHorizontally(tween(280)) { it / 10 }) togetherWith fadeOut(tween(140))
                 },
@@ -164,11 +165,20 @@ fun MiniPlayer(modifier: Modifier = Modifier, subtitle: String? = null) {
                 modifier = Modifier.weight(1f),
             ) { n ->
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Cover(n.albumId, Modifier.size(46.dp), RoundedCornerShape(14.dp), n.id ?: 0L)
+                    Cover(n.cover, Modifier.size(46.dp), RoundedCornerShape(14.dp))
                     Spacer(Modifier.width(12.dp))
                     Column(Modifier.weight(1f)) {
                         Text(n.title, style = OndaType.Body, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        Text(subtitle ?: n.artist, style = OndaType.Small, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(
+                            when {
+                                subtitle != null -> subtitle
+                                n.error != null -> "Erro ao tocar · toque para ver"
+                                n.buffering && n.isOnline -> "Carregando…"
+                                else -> n.artist
+                            },
+                            style = OndaType.Small.copy(color = if (n.error != null) OndaColors.Accent else OndaColors.Muted),
+                            maxLines = 1, overflow = TextOverflow.Ellipsis,
+                        )
                     }
                 }
             }

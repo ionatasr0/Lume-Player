@@ -8,9 +8,10 @@ import kotlin.math.ln
 import org.json.JSONArray
 import org.json.JSONObject
 
-/** As 5 abas da barra. O Início não pode ser desligado. */
+/** As abas da barra. O Início não pode ser desligado. */
 enum class OndaTab(val key: String, val label: String) {
     Inicio("inicio", "Início"),
+    Online("online", "Online"),
     Pastas("pastas", "Pastas"),
     Albuns("albuns", "Álbuns"),
     Artistas("artistas", "Artistas"),
@@ -193,8 +194,9 @@ object OndaSettings {
                 name to v
             }.toMap()
         }
-        val order = prefs.getString("tabs_order", null)?.split(',')?.mapNotNull { OndaTab.fromKey(it) }
-            ?.takeIf { it.toSet() == OndaTab.entries.toSet() } ?: OndaTab.entries.toList()
+        // Abas novas (como Online) entram no fim da ordem já escolhida pelo usuário.
+        val saved = prefs.getString("tabs_order", null)?.split(',')?.mapNotNull { OndaTab.fromKey(it) }?.distinct().orEmpty()
+        val order = if (saved.isEmpty()) OndaTab.entries.toList() else saved + OndaTab.entries.filter { it !in saved }
         val hidden = prefs.getString("tabs_hidden", "")!!.split(',').mapNotNull { OndaTab.fromKey(it) }.toSet() - OndaTab.Inicio
         _tabs.value = TabsConfig(order, hidden)
         ready = true

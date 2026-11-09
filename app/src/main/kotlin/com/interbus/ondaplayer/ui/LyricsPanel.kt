@@ -56,16 +56,28 @@ import kotlinx.coroutines.delay
 
 /** Letras no player: sincronizadas acompanham a música; tocar numa linha pula para ela. */
 @Composable
-fun LyricsPanel(track: Track?, isPlaying: Boolean, modifier: Modifier = Modifier) {
+fun LyricsPanel(track: Track?, isPlaying: Boolean, modifier: Modifier = Modifier, online: com.interbus.ondaplayer.online.OnlineTrack? = null) {
     val context = LocalContext.current
     var reload by remember { mutableIntStateOf(0) }
-    var loading by remember(track?.id) { mutableStateOf(true) }
-    var lyrics by remember(track?.id) { mutableStateOf<Lyrics?>(track?.let { LyricsRepository.peek(it.id) }) }
-    LaunchedEffect(track?.id, reload) {
-        if (track == null) { loading = false; return@LaunchedEffect }
-        loading = true
-        lyrics = LyricsRepository.load(context, track, force = reload > 0)
-        loading = false
+    val key: Any? = online?.videoId ?: track?.id
+    var loading by remember(key) { mutableStateOf(true) }
+    var lyrics by remember(key) {
+        mutableStateOf<Lyrics?>(online?.let { LyricsRepository.peekOnline(it.videoId) } ?: track?.let { LyricsRepository.peek(it.id) })
+    }
+    LaunchedEffect(key, reload) {
+        when {
+            online != null -> {
+                loading = true
+                lyrics = LyricsRepository.loadOnline(online, force = reload > 0)
+                loading = false
+            }
+            track == null -> loading = false
+            else -> {
+                loading = true
+                lyrics = LyricsRepository.load(context, track, force = reload > 0)
+                loading = false
+            }
+        }
     }
 
     val pickFile = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
@@ -85,6 +97,7 @@ fun LyricsPanel(track: Track?, isPlaying: Boolean, modifier: Modifier = Modifier
     Box(modifier, contentAlignment = Alignment.Center) {
         when {
             l == null && loading -> CircularProgressIndicator(color = OndaColors.Text.copy(alpha = 0.6f), strokeWidth = 2.dp)
+            l == null && online != null -> NoOnlineLyrics { reload++ }
             l == null -> NoLyrics(
                 canAuthorize = Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q,
                 onPickFile = { pickFile.launch(arrayOf("*/*")) },
@@ -198,6 +211,20 @@ private fun NoLyrics(canAuthorize: Boolean, onPickFile: () -> Unit, onPickFolder
             if (canAuthorize) PillButton("Autorizar pasta de músicas", null, onPickFolder, background = OndaColors.Text, content = OndaColors.Bg, height = 46.dp)
             PillButton("Escolher arquivo .lrc", null, onPickFile, background = Color(0x26FFFFFF), content = OndaColors.Text, height = 46.dp)
         }
+    }
+}
+
+@Composable
+private fun NoOnlineLyrics(onRetry: () -> Unit) {
+    Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.padding(horizontal = 12.dp)) {
+        Text("Sem letra para esta música", style = OndaType.CardTitle, textAlign = TextAlign.Center)
+        Text(
+            "O Onda procura letras sincronizadas no LRCLIB, uma base aberta. Nem toda música online tem letra lá.",
+            style = OndaType.Small.copy(color = Color(0xCCFFFFFF)),
+            textAlign = TextAlign.Center,
+            modifier = Modifier.padding(top = 8.dp),
+        )
+        PillButton("Procurar de novo", null, onRetry, Modifier.padding(top = 18.dp), background = Color(0x26FFFFFF), content = OndaColors.Text, height = 46.dp)
     }
 }
 

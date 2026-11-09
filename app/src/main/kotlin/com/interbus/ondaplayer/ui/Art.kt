@@ -112,16 +112,79 @@ object ArtCache {
 
     private fun Bitmap.software(): Bitmap =
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && config == Bitmap.Config.HARDWARE) copy(Bitmap.Config.ARGB_8888, false) else this
+
+    // ── Capas online: memória + disco (cacheDir/online_art), nunca baixadas duas vezes ──
+
+    private fun urlKey(url: String, large: Boolean) = "url:${url.hashCode()}:${if (large) "L" else "S"}"
+
+    fun peekUrl(url: String, large: Boolean): ImageBitmap? = cache.get(urlKey(url, large))
+
+    suspend fun loadUrl(context: Context, url: String, large: Boolean): ImageBitmap? {
+        val k = urlKey(url, large)
+        cache.get(k)?.let { return it }
+        synchronized(missing) { if (k in missing) return null }
+        val px = if (large) 1024 else 320
+        val bmp = withContext(Dispatchers.IO) { fetchUrl(context, url, px) }
+        if (bmp == null) {
+            synchronized(missing) { missing += k }
+            return null
+        }
+        val img = bmp.asImageBitmap()
+        cache.put(k, img)
+        return img
+    }
+
+    private fun diskFile(context: Context, url: String): java.io.File {
+        val dir = java.io.File(context.cacheDir, "online_art").apply { mkdirs() }
+        val digest = java.security.MessageDigest.getInstance("SHA-1").digest(url.toByteArray()).joinToString("") { "%02x".format(it) }
+        return java.io.File(dir, digest)
+    }
+
+    private fun fetchUrl(context: Context, url: String, px: Int): Bitmap? {
+        val file = diskFile(context, url)
+        val cached = runCatching { file.takeIf { it.length() > 0 }?.readBytes() }.getOrNull()
+        if (cached != null) return decodeSampled(cached, px)
+        val bytes = runCatching {
+            val connection = java.net.URL(url).openConnection() as java.net.HttpURLConnection
+            connection.connectTimeout = 8000
+            connection.readTimeout = 10000
+            connection.instanceFollowRedirects = true
+            try {
+                if (connection.responseCode !in 200..299) return null
+                connection.inputStream.use { it.readBytes() }
+            } finally {
+                connection.disconnect()
+            }
+        }.getOrNull() ?: return null
+        if (bytes.isEmpty()) return null
+        runCatching {
+            val tmp = java.io.File(file.parentFile, file.name + ".tmp")
+            tmp.writeBytes(bytes)
+            tmp.renameTo(file)
+        }
+        return decodeSampled(bytes, px)
+    }
+
+    /** Apaga as capas online guardadas em disco (ajustes / liberar espaço). */
+    fun clearOnlineDisk(context: Context) {
+        runCatching { java.io.File(context.cacheDir, "online_art").deleteRecursively() }
+    }
 }
 
 @Composable
-fun rememberArt(albumId: Long, trackId: Long = 0L, large: Boolean = false): ImageBitmap? {
+fun rememberArt(albumId: Long, trackId: Long = 0L, large: Boolean = false, artUrl: String? = null): ImageBitmap? {
     val context = LocalContext.current
-    val art by produceState(ArtCache.peek(albumId, large), albumId, trackId, large) {
-        value = ArtCache.load(context, albumId, trackId, large)
+    val art by produceState(
+        if (artUrl != null) ArtCache.peekUrl(artUrl, large) else ArtCache.peek(albumId, large),
+        albumId, trackId, large, artUrl,
+    ) {
+        value = if (artUrl != null) ArtCache.loadUrl(context, artUrl, large) else ArtCache.load(context, albumId, trackId, large)
     }
     return art
 }
+
+/** Semente das cores de reserva: o álbum local ou, para a capa online, a própria URL. */
+private fun seedOf(albumId: Long, artUrl: String?): Long = if (artUrl != null && albumId == 0L) artUrl.hashCode().toLong() else albumId
 
 /** Cores de reserva quando a música não tem capa — sempre as mesmas para o mesmo álbum. */
 private val palettes = listOf(
@@ -141,11 +204,11 @@ fun placeholderBrush(seed: Long): Brush {
 
 /** Capa quadrada (ou o placeholder com nota musical). */
 @Composable
-fun Cover(albumId: Long, modifier: Modifier, shape: Shape, trackId: Long = 0L, large: Boolean = false) {
-    val art = rememberArt(albumId, trackId, large)
+fun Cover(albumId: Long, modifier: Modifier, shape: Shape, trackId: Long = 0L, large: Boolean = false, artUrl: String? = null) {
+    val art = rememberArt(albumId, trackId, large, artUrl)
     // Capa que chega depois aparece com fade; a que já estava em cache entra direto.
     val shown by animateFloatAsState(if (art != null) 1f else 0f, tween(380), label = "coverIn")
-    Box(modifier.clip(shape).background(placeholderBrush(albumId)), contentAlignment = Alignment.Center) {
+    Box(modifier.clip(shape).background(placeholderBrush(seedOf(albumId, artUrl))), contentAlignment = Alignment.Center) {
         if (art != null) {
             Image(art, null, Modifier.fillMaxSize().graphicsLayer { alpha = shown }, contentScale = ContentScale.Crop, filterQuality = FilterQuality.Medium)
         } else {
@@ -156,10 +219,10 @@ fun Cover(albumId: Long, modifier: Modifier, shape: Shape, trackId: Long = 0L, l
 
 /** Fundo feito da própria capa, bem desfocado. */
 @Composable
-fun BlurredBackdrop(albumId: Long, trackId: Long, modifier: Modifier = Modifier, radius: Dp = 90.dp, alpha: Float = 0.9f) {
-    val art = rememberArt(albumId, trackId, large = false)
+fun BlurredBackdrop(albumId: Long, trackId: Long, modifier: Modifier = Modifier, radius: Dp = 90.dp, alpha: Float = 0.9f, artUrl: String? = null) {
+    val art = rememberArt(albumId, trackId, large = false, artUrl = artUrl)
     val shown by animateFloatAsState(if (art != null) 1f else 0f, tween(700), label = "backdropIn")
-    Box(modifier.clipToBounds().background(placeholderBrush(albumId))) {
+    Box(modifier.clipToBounds().background(placeholderBrush(seedOf(albumId, artUrl)))) {
         if (art != null) {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
                 Image(
@@ -186,8 +249,8 @@ fun BlurredBackdrop(albumId: Long, trackId: Long, modifier: Modifier = Modifier,
 
 /** A capa ocupando a largura toda e se dissolvendo para baixo — usada no álbum e no player. */
 @Composable
-fun FadingCover(albumId: Long, trackId: Long, modifier: Modifier) {
-    val art = rememberArt(albumId, trackId, large = true)
+fun FadingCover(albumId: Long, trackId: Long, modifier: Modifier, artUrl: String? = null) {
+    val art = rememberArt(albumId, trackId, large = true, artUrl = artUrl)
     val shown by animateFloatAsState(if (art != null) 1f else 0f, tween(520), label = "heroIn")
     Box(
         modifier
@@ -199,7 +262,7 @@ fun FadingCover(albumId: Long, trackId: Long, modifier: Modifier) {
                     blendMode = BlendMode.DstIn,
                 )
             }
-            .background(placeholderBrush(albumId)),
+            .background(placeholderBrush(seedOf(albumId, artUrl))),
         contentAlignment = Alignment.Center,
     ) {
         if (art != null) {
@@ -217,3 +280,17 @@ fun FadingCover(albumId: Long, trackId: Long, modifier: Modifier) {
         }
     }
 }
+
+// ── Atalhos com CoverRef: a mesma capa para música local e online ──
+
+@Composable
+fun Cover(ref: com.interbus.ondaplayer.playback.CoverRef, modifier: Modifier, shape: Shape, large: Boolean = false) =
+    Cover(ref.albumId, modifier, shape, ref.trackId, large, ref.artUrl)
+
+@Composable
+fun BlurredBackdrop(ref: com.interbus.ondaplayer.playback.CoverRef, modifier: Modifier = Modifier, radius: Dp = 90.dp, alpha: Float = 0.9f) =
+    BlurredBackdrop(ref.albumId, ref.trackId, modifier, radius, alpha, ref.artUrl)
+
+@Composable
+fun FadingCover(ref: com.interbus.ondaplayer.playback.CoverRef, modifier: Modifier) =
+    FadingCover(ref.albumId, ref.trackId, modifier, ref.artUrl)

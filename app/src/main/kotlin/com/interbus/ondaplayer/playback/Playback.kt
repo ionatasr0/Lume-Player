@@ -13,7 +13,10 @@ import androidx.media3.common.MediaMetadata
 import androidx.media3.common.Player
 import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
+import com.interbus.ondaplayer.data.OnlineStore
 import com.interbus.ondaplayer.data.Track
+import com.interbus.ondaplayer.online.OnlineIds
+import com.interbus.ondaplayer.online.OnlineTrack
 
 data class NowPlaying(
     val id: Long?,
@@ -30,9 +33,38 @@ data class NowPlaying(
     val upcoming: List<Int>,
     /** Whole playback order; changing the current item does not remove rows from the queue UI. */
     val playOrder: List<Int> = queue.indices.toList(),
-)
+    /** Música online: o videoId e a capa (URL). Nulos quando a música é local. */
+    val onlineId: String? = null,
+    val artUrl: String? = null,
+    /** O motor ainda está carregando/armazenando o stream. */
+    val buffering: Boolean = false,
+    /** Mensagem do último erro de reprodução, se houver. */
+    val error: String? = null,
+) {
+    val isOnline: Boolean get() = onlineId != null
+    /** Identidade da faixa para animações: o id local ou o videoId online. */
+    val trackKey: String get() = onlineId ?: (id ?: 0L).toString()
+    val cover: CoverRef get() = CoverRef(albumId, id ?: 0L, artUrl)
+    /** A música atual como faixa online, se for uma. */
+    val onlineTrack: OnlineTrack? get() = onlineId?.let { OnlineTrack(it, title, artist, "", durationMs, artUrl) }
+}
 
-data class QueueEntry(val key: String, val id: Long?, val title: String, val artist: String, val albumId: Long)
+/** O que é preciso para desenhar uma capa: álbum e faixa locais, ou a URL da capa online. */
+data class CoverRef(val albumId: Long, val trackId: Long, val artUrl: String?)
+
+data class QueueEntry(
+    val key: String,
+    val id: Long?,
+    val title: String,
+    val artist: String,
+    val albumId: Long,
+    val onlineId: String? = null,
+    val artUrl: String? = null,
+    val durationMs: Long = 0L,
+) {
+    val cover: CoverRef get() = CoverRef(albumId, id ?: 0L, artUrl)
+    val onlineTrack: OnlineTrack? get() = onlineId?.let { OnlineTrack(it, title, artist, "", durationMs, artUrl) }
+}
 
 /** Ponte entre a interface e o PlaybackService (via MediaController). */
 object Playback {
@@ -104,6 +136,9 @@ object Playback {
                 title = mi.mediaMetadata.title?.toString().orEmpty(),
                 artist = mi.mediaMetadata.artist?.toString().orEmpty(),
                 albumId = mi.mediaMetadata.extras?.getLong(EXTRA_ALBUM) ?: 0L,
+                onlineId = OnlineIds.videoId(mi.mediaId),
+                artUrl = mi.mediaMetadata.extras?.getString(EXTRA_ART_URL),
+                durationMs = mi.mediaMetadata.extras?.getLong(EXTRA_DURATION) ?: 0L,
             )
         }
         val upcoming = ArrayList<Int>()
@@ -123,33 +158,48 @@ object Playback {
                 upcoming += i
             }
         }
+        val knownDuration = c.duration.takeIf { it != C.TIME_UNSET && it > 0 } ?: md?.extras?.getLong(EXTRA_DURATION) ?: 0L
         now = NowPlaying(
             id = item?.mediaId?.toLongOrNull(),
             title = md?.title?.toString().orEmpty(),
             artist = md?.artist?.toString().orEmpty(),
             albumId = md?.extras?.getLong(EXTRA_ALBUM) ?: 0L,
             isPlaying = c.isPlaying || (c.playWhenReady && c.playbackState == Player.STATE_BUFFERING),
-            durationMs = c.duration.coerceAtLeast(0L),
+            durationMs = knownDuration.coerceAtLeast(0L),
             shuffle = c.shuffleModeEnabled,
             repeatMode = c.repeatMode,
             queue = queue,
             index = c.currentMediaItemIndex,
             upcoming = upcoming,
             playOrder = playOrder,
+            onlineId = OnlineIds.videoId(item?.mediaId),
+            artUrl = md?.extras?.getString(EXTRA_ART_URL),
+            buffering = c.playbackState == Player.STATE_BUFFERING,
+            error = c.playerError?.let { e -> e.cause?.localizedMessage?.takeIf { it.isNotBlank() } ?: e.localizedMessage ?: "Não foi possível tocar" },
         )
     }
 
     fun position(): Long = controller?.currentPosition ?: 0L
 
-    fun play(tracks: List<Track>, start: Int = 0, shuffle: Boolean = false, from: String? = null) {
-        val c = controller ?: return
+    fun play(tracks: List<Track>, start: Int = 0, shuffle: Boolean = false, from: String? = null) =
+        playItems(tracks.map { it.toMediaItem() }, start, shuffle, from)
+
+    /** Toca músicas online no mesmo player e na mesma fila das locais. */
+    fun playOnline(tracks: List<OnlineTrack>, start: Int = 0, shuffle: Boolean = false, from: String? = null) {
         if (tracks.isEmpty()) return
+        OnlineStore.remember(tracks)
+        playItems(tracks.map { it.toMediaItem() }, start, shuffle, from)
+    }
+
+    private fun playItems(items: List<MediaItem>, start: Int, shuffle: Boolean, from: String?) {
+        val c = controller ?: return
+        if (items.isEmpty()) return
         if (from != null) {
             origin = from
             appContext?.let { ResumeStore.saveOrigin(it, from) }
         }
-        val first = if (shuffle) tracks.indices.random() else start.coerceIn(0, tracks.lastIndex)
-        c.setMediaItems(tracks.map { it.toMediaItem() }, first, 0L)
+        val first = if (shuffle) items.indices.random() else start.coerceIn(0, items.lastIndex)
+        c.setMediaItems(items, first, 0L)
         c.shuffleModeEnabled = shuffle
         c.prepare()
         c.play()
@@ -157,6 +207,14 @@ object Playback {
 
     fun playNext(track: Track) = queueAll(listOf(track),next=true)
     fun addToQueue(track: Track) = queueAll(listOf(track),next=false)
+    fun playNextOnline(tracks: List<OnlineTrack>) = queueOnline(tracks, next = true)
+    fun addToQueueOnline(tracks: List<OnlineTrack>) = queueOnline(tracks, next = false)
+
+    fun queueOnline(tracks: List<OnlineTrack>, next: Boolean) {
+        if (tracks.isEmpty()) return
+        OnlineStore.remember(tracks)
+        queueItems(tracks.map { it.toMediaItem() }, next)
+    }
 
     fun toggle() {
         val c = controller ?: return
@@ -197,10 +255,12 @@ object Playback {
         }
     }
 
-    fun queueAll(tracks: List<Track>, next: Boolean) {
+    fun queueAll(tracks: List<Track>, next: Boolean) = queueItems(tracks.map { it.toMediaItem() }, next)
+
+    private fun queueItems(items: List<MediaItem>, next: Boolean) {
         val p=PlaybackService.exo ?: controller ?: return
-        if(tracks.isEmpty()) return
-        if(p.mediaItemCount==0) {p.setMediaItems(tracks.map{it.toMediaItem()});p.prepare();p.play();return}
+        if(items.isEmpty()) return
+        if(p.mediaItemCount==0) {p.setMediaItems(items);p.prepare();p.play();return}
         val upcoming=ArrayList<Int>()
         if(p.shuffleModeEnabled) {
             var i=p.currentMediaItemIndex
@@ -211,8 +271,24 @@ object Playback {
             }
         }
         val at=if(next) p.currentMediaItemIndex+1 else p.mediaItemCount
-        p.addMediaItems(at,tracks.map { it.toMediaItem() })
-        if(p.shuffleModeEnabled) PlaybackService.setUpcomingShuffleOrder(QueueOrder.afterInsertion(upcoming,at,tracks.size,next))
+        p.addMediaItems(at,items)
+        if(p.shuffleModeEnabled) PlaybackService.setUpcomingShuffleOrder(QueueOrder.afterInsertion(upcoming,at,items.size,next))
+    }
+
+    /** Tenta de novo depois de um erro (stream expirado, rede): mantém a fila e a posição. */
+    fun retry() {
+        val c = controller ?: return
+        if (c.playerError == null) return
+        c.prepare()
+        c.play()
+    }
+
+    /** Esvazia a fila inteira e para o player. */
+    fun clearAll() {
+        val c = controller ?: return
+        c.stop()
+        c.clearMediaItems()
+        appContext?.let { ResumeStore.clear(it) }
     }
     internal fun pauseFiles(ids: Set<Long>) {
         val p=PlaybackService.exo ?: controller ?: return
@@ -261,6 +337,11 @@ object Playback {
     }
 
     const val EXTRA_ALBUM = "onda.albumId"
+    const val EXTRA_ART_URL = "onda.online.artUrl"
+    const val EXTRA_DURATION = "onda.online.durationMs"
+
+    /** Link do YouTube/YouTube Music compartilhado com o app: a interface abre no player quando puder. */
+    var pendingOnlineLink: String? by mutableStateOf(null)
 
     /** Pedido vindo do sistema ("tocar música", assistente): "" toca tudo no aleatório. */
     var pendingSearch: String? by mutableStateOf(null)

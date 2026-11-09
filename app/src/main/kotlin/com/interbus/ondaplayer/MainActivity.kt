@@ -48,6 +48,7 @@ class MainActivity : ComponentActivity() {
         )
         OndaSettings.init(this)
         UserStore.init(this)
+        com.interbus.ondaplayer.data.OnlineStore.init(this)
 
         if (hasAudioPermission()) LibraryRepository.start(this, true)
         else if (savedInstanceState == null) askPermissions()
@@ -66,8 +67,14 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun handleIntent(intent: android.content.Intent?) {
-        if (intent?.action == android.provider.MediaStore.INTENT_ACTION_MEDIA_PLAY_FROM_SEARCH) {
-            Playback.pendingSearch = intent.getStringExtra(android.app.SearchManager.QUERY).orEmpty()
+        when (intent?.action) {
+            android.provider.MediaStore.INTENT_ACTION_MEDIA_PLAY_FROM_SEARCH ->
+                Playback.pendingSearch = intent.getStringExtra(android.app.SearchManager.QUERY).orEmpty()
+            // Link do YouTube/YouTube Music compartilhado com o Onda: abre no player nativo.
+            android.content.Intent.ACTION_SEND ->
+                intent.getCharSequenceExtra(android.content.Intent.EXTRA_TEXT)?.toString()?.take(4096)?.let { Playback.pendingOnlineLink = it }
+            android.content.Intent.ACTION_VIEW ->
+                intent.dataString?.take(4096)?.let { Playback.pendingOnlineLink = it }
         }
     }
 

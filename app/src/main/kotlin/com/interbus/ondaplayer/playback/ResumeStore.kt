@@ -6,15 +6,25 @@ import android.os.Bundle
 import android.provider.MediaStore
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
+import com.interbus.ondaplayer.data.OnlineStore
 import com.interbus.ondaplayer.data.albumArtUri
+import com.interbus.ondaplayer.online.OnlineIds
+import com.interbus.ondaplayer.online.OnlineTrack
 
-/** A fila inteira (com a origem: pasta, álbum…), guardada para voltar igual ao reabrir o app. */
+/**
+ * A fila inteira (com a origem: pasta, álbum…), guardada para voltar igual ao reabrir o app.
+ * Cada entrada é um mediaId: número do MediaStore para música local, "yt:<videoId>" para online.
+ */
 object ResumeStore {
     private const val PREFS = "onda_resume"
 
     data class Saved(val items: List<MediaItem>, val index: Int, val positionMs: Long, val shuffle: Boolean, val origin: String)
 
-    fun save(context: Context, ids: List<Long>, index: Int, positionMs: Long, shuffle: Boolean, durable: Boolean=false) {
+    fun save(context: Context, ids: List<Long>, index: Int, positionMs: Long, shuffle: Boolean, durable: Boolean=false) =
+        saveQueue(context, ids.map { it.toString() }, index, positionMs, shuffle, durable)
+
+    fun saveQueue(context: Context, mediaIds: List<String>, index: Int, positionMs: Long, shuffle: Boolean, durable: Boolean=false) {
+        val ids = mediaIds.filter { it.toLongOrNull() != null || OnlineIds.isOnline(it) }
         val editor=context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
             .putString("ids", ids.joinToString(","))
             .putInt("index", index.coerceIn(0, (ids.size - 1).coerceAtLeast(0)))
@@ -23,19 +33,26 @@ object ResumeStore {
         if(durable) check(editor.commit()) { "Não foi possível salvar a retomada" } else editor.apply()
     }
 
+    fun clear(context: Context) {
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().remove("ids").remove("index").remove("position").apply()
+    }
+
+    private fun tokens(prefs: android.content.SharedPreferences): List<String> =
+        prefs.getString("ids", null)?.split(',')?.filter { it.toLongOrNull() != null || OnlineIds.isOnline(it) }.orEmpty()
+
     fun relink(context: Context, mapping: Map<Long,Long>, deleted: Set<Long>, folder: Pair<String,String>? = null) {
         val prefs=context.getSharedPreferences(PREFS,Context.MODE_PRIVATE)
-        val old=prefs.getString("ids",null)?.split(',')?.mapNotNull { it.toLongOrNull() }.orEmpty()
+        val old=tokens(prefs)
         val selected=prefs.getInt("index",0)
-        val keep=old.indices.filter { old[it] !in deleted }
-        val ids=keep.map { mapping[old[it]] ?: old[it] }
+        val keep=old.indices.filter { old[it].toLongOrNull() !in deleted }
+        val ids=keep.map { i -> old[i].toLongOrNull()?.let { (mapping[it] ?: it).toString() } ?: old[i] }
         val index=keep.indexOf(selected).takeIf { it>=0 } ?: keep.indexOfFirst { it>selected }.takeIf { it>=0 } ?: ids.lastIndex.coerceAtLeast(0)
         if(folder!=null) {
             val old=prefs.getString("origin","")
             val next=when(old) { folder.first->folder.second;folder.first.substringAfterLast('/')->folder.second.substringAfterLast('/');else->old }
             check(prefs.edit().putString("origin",next).commit())
         }
-        save(context,ids,index,if(selected in keep) prefs.getLong("position",0) else 0,prefs.getBoolean("shuffle",false),durable=true)
+        saveQueue(context,ids,index,if(selected in keep) prefs.getLong("position",0) else 0,prefs.getBoolean("shuffle",false),durable=true)
     }
 
     fun saveOrigin(context: Context, origin: String) {
@@ -48,11 +65,18 @@ object ResumeStore {
     /** Lê do disco e monta os itens pelo MediaStore. Chamar fora da thread principal. */
     fun load(context: Context): Saved? {
         val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-        val ids = prefs.getString("ids", null)?.split(',')?.mapNotNull { it.toLongOrNull() }.orEmpty()
+        val ids = tokens(prefs)
         if (ids.isEmpty()) return null
-        val items = queryItems(context, ids)
+        val local = queryItems(context, ids.mapNotNull { it.toLongOrNull() }).associateBy { it.mediaId }
+        OnlineStore.init(context)
+        val online = OnlineStore.data.value
+        val items = ids.mapNotNull { token ->
+            local[token] ?: OnlineIds.videoId(token)?.let { id ->
+                (online.track(id) ?: OnlineTrack(id, "Música online", "")).toMediaItem()
+            }
+        }
         if (items.isEmpty()) return null
-        val wantedId = ids.getOrNull(prefs.getInt("index", 0))?.toString()
+        val wantedId = ids.getOrNull(prefs.getInt("index", 0))
         val found = items.indexOfFirst { it.mediaId == wantedId }
         val index = if (found < 0) 0 else found
         val position = if (found >= 0) prefs.getLong("position", 0L) else 0L

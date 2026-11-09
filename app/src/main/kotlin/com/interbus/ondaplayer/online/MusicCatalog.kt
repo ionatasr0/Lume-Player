@@ -36,15 +36,40 @@ internal data class CatalogItem(
     val kind: CatalogKind,
     val title: String,
     val description: String,
+    val thumbnail: String? = null,
+    val artist: String = "",
+    val album: String = "",
+    val durationMs: Long = 0L,
 ) {
     fun playerSelection(): YouTubeSelection? = when (kind) {
         CatalogKind.SONG -> YouTubeSelection.parse(id)
         CatalogKind.PLAYLIST -> YouTubeSelection.parse("https://music.youtube.com/playlist?list=${id.removePrefix("VL")}")
         CatalogKind.ALBUM, CatalogKind.ARTIST -> null
     }
+
+    /** A música como item de fila do Onda. Só para [CatalogKind.SONG]. */
+    fun toTrack(): OnlineTrack? = if (kind != CatalogKind.SONG) null else OnlineTrack(
+        videoId = id,
+        title = title,
+        artist = artist.ifBlank { description.substringBefore(" · ").trim() },
+        album = album,
+        durationMs = durationMs,
+        thumbnailUrl = thumbnail,
+    )
 }
 
-internal data class CatalogPage(val items: List<CatalogItem>, val continuation: String?)
+/** Cabeçalho de um álbum, artista ou playlist aberto no catálogo. */
+internal data class CatalogHeader(val title: String, val subtitle: String, val thumbnail: String?, val description: String = "")
+
+/** Uma prateleira da Home ("Em alta", "Lançamentos"…) com o browseId do "ver mais", se houver. */
+internal data class CatalogSection(val title: String, val items: List<CatalogItem>, val browseId: String? = null)
+
+internal data class CatalogPage(
+    val items: List<CatalogItem>,
+    val continuation: String?,
+    val header: CatalogHeader? = null,
+    val sections: List<CatalogSection> = emptyList(),
+)
 
 internal interface CatalogSource : AutoCloseable {
     suspend fun search(query: String, filter: CatalogFilter, continuation: String? = null): CatalogPage
@@ -101,7 +126,17 @@ internal class MusicCatalog(
             continuation = continuation,
             setLogin = false,
         )
-        return parsePage(response)
+        val page = parsePage(response)
+        // Faixas de álbum não trazem capa nem artista próprios: herdam do cabeçalho.
+        val header = page.header ?: return page
+        val headerArtist = header.subtitle.split(" · ").map { it.trim() }.firstOrNull { it.isNotBlank() && !it.any(Char::isDigit) }.orEmpty()
+        return page.copy(items = page.items.map { item ->
+            if (item.kind != CatalogKind.SONG) item else item.copy(
+                thumbnail = item.thumbnail ?: header.thumbnail,
+                artist = item.artist.ifBlank { headerArtist },
+                album = item.album.ifBlank { if (id.startsWith("MPRE")) header.title else "" },
+            )
+        })
     }
 
     private suspend fun prepareGuestSession() {
@@ -125,6 +160,11 @@ internal object CatalogParser {
     private val videoId = Regex("[A-Za-z0-9_-]{11}")
     private val browseId = Regex("[A-Za-z0-9_-]{3,160}")
     private val itemKeys = setOf("musicResponsiveListItemRenderer", "musicTwoRowItemRenderer", "musicCardShelfRenderer")
+    private val headerKeys = setOf("musicResponsiveHeaderRenderer", "musicDetailHeaderRenderer", "musicImmersiveHeaderRenderer", "musicVisualHeaderRenderer", "musicEditablePlaylistDetailHeaderRenderer")
+    private val shelfKeys = setOf("musicCarouselShelfRenderer", "musicShelfRenderer")
+    private val duration = Regex("^(\\d+):(\\d{2})(?::(\\d{2}))?$")
+    private val sizeSuffix = Regex("=w\\d+-h\\d+")
+    private val kindWords = setOf("Música", "Song", "Vídeo", "Video", "Álbum", "Album", "Single", "EP", "Artista", "Artist", "Playlist")
 
     fun parse(json: String): CatalogPage {
         val payload = Json.parseToJsonElement(json) as? JsonObject ?: error("Resposta de catálogo inválida")
@@ -136,7 +176,46 @@ internal object CatalogParser {
             .flatMap { it.objects(setOf("nextContinuationData", "continuationItemRenderer")) }
             .mapNotNull { it.text("continuation") ?: it.obj("continuationEndpoint")?.obj("continuationCommand")?.text("token") }
             .firstOrNull()
-        return CatalogPage(entries, continuation)
+        val header = (payload["header"]?.objects(headerKeys)?.firstOrNull() ?: sections.asSequence().flatMap { it.objects(headerKeys) }.firstOrNull())
+            ?.let(::readHeader)
+        val shelves = sections.asSequence().flatMap { it.objects(shelfKeys) }.mapNotNull(::readShelf).filter { it.items.isNotEmpty() }.toList()
+        return CatalogPage(entries, continuation, header, shelves)
+    }
+
+    private fun readHeader(h: JsonObject): CatalogHeader? {
+        val title = h.obj("title")?.displayText()?.takeIf { it.isNotBlank() } ?: return null
+        val subtitle = listOfNotNull(h.obj("straplineTextOne")?.displayText(), h.obj("subtitle")?.displayText(), h.obj("secondSubtitle")?.displayText())
+            .filter { it.isNotBlank() }.joinToString(" · ")
+        val thumb = h.thumbnailUrl() ?: h.obj("thumbnail")?.thumbnailUrl() ?: h.obj("foregroundThumbnail")?.thumbnailUrl()
+        val description = h.obj("description")?.obj("musicDescriptionShelfRenderer")?.obj("description")?.displayText()
+            ?: h.obj("description")?.displayText().orEmpty()
+        return CatalogHeader(title, subtitle, thumb, description)
+    }
+
+    private fun readShelf(shelf: JsonObject): CatalogSection? {
+        val headerObj = shelf.obj("header")?.obj("musicCarouselShelfBasicHeaderRenderer")
+        val title = headerObj?.obj("title")?.displayText() ?: shelf.obj("title")?.displayText() ?: return null
+        val more = headerObj?.obj("title")?.let { (it["runs"] as? JsonArray)?.firstOrNull() as? JsonObject }
+            ?.obj("navigationEndpoint")?.obj("browseEndpoint")?.text("browseId")
+            ?: headerObj?.obj("moreContentButton")?.obj("buttonRenderer")?.obj("navigationEndpoint")?.obj("browseEndpoint")?.text("browseId")
+        val items = (shelf["contents"] as? JsonArray).orEmpty().asSequence()
+            .flatMap { it.objects(itemKeys) }.mapNotNull(::readItem).distinctBy { it.kind to it.id }.toList()
+        return CatalogSection(title.trim(), items, more)
+    }
+
+    /** A maior miniatura disponível; nas listas o YouTube manda 60×60, então pedimos 544×544. */
+    private fun JsonObject.thumbnailUrl(): String? {
+        val holder = obj("thumbnail")?.obj("musicThumbnailRenderer") ?: obj("thumbnailRenderer")?.obj("musicThumbnailRenderer")
+            ?: obj("musicThumbnailRenderer") ?: obj("croppedSquareThumbnailRenderer")
+        val list = (holder?.obj("thumbnail")?.get("thumbnails") ?: this["thumbnails"]) as? JsonArray ?: return null
+        val url = list.lastOrNull()?.let { (it as? JsonObject)?.text("url") } ?: return null
+        return if (url.contains("googleusercontent.com")) url.replace(sizeSuffix, "=w544-h544") else url
+    }
+
+    private fun parseDuration(text: String?): Long {
+        val m = text?.trim()?.let(duration::find) ?: return 0L
+        val (a, b, c) = m.destructured
+        return if (c.isEmpty()) (a.toLong() * 60 + b.toLong()) * 1000 else ((a.toLong() * 60 + b.toLong()) * 60 + c.toLong()) * 1000
     }
 
     private fun readItem(item: JsonObject): CatalogItem? {
@@ -159,11 +238,26 @@ internal object CatalogParser {
             id.startsWith("UC") || pageType == "MUSIC_PAGE_TYPE_ARTIST" || pageType == "MUSIC_PAGE_TYPE_USER_CHANNEL" -> CatalogKind.ARTIST
             else -> null
         }
-        if (kind != null && id != null) return CatalogItem(id, kind, title, subtitle)
+        val thumb = item.thumbnailUrl()
+        if (kind != null && id != null) return CatalogItem(id, kind, title, subtitle, thumb)
         val song = item.obj("playlistItemData")?.text("videoId")
             ?: endpoint?.obj("watchEndpoint")?.text("videoId")
             ?: item.obj("overlay")?.objects(setOf("watchEndpoint"))?.firstOrNull()?.text("videoId")
-        return song?.takeIf(videoId::matches)?.let { CatalogItem(it, CatalogKind.SONG, title, subtitle) }
+        val valid = song?.takeIf(videoId::matches) ?: return null
+        // Metadados da música: artista (canal UC…), álbum (MPRE…) e duração, quando vierem nas colunas.
+        val subtitleRuns = ((item.obj("subtitle") ?: columns.getOrNull(1))?.get("runs") as? JsonArray).orEmpty().mapNotNull { it as? JsonObject }
+        val parts = subtitleRuns.filter { it.text("text")?.trim().let { t -> !t.isNullOrEmpty() && t != "·" && t != "•" } }
+        val artistRun = parts.firstOrNull { it.obj("navigationEndpoint")?.obj("browseEndpoint")?.text("browseId")?.startsWith("UC") == true }
+        val albumRun = parts.firstOrNull { it.obj("navigationEndpoint")?.obj("browseEndpoint")?.text("browseId")?.startsWith("MPRE") == true }
+        val plain = parts.filter { it.obj("navigationEndpoint") == null }.mapNotNull { it.text("text")?.trim() }
+            .filter { it !in kindWords && !duration.matches(it) && !it.contains("visualiza", true) && !it.contains("views", true) && !it.contains("reprodu", true) }
+        val fixed = (item["fixedColumns"] as? JsonArray).orEmpty().mapNotNull {
+            (it as? JsonObject)?.obj("musicResponsiveListItemFixedColumnRenderer")?.obj("text")?.displayText()
+        }
+        val length = parseDuration(fixed.firstOrNull { duration.matches(it.trim()) } ?: parts.mapNotNull { it.text("text") }.firstOrNull { duration.matches(it.trim()) })
+        val artist = artistRun?.text("text") ?: plain.firstOrNull().orEmpty()
+        val album = albumRun?.text("text") ?: (if (artistRun == null) plain.getOrNull(1) else plain.firstOrNull()).orEmpty()
+        return CatalogItem(valid, CatalogKind.SONG, title, subtitle, thumb, artist.trim(), album.trim(), length)
     }
 
     private fun JsonObject.obj(key: String) = this[key] as? JsonObject

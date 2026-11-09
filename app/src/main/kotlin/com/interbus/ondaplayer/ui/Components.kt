@@ -70,6 +70,13 @@ sealed interface Route {
     data object NavSettings : Route
     data object Search : Route
     data object NewPlaylist : Route
+
+    /** Onda Online: busca no catálogo (com um termo inicial opcional). */
+    data class OnlineSearch(val query: String = "") : Route
+    /** Álbum, artista ou playlist do catálogo online. */
+    data class OnlineBrowse(val id: String, val kind: String, val title: String, val subtitle: String = "", val artUrl: String? = null) : Route
+    /** Favoritas e histórico online. */
+    data object OnlineLibrary : Route
 }
 
 class OndaNav(
@@ -81,7 +88,19 @@ class OndaNav(
     val showInfo: (Track) -> Unit,
     val manageTrack: (Track, List<Pair<String, ()->Unit>>) -> Unit,
     val manageFolder: (com.interbus.ondaplayer.data.Folder) -> Unit,
+    val manageOnline: (com.interbus.ondaplayer.online.OnlineTrack) -> Unit = {},
 )
+
+/** Compartilha o link de uma música online pelo seletor do sistema. */
+fun shareOnline(context: android.content.Context, track: com.interbus.ondaplayer.online.OnlineTrack) {
+    val text = "${track.title} — ${track.artist}\n${com.interbus.ondaplayer.online.OnlineIds.shareUrl(track.videoId)}"
+    val send = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
+        type = "text/plain"
+        putExtra(android.content.Intent.EXTRA_TEXT, text)
+        putExtra(android.content.Intent.EXTRA_SUBJECT, track.title)
+    }
+    runCatching { context.startActivity(android.content.Intent.createChooser(send, "Compartilhar música").addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) }
+}
 
 val LocalNav = staticCompositionLocalOf<OndaNav> { error("sem navegação") }
 

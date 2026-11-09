@@ -79,10 +79,10 @@ fun QueueScreen(lib: Library?, listState: LazyListState = rememberLazyListState(
     val upcomingEntries = order.mapNotNull { idx -> now.queue.getOrNull(idx)?.let { idx to it } }
     val entries=now.playOrder.mapNotNull { idx -> now.queue.getOrNull(idx)?.let { idx to it } }
     val reorderable=upcomingEntries.map { it.second.key }.toSet()
-    val totalMs = upcomingEntries.sumOf { (_, e) -> e.id?.let { lib?.byId?.get(it)?.durationMs } ?: 0L }
+    val totalMs = upcomingEntries.sumOf { (_, e) -> e.id?.let { lib?.byId?.get(it)?.durationMs } ?: e.durationMs }
 
     Box(Modifier.fillMaxSize().background(OndaColors.Bg)) {
-        BlurredBackdrop(now.albumId, now.id ?: 0L, Modifier.fillMaxSize(), radius = 110.dp, alpha = 0.7f)
+        BlurredBackdrop(now.cover, Modifier.fillMaxSize(), radius = 110.dp, alpha = 0.7f)
         Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0f to Color(0x990B0B0A), 0.4f to Color(0xE60B0B0A), 1f to OndaColors.Bg)))
 
         val onReorder: (Int, Int, List<String>) -> Unit = { from, to, expected ->
@@ -113,7 +113,7 @@ fun QueueScreen(lib: Library?, listState: LazyListState = rememberLazyListState(
                         Modifier.fillMaxWidth().height(72.dp).clip(RoundedCornerShape(22.dp)).background(Color(0x1FFFFFFF)).padding(start = 10.dp, end = 14.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Cover(now.albumId, Modifier.size(52.dp), RoundedCornerShape(14.dp), now.id ?: 0L)
+                        Cover(now.cover, Modifier.size(52.dp), RoundedCornerShape(14.dp))
                         Column(Modifier.weight(1f).padding(start = 12.dp)) {
                             Text("TOCANDO AGORA", style = OndaType.Label.copy(fontSize = OndaType.Tiny.fontSize * 0.92f, color = Color(0xC7FFFFFF)))
                             Text(now.title, style = OndaType.Body, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -167,7 +167,7 @@ fun QueueScreen(lib: Library?, listState: LazyListState = rememberLazyListState(
                 Modifier.fillMaxWidth().height(80.dp).clip(RoundedCornerShape(22.dp)).background(Color(0x1FFFFFFF)).padding(start = 12.dp, end = 16.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Cover(now.albumId, Modifier.size(56.dp), RoundedCornerShape(14.dp), now.id ?: 0L)
+                Cover(now.cover, Modifier.size(56.dp), RoundedCornerShape(14.dp))
                 Column(Modifier.weight(1f).padding(start = 14.dp)) {
                     Text("TOCANDO AGORA", style = OndaType.Label.copy(fontSize = OndaType.Tiny.fontSize * 0.92f, color = Color(0xC7FFFFFF)))
                     Text(now.title, style = OndaType.Body.copy(fontSize = OndaType.Body.fontSize * 1.07f), maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -380,7 +380,7 @@ private fun QueueRow(
         Row(Modifier.weight(1f).fillMaxHeight()
             .then(if(playable) Modifier.combinedClickable(onClick = onClick, onLongClickLabel = "Tocar a seguir", onLongClick = onLongClick) else Modifier),
             verticalAlignment = Alignment.CenterVertically) {
-            Cover(entry.albumId, Modifier.size(48.dp), RoundedCornerShape(12.dp), entry.id ?: 0L)
+            Cover(entry.cover, Modifier.size(48.dp), RoundedCornerShape(12.dp))
             Column(Modifier.weight(1f).padding(start = 12.dp)) {
                 Text(entry.title, style = OndaType.Body, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(entry.artist, style = OndaType.Tiny, maxLines = 1, overflow = TextOverflow.Ellipsis)

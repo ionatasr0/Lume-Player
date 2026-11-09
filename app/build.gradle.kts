@@ -11,8 +11,8 @@ android {
         applicationId = "com.interbus.ondaplayer.online"
         minSdk = 26
         targetSdk = 36
-        versionCode = 2
-        versionName = "0.2.0-catalog"
+        versionCode = 3
+        versionName = "0.3.0-player"
     }
 
     signingConfigs {

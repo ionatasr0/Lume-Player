@@ -1,9 +1,9 @@
 name: Verificar Onda Online
 on:
   push:
-    branches: [codex/onda-online-catalogo]
+    branches: [codex/onda-online-catalogo, claude/onda-online-player-nativo]
   pull_request:
-    branches: [codex/onda-online-youtube]
+    branches: [codex/onda-online-youtube, codex/onda-online-catalogo]
   workflow_dispatch:
 
 permissions:
@@ -16,7 +16,7 @@ concurrency:
 
 jobs:
   validate:
-    if: github.event_name != 'pull_request' || github.head_ref == 'codex/onda-online-catalogo'
+    if: github.event_name != 'pull_request' || startsWith(github.head_ref, 'codex/onda-online') || startsWith(github.head_ref, 'claude/onda-online')
     runs-on: ubuntu-latest
     timeout-minutes: 30
     env:
@@ -39,7 +39,7 @@ jobs:
         run: ./gradlew --no-daemon :app:testDebugUnitTest :app:lintDebug :app:assembleDebug
       - name: Verificar APK assinado
         run: |
-          apk="Onda-Online-Catalogo-${TARGET_SHA::7}.apk"
+          apk="Onda-Online-${TARGET_SHA::7}.apk"
           cp app/build/outputs/apk/debug/app-debug.apk "$apk"
           python3 tools/verify-online-apk.py "$apk"
       - name: Consultar catálogo público
@@ -47,7 +47,7 @@ jobs:
         env:
           ONDA_CATALOG_LIVE: '1'
         run: |
-          if ! ./gradlew --no-daemon :app:testDebugUnitTest --tests '*CatalogLiveTest' --tests '*CatalogLiveScreenTest'; then
+          if ! ./gradlew --no-daemon :app:testDebugUnitTest --tests '*CatalogLiveTest' --tests '*CatalogLiveScreenTest' --tests '*StreamLiveTest'; then
             python3 - <<'PYTHON'
           from pathlib import Path
           import re
@@ -68,7 +68,7 @@ jobs:
           from pathlib import Path
           import xml.etree.ElementTree as ET
           path = Path("app/build/test-results/testDebugUnitTest")
-          for name in ("CatalogLiveTest", "CatalogLiveScreenTest"):
+          for name in ("CatalogLiveTest", "CatalogLiveScreenTest", "StreamLiveTest"):
               report = path / f"TEST-com.interbus.ondaplayer.online.{name}.xml"
               suite = ET.parse(report).getroot()
               assert suite.attrib["tests"] == "1" and all(
@@ -83,12 +83,12 @@ jobs:
         if: success() && github.event.repository.private && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
         run: |
           set -euo pipefail
-          tag="apk-onda-online-catalogo-${TARGET_SHA::7}"
-          apk="Onda-Online-Catalogo-${TARGET_SHA::7}"
+          tag="apk-onda-online-${TARGET_SHA::7}"
+          apk="Onda-Online-${TARGET_SHA::7}"
           if gh release view "$tag" --repo "$GITHUB_REPOSITORY" --json tagName >/dev/null 2>&1; then
             echo "O APK deste commit já foi publicado."
           else
-            gh release create "$tag" "$apk.apk" "$apk.sha256" "$apk.certificate.txt" --repo "$GITHUB_REPOSITORY" --target "$TARGET_SHA" --prerelease --title "Onda Online · Catálogo · ${TARGET_SHA::7}" --notes "Build privado para teste. Fonte correspondente nesta revisão. Avisos das dependências incluídos no APK."
+            gh release create "$tag" "$apk.apk" "$apk.sha256" "$apk.certificate.txt" --repo "$GITHUB_REPOSITORY" --target "$TARGET_SHA" --prerelease --title "Onda Online · Player nativo · ${TARGET_SHA::7}" --notes "Build privado para teste. Fonte correspondente nesta revisão. Avisos das dependências incluídos no APK."
           fi
       - name: Registrar resultado
         if: always()

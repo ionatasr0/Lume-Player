@@ -75,6 +75,9 @@ fun OndaApp(onRequestPermission: () -> Unit) {
     val fileActions=remember { FileActions() }
     var managedTrack by remember { mutableStateOf<com.interbus.ondaplayer.data.Track?>(null) }
     var managedFolder by remember { mutableStateOf<com.interbus.ondaplayer.data.Folder?>(null) }
+    var managedOnline by remember { mutableStateOf<com.interbus.ondaplayer.online.OnlineTrack?>(null) }
+    // Sem permissão de músicas locais, o usuário pode seguir só com o Onda Online.
+    var onlineOnly by rememberSaveable { mutableStateOf(false) }
     var managedExtras by remember { mutableStateOf<List<Pair<String,()->Unit>>>(emptyList()) }
 
     androidx.compose.runtime.LaunchedEffect(Unit) {
@@ -112,7 +115,28 @@ fun OndaApp(onRequestPermission: () -> Unit) {
             showInfo = { t -> infoTrack = t },
             manageTrack = { t, extra -> managedTrack=t;managedExtras=extra },
             manageFolder = { f -> managedFolder=f },
+            manageOnline = { t -> managedOnline = t },
         )
+    }
+
+    // Link do YouTube/YouTube Music compartilhado com o Onda (ou colado na busca): toca no player nativo.
+    val pendingLink = Playback.pendingOnlineLink
+    androidx.compose.runtime.LaunchedEffect(pendingLink, Playback.controller) {
+        val raw = pendingLink ?: return@LaunchedEffect
+        if (Playback.controller == null) return@LaunchedEffect
+        Playback.pendingOnlineLink = null
+        val link = com.interbus.ondaplayer.online.YouTubeSelection.parse(raw) ?: return@LaunchedEffect
+        val videoId = link.videoId
+        if (videoId != null) {
+            val known = com.interbus.ondaplayer.data.OnlineStore.data.value.track(videoId)
+            val track = known ?: runCatching { com.interbus.ondaplayer.online.OnlineDataSources.resolver.resolve(videoId) }.getOrNull()?.let {
+                com.interbus.ondaplayer.online.OnlineTrack(videoId, it.title ?: "Música online", it.artist?.removeSuffix(" - Topic").orEmpty(), durationMs = it.durationMs)
+            } ?: com.interbus.ondaplayer.online.OnlineTrack(videoId, "Música online", "")
+            Playback.playOnline(listOf(track), 0, from = "Link compartilhado")
+            playerOpen = true
+        } else if (link.playlistId != null) {
+            nav.open(Route.OnlineBrowse("VL${link.playlistId}", com.interbus.ondaplayer.online.CatalogKind.PLAYLIST.name, "Playlist"))
+        }
     }
 
     BackHandler(enabled = queueOpen || playerOpen || stack.isNotEmpty() || tab != OndaTab.Inicio) {
@@ -144,7 +168,7 @@ fun OndaApp(onRequestPermission: () -> Unit) {
     val hasMusic = Playback.now != null
     val top = stack.lastOrNull()
     val showNav = top !is Route.Labs && top !is Route.Mix && top !is Route.NavSettings && top !is Route.Search &&
-        top !is Route.PlaylistOrder && top !is Route.NewPlaylist
+        top !is Route.PlaylistOrder && top !is Route.NewPlaylist && top !is Route.OnlineSearch
 
     // Deitado, a tela tem pouca altura: a barra vai para a lateral esquerda e o miniplayer flutua
     // no canto direito, em vez de empilhar barra + miniplayer embaixo como no celular de pé.
@@ -163,11 +187,12 @@ fun OndaApp(onRequestPermission: () -> Unit) {
 
     CompositionLocalProvider(LocalNav provides nav, LocalBottomSpace provides bottomSpace, LocalFileActions provides fileActions, LocalLandscape provides landscape) {
         Box(Modifier.fillMaxSize().background(OndaColors.Bg)) {
-            when (val s = libState) {
+            val shown: LibraryState = if (libState is LibraryState.NoPermission && onlineOnly) LibraryState.Ready(remember { com.interbus.ondaplayer.data.Library(emptyList()) }) else libState
+            when (val s = shown) {
                 LibraryState.Loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     CircularProgressIndicator(color = OndaColors.Accent)
                 }
-                LibraryState.NoPermission -> PermissionScreen(onRequestPermission)
+                LibraryState.NoPermission -> PermissionScreen(onRequestPermission, onOnlineOnly = { onlineOnly = true; chosenTab = OndaTab.Online })
                 is LibraryState.Ready -> Box(
                     Modifier.fillMaxSize().then(if (landscape) Modifier.windowInsetsPadding(sideInsets).padding(start = railSpace) else Modifier),
                 ) {
@@ -204,7 +229,11 @@ fun OndaApp(onRequestPermission: () -> Unit) {
                             Route.NavSettings -> NavSettingsScreen()
                             Route.Search -> SearchScreen(lib)
                             Route.NewPlaylist -> NewPlaylistScreen(lib)
+                            is Route.OnlineSearch -> OnlineSearchScreen(key.query)
+                            is Route.OnlineBrowse -> OnlineBrowseScreen(key)
+                            Route.OnlineLibrary -> OnlineLibraryScreen()
                             OndaTab.Inicio -> HomeScreen(lib, user)
+                            OndaTab.Online -> OnlineHomeScreen()
                             OndaTab.Pastas -> FoldersScreen(lib, user)
                             OndaTab.Albuns -> AlbumsScreen(lib)
                             OndaTab.Artistas -> ArtistsScreen(lib, user)
@@ -285,6 +314,7 @@ fun OndaApp(onRequestPermission: () -> Unit) {
 
             managedTrack?.let { t -> TrackManagementDialog(t,managedExtras) { managedTrack=null } }
             managedFolder?.let { f -> FolderManagementDialog(f) { managedFolder=null } }
+            managedOnline?.let { t -> OnlineTrackDialog(t) { managedOnline = null } }
             FileActionsHost(fileActions) { managedTrack=null;managedFolder=null }
             infoTrack?.let { t -> TrackInfoSheet(t) { infoTrack = null } }
         }
@@ -293,7 +323,7 @@ fun OndaApp(onRequestPermission: () -> Unit) {
 }
 
 @Composable
-private fun PermissionScreen(onRequest: () -> Unit) {
+private fun PermissionScreen(onRequest: () -> Unit, onOnlineOnly: () -> Unit) {
     Column(
         Modifier.fillMaxSize().padding(32.dp),
         verticalArrangement = androidx.compose.foundation.layout.Arrangement.Center,
@@ -308,6 +338,7 @@ private fun PermissionScreen(onRequest: () -> Unit) {
             modifier = Modifier.padding(top = 12.dp),
         )
         PillButton("Permitir acesso às músicas", null, onRequest, Modifier.padding(top = 28.dp), background = OndaColors.Accent, content = OndaColors.AccentInk)
+        PillButton("Continuar só com o Onda Online", OndaIcons.Globe, onOnlineOnly, Modifier.padding(top = 12.dp), background = Color.Transparent, content = OndaColors.Soft)
     }
 }
 

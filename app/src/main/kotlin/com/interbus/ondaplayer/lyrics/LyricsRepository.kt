@@ -23,6 +23,8 @@ object LyricsRepository {
     private lateinit var prefs: SharedPreferences
     private val cache = object : android.util.LruCache<Long, Lyrics>(64) {}
     private val missing = HashSet<Long>()
+    private val onlineCache = object : android.util.LruCache<String, Lyrics>(64) {}
+    private val onlineMissing = HashSet<String>()
 
     fun init(context: Context) {
         if (!::prefs.isInitialized) prefs = context.applicationContext.getSharedPreferences("onda_lyrics", Context.MODE_PRIVATE)
@@ -38,6 +40,22 @@ object LyricsRepository {
         }
         val found = runCatching { find(context, track) }.getOrNull()?.takeIf { !it.isEmpty }
         if (found != null) cache.put(track.id, found) else synchronized(missing) { missing += track.id }
+        found
+    }
+
+    fun peekOnline(videoId: String): Lyrics? = onlineCache.get(videoId)
+
+    /**
+     * Letra para música online: busca no LRCLIB (base aberta de letras sincronizadas) por título,
+     * artista e duração. Quando não há, lembra que não há para não consultar de novo.
+     */
+    suspend fun loadOnline(track: com.interbus.ondaplayer.online.OnlineTrack, force: Boolean = false): Lyrics? = withContext(Dispatchers.IO) {
+        if (!force) {
+            onlineCache.get(track.videoId)?.let { return@withContext it }
+            synchronized(onlineMissing) { if (track.videoId in onlineMissing) return@withContext null }
+        }
+        val found = runCatching { OnlineLyrics.fetch(track) }.getOrNull()?.takeIf { !it.isEmpty }
+        if (found != null) onlineCache.put(track.videoId, found) else synchronized(onlineMissing) { onlineMissing += track.videoId }
         found
     }
 
@@ -141,5 +159,56 @@ object LyricsRepository {
             out.write(buf, 0, n)
         }
         return out.toByteArray()
+    }
+}
+
+/** Consulta o LRCLIB (lrclib.net): primeiro a busca exata, depois a livre. */
+internal object OnlineLyrics {
+    private const val BASE = "https://lrclib.net/api"
+
+    fun fetch(track: com.interbus.ondaplayer.online.OnlineTrack): Lyrics? {
+        val title = track.title.trim()
+        val artist = cleanArtist(track.artist)
+        if (title.isEmpty()) return null
+        val exact = buildString {
+            append("$BASE/get?track_name=").append(enc(title)).append("&artist_name=").append(enc(artist))
+            if (track.durationMs > 0) append("&duration=").append(track.durationMs / 1000)
+        }
+        get(exact)?.let { obj -> lyricsOf(org.json.JSONObject(obj))?.let { return it } }
+        val search = "$BASE/search?track_name=${enc(title)}&artist_name=${enc(artist)}"
+        val results = get(search)?.let { runCatching { org.json.JSONArray(it) }.getOrNull() } ?: return null
+        var plainOnly: Lyrics? = null
+        for (i in 0 until results.length()) {
+            val candidate = lyricsOf(results.getJSONObject(i)) ?: continue
+            if (candidate.isSynced) return candidate
+            if (plainOnly == null) plainOnly = candidate
+        }
+        return plainOnly
+    }
+
+    private fun lyricsOf(o: org.json.JSONObject): Lyrics? {
+        if (o.optBoolean("instrumental")) return null
+        val synced = o.optString("syncedLyrics").takeIf { it.isNotBlank() && it != "null" }
+        val plain = o.optString("plainLyrics").takeIf { it.isNotBlank() && it != "null" }
+        val text = synced ?: plain ?: return null
+        return LrcParser.parse(text, "Letra do LRCLIB")
+    }
+
+    /** "Artista - Topic" e listas de artistas atrapalham a busca. */
+    private fun cleanArtist(raw: String): String = raw.removeSuffix(" - Topic").substringBefore(",").substringBefore(" & ").trim()
+
+    private fun enc(v: String) = java.net.URLEncoder.encode(v, "UTF-8")
+
+    private fun get(url: String): String? {
+        val connection = java.net.URL(url).openConnection() as java.net.HttpURLConnection
+        connection.connectTimeout = 8000
+        connection.readTimeout = 10000
+        connection.setRequestProperty("Lrclib-Client", "OndaPlayer (https://github.com/ionatasr0/onda-player)")
+        connection.setRequestProperty("Accept", "application/json")
+        return try {
+            if (connection.responseCode != 200) null else connection.inputStream.bufferedReader().use { it.readText() }
+        } finally {
+            connection.disconnect()
+        }
     }
 }
