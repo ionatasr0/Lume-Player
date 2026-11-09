@@ -97,7 +97,7 @@ jobs:
           arch: x86_64
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -no-snapshot
-          script: ./gradlew --no-daemon :app:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=com.interbus.ondaplayer.online.NativeOnlinePlaybackTest
+          script: bash tools/run-native-online-test.sh
       - name: Verificar execução instrumentada
         id: androidverify
         if: ${{ !cancelled() && steps.android.outcome == 'success' }}
@@ -128,7 +128,7 @@ jobs:
           suites = []
           for report in reports:
               root = ET.parse(report).getroot()
-              if not any(word in root.attrib.get("name", "") for word in ("Live", "NativeOnline")):
+              if "androidTest-results" not in str(report) and not any(word in root.attrib.get("name", "") for word in ("Live", "NativeOnline")):
                   continue
               cases = []
               for case in root.iter("testcase"):
@@ -139,7 +139,9 @@ jobs:
               metrics = [line for line in (root.findtext("system-out") or "").splitlines()
                   if line.startswith(("ONDA_LIVE ", "ONDA_LIVE_STREAM", "ONDA_ANDROID"))]
               suites.append({"name": root.attrib.get("name"), "cases": cases, "metrics": metrics})
-          out = {"commit": os.environ["TARGET_SHA"], "network": os.environ["LIVE"], "android": os.environ["ANDROID"], "suites": suites}
+          native = Path("onda-native-diagnostics.json")
+          out = {"commit": os.environ["TARGET_SHA"], "network": os.environ["LIVE"], "android": os.environ["ANDROID"], "suites": suites,
+              "nativeDetails": json.loads(native.read_text()) if native.exists() else None}
           Path(f"Onda-Online-{os.environ['TARGET_SHA'][:7]}.diagnostics.json").write_text(json.dumps(out, indent=2))
           PYTHON
           gh release upload "apk-onda-online-${TARGET_SHA::7}" "Onda-Online-${TARGET_SHA::7}.diagnostics.json" --repo "$GITHUB_REPOSITORY" --clobber
