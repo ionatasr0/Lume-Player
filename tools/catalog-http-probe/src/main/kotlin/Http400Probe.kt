@@ -88,7 +88,10 @@ private fun client(label: String, encodeDefaults: Boolean, explicitNulls: Boolea
     engine {
         config {
             addNetworkInterceptor { chain ->
-                val request = chain.request()
+                val original = chain.request()
+                val request = if (label == "gl-only-header-control" && original.url.encodedPath == "/youtubei/v1/search") {
+                    original.newBuilder().header("Accept-Language", "en").build()
+                } else original
                 val isSearch = request.url.host in setOf("music.youtube.com", "www.youtube.com") &&
                     request.url.encodedPath == "/youtubei/v1/search"
                 if (isSearch) printRequest(label, request)
@@ -155,6 +158,7 @@ private suspend fun onda(label: String, encodeDefaults: Boolean, explicitNulls: 
 fun main() = runBlocking {
     direct("baseline", true, false, locale = YouTubeLocale(gl = "", hl = "en"))
     direct("gl-only", true, false, locale = YouTubeLocale(gl = "US", hl = "en"))
+    direct("gl-only-header-control", true, false, locale = YouTubeLocale(gl = "US", hl = "en"))
     direct("hl-only", true, false, locale = YouTubeLocale(gl = "", hl = "pt-BR"))
     direct("br-gl-only", true, false, locale = YouTubeLocale(gl = "BR", hl = "en"))
 }
