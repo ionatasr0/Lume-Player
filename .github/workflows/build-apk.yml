@@ -2,6 +2,8 @@ name: Verificar Onda Online
 on:
   push:
     branches: [codex/onda-online-catalogo]
+  pull_request:
+    branches: [codex/onda-online-youtube]
   workflow_dispatch:
 
 permissions:
@@ -14,6 +16,7 @@ concurrency:
 
 jobs:
   validate:
+    if: github.event_name != 'pull_request' || github.head_ref == 'codex/onda-online-catalogo'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     env:
