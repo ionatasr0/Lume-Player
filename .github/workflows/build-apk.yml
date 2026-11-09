@@ -42,6 +42,15 @@ jobs:
           apk="Onda-Online-${TARGET_SHA::7}.apk"
           cp app/build/outputs/apk/debug/app-debug.apk "$apk"
           python3 tools/verify-online-apk.py "$apk"
+      - name: Guardar APK aprovado na compilação para diagnóstico
+        uses: actions/upload-artifact@v4
+        with:
+          name: Onda-Online-${{ env.TARGET_SHA }}
+          path: |
+            Onda-Online-*.apk
+            Onda-Online-*.sha256
+            Onda-Online-*.certificate.txt
+          if-no-files-found: error
       - name: Consultar catálogo público
         id: live
         env:
@@ -53,7 +62,7 @@ jobs:
           import re
           import xml.etree.ElementTree as ET
           reports = Path("app/build/test-results/testDebugUnitTest")
-          for report in reports.glob("TEST-*CatalogLive*Test.xml"):
+          for report in reports.glob("TEST-*Live*Test.xml"):
               for failure in ET.parse(report).iter("failure"):
                   stack = (failure.text or "").splitlines()
                   print("Catalog failure:", failure.attrib.get("type"))
@@ -71,12 +80,16 @@ jobs:
           for name in ("CatalogLiveTest", "CatalogLiveScreenTest", "StreamLiveTest"):
               report = path / f"TEST-com.interbus.ondaplayer.online.{name}.xml"
               suite = ET.parse(report).getroot()
-              assert suite.attrib["tests"] == "1" and all(
-                  suite.attrib[key] == "0" for key in ("failures", "errors", "skipped")
+              expected = 3 if name == "StreamLiveTest" else 1
+              assert int(suite.attrib["tests"]) == expected and all(
+                  suite.attrib[key] == "0" for key in ("failures", "errors")
               ), suite.attrib
-              print(f"{name}: 1 teste real aprovado")
+              skipped = [case for case in suite.findall("testcase") if case.find("skipped") is not None]
+              assert not skipped or (name == "StreamLiveTest" and len(skipped) == 1 and
+                  skipped[0].attrib["name"] == "iriasTransfersAudioAndSeeksWhenPresentInPublicCatalog"), suite.attrib
+              print(f"{name}: {expected - len(skipped)} teste(s) real(is) aprovado(s); indisponíveis={len(skipped)}")
               for line in (suite.findtext("system-out") or "").splitlines():
-                  if line.startswith("ONDA_LIVE "):
+                  if line.startswith(("ONDA_LIVE ", "ONDA_LIVE_STREAM")):
                       print(line)
           PYTHON
       - name: Disponibilizar APK de teste no repositório privado

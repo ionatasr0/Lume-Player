@@ -40,7 +40,6 @@ import com.interbus.ondaplayer.online.OnlineDataSources
 import com.interbus.ondaplayer.online.OnlineIds
 import com.interbus.ondaplayer.online.OnlineTrack
 import androidx.media3.datasource.HttpDataSource
-import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import com.interbus.ondaplayer.data.albumArtUri
 import com.interbus.ondaplayer.engine.OndaEngine
 import com.interbus.ondaplayer.engine.allowsSystemDecoderFallback
@@ -52,6 +51,8 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.Job
+import com.interbus.ondaplayer.online.OnlineDiagnostics
 import kotlin.random.Random
 
 /** Serviço de reprodução: ExoPlayer + MediaSession, efeitos do Onda Labs, notificação e retomada. */
@@ -62,8 +63,9 @@ class PlaybackService : MediaSessionService() {
     private lateinit var shuffleController: FreshShuffleController
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private var lastSave = 0L
-    /** Item online que já ganhou uma segunda chance depois de um stream expirado. */
-    private var retriedOnline: String? = null
+    private var retryOnline: Job? = null
+    private var retryItem: String? = null
+    private var onlineAttempts = 0
 
     companion object {
         /** O player vive no mesmo processo da interface: usado para reordenar a fila no aleatório. */
@@ -123,7 +125,7 @@ class PlaybackService : MediaSessionService() {
         // Um único ExoPlayer para as duas origens: content:// (motor local, FLAC do Onda incluído)
         // e onda-online:// (stream resolvido na hora). A fila mistura as duas sem trocar de motor.
         player = ExoPlayer.Builder(this, OndaRenderersFactory(this))
-            .setMediaSourceFactory(DefaultMediaSourceFactory(this).setDataSourceFactory(OnlineDataSources.factory(this)))
+            .setMediaSourceFactory(OnlineDataSources.mediaSourceFactory(this))
             .setAudioAttributes(attributes, true)
             .setHandleAudioBecomingNoisy(true)
             .setWakeMode(C.WAKE_MODE_LOCAL)
@@ -140,17 +142,26 @@ class PlaybackService : MediaSessionService() {
                 val current = player.currentMediaItem
                 val onlineId = OnlineIds.videoId(current?.mediaId)
                 if (onlineId != null) {
-                    // Stream online: a URL expira ou o servidor recusa (403/410). Esquece a URL
-                    // guardada e tenta uma vez mais a partir da mesma posição.
-                    OnlineDataSources.forget(current?.localConfiguration?.uri)
-                    val http = error.cause as? HttpDataSource.InvalidResponseCodeException
-                    val recoverable = http == null || http.responseCode in setOf(403, 410, 429, 500, 502, 503)
-                    if (recoverable && retriedOnline != onlineId) {
-                        retriedOnline = onlineId
-                        val pos = player.currentPosition
+                    retryOnline?.cancel()
+                    if (retryItem != onlineId) { retryItem = onlineId; onlineAttempts = 0 }
+                    val recovery = onlineRetry(error, onlineAttempts)
+                    val http = error.onlineCauses().filterIsInstance<HttpDataSource.InvalidResponseCodeException>().firstOrNull()
+                    OnlineDiagnostics.record(onlineId, category = if (recovery == null) "TERMINAL" else "RETRY",
+                        http = http?.responseCode, attempt = onlineAttempts)
+                    if (recovery == null) return
+                    onlineAttempts++
+                    // HTTP rejection is invalidated atomically by the source that owns the rejected URL.
+                    if (recovery.renew && http == null) OnlineDataSources.forget(current?.localConfiguration?.uri, recovery.excludeClient)
+                    val index = player.currentMediaItemIndex
+                    val pos = player.currentPosition
+                    val shouldPlay = player.playWhenReady
+                    retryOnline = scope.launch {
+                        delay(recovery.delayMs)
+                        if (player.currentMediaItem != current || player.currentMediaItemIndex != index ||
+                            player.currentPosition != pos || player.playerError != error || player.playWhenReady != shouldPlay) return@launch
+                        player.seekTo(index, pos)
                         player.prepare()
-                        player.seekTo(pos)
-                        player.play()
+                        player.playWhenReady = shouldPlay
                     }
                     return
                 }
@@ -168,7 +179,11 @@ class PlaybackService : MediaSessionService() {
 
             override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
                 player.volume = 1f
-                retriedOnline = null
+                retryOnline?.cancel()
+                if (retryItem != OnlineIds.videoId(mediaItem?.mediaId)) {
+                    retryItem = OnlineIds.videoId(mediaItem?.mediaId)
+                    onlineAttempts = 0
+                }
                 if(!updatingReferences) {
                     mediaItem?.mediaId?.toLongOrNull()?.let { UserStore.markPlayed(it) }
                     OnlineIds.videoId(mediaItem?.mediaId)?.let { id ->
