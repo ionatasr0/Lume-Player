@@ -1,19 +1,18 @@
 plugins {
     id("com.android.application")
-    id("org.jetbrains.kotlin.android")
     id("org.jetbrains.kotlin.plugin.compose")
 }
 
 android {
     namespace = "com.interbus.ondaplayer"
-    compileSdk = 36
+    compileSdk = 37
 
     defaultConfig {
         applicationId = "com.interbus.ondaplayer.online"
         minSdk = 26
         targetSdk = 36
-        versionCode = 1
-        versionName = "0.1.0-online"
+        versionCode = 2
+        versionName = "0.2.0-catalog"
     }
 
     signingConfigs {
@@ -43,11 +42,9 @@ android {
     lint { abortOnError = true }
 }
 
-kotlin {
-    compilerOptions { jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17) }
-}
-
 dependencies {
+    implementation("com.github.MetrolistGroup.innertubex:innertubex:v0.11.6")
+    implementation("io.ktor:ktor-client-okhttp:3.6.0")
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.robolectric:robolectric:4.16")
     testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.10.2")

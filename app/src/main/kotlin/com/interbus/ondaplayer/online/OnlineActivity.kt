@@ -29,14 +29,10 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -52,10 +48,12 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
+import androidx.lifecycle.lifecycleScope
 import com.interbus.ondaplayer.ui.OndaTheme
 import com.interbus.ondaplayer.ui.OndaType
 
 class OnlineActivity : ComponentActivity() {
+    private val catalog by lazy { CatalogState(lifecycleScope) }
     private var input by mutableStateOf("")
     private var selection by mutableStateOf<YouTubeSelection?>(null)
     private var foreground by mutableStateOf(false)
@@ -119,11 +117,20 @@ class OnlineActivity : ComponentActivity() {
 
     private fun openInput() {
         val target = YouTubeSelection.parse(input)
-        closeFullscreen()
         invalidLink = target == null
+        if (target != null) showSelection(target)
+    }
+
+    private fun showSelection(target: YouTubeSelection) {
+        closeFullscreen()
         loadError = null
         selection = target
         playerGeneration++
+    }
+
+    override fun onDestroy() {
+        catalog.close()
+        super.onDestroy()
     }
 
     private fun clearSelection() {
@@ -135,38 +142,24 @@ class OnlineActivity : ComponentActivity() {
     @Composable
     private fun OnlineScreen() {
         val target = selection
-        BackHandler(enabled = target != null) {
-            if (fullscreenView != null) closeFullscreen() else clearSelection()
+        BackHandler(enabled = target != null || catalog.detail != null) {
+            when {
+                fullscreenView != null -> closeFullscreen()
+                target != null -> clearSelection()
+                else -> catalog.closeDetail()
+            }
         }
         Surface(modifier = Modifier.fillMaxSize()) {
             if (target == null) {
-                Column(
-                    modifier = Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)
-                        .imePadding().verticalScroll(rememberScrollState()).padding(24.dp),
-                    verticalArrangement = Arrangement.spacedBy(16.dp),
-                ) {
-                    Text("Onda Online", style = OndaType.Display)
-                    Text("Abra um vídeo ou uma playlist do YouTube.", style = OndaType.Body)
-                    OutlinedTextField(
-                        value = input,
-                        onValueChange = { input = it.take(4096); invalidLink = false },
-                        modifier = Modifier.fillMaxWidth(),
-                        label = { Text("Link ou ID do vídeo") },
-                        singleLine = true,
-                        isError = invalidLink,
-                        supportingText = {
-                            Text(if (invalidLink) "Confira se o link é de um vídeo ou playlist do YouTube."
-                            else "Você também pode compartilhar um link com o Onda Online.")
-                        },
-                    )
-                    Button(onClick = ::openInput, enabled = input.isNotBlank()) { Text("Abrir link") }
-                    TextButton(onClick = {
-                        val query = input.trim()
-                        val url = if (query.isEmpty()) "https://www.youtube.com/"
-                        else "https://www.youtube.com/results?search_query=" + Uri.encode(query)
-                        openExternal(Uri.parse(url))
-                    }) { Text("Buscar no YouTube") }
-                }
+                CatalogScreen(
+                    state = catalog,
+                    input = input,
+                    invalidLink = invalidLink,
+                    onInputChange = { input = it.take(4096); invalidLink = false },
+                    onOpenLink = ::openInput,
+                    onPlay = ::showSelection,
+                    modifier = Modifier.windowInsetsPadding(WindowInsets.safeDrawing),
+                )
             } else {
                 Column(modifier = Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
                     Row(

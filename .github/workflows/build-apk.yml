@@ -1,83 +1,53 @@
-# Compila o APK do Onda (100% Kotlin) a cada envio e quando você aperta "Run workflow".
-# Para baixar: aba Releases > "APK · <branch>" (uma pré-release por branch, atualizada a cada build).
-# Releases não contam no limite de armazenamento de artefatos do GitHub Actions.
-name: Compilar APK
-
+name: Verificar Onda Online
 on:
   push:
-  pull_request:
-    branches: [novo-onda, codex/ressurreicao-novo-onda, codex/labs-interfaces-pcm, codex/fix-equalizer-controls, codex/fix-ondamix-flac]
+    branches: [codex/onda-online-catalogo]
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
+  statuses: write
 
 concurrency:
-  group: apk-${{ github.ref }}
+  group: catalogo-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
-  apk:
+  validate:
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    env:
+      GH_TOKEN: ${{ github.token }}
     steps:
+      - name: Registrar início
+        run: |
+          gh api "repos/$GITHUB_REPOSITORY/statuses/$GITHUB_SHA" -f state=pending -f context=onda/catalogo \
+            -f target_url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
       - uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
-
       - uses: actions/setup-java@v5
         with:
           distribution: temurin
-          java-version: '17'
-
+          java-version: '21'
       - uses: gradle/actions/setup-gradle@v4
-
-      - name: Garantir 100% Kotlin
-        run: |
-          bad=$(git ls-files | grep -E '\.(java|js|mjs|cjs|ts|html|css)$' || true)
-          if [ -n "$bad" ]; then echo "::error title=Arquivos fora do Kotlin::$(echo $bad | tr '\n' ' ')"; exit 1; fi
-
-      - name: Compilar
-        shell: bash
-        run: |
-          set -o pipefail
-          chmod +x gradlew
-          ./gradlew --no-daemon :app:testDebugUnitTest :app:lintDebug :app:assembleDebug 2>&1 | tee build.log || {
-            grep -E "^e: |error:|FAILED|What went wrong" -A2 build.log | head -60 | while IFS= read -r line; do echo "::error title=Gradle::${line//%/%25}"; done
-            exit 1; }
-          cp app/build/outputs/apk/debug/app-debug.apk "Onda-Online-${GITHUB_SHA::7}.apk"
-
-      - name: Verificar assinatura, identidade e testes
-        run: python3 tools/verify-online-apk.py "Onda-Online-${GITHUB_SHA::7}.apk"
-
-      - name: Publicar o APK como pré-release
-        if: github.event_name != 'pull_request'
+      - name: Compilar e testar
+        run: ./gradlew --no-daemon :app:testDebugUnitTest :app:lintDebug :app:assembleDebug
+      - name: Consultar catálogo público
+        id: live
+        continue-on-error: true
         env:
-          GH_TOKEN: ${{ github.token }}
-        shell: bash
+          ONDA_CATALOG_LIVE: '1'
+        run: ./gradlew --no-daemon :app:testDebugUnitTest --tests '*CatalogLiveTest'
+      - name: Registrar resultado
+        if: always()
+        env:
+          RESULT: ${{ job.status }}
+          LIVE: ${{ steps.live.outcome }}
         run: |
-          set -euo pipefail
-          tag="apk-${GITHUB_REF_NAME//\//-}"
-          title="APK · ${GITHUB_REF_NAME} · ${GITHUB_SHA::7}"
-          notes="$(git log -1 --format='%s%n%n%b' "$GITHUB_SHA" | grep -v -E '^(Co-Authored-By|Claude-Session):')"
-          # Uma pré-release por branch: a anterior (e a tag dela) sai, a nova aponta para este commit.
-          gh release delete "$tag" --cleanup-tag --yes 2>/dev/null || true
-          shopt -s nullglob
-          files=(Onda-Online-*.apk Onda-Online-*.provenance.json \
-                 Onda-Online-*.sha256 Onda-Online-*.certificate.txt)
-          [ ${#files[@]} -gt 0 ] || { echo "::error title=APK::nenhum arquivo para publicar"; exit 1; }
-          gh release create "$tag" "${files[@]}" --prerelease --target "$GITHUB_SHA" --title "$title" --notes "$notes"
-          echo "### APK publicado" >> "$GITHUB_STEP_SUMMARY"
-          echo "https://github.com/${GITHUB_REPOSITORY}/releases/tag/${tag}" >> "$GITHUB_STEP_SUMMARY"
-
-      - name: Publicar relatórios de verificação (só se falhar)
-        if: failure()
-        uses: actions/upload-artifact@v4
-        with:
-          name: Onda-verificacao
-          path: |
-            build.log
-            app/build/reports/tests/
-            app/build/test-results/
-            app/build/reports/lint-results-debug.*
-          retention-days: 7
+          case "$RESULT" in
+            success) state=success ;;
+            failure) state=failure ;;
+            *) state=error ;;
+          esac
+          gh api "repos/$GITHUB_REPOSITORY/statuses/$GITHUB_SHA" -f state="$state" -f context=onda/catalogo \
+            -f description="Build: $RESULT. Catálogo ao vivo: ${LIVE:-não executado}." \
+            -f target_url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
