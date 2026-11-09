@@ -164,6 +164,12 @@ private suspend fun onda(label: String, filter: CatalogFilter) {
         try {
             val page = catalog.search(QUERY, filter)
             println("ONDA_RESULT $label 200 parsed=${page.items.size} playable=${page.items.count { it.playerSelection()?.videoId != null }}")
+            if (filter in setOf(CatalogFilter.ARTISTS, CatalogFilter.ALBUMS, CatalogFilter.PLAYLISTS)) {
+                page.items.firstOrNull()?.let { item ->
+                    val details = catalog.browse(item.id)
+                    println("ONDA_BROWSE $label kind=${item.kind} entries=${details.items.size}")
+                }
+            }
         } catch (error: InnerTubeHttpException) {
             println("ONDA_RESULT $label ${error.status.value}")
         } catch (error: Exception) {
@@ -178,5 +184,8 @@ fun main() = runBlocking {
     } else {
         onda("onda-fixed-general", CatalogFilter.ALL)
         onda("onda-fixed-songs", CatalogFilter.SONGS)
+        onda("onda-fixed-artists", CatalogFilter.ARTISTS)
+        onda("onda-fixed-albums", CatalogFilter.ALBUMS)
+        onda("onda-fixed-playlists", CatalogFilter.PLAYLISTS)
     }
 }
