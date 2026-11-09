@@ -7,7 +7,12 @@ import java.net.UnknownHostException
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
 
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [28])
 class OnlinePlaybackErrorTest {
     @Test fun dnsErrorDisplaysSafeMessage() {
         val error = PlaybackException("Failed", UnknownHostException("private.hostname"), PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED)
