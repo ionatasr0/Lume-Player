@@ -2,6 +2,7 @@ package com.interbus.ondaplayer.online
 
 import com.metrolist.innertubex.InnerTube
 import com.metrolist.innertubex.models.YouTubeClient
+import com.metrolist.innertubex.models.YouTubeLocale
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.okhttp.OkHttp
 import io.ktor.client.plugins.HttpTimeout
@@ -50,6 +51,10 @@ internal interface CatalogSource : AutoCloseable {
     suspend fun browse(id: String, continuation: String? = null): CatalogPage
 }
 
+// WEB_REMIX rejects an empty country even when the system supplies a valid language.
+internal fun YouTubeLocale.withCatalogRegion(): YouTubeLocale =
+    if (gl.isBlank()) copy(gl = "US") else this
+
 internal class MusicCatalog(
     private val http: HttpClient = HttpClient(OkHttp) {
         followRedirects = false
@@ -67,7 +72,10 @@ internal class MusicCatalog(
         }
     },
 ) : CatalogSource {
-    private val client = InnerTube(http)
+    private val client = InnerTube(http).apply {
+        val catalogLocale = locale.withCatalogRegion()
+        if (catalogLocale != locale) locale = catalogLocale
+    }
 
     override suspend fun search(query: String, filter: CatalogFilter, continuation: String?): CatalogPage {
         prepareGuestSession()

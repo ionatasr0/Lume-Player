@@ -142,10 +142,10 @@ private suspend fun direct(
     }
 }
 
-private suspend fun onda(label: String, encodeDefaults: Boolean, explicitNulls: Boolean) {
-    MusicCatalog(client(label, encodeDefaults, explicitNulls)).use { catalog ->
+private suspend fun onda(label: String, filter: CatalogFilter) {
+    MusicCatalog(client(label, true, false)).use { catalog ->
         try {
-            val page = catalog.search(QUERY, CatalogFilter.ALL)
+            val page = catalog.search(QUERY, filter)
             println("ONDA_RESULT $label 200 parsed=${page.items.size} playable=${page.items.count { it.playerSelection()?.videoId != null }}")
         } catch (error: InnerTubeHttpException) {
             println("ONDA_RESULT $label ${error.status.value}")
@@ -156,9 +156,6 @@ private suspend fun onda(label: String, encodeDefaults: Boolean, explicitNulls: 
 }
 
 fun main() = runBlocking {
-    direct("baseline", true, false, locale = YouTubeLocale(gl = "", hl = "en"))
-    direct("gl-only", true, false, locale = YouTubeLocale(gl = "US", hl = "en"))
-    direct("gl-only-header-control", true, false, locale = YouTubeLocale(gl = "US", hl = "en"))
-    direct("hl-only", true, false, locale = YouTubeLocale(gl = "", hl = "pt-BR"))
-    direct("br-gl-only", true, false, locale = YouTubeLocale(gl = "BR", hl = "en"))
+    onda("onda-fixed-general", CatalogFilter.ALL)
+    onda("onda-fixed-songs", CatalogFilter.SONGS)
 }
