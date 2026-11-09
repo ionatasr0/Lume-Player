@@ -5,8 +5,10 @@ import com.metrolist.innertubex.models.YouTubeClient
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.okhttp.OkHttp
 import io.ktor.client.plugins.HttpTimeout
+import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
 import io.ktor.client.statement.HttpResponse
 import io.ktor.client.statement.bodyAsText
+import io.ktor.serialization.kotlinx.json.json
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
@@ -46,6 +48,13 @@ internal data class CatalogPage(val items: List<CatalogItem>, val continuation: 
 internal class MusicCatalog(
     private val http: HttpClient = HttpClient(OkHttp) {
         followRedirects = false
+        install(ContentNegotiation) {
+            json(Json {
+                ignoreUnknownKeys = true
+                encodeDefaults = true
+                explicitNulls = false
+            })
+        }
         install(HttpTimeout) {
             requestTimeoutMillis = 12_000
             connectTimeoutMillis = 7_000

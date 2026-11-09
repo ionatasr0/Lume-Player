@@ -33,10 +33,26 @@ jobs:
         run: ./gradlew --no-daemon :app:testDebugUnitTest :app:lintDebug :app:assembleDebug
       - name: Consultar catálogo público
         id: live
-        continue-on-error: true
         env:
           ONDA_CATALOG_LIVE: '1'
-        run: ./gradlew --no-daemon :app:testDebugUnitTest --tests '*CatalogLiveTest'
+        run: |
+          if ! ./gradlew --no-daemon :app:testDebugUnitTest --tests '*CatalogLiveTest'; then
+            python3 - <<'PYTHON'
+          from pathlib import Path
+          import re
+          import xml.etree.ElementTree as ET
+          report = Path("app/build/test-results/testDebugUnitTest/TEST-com.interbus.ondaplayer.online.CatalogLiveTest.xml")
+          if report.is_file():
+              for failure in ET.parse(report).iter("failure"):
+                  stack = (failure.text or "").splitlines()
+                  print("Catalog failure:", failure.attrib.get("type"))
+                  for line in stack[:12]:
+                      line = re.sub(r"https?://\S+", "[url]", line)
+                      if " at " in line or line.lstrip().startswith("at ") or re.search(r"HTTP [1-5]\d{2}", line):
+                          print(line)
+          PYTHON
+            exit 1
+          fi
       - name: Registrar resultado
         if: always()
         env:

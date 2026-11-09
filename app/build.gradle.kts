@@ -44,7 +44,10 @@ android {
 
 dependencies {
     implementation("com.github.MetrolistGroup.innertubex:innertubex:v0.11.6")
-    implementation("io.ktor:ktor-client-okhttp:3.6.0")
+    val ktor = "3.6.0"
+    implementation("io.ktor:ktor-client-okhttp:$ktor")
+    implementation("io.ktor:ktor-client-content-negotiation:$ktor")
+    implementation("io.ktor:ktor-serialization-kotlinx-json:$ktor")
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.robolectric:robolectric:4.16")
     testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.10.2")
