@@ -23,7 +23,7 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
@@ -185,17 +185,21 @@ class OnlineActivity : ComponentActivity() {
                         }
                     } else if (foreground) {
                         Surface(color = Color.Black, modifier = Modifier.fillMaxWidth().weight(1f)) {
-                            Box(modifier = Modifier.fillMaxSize()) {
-                                key(target, playerGeneration) {
-                                    AndroidView(
-                                        factory = { createPlayer(target) },
-                                        modifier = Modifier.fillMaxSize(),
-                                        onRelease = { view ->
-                                            if (playerView === view) playerView = null
-                                            view.stopLoading()
-                                            view.destroy()
-                                        },
-                                    )
+                            BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                                if (maxWidth < 200.dp || maxHeight < 200.dp) {
+                                    Text("Aumente a janela para abrir o player do YouTube.")
+                                } else {
+                                    key(target, playerGeneration) {
+                                        AndroidView(
+                                            factory = { createPlayer(target) },
+                                            modifier = Modifier.fillMaxSize(),
+                                            onRelease = { view ->
+                                                if (playerView === view) playerView = null
+                                                view.stopLoading()
+                                                view.destroy()
+                                            },
+                                        )
+                                    }
                                 }
                             }
                         }
