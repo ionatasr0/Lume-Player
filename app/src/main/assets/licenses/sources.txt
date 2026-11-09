@@ -1,0 +1,10 @@
+Onda Online · Dependências do catálogo
+
+InnerTubeX v0.11.6 — GNU GPL v3
+https://github.com/MetrolistGroup/innertubex/tree/v0.11.6
+
+QuackJS 0.1.4 — GNU GPL v3
+https://github.com/MetrolistGroup/quackjs/tree/0.1.4
+
+O código do app e as instruções de compilação desta versão estão no commit
+indicado na publicação privada do APK.

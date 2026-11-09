@@ -7,11 +7,11 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
   statuses: write
 
 concurrency:
-  group: catalogo-${{ github.ref }}
+  group: catalogo-${{ github.event.pull_request.head.ref || github.ref_name }}
   cancel-in-progress: true
 
 jobs:
@@ -21,12 +21,15 @@ jobs:
     timeout-minutes: 30
     env:
       GH_TOKEN: ${{ github.token }}
+      TARGET_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
     steps:
       - name: Registrar início
         run: |
-          gh api "repos/$GITHUB_REPOSITORY/statuses/$GITHUB_SHA" -f state=pending -f context=onda/catalogo \
+          gh api "repos/$GITHUB_REPOSITORY/statuses/$TARGET_SHA" -f state=pending -f context=onda/catalogo \
             -f target_url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
       - uses: actions/setup-java@v5
         with:
           distribution: temurin
@@ -34,6 +37,11 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
       - name: Compilar e testar
         run: ./gradlew --no-daemon :app:testDebugUnitTest :app:lintDebug :app:assembleDebug
+      - name: Verificar APK assinado
+        run: |
+          apk="Onda-Online-Catalogo-${TARGET_SHA::7}.apk"
+          cp app/build/outputs/apk/debug/app-debug.apk "$apk"
+          python3 tools/verify-online-apk.py "$apk"
       - name: Consultar catálogo público
         id: live
         env:
@@ -56,6 +64,32 @@ jobs:
           PYTHON
             exit 1
           fi
+          python3 - <<'PYTHON'
+          from pathlib import Path
+          import xml.etree.ElementTree as ET
+          path = Path("app/build/test-results/testDebugUnitTest")
+          for name in ("CatalogLiveTest", "CatalogLiveScreenTest"):
+              report = path / f"TEST-com.interbus.ondaplayer.online.{name}.xml"
+              suite = ET.parse(report).getroot()
+              assert suite.attrib["tests"] == "1" and all(
+                  suite.attrib[key] == "0" for key in ("failures", "errors", "skipped")
+              ), suite.attrib
+              print(f"{name}: 1 teste real aprovado")
+              for line in (suite.findtext("system-out") or "").splitlines():
+                  if line.startswith("ONDA_LIVE "):
+                      print(line)
+          PYTHON
+      - name: Disponibilizar APK de teste no repositório privado
+        if: success() && github.event.repository.private && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
+        run: |
+          set -euo pipefail
+          tag="apk-onda-online-catalogo-${TARGET_SHA::7}"
+          apk="Onda-Online-Catalogo-${TARGET_SHA::7}"
+          if gh release view "$tag" --repo "$GITHUB_REPOSITORY" --json tagName >/dev/null 2>&1; then
+            echo "O APK deste commit já foi publicado."
+          else
+            gh release create "$tag" "$apk.apk" "$apk.sha256" "$apk.certificate.txt" --repo "$GITHUB_REPOSITORY" --target "$TARGET_SHA" --prerelease --title "Onda Online · Catálogo · ${TARGET_SHA::7}" --notes "Build privado para teste. Fonte correspondente nesta revisão. Avisos das dependências incluídos no APK."
+          fi
       - name: Registrar resultado
         if: always()
         env:
@@ -67,6 +101,6 @@ jobs:
             failure) state=failure ;;
             *) state=error ;;
           esac
-          gh api "repos/$GITHUB_REPOSITORY/statuses/$GITHUB_SHA" -f state="$state" -f context=onda/catalogo \
+          gh api "repos/$GITHUB_REPOSITORY/statuses/$TARGET_SHA" -f state="$state" -f context=onda/catalogo \
             -f description="Build: $RESULT. Catálogo ao vivo: ${LIVE:-não executado}." \
             -f target_url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
