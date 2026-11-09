@@ -38,6 +38,17 @@ Os testes unitários exercitam contrato de formato/cabeçalhos, validade, cache,
 
 O teste real usa a faixa de referência `dQw4w9WgXcQ`, Bon Jovi (`vx2u5uUu3DE`) e pesquisa exatamente “live my life” de IRIAS. Só a ausência dessa última no catálogo público permite uma suposição de indisponibilidade; erro de rede nunca vira skip. Para cada faixa disponível, transfere o arquivo inteiro com limite de 64 MiB, compara três intervalos com os bytes recebidos, extrai amostras reais pelo Media3, realiza dois seeks no extrator e reabre após nova extração. A comparação diagnóstica adicional abre a mesma URL, com os mesmos cabeçalhos, retirando apenas o intervalo limitado, e verifica novamente uma leitura limitada depois. Registra HTTP e bytes sem exigir que a modalidade antiga funcione. Isso comprova transporte e demultiplexação quando aprovado, não reprodução audível ou decodificação no Android. Fechar e reabrir conexões verifica reconexão real; erros transitórios específicos são exercitados separadamente nos testes controlados.
 
-O Actions guarda o APK assinado como artefato após build/test/lint e verificação da assinatura. A publicação de pré-release permanece condicionada à aprovação dos testes reais. Falhas de streaming continuam falhando o job. O artefato de diagnóstico não significa streaming aprovado.
+O Actions guarda o APK assinado como artefato após build/test/lint e verificação da assinatura. A publicação de pré-release depende da aprovação dos testes reais de rede e do teste instrumentado no emulador Android 28. Falhas de streaming continuam falhando o job. O artefato de diagnóstico não significa streaming aprovado.
 
 A conclusão funcional exige validar em dispositivo/emulador: áudio contínuo, play/pause, seeks, troca de faixa, avanço automático, segundo plano, MediaSession, notificações e fila mista. Build verde e demultiplexação de rede não substituem esse teste.
+
+## Teste instrumentado do serviço original
+
+`NativeOnlinePlaybackTest` conecta um MediaController ao PlaybackService real, com a MainActivity original aberta. Exige avanço do relógio de reprodução e mais de 30 buffers de áudio renderizados pelos decodificadores do ExoPlayer; não usa fontes falsas ou URLs de fixture para músicas online. Exercita play/pause, seek nos dois sentidos, próxima e anterior, avanço automático por uma faixa PCM local, reprodução com Activity parada, MediaSession e notificação. Compara toda a sequência de identidades da fila ao final. Testa a referência, Bon Jovi e IRIAS quando encontrado no catálogo público.
+
+O job Android usa emulador Android 28 x86_64 com KVM no GitHub Actions. Aceleração ausente, rede recusada, teste não executado, teste ignorado ou falha de reprodução impedem a pré-release. O emulador usa saída de áudio sem dispositivo de som do host; os testes verificam a renderização e o relógio do AudioTrack. Não substitui escuta em aparelho físico nem comprova o caminho JNI FLAC arm64; o item local dessa fila de teste é PCM/WAV. Nenhum código do motor local foi alterado.
+
+```sh
+./gradlew --no-daemon :app:assembleDebugAndroidTest
+./gradlew --no-daemon :app:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=com.interbus.ondaplayer.online.NativeOnlinePlaybackTest
+```

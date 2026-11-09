@@ -92,17 +92,6 @@ jobs:
                   if line.startswith(("ONDA_LIVE ", "ONDA_LIVE_STREAM")):
                       print(line)
           PYTHON
-      - name: Disponibilizar APK de teste no repositório privado
-        if: success() && github.event.repository.private && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
-        run: |
-          set -euo pipefail
-          tag="apk-onda-online-${TARGET_SHA::7}"
-          apk="Onda-Online-${TARGET_SHA::7}"
-          if gh release view "$tag" --repo "$GITHUB_REPOSITORY" --json tagName >/dev/null 2>&1; then
-            echo "O APK deste commit já foi publicado."
-          else
-            gh release create "$tag" "$apk.apk" "$apk.sha256" "$apk.certificate.txt" --repo "$GITHUB_REPOSITORY" --target "$TARGET_SHA" --prerelease --title "Onda Online · Player nativo · ${TARGET_SHA::7}" --notes "Build privado para teste. Fonte correspondente nesta revisão. Avisos das dependências incluídos no APK."
-          fi
       - name: Registrar resultado
         if: always()
         env:
@@ -117,3 +106,74 @@ jobs:
           gh api "repos/$GITHUB_REPOSITORY/statuses/$TARGET_SHA" -f state="$state" -f context=onda/catalogo \
             -f description="Build: $RESULT. Catálogo ao vivo: ${LIVE:-não executado}." \
             -f target_url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+
+  android:
+    needs: validate
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Habilitar aceleração do emulador
+        run: |
+          test -e /dev/kvm
+          sudo chmod a+rw /dev/kvm
+      - name: Player original no Android com rede real
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 28
+          arch: x86_64
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -no-snapshot
+          script: ./gradlew --no-daemon :app:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=com.interbus.ondaplayer.online.NativeOnlinePlaybackTest
+      - name: Verificar execução instrumentada
+        run: |
+          python3 - <<'PYTHON'
+          from pathlib import Path
+          import xml.etree.ElementTree as ET
+          cases = []
+          for report in Path("app/build/outputs/androidTest-results/connected").rglob("TEST-*.xml"):
+              cases += [case for case in ET.parse(report).iter("testcase") if
+                  case.attrib.get("classname") == "com.interbus.ondaplayer.online.NativeOnlinePlaybackTest"]
+          assert len(cases) == 1, "Teste instrumentado não executado exatamente uma vez"
+          assert all(case.find(tag) is None for case in cases for tag in ("failure", "error", "skipped"))
+          print("ONDA_ANDROID_RESULT tests=1 failures=0 skipped=0 runtime=Android28")
+          PYTHON
+      - name: Guardar resultados Android
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: Onda-Android-${{ github.event.pull_request.head.sha || github.sha }}
+          path: |
+            app/build/outputs/androidTest-results/connected/
+            app/build/reports/androidTests/connected/
+          if-no-files-found: warn
+
+  publish:
+    needs: [validate, android]
+    if: github.event.repository.private && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      TARGET_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: Onda-Online-${{ env.TARGET_SHA }}
+      - name: Disponibilizar APK de teste no repositório privado
+        if: success() && github.event.repository.private && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
+        run: |
+          set -euo pipefail
+          tag="apk-onda-online-${TARGET_SHA::7}"
+          apk="Onda-Online-${TARGET_SHA::7}"
+          if gh release view "$tag" --repo "$GITHUB_REPOSITORY" --json tagName >/dev/null 2>&1; then
+            echo "O APK deste commit já foi publicado."
+          else
+            gh release create "$tag" "$apk.apk" "$apk.sha256" "$apk.certificate.txt" --repo "$GITHUB_REPOSITORY" --target "$TARGET_SHA" --prerelease --title "Onda Online · Player nativo · ${TARGET_SHA::7}" --notes "Build privado para teste. Fonte correspondente nesta revisão. Avisos das dependências incluídos no APK."
+          fi
