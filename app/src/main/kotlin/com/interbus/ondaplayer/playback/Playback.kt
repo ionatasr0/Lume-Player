@@ -11,12 +11,38 @@ import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
 import androidx.media3.common.Player
+import androidx.media3.datasource.HttpDataSource
+import java.net.SocketTimeoutException
+import java.net.UnknownHostException
 import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
 import com.interbus.ondaplayer.data.OnlineStore
 import com.interbus.ondaplayer.data.Track
 import com.interbus.ondaplayer.online.OnlineIds
 import com.interbus.ondaplayer.online.OnlineTrack
+
+/**
+ * Mensagens de erro online para a interface. Nunca renderizar cause.localizedMessage:
+ * erros de rede podem conter URL assinada, tokens e identificadores de sessão.
+ */
+internal fun describeOnlinePlaybackError(error: androidx.media3.common.PlaybackException): String {
+    val causes = generateSequence<Throwable>(error) { it.cause }.take(12).toList()
+    val httpCode = causes.filterIsInstance<HttpDataSource.InvalidResponseCodeException>()
+        .firstOrNull()?.responseCode
+    return when {
+        httpCode == 403 || httpCode == 401 -> "Servidor recusou o áudio (HTTP $httpCode)."
+        httpCode == 404 || httpCode == 410 -> "Arquivo de áudio indisponível ou expirado (HTTP $httpCode)."
+        httpCode == 429 -> "Servidor limitou temporariamente o acesso (HTTP 429)."
+        httpCode != null -> "Falha na transferência de áudio (HTTP $httpCode)."
+        causes.any { it is UnknownHostException } -> "Não foi possível encontrar o servidor de áudio."
+        causes.any { it is SocketTimeoutException } -> "A conexão com o servidor de áudio demorou demais."
+        causes.any { it is com.interbus.ondaplayer.online.OnlineStreamException } ->
+            "Não foi possível obter um stream válido desta música."
+        error.errorCode == androidx.media3.common.PlaybackException.ERROR_CODE_DECODING_FAILED ->
+            "O decodificador não conseguiu reproduzir este áudio."
+        else -> "Falha na reprodução online (código ${error.errorCode})."
+    }
+}
 
 data class NowPlaying(
     val id: Long?,
@@ -175,7 +201,10 @@ object Playback {
             onlineId = OnlineIds.videoId(item?.mediaId),
             artUrl = md?.extras?.getString(EXTRA_ART_URL),
             buffering = c.playbackState == Player.STATE_BUFFERING,
-            error = c.playerError?.let { e -> e.cause?.localizedMessage?.takeIf { it.isNotBlank() } ?: e.localizedMessage ?: "Não foi possível tocar" },
+            error = c.playerError?.let { e ->
+                if (OnlineIds.isOnline(item?.mediaId)) describeOnlinePlaybackError(e)
+                else e.cause?.localizedMessage?.takeIf { it.isNotBlank() } ?: e.localizedMessage ?: "Não foi possível tocar"
+            },
         )
     }
 
