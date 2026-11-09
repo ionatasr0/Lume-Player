@@ -5,7 +5,10 @@ import com.metrolist.innertubex.models.YouTubeClient
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.okhttp.OkHttp
 import io.ktor.client.plugins.HttpTimeout
+import io.ktor.client.statement.HttpResponse
 import io.ktor.client.statement.bodyAsText
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
@@ -60,7 +63,7 @@ internal class MusicCatalog(
             continuation = continuation,
             setLogin = false,
         )
-        val page = CatalogParser.parse(response.bodyAsText())
+        val page = parsePage(response)
         return page.copy(
             items = page.items.filter { filter.kind == null || it.kind == filter.kind },
             continuation = page.continuation.takeIf { filter != CatalogFilter.ALL },
@@ -74,7 +77,11 @@ internal class MusicCatalog(
             continuation = continuation,
             setLogin = false,
         )
-        return CatalogParser.parse(response.bodyAsText())
+        return parsePage(response)
+    }
+
+    private suspend fun parsePage(response: HttpResponse): CatalogPage = withContext(Dispatchers.Default) {
+        CatalogParser.parse(response.bodyAsText())
     }
 
     override fun close() {

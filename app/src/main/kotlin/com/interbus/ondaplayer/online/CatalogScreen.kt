@@ -61,7 +61,13 @@ internal class CatalogState(private val scope: CoroutineScope) : AutoCloseable {
     fun search(input: String, selected: CatalogFilter = filter) {
         val query = input.trim()
         filter = selected
-        if (query.isEmpty()) return
+        if (query.isEmpty()) {
+            stopRequest()
+            searched = false
+            searchPage = CatalogPage(emptyList(), null)
+            page = searchPage
+            return
+        }
         lastQuery = query
         detail = null
         searched = true
