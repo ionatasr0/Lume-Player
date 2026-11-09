@@ -158,7 +158,7 @@ private fun OnlineItemRow(item: CatalogItem, index: Int, onClick: () -> Unit) {
 
 /** Cartão quadrado para prateleiras (Home, álbuns do artista). */
 @Composable
-fun OnlineTile(item: CatalogItem, modifier: Modifier = Modifier, onClick: () -> Unit) {
+internal fun OnlineTile(item: CatalogItem, modifier: Modifier = Modifier, onClick: () -> Unit) {
     Column(modifier.clickable(onClick = onClick)) {
         Cover(item.coverRef(), Modifier.fillMaxWidth().aspectRatio(1f), if (item.kind == CatalogKind.ARTIST) CircleShape else RoundedCornerShape(18.dp))
         Text(item.title, style = OndaType.Body, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 10.dp))
@@ -228,7 +228,7 @@ internal fun OnlineLoading(modifier: Modifier = Modifier) {
 // ───────────────────────── Busca online ─────────────────────────
 
 @Composable
-fun OnlineSearchScreen(
+internal fun OnlineSearchScreen(
     initialQuery: String = "",
     catalog: () -> CatalogSource = { OnlineCatalog.handle() },
     onPlaySong: (List<OnlineTrack>, Int) -> Unit = { q, i -> Playback.playOnline(q, i, from = "Busca online") },
