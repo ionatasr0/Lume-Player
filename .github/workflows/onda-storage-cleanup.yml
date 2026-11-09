@@ -1,0 +1,28 @@
+name: Secagem do armazenamento Onda
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/onda-storage-cleanup.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  actions: write
+
+concurrency:
+  group: onda-storage-cleanup
+  cancel-in-progress: false
+
+jobs:
+  cleanup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Remover copias descartaveis e caches antigos
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 .github/scripts/onda_storage_cleanup.py
