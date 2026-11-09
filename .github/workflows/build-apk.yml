@@ -36,13 +36,13 @@ jobs:
         env:
           ONDA_CATALOG_LIVE: '1'
         run: |
-          if ! ./gradlew --no-daemon :app:testDebugUnitTest --tests '*CatalogLiveTest'; then
+          if ! ./gradlew --no-daemon :app:testDebugUnitTest --tests '*CatalogLiveTest' --tests '*CatalogLiveScreenTest'; then
             python3 - <<'PYTHON'
           from pathlib import Path
           import re
           import xml.etree.ElementTree as ET
-          report = Path("app/build/test-results/testDebugUnitTest/TEST-com.interbus.ondaplayer.online.CatalogLiveTest.xml")
-          if report.is_file():
+          reports = Path("app/build/test-results/testDebugUnitTest")
+          for report in reports.glob("TEST-*CatalogLive*Test.xml"):
               for failure in ET.parse(report).iter("failure"):
                   stack = (failure.text or "").splitlines()
                   print("Catalog failure:", failure.attrib.get("type"))
