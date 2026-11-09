@@ -153,11 +153,8 @@ private suspend fun onda(label: String, encodeDefaults: Boolean, explicitNulls: 
 }
 
 fun main() = runBlocking {
-    direct("library-same-config", true, false)
-    onda("onda-current", true, false)
-    direct("library-default-json", false, true)
-    direct("library-minimal-json", false, false)
-    onda("onda-minimal-json", false, false)
-    direct("library-pt-br", true, false, locale = YouTubeLocale(gl = "BR", hl = "pt-BR"))
-    direct("library-web-control", false, true, profile = YouTubeClient.WEB)
+    direct("baseline", true, false, locale = YouTubeLocale(gl = "", hl = "en"))
+    direct("gl-only", true, false, locale = YouTubeLocale(gl = "US", hl = "en"))
+    direct("hl-only", true, false, locale = YouTubeLocale(gl = "", hl = "pt-BR"))
+    direct("br-gl-only", true, false, locale = YouTubeLocale(gl = "BR", hl = "en"))
 }
