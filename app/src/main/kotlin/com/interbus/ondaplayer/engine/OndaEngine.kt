@@ -23,6 +23,7 @@ import androidx.media3.exoplayer.audio.DefaultAudioSink
 import androidx.media3.exoplayer.mediacodec.MediaCodecSelector
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import java.io.IOException
 
 /** O que o motor está fazendo agora — mostrado no player. */
 data class EngineStatus(
@@ -67,27 +68,44 @@ internal fun allowsSystemDecoderFallback(error: Throwable): Boolean {
     return fromEngine
 }
 
-/** FLAC → PCM em Kotlin, dentro do pipeline do Media3 (mesmo relógio, fila e MediaSession). */
+/** FLAC → PCM no pipeline do Media3, com a mesma fila, sessão e saída AudioTrack. */
 @Suppress("UNCHECKED_CAST")
 @OptIn(UnstableApi::class)
 class OndaFlacDecoder(format: Format) : SimpleDecoder<DecoderInputBuffer, SimpleDecoderOutputBuffer, OndaFlacException>(
     arrayOfNulls<DecoderInputBuffer>(16) as Array<DecoderInputBuffer>,
     arrayOfNulls<SimpleDecoderOutputBuffer>(16) as Array<SimpleDecoderOutputBuffer>,
 ) {
-    val info: FlacStreamInfo = format.initializationData.firstOrNull()?.let { FlacStreamInfo.parse(it) }
+    private val initialization = format.initializationData.firstOrNull()
         ?: throw OndaFlacException("FLAC sem STREAMINFO")
-    private val frames = FlacFrameDecoder(info)
-    private var scratch = ByteArray(if (info.maxFrameSize > 0) info.maxFrameSize else 64 * 1024)
+    val info: FlacStreamInfo = FlacStreamInfo.parse(initialization)
+    private val outputFloat = info.bitsPerSample > 16
+    private val maxOutputBytes: Int
+    private val nativeFrames: NativeFlacFrames?
+    private val kotlinFrames: FlacFrameDecoder?
+    private var scratch = ByteArray(0)
 
     init {
-        setInitialInputBufferSize(if (format.maxInputSize != Format.NO_VALUE) format.maxInputSize else scratch.size)
-        OndaEngine.report(info, frames.outputFloat)
+        try {
+            val inputSize = when {
+                format.maxInputSize > 0 -> format.maxInputSize
+                info.maxFrameSize > 0 -> info.maxFrameSize
+                else -> 64 * 1024
+            }
+            setInitialInputBufferSize(inputSize)
+            nativeFrames = NativeFlacFrames.open(initialization, info.bitsPerSample)
+            kotlinFrames = if (nativeFrames == null) FlacFrameDecoder(info) else null
+            maxOutputBytes = kotlinFrames?.maxOutputBytes ?: info.maxBlockSize * info.channels * (if (outputFloat) 4 else 2)
+        } catch (error: Throwable) {
+            super.release()
+            throw error
+        }
+        OndaEngine.report(info, outputFloat)
     }
 
-    override fun getName(): String = "onda-flac-kotlin"
+    override fun getName(): String = if (nativeFrames == null) "onda-flac-kotlin" else "onda-libFLAC-1.5.0"
 
     override fun createInputBuffer(): DecoderInputBuffer =
-        DecoderInputBuffer(DecoderInputBuffer.BUFFER_REPLACEMENT_MODE_NORMAL)
+        DecoderInputBuffer(DecoderInputBuffer.BUFFER_REPLACEMENT_MODE_DIRECT)
 
     override fun createOutputBuffer(): SimpleDecoderOutputBuffer =
         SimpleDecoderOutputBuffer { releaseOutputBuffer(it) }
@@ -98,15 +116,30 @@ class OndaFlacDecoder(format: Format) : SimpleDecoder<DecoderInputBuffer, Simple
     override fun decode(inputBuffer: DecoderInputBuffer, outputBuffer: SimpleDecoderOutputBuffer, reset: Boolean): OndaFlacException? {
         val data = inputBuffer.data ?: return OndaFlacException("Buffer vazio")
         val size = data.remaining()
-        if (scratch.size < size) scratch = ByteArray(size)
-        data.get(scratch, 0, size)
-        val out = outputBuffer.init(inputBuffer.timeUs, frames.maxOutputBytes)
+        val out = outputBuffer.init(inputBuffer.timeUs, maxOutputBytes)
         return try {
-            frames.decode(scratch, size, out)
-            out.flip()
+            if (nativeFrames != null) {
+                nativeFrames.decode(data, out)
+            } else {
+                if (scratch.size < size) scratch = ByteArray(size)
+                data.get(scratch, 0, size)
+                checkNotNull(kotlinFrames).decode(scratch, size, out)
+                out.flip()
+            }
             null
+        } catch (e: IOException) {
+            val failure = FlacDecodeException(e.message ?: "Falha no libFLAC").apply { initCause(e) }
+            OndaFlacException("Frame FLAC inválido: ${failure.message}", failure)
         } catch (e: Exception) {
             OndaFlacException("Frame FLAC inválido: ${e.message}", e)
+        }
+    }
+
+    override fun release() {
+        try {
+            super.release()
+        } finally {
+            nativeFrames?.close()
         }
     }
 }
@@ -177,4 +210,3 @@ class OndaRenderersFactory(context: Context) : DefaultRenderersFactory(context) 
         super.buildAudioRenderers(context, extensionRendererMode, mediaCodecSelector, enableDecoderFallback, audioSink, eventHandler, eventListener, out)
     }
 }
-

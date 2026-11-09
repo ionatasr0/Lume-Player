@@ -7,13 +7,21 @@ plugins {
 android {
     namespace = "com.interbus.ondaplayer"
     compileSdk = 36
+    ndkVersion = "27.2.12479018"
 
     defaultConfig {
         applicationId = "com.interbus.ondaplayer"
         minSdk = 26
         targetSdk = 36
-        versionCode = 62
-        versionName = "2.0.10-build42-dsp-transplant-experimental"
+        versionCode = 63
+        versionName = "2.0.11-build42-flac-jni"
+        ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a", "x86", "x86_64") }
+        externalNativeBuild {
+            cmake {
+                arguments += "-DANDROID_STL=c++_static"
+                targets += "onda_flac_jni"
+            }
+        }
     }
 
     signingConfigs {
@@ -30,6 +38,13 @@ android {
         getByName("release") {
             signingConfig = signingConfigs.getByName("ondaTest")
             isMinifyEnabled = false
+        }
+    }
+
+    externalNativeBuild {
+        cmake {
+            path = file("src/main/cpp/CMakeLists.txt")
+            version = "3.22.1"
         }
     }
 
@@ -69,4 +84,3 @@ dependencies {
     implementation("androidx.media3:media3-decoder:$media3")
     implementation("androidx.media3:media3-extractor:$media3")
 }
-
