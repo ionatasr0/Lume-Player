@@ -9,11 +9,11 @@ android {
     compileSdk = 36
 
     defaultConfig {
-        applicationId = "com.interbus.ondaplayer"
+        applicationId = "com.interbus.ondaplayer.online"
         minSdk = 26
         targetSdk = 36
-        versionCode = 62
-        versionName = "2.0.10-build42-dsp-transplant-experimental"
+        versionCode = 1
+        versionName = "0.1.0-online"
     }
 
     signingConfigs {
@@ -69,4 +69,3 @@ dependencies {
     implementation("androidx.media3:media3-decoder:$media3")
     implementation("androidx.media3:media3-extractor:$media3")
 }
-

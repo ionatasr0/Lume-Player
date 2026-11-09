@@ -45,10 +45,10 @@ jobs:
           ./gradlew --no-daemon :app:testDebugUnitTest :app:lintDebug :app:assembleDebug 2>&1 | tee build.log || {
             grep -E "^e: |error:|FAILED|What went wrong" -A2 build.log | head -60 | while IFS= read -r line; do echo "::error title=Gradle::${line//%/%25}"; done
             exit 1; }
-          cp app/build/outputs/apk/debug/app-debug.apk "Onda-DSP-Transplante-Build42-${GITHUB_SHA::7}.apk"
+          cp app/build/outputs/apk/debug/app-debug.apk "Onda-Online-${GITHUB_SHA::7}.apk"
 
-      - name: Verificar assinatura, identidade e proveniência AudioTrack
-        run: python3 tools/verify-recovery-apk.py "Onda-DSP-Transplante-Build42-${GITHUB_SHA::7}.apk"
+      - name: Verificar assinatura, identidade e testes
+        run: python3 tools/verify-online-apk.py "Onda-Online-${GITHUB_SHA::7}.apk"
 
       - name: Publicar o APK como pré-release
         if: github.event_name != 'pull_request'
@@ -63,8 +63,8 @@ jobs:
           # Uma pré-release por branch: a anterior (e a tag dela) sai, a nova aponta para este commit.
           gh release delete "$tag" --cleanup-tag --yes 2>/dev/null || true
           shopt -s nullglob
-          files=(Onda-DSP-Transplante-Build42-*.apk Onda-DSP-Transplante-Build42-*.provenance.json \
-                 Onda-DSP-Transplante-Build42-*.sha256 Onda-DSP-Transplante-Build42-*.certificate.txt)
+          files=(Onda-Online-*.apk Onda-Online-*.provenance.json \
+                 Onda-Online-*.sha256 Onda-Online-*.certificate.txt)
           [ ${#files[@]} -gt 0 ] || { echo "::error title=APK::nenhum arquivo para publicar"; exit 1; }
           gh release create "$tag" "${files[@]}" --prerelease --target "$GITHUB_SHA" --title "$title" --notes "$notes"
           echo "### APK publicado" >> "$GITHUB_STEP_SUMMARY"
@@ -78,14 +78,6 @@ jobs:
           path: |
             build.log
             app/build/reports/tests/
-            app/build/reports/management-screens/
-            app/build/reports/playlists-v2/
             app/build/test-results/
             app/build/reports/lint-results-debug.*
-            docs/AUDIOTRACK-RECOVERY.md
-            docs/AUDIO-LAB-PLAYLISTS-V2.md
-            docs/HISTORICAL-REVERB.md
-            docs/DSP-TRANSPLANT-BUILD42.md
-            app/src/test/resources/build42/manifest.json
-            app/src/test/resources/reverb/manifest.json
           retention-days: 7
