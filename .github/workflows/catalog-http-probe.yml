@@ -2,6 +2,8 @@ name: Diagnóstico da resposta HTTP do catálogo
 on:
   push:
     branches: [codex/diagnostico-catalogo-http400]
+  pull_request:
+    branches: [codex/onda-online-catalogo]
 
 permissions:
   contents: read
@@ -9,6 +11,7 @@ permissions:
 
 jobs:
   probe:
+    if: github.event_name != 'pull_request' || github.head_ref == 'codex/diagnostico-catalogo-http400'
     runs-on: ubuntu-latest
     timeout-minutes: 12
     env:
@@ -19,13 +22,19 @@ jobs:
           gh api "repos/$GITHUB_REPOSITORY/statuses/$GITHUB_SHA" -f state=pending -f context=onda/http400 \
             -f target_url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
       - uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: '21'
       - uses: gradle/actions/setup-gradle@v4
-      - name: Reproduzir busca anônima
+      - name: Buscar pelo Onda Online
         run: ./gradlew --no-daemon -p tools/catalog-http-probe run
+      - name: Buscar com o cliente do Metrolist 13.7.0
+        env:
+          ONDA_PROBE_METROLIST: '1'
+        run: ./gradlew --no-daemon -p tools/catalog-http-probe -PprobeInnerTubeVersion=v0.5.2 run
       - name: Registrar resultado
         if: always()
         env:

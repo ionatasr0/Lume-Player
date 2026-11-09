@@ -8,8 +8,12 @@ import java.util.zip.GZIPInputStream
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.okhttp.OkHttp
 import io.ktor.client.plugins.HttpTimeout
+import io.ktor.client.plugins.compression.ContentEncoding
+import io.ktor.client.plugins.defaultRequest
 import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
 import io.ktor.client.statement.bodyAsText
+import io.ktor.client.request.header
+import io.ktor.client.request.url
 import io.ktor.serialization.kotlinx.json.json
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
@@ -21,6 +25,7 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
 import okhttp3.Request
 import okio.Buffer
+import java.util.concurrent.TimeUnit
 
 private const val QUERY = "The Cardigans"
 private val allowedFields = setOf(
@@ -30,7 +35,7 @@ private val allowedFields = setOf(
 )
 private val safeHeaders = setOf(
     "content-type", "content-length", "content-encoding", "accept", "accept-language",
-    "accept-encoding", "origin", "x-origin", "referer", "user-agent", "x-goog-api-format-version",
+    "accept-encoding", "cache-control", "origin", "x-origin", "referer", "user-agent", "x-goog-api-format-version",
     "x-youtube-client-name", "x-youtube-client-version",
 )
 
@@ -71,27 +76,43 @@ private fun printRequest(label: String, request: Request) {
     if (payload != null) println("ONDA_EMPTY $label " + emptyFields(payload).joinToString(", "))
 }
 
-private fun client(label: String, encodeDefaults: Boolean, explicitNulls: Boolean) = HttpClient(OkHttp) {
-    followRedirects = false
+private fun client(label: String, metrolist: Boolean = false) = HttpClient(OkHttp) {
+    expectSuccess = false
+    if (metrolist) {
+        install(ContentEncoding) {
+            gzip(0.9F)
+            deflate(0.8F)
+        }
+        defaultRequest {
+            url("https://music.youtube.com/youtubei/v1/")
+            header("Accept", "application/json")
+            header("Cache-Control", "no-cache")
+        }
+    } else followRedirects = false
     install(ContentNegotiation) {
         json(Json {
             ignoreUnknownKeys = true
-            this.encodeDefaults = encodeDefaults
-            this.explicitNulls = explicitNulls
+            encodeDefaults = true
+            explicitNulls = false
         })
     }
     install(HttpTimeout) {
-        requestTimeoutMillis = 12_000
-        connectTimeoutMillis = 7_000
-        socketTimeoutMillis = 10_000
+        requestTimeoutMillis = if (metrolist) 60_000 else 12_000
+        connectTimeoutMillis = if (metrolist) 30_000 else 7_000
+        socketTimeoutMillis = if (metrolist) 60_000 else 10_000
     }
     engine {
         config {
+            if (metrolist) {
+                connectionPool(okhttp3.ConnectionPool(10, 5, TimeUnit.MINUTES))
+                connectTimeout(30, TimeUnit.SECONDS)
+                readTimeout(60, TimeUnit.SECONDS)
+                writeTimeout(60, TimeUnit.SECONDS)
+                protocols(listOf(okhttp3.Protocol.HTTP_2, okhttp3.Protocol.HTTP_1_1))
+                retryOnConnectionFailure(true)
+            }
             addNetworkInterceptor { chain ->
-                val original = chain.request()
-                val request = if (label == "gl-only-header-control" && original.url.encodedPath == "/youtubei/v1/search") {
-                    original.newBuilder().header("Accept-Language", "en").build()
-                } else original
+                val request = chain.request()
                 val isSearch = request.url.host in setOf("music.youtube.com", "www.youtube.com") &&
                     request.url.encodedPath == "/youtubei/v1/search"
                 if (isSearch) printRequest(label, request)
@@ -118,18 +139,14 @@ private fun client(label: String, encodeDefaults: Boolean, explicitNulls: Boolea
     }
 }
 
-private suspend fun direct(
-    label: String,
-    encodeDefaults: Boolean,
-    explicitNulls: Boolean,
-    profile: YouTubeClient = YouTubeClient.WEB_REMIX,
-    locale: YouTubeLocale? = null,
-) {
-    client(label, encodeDefaults, explicitNulls).use { http ->
+private suspend fun metrolist() {
+    val label = "metrolist-13.7.0"
+    client(label, metrolist = true).use { http ->
         val tube = InnerTube(http)
         try {
-            if (locale != null) tube.locale = locale
-            val response = tube.search(profile, query = QUERY, setLogin = false)
+            tube.locale = YouTubeLocale(gl = "US", hl = "en")
+            tube.fetchFreshVisitorData()?.let { tube.visitorData = it }
+            val response = tube.search(YouTubeClient.WEB_REMIX, query = QUERY)
             val body = jsonObject(response.bodyAsText())
             println("ONDA_RESULT $label ${response.status.value} keys=${body?.keys}")
         } catch (error: InnerTubeHttpException) {
@@ -143,7 +160,7 @@ private suspend fun direct(
 }
 
 private suspend fun onda(label: String, filter: CatalogFilter) {
-    MusicCatalog(client(label, true, false)).use { catalog ->
+    MusicCatalog(client(label)).use { catalog ->
         try {
             val page = catalog.search(QUERY, filter)
             println("ONDA_RESULT $label 200 parsed=${page.items.size} playable=${page.items.count { it.playerSelection()?.videoId != null }}")
@@ -156,6 +173,10 @@ private suspend fun onda(label: String, filter: CatalogFilter) {
 }
 
 fun main() = runBlocking {
-    onda("onda-fixed-general", CatalogFilter.ALL)
-    onda("onda-fixed-songs", CatalogFilter.SONGS)
+    if (System.getenv("ONDA_PROBE_METROLIST") == "1") {
+        metrolist()
+    } else {
+        onda("onda-fixed-general", CatalogFilter.ALL)
+        onda("onda-fixed-songs", CatalogFilter.SONGS)
+    }
 }

@@ -13,11 +13,15 @@ repositories {
     }
 }
 
+val innerTubeVersion = providers.gradleProperty("probeInnerTubeVersion").orElse("v0.11.6").get()
+val ktorVersion = if (innerTubeVersion == "v0.5.2") "3.5.2" else "3.6.0"
+
 dependencies {
-    implementation("com.github.MetrolistGroup.innertubex:innertubex:v0.11.6")
-    implementation("io.ktor:ktor-client-okhttp:3.6.0")
-    implementation("io.ktor:ktor-client-content-negotiation:3.6.0")
-    implementation("io.ktor:ktor-serialization-kotlinx-json:3.6.0")
+    implementation("com.github.MetrolistGroup.innertubex:innertubex:$innerTubeVersion")
+    implementation("io.ktor:ktor-client-okhttp:$ktorVersion")
+    implementation("io.ktor:ktor-client-encoding:$ktorVersion")
+    implementation("io.ktor:ktor-client-content-negotiation:$ktorVersion")
+    implementation("io.ktor:ktor-serialization-kotlinx-json:$ktorVersion")
 }
 
 kotlin.sourceSets.named("main") {
