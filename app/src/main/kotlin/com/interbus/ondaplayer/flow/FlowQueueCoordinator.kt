@@ -109,7 +109,8 @@ class FlowQueueCoordinator internal constructor(
     internal fun pendingAuto(): List<Int> = upcoming().filter(::isAuto)
 
     private fun refreshCounts() {
-        _state.value = _state.value.copy(enabled = settings().enabled, pendingAuto = pendingAuto().size, pendingManual = pendingManual().size)
+        // "enabled" é do coordenador (setEnabled); aqui só as contagens mudam.
+        _state.value = _state.value.copy(pendingAuto = pendingAuto().size, pendingManual = pendingManual().size)
     }
 
     // ── Inserção manual ──
