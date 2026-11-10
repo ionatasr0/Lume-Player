@@ -458,7 +458,10 @@ internal fun OnlineTrackDialog(track: OnlineTrack, onDismiss: () -> Unit) {
                 listOf(
                     Triple("☷", "Tocar a seguir") { Playback.playNextOnline(listOf(track)); onDismiss() },
                     Triple("☷+", "Fim da fila") { Playback.addToQueueOnline(listOf(track)); onDismiss() },
-                    Triple(if (favorite) "♥" else "♡", if (favorite) "Favoritada" else "Favoritar") { OnlineStore.toggleFavorite(track) },
+                    Triple(if (favorite) "♥" else "♡", if (favorite) "Favoritada" else "Favoritar") {
+                        OnlineStore.toggleFavorite(track)
+                        com.interbus.ondaplayer.flow.OndaFlow.onFavoriteToggled(com.interbus.ondaplayer.flow.FlowTrack.of(track), favorite = !favorite)
+                    },
                 ).forEach { (symbol, label, action) ->
                     Column(
                         Modifier.weight(1f).heightIn(min = 83.dp).clip(RoundedCornerShape(20.dp)).background(ManagementColors.Surface).clickable(role = Role.Button, onClick = action).padding(vertical = 10.dp),

@@ -342,6 +342,10 @@ private fun LikeButton(now: NowPlaying, liked: Boolean) {
         {
             now.onlineTrack?.let { OnlineStore.toggleFavorite(it) }
                 ?: now.id?.let { UserStore.toggleFavorite(it) }
+            // Sinal para o Onda Flow: favoritar pesa no perfil local.
+            Playback.controller?.currentMediaItem?.let { item ->
+                com.interbus.ondaplayer.flow.OndaFlow.onFavoriteToggled(com.interbus.ondaplayer.flow.FlowTrack.of(item), favorite = !liked)
+            }
         },
         size = 48.dp, iconSize = 22.dp,
         background = Color(0x14FFFFFF),

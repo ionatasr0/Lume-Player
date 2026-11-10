@@ -35,6 +35,13 @@ import com.interbus.ondaplayer.MainActivity
 import com.interbus.ondaplayer.data.LabsConfig
 import com.interbus.ondaplayer.data.OndaSettings
 import com.interbus.ondaplayer.data.OnlineStore
+import com.interbus.ondaplayer.flow.AppFlowSources
+import com.interbus.ondaplayer.flow.FlowCandidateProvider
+import com.interbus.ondaplayer.flow.FlowQueueCoordinator
+import com.interbus.ondaplayer.flow.FlowQueueTag
+import com.interbus.ondaplayer.flow.FlowStore
+import com.interbus.ondaplayer.flow.FlowTrack
+import com.interbus.ondaplayer.flow.OndaFlow
 import com.interbus.ondaplayer.data.UserStore
 import com.interbus.ondaplayer.online.OnlineDataSources
 import com.interbus.ondaplayer.online.OnlineIds
@@ -70,6 +77,9 @@ class PlaybackService : MediaSessionService() {
     companion object {
         /** O player vive no mesmo processo da interface: usado para reordenar a fila no aleatório. */
         @Volatile internal var exo: ExoPlayer? = null
+            private set
+        /** O Onda Flow (fila manual + automática) do serviço ativo. */
+        @Volatile internal var flow: FlowQueueCoordinator? = null
             private set
 
         internal var updatingReferences=false
@@ -117,6 +127,7 @@ class PlaybackService : MediaSessionService() {
         OndaSettings.init(this)
         UserStore.init(this)
         OnlineStore.init(this)
+        FlowStore.init(this)
 
         val attributes = AudioAttributes.Builder()
             .setUsage(C.USAGE_MEDIA)
@@ -133,6 +144,20 @@ class PlaybackService : MediaSessionService() {
             .build()
         exo = player
         shuffleController = FreshShuffleController(player)
+        // Onda Flow: fila manual com prioridade, recomendações depois dela, aprendizado local.
+        flow = FlowQueueCoordinator(
+            player = player,
+            scope = scope,
+            provider = FlowCandidateProvider(AppFlowSources()),
+            settings = { FlowStore.settings.value },
+            profile = { FlowStore.profile.value },
+            favorites = {
+                UserStore.data.value.favorites.map { it.toString() }.toSet() +
+                    OnlineStore.data.value.favorites.map { OnlineIds.mediaId(it) }
+            },
+            record = { FlowStore.record(it) },
+            shuffleOrder = { setUpcomingShuffleOrder(it) },
+        ).also { it.attach(); OndaFlow.coordinator = it }
         onReferencesChanged={saveResume(force=true);refreshButtons()}
 
         val sessionId = (getSystemService(AUDIO_SERVICE) as AudioManager).generateAudioSessionId()
@@ -241,6 +266,9 @@ class PlaybackService : MediaSessionService() {
         exo = null
         onReferencesChanged=null
         scope.cancel()
+        flow?.release()
+        if (OndaFlow.coordinator === flow) OndaFlow.coordinator = null
+        flow = null
         shuffleController.release()
         session?.run {
             player.release()
@@ -274,7 +302,8 @@ class PlaybackService : MediaSessionService() {
         if (!force && now - lastSave < 5000) return
         lastSave = now
         val ids = (0 until player.mediaItemCount).take(2000).map { player.getMediaItemAt(it).mediaId }
-        ResumeStore.saveQueue(this, ids, player.currentMediaItemIndex, player.currentPosition, player.shuffleModeEnabled)
+        val auto = ids.indices.filter { FlowQueueTag.isAuto(player.getMediaItemAt(it)) }
+        ResumeStore.saveQueue(this, ids, player.currentMediaItemIndex, player.currentPosition, player.shuffleModeEnabled, auto = auto)
         OnlineIds.videoId(player.currentMediaItem?.mediaId)?.let { OnlineStore.saveResume(it, player.currentPosition) }
     }
 
@@ -327,8 +356,13 @@ class PlaybackService : MediaSessionService() {
             when (customCommand.customAction) {
                 ACTION_FAVORITE -> {
                     val item = player.currentMediaItem
-                    item?.mediaId?.toLongOrNull()?.let { UserStore.toggleFavorite(it) }
-                    item?.let { OnlineTrack.fromMediaItem(it) }?.let { OnlineStore.toggleFavorite(it) }
+                    val localId = item?.mediaId?.toLongOrNull()
+                    val online = item?.let { OnlineTrack.fromMediaItem(it) }
+                    val wasFavorite = (localId != null && localId in UserStore.data.value.favorites) ||
+                        (online != null && OnlineStore.data.value.isFavorite(online.videoId))
+                    localId?.let { UserStore.toggleFavorite(it) }
+                    online?.let { OnlineStore.toggleFavorite(it) }
+                    item?.let { OndaFlow.onFavoriteToggled(FlowTrack.of(it), favorite = !wasFavorite) }
                 }
                 ACTION_SHUFFLE -> player.shuffleModeEnabled = !player.shuffleModeEnabled
                 else -> return Futures.immediateFuture(SessionResult(SessionError.ERROR_NOT_SUPPORTED))
