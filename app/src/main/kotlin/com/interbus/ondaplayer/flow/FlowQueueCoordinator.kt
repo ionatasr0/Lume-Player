@@ -153,11 +153,14 @@ class FlowQueueCoordinator internal constructor(
     // ── Comandos do usuário sobre a fila automática ──
 
     fun setEnabled(enabled: Boolean) {
+        // O estado muda antes de mexer na fila: a remoção não pode disparar nova geração.
+        _state.value = _state.value.copy(enabled = enabled, exhausted = false)
         if (!enabled) {
             generation?.cancel()
             removePendingAuto()
+        } else {
+            exhaustedSeed = null
         }
-        _state.value = _state.value.copy(enabled = enabled)
         afterQueueChange()
     }
 
@@ -290,7 +293,7 @@ class FlowQueueCoordinator internal constructor(
         if (mediaItem != null && key != lastKey) record(FlowEvent.Started(FlowTrack.of(mediaItem)))
         if (mediaItem != null && key == lastKey && reason == Player.MEDIA_ITEM_TRANSITION_REASON_REPEAT) record(FlowEvent.Repeated(FlowTrack.of(mediaItem)))
         lastKey = key
-        if (reason == Player.MEDIA_ITEM_TRANSITION_REASON_PLAYLIST_CHANGED) { exhaustedSeed = null }
+        // Fila nova traz chaves novas: a marca de "sem candidatos" é por ocorrência e não precisa zerar.
         afterQueueChange()
     }
 

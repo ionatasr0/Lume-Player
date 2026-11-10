@@ -95,14 +95,19 @@ class FlowRecommendationEngine(private val weights: FlowWeights = FlowWeights.DE
         val merged = LinkedHashMap<String, FlowCandidate>()
         for (c in candidates) {
             val id = c.track.mediaId
+            // Mesma música vinda de outra fonte: junta as fontes e fica com a melhor posição.
+            val existing = merged[id]
+            if (existing != null) {
+                merged[id] = existing.copy(
+                    sources = existing.sources + c.sources,
+                    relatedRank = listOfNotNull(existing.relatedRank, c.relatedRank).minOrNull(),
+                )
+                continue
+            }
             if (id in seenIds) continue
             val recording = c.track.recordingKey
             if (recording.isNotBlank() && recording != "|" && recording in seenRecordings) continue
-            val existing = merged[id]
-            merged[id] = if (existing == null) c else existing.copy(
-                sources = existing.sources + c.sources,
-                relatedRank = listOfNotNull(existing.relatedRank, c.relatedRank).minOrNull(),
-            )
+            merged[id] = c
             seenIds += id
             if (recording.isNotBlank()) seenRecordings += recording
         }

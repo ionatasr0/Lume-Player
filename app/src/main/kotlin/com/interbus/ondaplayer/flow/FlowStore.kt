@@ -58,11 +58,15 @@ object FlowStore {
     private val _profile = MutableStateFlow(FlowProfile())
     val profile: StateFlow<FlowProfile> = _profile
     private var ready = false
+    private var owner: Context? = null
 
     @Synchronized
     fun init(context: Context) {
-        if (ready) return
-        prefs = context.applicationContext.getSharedPreferences("onda_flow", Context.MODE_PRIVATE)
+        val app = context.applicationContext
+        // Mesmo processo, mesmo Application: nada a fazer. (Nos testes, cada um tem o seu.)
+        if (ready && owner === app) return
+        owner = app
+        prefs = app.getSharedPreferences("onda_flow", Context.MODE_PRIVATE)
         _settings.value = readSettings()
         _profile.value = readProfile()
         ready = true
