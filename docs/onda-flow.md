@@ -49,3 +49,44 @@ Os testes do coordenador rodam sobre um `ExoPlayer` real (Robolectric) com fonte
 prioridade manual, continuidade, liga/desliga, repetição, voltar, falha de rede, sem candidatos,
 dedupe, semente local, aleatório, remover/manter sugestão, aprendizado e persistência.
 Reprodução audível continua exigindo aparelho.
+
+## Interface da fila (Etapa C)
+
+- A lista arrastável (`QueueUpcomingList`) mostra histórico, atual e **as escolhas do usuário**.
+  As sugestões pendentes do Flow ficam numa seção própria depois (`flowQueueSection`), que não
+  participa do arraste: reordenar nunca mistura sugestão com escolha.
+- Seção Onda Flow: chave liga/desliga, trocar sugestões, manter na fila (vira manual, vai para
+  depois da última escolha), remover, esqueleto enquanto gera e mensagem de estado
+  (desligado, preparando, sem conexão, sem sugestão confiável).
+- "Limpar" tira só as escolhas pendentes (`Playback.clearManualUpcoming`).
+- Player: "A seguir · Onda Flow" quando a próxima é sugestão; "Preparando o Onda Flow…" no fim
+  da fila enquanto gera. "Tocando agora · Onda Flow" na fila.
+- Ajustes: continuar automaticamente, usar músicas do aparelho, recomeçar o gosto do Flow.
+
+## Home Online (Etapa D)
+
+Ordem: cabeçalho → busca → Continuar ouvindo → Feitas para sua Onda → Descobrir músicas →
+Seus artistas → Álbuns e playlists → Ouvidas recentemente → Favoritas → prateleiras do catálogo.
+
+| Seção | Fonte | Quando some |
+|---|---|---|
+| Continuar ouvindo | `OnlineStore.resume` + `collections` (álbuns/playlists/artistas abertos) | sem nada tocado ou aberto |
+| Feitas para sua Onda | `OnlineForYou`: até 3 sementes de artistas diferentes, candidatos do Flow, motor do Flow | sem histórico |
+| Descobrir músicas | `OnlineForYou`: só faixas nunca tocadas vindas de relacionadas/artista | sem candidato novo |
+| Seus artistas | `OnlineData.topArtists()`: plays + favoritas | sem plays |
+| Ouvidas recentemente | `OnlineStore.recent` | vazio |
+| Do catálogo | `OnlineHomeFeed` (FEmusic_home, cache 30 min) | API sem prateleiras |
+
+Cada seção trata carregando (esqueleto), conteúdo, vazio e erro sem bloquear as outras.
+Puxar para atualizar e o botão Atualizar refazem catálogo e recomendações.
+
+Decisões: **sem saudação** (o app não tem a chave de boas-vindas e a preferência do projeto é
+desligada por padrão) e **sem avatar/conta** (o Onda Online é anônimo; não há sessão real).
+
+Histórico: restaurar a fila ao reabrir o app não conta como reprodução.
+
+## Validação manual no Android
+
+Não comprováveis por teste unitário: áudio audível; continuidade com a tela desligada; botões
+do Bluetooth e da notificação; troca automática para uma sugestão sem piscar o player; arrastar
+na fila com sugestões abaixo; Home com rede lenta; reabrir o app com fila mista e sugestões.

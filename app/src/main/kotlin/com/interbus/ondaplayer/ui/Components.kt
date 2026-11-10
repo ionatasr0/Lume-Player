@@ -77,6 +77,8 @@ sealed interface Route {
     data class OnlineBrowse(val id: String, val kind: String, val title: String, val subtitle: String = "", val artUrl: String? = null) : Route
     /** Favoritas e histórico online. */
     data object OnlineLibrary : Route
+    /** A mesma biblioteca, aberta no histórico. */
+    data object OnlineHistory : Route
 }
 
 class OndaNav(

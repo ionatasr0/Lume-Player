@@ -11,6 +11,12 @@ import org.json.JSONObject
 /** Onde o usuário parou numa música online (para "Continuar ouvindo"). */
 data class OnlineResume(val videoId: String, val positionMs: Long, val at: Long)
 
+/** Álbum, playlist ou artista do catálogo que o usuário abriu (para voltar a eles na Home). */
+data class OnlineCollection(val id: String, val kind: String, val title: String, val subtitle: String, val artUrl: String?, val at: Long)
+
+/** Um artista que o usuário ouve online: nome, quanto ouviu e a capa de uma música dele. */
+data class OnlineArtistStat(val name: String, val plays: Int, val favorites: Int, val artUrl: String?)
+
 data class OnlineData(
     /** Metadados das músicas online que o usuário tocou, favoritou ou guardou — para render sem rede. */
     val tracks: Map<String, OnlineTrack> = emptyMap(),
@@ -18,11 +24,37 @@ data class OnlineData(
     val recent: List<String> = emptyList(),
     val playCounts: Map<String, Int> = emptyMap(),
     val resume: OnlineResume? = null,
+    val collections: List<OnlineCollection> = emptyList(),
 ) {
     fun track(videoId: String): OnlineTrack? = tracks[videoId]
     fun isFavorite(videoId: String): Boolean = videoId in favorites
     val favoriteTracks: List<OnlineTrack> get() = favorites.mapNotNull(tracks::get)
     val recentTracks: List<OnlineTrack> get() = recent.mapNotNull(tracks::get)
+
+    /**
+     * Artistas mais ouvidos e favoritados, agrupados pelo nome principal (sem "- Topic" e
+     * convidados). Só com o que o usuário tocou ou favoritou: nada inventado.
+     */
+    fun topArtists(limit: Int = 12): List<OnlineArtistStat> {
+        data class Acc(var name: String, var plays: Int = 0, var favs: Int = 0, var art: String? = null, var best: Int = -1)
+        val byKey = LinkedHashMap<String, Acc>()
+        fun touch(t: OnlineTrack, plays: Int, fav: Boolean) {
+            val name = t.artist.removeSuffix(" - Topic").split(",", " & ").first().trim()
+            if (name.isBlank()) return
+            val key = name.lowercase()
+            val acc = byKey.getOrPut(key) { Acc(name) }
+            acc.plays += plays
+            if (fav) acc.favs++
+            if (plays > acc.best) { acc.best = plays; acc.art = t.artUrl }
+        }
+        playCounts.forEach { (id, n) -> tracks[id]?.let { touch(it, n, false) } }
+        favorites.forEach { id -> tracks[id]?.let { touch(it, 0, true) } }
+        return byKey.values
+            .filter { it.plays + it.favs > 0 }
+            .sortedWith(compareByDescending<Acc> { it.plays + 3 * it.favs }.thenBy { it.name })
+            .take(limit)
+            .map { OnlineArtistStat(it.name, it.plays, it.favs, it.art) }
+    }
 }
 
 /**
@@ -34,13 +66,18 @@ object OnlineStore {
     private val _data = MutableStateFlow(OnlineData())
     val data: StateFlow<OnlineData> = _data
     private var ready = false
+    private var owner: Context? = null
     private const val MAX_TRACKS = 600
     private const val MAX_RECENT = 100
+    private const val MAX_COLLECTIONS = 24
 
     @Synchronized
     fun init(context: Context) {
-        if (ready) return
-        prefs = context.applicationContext.getSharedPreferences("onda_online", Context.MODE_PRIVATE)
+        val app = context.applicationContext
+        // Mesmo Application: nada a fazer. (Nos testes, cada um tem o seu.)
+        if (ready && owner === app) return
+        owner = app
+        prefs = app.getSharedPreferences("onda_online", Context.MODE_PRIVATE)
         _data.value = read()
         ready = true
     }
@@ -56,12 +93,19 @@ object OnlineStore {
             val o = JSONObject(it)
             OnlineResume(o.getString("id"), o.optLong("position"), o.optLong("at"))
         }
+        val cols = JSONArray(prefs.getString("collections", "[]") ?: "[]")
+        val collections = List(cols.length()) { i ->
+            val o = cols.getJSONObject(i)
+            OnlineCollection(o.getString("id"), o.getString("kind"), o.optString("title"), o.optString("subtitle"),
+                o.optString("art").takeIf { it.isNotBlank() }, o.optLong("at"))
+        }
         OnlineData(
             tracks = tracks,
             favorites = strings(prefs.getString("favorites", "[]")),
             recent = strings(prefs.getString("recent", "[]")),
             playCounts = counts,
             resume = resume,
+            collections = collections,
         )
     }.getOrDefault(OnlineData())
 
@@ -98,6 +142,11 @@ object OnlineStore {
             .putString("favorites", JSONArray(next.favorites).toString())
             .putString("recent", JSONArray(next.recent).toString())
             .putString("play_counts", counts.toString())
+            .putString("collections", JSONArray().apply {
+                next.collections.forEach { c ->
+                    put(JSONObject().put("id", c.id).put("kind", c.kind).put("title", c.title).put("subtitle", c.subtitle).put("art", c.artUrl ?: "").put("at", c.at))
+                }
+            }.toString())
             .putString("resume", next.resume?.let { JSONObject().put("id", it.videoId).put("position", it.positionMs).put("at", it.at).toString() })
             .apply()
     }
@@ -148,5 +197,10 @@ object OnlineStore {
         d.copy(resume = OnlineResume(videoId, positionMs.coerceAtLeast(0L), System.currentTimeMillis()))
     }
 
-    fun clearHistory() = update { it.copy(recent = emptyList(), resume = null) }
+    fun clearHistory() = update { it.copy(recent = emptyList(), resume = null, collections = emptyList()) }
+
+    /** O usuário abriu um álbum, playlist ou artista: vai para o topo de "Álbuns e playlists". */
+    fun rememberCollection(c: OnlineCollection) = update { d ->
+        d.copy(collections = (listOf(c) + d.collections.filter { it.id != c.id }).take(MAX_COLLECTIONS))
+    }
 }

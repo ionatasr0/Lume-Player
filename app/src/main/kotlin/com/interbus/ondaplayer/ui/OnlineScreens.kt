@@ -320,7 +320,19 @@ fun OnlineBrowseScreen(route: Route.OnlineBrowse) {
     LaunchedEffect(route.id, attempt) {
         loading = true; error = null
         try {
-            page = OnlineCatalog.browse(route.id)
+            page = OnlineCatalog.browse(route.id).also { loaded ->
+                // Volta a ela pela Home ("Continuar ouvindo" / "Álbuns e playlists").
+                if (route.kind != CatalogKind.SONG.name && !route.id.startsWith("FE")) {
+                    val h = loaded.header
+                    OnlineStore.rememberCollection(com.interbus.ondaplayer.data.OnlineCollection(
+                        id = route.id, kind = route.kind,
+                        title = h?.title ?: route.title,
+                        subtitle = h?.subtitle?.ifBlank { null } ?: route.subtitle,
+                        artUrl = route.artUrl ?: h?.thumbnail,
+                        at = System.currentTimeMillis(),
+                    ))
+                }
+            }
         } catch (c: CancellationException) {
             throw c
         } catch (e: Exception) {

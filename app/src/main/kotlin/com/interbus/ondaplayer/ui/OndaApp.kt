@@ -232,6 +232,7 @@ fun OndaApp(onRequestPermission: () -> Unit) {
                             is Route.OnlineSearch -> OnlineSearchScreen(key.query)
                             is Route.OnlineBrowse -> OnlineBrowseScreen(key)
                             Route.OnlineLibrary -> OnlineLibraryScreen()
+                            Route.OnlineHistory -> OnlineLibraryScreen(initialTab = 1)
                             OndaTab.Inicio -> HomeScreen(lib, user)
                             OndaTab.Online -> OnlineHomeScreen()
                             OndaTab.Pastas -> FoldersScreen(lib, user)

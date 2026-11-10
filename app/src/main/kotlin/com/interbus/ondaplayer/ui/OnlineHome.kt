@@ -39,7 +39,12 @@ import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.platform.LocalContext
+import com.interbus.ondaplayer.data.OnlineArtistStat
+import com.interbus.ondaplayer.data.OnlineCollection
 import com.interbus.ondaplayer.data.OnlineStore
+import com.interbus.ondaplayer.flow.OnlineForYou
+import com.interbus.ondaplayer.playback.CoverRef
+import androidx.compose.runtime.remember
 import com.interbus.ondaplayer.online.CatalogKind
 import com.interbus.ondaplayer.online.CatalogSection
 import com.interbus.ondaplayer.online.OnlineHomeFeed
@@ -47,7 +52,11 @@ import com.interbus.ondaplayer.online.OnlineTrack
 import com.interbus.ondaplayer.playback.Playback
 import kotlinx.coroutines.launch
 
-/** Home do Onda Online: a mesma linguagem do Início, com o que é do usuário primeiro e o catálogo depois. */
+/**
+ * Home do Onda Online: descoberta de verdade, na linguagem do Onda.
+ * Cada seção tem o próprio estado (carregando, conteúdo, vazio, erro) e some quando não há
+ * dado real para mostrar. Uma seção que falha nunca bloqueia as outras.
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun OnlineHomeScreen() {
@@ -56,69 +65,135 @@ fun OnlineHomeScreen() {
     val scope = rememberCoroutineScope()
     val online by OnlineStore.data.collectAsState()
     val feedState by OnlineHomeFeed.state.collectAsState()
-    val resume = online.resume?.let { r -> online.track(r.videoId)?.let { it to r.positionMs } }
-    val recent = online.recentTracks.take(20)
-    val favorites = online.favoriteTracks.take(20)
+    val forYouState by OnlineForYou.state.collectAsState()
+    val nowOnline = Playback.now?.onlineId
+    // Derivados do armazenamento: recalculados só quando os dados mudam, não a cada recomposição.
+    val resume = remember(online.resume, online.tracks) { online.resume?.let { r -> online.track(r.videoId)?.let { it to r.positionMs } } }
+    val recent = remember(online.recent, online.tracks) { online.recentTracks.take(20) }
+    val favorites = remember(online.favorites, online.tracks) { online.favoriteTracks.take(20) }
+    val artists = remember(online.playCounts, online.favorites, online.tracks) { online.topArtists() }
+    val collections = remember(online.collections) { online.collections.take(16) }
     LaunchedEffect(Unit) {
         OnlineHomeFeed.init(context)
-        OnlineHomeFeed.refresh()
+        launch { OnlineHomeFeed.refresh() }
+        launch { OnlineForYou.refresh() }
     }
-    val refreshing = feedState is OnlineHomeFeed.State.Loading
+    // Histórico novo (primeira música tocada) libera as seções pessoais.
+    LaunchedEffect(online.recent.isNotEmpty()) {
+        if (online.recent.isNotEmpty() && forYouState is OnlineForYou.State.NotEnoughHistory) OnlineForYou.refresh(force = true)
+    }
+    val refreshAll: () -> Unit = {
+        scope.launch { OnlineHomeFeed.refresh(force = true) }
+        scope.launch { OnlineForYou.refresh(force = true) }
+    }
     val feed = feedState.feed
+    val refreshing = (feedState is OnlineHomeFeed.State.Loading && feed != null) ||
+        (forYouState is OnlineForYou.State.Loading && forYouState.picks != null)
+    val picks = forYouState.picks
 
-    PullToRefreshBox(
-        isRefreshing = refreshing && feed != null,
-        onRefresh = { scope.launch { OnlineHomeFeed.refresh(force = true) } },
-        modifier = Modifier.fillMaxSize(),
-    ) {
+    PullToRefreshBox(isRefreshing = refreshing, onRefresh = refreshAll, modifier = Modifier.fillMaxSize()) {
     LazyColumn(Modifier.fillMaxSize().statusBarsPadding()) {
-        enterItem(0) {
-            Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 16.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(OndaIcons.Globe, null, Modifier.size(28.dp), tint = OndaColors.Accent)
-                    Spacer(Modifier.width(8.dp))
-                    Text("online.", style = OndaType.Display.copy(fontSize = OndaType.Title.fontSize * 1.22f))
-                }
-                Spacer(Modifier.weight(1f))
-                CircleButton(OndaIcons.Refresh, "Atualizar", { scope.launch { OnlineHomeFeed.refresh(force = true) } })
-                Spacer(Modifier.width(8.dp))
-                CircleButton(OndaIcons.Heart, "Biblioteca online", { nav.open(Route.OnlineLibrary) })
-            }
-        }
+        enterItem(0) { OnlineHomeHeader(onRefresh = refreshAll) }
         enterItem(1) {
             // O campo abre a busca de verdade: aqui ele é só o convite.
-            Box(Modifier.padding(horizontal = 20.dp, vertical = 6.dp).clickable(onClickLabel = "Pesquisar no catálogo") { nav.open(Route.OnlineSearch()) }) {
+            Box(Modifier.padding(horizontal = 20.dp, vertical = 6.dp)) {
                 OnlineSearchField("", {}, {}, Modifier.fillMaxWidth(), hint = "Pesquisar músicas, artistas, álbuns…")
-                // Camada transparente por cima: o toque vai para a navegação, não para o campo.
                 Box(Modifier.matchParentSize().clickable(onClickLabel = "Pesquisar no catálogo") { nav.open(Route.OnlineSearch()) })
             }
         }
-        if (resume != null && Playback.now?.onlineId != resume.first.videoId) {
-            enterItem(2) { ContinueOnlineCard(resume.first, resume.second) }
+
+        // ── Continuar ouvindo ──
+        val showResume = resume != null && nowOnline != resume.first.videoId
+        if (showResume || collections.isNotEmpty()) {
+            item(key = "continue") {
+                Column(Modifier.enter(2)) {
+                    OnlineSectionHeader("Continuar ouvindo")
+                    if (showResume) ContinueOnlineCard(resume!!.first, resume.second)
+                    if (collections.isNotEmpty()) CollectionCarousel(collections.take(8), Modifier.padding(top = 14.dp))
+                }
+            }
         }
+
+        // ── Feitas para sua Onda ──
+        when {
+            picks != null && picks.forYou.isNotEmpty() -> item(key = "foryou") {
+                Column(Modifier.enter(3)) {
+                    OnlineSectionHeader("Feitas para sua Onda", subtitle = "A partir de ${picks.seeds.joinToString(", ") { "“$it”" }}")
+                    OnlineTrackShelf(picks.forYou, "Feitas para sua Onda", large = true)
+                }
+            }
+            forYouState is OnlineForYou.State.Loading || (forYouState is OnlineForYou.State.Idle && online.recent.isNotEmpty()) -> item(key = "foryou_loading") {
+                Column { OnlineSectionHeader("Feitas para sua Onda"); ShelfSkeleton(large = true) }
+            }
+            forYouState is OnlineForYou.State.Error -> item(key = "foryou_error") {
+                Column {
+                    OnlineSectionHeader("Feitas para sua Onda")
+                    InlineSectionError("Não foi possível falar com o catálogo agora.") { scope.launch { OnlineForYou.refresh(force = true) } }
+                }
+            }
+            else -> Unit // Sem histórico: a seção não existe ainda.
+        }
+
+        // ── Descobrir músicas ──
+        if (picks != null && picks.discover.isNotEmpty()) {
+            item(key = "discover") {
+                Column(Modifier.enter(4)) {
+                    OnlineSectionHeader("Descobrir músicas", subtitle = "Novas para você, perto do que você ouve")
+                    OnlineTrackShelf(picks.discover, "Descobrir")
+                }
+            }
+        }
+
+        // ── Seus artistas ──
+        if (artists.isNotEmpty()) {
+            item(key = "artists") {
+                Column(Modifier.enter(5)) {
+                    OnlineSectionHeader("Seus artistas")
+                    ArtistCarousel(artists)
+                }
+            }
+        }
+
+        // ── Álbuns e playlists (abertos recentemente além dos que já estão em "Continuar") ──
+        val moreCollections = collections.drop(8)
+        if (moreCollections.isNotEmpty()) {
+            item(key = "collections") {
+                Column(Modifier.enter(6)) {
+                    OnlineSectionHeader("Álbuns e playlists")
+                    CollectionCarousel(moreCollections, Modifier.padding(top = 14.dp))
+                }
+            }
+        }
+
+        // ── Ouvidas recentemente ──
         if (recent.isNotEmpty()) {
-            enterItem(3) {
-                OnlineSectionHeader("Tocadas recentemente", "Ver todas") { nav.open(Route.OnlineLibrary) }
-                OnlineTrackShelf(recent, "Recentes")
+            item(key = "recent") {
+                Column(Modifier.enter(7)) {
+                    OnlineSectionHeader("Ouvidas recentemente", "Histórico") { nav.open(Route.OnlineHistory) }
+                    OnlineTrackShelf(recent, "Ouvidas recentemente")
+                }
             }
         }
         if (favorites.isNotEmpty()) {
-            enterItem(4) {
-                OnlineSectionHeader("Favoritas online", "Ver todas") { nav.open(Route.OnlineLibrary) }
-                OnlineTrackShelf(favorites, "Favoritas online")
+            item(key = "favorites") {
+                Column(Modifier.enter(8)) {
+                    OnlineSectionHeader("Favoritas online", "Ver todas") { nav.open(Route.OnlineLibrary) }
+                    OnlineTrackShelf(favorites, "Favoritas online")
+                }
             }
         }
-        // ── Catálogo: só prateleiras que a API realmente devolveu ──
+
+        // ── Do catálogo: só prateleiras que a API realmente devolveu ──
         val sections = feed?.sections.orEmpty()
         sections.forEachIndexed { i, section ->
             item(key = "shelf:${section.title}") {
-                Column(Modifier.enter((5 + i).coerceAtMost(12))) {
+                Column(Modifier.enter((9 + i).coerceAtMost(14))) {
                     OnlineSectionHeader(section.title, if (section.browseId != null) "Ver mais" else null) {
                         section.browseId?.let { nav.open(Route.OnlineBrowse(it, CatalogKind.PLAYLIST.name, section.title)) }
                     }
                     when (OnlineHomeFeed.dominantKind(section)) {
                         CatalogKind.SONG -> {
-                            val tracks = section.items.mapNotNull { it.toTrack() }
+                            val tracks = remember(section) { section.items.mapNotNull { it.toTrack() } }
                             OnlineTrackShelf(tracks, section.title)
                         }
                         else -> LazyRow(contentPadding = PaddingValues(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.padding(top = 14.dp)) {
@@ -131,34 +206,132 @@ fun OnlineHomeScreen() {
             }
         }
         when (val st = feedState) {
-            is OnlineHomeFeed.State.Loading -> if (feed == null) item("feedLoading") { OnlineLoading(Modifier.padding(top = 32.dp)) }
+            is OnlineHomeFeed.State.Loading -> if (feed == null) item("feedLoading") {
+                Column { OnlineSectionHeader("Do catálogo"); ShelfSkeleton(); ShelfSkeleton() }
+            }
             is OnlineHomeFeed.State.Error -> item("feedError") {
                 if (feed == null) OnlineError(st.message, { scope.launch { OnlineHomeFeed.refresh(force = true) } }, Modifier.padding(top = 24.dp))
                 else Text(st.message, style = OndaType.Tiny, modifier = Modifier.padding(horizontal = 20.dp, vertical = 16.dp))
             }
             else -> Unit
         }
-        if (recent.isEmpty() && favorites.isEmpty() && resume == null && sections.isEmpty() && feedState !is OnlineHomeFeed.State.Loading && feedState !is OnlineHomeFeed.State.Error) {
-            enterItem(5) {
-                Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 40.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                    Icon(OndaIcons.Globe, null, Modifier.size(44.dp), tint = OndaColors.Faint)
-                    Text("Seu Onda, agora online", style = OndaType.CardTitle, modifier = Modifier.padding(top = 14.dp))
-                    Text(
-                        "Pesquise uma música ou cole um link. O que você tocar aparece aqui, no mesmo player e na mesma fila das suas músicas.",
-                        style = OndaType.Small, textAlign = androidx.compose.ui.text.style.TextAlign.Center, modifier = Modifier.padding(top = 6.dp),
-                    )
-                }
-            }
+        val nothingYet = recent.isEmpty() && favorites.isEmpty() && resume == null && collections.isEmpty() &&
+            sections.isEmpty() && feedState !is OnlineHomeFeed.State.Loading && feedState !is OnlineHomeFeed.State.Error
+        if (nothingYet) {
+            enterItem(9) { OnlineEmptyState() }
         }
         item { Spacer(Modifier.height(LocalBottomSpace.current)) }
     }
     }
 }
 
+/** Cabeçalho: identidade Onda Online, busca, histórico, biblioteca e atualizar. Sem conta: o Onda Online é anônimo. */
 @Composable
-internal fun OnlineSectionHeader(title: String, action: String? = null, onAction: (() -> Unit)? = null) {
+private fun OnlineHomeHeader(onRefresh: () -> Unit) {
+    val nav = LocalNav.current
+    Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 16.dp, top = 16.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+        Icon(OndaIcons.Globe, null, Modifier.size(28.dp), tint = OndaColors.Accent)
+        Spacer(Modifier.width(8.dp))
+        Text("online.", style = OndaType.Display.copy(fontSize = OndaType.Title.fontSize * 1.22f), modifier = Modifier.weight(1f))
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            CircleButton(OndaIcons.Refresh, "Atualizar", onRefresh, size = 40.dp, iconSize = 18.dp)
+            CircleButton(OndaIcons.History, "Histórico", { nav.open(Route.OnlineHistory) }, size = 40.dp, iconSize = 18.dp)
+            CircleButton(OndaIcons.Heart, "Biblioteca online", { nav.open(Route.OnlineLibrary) }, size = 40.dp, iconSize = 18.dp)
+        }
+    }
+}
+
+@Composable
+private fun OnlineEmptyState() {
+    Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 40.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        Icon(OndaIcons.Globe, null, Modifier.size(44.dp), tint = OndaColors.Faint)
+        Text("Seu Onda, agora online", style = OndaType.CardTitle, modifier = Modifier.padding(top = 14.dp))
+        Text(
+            "Pesquise uma música ou cole um link. O que você tocar aparece aqui, e o Onda Flow começa a aprender o seu gosto.",
+            style = OndaType.Small, textAlign = androidx.compose.ui.text.style.TextAlign.Center, modifier = Modifier.padding(top = 6.dp),
+        )
+    }
+}
+
+/** Erro de uma seção só: discreto, com tentar de novo, sem bloquear a Home. */
+@Composable
+private fun InlineSectionError(message: String, onRetry: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp).clip(RoundedCornerShape(18.dp))
+            .background(OndaColors.Surface).border(1.dp, OndaColors.Line, RoundedCornerShape(18.dp))
+            .clickable(onClickLabel = "Tentar de novo", onClick = onRetry).padding(horizontal = 16.dp, vertical = 14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(OndaIcons.Info, null, Modifier.size(18.dp), tint = OndaColors.Soft)
+        Text(message, style = OndaType.Small, modifier = Modifier.weight(1f).padding(horizontal = 10.dp))
+        Icon(OndaIcons.Refresh, "Tentar de novo", Modifier.size(18.dp), tint = OndaColors.Soft)
+    }
+}
+
+/** Esqueleto discreto de uma prateleira enquanto carrega. */
+@Composable
+private fun ShelfSkeleton(large: Boolean = false) {
+    val size = if (large) 148.dp else 112.dp
+    Row(Modifier.padding(start = 20.dp, top = 14.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        repeat(4) {
+            Column {
+                Box(Modifier.size(size).clip(RoundedCornerShape(18.dp)).background(Color(0x12FFFFFF)))
+                Box(Modifier.padding(top = 10.dp).width(size * 0.8f).height(12.dp).clip(RoundedCornerShape(6.dp)).background(Color(0x12FFFFFF)))
+                Box(Modifier.padding(top = 6.dp).width(size * 0.5f).height(10.dp).clip(RoundedCornerShape(5.dp)).background(Color(0x0CFFFFFF)))
+            }
+        }
+    }
+}
+
+/** Seus artistas: capa redonda de uma música deles, nome e quanto você ouviu. */
+@Composable
+private fun ArtistCarousel(artists: List<OnlineArtistStat>) {
+    val nav = LocalNav.current
+    LazyRow(contentPadding = PaddingValues(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(14.dp), modifier = Modifier.padding(top = 14.dp)) {
+        items(artists, key = { it.name }) { a ->
+            Column(
+                Modifier.width(96.dp).clickable(onClickLabel = "Procurar ${a.name}") { nav.open(Route.OnlineSearch(a.name)) },
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Cover(CoverRef(0L, 0L, a.artUrl), Modifier.size(96.dp), androidx.compose.foundation.shape.CircleShape)
+                Text(a.name, style = OndaType.Body, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 10.dp))
+                Text(
+                    when {
+                        a.favorites > 0 && a.plays > 0 -> "${plural(a.plays, "vez", "vezes")} · ♥ ${a.favorites}"
+                        a.favorites > 0 -> "♥ ${a.favorites}"
+                        else -> plural(a.plays, "vez", "vezes")
+                    },
+                    style = OndaType.Tiny, maxLines = 1,
+                )
+            }
+        }
+    }
+}
+
+/** Álbuns, playlists e artistas abertos: tocar volta para a página deles. */
+@Composable
+private fun CollectionCarousel(collections: List<OnlineCollection>, modifier: Modifier = Modifier) {
+    val nav = LocalNav.current
+    LazyRow(contentPadding = PaddingValues(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = modifier) {
+        items(collections, key = { it.id }) { c ->
+            val artist = c.kind == CatalogKind.ARTIST.name
+            Column(Modifier.width(132.dp).clickable { nav.open(Route.OnlineBrowse(c.id, c.kind, c.title, c.subtitle, c.artUrl)) }) {
+                Cover(CoverRef(0L, 0L, c.artUrl), Modifier.size(132.dp), if (artist) androidx.compose.foundation.shape.CircleShape else RoundedCornerShape(18.dp))
+                Text(c.title, style = OndaType.Body, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 10.dp))
+                val kind = runCatching { CatalogKind.valueOf(c.kind).label }.getOrDefault("")
+                Text(listOf(kind, c.subtitle).filter { it.isNotBlank() }.joinToString(" · "), style = OndaType.Small, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+        }
+    }
+}
+
+@Composable
+internal fun OnlineSectionHeader(title: String, action: String? = null, subtitle: String? = null, onAction: (() -> Unit)? = null) {
     Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 26.dp), verticalAlignment = Alignment.Bottom) {
-        Text(title, style = OndaType.Title, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Column(Modifier.weight(1f)) {
+            Text(title, style = OndaType.Title, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            if (subtitle != null) Text(subtitle, style = OndaType.Tiny, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 2.dp))
+        }
         if (action != null && onAction != null) {
             Text(action, style = OndaType.Small.copy(color = OndaColors.Soft), modifier = Modifier.clickable(onClick = onAction))
         }
@@ -167,12 +340,12 @@ internal fun OnlineSectionHeader(title: String, action: String? = null, onAction
 
 /** Prateleira horizontal de músicas online (capa quadrada + título + artista). */
 @Composable
-internal fun OnlineTrackShelf(tracks: List<OnlineTrack>, origin: String) {
+internal fun OnlineTrackShelf(tracks: List<OnlineTrack>, origin: String, large: Boolean = false) {
+    val size = if (large) 148.dp else 112.dp
     LazyRow(contentPadding = PaddingValues(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.padding(top = 14.dp)) {
-        items(tracks, key = { it.videoId }) { t ->
-            val index = tracks.indexOf(t)
-            Column(Modifier.width(112.dp).clickable { Playback.playOnline(tracks, index, from = origin) }) {
-                Cover(t.coverRef(), Modifier.size(112.dp), RoundedCornerShape(18.dp))
+        itemsIndexed(tracks, key = { _, t -> t.videoId }) { index, t ->
+            Column(Modifier.width(size).clickable { Playback.playOnline(tracks, index, from = origin) }) {
+                Cover(t.coverRef(), Modifier.size(size), RoundedCornerShape(18.dp), large = large)
                 Text(t.title, style = OndaType.Body, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 10.dp))
                 Text(t.artist, style = OndaType.Small, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
@@ -214,10 +387,10 @@ private fun ContinueOnlineCard(track: OnlineTrack, positionMs: Long) {
 
 /** Favoritas e histórico online. */
 @Composable
-fun OnlineLibraryScreen() {
+fun OnlineLibraryScreen(initialTab: Int = 0) {
     val nav = LocalNav.current
     val online by OnlineStore.data.collectAsState()
-    var tab by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(0) }
+    var tab by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(initialTab) }
     val favorites = online.favoriteTracks
     val recent = online.recentTracks
     Column(Modifier.fillMaxSize().statusBarsPadding()) {

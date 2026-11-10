@@ -507,12 +507,16 @@ private fun NextUpCard(now: NowPlaying, onOpenQueue: () -> Unit, compact: Boolea
         if (next != null) {
             Cover(next.cover, Modifier.size(if (compact) 40.dp else 48.dp), RoundedCornerShape(12.dp))
             Column(Modifier.weight(1f).padding(start = 12.dp)) {
-                Text("PRÓXIMA FAIXA", style = OndaType.Label.copy(fontSize = 10.sp, lineHeight = 13.sp, color = Color(0xB3FFFFFF)))
+                Text(if (next.auto) "A SEGUIR · ONDA FLOW" else "PRÓXIMA FAIXA", style = OndaType.Label.copy(fontSize = 10.sp, lineHeight = 13.sp, color = if (next.auto) OndaColors.Accent else Color(0xB3FFFFFF)))
                 Text(next.title, style = OndaType.Body.copy(lineHeight = 19.sp), maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(next.artist, style = OndaType.Tiny.copy(lineHeight = 15.sp, color = Color(0xB3FFFFFF)), maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         } else {
-            Text("FIM DA FILA", style = OndaType.Label.copy(color = Color(0xB3FFFFFF)), modifier = Modifier.weight(1f).padding(start = 4.dp))
+            val flow by com.interbus.ondaplayer.flow.OndaFlow.state.collectAsState()
+            Text(
+                if (flow.enabled && flow.generating) "PREPARANDO O ONDA FLOW…" else "FIM DA FILA",
+                style = OndaType.Label.copy(color = Color(0xB3FFFFFF)), modifier = Modifier.weight(1f).padding(start = 4.dp),
+            )
         }
         Box(Modifier.size(44.dp), contentAlignment = Alignment.Center) {
             Icon(OndaIcons.Queue, "Abrir a fila", Modifier.size(22.dp), tint = OndaColors.Text)
