@@ -299,6 +299,7 @@ class FlowQueueCoordinator internal constructor(
         afterQueueChange()
     }
 
+    @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
     override fun onPositionDiscontinuity(oldPosition: Player.PositionInfo, newPosition: Player.PositionInfo, reason: Int) {
         val old = oldPosition.mediaItem ?: return
         if (oldPosition.mediaItemIndex == newPosition.mediaItemIndex && reason != Player.DISCONTINUITY_REASON_AUTO_TRANSITION) return
