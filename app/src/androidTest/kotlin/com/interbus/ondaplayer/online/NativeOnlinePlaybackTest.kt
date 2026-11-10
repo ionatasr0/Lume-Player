@@ -161,7 +161,11 @@ class NativeOnlinePlaybackTest {
             scenario.moveToState(Lifecycle.State.RESUMED)
             phase = "queue_preserved"
             main {
-                assertEquals(ids, (0 until controller!!.mediaItemCount).map { controller!!.getMediaItemAt(it).mediaId })
+                val items = (0 until controller!!.mediaItemCount).map { controller!!.getMediaItemAt(it) }
+                // A fila do usuário continua intacta, na mesma ordem. Depois dela, só pode haver
+                // sugestões do Onda Flow (continuidade automática), marcadas como tal.
+                assertEquals(ids, items.take(ids.size).map { it.mediaId })
+                assertTrue("Item extra sem marca do Onda Flow", items.drop(ids.size).all { com.interbus.ondaplayer.flow.FlowQueueTag.isAuto(it) })
                 assertTrue(controller!!.isConnected)
             }
             println("ONDA_ANDROID renderedAudio=true controls=true seeks=2 automaticNext=true background=true mediaSession=true " +
