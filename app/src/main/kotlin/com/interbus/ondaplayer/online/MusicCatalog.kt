@@ -102,8 +102,72 @@ internal class MusicCatalog(
         if (catalogLocale != locale) locale = catalogLocale
     }
 
+    private var appliedCookie: String? = null
+
+    /**
+     * Usa a sessão da conta quando há uma (Home e buscas personalizadas, biblioteca);
+     * volta ao modo anônimo ao sair. O cookie nunca é registrado em log.
+     */
+    @Synchronized
+    private fun syncAccount() {
+        val cookie = com.interbus.ondaplayer.data.AccountStore.cookie
+        if (cookie == appliedCookie) return
+        client.cookie = cookie
+        client.useLoginForBrowse = cookie != null
+        appliedCookie = cookie
+    }
+
+    /** Pedido logado recusado: a sessão expirou no Google. */
+    private inline fun <T> guardSession(block: () -> T): T = try {
+        block()
+    } catch (e: com.metrolist.innertubex.InnerTubeHttpException) {
+        if (appliedCookie != null && e.status.value in setOf(401, 403)) com.interbus.ondaplayer.data.AccountStore.expire()
+        throw e
+    }
+
+    /** Uma página da biblioteca da conta (playlists, curtidas, álbuns, artistas). */
+    suspend fun library(id: String, continuation: String? = null): CatalogPage = guardSession {
+        prepareGuestSession(); syncAccount()
+        check(appliedCookie != null) { "Entre na sua conta para ver a biblioteca" }
+        parsePage(client.browse(YouTubeClient.WEB_REMIX, browseId = id.takeIf { continuation == null }, continuation = continuation, setLogin = true))
+    }
+
+    /** Cria uma playlist privada na conta; devolve o browseId (VL…) ou nulo. */
+    suspend fun createPlaylist(title: String): String? = guardSession {
+        syncAccount()
+        check(appliedCookie != null) { "Entre na sua conta para criar playlists" }
+        val response = client.createPlaylist(YouTubeClient.WEB_REMIX, title)
+        if (response.status.value !in 200..299) { if (response.status.value in setOf(401, 403)) com.interbus.ondaplayer.data.AccountStore.expire(); return@guardSession null }
+        AccountParser.createdPlaylistId(response.bodyAsText())?.let { "VL$it" }
+    }
+
+    suspend fun addToPlaylist(playlistId: String, videoId: String): Boolean = guardSession {
+        syncAccount()
+        val response = client.addToPlaylist(YouTubeClient.WEB_REMIX, playlistId, videoId)
+        response.status.value in 200..299 && AccountParser.succeeded(response.bodyAsText())
+    }
+
+    /** Curtir/descurtir na conta (as "Músicas curtidas" do YouTube Music). */
+    suspend fun setLiked(videoId: String, liked: Boolean): Boolean = guardSession {
+        syncAccount()
+        if (appliedCookie == null) return@guardSession false
+        val response = if (liked) client.likeVideo(YouTubeClient.WEB_REMIX, videoId) else client.unlikeVideo(YouTubeClient.WEB_REMIX, videoId)
+        response.status.value in 200..299
+    }
+
+    /** Nome, @ e foto da conta logada; nulo se o catálogo não reconhecer a sessão. */
+    suspend fun account(): com.interbus.ondaplayer.data.OndaAccount? {
+        syncAccount()
+        if (appliedCookie == null) return null
+        val response = client.accountMenu(YouTubeClient.WEB_REMIX)
+        if (response.status.value in setOf(401, 403)) { com.interbus.ondaplayer.data.AccountStore.expire(); return null }
+        if (response.status.value !in 200..299) return null
+        return withContext(Dispatchers.Default) { AccountParser.account(response.bodyAsText()) }
+    }
+
     override suspend fun search(query: String, filter: CatalogFilter, continuation: String?): CatalogPage {
         prepareGuestSession()
+        syncAccount()
         val response = client.search(
             client = YouTubeClient.WEB_REMIX,
             query = query.takeIf { continuation == null },
@@ -120,6 +184,7 @@ internal class MusicCatalog(
 
     override suspend fun browse(id: String, continuation: String?): CatalogPage {
         prepareGuestSession()
+        syncAccount()
         val response = client.browse(
             client = YouTubeClient.WEB_REMIX,
             browseId = id.takeIf { continuation == null },

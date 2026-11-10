@@ -16,7 +16,7 @@ cert = subprocess.check_output([str(build_tools / "apksigner"), "verify", "--pri
 expected = "03b150ca08f99f2e61776ce7bb74737bfd63f51872f99eb68312a696a09ce8d0"
 assert f"certificate SHA-256 digest: {expected}" in cert, "Onda signer changed"
 badging = subprocess.check_output([str(build_tools / "aapt"), "dump", "badging", str(apk)], text=True)
-assert "name='com.interbus.ondaplayer.online' versionCode='3' versionName='0.3.0-player'" in badging, badging
+assert "name='com.interbus.ondaplayer.online' versionCode='4' versionName='0.4.0-max'" in badging, badging
 assert "launchable-activity: name='com.interbus.ondaplayer.MainActivity'" in badging, badging
 assert "uses-permission: name='android.permission.INTERNET'" in badging, badging
 assert "uses-permission: name='android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK'" in badging, badging

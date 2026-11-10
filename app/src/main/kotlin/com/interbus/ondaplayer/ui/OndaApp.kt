@@ -168,7 +168,7 @@ fun OndaApp(onRequestPermission: () -> Unit) {
     val hasMusic = Playback.now != null
     val top = stack.lastOrNull()
     val showNav = top !is Route.Labs && top !is Route.Mix && top !is Route.NavSettings && top !is Route.Search &&
-        top !is Route.PlaylistOrder && top !is Route.NewPlaylist && top !is Route.OnlineSearch
+        top !is Route.PlaylistOrder && top !is Route.NewPlaylist && top !is Route.OnlineSearch && top !is Route.Login
 
     // Deitado, a tela tem pouca altura: a barra vai para a lateral esquerda e o miniplayer flutua
     // no canto direito, em vez de empilhar barra + miniplayer embaixo como no celular de pé.
@@ -187,12 +187,16 @@ fun OndaApp(onRequestPermission: () -> Unit) {
 
     CompositionLocalProvider(LocalNav provides nav, LocalBottomSpace provides bottomSpace, LocalFileActions provides fileActions, LocalLandscape provides landscape) {
         Box(Modifier.fillMaxSize().background(OndaColors.Bg)) {
-            val shown: LibraryState = if (libState is LibraryState.NoPermission && onlineOnly) LibraryState.Ready(remember { com.interbus.ondaplayer.data.Library(emptyList()) }) else libState
+            // Onda Max é streaming primeiro: sem permissão de músicas (ou enquanto o aparelho carrega),
+            // o app abre com a biblioteca local vazia. Só a aba Aparelho pede o acesso.
+            val emptyLibrary = remember { com.interbus.ondaplayer.data.Library(emptyList()) }
+            val needsPermission = libState is LibraryState.NoPermission
+            val shown: LibraryState = if (libState is LibraryState.Ready) libState else LibraryState.Ready(emptyLibrary)
             when (val s = shown) {
                 LibraryState.Loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     CircularProgressIndicator(color = OndaColors.Accent)
                 }
-                LibraryState.NoPermission -> PermissionScreen(onRequestPermission, onOnlineOnly = { onlineOnly = true; chosenTab = OndaTab.Online })
+                LibraryState.NoPermission -> PermissionScreen(onRequestPermission, onOnlineOnly = { onlineOnly = true; chosenTab = OndaTab.Inicio })
                 is LibraryState.Ready -> Box(
                     Modifier.fillMaxSize().then(if (landscape) Modifier.windowInsetsPadding(sideInsets).padding(start = railSpace) else Modifier),
                 ) {
@@ -233,12 +237,13 @@ fun OndaApp(onRequestPermission: () -> Unit) {
                             is Route.OnlineBrowse -> OnlineBrowseScreen(key)
                             Route.OnlineLibrary -> OnlineLibraryScreen()
                             Route.OnlineHistory -> OnlineLibraryScreen(initialTab = 1)
-                            OndaTab.Inicio -> HomeScreen(lib, user)
-                            OndaTab.Online -> OnlineHomeScreen()
-                            OndaTab.Pastas -> FoldersScreen(lib, user)
-                            OndaTab.Albuns -> AlbumsScreen(lib)
-                            OndaTab.Artistas -> ArtistsScreen(lib, user)
-                            OndaTab.Playlists -> PlaylistsScreen(lib, user)
+                            Route.Login -> LoginScreen()
+                            is Route.OndaPlaylist -> OndaPlaylistScreen(key.id)
+                            is Route.AccountCollection -> AccountCollectionScreen(key.id, key.title)
+                            OndaTab.Inicio -> OnlineHomeScreen()
+                            OndaTab.Buscar -> OnlineSearchScreen(asTab = true)
+                            OndaTab.Biblioteca -> MaxLibraryScreen()
+                            OndaTab.Aparelho -> DeviceHubScreen(lib, user, needsPermission = needsPermission, loading = libState is LibraryState.Loading, onRequestPermission = onRequestPermission)
                             else -> Unit
                         }
                     }

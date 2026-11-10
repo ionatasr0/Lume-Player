@@ -51,11 +51,9 @@ import kotlinx.coroutines.delay
 
 fun OndaTab.icon(): ImageVector = when (this) {
     OndaTab.Inicio -> OndaIcons.Home
-    OndaTab.Online -> OndaIcons.Globe
-    OndaTab.Pastas -> OndaIcons.Folder
-    OndaTab.Albuns -> OndaIcons.Disc
-    OndaTab.Artistas -> OndaIcons.Mic
-    OndaTab.Playlists -> OndaIcons.Playlist
+    OndaTab.Buscar -> OndaIcons.Search
+    OndaTab.Biblioteca -> OndaIcons.Playlist
+    OndaTab.Aparelho -> OndaIcons.Folder
 }
 
 /** Barra flutuante: a aba ativa mostra ícone + nome, as outras só o ícone. */

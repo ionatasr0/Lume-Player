@@ -8,14 +8,15 @@ import kotlin.math.ln
 import org.json.JSONArray
 import org.json.JSONObject
 
-/** As abas da barra. O Início não pode ser desligado. */
+/**
+ * As abas do Onda Max: streaming primeiro, e o que é do aparelho num lugar só.
+ * O Início não pode ser desligado. (Chaves antigas — online, pastas, álbuns… — são ignoradas.)
+ */
 enum class OndaTab(val key: String, val label: String) {
-    Inicio("inicio", "Início"),
-    Online("online", "Online"),
-    Pastas("pastas", "Pastas"),
-    Albuns("albuns", "Álbuns"),
-    Artistas("artistas", "Artistas"),
-    Playlists("playlists", "Playlists");
+    Inicio("max_inicio", "Início"),
+    Buscar("max_buscar", "Buscar"),
+    Biblioteca("max_biblioteca", "Biblioteca"),
+    Aparelho("max_aparelho", "Aparelho");
 
     companion object {
         fun fromKey(k: String): OndaTab? = entries.firstOrNull { it.key == k }

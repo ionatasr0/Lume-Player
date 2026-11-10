@@ -354,6 +354,9 @@ object OndaFlow {
     fun keepSuggestion(key: String) = coordinator?.promote(key) ?: Unit
 
     /** O usuário favoritou/desfavoritou: sinal para o perfil local. */
-    fun onFavoriteToggled(track: FlowTrack, favorite: Boolean) =
+    fun onFavoriteToggled(track: FlowTrack, favorite: Boolean) {
         FlowStore.record(if (favorite) FlowEvent.Favorited(track) else FlowEvent.Unfavorited(track))
+        // Com conta conectada, favoritar uma música online também a curte no YouTube Music.
+        track.videoId?.let { com.interbus.ondaplayer.online.AccountLibrary.syncLike(it, favorite) }
+    }
 }

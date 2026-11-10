@@ -79,6 +79,12 @@ sealed interface Route {
     data object OnlineLibrary : Route
     /** A mesma biblioteca, aberta no histórico. */
     data object OnlineHistory : Route
+    /** Login com a conta Google (YouTube Music). */
+    data object Login : Route
+    /** Playlist do Onda, guardada no aparelho. */
+    data class OndaPlaylist(val id: String) : Route
+    /** Álbuns ou artistas salvos na conta. */
+    data class AccountCollection(val id: String, val title: String) : Route
 }
 
 class OndaNav(

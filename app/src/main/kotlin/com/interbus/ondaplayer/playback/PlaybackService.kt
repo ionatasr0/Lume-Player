@@ -130,6 +130,7 @@ class PlaybackService : MediaSessionService() {
         OndaSettings.init(this)
         UserStore.init(this)
         OnlineStore.init(this)
+        com.interbus.ondaplayer.data.AccountStore.init(this)
         FlowStore.init(this)
 
         val attributes = AudioAttributes.Builder()

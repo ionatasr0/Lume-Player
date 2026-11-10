@@ -49,6 +49,7 @@ class MainActivity : ComponentActivity() {
         OndaSettings.init(this)
         UserStore.init(this)
         com.interbus.ondaplayer.data.OnlineStore.init(this)
+        com.interbus.ondaplayer.data.AccountStore.init(this)
         com.interbus.ondaplayer.flow.FlowStore.init(this)
 
         if (hasAudioPermission()) LibraryRepository.start(this, true)

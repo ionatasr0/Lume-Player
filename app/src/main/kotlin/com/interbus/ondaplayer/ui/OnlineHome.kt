@@ -225,18 +225,18 @@ fun OnlineHomeScreen() {
     }
 }
 
-/** Cabeçalho: identidade Onda Online, busca, histórico, biblioteca e atualizar. Sem conta: o Onda Online é anônimo. */
+/** Cabeçalho: identidade Onda Max, atualizar, histórico e ajustes. Busca e biblioteca têm abas próprias. */
 @Composable
 private fun OnlineHomeHeader(onRefresh: () -> Unit) {
     val nav = LocalNav.current
     Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 16.dp, top = 16.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
         Icon(OndaIcons.Globe, null, Modifier.size(28.dp), tint = OndaColors.Accent)
         Spacer(Modifier.width(8.dp))
-        Text("online.", style = OndaType.Display.copy(fontSize = OndaType.Title.fontSize * 1.22f), modifier = Modifier.weight(1f))
+        Text("onda max.", style = OndaType.Display.copy(fontSize = OndaType.Title.fontSize * 1.22f), modifier = Modifier.weight(1f))
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             CircleButton(OndaIcons.Refresh, "Atualizar", onRefresh, size = 40.dp, iconSize = 18.dp)
             CircleButton(OndaIcons.History, "Histórico", { nav.open(Route.OnlineHistory) }, size = 40.dp, iconSize = 18.dp)
-            CircleButton(OndaIcons.Heart, "Biblioteca online", { nav.open(Route.OnlineLibrary) }, size = 40.dp, iconSize = 18.dp)
+            CircleButton(OndaIcons.Sliders, "Ajustes", { nav.open(Route.NavSettings) }, size = 40.dp, iconSize = 18.dp)
         }
     }
 }

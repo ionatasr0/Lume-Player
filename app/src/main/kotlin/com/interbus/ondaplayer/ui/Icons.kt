@@ -72,6 +72,7 @@ object OndaIcons {
     val Globe = icon("globe", listOf(circle(12f, 12f, 9f), "M3,12 h18", "M12,3 c3,3.2 3,14.8 0,18", "M12,3 c-3,3.2 -3,14.8 0,18"))
     val Refresh = icon("refresh", listOf("M20,12 a8,8 0 1 1 -2.4,-5.7", "M20,4 v4 h-4"))
     val Download = icon("download", listOf("M12,4 v11", "M7,10.5 l5,5 l5,-5", "M4,19.5 h16"))
+    val Edit = icon("edit", listOf("M4,20 h4 l10,-10 l-4,-4 l-10,10 z", "M13.5,6.5 l4,4"))
     val History = icon("history", listOf("M4,12 a8,8 0 1 0 2.4,-5.7", "M4,4 v4 h4", "M12,8 v4.5 l3,2"))
     val Note = icon("note", listOf("M9,18 V5.5 l10,-2 V16", circle(6.5f, 18f, 2.5f), circle(16.5f, 16f, 2.5f)))
 }

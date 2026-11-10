@@ -14,6 +14,9 @@ data class OnlineResume(val videoId: String, val positionMs: Long, val at: Long)
 /** Álbum, playlist ou artista do catálogo que o usuário abriu (para voltar a eles na Home). */
 data class OnlineCollection(val id: String, val kind: String, val title: String, val subtitle: String, val artUrl: String?, val at: Long)
 
+/** Playlist do Onda (guardada no aparelho), com músicas online. Funciona sem conta. */
+data class OndaPlaylist(val id: String, val name: String, val videoIds: List<String>, val createdAt: Long)
+
 /** Um artista que o usuário ouve online: nome, quanto ouviu e a capa de uma música dele. */
 data class OnlineArtistStat(val name: String, val plays: Int, val favorites: Int, val artUrl: String?)
 
@@ -25,7 +28,11 @@ data class OnlineData(
     val playCounts: Map<String, Int> = emptyMap(),
     val resume: OnlineResume? = null,
     val collections: List<OnlineCollection> = emptyList(),
+    val playlists: List<OndaPlaylist> = emptyList(),
 ) {
+    fun playlist(id: String): OndaPlaylist? = playlists.firstOrNull { it.id == id }
+    fun playlistTracks(id: String): List<OnlineTrack> = playlist(id)?.videoIds.orEmpty().mapNotNull(tracks::get)
+
     fun track(videoId: String): OnlineTrack? = tracks[videoId]
     fun isFavorite(videoId: String): Boolean = videoId in favorites
     val favoriteTracks: List<OnlineTrack> get() = favorites.mapNotNull(tracks::get)
@@ -99,7 +106,13 @@ object OnlineStore {
             OnlineCollection(o.getString("id"), o.getString("kind"), o.optString("title"), o.optString("subtitle"),
                 o.optString("art").takeIf { it.isNotBlank() }, o.optLong("at"))
         }
+        val pls = JSONArray(prefs.getString("playlists", "[]") ?: "[]")
+        val playlists = List(pls.length()) { i ->
+            val o = pls.getJSONObject(i)
+            OndaPlaylist(o.getString("id"), o.optString("name"), strings(o.optJSONArray("items")?.toString()), o.optLong("at"))
+        }
         OnlineData(
+            playlists = playlists,
             tracks = tracks,
             favorites = strings(prefs.getString("favorites", "[]")),
             recent = strings(prefs.getString("recent", "[]")),
@@ -142,6 +155,9 @@ object OnlineStore {
             .putString("favorites", JSONArray(next.favorites).toString())
             .putString("recent", JSONArray(next.recent).toString())
             .putString("play_counts", counts.toString())
+            .putString("playlists", JSONArray().apply {
+                next.playlists.forEach { p -> put(JSONObject().put("id", p.id).put("name", p.name).put("items", JSONArray(p.videoIds)).put("at", p.createdAt)) }
+            }.toString())
             .putString("collections", JSONArray().apply {
                 next.collections.forEach { c ->
                     put(JSONObject().put("id", c.id).put("kind", c.kind).put("title", c.title).put("subtitle", c.subtitle).put("art", c.artUrl ?: "").put("at", c.at))
@@ -157,6 +173,7 @@ object OnlineStore {
         val keep = LinkedHashSet<String>()
         keep += favorites
         keep += recent
+        playlists.forEach { keep += it.videoIds }
         resume?.let { keep += it.videoId }
         playCounts.entries.sortedByDescending { it.value }.forEach { if (keep.size < MAX_TRACKS) keep += it.key }
         return copy(tracks = tracks.filterKeys { it in keep }, playCounts = playCounts.filterKeys { it in keep })
@@ -198,6 +215,32 @@ object OnlineStore {
     }
 
     fun clearHistory() = update { it.copy(recent = emptyList(), resume = null, collections = emptyList()) }
+
+    // ── Playlists do Onda (no aparelho) ──
+
+    fun createPlaylist(name: String, now: Long = System.currentTimeMillis()): String {
+        val id = "onda:" + java.util.UUID.randomUUID().toString()
+        update { d -> d.copy(playlists = listOf(OndaPlaylist(id, name.trim().ifBlank { "Nova playlist" }, emptyList(), now)) + d.playlists) }
+        return id
+    }
+
+    /** Adiciona ao fim; uma música não se repete na mesma playlist. */
+    fun addToPlaylist(id: String, track: OnlineTrack) = update { d ->
+        d.copy(
+            tracks = d.tracks + (track.videoId to (d.tracks[track.videoId] ?: track)),
+            playlists = d.playlists.map { p -> if (p.id != id || track.videoId in p.videoIds) p else p.copy(videoIds = p.videoIds + track.videoId) },
+        )
+    }
+
+    fun removeFromPlaylist(id: String, videoId: String) = update { d ->
+        d.copy(playlists = d.playlists.map { p -> if (p.id == id) p.copy(videoIds = p.videoIds - videoId) else p })
+    }
+
+    fun renamePlaylist(id: String, name: String) = update { d ->
+        d.copy(playlists = d.playlists.map { p -> if (p.id == id && name.isNotBlank()) p.copy(name = name.trim()) else p })
+    }
+
+    fun deletePlaylist(id: String) = update { d -> d.copy(playlists = d.playlists.filter { it.id != id }) }
 
     /** O usuário abriu um álbum, playlist ou artista: vai para o topo de "Álbuns e playlists". */
     fun rememberCollection(c: OnlineCollection) = update { d ->

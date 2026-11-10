@@ -11,8 +11,8 @@ android {
         applicationId = "com.interbus.ondaplayer.online"
         minSdk = 26
         targetSdk = 36
-        versionCode = 3
-        versionName = "0.3.0-player"
+        versionCode = 4
+        versionName = "0.4.0-max"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 

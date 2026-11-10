@@ -142,7 +142,7 @@ fun OnlineRow(
 
 /** Álbum, artista ou playlist do catálogo em linha (busca) — artista com capa redonda. */
 @Composable
-private fun OnlineItemRow(item: CatalogItem, index: Int, onClick: () -> Unit) {
+internal fun OnlineItemRow(item: CatalogItem, index: Int, onClick: () -> Unit) {
     Row(
         Modifier.then(if (index < 14) Modifier.enter(index) else Modifier)
             .fillMaxWidth().padding(horizontal = 12.dp).clip(RoundedCornerShape(16.dp)).clickable(onClick = onClick)
@@ -235,6 +235,8 @@ internal fun OnlineLoading(modifier: Modifier = Modifier) {
 @Composable
 internal fun OnlineSearchScreen(
     initialQuery: String = "",
+    /** Como aba da barra: sem voltar e sem abrir o teclado sozinha. */
+    asTab: Boolean = false,
     catalog: () -> CatalogSource = { OnlineCatalog.handle() },
     // Resultado de busca não é uma playlist: toca só a música escolhida, e o Onda Flow continua
     // com músicas parecidas. Antes, os ~20 resultados entravam na fila como escolhas do usuário.
@@ -248,7 +250,7 @@ internal fun OnlineSearchScreen(
     val focus = remember { FocusRequester() }
     val focusManager = LocalFocusManager.current
     LaunchedEffect(Unit) {
-        if (initialQuery.isNotBlank()) state.search(initialQuery) else runCatching { focus.requestFocus() }
+        if (initialQuery.isNotBlank()) state.search(initialQuery) else if (!asTab) runCatching { focus.requestFocus() }
     }
     val submit = {
         val link = com.interbus.ondaplayer.online.YouTubeSelection.parse(query)
@@ -261,8 +263,8 @@ internal fun OnlineSearchScreen(
 
     Column(Modifier.fillMaxSize().statusBarsPadding().imePadding()) {
         Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-            CircleButton(OndaIcons.Back, "Voltar", nav.back)
-            OnlineSearchField(query, { query = it }, submit, Modifier.weight(1f).padding(start = 10.dp), focus)
+            if (!asTab) CircleButton(OndaIcons.Back, "Voltar", nav.back)
+            OnlineSearchField(query, { query = it }, submit, Modifier.weight(1f).padding(start = if (asTab) 0.dp else 10.dp), focus)
         }
         Row(
             Modifier.fillMaxWidth().padding(top = 12.dp).padding(horizontal = 16.dp),
@@ -456,6 +458,8 @@ internal fun OnlineTrackDialog(track: OnlineTrack, onDismiss: () -> Unit) {
     val context = LocalContext.current
     val online by OnlineStore.data.collectAsState()
     val favorite = online.isFavorite(track.videoId)
+    var addingToPlaylist by remember { mutableStateOf(false) }
+    if (addingToPlaylist) AddToPlaylistDialog(track) { addingToPlaylist = false }
     ManagementFrame(onDismiss) {
         Column(Modifier.fillMaxSize().background(ManagementColors.Background).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(top = 39.dp, bottom = 48.dp)) {
             Row(Modifier.fillMaxWidth().heightIn(min = 112.dp).clip(RoundedCornerShape(22.dp)).background(Color(0xFF1B374D)).padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -488,6 +492,7 @@ internal fun OnlineTrackDialog(track: OnlineTrack, onDismiss: () -> Unit) {
             }
             Column(Modifier.fillMaxWidth().padding(top = 30.dp).clip(RoundedCornerShape(25.dp)).background(ManagementColors.Surface)) {
                 ManagementAction("▶", "Tocar agora", { Playback.playOnline(listOf(track), 0, from = "Onda Online"); onDismiss() }, height = 65)
+                ManagementAction("☰", "Adicionar a uma playlist", { addingToPlaylist = true }, height = 65)
                 ManagementAction("♙", "Procurar o artista", { onDismiss(); nav.open(Route.OnlineSearch(track.artist)) }, height = 65)
                 if (track.album.isNotBlank()) ManagementAction("◎", "Procurar o álbum", { onDismiss(); nav.open(Route.OnlineSearch("${track.album} ${track.artist}".trim())) }, height = 65)
                 ManagementAction("↗", "Compartilhar link", { shareOnline(context, track) }, height = 65)
