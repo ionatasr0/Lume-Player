@@ -128,7 +128,8 @@ class PlaybackService : MediaSessionService() {
             .setMediaSourceFactory(OnlineDataSources.mediaSourceFactory(this))
             .setAudioAttributes(attributes, true)
             .setHandleAudioBecomingNoisy(true)
-            .setWakeMode(C.WAKE_MODE_LOCAL)
+            // Stream online com a tela desligada precisa segurar também o Wi-Fi, não só a CPU.
+            .setWakeMode(C.WAKE_MODE_NETWORK)
             .build()
         exo = player
         shuffleController = FreshShuffleController(player)
@@ -341,12 +342,17 @@ class PlaybackService : MediaSessionService() {
             controller: MediaSession.ControllerInfo,
             mediaItems: MutableList<MediaItem>,
         ): ListenableFuture<MutableList<MediaItem>> {
+            // Controladores externos (Auto, assistente, retomada) podem mandar só o mediaId:
+            // número → MediaStore; "yt:<videoId>" → URI estável do stream online.
             val resolved = mediaItems.map { item ->
                 val id = item.mediaId.toLongOrNull()
-                if (item.localConfiguration != null || id == null) item
-                else item.buildUpon()
-                    .setUri(ContentUris.withAppendedId(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, id))
-                    .build()
+                val onlineId = OnlineIds.videoId(item.mediaId)
+                when {
+                    item.localConfiguration != null -> item
+                    id != null -> item.buildUpon().setUri(ContentUris.withAppendedId(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, id)).build()
+                    onlineId != null -> item.buildUpon().setUri(OnlineIds.streamUri(onlineId)).build()
+                    else -> item
+                }
             }.toMutableList()
             val occupied=(0 until player.mediaItemCount).mapNotNull { QueueIdentity.key(player.getMediaItemAt(it)) }.toSet()
             return Futures.immediateFuture(QueueIdentity.unique(resolved,occupied).toMutableList())
