@@ -71,10 +71,18 @@ class SameRecordingTest {
         val candidates = listOf(
             OnlineTrack("aaaaaaaaaaa", "It's My Life", "No Doubt", durationMs = 226_000),     // outro artista
             OnlineTrack("bbbbbbbbbbb", "Livin' On A Prayer", "Bon Jovi", durationMs = 249_000), // outra música
-            OnlineTrack("ccccccccccc", "It's My Life", "Bon Jovi", durationMs = 400_000),     // outra versão (duração)
-            OnlineTrack("ddddddddddd", "It's My Life", "Bon Jovi", durationMs = 224_000),     // a mesma
+            OnlineTrack("eeeeeeeeeee", "It's My Life (Live)", "Bon Jovi", durationMs = 226_000), // outra gravação
+            OnlineTrack("ccccccccccc", "It's My Life", "Bon Jovi", durationMs = 400_000),
+            OnlineTrack("ddddddddddd", "It's My Life", "Bon Jovi", durationMs = 224_000),     // a mais próxima
         )
         assertEquals("ddddddddddd", OnlineCounterpart.sameRecording(self, candidates)?.videoId)
+    }
+
+    @Test fun musicVideoWithLongIntroAndArtistPrefixStillFindsTheSong() {
+        // Videoclipe de 4:28 com "Artista - " no título; a música tem 3:44.
+        val clip = OnlineTrack("vx2u5uUu3DE", "Bon Jovi - It's My Life (Official Music Video)", "Bon Jovi", durationMs = 268_000)
+        val song = OnlineTrack("ddddddddddd", "It's My Life", "Bon Jovi", durationMs = 224_000)
+        assertEquals("ddddddddddd", OnlineCounterpart.sameRecording(clip, listOf(song))?.videoId)
     }
 
     @Test fun noExactMatchMeansNoSubstitute() {

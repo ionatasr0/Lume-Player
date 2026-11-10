@@ -55,16 +55,26 @@ internal object OnlineCounterpart {
         return match?.videoId
     }
 
-    /** A mesma faixa: título e artista principal iguais (sem "Official Video" e afins), duração a até 10 s. */
+    /**
+     * A mesma faixa: título e artista principal iguais. Só sai do título o que é embalagem do vídeo
+     * ("Official Video", "Lyric", "Remaster"…); "Ao Vivo"/"Live" continua, porque é outra gravação.
+     * A duração não decide (videoclipes têm introdução), só desempata pela mais próxima.
+     */
     fun sameRecording(self: OnlineTrack, candidates: List<OnlineTrack>): OnlineTrack? {
-        val title = FlowText.normalize(self.title)
         val artist = FlowText.artistKey(self.artist)
+        val title = songTitle(self.title, artist)
         if (title.isBlank() || artist.isBlank()) return null
-        return candidates.firstOrNull { c ->
-            c.videoId != self.videoId &&
-                FlowText.normalize(c.title) == title &&
-                FlowText.artistKey(c.artist) == artist &&
-                (self.durationMs <= 0 || c.durationMs <= 0 || abs(self.durationMs - c.durationMs) <= 10_000)
-        }
+        return candidates.filter { c ->
+            c.videoId != self.videoId && songTitle(c.title, artist) == title && FlowText.artistKey(c.artist) == artist
+        }.minByOrNull { c -> if (self.durationMs > 0 && c.durationMs > 0) abs(self.durationMs - c.durationMs) else Long.MAX_VALUE / 2 }
+    }
+
+    private val packaging = Regex("\\s*[\\(\\[](?:official|oficial|music video|video|vídeo|clipe|lyric|lyrics|letra|audio|áudio|visualizer|remaster(?:ed)?(?: \\d{4})?|hd|4k)[^)\\]]*[\\)\\]]", RegexOption.IGNORE_CASE)
+
+    /** Título sem a embalagem do vídeo e sem o "Artista - " que alguns videoclipes trazem na frente. */
+    internal fun songTitle(title: String, artistKey: String): String {
+        val bare = title.replace(packaging, " ")
+        val normalized = bare.lowercase().replace(Regex("[^\\p{L}\\p{N} ]"), " ").replace(Regex("\\s+"), " ").trim()
+        return if (artistKey.isNotBlank() && normalized.startsWith("$artistKey ")) normalized.removePrefix("$artistKey ").trim() else normalized
     }
 }

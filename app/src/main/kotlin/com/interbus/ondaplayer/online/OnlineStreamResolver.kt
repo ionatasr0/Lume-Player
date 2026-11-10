@@ -93,7 +93,21 @@ private object OnlineExtraction {
         )
     }
 
-    suspend fun extract(videoId: String, excluded: Set<String>): ExtractedStream? = extractor.extract(
+    @Volatile private var appliedCookie: String? = null
+
+    /**
+     * Com a conta conectada, a extração usa a sessão do próprio usuário (clientes logados), o que
+     * evita recusas que o modo anônimo sofre. Sem conta, segue anônima como antes.
+     */
+    @Synchronized
+    private fun syncAccount() {
+        val cookie = com.interbus.ondaplayer.data.AccountStore.cookie
+        if (cookie == appliedCookie) return
+        innerTube.cookie = cookie
+        appliedCookie = cookie
+    }
+
+    suspend fun extract(videoId: String, excluded: Set<String>): ExtractedStream? = syncAccount().let { extractor.extract(
         videoId = videoId,
         // The native progressive source supports direct audio and bounded byte ranges.
         // Negotiate capabilities before selection: never send SABR/UMP or an HLS manifest to it.
@@ -102,7 +116,7 @@ private object OnlineExtraction {
         ),
         excludedClients = excluded,
         audioQuality = AudioQuality.HIGH,
-    )
+    ) }
 }
 
 internal class OnlineStreamResolver(
