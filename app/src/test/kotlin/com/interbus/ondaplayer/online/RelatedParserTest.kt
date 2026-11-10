@@ -62,3 +62,23 @@ class CounterpartParserTest {
         assertTrue(RelatedParser.parse(json).counterparts.isEmpty())
     }
 }
+
+class SameRecordingTest {
+    private val video = OnlineTrack("vx2u5uUu3DE", "Bon Jovi - It's My Life (Official Music Video)", "Bon Jovi", durationMs = 226_000)
+
+    @Test fun findsTheSongVersionOnlyWithTheSameTitleAndArtist() {
+        val self = OnlineTrack("vx2u5uUu3DE", "It's My Life (Official Music Video)", "Bon Jovi - Topic", durationMs = 226_000)
+        val candidates = listOf(
+            OnlineTrack("aaaaaaaaaaa", "It's My Life", "No Doubt", durationMs = 226_000),     // outro artista
+            OnlineTrack("bbbbbbbbbbb", "Livin' On A Prayer", "Bon Jovi", durationMs = 249_000), // outra música
+            OnlineTrack("ccccccccccc", "It's My Life", "Bon Jovi", durationMs = 400_000),     // outra versão (duração)
+            OnlineTrack("ddddddddddd", "It's My Life", "Bon Jovi", durationMs = 224_000),     // a mesma
+        )
+        assertEquals("ddddddddddd", OnlineCounterpart.sameRecording(self, candidates)?.videoId)
+    }
+
+    @Test fun noExactMatchMeansNoSubstitute() {
+        val candidates = listOf(OnlineTrack("bbbbbbbbbbb", "Livin' On A Prayer", "Bon Jovi"))
+        assertEquals(null, OnlineCounterpart.sameRecording(video, candidates))
+    }
+}

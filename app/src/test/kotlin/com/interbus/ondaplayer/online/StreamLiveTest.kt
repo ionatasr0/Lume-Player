@@ -126,6 +126,8 @@ class StreamLiveTest {
             if (failure is org.junit.AssumptionViolatedException) throw failure
             val category = (failure as? OnlineStreamException)?.category ?: failure.javaClass.simpleName
             val code = (failure as? HttpDataSource.InvalidResponseCodeException)?.responseCode ?: 0
+            // Só palavras fixas e ids públicos: como terminou a busca da versão em áudio.
+            OnlineCounterpart.outcomes[videoId]?.let { println("ONDA_LIVE_STREAM_COUNTERPART track=$videoId outcome=$it") }
             throw AssertionError("ONDA_LIVE_STREAM track=$videoId phase=$phase category=$category http=$code")
         }
     }

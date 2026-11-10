@@ -33,6 +33,8 @@ internal data class RelatedPage(
      * (videoclipe → faixa só de áudio, e vice-versa). Chave e valor são videoIds.
      */
     val counterparts: Map<String, String> = emptyMap(),
+    /** A própria música pedida, como o catálogo a descreve (título, artista, duração). */
+    val self: OnlineTrack? = null,
 )
 
 /** Pede ao endpoint `next` do catálogo as músicas relacionadas a um videoId. Anônimo, sem tokens. */
@@ -72,8 +74,6 @@ internal class RelatedSongs(
         return withContext(Dispatchers.Default) { RelatedParser.parse(text, exclude = videoId) }
     }
 
-    /** A versão "música" (ou "vídeo") da mesma gravação, quando o catálogo informa. */
-    suspend fun counterpartOf(videoId: String): String? = related(videoId).counterparts[videoId]
 
     private object Http {
         val client: HttpClient by lazy {
@@ -123,7 +123,8 @@ internal object RelatedParser {
             ?: root.objects("watchPlaylistEndpoint").firstOrNull()?.text("playlistId")
         val continuation = root.objects("nextRadioContinuationData").firstOrNull()?.text("continuation")
             ?: root.objects("nextContinuationData").firstOrNull()?.text("continuation")
-        return RelatedPage(tracks, playlistId, continuation, counterparts)
+        val self = exclude?.let { id -> renderers.firstOrNull { it.text("videoId") == id }?.let(::readTrack) }
+        return RelatedPage(tracks, playlistId, continuation, counterparts, self)
     }
 
     private fun readTrack(r: JsonObject): OnlineTrack? {
