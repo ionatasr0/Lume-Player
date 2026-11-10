@@ -272,6 +272,17 @@ object Playback {
     fun removeAt(index: Int) { controller?.removeMediaItem(index) }
     fun moveItem(from: Int, to: Int) { controller?.moveMediaItem(from, to) }
 
+    /**
+     * Tira da fila só as músicas escolhidas pelo usuário que viriam depois da atual.
+     * As sugestões do Onda Flow ficam (elas têm botão próprio); sem Flow, equivale a limpar tudo.
+     */
+    fun clearManualUpcoming() {
+        val c = controller ?: return
+        val snapshot = now ?: return
+        snapshot.upcoming.filter { snapshot.queue.getOrNull(it)?.auto == false }
+            .sortedDescending().forEach { if (it < c.mediaItemCount) c.removeMediaItem(it) }
+    }
+
     /** Tira da fila tudo o que viria depois da atual. */
     fun clearUpcoming() {
         val c = controller ?: return

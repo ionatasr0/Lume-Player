@@ -68,6 +68,11 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.media3.common.Player
 import com.interbus.ondaplayer.data.Library
+import com.interbus.ondaplayer.flow.FlowSource
+import com.interbus.ondaplayer.flow.FlowState
+import com.interbus.ondaplayer.flow.OndaFlow
+import androidx.compose.runtime.collectAsState
+import androidx.compose.foundation.lazy.LazyListScope
 import com.interbus.ondaplayer.playback.Playback
 import com.interbus.ondaplayer.playback.QueueEntry
 
@@ -75,11 +80,25 @@ import com.interbus.ondaplayer.playback.QueueEntry
 @Composable
 fun QueueScreen(lib: Library?, listState: LazyListState = rememberLazyListState(), onClose: () -> Unit) {
     val now = Playback.now ?: return
+    val nav = LocalNav.current
+    val flow by OndaFlow.state.collectAsState()
     val order = now.upcoming
+    val upcomingSet = order.toSet()
     val upcomingEntries = order.mapNotNull { idx -> now.queue.getOrNull(idx)?.let { idx to it } }
-    val entries=now.playOrder.mapNotNull { idx -> now.queue.getOrNull(idx)?.let { idx to it } }
-    val reorderable=upcomingEntries.map { it.second.key }.toSet()
+    // A lista arrastável: histórico, atual e as escolhas do usuário. As sugestões do Flow
+    // pendentes vão para a seção própria, depois — nunca no meio da fila manual.
+    val entries = now.playOrder.mapNotNull { idx -> now.queue.getOrNull(idx)?.let { idx to it } }
+        .filterNot { (idx, e) -> e.auto && idx in upcomingSet }
+    val flowEntries = upcomingEntries.filter { it.second.auto }
+    val manualUpcoming = upcomingEntries.filterNot { it.second.auto }
+    val reorderable = manualUpcoming.map { it.second.key }.toSet()
     val totalMs = upcomingEntries.sumOf { (_, e) -> e.id?.let { lib?.byId?.get(it)?.durationMs } ?: e.durationMs }
+    val current = now.queue.getOrNull(now.index)
+    val flowFooter: androidx.compose.foundation.lazy.LazyListScope.() -> Unit = { flowQueueSection(flowEntries, flow) }
+    val addMusic = {
+        onClose()
+        nav.open(if (now.isOnline) Route.OnlineSearch() else Route.Search)
+    }
 
     Box(Modifier.fillMaxSize().background(OndaColors.Bg)) {
         BlurredBackdrop(now.cover, Modifier.fillMaxSize(), radius = 110.dp, alpha = 0.7f)
@@ -93,9 +112,10 @@ fun QueueScreen(lib: Library?, listState: LazyListState = rememberLazyListState(
         }
         val meta = listOfNotNull(
             Playback.origin.takeIf { it.isNotBlank() }?.let { "de $it" },
-            "${plural(order.size, "faixa", "faixas")} a seguir",
+            "${plural(manualUpcoming.size, "escolhida", "escolhidas")} a seguir",
             totalMs.takeIf { it > 0 }?.let { formatLong(it) },
         ).joinToString(" · ")
+        val originLabel = if (current?.auto == true) "TOCANDO AGORA · ONDA FLOW" else "TOCANDO AGORA"
 
         if (LocalLandscape.current) {
             // Deitado (V2 · Fila horizontal): o que toca e os controles ficam fixos à esquerda,
@@ -115,7 +135,7 @@ fun QueueScreen(lib: Library?, listState: LazyListState = rememberLazyListState(
                     ) {
                         Cover(now.cover, Modifier.size(52.dp), RoundedCornerShape(14.dp))
                         Column(Modifier.weight(1f).padding(start = 12.dp)) {
-                            Text("TOCANDO AGORA", style = OndaType.Label.copy(fontSize = OndaType.Tiny.fontSize * 0.92f, color = Color(0xC7FFFFFF)))
+                            Text(originLabel, style = OndaType.Label.copy(fontSize = OndaType.Tiny.fontSize * 0.92f, color = Color(0xC7FFFFFF)))
                             Text(now.title, style = OndaType.Body, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             Text(now.artist, style = OndaType.Small.copy(color = Color(0xC7FFFFFF)), maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
@@ -132,18 +152,19 @@ fun QueueScreen(lib: Library?, listState: LazyListState = rememberLazyListState(
                         Box(
                             Modifier.height(40.dp).clip(RoundedCornerShape(20.dp)).background(Color(0x14FFFFFF))
                                 .border(1.dp, Color(0x1AFFFFFF), RoundedCornerShape(20.dp))
-                                .clickable(enabled = order.isNotEmpty(), role = Role.Button, onClickLabel = "Tirar da fila as músicas que vêm a seguir") { Playback.clearUpcoming() }
+                                .clickable(enabled = manualUpcoming.isNotEmpty(), role = Role.Button, onClickLabel = "Tirar da fila as músicas escolhidas que vêm a seguir") { Playback.clearManualUpcoming() }
                                 .padding(horizontal = 16.dp),
                             contentAlignment = Alignment.Center,
                         ) {
-                            Text("Limpar", style = OndaType.Button.copy(fontSize = OndaType.Small.fontSize, color = if (order.isNotEmpty()) OndaColors.Text else OndaColors.Faint))
+                            Text("Limpar", style = OndaType.Button.copy(fontSize = OndaType.Small.fontSize, color = if (manualUpcoming.isNotEmpty()) OndaColors.Text else OndaColors.Faint))
                         }
                     }
                     if (entries.isEmpty()) {
                         Text("Nada na fila depois desta música.", style = OndaType.Small, modifier = Modifier.padding(8.dp))
                     }
                     QueueUpcomingList(entries, Modifier.weight(1f), Playback::jumpTo, Playback::removeAt,
-                        onReorder = onReorder, currentKey = now.queue.getOrNull(now.index)?.key, reorderableKeys = reorderable, listState = listState)
+                        currentKey = current?.key, reorderableKeys = reorderable, listState = listState,
+                        footer = flowFooter, onReorder = onReorder)
                 }
             }
         } else
@@ -154,11 +175,11 @@ fun QueueScreen(lib: Library?, listState: LazyListState = rememberLazyListState(
                 Box(
                     Modifier.height(44.dp).clip(RoundedCornerShape(22.dp)).background(Color(0x14FFFFFF))
                         .border(1.dp, Color(0x1AFFFFFF), RoundedCornerShape(22.dp))
-                        .clickable(enabled = order.isNotEmpty(), role = Role.Button, onClickLabel = "Tirar da fila as músicas que vêm a seguir") { Playback.clearUpcoming() }
+                        .clickable(enabled = manualUpcoming.isNotEmpty(), role = Role.Button, onClickLabel = "Tirar da fila as músicas escolhidas que vêm a seguir") { Playback.clearManualUpcoming() }
                         .padding(horizontal = 16.dp),
                     contentAlignment = Alignment.Center,
                 ) {
-                    Text("Limpar", style = OndaType.Button.copy(fontSize = OndaType.Small.fontSize, color = if (order.isNotEmpty()) OndaColors.Text else OndaColors.Faint))
+                    Text("Limpar", style = OndaType.Button.copy(fontSize = OndaType.Small.fontSize, color = if (manualUpcoming.isNotEmpty()) OndaColors.Text else OndaColors.Faint))
                 }
             }
 
@@ -169,7 +190,7 @@ fun QueueScreen(lib: Library?, listState: LazyListState = rememberLazyListState(
             ) {
                 Cover(now.cover, Modifier.size(56.dp), RoundedCornerShape(14.dp))
                 Column(Modifier.weight(1f).padding(start = 14.dp)) {
-                    Text("TOCANDO AGORA", style = OndaType.Label.copy(fontSize = OndaType.Tiny.fontSize * 0.92f, color = Color(0xC7FFFFFF)))
+                    Text(originLabel, style = OndaType.Label.copy(fontSize = OndaType.Tiny.fontSize * 0.92f, color = Color(0xC7FFFFFF)))
                     Text(now.title, style = OndaType.Body.copy(fontSize = OndaType.Body.fontSize * 1.07f), maxLines = 1, overflow = TextOverflow.Ellipsis)
                     Text(now.artist, style = OndaType.Small.copy(color = Color(0xC7FFFFFF)), maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
@@ -180,13 +201,10 @@ fun QueueScreen(lib: Library?, listState: LazyListState = rememberLazyListState(
             Row(Modifier.fillMaxWidth().padding(top = 18.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text("Ordem de reprodução", style = OndaType.CardTitle)
-                    val meta = listOfNotNull(
-                        Playback.origin.takeIf { it.isNotBlank() }?.let { "de $it" },
-                        "${plural(order.size, "faixa", "faixas")} a seguir",
-                        totalMs.takeIf { it > 0 }?.let { formatLong(it) },
-                    ).joinToString(" · ")
                     Text(meta, style = OndaType.Tiny, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
+                QueueToggle(OndaIcons.Plus, "Adicionar músicas", false, addMusic)
+                Spacer(Modifier.width(8.dp))
                 QueueToggle(OndaIcons.Shuffle, "Aleatório", now.shuffle) { Playback.toggleShuffle() }
                 Spacer(Modifier.width(8.dp))
                 QueueToggle(
@@ -195,7 +213,7 @@ fun QueueScreen(lib: Library?, listState: LazyListState = rememberLazyListState(
                     now.repeatMode != Player.REPEAT_MODE_OFF,
                 ) { Playback.cycleRepeat() }
             }
-            if (order.size > 1) {
+            if (manualUpcoming.size > 1) {
                 Text("Segure ⠿ e arraste para mudar a ordem · toque longo na música para ela tocar a seguir.", style = OndaType.Tiny, modifier = Modifier.padding(bottom = 6.dp))
             }
 
@@ -207,12 +225,8 @@ fun QueueScreen(lib: Library?, listState: LazyListState = rememberLazyListState(
             }
 
             QueueUpcomingList(entries, Modifier.weight(1f), Playback::jumpTo, Playback::removeAt,
-                onReorder={from,to,expected ->
-                    if(expected==entries.map{it.second.key}) {
-                        val first=order.indexOf(entries[from].first);val last=order.indexOf(entries[to].first)
-                        Playback.reorderUpcoming(first,last,upcomingEntries.map{it.second.key})
-                    }
-                }, currentKey=now.queue.getOrNull(now.index)?.key, reorderableKeys=reorderable, listState=listState)
+                currentKey = current?.key, reorderableKeys = reorderable, listState = listState,
+                footer = flowFooter, onReorder = onReorder)
         }
     }
 }
@@ -228,6 +242,8 @@ internal fun QueueUpcomingList(
     listState: LazyListState = rememberLazyListState(),
     showRemove: Boolean = true,
     playable: Boolean = true,
+    /** Itens depois das linhas arrastáveis (a seção do Onda Flow). Não entram no arraste. */
+    footer: (androidx.compose.foundation.lazy.LazyListScope.() -> Unit)? = null,
     onReorder: (Int, Int, List<String>) -> Unit,
 ) {
     val haptics = LocalHapticFeedback.current
@@ -346,6 +362,7 @@ internal fun QueueUpcomingList(
                 showHandle = reorderableKeys==null || entry.key in reorderableKeys,
             )
         }
+        footer?.invoke(this)
     }
 }
 
@@ -406,3 +423,85 @@ private fun QueueToggle(icon: androidx.compose.ui.graphics.vector.ImageVector, l
     )
 }
 
+
+// ───────────────────────── Onda Flow na fila ─────────────────────────
+
+/** A seção das sugestões: separada, discreta, e com controle total do usuário. */
+private fun LazyListScope.flowQueueSection(entries: List<Pair<Int, QueueEntry>>, flow: FlowState) {
+    item(key = "flow_header") {
+        Column(Modifier.fillMaxWidth().padding(top = 18.dp, bottom = 4.dp).testTag("flow_header")) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.size(30.dp).clip(RoundedCornerShape(10.dp)).background(OndaColors.Accent.copy(alpha = 0.16f)), contentAlignment = Alignment.Center) {
+                    Icon(OndaIcons.Wave, null, Modifier.size(16.dp), tint = OndaColors.Accent)
+                }
+                Column(Modifier.weight(1f).padding(start = 10.dp)) {
+                    Text("Onda Flow", style = OndaType.CardTitle)
+                    Text(flowStatus(flow, entries.size), style = OndaType.Tiny, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                }
+                if (flow.enabled) {
+                    CircleButton(
+                        OndaIcons.Refresh, "Trocar sugestões", { OndaFlow.refreshSuggestions() },
+                        size = 40.dp, iconSize = 16.dp, background = Color(0x14FFFFFF),
+                        tint = if (flow.generating) OndaColors.Faint else OndaColors.Soft,
+                    )
+                }
+                OndaSwitch(flow.enabled, { OndaFlow.setEnabled(it) })
+            }
+        }
+    }
+    items(entries.size, key = { "flow_${entries[it].second.key}" }) { i ->
+        val (idx, entry) = entries[i]
+        FlowQueueRow(entry, onPlay = { Playback.jumpTo(idx) })
+    }
+    if (flow.enabled && flow.generating && entries.isEmpty()) {
+        item(key = "flow_loading") {
+            Column(Modifier.fillMaxWidth().padding(top = 4.dp)) {
+                repeat(3) { FlowSkeletonRow() }
+            }
+        }
+    }
+}
+
+private fun flowStatus(flow: FlowState, pending: Int): String = when {
+    !flow.enabled -> "Desligado. A música para quando sua fila acabar."
+    flow.generating && pending == 0 -> "Preparando sugestões a partir de “${flow.seedTitle.orEmpty()}”…"
+    pending > 0 -> "${plural(pending, "sugestão", "sugestões")} depois das suas escolhas"
+    flow.exhausted && (FlowSource.RELATED in flow.failedSources) -> "Sem conexão com o catálogo agora. Toque em trocar para tentar de novo."
+    flow.exhausted -> "Nenhuma sugestão confiável para esta música."
+    flow.pendingManual > 1 -> "As sugestões chegam quando suas escolhas estiverem acabando."
+    else -> "Continua tocando músicas parecidas quando sua fila acabar."
+}
+
+@Composable
+private fun FlowQueueRow(entry: QueueEntry, onPlay: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().height(64.dp).clip(RoundedCornerShape(16.dp)).clickable(onClick = onPlay)
+            .testTag("flow_row_${entry.key}").padding(start = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box {
+            Cover(entry.cover, Modifier.size(44.dp), RoundedCornerShape(12.dp))
+            // Marca discreta: um ponto da cor do Onda no canto da capa.
+            Box(Modifier.align(Alignment.BottomEnd).size(10.dp).clip(RoundedCornerShape(50)).background(OndaColors.Bg).padding(2.dp)) {
+                Box(Modifier.fillMaxSize().clip(RoundedCornerShape(50)).background(OndaColors.Accent))
+            }
+        }
+        Column(Modifier.weight(1f).padding(start = 12.dp)) {
+            Text(entry.title, style = OndaType.Body.copy(color = OndaColors.Soft), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(entry.artist, style = OndaType.Tiny, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+        CircleButton(OndaIcons.Plus, "Manter na fila", { OndaFlow.keepSuggestion(entry.key) }, background = Color.Transparent, border = false, tint = OndaColors.Soft, iconSize = 16.dp)
+        CircleButton(OndaIcons.Close, "Remover sugestão", { OndaFlow.removeSuggestion(entry.key) }, background = Color.Transparent, border = false, tint = OndaColors.Muted, iconSize = 16.dp)
+    }
+}
+
+@Composable
+internal fun FlowSkeletonRow() {
+    Row(Modifier.fillMaxWidth().height(64.dp).padding(start = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.size(44.dp).clip(RoundedCornerShape(12.dp)).background(Color(0x14FFFFFF)))
+        Column(Modifier.padding(start = 12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Box(Modifier.width(160.dp).height(12.dp).clip(RoundedCornerShape(6.dp)).background(Color(0x14FFFFFF)))
+            Box(Modifier.width(96.dp).height(10.dp).clip(RoundedCornerShape(5.dp)).background(Color(0x0FFFFFFF)))
+        }
+    }
+}

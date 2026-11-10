@@ -210,11 +210,15 @@ class PlaybackService : MediaSessionService() {
                     retryItem = OnlineIds.videoId(mediaItem?.mediaId)
                     onlineAttempts = 0
                 }
+                // Restaurar a fila ao reabrir não é ouvir: sem play pedido, não conta no histórico.
+                val restoring = reason == Player.MEDIA_ITEM_TRANSITION_REASON_PLAYLIST_CHANGED && !player.playWhenReady
                 if(!updatingReferences) {
-                    mediaItem?.mediaId?.toLongOrNull()?.let { UserStore.markPlayed(it) }
-                    OnlineIds.videoId(mediaItem?.mediaId)?.let { id ->
-                        mediaItem?.let { OnlineTrack.fromMediaItem(it) }?.let { OnlineStore.remember(listOf(it)) }
-                        OnlineStore.markPlayed(id)
+                    if (!restoring) {
+                        mediaItem?.mediaId?.toLongOrNull()?.let { UserStore.markPlayed(it) }
+                        OnlineIds.videoId(mediaItem?.mediaId)?.let { id ->
+                            mediaItem?.let { OnlineTrack.fromMediaItem(it) }?.let { OnlineStore.remember(listOf(it)) }
+                            OnlineStore.markPlayed(id)
+                        }
                     }
                     refreshButtons()
                     saveResume(force = true)

@@ -30,6 +30,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
@@ -139,6 +140,7 @@ fun NavSettingsScreen() {
             }
             Text("Prévia", style = OndaType.Label, modifier = Modifier.padding(start = 20.dp, top = 26.dp, bottom = 12.dp))
             GlassNavBar(cfg.visible, OndaTab.Inicio, {}, Modifier.padding(horizontal = 16.dp))
+            FlowSettingsCard()
             Spacer(Modifier.height(140.dp))
         }
     }
@@ -219,5 +221,58 @@ fun SearchScreen(lib: Library) {
             }
             item { Spacer(Modifier.height(LocalBottomSpace.current)) }
         }
+    }
+}
+
+// ───────────────────────── Onda Flow ─────────────────────────
+
+@Composable
+private fun FlowSettingsCard() {
+    val flow by com.interbus.ondaplayer.flow.FlowStore.settings.collectAsState()
+    val profile by com.interbus.ondaplayer.flow.FlowStore.profile.collectAsState()
+    var confirmReset by remember { mutableStateOf(false) }
+    Text("Onda Flow", style = OndaType.Display.copy(fontSize = OndaType.Display.fontSize * 0.94f), modifier = Modifier.padding(start = 20.dp, top = 34.dp, end = 20.dp))
+    Text(
+        "Quando sua fila acaba, o Onda continua com músicas parecidas. Suas escolhas sempre tocam antes.",
+        style = OndaType.Small.copy(fontSize = OndaType.Body.fontSize * 0.93f),
+        modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 10.dp),
+    )
+    Column(
+        Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 18.dp).clip(RoundedCornerShape(24.dp))
+            .background(OndaColors.Surface).border(1.dp, OndaColors.Line, RoundedCornerShape(24.dp)).padding(horizontal = 16.dp),
+    ) {
+        FlowSettingRow("Continuar automaticamente", "Liga as sugestões depois da sua fila") {
+            OndaSwitch(flow.enabled, { com.interbus.ondaplayer.flow.OndaFlow.setEnabled(it) })
+        }
+        Box(Modifier.fillMaxWidth().height(1.dp).background(OndaColors.Line))
+        FlowSettingRow("Usar músicas do aparelho", "Sugere faixas locais do mesmo artista, álbum ou pasta") {
+            OndaSwitch(flow.includeLocal, { com.interbus.ondaplayer.flow.FlowStore.setIncludeLocal(it) }, enabled = flow.enabled)
+        }
+        Box(Modifier.fillMaxWidth().height(1.dp).background(OndaColors.Line))
+        FlowSettingRow(
+            if (confirmReset) "Toque de novo para apagar" else "Recomeçar o gosto do Flow",
+            if (profile.events == 0L) "Nada aprendido ainda" else "Apaga o que o Onda aprendeu com o que você ouve, pula e favorita",
+        ) {
+            PillButton(
+                if (confirmReset) "Apagar" else "Recomeçar", null,
+                {
+                    if (confirmReset) { com.interbus.ondaplayer.flow.FlowStore.resetProfile(); confirmReset = false } else confirmReset = true
+                },
+                background = if (confirmReset) OndaColors.Accent else Color(0x1AFFFFFF),
+                content = if (confirmReset) OndaColors.AccentInk else OndaColors.Text,
+                height = 40.dp,
+            )
+        }
+    }
+}
+
+@Composable
+private fun FlowSettingRow(title: String, note: String, trailing: @Composable () -> Unit) {
+    Row(Modifier.fillMaxWidth().heightIn(min = 68.dp).padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f).padding(end = 12.dp)) {
+            Text(title, style = OndaType.Body)
+            Text(note, style = OndaType.Tiny)
+        }
+        trailing()
     }
 }
