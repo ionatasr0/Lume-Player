@@ -236,7 +236,9 @@ internal fun OnlineLoading(modifier: Modifier = Modifier) {
 internal fun OnlineSearchScreen(
     initialQuery: String = "",
     catalog: () -> CatalogSource = { OnlineCatalog.handle() },
-    onPlaySong: (List<OnlineTrack>, Int) -> Unit = { q, i -> Playback.playOnline(q, i, from = "Busca online") },
+    // Resultado de busca não é uma playlist: toca só a música escolhida, e o Onda Flow continua
+    // com músicas parecidas. Antes, os ~20 resultados entravam na fila como escolhas do usuário.
+    onPlaySong: (List<OnlineTrack>, Int) -> Unit = { q, i -> q.getOrNull(i)?.let { Playback.playOnline(listOf(it), 0, from = "Busca online") } },
 ) {
     val nav = LocalNav.current
     val scope = rememberCoroutineScope()
