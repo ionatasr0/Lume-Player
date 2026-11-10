@@ -99,7 +99,7 @@ fun DeviceHubScreen(lib: Library, user: UserData, needsPermission: Boolean, load
                 needsPermission -> DevicePermission(onRequestPermission)
                 loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = OndaColors.Accent) }
                 else -> when (section) {
-                    DeviceSection.Inicio -> HomeScreen(lib, user)
+                    DeviceSection.Inicio -> HomeScreen(lib, user, onSeeAllFolders = { section = DeviceSection.Pastas })
                     DeviceSection.Pastas -> FoldersScreen(lib, user)
                     DeviceSection.Albuns -> AlbumsScreen(lib)
                     DeviceSection.Artistas -> ArtistsScreen(lib, user)

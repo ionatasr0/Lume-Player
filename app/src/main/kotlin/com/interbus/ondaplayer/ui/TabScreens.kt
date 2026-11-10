@@ -59,7 +59,7 @@ fun androidx.compose.foundation.lazy.LazyListScope.enterItem(index: Int, content
     item { Box(Modifier.enter(index)) { Column { content() } } }
 
 @Composable
-fun HomeScreen(lib: Library, user: UserData) {
+fun HomeScreen(lib: Library, user: UserData, onSeeAllFolders: () -> Unit = {}) {
     val nav = LocalNav.current
     val labs by OndaSettings.labs.collectAsState()
     val last: Track? = user.recent.firstNotNullOfOrNull { lib.byId[it] } ?: lib.albums.firstOrNull()?.tracks?.firstOrNull()
@@ -87,7 +87,7 @@ fun HomeScreen(lib: Library, user: UserData) {
             enterItem(3) {
                 Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 28.dp), verticalAlignment = Alignment.Bottom) {
                     Text("Pastas", style = OndaType.Title, modifier = Modifier.weight(1f))
-                    Text("Ver todas", style = OndaType.Small.copy(color = OndaColors.Soft), modifier = Modifier.clickable { nav.openTab(OndaTab.Pastas) })
+                    Text("Ver todas", style = OndaType.Small.copy(color = OndaColors.Soft), modifier = Modifier.clickable(onClick = onSeeAllFolders))
                 }
                 LazyRow(contentPadding = PaddingValues(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.padding(top = 14.dp)) {
                     items(folders, key = { it.path }) { f ->
