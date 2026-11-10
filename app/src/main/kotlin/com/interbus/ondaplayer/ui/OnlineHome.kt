@@ -34,19 +34,43 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.platform.LocalContext
 import com.interbus.ondaplayer.data.OnlineStore
+import com.interbus.ondaplayer.online.CatalogKind
+import com.interbus.ondaplayer.online.CatalogSection
+import com.interbus.ondaplayer.online.OnlineHomeFeed
 import com.interbus.ondaplayer.online.OnlineTrack
 import com.interbus.ondaplayer.playback.Playback
+import kotlinx.coroutines.launch
 
-/** Home do Onda Online: a mesma linguagem do Início, com o que é do usuário primeiro. */
+/** Home do Onda Online: a mesma linguagem do Início, com o que é do usuário primeiro e o catálogo depois. */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun OnlineHomeScreen() {
     val nav = LocalNav.current
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
     val online by OnlineStore.data.collectAsState()
+    val feedState by OnlineHomeFeed.state.collectAsState()
     val resume = online.resume?.let { r -> online.track(r.videoId)?.let { it to r.positionMs } }
     val recent = online.recentTracks.take(20)
     val favorites = online.favoriteTracks.take(20)
+    LaunchedEffect(Unit) {
+        OnlineHomeFeed.init(context)
+        OnlineHomeFeed.refresh()
+    }
+    val refreshing = feedState is OnlineHomeFeed.State.Loading
+    val feed = feedState.feed
 
+    PullToRefreshBox(
+        isRefreshing = refreshing && feed != null,
+        onRefresh = { scope.launch { OnlineHomeFeed.refresh(force = true) } },
+        modifier = Modifier.fillMaxSize(),
+    ) {
     LazyColumn(Modifier.fillMaxSize().statusBarsPadding()) {
         enterItem(0) {
             Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 16.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -56,6 +80,8 @@ fun OnlineHomeScreen() {
                     Text("online.", style = OndaType.Display.copy(fontSize = OndaType.Title.fontSize * 1.22f))
                 }
                 Spacer(Modifier.weight(1f))
+                CircleButton(OndaIcons.Refresh, "Atualizar", { scope.launch { OnlineHomeFeed.refresh(force = true) } })
+                Spacer(Modifier.width(8.dp))
                 CircleButton(OndaIcons.Heart, "Biblioteca online", { nav.open(Route.OnlineLibrary) })
             }
         }
@@ -82,7 +108,37 @@ fun OnlineHomeScreen() {
                 OnlineTrackShelf(favorites, "Favoritas online")
             }
         }
-        if (recent.isEmpty() && favorites.isEmpty() && resume == null) {
+        // ── Catálogo: só prateleiras que a API realmente devolveu ──
+        val sections = feed?.sections.orEmpty()
+        sections.forEachIndexed { i, section ->
+            item(key = "shelf:${section.title}") {
+                Column(Modifier.enter((5 + i).coerceAtMost(12))) {
+                    OnlineSectionHeader(section.title, if (section.browseId != null) "Ver mais" else null) {
+                        section.browseId?.let { nav.open(Route.OnlineBrowse(it, CatalogKind.PLAYLIST.name, section.title)) }
+                    }
+                    when (OnlineHomeFeed.dominantKind(section)) {
+                        CatalogKind.SONG -> {
+                            val tracks = section.items.mapNotNull { it.toTrack() }
+                            OnlineTrackShelf(tracks, section.title)
+                        }
+                        else -> LazyRow(contentPadding = PaddingValues(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.padding(top = 14.dp)) {
+                            items(section.items, key = { "${it.kind}:${it.id}" }) { entry ->
+                                OnlineTile(entry, Modifier.width(if (entry.kind == CatalogKind.ARTIST) 112.dp else 132.dp)) { nav.openCatalogItem(entry) }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        when (val st = feedState) {
+            is OnlineHomeFeed.State.Loading -> if (feed == null) item("feedLoading") { OnlineLoading(Modifier.padding(top = 32.dp)) }
+            is OnlineHomeFeed.State.Error -> item("feedError") {
+                if (feed == null) OnlineError(st.message, { scope.launch { OnlineHomeFeed.refresh(force = true) } }, Modifier.padding(top = 24.dp))
+                else Text(st.message, style = OndaType.Tiny, modifier = Modifier.padding(horizontal = 20.dp, vertical = 16.dp))
+            }
+            else -> Unit
+        }
+        if (recent.isEmpty() && favorites.isEmpty() && resume == null && sections.isEmpty() && feedState !is OnlineHomeFeed.State.Loading && feedState !is OnlineHomeFeed.State.Error) {
             enterItem(5) {
                 Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 40.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                     Icon(OndaIcons.Globe, null, Modifier.size(44.dp), tint = OndaColors.Faint)
@@ -95,6 +151,7 @@ fun OnlineHomeScreen() {
             }
         }
         item { Spacer(Modifier.height(LocalBottomSpace.current)) }
+    }
     }
 }
 
