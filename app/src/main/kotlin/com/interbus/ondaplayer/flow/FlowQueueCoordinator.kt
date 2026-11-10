@@ -234,7 +234,8 @@ class FlowQueueCoordinator internal constructor(
         val recent = recentArtists(seedIndex)
         generation = scope.launch {
             try {
-                val result = provider.candidates(seed, cfg)
+                // Rede e varredura da biblioteca local fora da thread principal.
+                val result = withContext(worker) { provider.candidates(seed, cfg) }
                 val picks = withContext(worker) {
                     val ctx = FlowContext(
                         seed = seed,

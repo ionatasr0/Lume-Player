@@ -26,18 +26,18 @@ import org.robolectric.annotation.GraphicsMode
 class QueueFlowSectionTest {
     @get:Rule val compose = createComposeRule()
 
-    @After fun clear() { Playback.now = null }
+    @After fun clear() { Playback.publishForTests(null) }
 
     private fun entry(i: Int, auto: Boolean) = QueueEntry("occ_$i", null, "Faixa $i", "Artista $i", 0, onlineId = "v%010d".format(i), auto = auto)
 
     @Test fun manualChoicesAndFlowSuggestionsLiveInSeparateSections() {
         // Fila real: tocada (0), atual (1), duas escolhas do usuário (2, 3) e três sugestões (4, 5, 6).
         val queue = listOf(entry(0, false), entry(1, false), entry(2, false), entry(3, false), entry(4, true), entry(5, true), entry(6, true))
-        Playback.now = NowPlaying(
+        Playback.publishForTests(NowPlaying(
             id = null, title = "Faixa 1", artist = "Artista 1", albumId = 0, isPlaying = true, durationMs = 200_000,
             shuffle = false, repeatMode = 0, queue = queue, index = 1, upcoming = listOf(2, 3, 4, 5, 6),
             playOrder = queue.indices.toList(), onlineId = "v0000000001",
-        )
+        ))
         val nav = OndaNav(open = {}, back = {}, openPlayer = {}, openTab = {}, openQueue = {}, showInfo = {}, manageTrack = { _, _ -> }, manageFolder = {})
         compose.setContent {
             OndaTheme { CompositionLocalProvider(LocalNav provides nav) { QueueScreen(null) {} } }

@@ -109,6 +109,10 @@ object Playback {
     var now: NowPlaying? by mutableStateOf(null)
         private set
 
+    /** Só para testes de interface: publica um estado de reprodução sem MediaController. */
+    @androidx.annotation.VisibleForTesting
+    internal fun publishForTests(state: NowPlaying?) { now = state }
+
     private var connecting = false
     private var appContext: Context? = null
 
