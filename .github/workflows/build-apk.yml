@@ -135,9 +135,14 @@ jobs:
               cases = []
               for case in root.iter("testcase"):
                   failed = case.find("failure")
-                  category = re.search(r"category=([A-Za-z0-9_]+)", failed.attrib.get("message", "")) if failed is not None else None
+                  message = failed.attrib.get("message", "") if failed is not None else ""
+                  category = re.search(r"category=([A-Za-z0-9_]+)", message)
+                  # Só campos fixos e seguros (fase e código HTTP); nunca URL, corpo ou causa.
+                  phase = re.search(r"phase=([A-Za-z0-9_]+)", message)
+                  http = re.search(r"http=([0-9]{1,3})\b", message)
                   cases.append({"name": case.attrib.get("name"), "failed": failed is not None or case.find("error") is not None,
-                      "skipped": case.find("skipped") is not None, "category": category.group(1) if category else None})
+                      "skipped": case.find("skipped") is not None, "category": category.group(1) if category else None,
+                      "phase": phase.group(1) if phase else None, "http": int(http.group(1)) if http else None})
               metrics = [line for line in (root.findtext("system-out") or "").splitlines()
                   if line.startswith(("ONDA_LIVE ", "ONDA_LIVE_STREAM", "ONDA_ANDROID"))]
               suites.append({"name": root.attrib.get("name"), "cases": cases, "metrics": metrics})

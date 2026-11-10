@@ -38,3 +38,27 @@ class RelatedParserTest {
         assertTrue(RelatedParser.parse("[]").tracks.isEmpty())
     }
 }
+
+class CounterpartParserTest {
+    @Test fun readsTheSongVersionOfABlockedMusicVideo() {
+        val json = """
+        {"contents":{"playlistPanelRenderer":{"contents":[
+          {"playlistPanelVideoWrapperRenderer":{
+            "primaryRenderer":{"playlistPanelVideoRenderer":{"videoId":"vx2u5uUu3DE","title":{"runs":[{"text":"It's My Life"}]},"longBylineText":{"runs":[{"text":"Bon Jovi"}]}}},
+            "counterpart":[{"counterpartRenderer":{"playlistPanelVideoRenderer":{"videoId":"abcdefghijk","title":{"runs":[{"text":"It's My Life"}]},"longBylineText":{"runs":[{"text":"Bon Jovi"}]}}},"segmentMap":{}}]
+          }},
+          {"playlistPanelVideoRenderer":{"videoId":"zyxwvutsrqp","title":{"runs":[{"text":"Livin' On A Prayer"}]},"longBylineText":{"runs":[{"text":"Bon Jovi"}]}}}
+        ]}}}
+        """.trimIndent()
+        val page = RelatedParser.parse(json, exclude = "vx2u5uUu3DE")
+        assertEquals("abcdefghijk", page.counterparts["vx2u5uUu3DE"])
+        assertEquals("vx2u5uUu3DE", page.counterparts["abcdefghijk"])
+        // A versão "música" da mesma gravação não aparece como outra relacionada.
+        assertEquals(listOf("zyxwvutsrqp"), page.tracks.map { it.videoId })
+    }
+
+    @Test fun noCounterpartWhenTheCatalogDoesNotProvideOne() {
+        val json = """{"contents":{"playlistPanelRenderer":{"contents":[{"playlistPanelVideoRenderer":{"videoId":"zyxwvutsrqp","title":{"runs":[{"text":"X"}]}}}]}}}"""
+        assertTrue(RelatedParser.parse(json).counterparts.isEmpty())
+    }
+}

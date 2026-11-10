@@ -43,7 +43,9 @@ import com.interbus.ondaplayer.flow.FlowStore
 import com.interbus.ondaplayer.flow.FlowTrack
 import com.interbus.ondaplayer.flow.OndaFlow
 import com.interbus.ondaplayer.data.UserStore
+import com.interbus.ondaplayer.online.OnlineAvailability
 import com.interbus.ondaplayer.online.OnlineDataSources
+import com.interbus.ondaplayer.online.OnlineDiagnostics
 import com.interbus.ondaplayer.online.OnlineIds
 import com.interbus.ondaplayer.online.OnlineTrack
 import androidx.media3.datasource.HttpDataSource
@@ -59,7 +61,6 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.Job
-import com.interbus.ondaplayer.online.OnlineDiagnostics
 import kotlin.random.Random
 
 /** Serviço de reprodução: ExoPlayer + MediaSession, efeitos do Onda Labs, notificação e retomada. */
@@ -70,6 +71,8 @@ class PlaybackService : MediaSessionService() {
     private lateinit var shuffleController: FreshShuffleController
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private var lastSave = 0L
+    /** Músicas online cuja URL está sendo resolvida antes de a fila chegar nelas. */
+    private val prefetching = HashSet<String>()
     private var retryOnline: Job? = null
     private var retryItem: String? = null
     private var onlineAttempts = 0
@@ -165,6 +168,8 @@ class PlaybackService : MediaSessionService() {
 
         player.addListener(object : Player.Listener {
             override fun onPlayerError(error: PlaybackException) {
+                // Faixa online indisponível (ou o travamento esperando por ela): pula, sem congelar.
+                if (skipUnavailable(stuck = UnavailableSkip.isStuck(error))) return
                 val current = player.currentMediaItem
                 val onlineId = OnlineIds.videoId(current?.mediaId)
                 if (onlineId != null) {
@@ -205,6 +210,8 @@ class PlaybackService : MediaSessionService() {
 
             override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
                 player.volume = 1f
+                prefetchNext()
+                if (UnavailableSkip.isUnavailable(player, player.currentMediaItemIndex)) skipUnavailable()
                 retryOnline?.cancel()
                 if (retryItem != OnlineIds.videoId(mediaItem?.mediaId)) {
                     retryItem = OnlineIds.videoId(mediaItem?.mediaId)
@@ -232,7 +239,10 @@ class PlaybackService : MediaSessionService() {
 
             override fun onShuffleModeEnabledChanged(shuffleModeEnabled: Boolean) = refreshButtons()
 
-            override fun onTimelineChanged(timeline: androidx.media3.common.Timeline, reason: Int) { if(!updatingReferences) saveResume(force = true) }
+            override fun onTimelineChanged(timeline: androidx.media3.common.Timeline, reason: Int) {
+                if(!updatingReferences) saveResume(force = true)
+                prefetchNext()
+            }
         })
 
         val open = PendingIntent.getActivity(
@@ -337,6 +347,42 @@ class PlaybackService : MediaSessionService() {
             player.volume = 1f
         }
         if (player.isPlaying) saveResume()
+        // A próxima já se sabe indisponível: no fim desta, vai direto para a seguinte tocável.
+        if (player.playWhenReady && player.mediaItemCount > 1) skipUnavailable()
+    }
+
+    /**
+     * Resolve a URL da próxima música online enquanto a atual toca. A troca fica mais rápida e,
+     * se a próxima for indisponível, o app descobre antes de chegar nela.
+     */
+    private fun prefetchNext() {
+        if (!::player.isInitialized || player.mediaItemCount < 2) return
+        val next = player.nextMediaItemIndex.takeIf { it != C.INDEX_UNSET } ?: return
+        val id = OnlineIds.videoId(player.getMediaItemAt(next).mediaId) ?: return
+        val resolver = OnlineDataSources.resolver
+        if (resolver.cached(id) != null || OnlineAvailability.isUnavailable(id) || !prefetching.add(id)) return
+        scope.launch {
+            try {
+                kotlinx.coroutines.withContext(Dispatchers.IO) { resolver.resolve(id) }
+            } catch (c: kotlinx.coroutines.CancellationException) {
+                throw c
+            } catch (_: Exception) {
+                // Indisponível fica registrado pelo resolvedor; erro de rede será tentado de novo ao tocar.
+            } finally {
+                prefetching.remove(id)
+            }
+        }
+    }
+
+    /** Pula faixas online indisponíveis no caminho. Devolve true se mudou de faixa. */
+    private fun skipUnavailable(stuck: Boolean = false): Boolean {
+        val target = UnavailableSkip.target(player, stuck) ?: return false
+        val play = player.playWhenReady || stuck
+        OnlineDiagnostics.record(OnlineIds.videoId(player.getMediaItemAt(target).mediaId) ?: "local", category = "SKIP_UNAVAILABLE")
+        player.seekTo(target, 0L)
+        if (player.playbackState == Player.STATE_IDLE) player.prepare()
+        player.playWhenReady = play
+        return true
     }
 
     private inner class SessionCallback : MediaSession.Callback {

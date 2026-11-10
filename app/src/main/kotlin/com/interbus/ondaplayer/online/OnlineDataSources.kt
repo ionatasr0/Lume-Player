@@ -22,7 +22,7 @@ import java.io.IOException
 
 @OptIn(UnstableApi::class)
 internal object OnlineDataSources {
-    val resolver = OnlineStreamResolver()
+    val resolver = OnlineStreamResolver(counterpart = OnlineCounterpart::lookup)
 
     fun mediaSourceFactory(context: Context): MediaSource.Factory {
         val local = DefaultMediaSourceFactory(context).setDataSourceFactory(factory(context))

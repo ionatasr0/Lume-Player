@@ -106,7 +106,8 @@ internal class FlowCandidateProvider(private val sources: FlowSources) {
         // Cache da Home: recomendações que o catálogo já deu, sem nova rede.
         if (onlineSeed || seed == null) sources.homeSongs().take(MAX_HOME).forEach { out += FlowCandidate(FlowTrack.of(it), setOf(FlowSource.HOME_CACHE)) }
 
-        Result(out, failed.toSet())
+        // Faixa que o catálogo acabou de recusar não vira sugestão (penalidade máxima: fica de fora).
+        Result(out.filterNot { com.interbus.ondaplayer.online.OnlineAvailability.isUnavailable(it.track.videoId) }, failed.toSet())
     }
 
     companion object {

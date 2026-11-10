@@ -48,8 +48,18 @@ internal class ResolvedStream(
     val rangeChunkSizeBytes: Long,
     val title: String? = null,
     val artist: String? = null,
+    /** De onde o áudio veio: o próprio videoId, ou a contraparte "música" da mesma gravação. */
+    val audioVideoId: String = videoId,
 ) {
-    override fun toString() = "ResolvedStream(client=$clientName, mime=$mimeType, transport=direct)"
+    val fromCounterpart: Boolean get() = audioVideoId != videoId
+
+    /** O mesmo stream, servido para o item da fila [requestedId] (a contraparte toca no lugar dele). */
+    fun servedAs(requestedId: String): ResolvedStream = ResolvedStream(
+        requestedId, url, headers, mimeType, codecs, bitrate, expiresAtMs, durationMs, contentLength, itag,
+        clientName, profileId, requireBoundedRange, useRangeChunks, rangeChunkSizeBytes, title, artist, audioVideoId = videoId,
+    )
+
+    override fun toString() = "ResolvedStream(client=$clientName, mime=$mimeType, transport=direct, counterpart=$fromCounterpart)"
 }
 
 class OnlineStreamException(
@@ -98,6 +108,12 @@ private object OnlineExtraction {
 internal class OnlineStreamResolver(
     private val extract: suspend (String, Set<String>) -> ExtractedStream? = OnlineExtraction::extract,
     private val now: () -> Long = System::currentTimeMillis,
+    /**
+     * Contraparte "música ⇄ vídeo" da mesma gravação no catálogo. Videoclipes de gravadora costumam
+     * ser bloqueados para clientes anônimos; a versão só de áudio da mesma faixa, não.
+     * Nulo nos testes que não querem rede; o app usa [OnlineCounterpart.lookup].
+     */
+    private val counterpart: (suspend (String) -> String?)? = null,
 ) {
     private val mutex = Mutex()
     private val cache = linkedMapOf<String, ResolvedStream>()
@@ -133,12 +149,25 @@ internal class OnlineStreamResolver(
             }
             val started = now()
             try {
-                val result = extract(videoId, excluded) ?: throw OnlineStreamException("Sem áudio disponível")
-                if (result.profileId in excluded || result.clientName in excluded) {
-                    throw OnlineStreamException("Sem cliente alternativo disponível")
+                val stream = try {
+                    extractOnce(videoId, excluded)
+                } catch (failure: StreamResolveException) {
+                    // Recusa definitiva (ex.: videoclipe bloqueado): tenta uma vez a mesma gravação em áudio.
+                    val alternate = if (failure.reason.name in OnlineAvailability.TERMINAL) {
+                        runCatching { counterpart?.invoke(videoId) }.getOrNull()?.takeIf { it != videoId && OnlineIds.isValidVideoId(it) }
+                    } else null
+                    if (alternate == null) throw failure
+                    currentCoroutineContext().ensureActive()
+                    try {
+                        extractOnce(alternate, emptySet()).servedAs(videoId).also {
+                            OnlineDiagnostics.record(videoId, it.clientName, it.mimeType, "counterpart")
+                        }
+                    } catch (_: StreamResolveException) {
+                        throw failure
+                    } catch (_: OnlineStreamException) {
+                        throw failure
+                    }
                 }
-                currentCoroutineContext().ensureActive()
-                val stream = result.toResolvedStream(videoId, now())
                 synchronized(this@OnlineStreamResolver) {
                     if (activeGeneration != generation) {
                         throw OnlineStreamException("Extração invalidada", "CANCELLED")
@@ -146,8 +175,9 @@ internal class OnlineStreamResolver(
                     cache[videoId] = stream
                     trim()
                 }
-                OnlineDiagnostics.record(videoId, stream.clientName, stream.mimeType, "resolved",
-                    attempt = result.streamDiagnostics?.attempts?.size ?: 1, elapsedMs = now() - started)
+                OnlineDiagnostics.record(videoId, stream.clientName, stream.mimeType,
+                    if (stream.fromCounterpart) "resolved_counterpart" else "resolved", elapsedMs = now() - started)
+                OnlineAvailability.clear(videoId)
                 stream
             } catch (cancelled: CancellationException) {
                 throw cancelled
@@ -162,8 +192,11 @@ internal class OnlineStreamResolver(
                 }
                 OnlineDiagnostics.record(videoId, category = category, http = http,
                     attempt = failure.diagnostics?.attempts?.size ?: 1, elapsedMs = now() - started)
+                // O player pula esta faixa em vez de travar tentando prepará-la.
+                OnlineAvailability.markUnavailable(videoId, category, now())
                 throw OnlineStreamException("Extração indisponível", category)
             } catch (failure: OnlineStreamException) {
+                OnlineAvailability.markUnavailable(videoId, failure.category, now())
                 throw failure
             } catch (_: Exception) {
                 OnlineDiagnostics.record(videoId, category = "NETWORK", elapsedMs = now() - started)
@@ -175,6 +208,17 @@ internal class OnlineStreamResolver(
     }
 
     fun resolveBlocking(videoId: String): ResolvedStream = runBlocking { resolve(videoId) }
+
+    /** Uma extração, já validada e convertida; lança StreamResolveException ou OnlineStreamException. */
+    private suspend fun extractOnce(id: String, excluded: Set<String>): ResolvedStream {
+        val result = extract(id, excluded) ?: throw OnlineStreamException("Sem áudio disponível")
+        if (result.profileId in excluded || result.clientName in excluded) {
+            // Clientes recusados ficam de fora só por alguns minutos: não é indisponibilidade definitiva.
+            throw OnlineStreamException("Sem cliente alternativo disponível", "CLIENT_EXCLUDED")
+        }
+        currentCoroutineContext().ensureActive()
+        return result.toResolvedStream(id, now())
+    }
 
     private fun trim() {
         while (cache.size > 128) cache.remove(cache.keys.first())

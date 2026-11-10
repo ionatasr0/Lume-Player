@@ -28,6 +28,11 @@ internal data class RelatedPage(
     /** Playlist de rádio e continuação, para pedir mais relacionadas depois. */
     val playlistId: String?,
     val continuation: String?,
+    /**
+     * Contrapartes "Música ⇄ Vídeo" do YouTube Music: a mesma gravação em outro formato
+     * (videoclipe → faixa só de áudio, e vice-versa). Chave e valor são videoIds.
+     */
+    val counterparts: Map<String, String> = emptyMap(),
 )
 
 /** Pede ao endpoint `next` do catálogo as músicas relacionadas a um videoId. Anônimo, sem tokens. */
@@ -67,6 +72,9 @@ internal class RelatedSongs(
         return withContext(Dispatchers.Default) { RelatedParser.parse(text, exclude = videoId) }
     }
 
+    /** A versão "música" (ou "vídeo") da mesma gravação, quando o catálogo informa. */
+    suspend fun counterpartOf(videoId: String): String? = related(videoId).counterparts[videoId]
+
     private object Http {
         val client: HttpClient by lazy {
             HttpClient(OkHttp) {
@@ -93,13 +101,29 @@ internal object RelatedParser {
 
     fun parse(text: String, exclude: String? = null): RelatedPage {
         val root = json.parseToJsonElement(text) as? JsonObject ?: return RelatedPage(emptyList(), null, null)
+        val counterparts = LinkedHashMap<String, String>()
+        root.objects("playlistPanelVideoWrapperRenderer").forEach { wrapper ->
+            val primary = wrapper.obj("primaryRenderer")?.obj("playlistPanelVideoRenderer")?.text("videoId")
+            val other = (wrapper["counterpart"] as? JsonArray).orEmpty().firstNotNullOfOrNull {
+                (it as? JsonObject)?.obj("counterpartRenderer")?.obj("playlistPanelVideoRenderer")?.text("videoId")
+            }
+            if (primary != null && other != null && primary != other &&
+                OnlineIds.isValidVideoId(primary) && OnlineIds.isValidVideoId(other)) {
+                counterparts.putIfAbsent(primary, other)
+                counterparts.putIfAbsent(other, primary)
+            }
+        }
+        // A versão alternativa (contraparte) não entra como outra música da lista.
+        val alternates = root.objects("counterpartRenderer").mapNotNull { it.obj("playlistPanelVideoRenderer")?.text("videoId") }.toSet()
         val renderers = root.objects("playlistPanelVideoRenderer").toList()
-        val tracks = renderers.mapNotNull(::readTrack).filter { it.videoId != exclude }.distinctBy { it.videoId }
+        val tracks = renderers.mapNotNull(::readTrack)
+            .filter { it.videoId != exclude && it.videoId !in alternates }
+            .distinctBy { it.videoId }
         val playlistId = root.objects("playlistPanelRenderer").firstOrNull()?.text("playlistId")
             ?: root.objects("watchPlaylistEndpoint").firstOrNull()?.text("playlistId")
         val continuation = root.objects("nextRadioContinuationData").firstOrNull()?.text("continuation")
             ?: root.objects("nextContinuationData").firstOrNull()?.text("continuation")
-        return RelatedPage(tracks, playlistId, continuation)
+        return RelatedPage(tracks, playlistId, continuation, counterparts)
     }
 
     private fun readTrack(r: JsonObject): OnlineTrack? {

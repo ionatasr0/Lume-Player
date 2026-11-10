@@ -427,7 +427,12 @@ internal fun Transport(now: NowPlaying, compact: Boolean = false) {
             ) {
                 Icon(OndaIcons.Info, null, Modifier.size(16.dp), tint = OndaColors.Text)
                 Text(
-                    if (now.isOnline) "$error Toque para tentar de novo." else error,
+                    when {
+                        now.isOnline && com.interbus.ondaplayer.online.OnlineAvailability.isUnavailable(now.onlineId) ->
+                            "Esta música não está disponível para tocar sem conta. Toque para tentar de novo."
+                        now.isOnline -> "$error Toque para tentar de novo."
+                        else -> error
+                    },
                     style = OndaType.Tiny.copy(color = OndaColors.Text), maxLines = 2, overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f).padding(start = 8.dp),
                 )

@@ -50,7 +50,8 @@ class StreamLiveTest {
         assumeTrue(System.getenv("ONDA_CATALOG_LIVE") == "1")
         var phase = "resolve"
         try {
-            val resolver = OnlineStreamResolver()
+            // O mesmo resolvedor do app, com a contraparte em áudio para videoclipes bloqueados.
+            val resolver = OnlineStreamResolver(counterpart = OnlineCounterpart::lookup)
             val stream = runBlocking { resolver.resolve(videoId) }
             assertTrue(stream.mimeType.startsWith("audio/"))
             assertTrue(stream.durationMs > 0)

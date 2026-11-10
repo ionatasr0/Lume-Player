@@ -336,6 +336,8 @@ object Playback {
     fun retry() {
         val c = controller ?: return
         if (c.playerError == null) return
+        // Tentar de novo é pedido do usuário: esquece o veredito de indisponível desta faixa.
+        com.interbus.ondaplayer.online.OnlineIds.videoId(c.currentMediaItem?.mediaId)?.let { com.interbus.ondaplayer.online.OnlineAvailability.clear(it) }
         c.prepare()
         c.play()
     }
