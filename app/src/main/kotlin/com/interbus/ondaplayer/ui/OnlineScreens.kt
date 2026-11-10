@@ -57,6 +57,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
@@ -85,6 +86,9 @@ import kotlinx.coroutines.launch
 internal fun CatalogItem.coverRef(): CoverRef = CoverRef(0L, 0L, thumbnail ?: if (kind == CatalogKind.SONG) OnlineIds.fallbackThumbnail(id) else null)
 internal fun OnlineTrack.coverRef(): CoverRef = CoverRef(0L, 0L, artUrl)
 
+/** Marca de teste das linhas de música online (busca, álbum, biblioteca). */
+internal const val ONLINE_SONG_ROW = "online-song-row"
+
 /** Linha de música online: igual à [TrackRow], mas com capa por URL e fila online. */
 @Composable
 fun OnlineRow(
@@ -103,6 +107,7 @@ fun OnlineRow(
     Row(
         Modifier
             .then(if (index < 14) Modifier.enter(index) else Modifier)
+            .testTag(ONLINE_SONG_ROW)
             .fillMaxWidth()
             .padding(horizontal = 12.dp)
             .clip(RoundedCornerShape(16.dp))
