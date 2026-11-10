@@ -23,10 +23,14 @@ object ResumeStore {
     fun save(context: Context, ids: List<Long>, index: Int, positionMs: Long, shuffle: Boolean, durable: Boolean=false) =
         saveQueue(context, ids.map { it.toString() }, index, positionMs, shuffle, durable)
 
-    fun saveQueue(context: Context, mediaIds: List<String>, index: Int, positionMs: Long, shuffle: Boolean, durable: Boolean=false) {
-        val ids = mediaIds.filter { it.toLongOrNull() != null || OnlineIds.isOnline(it) }
+    fun saveQueue(context: Context, mediaIds: List<String>, index: Int, positionMs: Long, shuffle: Boolean, durable: Boolean=false, auto: List<Int> = emptyList()) {
+        val valid = mediaIds.indices.filter { mediaIds[it].toLongOrNull() != null || OnlineIds.isOnline(mediaIds[it]) }
+        val ids = valid.map { mediaIds[it] }
+        // Posições (na lista válida) dos itens que o Onda Flow adicionou: voltam marcados ao reabrir.
+        val autoPositions = valid.withIndex().filter { it.value in auto }.map { it.index }
         val editor=context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
             .putString("ids", ids.joinToString(","))
+            .putString("auto", autoPositions.joinToString(","))
             .putInt("index", index.coerceIn(0, (ids.size - 1).coerceAtLeast(0)))
             .putLong("position", positionMs.coerceAtLeast(0))
             .putBoolean("shuffle", shuffle)
@@ -34,7 +38,7 @@ object ResumeStore {
     }
 
     fun clear(context: Context) {
-        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().remove("ids").remove("index").remove("position").apply()
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().remove("ids").remove("index").remove("position").remove("auto").apply()
     }
 
     private fun tokens(prefs: android.content.SharedPreferences): List<String> =
@@ -46,13 +50,15 @@ object ResumeStore {
         val selected=prefs.getInt("index",0)
         val keep=old.indices.filter { old[it].toLongOrNull() !in deleted }
         val ids=keep.map { i -> old[i].toLongOrNull()?.let { (mapping[it] ?: it).toString() } ?: old[i] }
+        val oldAuto=prefs.getString("auto",null)?.split(',')?.mapNotNull { it.toIntOrNull() }.orEmpty().toSet()
+        val auto=keep.withIndex().filter { it.value in oldAuto }.map { it.index }
         val index=keep.indexOf(selected).takeIf { it>=0 } ?: keep.indexOfFirst { it>selected }.takeIf { it>=0 } ?: ids.lastIndex.coerceAtLeast(0)
         if(folder!=null) {
             val old=prefs.getString("origin","")
             val next=when(old) { folder.first->folder.second;folder.first.substringAfterLast('/')->folder.second.substringAfterLast('/');else->old }
             check(prefs.edit().putString("origin",next).commit())
         }
-        saveQueue(context,ids,index,if(selected in keep) prefs.getLong("position",0) else 0,prefs.getBoolean("shuffle",false),durable=true)
+        saveQueue(context,ids,index,if(selected in keep) prefs.getLong("position",0) else 0,prefs.getBoolean("shuffle",false),durable=true,auto=auto)
     }
 
     fun saveOrigin(context: Context, origin: String) {
@@ -70,10 +76,13 @@ object ResumeStore {
         val local = queryItems(context, ids.mapNotNull { it.toLongOrNull() }).associateBy { it.mediaId }
         OnlineStore.init(context)
         val online = OnlineStore.data.value
-        val items = ids.mapNotNull { token ->
-            local[token] ?: OnlineIds.videoId(token)?.let { id ->
+        val auto = prefs.getString("auto", null)?.split(',')?.mapNotNull { it.toIntOrNull() }.orEmpty().toSet()
+        val items = ids.indices.mapNotNull { i ->
+            val token = ids[i]
+            val item = local[token] ?: OnlineIds.videoId(token)?.let { id ->
                 (online.track(id) ?: OnlineTrack(id, "Música online", "")).toMediaItem()
             }
+            item?.let { com.interbus.ondaplayer.flow.FlowQueueTag.tagged(it, auto = i in auto) }
         }
         if (items.isEmpty()) return null
         val wantedId = ids.getOrNull(prefs.getInt("index", 0))

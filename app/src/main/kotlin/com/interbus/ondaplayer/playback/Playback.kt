@@ -95,6 +95,8 @@ data class QueueEntry(
     val onlineId: String? = null,
     val artUrl: String? = null,
     val durationMs: Long = 0L,
+    /** Entrou pelo Onda Flow (fila automática), não pela mão do usuário. */
+    val auto: Boolean = false,
 ) {
     val cover: CoverRef get() = CoverRef(albumId, id ?: 0L, artUrl)
     val onlineTrack: OnlineTrack? get() = onlineId?.let { OnlineTrack(it, title, artist, "", durationMs, artUrl) }
@@ -173,6 +175,7 @@ object Playback {
                 onlineId = OnlineIds.videoId(mi.mediaId),
                 artUrl = mi.mediaMetadata.extras?.getString(EXTRA_ART_URL),
                 durationMs = mi.mediaMetadata.extras?.getLong(EXTRA_DURATION) ?: 0L,
+                auto = com.interbus.ondaplayer.flow.FlowQueueTag.isAuto(mi),
             )
         }
         val upcoming = ArrayList<Int>()
@@ -295,8 +298,10 @@ object Playback {
     fun queueAll(tracks: List<Track>, next: Boolean) = queueItems(tracks.map { it.toMediaItem() }, next)
 
     private fun queueItems(items: List<MediaItem>, next: Boolean) {
-        val p=PlaybackService.exo ?: controller ?: return
         if(items.isEmpty()) return
+        // Com o Onda Flow ativo no serviço, "adicionar à fila" entra antes das recomendações.
+        PlaybackService.flow?.let { it.enqueueManual(items, next); return }
+        val p=PlaybackService.exo ?: controller ?: return
         if(p.mediaItemCount==0) {p.setMediaItems(items);p.prepare();p.play();return}
         val upcoming=ArrayList<Int>()
         if(p.shuffleModeEnabled) {
