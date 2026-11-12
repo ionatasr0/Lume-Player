@@ -168,6 +168,7 @@ fun OndaApp(onRequestPermission: () -> Unit) {
     val hasMusic = Playback.now != null
     val top = stack.lastOrNull()
     val showNav = top !is Route.Labs && top !is Route.Mix && top !is Route.NavSettings && top !is Route.Search &&
+        top !is Route.Settings && top !is Route.LyricsSettings &&
         top !is Route.PlaylistOrder && top !is Route.NewPlaylist && top !is Route.OnlineSearch && top !is Route.Login
 
     // Deitado, a tela tem pouca altura: a barra vai para a lateral esquerda e o miniplayer flutua
@@ -231,6 +232,8 @@ fun OndaApp(onRequestPermission: () -> Unit) {
                             is Route.Mix -> lib.byId[key.trackId]?.let { OndaMixScreen(it) }
                             Route.Labs -> LabsScreen()
                             Route.NavSettings -> NavSettingsScreen()
+                            Route.Settings -> SettingsHomeScreen()
+                            Route.LyricsSettings -> LyricsSettingsScreen()
                             Route.Search -> SearchScreen(lib)
                             Route.NewPlaylist -> NewPlaylistScreen(lib)
                             is Route.OnlineSearch -> OnlineSearchScreen(key.query)

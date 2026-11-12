@@ -4,19 +4,29 @@ import java.io.DataInputStream
 import java.io.InputStream
 import java.nio.charset.Charset
 
-data class LyricLine(val timeMs: Long, val text: String)
+/** Uma palavra (ou sílaba) com o tempo em que começa a ser cantada. `text` guarda o espaço original. */
+data class LyricWord(val text: String, val timeMs: Long)
+
+/** Linha com tempo. `words` vazio = a letra só tem tempo por linha. */
+data class LyricLine(val timeMs: Long, val text: String, val words: List<LyricWord> = emptyList())
 
 /** Letra sincronizada (linhas com tempo) ou só texto. */
 data class Lyrics(val synced: List<LyricLine>, val plain: String, val source: String) {
     val isSynced: Boolean get() = synced.isNotEmpty()
     val isEmpty: Boolean get() = synced.isEmpty() && plain.isBlank()
+    /** Tem tempo por palavra (Enhanced LRC ou TTML): dá para acender palavra por palavra. */
+    val hasWordTiming: Boolean = synced.any { it.words.isNotEmpty() }
 }
 
+/**
+ * LRC comum ([00:12.40]linha) e Enhanced LRC, com tempo por palavra ou sílaba:
+ * [00:12.40]<00:12.40>Pa<00:12.70>lavra <00:13.10>
+ */
 object LrcParser {
     private val timeTag = Regex("""\[(\d{1,3}):(\d{1,2})(?:[.:](\d{1,3}))?]""")
     private val offsetTag = Regex("""\[offset:\s*([+-]?\d+)\s*]""", RegexOption.IGNORE_CASE)
     private val metaTag = Regex("""^\[[a-zA-Z]+:.*]$""")
-    private val wordTag = Regex("""<\d{1,3}:\d{1,2}(?:[.:]\d{1,3})?>""")
+    private val wordTag = Regex("""<(\d{1,3}):(\d{1,2})(?:[.:](\d{1,3}))?>""")
 
     fun looksSynced(text: String): Boolean = timeTag.containsMatchIn(text)
 
@@ -31,23 +41,51 @@ object LrcParser {
         for (raw in clean.lines()) {
             val matches = timeTag.findAll(raw).toList()
             if (matches.isEmpty()) continue
-            val body = raw.substring(matches.last().range.last + 1).replace(wordTag, "").trim()
+            val rawBody = raw.substring(matches.last().range.last + 1)
+            val body = rawBody.replace(wordTag, "").trim()
+            // Tempo por palavra é absoluto: só vale quando a linha tem um único tempo (não é refrão repetido).
+            val words = if (matches.size == 1) words(rawBody, offset) else emptyList()
             for (m in matches) {
-                val min = m.groupValues[1].toLong()
-                val sec = m.groupValues[2].toLong()
-                val frac = m.groupValues[3]
-                val ms = when (frac.length) {
-                    0 -> 0L
-                    1 -> frac.toLong() * 100
-                    2 -> frac.toLong() * 10
-                    else -> frac.take(3).toLong()
-                }
-                lines += LyricLine((min * 60_000 + sec * 1000 + ms - offset).coerceAtLeast(0), body)
+                lines += LyricLine((m.toMs() - offset).coerceAtLeast(0), body, words)
             }
         }
         lines.sortBy { it.timeMs }
         val plain = lines.filter { it.text.isNotEmpty() }.joinToString("\n") { it.text }
         return Lyrics(lines, plain, source)
+    }
+
+    private fun words(body: String, offset: Long): List<LyricWord> {
+        val tags = wordTag.findAll(body).toList()
+        if (tags.isEmpty()) return emptyList()
+        val out = ArrayList<LyricWord>(tags.size)
+        for ((i, m) in tags.withIndex()) {
+            val end = tags.getOrNull(i + 1)?.range?.first ?: body.length
+            var segment = body.substring(m.range.last + 1, end)
+            if (out.isEmpty()) segment = segment.trimStart()
+            if (segment.isBlank()) {
+                // Tag final só marca o fim da palavra anterior; o espaço solto vai para ela.
+                if (segment.isNotEmpty() && out.isNotEmpty()) {
+                    val last = out.removeAt(out.lastIndex)
+                    out += last.copy(text = last.text + " ")
+                }
+                continue
+            }
+            out += LyricWord(segment, (m.toMs() - offset).coerceAtLeast(0))
+        }
+        return out
+    }
+
+    private fun MatchResult.toMs(): Long {
+        val min = groupValues[1].toLong()
+        val sec = groupValues[2].toLong()
+        val frac = groupValues[3]
+        val ms = when (frac.length) {
+            0 -> 0L
+            1 -> frac.toLong() * 100
+            2 -> frac.toLong() * 10
+            else -> frac.take(3).toLong()
+        }
+        return min * 60_000 + sec * 1000 + ms
     }
 
     fun decode(bytes: ByteArray): String = when {

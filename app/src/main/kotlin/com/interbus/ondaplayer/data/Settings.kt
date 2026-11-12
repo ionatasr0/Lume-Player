@@ -90,6 +90,36 @@ object EqPresets {
     const val MAX_DB = 12f
 }
 
+/** Tamanho do texto das letras (todas as linhas do mesmo tamanho, para a rolagem não pular). */
+enum class LyricsTextSize(val key: String, val label: String, val sp: Float) {
+    Small("p", "Pequeno", 20f),
+    Medium("m", "Médio", 24f),
+    Large("g", "Grande", 28f);
+
+    companion object {
+        fun fromKey(k: String?): LyricsTextSize = entries.firstOrNull { it.key == k } ?: Medium
+    }
+}
+
+/** Ajustes › Letras. */
+data class LyricsConfig(
+    /** Letra acompanha a música. Desligado: texto fixo, sem ler a posição do player. */
+    val synced: Boolean = true,
+    /** Palavra por palavra quando a letra tiver tempo por palavra; senão, linha por linha. */
+    val wordByWord: Boolean = true,
+    val glow: Boolean = true,
+    val textSize: LyricsTextSize = LyricsTextSize.Medium,
+    /** Onde buscar a letra das músicas do aparelho, nesta ordem. O streaming sempre usa o LRCLIB. */
+    val useFiles: Boolean = true,
+    val useEmbedded: Boolean = true,
+    val useOnline: Boolean = true,
+    /** Guarda no aparelho as letras que vieram da internet. */
+    val saveOffline: Boolean = true,
+) {
+    /** Muda quando muda DE ONDE a letra vem (aí vale buscar de novo). */
+    val sourcesKey: String get() = "$useFiles$useEmbedded$useOnline"
+}
+
 object OndaSettings {
     private lateinit var prefs: SharedPreferences
     private var ready = false
@@ -97,6 +127,14 @@ object OndaSettings {
     val labs: StateFlow<LabsConfig> = _labs
     private val _tabs = MutableStateFlow(TabsConfig())
     val tabs: StateFlow<TabsConfig> = _tabs
+    private val _lyrics = MutableStateFlow(LyricsConfig())
+    val lyrics: StateFlow<LyricsConfig> = _lyrics
+
+    /**
+     * O Onda Max é streaming: a rede está sempre liberada (no Onda Player ela é uma chave
+     * em Rede e privacidade). Fica aqui para o código de letras ser o mesmo nos dois apps.
+     */
+    val network: StateFlow<Boolean> = MutableStateFlow(true)
 
     private val _presets = MutableStateFlow<Map<String, List<Float>>>(emptyMap())
     val presets: StateFlow<Map<String, List<Float>>> = _presets
@@ -200,7 +238,33 @@ object OndaSettings {
         val order = if (saved.isEmpty()) OndaTab.entries.toList() else saved + OndaTab.entries.filter { it !in saved }
         val hidden = prefs.getString("tabs_hidden", "")!!.split(',').mapNotNull { OndaTab.fromKey(it) }.toSet() - OndaTab.Inicio
         _tabs.value = TabsConfig(order, hidden)
+        _lyrics.value = LyricsConfig(
+            synced = prefs.getBoolean("lyrics_synced", true),
+            wordByWord = prefs.getBoolean("lyrics_word", true),
+            glow = prefs.getBoolean("lyrics_glow", true),
+            textSize = LyricsTextSize.fromKey(prefs.getString("lyrics_size", null)),
+            useFiles = prefs.getBoolean("lyrics_src_files", true),
+            useEmbedded = prefs.getBoolean("lyrics_src_embedded", true),
+            useOnline = prefs.getBoolean("lyrics_src_online", true),
+            saveOffline = prefs.getBoolean("lyrics_save", true),
+        )
         ready = true
+    }
+
+    fun updateLyrics(block: (LyricsConfig) -> LyricsConfig) {
+        val next = block(_lyrics.value)
+        _lyrics.value = next
+        if (!ready) return
+        prefs.edit()
+            .putBoolean("lyrics_synced", next.synced)
+            .putBoolean("lyrics_word", next.wordByWord)
+            .putBoolean("lyrics_glow", next.glow)
+            .putString("lyrics_size", next.textSize.key)
+            .putBoolean("lyrics_src_files", next.useFiles)
+            .putBoolean("lyrics_src_embedded", next.useEmbedded)
+            .putBoolean("lyrics_src_online", next.useOnline)
+            .putBoolean("lyrics_save", next.saveOffline)
+            .apply()
     }
 
     fun updateLabs(block: (LabsConfig) -> LabsConfig) {

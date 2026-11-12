@@ -68,6 +68,8 @@ sealed interface Route {
     data class Mix(val trackId: Long) : Route
     data object Labs : Route
     data object NavSettings : Route
+    data object Settings : Route
+    data object LyricsSettings : Route
     data object Search : Route
     data object NewPlaylist : Route
 

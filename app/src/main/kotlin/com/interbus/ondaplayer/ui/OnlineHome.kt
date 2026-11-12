@@ -236,7 +236,7 @@ private fun OnlineHomeHeader(onRefresh: () -> Unit) {
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             CircleButton(OndaIcons.Refresh, "Atualizar", onRefresh, size = 40.dp, iconSize = 18.dp)
             CircleButton(OndaIcons.History, "Histórico", { nav.open(Route.OnlineHistory) }, size = 40.dp, iconSize = 18.dp)
-            CircleButton(OndaIcons.Sliders, "Ajustes", { nav.open(Route.NavSettings) }, size = 40.dp, iconSize = 18.dp)
+            CircleButton(OndaIcons.Sliders, "Ajustes", { nav.open(Route.Settings) }, size = 40.dp, iconSize = 18.dp)
         }
     }
 }
