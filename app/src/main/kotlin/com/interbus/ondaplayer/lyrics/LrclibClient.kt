@@ -13,6 +13,7 @@ import kotlin.math.abs
 /**
  * Busca letras no LRCLIB (https://lrclib.net), banco aberto e gratuito.
  * Sem bibliotecas extras: HttpURLConnection + org.json, que já vêm no Android.
+ * O mesmo arquivo no Onda Player e no Onda Max.
  *
  * 1. /api/get com título, artista, álbum e duração (em segundos).
  * 2. Se não achar, /api/search e escolhe o resultado com duração parecida,
@@ -22,7 +23,7 @@ import kotlin.math.abs
  */
 object LrclibClient {
     private const val BASE = "https://lrclib.net"
-    private const val USER_AGENT = "OndaPlayer (https://github.com/ionatasr0/onda-player)"
+    private const val CLIENT = "OndaPlayer (https://github.com/ionatasr0/onda-player)"
 
     sealed interface Result {
         data class Found(val synced: String?, val plain: String?) : Result
@@ -32,17 +33,26 @@ object LrclibClient {
         data object Failed : Result
     }
 
-    fun find(track: Track): Result {
-        val exact = get(track)
-        return if (exact == Result.NotFound) search(track) else exact
+    fun find(track: Track): Result = find(track.title, track.artist, track.album, track.durationMs)
+
+    fun find(title: String, artist: String, album: String, durationMs: Long): Result {
+        val t = title.trim()
+        if (t.isEmpty()) return Result.NotFound
+        val a = cleanArtist(artist)
+        val exact = get(t, a, album.trim(), durationMs)
+        return if (exact == Result.NotFound) search(t, a, durationMs) else exact
     }
 
-    private fun get(track: Track): Result {
+    /** "Artista - Topic" e listas de artistas ("A, B & C") atrapalham a busca. */
+    fun cleanArtist(raw: String): String =
+        raw.removeSuffix(" - Topic").substringBefore(",").substringBefore(" & ").trim()
+
+    private fun get(title: String, artist: String, album: String, durationMs: Long): Result {
         val params = buildList {
-            add("track_name" to track.title)
-            add("artist_name" to track.artist)
-            if (track.album.isNotBlank()) add("album_name" to track.album)
-            if (track.durationMs > 0) add("duration" to (track.durationMs / 1000).toString())
+            add("track_name" to title)
+            add("artist_name" to artist)
+            if (album.isNotBlank()) add("album_name" to album)
+            if (durationMs > 0) add("duration" to (durationMs / 1000).toString())
         }
         val r = request("/api/get", params) ?: return Result.Failed
         return when (r.code) {
@@ -52,14 +62,13 @@ object LrclibClient {
         }
     }
 
-    private fun search(track: Track): Result {
-        val r = request("/api/search", listOf("track_name" to track.title, "artist_name" to track.artist))
-            ?: return Result.Failed
+    private fun search(title: String, artist: String, durationMs: Long): Result {
+        val r = request("/api/search", listOf("track_name" to title, "artist_name" to artist)) ?: return Result.Failed
         if (r.code == 404) return Result.NotFound
         if (r.code != 200) return Result.Failed
         return parsing {
             val arr = JSONArray(r.body)
-            val seconds = track.durationMs / 1000.0
+            val seconds = durationMs / 1000.0
             val best = (0 until arr.length())
                 .map { arr.getJSONObject(it) }
                 .filter { !it.optBoolean("instrumental") }
@@ -94,7 +103,8 @@ object LrclibClient {
         }
         conn.connectTimeout = 8_000
         conn.readTimeout = 10_000
-        conn.setRequestProperty("User-Agent", USER_AGENT)
+        conn.setRequestProperty("User-Agent", CLIENT)
+        conn.setRequestProperty("Lrclib-Client", CLIENT)
         conn.setRequestProperty("Accept", "application/json")
         return try {
             val code = conn.responseCode
