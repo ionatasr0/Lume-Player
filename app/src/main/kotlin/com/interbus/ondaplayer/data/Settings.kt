@@ -136,6 +136,10 @@ object OndaSettings {
      */
     val network: StateFlow<Boolean> = MutableStateFlow(true)
 
+    /** Sem efeito no Max (a rede está sempre ligada); existe para as telas de letras serem as mesmas. */
+    @Suppress("UNUSED_PARAMETER")
+    fun setNetworkAllowed(allowed: Boolean) = Unit
+
     private val _presets = MutableStateFlow<Map<String, List<Float>>>(emptyMap())
     val presets: StateFlow<Map<String, List<Float>>> = _presets
     private val _spatialPresets=MutableStateFlow<Map<String,SpatialPreset>>(emptyMap())
