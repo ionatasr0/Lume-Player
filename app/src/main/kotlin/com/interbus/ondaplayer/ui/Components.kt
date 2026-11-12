@@ -56,6 +56,8 @@ sealed interface Route {
     data class PlaylistR(val key: String) : Route
     data object Labs : Route
     data object NavSettings : Route
+    data object Settings : Route
+    data object LyricsSettings : Route
     data object Search : Route
 }
 

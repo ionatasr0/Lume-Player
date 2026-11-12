@@ -73,7 +73,7 @@ fun HomeScreen(lib: Library, user: UserData) {
                 Spacer(Modifier.weight(1f))
                 CircleButton(OndaIcons.Search, "Pesquisar", { nav.open(Route.Search) })
                 Spacer(Modifier.width(8.dp))
-                CircleButton(OndaIcons.Sliders, "Ajustes", { nav.open(Route.NavSettings) })
+                CircleButton(OndaIcons.Sliders, "Ajustes", { nav.open(Route.Settings) })
             }
         }
         // Com música tocando o miniplayer já mostra a atual: aqui entra o que vem a seguir.

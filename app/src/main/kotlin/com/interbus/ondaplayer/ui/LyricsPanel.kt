@@ -4,7 +4,6 @@ import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.collectIsDraggedAsState
 import androidx.compose.foundation.layout.Arrangement
@@ -25,6 +24,8 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
@@ -34,31 +35,47 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.draw.drawWithContent
-import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.interbus.ondaplayer.data.LyricsConfig
+import com.interbus.ondaplayer.data.OndaSettings
 import com.interbus.ondaplayer.data.Track
 import com.interbus.ondaplayer.lyrics.Lyrics
 import com.interbus.ondaplayer.lyrics.LyricsRepository
 import com.interbus.ondaplayer.playback.Playback
 import kotlinx.coroutines.delay
 
-/** Letras no player: sincronizadas acompanham a música; tocar numa linha pula para ela. */
+/**
+ * Letras no player. Sincronizadas acompanham a música (palavra por palavra quando a letra
+ * tiver esse tempo e o ajuste estiver ligado); tocar numa linha pula para ela.
+ * Tudo segue Ajustes › Letras.
+ */
 @Composable
 fun LyricsPanel(track: Track?, isPlaying: Boolean, modifier: Modifier = Modifier) {
     val context = LocalContext.current
+    val cfg by OndaSettings.lyrics.collectAsState()
+    val network by OndaSettings.network.collectAsState()
     var reload by remember { mutableIntStateOf(0) }
-    var loading by remember(track?.id) { mutableStateOf(true) }
-    var lyrics by remember(track?.id) { mutableStateOf<Lyrics?>(track?.let { LyricsRepository.peek(it.id) }) }
-    LaunchedEffect(track?.id, reload) {
+    // Mudou a música, de onde buscar ou a rede: busca de novo.
+    val loadKey = Triple(track?.id, cfg.sourcesKey, network)
+    var loading by remember(loadKey) { mutableStateOf(true) }
+    var lyrics by remember(loadKey) { mutableStateOf<Lyrics?>(track?.let { LyricsRepository.peek(it.id) }) }
+    LaunchedEffect(loadKey, reload) {
         if (track == null) { loading = false; return@LaunchedEffect }
         loading = true
         lyrics = LyricsRepository.load(context, track, force = reload > 0)
@@ -83,15 +100,22 @@ fun LyricsPanel(track: Track?, isPlaying: Boolean, modifier: Modifier = Modifier
         when {
             l == null && loading -> CircularProgressIndicator(color = OndaColors.Text.copy(alpha = 0.6f), strokeWidth = 2.dp)
             l == null -> NoLyrics(
+                cfg = cfg,
+                network = network,
                 canAuthorize = Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q,
+                onAllowOnline = { OndaSettings.setNetworkAllowed(true) },
                 onPickFile = { pickFile.launch(arrayOf("*/*")) },
                 onPickFolder = { pickFolder.launch(null) },
             )
-            l.isSynced -> SyncedLyrics(l, isPlaying, Modifier.fillMaxSize())
+            l.isSynced && cfg.synced -> SyncedLyrics(l, isPlaying, cfg, Modifier.fillMaxSize())
             else -> Column(Modifier.fillMaxSize().fadeEdges().verticalScroll(rememberScrollState()).padding(vertical = 40.dp)) {
                 Text(
                     l.plain,
-                    style = OndaType.Title.copy(fontSize = 22.sp, lineHeight = 32.sp, color = OndaColors.Text.copy(alpha = 0.92f)),
+                    style = OndaType.Title.copy(
+                        fontSize = (cfg.textSize.sp - 2f).sp,
+                        lineHeight = ((cfg.textSize.sp - 2f) * 1.45f).sp,
+                        color = OndaColors.Text.copy(alpha = 0.92f),
+                    ),
                 )
                 Text(l.source, style = OndaType.Tiny.copy(color = Color(0x99FFFFFF)), modifier = Modifier.padding(top = 20.dp))
             }
@@ -100,27 +124,36 @@ fun LyricsPanel(track: Track?, isPlaying: Boolean, modifier: Modifier = Modifier
 }
 
 @Composable
-private fun SyncedLyrics(l: Lyrics, isPlaying: Boolean, modifier: Modifier) {
-    var position by remember { mutableLongStateOf(Playback.position()) }
-    LaunchedEffect(isPlaying) {
+private fun SyncedLyrics(l: Lyrics, isPlaying: Boolean, cfg: LyricsConfig, modifier: Modifier) {
+    val wordMode = cfg.wordByWord && l.hasWordTiming
+    val position = remember { mutableLongStateOf(Playback.position()) }
+    // Palavra por palavra lê a posição a cada 50 ms; linha por linha, a cada 120 ms. Pausado, para.
+    LaunchedEffect(isPlaying, wordMode) {
         while (true) {
-            position = Playback.position()
+            position.longValue = Playback.position()
             if (!isPlaying) break
-            delay(120)
+            delay(if (wordMode) 50 else 120)
         }
     }
     // Linhas vazias (pausas instrumentais) não aparecem: a linha anterior fica acesa até a próxima entrar.
     val lines = remember(l) { l.synced.filter { it.text.isNotBlank() } }
-    val active = remember(position, lines) {
-        var idx = -1
-        for (i in lines.indices) { if (lines[i].timeMs <= position + 150) idx = i else break }
-        idx
+    // A posição só é lida dentro do derivedStateOf: a tela só recompõe quando a linha ou a palavra muda.
+    val active by remember(lines) {
+        derivedStateOf { lastAtOrBefore(lines.size, position.longValue + 150) { lines[it].timeMs } }
+    }
+    val activeWord by remember(lines, wordMode) {
+        derivedStateOf {
+            val i = active
+            val words = if (wordMode && i >= 0) lines[i].words else emptyList()
+            if (words.isEmpty()) -1 else lastAtOrBefore(words.size, position.longValue + 60) { words[it].timeMs }
+        }
     }
     val state = rememberLazyListState()
     val userDragging by state.interactionSource.collectIsDraggedAsState()
     var lastTouch by remember { mutableLongStateOf(0L) }
     LaunchedEffect(userDragging) { if (userDragging) lastTouch = System.currentTimeMillis() }
 
+    val fontSp = cfg.textSize.sp
     BoxWithConstraints(modifier) {
         // Só rola sozinho quando a linha muda e a pessoa não está mexendo — nada de "letra voltando".
         // Com o espaço no topo, o item "primeiro" fica a ~38% da altura.
@@ -142,9 +175,27 @@ private fun SyncedLyrics(l: Lyrics, isPlaying: Boolean, modifier: Modifier) {
                     animationSpec = androidx.compose.animation.core.tween(260),
                     label = "c",
                 )
+                // Só a linha atual lê a palavra atual: as outras não recompõem a cada palavra.
+                val karaoke = isActive && wordMode && line.words.isNotEmpty()
+                val word = if (karaoke) activeWord else -1
+                val text = remember(line, karaoke, word, cfg.glow) {
+                    if (!karaoke) AnnotatedString(line.text) else buildAnnotatedString {
+                        line.words.forEachIndexed { w, part ->
+                            val style = when {
+                                w < word -> SpanStyle(color = OndaColors.Text)
+                                w == word -> SpanStyle(
+                                    color = OndaColors.Accent,
+                                    shadow = if (cfg.glow) Shadow(OndaColors.Accent.copy(alpha = 0.55f), Offset.Zero, 22f) else null,
+                                )
+                                else -> SpanStyle(color = OndaColors.Text.copy(alpha = 0.42f))
+                            }
+                            withStyle(style) { append(part.text) }
+                        }
+                    }
+                }
                 Text(
-                    line.text,
-                    style = OndaType.Title.copy(fontSize = 24.sp, lineHeight = 32.sp, color = color, fontWeight = FontWeight.Bold),
+                    text,
+                    style = OndaType.Title.copy(fontSize = fontSp.sp, lineHeight = (fontSp * 1.34f).sp, color = color, fontWeight = FontWeight.Bold),
                     modifier = Modifier
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(12.dp))
@@ -159,20 +210,50 @@ private fun SyncedLyrics(l: Lyrics, isPlaying: Boolean, modifier: Modifier) {
     }
 }
 
+/** Busca binária: último índice com tempo ≤ t (as linhas e palavras já vêm em ordem). */
+private inline fun lastAtOrBefore(size: Int, t: Long, time: (Int) -> Long): Int {
+    var lo = 0
+    var hi = size - 1
+    var ans = -1
+    while (lo <= hi) {
+        val mid = (lo + hi) ushr 1
+        if (time(mid) <= t) { ans = mid; lo = mid + 1 } else hi = mid - 1
+    }
+    return ans
+}
+
 @Composable
-private fun NoLyrics(canAuthorize: Boolean, onPickFile: () -> Unit, onPickFolder: () -> Unit) {
+private fun NoLyrics(
+    cfg: LyricsConfig,
+    network: Boolean,
+    canAuthorize: Boolean,
+    onAllowOnline: () -> Unit,
+    onPickFile: () -> Unit,
+    onPickFolder: () -> Unit,
+) {
+    val askOnline = cfg.useOnline && !network
     Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.padding(horizontal = 12.dp)) {
         Text("Sem letra para esta música", style = OndaType.CardTitle, textAlign = TextAlign.Center)
         Text(
-            if (canAuthorize) "O Onda procura um .lrc com o mesmo nome ao lado da música e a letra embutida no arquivo. " +
-                "Para ler os .lrc, autorize a pasta das suas músicas uma vez."
-            else "Coloque um .lrc com o mesmo nome ao lado da música, ou escolha o arquivo.",
+            when {
+                askOnline -> "O Onda pode buscar a letra online, no LRCLIB. Para isso, permita o acesso à rede — só as letras usam a internet."
+                cfg.useOnline -> "Não achamos a letra no aparelho nem online. Coloque um .lrc com o mesmo nome ao lado da música, ou escolha o arquivo."
+                canAuthorize -> "O Onda procura um .lrc com o mesmo nome ao lado da música e a letra embutida no arquivo. " +
+                    "Para ler os .lrc, autorize a pasta das suas músicas uma vez."
+                else -> "Coloque um .lrc com o mesmo nome ao lado da música, ou escolha o arquivo."
+            },
             style = OndaType.Small.copy(color = Color(0xCCFFFFFF)),
             textAlign = TextAlign.Center,
             modifier = Modifier.padding(top = 8.dp),
         )
         Column(Modifier.padding(top = 18.dp), verticalArrangement = Arrangement.spacedBy(10.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            if (canAuthorize) PillButton("Autorizar pasta de músicas", null, onPickFolder, background = OndaColors.Text, content = OndaColors.Bg, height = 46.dp)
+            if (askOnline) PillButton("Permitir busca online", null, onAllowOnline, background = OndaColors.Accent, content = OndaColors.AccentInk, height = 46.dp)
+            if (canAuthorize) PillButton(
+                "Autorizar pasta de músicas", null, onPickFolder,
+                background = if (askOnline) Color(0x26FFFFFF) else OndaColors.Text,
+                content = if (askOnline) OndaColors.Text else OndaColors.Bg,
+                height = 46.dp,
+            )
             PillButton("Escolher arquivo .lrc", null, onPickFile, background = Color(0x26FFFFFF), content = OndaColors.Text, height = 46.dp)
         }
     }

@@ -13,6 +13,12 @@ Nada de JavaScript, WebView ou Java. O CI recusa qualquer arquivo `.java`, `.js`
 - **Onda Labs**: equalizador de 10 bandas (com estilos prontos e ajuste manual), graves reforçados,
   fade de saída e pular silêncios. Os efeitos valem para tudo que toca.
 - Favoritas, playlists, playlists automáticas (Favoritas, Adicionadas, Mais tocadas, Recentes) e busca.
+- **Letras ao vivo**: acompanham a música linha por linha e, quando a letra tem tempo por palavra
+  (Enhanced LRC ou TTML), **palavra por palavra**. Fontes, nesta ordem: arquivo `.ttml`/`.lrc` ao lado
+  da música, letra dentro do arquivo e, se permitido, o [LRCLIB](https://lrclib.net) online — o que vem
+  da internet fica salvo no aparelho.
+- **Ajustes** (botão no Início): Letras, Onda Labs, Barra de navegação e Rede e privacidade.
+  A rede vem **desligada**: sem ela, nada sai do aparelho.
 
 ## Estrutura
 ```
