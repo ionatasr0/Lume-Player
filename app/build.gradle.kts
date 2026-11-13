@@ -73,3 +73,12 @@ dependencies {
     implementation("androidx.media3:media3-decoder:$media3")
     implementation("androidx.media3:media3-extractor:$media3")
 }
+
+// Mostra a causa completa quando um teste falha no CI (sem isso o log só diz "RuntimeException").
+tasks.withType<Test>().configureEach {
+    testLogging {
+        exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL
+        showCauses = true
+        showStackTraces = true
+    }
+}
