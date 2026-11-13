@@ -66,6 +66,25 @@ class LyricsParsingTest {
         assertTrue(l.synced[1].words.isEmpty())
     }
 
+    @Test fun ttmlLineWithoutBeginUsesItsFirstWord() {
+        val xml = """
+            <tt xmlns="http://www.w3.org/ns/ttml" xmlns:itunes="http://music.apple.com/lyric-ttml-internal" itunes:timing="Word"><body><div>
+              <p><span begin="00:03.200" end="00:03.600">Olha</span> <span begin="00:03.600" end="00:04.100">só</span></p>
+            </div></body></tt>
+        """.trimIndent()
+        val line = assertNotNullAndGet(TtmlParser.parse(xml, "t")).synced.single()
+        assertEquals(3_200L, line.timeMs)
+        assertEquals("Olha só", line.text)
+        assertEquals(listOf(3_200L, 3_600L), line.words.map { it.timeMs })
+    }
+
+    @Test fun videoTitlesLoseOnlyTheVideoNoise() {
+        assertEquals("Blinding Lights", OnlineTitles.cleanTitle("Blinding Lights (Official Video)"))
+        assertEquals("Evidências", OnlineTitles.cleanTitle("Evidências [Clipe Oficial]"))
+        assertEquals("Song (feat. Ana)", OnlineTitles.cleanTitle("Song (feat. Ana) (Lyric Video)"))
+        assertEquals("Hey Jude (Remastered 2015)", OnlineTitles.cleanTitle("Hey Jude (Remastered 2015)"))
+    }
+
     private fun <T> assertNotNullAndGet(v: T?): T {
         assertNotNull(v)
         return v!!

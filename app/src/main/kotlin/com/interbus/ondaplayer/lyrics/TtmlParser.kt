@@ -27,7 +27,7 @@ object TtmlParser {
     private fun doParse(text: String, source: String): Lyrics? {
         val p = Xml.newPullParser().apply {
             setFeature(XmlPullParser.FEATURE_PROCESS_NAMESPACES, false)
-            setInput(StringReader(text.removePrefix("\uFEFF")))
+            setInput(StringReader(text.removePrefix("﻿")))
         }
         val lines = ArrayList<LyricLine>()
 
@@ -46,23 +46,22 @@ object TtmlParser {
             when (event) {
                 XmlPullParser.START_TAG -> when (p.name) {
                     "p" -> {
-                        val begin = time(p.getAttributeValue(null, "begin"))
-                        if (begin != null) {
-                            inLine = true
-                            lineStart = begin
-                            lineText.clear()
-                            words.clear()
-                        }
+                        // Algumas exportações não põem tempo no <p>: aí vale o da primeira palavra.
+                        inLine = true
+                        lineStart = time(attr(p, "begin")) ?: -1L
+                        lineText.clear()
+                        words.clear()
                     }
                     "span" -> if (inLine) {
-                        if (skipDepth > 0 || p.getAttributeValue(null, "ttm:role") != null) {
+                        if (skipDepth > 0 || attr(p, "role") != null) {
                             skipDepth++
                         } else {
-                            val b = time(p.getAttributeValue(null, "begin"))
+                            val b = time(attr(p, "begin"))
                             if (b != null) {
                                 inSpan = true
                                 spanStart = b
                                 spanText.clear()
+                                if (lineStart < 0) lineStart = b
                             }
                         }
                     }
@@ -92,7 +91,7 @@ object TtmlParser {
                     "p" -> if (inLine) {
                         val raw = if (words.isNotEmpty()) words.joinToString("") { it.text } else lineText.toString()
                         val clean = raw.replace(Regex("""\s+"""), " ").trim()
-                        if (clean.isNotEmpty()) lines += LyricLine(lineStart, clean, words.toList())
+                        if (clean.isNotEmpty() && lineStart >= 0) lines += LyricLine(lineStart, clean, words.toList())
                         inLine = false
                     }
                 }
@@ -103,6 +102,15 @@ object TtmlParser {
         if (lines.isEmpty()) return null
         lines.sortBy { it.timeMs }
         return Lyrics(lines, lines.joinToString("\n") { it.text }, source)
+    }
+
+    /** Atributo pelo nome, com ou sem prefixo ("begin", "ttp:begin", "ttm:role"). */
+    private fun attr(p: XmlPullParser, local: String): String? {
+        for (i in 0 until p.attributeCount) {
+            val n = p.getAttributeName(i)
+            if (n == local || n.endsWith(":$local")) return p.getAttributeValue(i)
+        }
+        return null
     }
 
     /** "12.4s", "350ms", "1:02.345", "00:01:02.345" ou "62.3". */

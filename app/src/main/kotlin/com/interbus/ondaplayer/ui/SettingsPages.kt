@@ -748,7 +748,7 @@ private val faq = listOf(
     "Quanto de dados o streaming gasta?" to "Depende da música. Em Streaming você escolhe \"Econômica\" para os dados móveis e mantém \"Alta\" no Wi-Fi.",
     "Por que uma música do aparelho não aparece?" to "Veja Ajustes › Aparelho: áudios com menos de 30 segundos, áudios do WhatsApp, pastas ignoradas e pastas do Vault trancado ficam escondidos.",
     "O backup leva minha conta Google?" to "Não. O login fica só neste aparelho. Depois de importar um backup, entre na conta de novo se precisar.",
-    "Por que a letra não vai palavra por palavra?" to "A maioria das letras online só tem o tempo de cada linha. O Onda mostra palavra por palavra quando a letra tem o tempo de cada palavra.",
+    "Por que a letra não vai palavra por palavra?" to "O Onda procura primeiro a letra cantada, com o tempo de cada palavra (Better Lyrics). Quando a música não tem essa versão, a letra vai linha por linha. Também vale palavra por palavra quando a letra tem o tempo de cada palavra.",
 )
 
 @Composable
@@ -833,7 +833,7 @@ private fun AboutPage() {
             RowDivider()
             InfoRow("AndroidX e Media3", "Apache 2.0")
             RowDivider()
-            InfoRow("Letras online", "LRCLIB")
+            InfoRow("Letras online", "Better Lyrics e LRCLIB")
             RowDivider()
             InfoRow("Catálogo online", "InnerTubeX · Metrolist")
         }
