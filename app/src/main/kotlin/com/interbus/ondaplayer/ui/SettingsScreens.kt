@@ -57,6 +57,7 @@ import com.interbus.ondaplayer.data.LyricsConfig
 import com.interbus.ondaplayer.data.LyricsTextSize
 import com.interbus.ondaplayer.data.OndaSettings
 import com.interbus.ondaplayer.lyrics.LyricsRepository
+import com.interbus.ondaplayer.lyrics.WordLyricsClient
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -285,6 +286,13 @@ fun LyricsSettingsScreen() {
             SwitchRow("3. Buscar online", "Primeiro a letra cantada (Better Lyrics), depois o LRCLIB", cfg.useOnline) { v ->
                 update { it.copy(useOnline = v) }
             }
+        }
+        WordLyricsClient.lastStatus?.let { st ->
+            Text(
+                "Última busca de letra cantada: $st",
+                style = OndaType.Tiny,
+                modifier = Modifier.padding(start = 24.dp, end = 24.dp, top = 10.dp),
+            )
         }
         if (cfg.useOnline && !network) {
             Row(

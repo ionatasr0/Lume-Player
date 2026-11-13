@@ -1,5 +1,9 @@
 package com.interbus.ondaplayer.ui
 
+import androidx.compose.ui.unit.em
+import androidx.compose.foundation.gestures.animateScrollBy
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.FastOutSlowInEasing
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -159,8 +163,13 @@ private fun SyncedLyrics(l: Lyrics, isPlaying: Boolean, cfg: LyricsConfig, modif
         // Com o espaço no topo, o item "primeiro" fica a ~38% da altura.
         LaunchedEffect(active) {
             if (active < 0 || userDragging || System.currentTimeMillis() - lastTouch < 3000) return@LaunchedEffect
-            val visible = state.layoutInfo.visibleItemsInfo.any { it.index == active }
-            if (visible) state.animateScrollToItem(active) else state.scrollToItem(active)
+            // Subida macia: desliza só a distância até a linha nova, com aceleração e freio suaves.
+            val item = state.layoutInfo.visibleItemsInfo.firstOrNull { it.index == active }
+            if (item != null) {
+                state.animateScrollBy(item.offset.toFloat(), tween(durationMillis = 620, easing = FastOutSlowInEasing))
+            } else {
+                state.scrollToItem(active)
+            }
         }
         LazyColumn(
             state = state,
@@ -195,7 +204,15 @@ private fun SyncedLyrics(l: Lyrics, isPlaying: Boolean, cfg: LyricsConfig, modif
                 }
                 Text(
                     text,
-                    style = OndaType.Title.copy(fontSize = fontSp.sp, lineHeight = (fontSp * 1.34f).sp, color = color, fontWeight = FontWeight.Bold),
+                    style = OndaType.Title.copy(
+                        fontSize = fontSp.sp,
+                        lineHeight = (fontSp * 1.34f).sp,
+                        letterSpacing = (-0.01).em,
+                        color = color,
+                        fontWeight = FontWeight.Bold,
+                        // Linha atual brilha de leve mesmo sem tempo por palavra.
+                        shadow = if (isActive && cfg.glow && !karaoke) Shadow(OndaColors.Text.copy(alpha = 0.35f), Offset.Zero, 18f) else null,
+                    ),
                     modifier = Modifier
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(12.dp))
