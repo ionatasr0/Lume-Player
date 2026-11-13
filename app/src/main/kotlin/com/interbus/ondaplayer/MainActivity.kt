@@ -16,6 +16,8 @@ import com.interbus.ondaplayer.data.OndaSettings
 import com.interbus.ondaplayer.data.UserStore
 import com.interbus.ondaplayer.playback.Playback
 import com.interbus.ondaplayer.ui.OndaApp
+import com.interbus.ondaplayer.ui.OndaLook
+import com.interbus.ondaplayer.ui.VaultAuth
 import com.interbus.ondaplayer.ui.OndaTheme
 
 class MainActivity : ComponentActivity() {
@@ -48,6 +50,8 @@ class MainActivity : ComponentActivity() {
         )
         OndaSettings.init(this)
         UserStore.init(this)
+        OndaLook.sync(OndaSettings.appearance.value, OndaSettings.lightMode.value)
+        com.interbus.ondaplayer.online.OnlineQuality.attach(this)
         com.interbus.ondaplayer.data.OnlineStore.init(this)
         com.interbus.ondaplayer.data.AccountStore.init(this)
         com.interbus.ondaplayer.flow.FlowStore.init(this)
@@ -95,6 +99,8 @@ class MainActivity : ComponentActivity() {
 
     override fun onStop() {
         super.onStop()
+        // O Onda Vault tranca sempre que o app sai da tela.
+        if (!isChangingConfigurations && !VaultAuth.inProgress) OndaSettings.setVaultLocked(true)
         if (!isChangingConfigurations) Playback.release()
     }
 }

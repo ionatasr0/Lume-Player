@@ -47,6 +47,15 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.interbus.ondaplayer.data.AccountState
 import com.interbus.ondaplayer.data.AccountStore
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.graphics.SolidColor
+import com.interbus.ondaplayer.data.LibraryConfig
+import com.interbus.ondaplayer.data.LibraryRepository
+import com.interbus.ondaplayer.data.LibraryState
+import com.interbus.ondaplayer.data.NormalizeMode
+import com.interbus.ondaplayer.data.PlaybackConfig
 import com.interbus.ondaplayer.data.LyricsConfig
 import com.interbus.ondaplayer.data.LyricsTextSize
 import com.interbus.ondaplayer.data.OndaSettings
@@ -62,17 +71,86 @@ import kotlinx.coroutines.withContext
 
 // ───────────────────────── Ajustes (central) ─────────────────────────
 
+/** Uma opção que a busca dos Ajustes encontra. */
+private class SettingsEntry(val title: String, val where: String, val route: Route, val words: String = "")
+
+private fun page(id: SettingsPageId) = Route.SettingsPage(id)
+
+private val searchIndex: List<SettingsEntry> = listOf(
+    SettingsEntry("Conta Google", "Conta", Route.Settings, "login entrar sair"),
+    SettingsEntry("Onda Flow", "Onda Flow", Route.Settings, "recomendações sugestões automático"),
+    SettingsEntry("Tema", "Aparência", page(SettingsPageId.Appearance), "cor preto amoled verde lodo grafite escuro"),
+    SettingsEntry("Blur da capa", "Aparência", page(SettingsPageId.Appearance), "desfoque fundo"),
+    SettingsEntry("Animação de entrada", "Aparência", page(SettingsPageId.Appearance), "cascata movimento"),
+    SettingsEntry("Boas-vindas com nome", "Aparência", page(SettingsPageId.Appearance), "saudação nome bom dia"),
+    SettingsEntry("Barra de navegação", "Aparência", Route.NavSettings, "abas hotbar ordem esconder"),
+    SettingsEntry("Transição suave", "Reprodução", page(SettingsPageId.Playback), "fade crossfade entrada saída"),
+    SettingsEntry("Normalização de volume", "Reprodução", page(SettingsPageId.Playback), "replaygain volume igual"),
+    SettingsEntry("Retomar ao abrir", "Reprodução", page(SettingsPageId.Playback), "continuar fila"),
+    SettingsEntry("Pausar ao tirar o fone", "Reprodução", page(SettingsPageId.Playback), "desconectar bluetooth fone"),
+    SettingsEntry("Timer padrão", "Reprodução", page(SettingsPageId.Playback), "dormir sleep"),
+    SettingsEntry("Qualidade no Wi-Fi", "Streaming", page(SettingsPageId.Streaming), "qualidade alta wifi"),
+    SettingsEntry("Economia de dados", "Streaming", page(SettingsPageId.Streaming), "dados móveis 4g 5g econômica"),
+    SettingsEntry("Alta resolução para FLAC", "Qualidade de áudio", page(SettingsPageId.Quality), "24 bits hi-res motor onda"),
+    SettingsEntry("Equalizador", "Audio Lab", Route.Labs, "eq graves preset reverb"),
+    SettingsEntry("Preset ao abrir o app", "Audio Lab", page(SettingsPageId.AudioLab), "plano último"),
+    SettingsEntry("Pausar histórico", "Início e histórico", page(SettingsPageId.History), "privado anônimo"),
+    SettingsEntry("Limpar histórico", "Início e histórico", page(SettingsPageId.History), "recentes apagar"),
+    SettingsEntry("Ignorar áudios curtos", "Aparelho", page(SettingsPageId.Library), "toques 30 segundos"),
+    SettingsEntry("Áudios do WhatsApp", "Aparelho", page(SettingsPageId.Library), "whatsapp voz mensagem"),
+    SettingsEntry("Pastas ignoradas", "Aparelho", page(SettingsPageId.Library), "esconder pasta"),
+    SettingsEntry("Letras sincronizadas", "Letras", Route.LyricsSettings, "karaokê palavra"),
+    SettingsEntry("Onda Vault", "Privacidade", page(SettingsPageId.Vault), "cofre esconder biometria digital"),
+    SettingsEntry("Modo leve", "Bateria e desempenho", page(SettingsPageId.Performance), "economia bateria"),
+    SettingsEntry("Limpar cache", "Bateria e desempenho", page(SettingsPageId.Performance), "capas memória"),
+    SettingsEntry("Exportar backup", "Backup", page(SettingsPageId.Backup), "salvar json"),
+    SettingsEntry("Importar backup", "Backup", page(SettingsPageId.Backup), "restaurar json"),
+    SettingsEntry("Versão", "Sobre", page(SettingsPageId.About), "novidades github"),
+    SettingsEntry("Perguntas frequentes", "Sobre", page(SettingsPageId.About), "ajuda dúvidas"),
+)
+
+private fun String.folded(): String =
+    java.text.Normalizer.normalize(lowercase(), java.text.Normalizer.Form.NFD).replace(Regex("\\p{Mn}+"), "")
+
 @Composable
 fun SettingsHomeScreen() {
     val nav = LocalNav.current
+    val context = LocalContext.current
     val lyrics by OndaSettings.lyrics.collectAsState()
-    val tabs by OndaSettings.tabs.collectAsState()
     val account by AccountStore.state.collectAsState()
     val flow by FlowStore.settings.collectAsState()
+    val look by OndaSettings.appearance.collectAsState()
+    val play by OndaSettings.playback.collectAsState()
+    val labs by OndaSettings.labs.collectAsState()
+    val libCfg by OndaSettings.library.collectAsState()
+    val online by OndaSettings.online.collectAsState()
+    val light by OndaSettings.lightMode.collectAsState()
+    val libState by LibraryRepository.state.collectAsState()
+    var query by rememberSaveable { mutableStateOf("") }
+    val version = remember { appVersion(context) }
 
     Column(Modifier.fillMaxSize().statusBarsPadding().verticalScroll(rememberScrollState())) {
         BackHeader(null, nav.back)
         ScreenTitle("Ajustes", null)
+
+        SettingsSearchField(query, { query = it }, Modifier.padding(start = 20.dp, end = 20.dp, top = 18.dp))
+
+        val needle = query.trim().folded()
+        if (needle.isNotEmpty()) {
+            val hits = searchIndex.filter { e -> "${e.title} ${e.where} ${e.words}".folded().contains(needle) }
+            GroupLabel(if (hits.isEmpty()) "Nada encontrado" else plural(hits.size, "resultado", "resultados"))
+            if (hits.isNotEmpty()) SettingsGroup {
+                hits.forEachIndexed { i, e ->
+                    if (i > 0) RowDivider()
+                    LinkRow(null, e.title, e.where) {
+                        // Conta e Onda Flow ficam nesta mesma tela: limpar a busca já mostra.
+                        if (e.route == Route.Settings) query = "" else nav.open(e.route)
+                    }
+                }
+            }
+            Spacer(Modifier.height(140.dp))
+            return@Column
+        }
 
         GroupLabel("Conta")
         SettingsGroup { AccountRow(account) }
@@ -113,16 +191,38 @@ fun SettingsHomeScreen() {
 
         GroupLabel("Ouvir")
         SettingsGroup {
-            LinkRow(OndaIcons.Lyrics, "Letras", lyrics.summary()) { nav.open(Route.LyricsSettings) }
+            LinkRow(OndaIcons.Palette, "Aparência", "${look.theme.label} · blur ${look.blur.label.lowercase()}") { nav.open(page(SettingsPageId.Appearance)) }
             RowDivider()
-            LinkRow(OndaIcons.Flask, "Onda Labs", "Equalizador e efeitos") { nav.open(Route.Labs) }
+            LinkRow(OndaIcons.PlayCircle, "Reprodução", play.summary()) { nav.open(page(SettingsPageId.Playback)) }
+            RowDivider()
+            LinkRow(OndaIcons.Globe, "Streaming", "Wi-Fi ${online.wifiQuality.label.lowercase()} · dados ${online.mobileQuality.label.lowercase()}") {
+                nav.open(page(SettingsPageId.Streaming))
+            }
+            RowDivider()
+            LinkRow(OndaIcons.Wave, "Qualidade de áudio", if (labs.engine) "Alta resolução ligada" else "Decodificador do sistema") { nav.open(page(SettingsPageId.Quality)) }
+            RowDivider()
+            LinkRow(OndaIcons.Flask, "Audio Lab", if (play.labsStartFlat) "Abre sempre no Plano" else "Abre com o último preset · ${labs.preset}") { nav.open(page(SettingsPageId.AudioLab)) }
         }
 
-        GroupLabel("App")
+        GroupLabel("Músicas")
         SettingsGroup {
-            LinkRow(OndaIcons.Sliders, "Barra de navegação", plural(tabs.visible.size, "aba visível", "abas visíveis")) {
-                nav.open(Route.NavSettings)
-            }
+            LinkRow(OndaIcons.History, "Início e histórico", if (online.historyPaused) "Histórico pausado" else "Histórico ligado") { nav.open(page(SettingsPageId.History)) }
+            RowDivider()
+            val shown = (libState as? LibraryState.Ready)?.library?.tracks?.size
+            LinkRow(OndaIcons.Phone, "Aparelho", libCfg.summary(shown)) { nav.open(page(SettingsPageId.Library)) }
+            RowDivider()
+            LinkRow(OndaIcons.Lyrics, "Letras", lyrics.summary()) { nav.open(Route.LyricsSettings) }
+        }
+
+        GroupLabel("Sistema")
+        SettingsGroup {
+            LinkRow(OndaIcons.Shield, "Privacidade", if (libCfg.vault.isNotEmpty()) "Vault protegido" else "Vault sem pastas") { nav.open(page(SettingsPageId.Privacy)) }
+            RowDivider()
+            LinkRow(OndaIcons.Battery, "Bateria e desempenho", "Modo leve: ${light.label.lowercase()}" + if (OndaLook.light) " · ativo agora" else "") { nav.open(page(SettingsPageId.Performance)) }
+            RowDivider()
+            LinkRow(OndaIcons.Upload, "Backup", "Exportar e importar .json") { nav.open(page(SettingsPageId.Backup)) }
+            RowDivider()
+            LinkRow(OndaIcons.Info, "Sobre", "Versão $version · JoojDevs") { nav.open(page(SettingsPageId.About)) }
         }
         Text(
             "O Onda Max usa a internet para o streaming e para as letras.",
@@ -130,6 +230,46 @@ fun SettingsHomeScreen() {
             modifier = Modifier.padding(start = 24.dp, end = 24.dp, top = 18.dp),
         )
         Spacer(Modifier.height(140.dp))
+    }
+}
+
+private fun PlaybackConfig.summary(): String = buildList {
+    add(if (normalize == NormalizeMode.Off) "Sem normalização" else "Normalização ${normalize.label.lowercase()}")
+    add(if (resume) "retoma ao abrir" else "começa do zero")
+}.joinToString(" · ")
+
+private fun LibraryConfig.summary(shown: Int?): String = buildList {
+    if (shown != null) add(plural(shown, "música", "músicas"))
+    if (skipShort) add("sem áudios curtos")
+    if (ignored.isNotEmpty()) add(plural(ignored.size, "pasta ignorada", "pastas ignoradas"))
+}.joinToString(" · ").ifEmpty { "Todas as músicas do aparelho" }
+
+@Composable
+private fun SettingsSearchField(value: String, onChange: (String) -> Unit, modifier: Modifier = Modifier) {
+    Row(
+        modifier.fillMaxWidth().height(52.dp).clip(RoundedCornerShape(26.dp)).background(OndaColors.Surface)
+            .border(1.dp, OndaColors.Line, RoundedCornerShape(26.dp)).padding(horizontal = 16.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(OndaIcons.Search, null, Modifier.size(18.dp), tint = OndaColors.Muted)
+        Box(Modifier.weight(1f).padding(start = 10.dp), contentAlignment = Alignment.CenterStart) {
+            if (value.isEmpty()) Text("Buscar nos ajustes", style = OndaType.Body.copy(color = OndaColors.Faint, fontWeight = FontWeight.Normal))
+            BasicTextField(
+                value = value,
+                onValueChange = onChange,
+                singleLine = true,
+                textStyle = OndaType.Body.copy(fontWeight = FontWeight.Normal),
+                cursorBrush = SolidColor(OndaColors.Accent),
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
+        if (value.isNotEmpty()) {
+            Icon(
+                OndaIcons.Close, "Limpar busca",
+                Modifier.size(32.dp).clip(RoundedCornerShape(16.dp)).clickable(role = Role.Button) { onChange("") }.padding(7.dp),
+                tint = OndaColors.Muted,
+            )
+        }
     }
 }
 
@@ -366,12 +506,12 @@ private fun LyricsPreview(cfg: LyricsConfig, modifier: Modifier = Modifier) {
 // ───────────────────────── Peças ─────────────────────────
 
 @Composable
-private fun GroupLabel(text: String) {
+internal fun GroupLabel(text: String) {
     SectionLabel(text, Modifier.padding(start = 24.dp, end = 20.dp, top = 26.dp, bottom = 10.dp))
 }
 
 @Composable
-private fun SettingsGroup(content: @Composable ColumnScope.() -> Unit) {
+internal fun SettingsGroup(content: @Composable ColumnScope.() -> Unit) {
     Column(
         Modifier.fillMaxWidth().padding(horizontal = 20.dp).clip(RoundedCornerShape(24.dp))
             .background(OndaColors.Surface).border(1.dp, OndaColors.Line, RoundedCornerShape(24.dp)),
@@ -380,21 +520,23 @@ private fun SettingsGroup(content: @Composable ColumnScope.() -> Unit) {
 }
 
 @Composable
-private fun RowDivider() {
+internal fun RowDivider() {
     Box(Modifier.fillMaxWidth().padding(horizontal = 16.dp).height(1.dp).background(OndaColors.Line))
 }
 
 @Composable
-private fun LinkRow(icon: ImageVector, title: String, subtitle: String, onClick: () -> Unit) {
+internal fun LinkRow(icon: ImageVector?, title: String, subtitle: String, onClick: () -> Unit) {
     Row(
         Modifier.fillMaxWidth().heightIn(min = 64.dp).clickable(role = Role.Button, onClick = onClick)
             .padding(horizontal = 16.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Box(Modifier.size(38.dp).clip(RoundedCornerShape(12.dp)).background(OndaColors.Surface3), contentAlignment = Alignment.Center) {
-            Icon(icon, null, Modifier.size(20.dp), tint = OndaColors.Text)
+        if (icon != null) {
+            Box(Modifier.size(38.dp).clip(RoundedCornerShape(12.dp)).background(OndaColors.Surface3), contentAlignment = Alignment.Center) {
+                Icon(icon, null, Modifier.size(20.dp), tint = OndaColors.Text)
+            }
         }
-        Column(Modifier.weight(1f).padding(start = 12.dp)) {
+        Column(Modifier.weight(1f).padding(start = if (icon != null) 12.dp else 0.dp)) {
             Text(title, style = OndaType.Body)
             Text(subtitle, style = OndaType.Tiny)
         }
@@ -403,7 +545,7 @@ private fun LinkRow(icon: ImageVector, title: String, subtitle: String, onClick:
 }
 
 @Composable
-private fun SwitchRow(
+internal fun SwitchRow(
     title: String,
     subtitle: String,
     checked: Boolean,

@@ -137,7 +137,8 @@ object Playback {
             if (origin.isEmpty()) origin = ResumeStore.origin(app)
             refresh()
             // Reabriu o app com o serviço parado: devolve a fila inteira, parada na mesma música.
-            if (c.mediaItemCount == 0) restore(app, c)
+            // Ajustes › Reprodução › Retomar ao abrir.
+            if (c.mediaItemCount == 0 && com.interbus.ondaplayer.data.OndaSettings.playback.value.resume) restore(app, c)
         }, ContextCompat.getMainExecutor(app))
     }
 

@@ -60,6 +60,13 @@ object FlowStore {
     private var ready = false
     private var owner: Context? = null
 
+    /** Relê do disco (depois de importar um backup). */
+    @Synchronized
+    fun reload(context: Context) {
+        ready = false
+        init(context)
+    }
+
     @Synchronized
     fun init(context: Context) {
         val app = context.applicationContext

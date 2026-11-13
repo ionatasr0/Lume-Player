@@ -75,4 +75,10 @@ object OndaIcons {
     val Edit = icon("edit", listOf("M4,20 h4 l10,-10 l-4,-4 l-10,10 z", "M13.5,6.5 l4,4"))
     val History = icon("history", listOf("M4,12 a8,8 0 1 0 2.4,-5.7", "M4,4 v4 h4", "M12,8 v4.5 l3,2"))
     val Note = icon("note", listOf("M9,18 V5.5 l10,-2 V16", circle(6.5f, 18f, 2.5f), circle(16.5f, 16f, 2.5f)))
+    val Palette = icon("palette", listOf("M12,3 a9,9 0 1,0 0,18 c0.9,0 1.5,-0.7 1.5,-1.5 c0,-0.4 -0.2,-0.8 -0.4,-1.1 c-0.3,-0.3 -0.4,-0.7 -0.4,-1.1 c0,-0.8 0.7,-1.5 1.5,-1.5 H16 a5,5 0 0,0 5,-5 c0,-4.3 -4,-7.8 -9,-7.8 Z", "M7.5,11 h0.01", "M10,7.5 h0.01", "M14.5,7.5 h0.01"))
+    val PlayCircle = icon("playCircle", listOf(circle(12f, 12f, 9f)), fill = listOf("M10,8.5 v7 l5.5,-3.5 Z"))
+    val Shield = icon("shield", listOf("M12,3 l8,3 v6 c0,4.5 -3.4,8.3 -8,9 c-4.6,-0.7 -8,-4.5 -8,-9 V6 Z", "M9,12 l2,2 l4,-4"))
+    val Battery = icon("battery", listOf("M3,8 h15 v8 H3 Z", "M21,11 v2", "M6,11 v2", "M9,11 v2"))
+    val Upload = icon("upload", listOf("M12,15 V4", "M8,8 l4,-4 l4,4", "M5,19 h14"))
+    val Lock = icon("lock", listOf("M6,11 h12 v9 H6 Z", "M8.5,11 V8 a3.5,3.5 0 0,1 7,0 v3"))
 }

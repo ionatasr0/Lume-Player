@@ -15,6 +15,7 @@ import androidx.media3.common.MediaMetadata
 import androidx.media3.common.PlaybackParameters
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
+import androidx.media3.common.Tracks
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.ShuffleOrder
@@ -71,6 +72,10 @@ class PlaybackService : MediaSessionService() {
     private lateinit var shuffleController: FreshShuffleController
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private var lastSave = 0L
+    /** Normalização (ReplayGain) da música atual: só abaixa, nunca passa de 1. */
+    private var gainFactor = 1f
+    /** Fade de entrada e de saída: 0..1. */
+    private var fadeFactor = 1f
     /** Músicas online cuja URL está sendo resolvida antes de a fila chegar nelas. */
     private val prefetching = HashSet<String>()
     private var retryOnline: Job? = null
@@ -128,6 +133,7 @@ class PlaybackService : MediaSessionService() {
     override fun onCreate() {
         super.onCreate()
         OndaSettings.init(this)
+        com.interbus.ondaplayer.online.OnlineQuality.attach(this)
         UserStore.init(this)
         OnlineStore.init(this)
         com.interbus.ondaplayer.data.AccountStore.init(this)
@@ -210,7 +216,8 @@ class PlaybackService : MediaSessionService() {
             }
 
             override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
-                player.volume = 1f
+                gainFactor = 1f
+                applyVolume()
                 prefetchNext()
                 if (UnavailableSkip.isUnavailable(player, player.currentMediaItemIndex)) skipUnavailable()
                 retryOnline?.cancel()
@@ -221,7 +228,8 @@ class PlaybackService : MediaSessionService() {
                 // Restaurar a fila ao reabrir não é ouvir: sem play pedido, não conta no histórico.
                 val restoring = reason == Player.MEDIA_ITEM_TRANSITION_REASON_PLAYLIST_CHANGED && !player.playWhenReady
                 if(!updatingReferences) {
-                    if (!restoring) {
+                    // Ajustes › Início e histórico › Pausar histórico.
+                    if (!restoring && !OndaSettings.online.value.historyPaused) {
                         mediaItem?.mediaId?.toLongOrNull()?.let { UserStore.markPlayed(it) }
                         OnlineIds.videoId(mediaItem?.mediaId)?.let { id ->
                             mediaItem?.let { OnlineTrack.fromMediaItem(it) }?.let { OnlineStore.remember(listOf(it)) }
@@ -236,6 +244,11 @@ class PlaybackService : MediaSessionService() {
             override fun onPlaybackParametersChanged(playbackParameters: PlaybackParameters) {
                 val cfg = OndaSettings.labs.value
                 if (cfg.bitPerfect && playbackParameters != PlaybackParameters.DEFAULT) player.playbackParameters = PlaybackParameters.DEFAULT
+            }
+
+            override fun onTracksChanged(tracks: Tracks) {
+                gainFactor = ReplayGain.factor(tracks, OndaSettings.playback.value.normalize)
+                applyVolume()
             }
 
             override fun onShuffleModeEnabledChanged(shuffleModeEnabled: Boolean) = refreshButtons()
@@ -258,6 +271,13 @@ class PlaybackService : MediaSessionService() {
             .build()
 
         scope.launch { OndaSettings.labs.collect { apply(it) } }
+        scope.launch {
+            OndaSettings.playback.collect { cfg ->
+                player.setHandleAudioBecomingNoisy(cfg.pauseOnDisconnect)
+                gainFactor = ReplayGain.factor(player.currentTracks, cfg.normalize)
+                applyVolume()
+            }
+        }
         scope.launch { UserStore.data.collect { refreshButtons() } }
         scope.launch { OnlineStore.data.collect { refreshButtons() } }
         scope.launch {
@@ -328,7 +348,13 @@ class PlaybackService : MediaSessionService() {
         val speed = com.interbus.ondaplayer.engine.PlaybackSpeed.effective(cfg.speed, cfg.bitPerfect)
         val parameters = PlaybackParameters(speed, speed)
         if (player.playbackParameters != parameters) player.playbackParameters = parameters
-        if (cfg.bitPerfect) player.volume = 1f
+        applyVolume()
+    }
+
+    /** Normalização × fades. Bit-perfect: volume sempre 1, nada mexe no sinal. */
+    private fun applyVolume() {
+        val v = if (OndaSettings.labs.value.bitPerfect) 1f else (gainFactor * fadeFactor).coerceIn(0f, 1f)
+        if (kotlin.math.abs(player.volume - v) > 0.001f) player.volume = v
     }
 
     /** Timer de dormir, fade de saída e posição salva para a retomada. */
@@ -339,14 +365,20 @@ class PlaybackService : MediaSessionService() {
             OndaSettings.setSleepTimer(null)
         }
         val cfg = OndaSettings.labs.value
+        val fadeIn = OndaSettings.playback.value.fadeIn
         val duration = player.duration
-        if (!cfg.bitPerfect && cfg.fadeOut && player.isPlaying && duration != C.TIME_UNSET && duration > cfg.fadeSeconds * 3000L) {
-            val fadeMs = cfg.fadeSeconds * 1000L
-            val remaining = duration - player.currentPosition
-            player.volume = if (remaining < fadeMs) (remaining.toFloat() / fadeMs).coerceIn(0.03f, 1f) else 1f
-        } else if (player.volume != 1f && (!cfg.fadeOut || cfg.bitPerfect)) {
-            player.volume = 1f
+        val fadeMs = cfg.fadeSeconds * 1000L
+        var fade = 1f
+        if (!cfg.bitPerfect && player.isPlaying && duration != C.TIME_UNSET && duration > cfg.fadeSeconds * 3000L && fadeMs > 0) {
+            val pos = player.currentPosition
+            if (cfg.fadeOut) {
+                val remaining = duration - pos
+                if (remaining < fadeMs) fade = minOf(fade, (remaining.toFloat() / fadeMs).coerceIn(0.03f, 1f))
+            }
+            if (fadeIn && pos < fadeMs) fade = minOf(fade, (pos.toFloat() / fadeMs).coerceIn(0.03f, 1f))
         }
+        fadeFactor = fade
+        applyVolume()
         if (player.isPlaying) saveResume()
         // A próxima já se sabe indisponível: no fim desta, vai direto para a seguinte tocável.
         if (player.playWhenReady && player.mediaItemCount > 1) skipUnavailable()

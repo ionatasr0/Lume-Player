@@ -70,6 +70,7 @@ sealed interface Route {
     data object NavSettings : Route
     data object Settings : Route
     data object LyricsSettings : Route
+    data class SettingsPage(val page: SettingsPageId) : Route
     data object Search : Route
     data object NewPlaylist : Route
 
@@ -87,6 +88,22 @@ sealed interface Route {
     data class OndaPlaylist(val id: String) : Route
     /** Álbuns ou artistas salvos na conta. */
     data class AccountCollection(val id: String, val title: String) : Route
+}
+
+/** As categorias de Ajustes (além de Letras, que tem rota própria). */
+enum class SettingsPageId(val title: String) {
+    Appearance("Aparência"),
+    Playback("Reprodução"),
+    Streaming("Streaming"),
+    Quality("Qualidade de áudio"),
+    AudioLab("Audio Lab"),
+    History("Início e histórico"),
+    Library("Aparelho"),
+    Privacy("Privacidade"),
+    Vault("Onda Vault"),
+    Performance("Bateria e desempenho"),
+    Backup("Backup"),
+    About("Sobre"),
 }
 
 class OndaNav(

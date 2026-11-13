@@ -29,6 +29,8 @@ object OndaMotion {
  */
 @Composable
 fun Modifier.enter(index: Int = 0, key: Any? = Unit, distance: Int = 22): Modifier {
+    // Ajustes › Aparência › Animação de entrada (e o modo leve) desligam a cascata.
+    if (!OndaLook.animations) return this
     val progress = remember(key) { Animatable(0f) }
     val px = with(LocalDensity.current) { distance.dp.toPx() }
     LaunchedEffect(key) {

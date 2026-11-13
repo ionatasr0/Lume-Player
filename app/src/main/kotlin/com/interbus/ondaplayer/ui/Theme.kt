@@ -1,8 +1,20 @@
 package com.interbus.ondaplayer.ui
 
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
+import android.os.PowerManager
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalContext
+import androidx.core.content.ContextCompat
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.ExperimentalTextApi
 import androidx.compose.ui.text.TextStyle
@@ -13,12 +25,49 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import com.interbus.ondaplayer.R
+import com.interbus.ondaplayer.data.AppearanceConfig
+import com.interbus.ondaplayer.data.BlurLevel
+import com.interbus.ondaplayer.data.LightMode
+import com.interbus.ondaplayer.data.OndaSettings
+import com.interbus.ondaplayer.data.ThemeChoice
+import kotlinx.coroutines.flow.combine
+
+/** Fundo e superfícies de cada tema. Texto e destaque são os mesmos em todos. */
+private class Palette(val bg: Color, val surface: Color, val surface2: Color, val surface3: Color, val glass: Color)
+
+private val palettes = mapOf(
+    ThemeChoice.Grafite to Palette(Color(0xFF0B0B0A), Color(0xFF161614), Color(0xFF1F1F1C), Color(0xFF262623), Color(0xEB18181A)),
+    ThemeChoice.Amoled to Palette(Color(0xFF000000), Color(0xFF0F0F0E), Color(0xFF181816), Color(0xFF21211E), Color(0xEB111112)),
+    ThemeChoice.Lodo to Palette(Color(0xFF10160D), Color(0xFF192214), Color(0xFF212C1B), Color(0xFF293522), Color(0xEB19221A)),
+)
+
+/** Como o app se desenha agora (Ajustes › Aparência e Bateria). Estado do Compose: mudou, redesenha. */
+object OndaLook {
+    var theme by mutableStateOf(ThemeChoice.Grafite)
+    var blur by mutableStateOf(BlurLevel.Medio)
+    var animationsOn by mutableStateOf(true)
+    var lightMode by mutableStateOf(LightMode.Auto)
+    /** Economia de bateria do Android ligada. */
+    var powerSave by mutableStateOf(false)
+
+    /** Modo leve valendo agora. */
+    val light: Boolean get() = lightMode == LightMode.Always || (lightMode == LightMode.Auto && powerSave)
+    val animations: Boolean get() = animationsOn && !light
+
+    fun sync(a: AppearanceConfig, mode: LightMode) {
+        theme = a.theme
+        blur = a.blur
+        animationsOn = a.animations
+        lightMode = mode
+    }
+}
 
 object OndaColors {
-    val Bg = Color(0xFF0B0B0A)
-    val Surface = Color(0xFF161614)
-    val Surface2 = Color(0xFF1F1F1C)
-    val Surface3 = Color(0xFF262623)
+    private val p: Palette get() = palettes.getValue(OndaLook.theme)
+    val Bg: Color get() = p.bg
+    val Surface: Color get() = p.surface
+    val Surface2: Color get() = p.surface2
+    val Surface3: Color get() = p.surface3
     val Line = Color(0x14FFFFFF)
     val Text = Color(0xFFF4F3EE)
     val Soft = Color(0xFFB9B8B0)
@@ -26,7 +75,7 @@ object OndaColors {
     val Faint = Color(0xFF6E6D67)
     val Accent = Color(0xFFC9F27A)
     val AccentInk = Color(0xFF121A04)
-    val Glass = Color(0xEB18181A)
+    val Glass: Color get() = p.glass
 }
 
 @OptIn(ExperimentalTextApi::class)
@@ -58,6 +107,21 @@ object OndaType {
 
 @Composable
 fun OndaTheme(content: @Composable () -> Unit) {
+    val context = LocalContext.current
+    LaunchedEffect(Unit) {
+        combine(OndaSettings.appearance, OndaSettings.lightMode) { a, m -> a to m }.collect { (a, m) -> OndaLook.sync(a, m) }
+    }
+    DisposableEffect(context) {
+        val power = context.getSystemService(Context.POWER_SERVICE) as? PowerManager
+        OndaLook.powerSave = power?.isPowerSaveMode == true
+        val receiver = object : BroadcastReceiver() {
+            override fun onReceive(c: Context, intent: Intent) {
+                OndaLook.powerSave = power?.isPowerSaveMode == true
+            }
+        }
+        ContextCompat.registerReceiver(context, receiver, IntentFilter(PowerManager.ACTION_POWER_SAVE_MODE_CHANGED), ContextCompat.RECEIVER_NOT_EXPORTED)
+        onDispose { runCatching { context.unregisterReceiver(receiver) } }
+    }
     MaterialTheme(
         colorScheme = darkColorScheme(
             primary = OndaColors.Accent,
@@ -77,3 +141,6 @@ fun OndaTheme(content: @Composable () -> Unit) {
         content = content,
     )
 }
+
+/** Cor de fundo e de cartão de um tema, para os cartões de escolha em Ajustes › Aparência. */
+internal fun themeSwatch(t: ThemeChoice): Pair<Color, Color> = palettes.getValue(t).let { it.bg to it.surface2 }

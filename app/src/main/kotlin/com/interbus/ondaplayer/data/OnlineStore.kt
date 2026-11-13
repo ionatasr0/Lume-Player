@@ -78,6 +78,13 @@ object OnlineStore {
     private const val MAX_RECENT = 100
     private const val MAX_COLLECTIONS = 24
 
+    /** Relê do disco (depois de importar um backup). */
+    @Synchronized
+    fun reload(context: Context) {
+        ready = false
+        init(context)
+    }
+
     @Synchronized
     fun init(context: Context) {
         val app = context.applicationContext

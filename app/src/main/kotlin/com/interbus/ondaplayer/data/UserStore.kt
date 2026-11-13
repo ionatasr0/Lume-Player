@@ -29,10 +29,20 @@ object UserStore {
     val data: StateFlow<UserData> = _data
     private var ready = false
 
+    /** Arquivo de preferências, para o backup. */
+    const val PREFS = "onda_user"
+
+    /** Relê do disco (depois de importar um backup). */
+    @Synchronized
+    fun reload(context: Context) {
+        ready = false
+        init(context)
+    }
+
     @Synchronized
     fun init(context: Context) {
         if (ready) return
-        prefs = context.applicationContext.getSharedPreferences("onda_user", Context.MODE_PRIVATE)
+        prefs = context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         _data.value = read()
         ready = true
     }
@@ -160,4 +170,7 @@ object UserStore {
     }
 
     fun deletePlaylist(playlistId: Long) = update { d -> d.copy(playlists = d.playlists.filterNot { it.id == playlistId }) }
+
+    /** Ajustes › Início e histórico: apaga as músicas do aparelho tocadas recentemente e a contagem. */
+    fun clearHistory() = update { d -> d.copy(playCounts = emptyMap(), recent = emptyList()) }
 }

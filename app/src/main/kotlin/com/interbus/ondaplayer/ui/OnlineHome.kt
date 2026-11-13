@@ -1,5 +1,6 @@
 package com.interbus.ondaplayer.ui
 
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -229,15 +230,30 @@ fun OnlineHomeScreen() {
 @Composable
 private fun OnlineHomeHeader(onRefresh: () -> Unit) {
     val nav = LocalNav.current
+    val look by com.interbus.ondaplayer.data.OndaSettings.appearance.collectAsState()
+    Column {
     Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 16.dp, top = 16.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-        Icon(OndaIcons.Globe, null, Modifier.size(28.dp), tint = OndaColors.Accent)
-        Spacer(Modifier.width(8.dp))
-        Text("onda max.", style = OndaType.Display.copy(fontSize = OndaType.Title.fontSize * 1.22f), modifier = Modifier.weight(1f))
+        // Toque longo no logo abre direto o Audio Lab.
+        Row(
+            Modifier.weight(1f).clip(RoundedCornerShape(12.dp))
+                .combinedClickable(onClick = {}, onLongClick = { nav.open(Route.Labs) }, onLongClickLabel = "Abrir o Audio Lab"),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(OndaIcons.Globe, null, Modifier.size(28.dp), tint = OndaColors.Accent)
+            Spacer(Modifier.width(8.dp))
+            Text("onda max.", style = OndaType.Display.copy(fontSize = OndaType.Title.fontSize * 1.22f))
+        }
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             CircleButton(OndaIcons.Refresh, "Atualizar", onRefresh, size = 40.dp, iconSize = 18.dp)
             CircleButton(OndaIcons.History, "Histórico", { nav.open(Route.OnlineHistory) }, size = 40.dp, iconSize = 18.dp)
             CircleButton(OndaIcons.Sliders, "Ajustes", { nav.open(Route.Settings) }, size = 40.dp, iconSize = 18.dp)
         }
+    }
+    if (look.welcome && look.name.isNotBlank()) {
+        val hour = java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY)
+        val hello = when (hour) { in 5..11 -> "Bom dia"; in 12..17 -> "Boa tarde"; else -> "Boa noite" }
+        Text("$hello, ${look.name.trim()}", style = OndaType.Title, modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 6.dp))
+    }
     }
 }
 

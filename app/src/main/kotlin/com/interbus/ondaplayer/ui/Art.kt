@@ -57,6 +57,15 @@ object ArtCache {
 
     fun peek(albumId: Long, large: Boolean): ImageBitmap? = cache.get(key(albumId, large))
 
+    /** Ajustes › Bateria e desempenho › Limpar cache. */
+    fun clear() {
+        cache.evictAll()
+        synchronized(missing) { missing.clear() }
+    }
+
+    /** Memória usada pelas capas, em bytes. */
+    fun sizeBytes(): Int = cache.size()
+
     suspend fun load(context: Context, albumId: Long, trackId: Long, large: Boolean): ImageBitmap? {
         val k = key(albumId, large)
         cache.get(k)?.let { return it }
@@ -224,12 +233,13 @@ fun BlurredBackdrop(albumId: Long, trackId: Long, modifier: Modifier = Modifier,
     val shown by animateFloatAsState(if (art != null) 1f else 0f, tween(700), label = "backdropIn")
     Box(modifier.clipToBounds().background(placeholderBrush(seedOf(albumId, artUrl)))) {
         if (art != null) {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            // Modo leve: a capa reduzida a 10×10 e esticada dá o mesmo efeito sem o custo do desfoque.
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && !OndaLook.light) {
                 Image(
                     art, null,
                     Modifier.fillMaxSize()
                         .graphicsLayer { scaleX = 1.35f; scaleY = 1.35f; this.alpha = alpha * shown }
-                        .blur(radius, BlurredEdgeTreatment.Rectangle),
+                        .blur(radius * OndaLook.blur.factor, BlurredEdgeTreatment.Rectangle),
                     contentScale = ContentScale.Crop,
                 )
             } else {

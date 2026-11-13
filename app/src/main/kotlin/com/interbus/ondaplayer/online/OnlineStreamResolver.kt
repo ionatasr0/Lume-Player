@@ -115,7 +115,7 @@ private object OnlineExtraction {
             allowHls = false, allowSabr = false, allowBoundedRange = true,
         ),
         excludedClients = excluded,
-        audioQuality = AudioQuality.HIGH,
+        audioQuality = if (OnlineQuality.current() == com.interbus.ondaplayer.data.StreamQuality.Low) AudioQuality.LOW else AudioQuality.HIGH,
     ) }
 }
 
