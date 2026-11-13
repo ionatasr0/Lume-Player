@@ -623,7 +623,7 @@ private fun PlayerMoreMenu(track: Track?, artist: String, onClose: () -> Unit) {
                     if (online != null) nav.open(Route.OnlineSearch(artist)) else nav.open(Route.ArtistR(artist))
                 })
             } else {
-                val standard = OndaSettings.playback.value.defaultTimer
+                val standard = OndaSettings.playback.collectAsState().value.defaultTimer
                 (listOf(standard) + listOf(15, 30, 45, 60, 90).filter { it != standard }).forEach { m ->
                     val label = if (m == standard) "Parar em $m min · padrão" else "Parar em $m min"
                     DropdownMenuItem(text = { Text(label, style = OndaType.Body) }, onClick = {
