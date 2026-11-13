@@ -146,27 +146,13 @@ fun LyricsPanel(track: Track?, isPlaying: Boolean, modifier: Modifier = Modifier
 @Composable
 private fun SyncedLyrics(l: Lyrics, isPlaying: Boolean, cfg: LyricsConfig, modifier: Modifier) {
     val wordMode = cfg.wordByWord && l.hasWordTiming
-    val position = remember { mutableLongStateOf(Playback.position()) }
-    // Palavra por palavra lê a posição a cada 50 ms; linha por linha, a cada 120 ms. Pausado, para.
-    LaunchedEffect(isPlaying, wordMode) {
-        while (true) {
-            position.longValue = Playback.position()
-            if (!isPlaying) break
-            delay(if (wordMode) 50 else 120)
-        }
-    }
+    // Palavra por palavra: relógio a cada quadro (preenchimento liso). Linha por linha: a cada 120 ms.
+    val position = rememberLyricsClock(isPlaying, perFrame = wordMode)
     // Linhas vazias (pausas instrumentais) não aparecem: a linha anterior fica acesa até a próxima entrar.
     val lines = remember(l) { l.synced.filter { it.text.isNotBlank() } }
     // A posição só é lida dentro do derivedStateOf: a tela só recompõe quando a linha ou a palavra muda.
     val active by remember(lines) {
-        derivedStateOf { lastAtOrBefore(lines.size, position.longValue + 150) { lines[it].timeMs } }
-    }
-    val activeWord by remember(lines, wordMode) {
-        derivedStateOf {
-            val i = active
-            val words = if (wordMode && i >= 0) lines[i].words else emptyList()
-            if (words.isEmpty()) -1 else lastAtOrBefore(words.size, position.longValue + 60) { words[it].timeMs }
-        }
+        derivedStateOf { lastAtOrBefore(lines.size, position.value + 150) { lines[it].timeMs } }
     }
     val state = rememberLazyListState()
     val userDragging by state.interactionSource.collectIsDraggedAsState()
@@ -202,24 +188,6 @@ private fun SyncedLyrics(l: Lyrics, isPlaying: Boolean, cfg: LyricsConfig, modif
                 )
                 // Só a linha atual lê a palavra atual: as outras não recompõem a cada palavra.
                 val karaoke = isActive && wordMode && line.words.isNotEmpty()
-                val word = if (karaoke) activeWord else -1
-                val text = remember(line, karaoke, word, cfg.glow) {
-                    if (!karaoke) {
-                        AnnotatedString(line.text)
-                    } else buildAnnotatedString {
-                        line.words.forEachIndexed { w, part ->
-                            val style = when {
-                                w < word -> SpanStyle(color = OndaColors.Text)
-                                w == word -> SpanStyle(
-                                    color = OndaColors.Accent,
-                                    shadow = if (cfg.glow) Shadow(OndaColors.Accent.copy(alpha = 0.55f), Offset.Zero, 22f) else null,
-                                )
-                                else -> SpanStyle(color = OndaColors.Text.copy(alpha = 0.42f))
-                            }
-                            withStyle(style) { append(part.text) }
-                        }
-                    }
-                }
                 // A linha que está tocando cresce (como no Spotify). O crescimento é feito por
                 // graphicsLayer — só redesenha, sem medir o texto de novo a cada quadro — e a
                 // linha é medida um pouco mais estreita para, já crescida, caber na largura.
@@ -239,26 +207,28 @@ private fun SyncedLyrics(l: Lyrics, isPlaying: Boolean, cfg: LyricsConfig, modif
                         // Espaço fixo: mudar o tamanho da linha enquanto a lista rola deixava a subida travada.
                         .padding(vertical = 10.dp),
                 ) {
-                    Text(
-                        text,
-                        style = OndaType.Title.copy(
-                            fontSize = fontSp.sp,
-                            lineHeight = (fontSp * 1.34f).sp,
-                            letterSpacing = (-0.01).em,
-                            color = color,
-                            fontWeight = FontWeight.Bold,
-                            // Linha atual brilha de leve mesmo sem tempo por palavra.
-                            shadow = if (isActive && cfg.glow && !karaoke) Shadow(OndaColors.Text.copy(alpha = 0.35f), Offset.Zero, 18f) else null,
-                        ),
-                        modifier = Modifier
-                            .fillMaxWidth(1f / ActiveLyricScale)
-                            .graphicsLayer {
-                                val sc = 1f + (ActiveLyricScale - 1f) * grow
-                                scaleX = sc
-                                scaleY = sc
-                                transformOrigin = TransformOrigin(0f, 0.5f)
-                            },
+                    val lineStyle = OndaType.Title.copy(
+                        fontSize = fontSp.sp,
+                        lineHeight = (fontSp * 1.34f).sp,
+                        letterSpacing = (-0.01).em,
+                        color = color,
+                        fontWeight = FontWeight.Bold,
+                        // Linha atual brilha de leve mesmo sem tempo por palavra.
+                        shadow = if (isActive && cfg.glow && !karaoke) Shadow(OndaColors.Text.copy(alpha = 0.35f), Offset.Zero, 18f) else null,
                     )
+                    val lineModifier = Modifier
+                        .fillMaxWidth(1f / ActiveLyricScale)
+                        .graphicsLayer {
+                            val sc = 1f + (ActiveLyricScale - 1f) * grow
+                            scaleX = sc
+                            scaleY = sc
+                            transformOrigin = TransformOrigin(0f, 0.5f)
+                        }
+                    if (karaoke) {
+                        KaraokeLine(line, lines.getOrNull(i + 1)?.timeMs ?: (line.timeMs + 5_000L), position, lineStyle, cfg.glow, lineModifier)
+                    } else {
+                        Text(line.text, style = lineStyle, modifier = lineModifier)
+                    }
                 }
             }
         }
