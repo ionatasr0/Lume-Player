@@ -27,7 +27,7 @@ object TtmlParser {
     private fun doParse(text: String, source: String): Lyrics? {
         val p = Xml.newPullParser().apply {
             setFeature(XmlPullParser.FEATURE_PROCESS_NAMESPACES, false)
-            setInput(StringReader(text.removePrefix("﻿")))
+            setInput(StringReader(text.removePrefix("\uFEFF")))
         }
         val lines = ArrayList<LyricLine>()
 
