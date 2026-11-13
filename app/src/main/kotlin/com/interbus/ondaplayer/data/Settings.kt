@@ -118,10 +118,55 @@ object OndaSettings {
     private val _sleepAt = MutableStateFlow<Long?>(null)
     val sleepAt: StateFlow<Long?> = _sleepAt
 
+    private val _appearance = MutableStateFlow(AppearanceConfig())
+    val appearance: StateFlow<AppearanceConfig> = _appearance
+    private val _playback = MutableStateFlow(PlaybackConfig())
+    val playback: StateFlow<PlaybackConfig> = _playback
+    private val _library = MutableStateFlow(LibraryConfig())
+    val library: StateFlow<LibraryConfig> = _library
+    private val _lightMode = MutableStateFlow(LightMode.Auto)
+    val lightMode: StateFlow<LightMode> = _lightMode
+
+    /** Onda Vault trancado. Não é salvo: tranca de novo quando o app sai da tela. */
+    private val _vaultLocked = MutableStateFlow(true)
+    val vaultLocked: StateFlow<Boolean> = _vaultLocked
+
+    /** Arquivo de preferências, para o backup. */
+    const val PREFS = "onda_settings"
+
+    /** Relê tudo do disco (depois de importar um backup). */
+    @Synchronized
+    fun reload(context: Context) {
+        ready = false
+        init(context)
+    }
+
     @Synchronized
     fun init(context: Context) {
         if (ready) return
-        prefs = context.applicationContext.getSharedPreferences("onda_settings", Context.MODE_PRIVATE)
+        prefs = context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        _appearance.value = AppearanceConfig(
+            theme = ThemeChoice.fromKey(prefs.getString("look_theme", null)),
+            blur = BlurLevel.fromKey(prefs.getString("look_blur", null)),
+            animations = prefs.getBoolean("look_anim", true),
+            welcome = prefs.getBoolean("look_welcome", false),
+            name = prefs.getString("look_name", "").orEmpty(),
+        )
+        _playback.value = PlaybackConfig(
+            resume = prefs.getBoolean("play_resume", true),
+            pauseOnDisconnect = prefs.getBoolean("play_noisy", true),
+            fadeIn = prefs.getBoolean("play_fade_in", false),
+            normalize = NormalizeMode.fromKey(prefs.getString("play_normalize", null)),
+            defaultTimer = prefs.getInt("play_timer", 30),
+            labsStartFlat = prefs.getBoolean("labs_start_flat", false),
+        )
+        _library.value = LibraryConfig(
+            skipShort = prefs.getBoolean("lib_skip_short", true),
+            whatsapp = prefs.getBoolean("lib_whatsapp", false),
+            ignored = prefs.getStringSet("lib_ignored", emptySet()).orEmpty().toSet(),
+            vault = prefs.getStringSet("lib_vault", emptySet()).orEmpty().toSet(),
+        )
+        _lightMode.value = LightMode.fromKey(prefs.getString("perf_light", null))
         val gains = prefs.getString("eq_gains", null)?.split(',')?.mapNotNull { it.toFloatOrNull() }
             ?.takeIf { it.size == 10 } ?: EqPresets.flat
         _labs.value = LabsConfig(
@@ -149,7 +194,63 @@ object OndaSettings {
             saveOffline = prefs.getBoolean("lyrics_save", true),
         )
         _network.value = prefs.getBoolean("network_allowed", false)
+        // Audio Lab › "Ao abrir o app: sempre Plano". Só na memória: o último preset continua salvo.
+        if (_playback.value.labsStartFlat) {
+            _labs.value = _labs.value.copy(preset = "Plano", gains = EqPresets.flat, bass = 0)
+        }
         ready = true
+    }
+
+    fun updateAppearance(block: (AppearanceConfig) -> AppearanceConfig) {
+        val next = block(_appearance.value)
+        _appearance.value = next
+        if (!ready) return
+        prefs.edit()
+            .putString("look_theme", next.theme.key)
+            .putString("look_blur", next.blur.key)
+            .putBoolean("look_anim", next.animations)
+            .putBoolean("look_welcome", next.welcome)
+            .putString("look_name", next.name)
+            .apply()
+    }
+
+    fun updatePlayback(block: (PlaybackConfig) -> PlaybackConfig) {
+        val next = block(_playback.value)
+        _playback.value = next
+        if (!ready) return
+        prefs.edit()
+            .putBoolean("play_resume", next.resume)
+            .putBoolean("play_noisy", next.pauseOnDisconnect)
+            .putBoolean("play_fade_in", next.fadeIn)
+            .putString("play_normalize", next.normalize.key)
+            .putInt("play_timer", next.defaultTimer)
+            .putBoolean("labs_start_flat", next.labsStartFlat)
+            .apply()
+    }
+
+    fun updateLibrary(block: (LibraryConfig) -> LibraryConfig) {
+        val next = block(_library.value)
+        _library.value = next
+        LibraryRepository.refilter()
+        if (!ready) return
+        prefs.edit()
+            .putBoolean("lib_skip_short", next.skipShort)
+            .putBoolean("lib_whatsapp", next.whatsapp)
+            .putStringSet("lib_ignored", next.ignored)
+            .putStringSet("lib_vault", next.vault)
+            .apply()
+    }
+
+    fun setLightMode(mode: LightMode) {
+        _lightMode.value = mode
+        if (!ready) return
+        prefs.edit().putString("perf_light", mode.key).apply()
+    }
+
+    fun setVaultLocked(locked: Boolean) {
+        if (_vaultLocked.value == locked) return
+        _vaultLocked.value = locked
+        LibraryRepository.refilter()
     }
 
     fun updateLyrics(block: (LyricsConfig) -> LyricsConfig) {

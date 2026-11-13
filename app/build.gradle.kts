@@ -61,4 +61,6 @@ dependencies {
     implementation("androidx.media3:media3-session:$media3")
     implementation("androidx.media3:media3-common:$media3")
     implementation("androidx.media3:media3-decoder:$media3")
+    // Tags ReplayGain (Vorbis comment, ID3 TXXX, MP4) para a normalização de volume.
+    implementation("androidx.media3:media3-extractor:$media3")
 }

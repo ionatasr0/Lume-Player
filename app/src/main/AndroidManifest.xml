@@ -9,6 +9,8 @@
   <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32" />
   <!-- Só para buscar letras online, e só com Ajustes › Rede e privacidade ligado. -->
   <uses-permission android:name="android.permission.INTERNET" />
+  <!-- Onda Vault: abrir com a digital ou o bloqueio do aparelho. -->
+  <uses-permission android:name="android.permission.USE_BIOMETRIC" />
 
   <application
     android:label="@string/app_name"

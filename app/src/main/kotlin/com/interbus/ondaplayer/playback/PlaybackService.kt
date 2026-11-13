@@ -16,6 +16,7 @@ import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
+import androidx.media3.common.Tracks
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.ShuffleOrder
@@ -53,6 +54,11 @@ class PlaybackService : MediaSessionService() {
     private var equalizer: Equalizer? = null
     private var bassBoost: BassBoost? = null
     private var lastSave = 0L
+
+    /** Normalização (ReplayGain) da música atual: só abaixa, nunca passa de 1. */
+    private var gainFactor = 1f
+    /** Fade de entrada e de saída: 0..1. */
+    private var fadeFactor = 1f
 
     companion object {
         private const val ACTION_FAVORITE = "onda.FAVORITE"
@@ -127,10 +133,16 @@ class PlaybackService : MediaSessionService() {
             }
 
             override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
-                player.volume = 1f
+                gainFactor = 1f
+                applyVolume()
                 mediaItem?.mediaId?.toLongOrNull()?.let { UserStore.markPlayed(it) }
                 refreshButtons()
                 saveResume(force = true)
+            }
+
+            override fun onTracksChanged(tracks: Tracks) {
+                gainFactor = ReplayGain.factor(tracks, OndaSettings.playback.value.normalize)
+                applyVolume()
             }
 
             override fun onShuffleModeEnabledChanged(shuffleModeEnabled: Boolean) = refreshButtons()
@@ -150,6 +162,13 @@ class PlaybackService : MediaSessionService() {
             .build()
 
         scope.launch { OndaSettings.labs.collect { apply(it) } }
+        scope.launch {
+            OndaSettings.playback.collect { cfg ->
+                player.setHandleAudioBecomingNoisy(cfg.pauseOnDisconnect)
+                gainFactor = ReplayGain.factor(player.currentTracks, cfg.normalize)
+                applyVolume()
+            }
+        }
         scope.launch { UserStore.data.collect { refreshButtons() } }
         scope.launch {
             while (isActive) {
@@ -239,7 +258,12 @@ class PlaybackService : MediaSessionService() {
         }
     }
 
-    /** Timer de dormir, fade de saída e posição salva para a retomada. */
+    private fun applyVolume() {
+        val v = (gainFactor * fadeFactor).coerceIn(0f, 1f)
+        if (kotlin.math.abs(player.volume - v) > 0.001f) player.volume = v
+    }
+
+    /** Timer de dormir, fades e posição salva para a retomada. */
     private fun tick() {
         val sleepAt = OndaSettings.sleepAt.value
         if (sleepAt != null && System.currentTimeMillis() >= sleepAt) {
@@ -247,14 +271,20 @@ class PlaybackService : MediaSessionService() {
             OndaSettings.setSleepTimer(null)
         }
         val cfg = OndaSettings.labs.value
+        val fadeIn = OndaSettings.playback.value.fadeIn
         val duration = player.duration
-        if (cfg.fadeOut && player.isPlaying && duration != C.TIME_UNSET && duration > cfg.fadeSeconds * 3000L) {
-            val fadeMs = cfg.fadeSeconds * 1000L
-            val remaining = duration - player.currentPosition
-            player.volume = if (remaining < fadeMs) (remaining.toFloat() / fadeMs).coerceIn(0.03f, 1f) else 1f
-        } else if (player.volume != 1f && !cfg.fadeOut) {
-            player.volume = 1f
+        val fadeMs = cfg.fadeSeconds * 1000L
+        var fade = 1f
+        if (player.isPlaying && duration != C.TIME_UNSET && duration > cfg.fadeSeconds * 3000L && fadeMs > 0) {
+            val pos = player.currentPosition
+            if (cfg.fadeOut) {
+                val remaining = duration - pos
+                if (remaining < fadeMs) fade = minOf(fade, (remaining.toFloat() / fadeMs).coerceIn(0.03f, 1f))
+            }
+            if (fadeIn && pos < fadeMs) fade = minOf(fade, (pos.toFloat() / fadeMs).coerceIn(0.03f, 1f))
         }
+        fadeFactor = fade
+        applyVolume()
         if (player.isPlaying) saveResume()
     }
 

@@ -109,7 +109,7 @@ fun OndaApp(onRequestPermission: () -> Unit) {
     val hasMusic = Playback.now != null
     val top = stack.lastOrNull()
     val showNav = top !is Route.Labs && top !is Route.NavSettings && top !is Route.Search &&
-        top !is Route.Settings && top !is Route.LyricsSettings
+        top !is Route.Settings && top !is Route.LyricsSettings && top !is Route.SettingsPage
     val bottomSpace = when {
         showNav && hasMusic -> 190.dp
         showNav -> 120.dp
@@ -156,6 +156,7 @@ fun OndaApp(onRequestPermission: () -> Unit) {
                             Route.NavSettings -> NavSettingsScreen()
                             Route.Settings -> SettingsHomeScreen()
                             Route.LyricsSettings -> LyricsSettingsScreen()
+                            is Route.SettingsPage -> SettingsPageScreen(key.page)
                             Route.Search -> SearchScreen(lib)
                             OndaTab.Inicio -> HomeScreen(lib, user)
                             OndaTab.Pastas -> FoldersScreen(lib, user)

@@ -3,6 +3,7 @@ package com.interbus.ondaplayer.ui
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -58,10 +59,18 @@ import com.interbus.ondaplayer.playback.Playback
 fun androidx.compose.foundation.lazy.LazyListScope.enterItem(index: Int, content: @Composable () -> Unit) =
     item { Box(Modifier.enter(index)) { Column { content() } } }
 
+/** "Bom dia", "Boa tarde" ou "Boa noite" pela hora do aparelho. */
+private fun greeting(): String = when (java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY)) {
+    in 5..11 -> "Bom dia"
+    in 12..17 -> "Boa tarde"
+    else -> "Boa noite"
+}
+
 @Composable
 fun HomeScreen(lib: Library, user: UserData) {
     val nav = LocalNav.current
     val labs by OndaSettings.labs.collectAsState()
+    val look by OndaSettings.appearance.collectAsState()
     val last: Track? = user.recent.firstNotNullOfOrNull { lib.byId[it] } ?: lib.albums.firstOrNull()?.tracks?.firstOrNull()
     val folders = lib.folders.filter { it.path in user.favoriteFolders }.ifEmpty { lib.folders.sortedByDescending { it.tracks.size }.take(6) }
     val recentAlbums = user.recent.mapNotNull { lib.byId[it]?.albumId }.distinct().mapNotNull { lib.albumById[it] }.take(12)
@@ -69,11 +78,19 @@ fun HomeScreen(lib: Library, user: UserData) {
     LazyColumn(Modifier.fillMaxSize().statusBarsPadding()) {
         enterItem(0) {
             Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 16.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                LogoMark()
+                // Toque longo no logo abre direto o Audio Lab.
+                LogoMark(Modifier.clip(RoundedCornerShape(12.dp)).combinedClickable(onClick = {}, onLongClick = { nav.open(Route.Labs) }, onLongClickLabel = "Abrir o Audio Lab"))
                 Spacer(Modifier.weight(1f))
                 CircleButton(OndaIcons.Search, "Pesquisar", { nav.open(Route.Search) })
                 Spacer(Modifier.width(8.dp))
                 CircleButton(OndaIcons.Sliders, "Ajustes", { nav.open(Route.Settings) })
+            }
+            if (look.welcome && look.name.isNotBlank()) {
+                Text(
+                    "${greeting()}, ${look.name.trim()}",
+                    style = OndaType.Title,
+                    modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 10.dp),
+                )
             }
         }
         // Com música tocando o miniplayer já mostra a atual: aqui entra o que vem a seguir.

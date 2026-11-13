@@ -1,0 +1,90 @@
+package com.interbus.ondaplayer.data
+
+/** Ajustes › Aparência › Tema. As cores de destaque e do texto são as mesmas nos três. */
+enum class ThemeChoice(val key: String, val label: String) {
+    Grafite("grafite", "Grafite"),
+    Amoled("amoled", "Preto AMOLED"),
+    Lodo("lodo", "Verde lodo");
+
+    companion object {
+        fun fromKey(k: String?): ThemeChoice = entries.firstOrNull { it.key == k } ?: Grafite
+    }
+}
+
+/** Intensidade do desfoque da capa no fundo do player, do álbum e da fila. */
+enum class BlurLevel(val key: String, val label: String, val factor: Float) {
+    Leve("leve", "Leve", 0.45f),
+    Medio("medio", "Médio", 1f),
+    Forte("forte", "Forte", 1.6f);
+
+    companion object {
+        fun fromKey(k: String?): BlurLevel = entries.firstOrNull { it.key == k } ?: Medio
+    }
+}
+
+/** Ajustes › Aparência. */
+data class AppearanceConfig(
+    val theme: ThemeChoice = ThemeChoice.Grafite,
+    val blur: BlurLevel = BlurLevel.Medio,
+    /** Itens entrando em cascata ao abrir as telas. */
+    val animations: Boolean = true,
+    /** Saudação no topo do Início. */
+    val welcome: Boolean = false,
+    val name: String = "",
+)
+
+/** Normalização de volume pelas tags ReplayGain. */
+enum class NormalizeMode(val key: String, val label: String) {
+    Off("off", "Desligada"),
+    Track("track", "Por música"),
+    Album("album", "Por álbum");
+
+    companion object {
+        fun fromKey(k: String?): NormalizeMode = entries.firstOrNull { it.key == k } ?: Track
+    }
+}
+
+/** Ajustes › Reprodução. O fade de saída e os segundos continuam no [LabsConfig]. */
+data class PlaybackConfig(
+    /** Ao abrir o app, devolve a última fila parada na mesma música. */
+    val resume: Boolean = true,
+    /** Pausa quando o fone desconecta. */
+    val pauseOnDisconnect: Boolean = true,
+    /** A música começa baixinho e sobe (mesmos segundos do fade de saída). */
+    val fadeIn: Boolean = false,
+    val normalize: NormalizeMode = NormalizeMode.Track,
+    /** Opção destacada no timer para dormir do player. */
+    val defaultTimer: Int = 30,
+    /** Audio Lab: ao abrir o app, volta para o preset Plano em vez do último usado. */
+    val labsStartFlat: Boolean = false,
+)
+
+/** Ajustes › Pastas e biblioteca. Caminhos no formato de [Track.folderPath]. */
+data class LibraryConfig(
+    /** Esconde áudios com menos de 30 s (toques, notificações, vinhetas). */
+    val skipShort: Boolean = true,
+    /** Mostra os áudios e mensagens de voz do WhatsApp. */
+    val whatsapp: Boolean = false,
+    val ignored: Set<String> = emptySet(),
+    /** Onda Vault: pastas que só aparecem depois de desbloquear. */
+    val vault: Set<String> = emptySet(),
+) {
+    companion object {
+        const val SHORT_MS = 30_000L
+    }
+}
+
+/** Modo leve: menos desfoque e sem animações de entrada. */
+enum class LightMode(val key: String, val label: String) {
+    Auto("auto", "Automático"),
+    Always("always", "Sempre"),
+    Never("never", "Nunca");
+
+    companion object {
+        fun fromKey(k: String?): LightMode = entries.firstOrNull { it.key == k } ?: Auto
+    }
+}
+
+/** Uma pasta caber no filtro: ela mesma ou qualquer subpasta. */
+fun String.isInFolder(folder: String): Boolean =
+    this == folder || (folder != "/" && startsWith("$folder/"))

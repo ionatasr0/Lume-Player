@@ -149,9 +149,50 @@ object LibraryRepository {
         scope.launch { load(app) }
     }
 
+    /** Tudo o que o MediaStore devolveu, antes dos filtros de Ajustes › Pastas e biblioteca. */
+    @Volatile private var raw: List<Track>? = null
+
     private fun load(context: Context) {
         val tracks = runCatching { query(context) }.getOrElse { emptyList() }
-        _state.value = LibraryState.Ready(Library(tracks))
+        raw = tracks
+        publish(tracks)
+    }
+
+    /** Aplica de novo os filtros (mudou um ajuste ou o Vault abriu/trancou), sem reler o aparelho. */
+    fun refilter() {
+        val tracks = raw ?: return
+        scope.launch { publish(tracks) }
+    }
+
+    @Synchronized
+    private fun publish(tracks: List<Track>) {
+        _state.value = LibraryState.Ready(Library(visible(tracks)))
+    }
+
+    private fun visible(tracks: List<Track>): List<Track> {
+        val cfg = OndaSettings.library.value
+        val hideVault = OndaSettings.vaultLocked.value && cfg.vault.isNotEmpty()
+        if (!cfg.skipShort && cfg.whatsapp && cfg.ignored.isEmpty() && !hideVault) return tracks
+        return tracks.filter { t ->
+            (!cfg.skipShort || t.durationMs >= LibraryConfig.SHORT_MS) &&
+                (cfg.whatsapp || !t.isWhatsApp()) &&
+                cfg.ignored.none { t.folderPath.isInFolder(it) } &&
+                (!hideVault || cfg.vault.none { t.folderPath.isInFolder(it) })
+        }
+    }
+
+    private fun Track.isWhatsApp(): Boolean = dataPath.contains("/WhatsApp", ignoreCase = true)
+
+    /** Todas as pastas com música, inclusive as escondidas pelos filtros (para escolher nos Ajustes). */
+    fun allFolders(): List<Folder> = (raw ?: emptyList()).groupBy { it.folderPath }.map { (path, list) ->
+        Folder(path, list.first().folderName, list)
+    }.sortedBy { it.path.lowercase(Locale.ROOT) }
+
+    /** Quantas músicas o aparelho tem e quantas aparecem no Onda. */
+    fun counts(): Pair<Int, Int> {
+        val all = raw?.size ?: 0
+        val shown = (state.value as? LibraryState.Ready)?.library?.tracks?.size ?: 0
+        return all to shown
     }
 
     @Suppress("DEPRECATION")

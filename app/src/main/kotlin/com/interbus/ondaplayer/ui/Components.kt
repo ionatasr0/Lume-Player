@@ -58,7 +58,22 @@ sealed interface Route {
     data object NavSettings : Route
     data object Settings : Route
     data object LyricsSettings : Route
+    data class SettingsPage(val page: SettingsPageId) : Route
     data object Search : Route
+}
+
+/** As categorias de Ajustes (além de Letras, que tem rota própria). */
+enum class SettingsPageId(val title: String) {
+    Appearance("Aparência"),
+    Playback("Reprodução"),
+    Quality("Qualidade de áudio"),
+    AudioLab("Audio Lab"),
+    Library("Pastas e biblioteca"),
+    Privacy("Rede e privacidade"),
+    Vault("Onda Vault"),
+    Performance("Bateria e desempenho"),
+    Backup("Backup"),
+    About("Sobre"),
 }
 
 class OndaNav(
