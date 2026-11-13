@@ -27,7 +27,6 @@ import java.security.MessageDigest
  */
 object LyricsRepository {
     private const val MAX_LRC = 512 * 1024
-    private const val RETRY_AFTER_MS = 7L * 24 * 60 * 60 * 1000
     const val SOURCE_ONLINE = "LRCLIB (online)"
 
     private lateinit var prefs: SharedPreferences
@@ -88,7 +87,7 @@ object LyricsRepository {
 
     fun savedCount(context: Context): Int {
         init(context)
-        return dir.listFiles()?.count { it.extension == "lrc" || it.extension == "txt" } ?: 0
+        return dir.listFiles()?.count { it.extension == "lrc" || it.extension == "txt" || it.extension == "ttml" } ?: 0
     }
 
     fun setManual(context: Context, trackId: Long, uri: Uri) {
@@ -143,64 +142,12 @@ object LyricsRepository {
 
     // ── Online ──
 
-    private fun online(track: Track, cfg: LyricsConfig, onRetryable: () -> Unit): Lyrics? {
-        val id = onlineKey(track)
-        val lrc = File(dir, "$id.lrc")
-        val txt = File(dir, "$id.txt")
-        val none = File(dir, "$id.none")
+    private fun online(track: Track, cfg: LyricsConfig, onRetryable: () -> Unit): Lyrics? =
+        OnlineLyricsResolver.resolve(
+            dir, onlineKey(track), track.title, track.artist, track.album, track.durationMs,
+            cfg, OndaSettings.network.value, onRetryable,
+        )
 
-        if (lrc.isFile) readSaved(lrc)?.let { return it }
-        val saved = if (txt.isFile) readSaved(txt) else null
-        if (saved != null && txt.isFresh()) return saved
-        if (none.isFile && none.isFresh()) return null
-        if (!OndaSettings.network.value) {
-            onRetryable()
-            return saved
-        }
-
-        return when (val r = LrclibClient.find(track)) {
-            is LrclibClient.Result.Found -> {
-                val syncedText = r.synced
-                val plainText = r.plain
-                val synced = syncedText?.let { LrcParser.parse(it, SOURCE_ONLINE) }?.takeIf { it.isSynced }
-                if (syncedText != null && synced != null) {
-                    if (cfg.saveOffline) {
-                        save(lrc, syncedText)
-                        txt.delete()
-                        none.delete()
-                    }
-                    synced
-                } else {
-                    val plain = plainText?.let { LrcParser.parse(it, SOURCE_ONLINE) }?.takeIf { !it.isEmpty }
-                    if (plainText != null && plain != null && cfg.saveOffline) {
-                        save(txt, plainText)
-                        none.delete()
-                    }
-                    plain ?: saved
-                }
-            }
-            LrclibClient.Result.NotFound -> {
-                if (cfg.saveOffline) save(none, "")
-                saved
-            }
-            LrclibClient.Result.Failed -> {
-                onRetryable()
-                saved
-            }
-        }
-    }
-
-    private fun readSaved(f: File): Lyrics? =
-        runCatching { LrcParser.parse(f.readText(), SOURCE_ONLINE) }.getOrNull()?.takeIf { !it.isEmpty }
-
-    private fun save(f: File, text: String) {
-        runCatching {
-            dir.mkdirs()
-            f.writeText(text)
-        }
-    }
-
-    private fun File.isFresh(): Boolean = System.currentTimeMillis() - lastModified() < RETRY_AFTER_MS
 
     /** Mesma música = mesma chave, mesmo que o arquivo mude de pasta. */
     private fun onlineKey(track: Track): String {

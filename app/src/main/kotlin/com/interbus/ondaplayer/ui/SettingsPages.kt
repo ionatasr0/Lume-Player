@@ -490,7 +490,7 @@ private fun PrivacyPage() {
     SettingsPageFrame("Rede e privacidade") {
         GroupLabel("Rede")
         SettingsGroup {
-            SwitchRow("Permitir acesso à rede", "Só para buscar letras no LRCLIB. Desligado, nada sai do aparelho.", network) {
+            SwitchRow("Permitir acesso à rede", "Só para buscar letras (Better Lyrics e LRCLIB). Desligado, nada sai do aparelho.", network) {
                 OndaSettings.setNetworkAllowed(it)
             }
         }
@@ -709,7 +709,7 @@ private val faq = listOf(
     "O Onda usa internet?" to "Só se você ligar \"Permitir acesso à rede\" em Rede e privacidade, e só para buscar letras. Sem rede, tudo funciona, menos as letras online.",
     "Por que uma música não aparece?" to "Veja Pastas e biblioteca: áudios com menos de 30 segundos, áudios do WhatsApp, pastas ignoradas e pastas do Vault trancado ficam escondidos.",
     "O FLAC toca em alta resolução?" to "Com \"Alta resolução para FLAC\" ligado em Qualidade de áudio, o motor do Onda entrega 24 bits ao Android. O Android ainda pode converter a taxa para a do aparelho.",
-    "Por que a letra não vai palavra por palavra?" to "A maioria das letras online só tem o tempo de cada linha. O Onda mostra palavra por palavra quando o arquivo .lrc ou .ttml tem o tempo de cada palavra.",
+    "Por que a letra não vai palavra por palavra?" to "O Onda procura primeiro a letra cantada, com o tempo de cada palavra (Better Lyrics). Quando a música não tem essa versão, a letra vai linha por linha. Também vale palavra por palavra quando o arquivo .lrc ou .ttml tem o tempo de cada palavra.",
 )
 
 @Composable
@@ -794,7 +794,7 @@ private fun AboutPage() {
             RowDivider()
             InfoRow("AndroidX e Media3", "Apache 2.0")
             RowDivider()
-            InfoRow("Letras online", "LRCLIB")
+            InfoRow("Letras online", "Better Lyrics e LRCLIB")
         }
 
         Text(

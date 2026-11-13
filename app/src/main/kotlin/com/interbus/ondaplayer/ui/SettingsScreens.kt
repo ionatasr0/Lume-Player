@@ -282,7 +282,7 @@ fun LyricsSettingsScreen() {
                 update { it.copy(useEmbedded = v) }
             }
             RowDivider()
-            SwitchRow("3. Buscar online", "No LRCLIB, banco de letras aberto", cfg.useOnline) { v ->
+            SwitchRow("3. Buscar online", "Primeiro a letra cantada (Better Lyrics), depois o LRCLIB", cfg.useOnline) { v ->
                 update { it.copy(useOnline = v) }
             }
         }
