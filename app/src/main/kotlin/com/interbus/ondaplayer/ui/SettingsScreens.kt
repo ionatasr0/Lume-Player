@@ -63,6 +63,7 @@ import com.interbus.ondaplayer.flow.FlowSettings
 import com.interbus.ondaplayer.flow.FlowStore
 import com.interbus.ondaplayer.flow.OndaFlow
 import com.interbus.ondaplayer.lyrics.LyricsRepository
+import com.interbus.ondaplayer.lyrics.WordLyricsClient
 import com.interbus.ondaplayer.online.AccountLibrary
 import com.interbus.ondaplayer.playback.CoverRef
 import kotlinx.coroutines.Dispatchers
@@ -401,10 +402,17 @@ fun LyricsSettingsScreen() {
             }
         }
         Text(
-            "As músicas do streaming sempre buscam a letra no LRCLIB.",
+            "As músicas do streaming sempre buscam a letra online: primeiro a cantada, depois o LRCLIB.",
             style = OndaType.Tiny,
             modifier = Modifier.padding(start = 24.dp, end = 24.dp, top = 10.dp),
         )
+        WordLyricsClient.lastStatus?.let { st ->
+            Text(
+                "Última busca de letra cantada: $st",
+                style = OndaType.Tiny,
+                modifier = Modifier.padding(start = 24.dp, end = 24.dp, top = 10.dp),
+            )
+        }
         if (cfg.useOnline && !network) {
             Row(
                 Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 12.dp)

@@ -1,10 +1,13 @@
 package com.interbus.ondaplayer.ui
 
+import androidx.compose.ui.unit.em
+import androidx.compose.foundation.gestures.animateScrollBy
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.FastOutSlowInEasing
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.clickable
@@ -176,8 +179,13 @@ private fun SyncedLyrics(l: Lyrics, isPlaying: Boolean, cfg: LyricsConfig, modif
         // Com o espaço no topo, o item "primeiro" fica a ~38% da altura.
         LaunchedEffect(active) {
             if (active < 0 || userDragging || System.currentTimeMillis() - lastTouch < 3000) return@LaunchedEffect
-            val visible = state.layoutInfo.visibleItemsInfo.any { it.index == active }
-            if (visible) state.animateScrollToItem(active) else state.scrollToItem(active)
+            // Subida macia: desliza só a distância até a linha nova, com aceleração e freio suaves.
+            val item = state.layoutInfo.visibleItemsInfo.firstOrNull { it.index == active }
+            if (item != null) {
+                state.animateScrollBy(item.offset.toFloat(), tween(durationMillis = 620, easing = FastOutSlowInEasing))
+            } else {
+                state.scrollToItem(active)
+            }
         }
         LazyColumn(
             state = state,
@@ -196,7 +204,9 @@ private fun SyncedLyrics(l: Lyrics, isPlaying: Boolean, cfg: LyricsConfig, modif
                 val karaoke = isActive && wordMode && line.words.isNotEmpty()
                 val word = if (karaoke) activeWord else -1
                 val text = remember(line, karaoke, word, cfg.glow) {
-                    if (!karaoke) AnnotatedString(line.text) else buildAnnotatedString {
+                    if (!karaoke) {
+                        AnnotatedString(line.text)
+                    } else buildAnnotatedString {
                         line.words.forEachIndexed { w, part ->
                             val style = when {
                                 w < word -> SpanStyle(color = OndaColors.Text)
@@ -218,7 +228,6 @@ private fun SyncedLyrics(l: Lyrics, isPlaying: Boolean, cfg: LyricsConfig, modif
                     spring(dampingRatio = 0.82f, stiffness = 320f),
                     label = "grow",
                 )
-                val gap by animateDpAsState(if (isActive) 14.dp else 6.dp, spring(dampingRatio = 1f, stiffness = 380f), label = "gap")
                 Box(
                     Modifier
                         .fillMaxWidth()
@@ -227,11 +236,20 @@ private fun SyncedLyrics(l: Lyrics, isPlaying: Boolean, cfg: LyricsConfig, modif
                             Playback.seekTo(line.timeMs)
                             lastTouch = 0L
                         }
-                        .padding(vertical = gap),
+                        // Espaço fixo: mudar o tamanho da linha enquanto a lista rola deixava a subida travada.
+                        .padding(vertical = 10.dp),
                 ) {
                     Text(
                         text,
-                        style = OndaType.Title.copy(fontSize = fontSp.sp, lineHeight = (fontSp * 1.34f).sp, color = color, fontWeight = FontWeight.Bold),
+                        style = OndaType.Title.copy(
+                            fontSize = fontSp.sp,
+                            lineHeight = (fontSp * 1.34f).sp,
+                            letterSpacing = (-0.01).em,
+                            color = color,
+                            fontWeight = FontWeight.Bold,
+                            // Linha atual brilha de leve mesmo sem tempo por palavra.
+                            shadow = if (isActive && cfg.glow && !karaoke) Shadow(OndaColors.Text.copy(alpha = 0.35f), Offset.Zero, 18f) else null,
+                        ),
                         modifier = Modifier
                             .fillMaxWidth(1f / ActiveLyricScale)
                             .graphicsLayer {

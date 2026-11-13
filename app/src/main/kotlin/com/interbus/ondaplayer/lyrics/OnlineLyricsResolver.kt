@@ -10,7 +10,7 @@ import java.io.File
  * 2. LRCLIB: linha por linha (ou palavra por palavra, raro).
  * 3. Se o LRCLIB não tiver nada, a versão linha por linha do Better Lyrics.
  *
- * Arquivos no cache, por música: `.ttml` (Better Lyrics), `.wnone` (Better Lyrics não tem),
+ * Arquivos no cache, por música: `.ttml` (Better Lyrics), `.wn2` (Better Lyrics não tem),
  * `.lrc` / `.txt` / `.none` (LRCLIB). Quem não tem resposta é perguntado de novo depois de 7 dias.
  * Letras salvas antes, só linha por linha, ganham uma tentativa de virar palavra por palavra.
  * O mesmo arquivo no Onda Player e no Onda Max.
@@ -30,7 +30,8 @@ internal object OnlineLyricsResolver {
         onRetryable: () -> Unit,
     ): Lyrics? {
         val ttml = File(dir, "$id.ttml")
-        val wnone = File(dir, "$id.wnone")
+        // ".wn2": as marcas antigas (".wnone") foram gravadas quando a API recusava o app; ficam ignoradas.
+        val wnone = File(dir, "$id.wn2")
         val lrc = File(dir, "$id.lrc")
         val txt = File(dir, "$id.txt")
         val none = File(dir, "$id.none")
