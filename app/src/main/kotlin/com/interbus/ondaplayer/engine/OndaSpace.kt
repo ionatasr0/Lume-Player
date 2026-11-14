@@ -146,6 +146,11 @@ class OndaSpaceAudioSink(sink: AudioSink) : ForwardingAudioSink(sink) {
         super.reset()
     }
 
+    override fun release() {
+        freeSpace()
+        super.release()
+    }
+
     override fun handleDiscontinuity() {
         discontinuity()
         super.handleDiscontinuity()
