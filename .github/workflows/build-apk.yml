@@ -1,5 +1,7 @@
-# Compila o APK do Onda (100% Kotlin) a cada envio e quando você aperta "Run workflow".
+# Compila o APK do Onda a cada envio e quando você aperta "Run workflow".
 # Para baixar: aba Releases > rascunho "Onda Player · <branch> · <commit>".
+# Commit com "[sem apk]" na mensagem: só confere se compila (Kotlin, C++ e o teste do
+# Onda Space), sem empacotar APK e sem criar release.
 name: Compilar APK
 
 on:
@@ -16,7 +18,9 @@ concurrency:
 jobs:
   apk:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 40
+    env:
+      SEM_APK: ${{ contains(github.event.head_commit.message, '[sem apk]') }}
     steps:
       - uses: actions/checkout@v4
 
@@ -32,7 +36,25 @@ jobs:
           bad=$(git ls-files | grep -E '\.(java|js|mjs|cjs|ts|html|css)$' || true)
           if [ -n "$bad" ]; then echo "::error title=Arquivos fora do Kotlin::$(echo $bad | tr '\n' ' ')"; exit 1; fi
 
+      - name: Onda Space no computador (nível, lados, NaN, CPU)
+        run: |
+          cmake -S app/src/main/cpp -B build-space -DCMAKE_BUILD_TYPE=Release
+          cmake --build build-space -j4
+          ./build-space/onda_space_test
+
+      - name: Só compilar, sem APK
+        if: env.SEM_APK == 'true'
+        shell: bash
+        run: |
+          set -o pipefail
+          chmod +x gradlew
+          ./gradlew --no-daemon :app:compileDebugKotlin :app:mergeDebugNativeLibs 2>&1 | tee build.log || {
+            grep -E "^e: |error:|FAILED|What went wrong" -A2 build.log | head -60 | while IFS= read -r line; do echo "::error title=Gradle::${line//%/%25}"; done
+            exit 1; }
+          find app/build/intermediates/merged_native_libs -name "*.so" -exec ls -la {} \;
+
       - name: Compilar
+        if: env.SEM_APK != 'true'
         shell: bash
         run: |
           set -o pipefail
@@ -45,6 +67,7 @@ jobs:
       # Rascunho privado de release em vez de artefato do Actions:
       # artefatos gastam a cota de armazenamento da conta (500 MB/mês no plano grátis).
       - name: Guardar o APK em rascunho privado de release
+        if: env.SEM_APK != 'true'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
