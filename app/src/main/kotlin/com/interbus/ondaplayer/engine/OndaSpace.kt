@@ -44,7 +44,7 @@ class OndaSpaceAudioSink(sink: AudioSink) : ForwardingAudioSink(sink) {
     private var streamOffsetUs: Long? = null
 
     override fun configure(audioSinkConfig: AudioSink.AudioSinkConfig) {
-        release()
+        freeSpace()
         format = audioSinkConfig.format
         super.configure(audioSinkConfig)
     }
@@ -124,10 +124,10 @@ class OndaSpaceAudioSink(sink: AudioSink) : ForwardingAudioSink(sink) {
         pending = null
         output = null
         if (handle == 0L) return
-        if (OndaSettings.labs.value.space == SpaceMode.Off) release() else OndaSpaceNative.nativeReset(handle)
+        if (OndaSettings.labs.value.space == SpaceMode.Off) freeSpace() else OndaSpaceNative.nativeReset(handle)
     }
 
-    private fun release() {
+    private fun freeSpace() {
         pending = null
         output = null
         if (handle != 0L) {
@@ -142,7 +142,7 @@ class OndaSpaceAudioSink(sink: AudioSink) : ForwardingAudioSink(sink) {
     }
 
     override fun reset() {
-        release()
+        freeSpace()
         super.reset()
     }
 
@@ -155,7 +155,7 @@ class OndaSpaceAudioSink(sink: AudioSink) : ForwardingAudioSink(sink) {
         if (streamOffsetUs != null && streamOffsetUs != outputStreamOffsetUs && handle != 0L &&
             OndaSettings.labs.value.space == SpaceMode.Off && OndaSpaceNative.nativeIsDry(handle)
         ) {
-            release()
+            freeSpace()
         }
         streamOffsetUs = outputStreamOffsetUs
         super.setOutputStreamOffsetUs(outputStreamOffsetUs)
