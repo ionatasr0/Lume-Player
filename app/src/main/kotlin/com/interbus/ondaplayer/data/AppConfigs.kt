@@ -88,3 +88,14 @@ enum class LightMode(val key: String, val label: String) {
 /** Uma pasta caber no filtro: ela mesma ou qualquer subpasta. */
 fun String.isInFolder(folder: String): Boolean =
     this == folder || (folder != "/" && startsWith("$folder/"))
+
+/** Audio Lab › Onda Space. [native] é o valor que o C++ entende. */
+enum class SpaceMode(val key: String, val label: String, val native: Int) {
+    Off("off", "Desligado", 0),
+    Light("light", "Leve", 1),
+    Full("full", "Completo", 2);
+
+    companion object {
+        fun fromKey(k: String?): SpaceMode = entries.firstOrNull { it.key == k } ?: Off
+    }
+}

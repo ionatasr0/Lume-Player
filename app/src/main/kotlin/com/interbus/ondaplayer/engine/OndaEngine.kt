@@ -141,10 +141,13 @@ class OndaFlacRenderer(handler: Handler?, listener: AudioRendererEventListener?,
 @OptIn(UnstableApi::class)
 class OndaRenderersFactory(context: Context) : DefaultRenderersFactory(context) {
     override fun buildAudioSink(context: Context, enableFloatOutput: Boolean, enableAudioOutputPlaybackParams: Boolean): AudioSink? =
-        DefaultAudioSink.Builder(context)
-            .setEnableFloatOutput(true)
-            .setEnableAudioOutputPlaybackParameters(enableAudioOutputPlaybackParams)
-            .build()
+        // Onda Space fica por cima do sink padrão: vale para FLAC do motor Onda e para o resto.
+        OndaSpaceAudioSink(
+            DefaultAudioSink.Builder(context)
+                .setEnableFloatOutput(true)
+                .setEnableAudioOutputPlaybackParameters(enableAudioOutputPlaybackParams)
+                .build(),
+        )
 
     override fun buildAudioRenderers(
         context: Context,

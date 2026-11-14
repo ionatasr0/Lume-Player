@@ -409,6 +409,8 @@ private fun AudioLabPage() {
             InfoRow("Equalizador", if (labs.eqEnabled) labs.preset else "Desligado")
             RowDivider()
             InfoRow("Graves", if (labs.bass > 0) "+${labs.bass / 100}" else "Sem reforço")
+            RowDivider()
+            InfoRow("Onda Space", if (labs.space == com.interbus.ondaplayer.data.SpaceMode.Off) "Desligado" else "${labs.space.label} · ${labs.spaceIntensity}%")
         }
         GroupLabel("Ao abrir o app")
         ChoiceChips(listOf(false, true), cfg.labsStartFlat, { if (it) "Sempre Plano" else "Último preset" }) { flat ->
@@ -793,6 +795,10 @@ private fun AboutPage() {
             InfoRow("Inter e Inter Tight", "SIL Open Font License 1.1")
             RowDivider()
             InfoRow("AndroidX e Media3", "Apache 2.0")
+            RowDivider()
+            InfoRow("Onda Space: Resonance Audio e pffft", "Apache 2.0 · BSD")
+            RowDivider()
+            InfoRow("HRTF SADIE (Univ. de York) e Eigen", "Apache 2.0 · MPL 2.0")
             RowDivider()
             InfoRow("Letras online", "Better Lyrics e LRCLIB")
         }

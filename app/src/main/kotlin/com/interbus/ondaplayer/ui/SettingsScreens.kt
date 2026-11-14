@@ -86,6 +86,7 @@ private val searchIndex: List<SettingsEntry> = listOf(
     SettingsEntry("Saída de áudio", "Qualidade de áudio", page(SettingsPageId.Quality), "taxa khz"),
     SettingsEntry("Equalizador", "Audio Lab", Route.Labs, "eq graves preset"),
     SettingsEntry("Preset ao abrir o app", "Audio Lab", page(SettingsPageId.AudioLab), "plano último"),
+    SettingsEntry("Onda Space", "Audio Lab", Route.Labs, "atmos 3d espacial surround virtual fone dolby"),
     SettingsEntry("Ignorar áudios curtos", "Pastas e biblioteca", page(SettingsPageId.Library), "toques 30 segundos"),
     SettingsEntry("Áudios do WhatsApp", "Pastas e biblioteca", page(SettingsPageId.Library), "whatsapp voz mensagem"),
     SettingsEntry("Pastas ignoradas", "Pastas e biblioteca", page(SettingsPageId.Library), "esconder pasta"),

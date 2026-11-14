@@ -1,0 +1,40 @@
+# Só confere se o código compila (Kotlin e C++) e roda o teste do Onda Space.
+# NÃO gera APK nem cria release. Rode pela aba Actions > "Verificar sem APK" > Run workflow.
+name: Verificar sem APK
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verificar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Onda Space no computador (nível, lados, NaN, CPU)
+        run: |
+          cmake -S app/src/main/cpp -B build-space -DCMAKE_BUILD_TYPE=Release
+          cmake --build build-space -j4
+          ./build-space/onda_space_test
+
+      - name: Compilar Kotlin e bibliotecas nativas (sem empacotar APK)
+        shell: bash
+        run: |
+          set -o pipefail
+          chmod +x gradlew
+          ./gradlew --no-daemon :app:compileDebugKotlin :app:mergeDebugNativeLibs 2>&1 | tee build.log || {
+            grep -E "^e: |error:|FAILED|What went wrong" -A2 build.log | head -60 | while IFS= read -r line; do echo "::error title=Gradle::${line//%/%25}"; done
+            exit 1; }
+          echo "Bibliotecas geradas:"
+          find app/build/intermediates/merged_native_libs -name "*.so" -exec ls -la {} \;

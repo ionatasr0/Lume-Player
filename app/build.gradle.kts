@@ -7,6 +7,8 @@ plugins {
 android {
     namespace = "com.interbus.ondaplayer"
     compileSdk = 36
+    // Onda Space (C++: Resonance Audio). Mesma NDK da linha 1.0.
+    ndkVersion = "27.2.12479018"
 
     defaultConfig {
         applicationId = "com.interbus.ondaplayer"
@@ -14,6 +16,13 @@ android {
         targetSdk = 36
         versionCode = 50
         versionName = "2.0.0-novo"
+        ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a", "x86", "x86_64") }
+        externalNativeBuild {
+            cmake {
+                arguments += listOf("-DANDROID_STL=c++_static", "-DCMAKE_BUILD_TYPE=Release")
+                targets += "ondaspace"
+            }
+        }
     }
 
     signingConfigs {
@@ -30,6 +39,13 @@ android {
         getByName("release") {
             signingConfig = signingConfigs.getByName("ondaTest")
             isMinifyEnabled = false
+        }
+    }
+
+    externalNativeBuild {
+        cmake {
+            path = file("src/main/cpp/CMakeLists.txt")
+            version = "3.22.1"
         }
     }
 

@@ -90,6 +90,48 @@ fun LabsScreen() {
             }
         }
 
+        Card(Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 14.dp)) {
+            Column {
+                Text("Onda Space", style = OndaType.Body.copy(fontSize = OndaType.CardTitle.fontSize))
+                Text(
+                    if (com.interbus.ondaplayer.engine.OndaSpaceNative.available) {
+                        "Som fora da cabeça: caixas virtuais na frente, atrás e no alto. Use fone de ouvido."
+                    } else {
+                        "Não disponível neste aparelho."
+                    },
+                    style = OndaType.Tiny,
+                    modifier = Modifier.padding(top = 2.dp),
+                )
+                if (com.interbus.ondaplayer.engine.OndaSpaceNative.available) {
+                    Row(Modifier.padding(top = 14.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        com.interbus.ondaplayer.data.SpaceMode.entries.forEach { m ->
+                            Chip(m.label, cfg.space == m) { OndaSettings.updateLabs { it.copy(space = m) } }
+                        }
+                    }
+                    if (cfg.space != com.interbus.ondaplayer.data.SpaceMode.Off) {
+                        Text(
+                            "Intensidade ${cfg.spaceIntensity}%",
+                            style = OndaType.Tiny,
+                            modifier = Modifier.padding(top = 14.dp),
+                        )
+                        Slider(
+                            value = cfg.spaceIntensity / 100f,
+                            onValueChange = { v -> OndaSettings.updateLabs { it.copy(spaceIntensity = (v * 100).roundToInt()) } },
+                            colors = SliderDefaults.colors(thumbColor = OndaColors.Text, activeTrackColor = OndaColors.Accent, inactiveTrackColor = OndaColors.Surface3),
+                        )
+                        Text(
+                            if (cfg.space == com.interbus.ondaplayer.data.SpaceMode.Full) {
+                                "Completo: frente, trás e alto numa sala de estúdio."
+                            } else {
+                                "Leve: frente e um pouco de ambiente atrás, numa sala pequena e seca."
+                            },
+                            style = OndaType.Tiny,
+                        )
+                    }
+                }
+            }
+        }
+
         Card(Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 14.dp), padding = androidx.compose.foundation.layout.PaddingValues(horizontal = 16.dp, vertical = 4.dp)) {
             Column {
                 ToggleRow("Fade de saída", "Termina cada faixa suavemente · ${cfg.fadeSeconds} s", cfg.fadeOut) { on ->
