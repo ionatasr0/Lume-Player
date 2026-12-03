@@ -153,25 +153,42 @@ object OnlineStore {
     @Synchronized
     private fun update(block: (OnlineData) -> OnlineData) {
         if (!ready) return
-        val next = block(_data.value).trimmed()
+        val previous = _data.value
+        val next = block(previous).trimmed()
+        if (next == previous) return
         _data.value = next
-        val tracks = JSONArray().apply { next.tracks.values.forEach { put(encodeTrack(it)) } }
-        val counts = JSONObject().apply { next.playCounts.forEach { (k, v) -> put(k, v) } }
-        prefs.edit()
-            .putString("tracks", tracks.toString())
-            .putString("favorites", JSONArray(next.favorites).toString())
-            .putString("recent", JSONArray(next.recent).toString())
-            .putString("play_counts", counts.toString())
-            .putString("playlists", JSONArray().apply {
+        val edit = prefs.edit()
+        if (next.tracks != previous.tracks) {
+            val tracks = JSONArray().apply { next.tracks.values.forEach { put(encodeTrack(it)) } }
+            edit.putString("tracks", tracks.toString())
+        }
+        if (next.favorites != previous.favorites) edit.putString("favorites", JSONArray(next.favorites).toString())
+        if (next.recent != previous.recent) edit.putString("recent", JSONArray(next.recent).toString())
+        if (next.playCounts != previous.playCounts) {
+            val counts = JSONObject().apply { next.playCounts.forEach { (k, v) -> put(k, v) } }
+            edit.putString("play_counts", counts.toString())
+        }
+        if (next.playlists != previous.playlists) {
+            val playlists = JSONArray().apply {
                 next.playlists.forEach { p -> put(JSONObject().put("id", p.id).put("name", p.name).put("items", JSONArray(p.videoIds)).put("at", p.createdAt)) }
-            }.toString())
-            .putString("collections", JSONArray().apply {
+            }
+            edit.putString("playlists", playlists.toString())
+        }
+        if (next.collections != previous.collections) {
+            val collections = JSONArray().apply {
                 next.collections.forEach { c ->
                     put(JSONObject().put("id", c.id).put("kind", c.kind).put("title", c.title).put("subtitle", c.subtitle).put("art", c.artUrl ?: "").put("at", c.at))
                 }
-            }.toString())
-            .putString("resume", next.resume?.let { JSONObject().put("id", it.videoId).put("position", it.positionMs).put("at", it.at).toString() })
-            .apply()
+            }
+            edit.putString("collections", collections.toString())
+        }
+        if (next.resume != previous.resume) {
+            val resume = next.resume?.let {
+                JSONObject().put("id", it.videoId).put("position", it.positionMs).put("at", it.at).toString()
+            }
+            edit.putString("resume", resume)
+        }
+        edit.apply()
     }
 
     /** Guarda só o que ainda interessa: favoritas, recentes e as mais tocadas. */

@@ -36,13 +36,16 @@ fun Modifier.enter(index: Int = 0, key: Any? = Unit, distance: Int = 22): Modifi
     if (!OndaLook.animations) return this
     // Itens lazy salvam este estado pela chave do item quando saem da área visível.
     var entered by rememberSaveable(key) { mutableStateOf(false) }
-    if (entered) return this
+    val animateOnAttach = remember(key) { !entered }
+    var finished by remember(key) { mutableStateOf(false) }
+    if (!animateOnAttach || finished) return this
     val progress = remember(key) { Animatable(0f) }
     val px = with(LocalDensity.current) { distance.dp.toPx() }
     LaunchedEffect(key) {
+        entered = true
         delay(index.coerceIn(0, 10) * 38L)
         progress.animateTo(1f, OndaMotion.soft())
-        entered = true
+        finished = true
     }
     return this.graphicsLayer {
         val p = progress.value
