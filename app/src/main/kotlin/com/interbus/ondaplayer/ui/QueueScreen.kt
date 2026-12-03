@@ -4,13 +4,12 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
-import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -19,32 +18,16 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.tween
-import androidx.compose.ui.zIndex
-import kotlin.math.roundToInt
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -57,20 +40,10 @@ import com.interbus.ondaplayer.playback.QueueEntry
 @Composable
 fun QueueScreen(lib: Library?, onClose: () -> Unit) {
     val now = Playback.now ?: return
-    val haptics = LocalHapticFeedback.current
-    val rowHeight = 68.dp
-    val rowPx = with(LocalDensity.current) { rowHeight.toPx() }
-
-    // A lista não muda durante o arraste: só a linha arrastada e as vizinhas se deslocam.
-    // A mudança vai para o player uma vez, ao soltar — assim nenhuma música some.
+    val listState = rememberLazyListState()
     val order = now.upcoming
-    var dragFrom by remember { mutableIntStateOf(-1) }
-    var dragOffset by remember { mutableFloatStateOf(0f) }
-    val dragTarget = if (dragFrom < 0) -1 else (dragFrom + (dragOffset / rowPx).roundToInt()).coerceIn(0, (order.size - 1).coerceAtLeast(0))
-
     val upcomingEntries = order.mapNotNull { idx -> now.queue.getOrNull(idx)?.let { idx to it } }
     val totalMs = upcomingEntries.sumOf { (_, e) -> e.id?.let { lib?.byId?.get(it)?.durationMs } ?: 0L }
-    val canReorder = true
 
     Box(Modifier.fillMaxSize().background(OndaColors.Bg)) {
         BlurredBackdrop(now.albumId, now.id ?: 0L, Modifier.fillMaxSize(), radius = 110.dp, alpha = 0.7f)
@@ -135,79 +108,27 @@ fun QueueScreen(lib: Library?, onClose: () -> Unit) {
                 )
             }
 
-            LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(bottom = 24.dp)) {
-                itemsIndexed(upcomingEntries, key = { _, (idx, e) -> "$idx-${e.id}" }) { pos, (idx, entry) ->
-                    val isDragged = pos == dragFrom
-                    val shift = when {
-                        dragFrom < 0 || isDragged -> 0f
-                        dragFrom < dragTarget && pos in (dragFrom + 1)..dragTarget -> -rowPx
-                        dragTarget < dragFrom && pos in dragTarget until dragFrom -> rowPx
-                        else -> 0f
-                    }
-                    val animatedShift by animateFloatAsState(shift, tween(160), label = "shift")
-                    QueueRow(
-                        entry = entry,
-                        height = rowHeight,
-                        dragging = isDragged,
-                        modifier = Modifier
-                            .zIndex(if (isDragged) 1f else 0f)
-                            .graphicsLayer {
-                                translationY = if (isDragged) dragOffset else animatedShift
-                                shadowElevation = if (isDragged) 18f else 0f
-                            },
-                        onClick = { Playback.jumpTo(idx) },
-                        onLongClick = {
-                            if (pos > 0) {
-                                haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-                                Playback.reorderUpcoming(pos, 0)
-                            }
-                        },
-                        onRemove = { Playback.removeAt(idx) },
-                        handle = if (!canReorder) Modifier else Modifier.pointerInput(idx, pos) {
-                            detectDragGesturesAfterLongPress(
-                                onDragStart = {
-                                    dragFrom = pos
-                                    dragOffset = 0f
-                                    haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-                                },
-                                onDragEnd = {
-                                    val from = dragFrom
-                                    val to = (from + (dragOffset / rowPx).roundToInt()).coerceIn(0, order.lastIndex)
-                                    if (from >= 0 && to != from) Playback.reorderUpcoming(from, to)
-                                    dragFrom = -1
-                                    dragOffset = 0f
-                                },
-                                onDragCancel = {
-                                    dragFrom = -1
-                                    dragOffset = 0f
-                                },
-                            ) { change, amount ->
-                                change.consume()
-                                val before = (dragOffset / rowPx).roundToInt()
-                                val min = -pos * rowPx
-                                val max = (order.lastIndex - pos) * rowPx
-                                dragOffset = (dragOffset + amount.y).coerceIn(min, max)
-                                if ((dragOffset / rowPx).roundToInt() != before) {
-                                    haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                }
-                            }
-                        },
-                        showHandle = canReorder,
-                    )
-                }
-            }
+            QueueDragList(
+                upcomingEntries, Modifier.weight(1f), Playback::jumpTo, Playback::removeAt,
+                currentKey = null, reorderableKeys = null, listState = listState,
+                showRemove = true, playable = true, footer = null,
+                onReorder = { from, to, expected -> Playback.reorderUpcoming(from, to, expected) },
+            )
         }
     }
 }
 
 @Composable
-private fun QueueRow(
+internal fun QueueRow(
     entry: QueueEntry,
     height: androidx.compose.ui.unit.Dp,
     dragging: Boolean,
+    current: Boolean,
+    showRemove: Boolean,
+    playable: Boolean,
     modifier: Modifier,
     onClick: () -> Unit,
-    onLongClick: () -> Unit,
+    onLongClick: (() -> Unit)?,
     onRemove: () -> Unit,
     handle: Modifier,
     showHandle: Boolean,
@@ -218,16 +139,25 @@ private fun QueueRow(
             .height(height)
             .clip(RoundedCornerShape(16.dp))
             .background(if (dragging) OndaColors.Surface2 else Color.Transparent)
-            .combinedClickable(onClick = onClick, onLongClickLabel = "Tocar a seguir", onLongClick = onLongClick)
             .padding(start = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Cover(entry.albumId, Modifier.size(48.dp), RoundedCornerShape(12.dp), entry.id ?: 0L)
-        Column(Modifier.weight(1f).padding(start = 12.dp)) {
-            Text(entry.title, style = OndaType.Body, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(entry.artist, style = OndaType.Tiny, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Row(
+            Modifier.weight(1f).fillMaxHeight().then(
+                if (playable) Modifier.combinedClickable(
+                    onClick = onClick, onLongClickLabel = "Tocar a seguir", onLongClick = onLongClick,
+                ) else Modifier,
+            ),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Cover(entry.albumId, Modifier.size(48.dp), RoundedCornerShape(12.dp), entry.id ?: 0L)
+            Column(Modifier.weight(1f).padding(start = 12.dp)) {
+                Text(entry.title, style = OndaType.Body, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(entry.artist, style = OndaType.Tiny, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+            if (current) Icon(OndaIcons.Wave, "Música atual", Modifier.size(18.dp), tint = OndaColors.Accent)
         }
-        CircleButton(OndaIcons.Close, "Tirar da fila", onRemove, background = Color.Transparent, border = false, tint = OndaColors.Muted, iconSize = 16.dp)
+        if (showRemove) CircleButton(OndaIcons.Close, "Tirar da fila", onRemove, background = Color.Transparent, border = false, tint = OndaColors.Muted, iconSize = 16.dp)
         if (showHandle) {
             Box(handle.size(44.dp), contentAlignment = Alignment.Center) {
                 Icon(OndaIcons.Grip, "Segure e arraste para mudar a ordem", Modifier.size(18.dp), tint = OndaColors.Soft)

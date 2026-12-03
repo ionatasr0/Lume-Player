@@ -325,8 +325,9 @@ class PlaybackService : MediaSessionService() {
                 else item.buildUpon()
                     .setUri(ContentUris.withAppendedId(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, id))
                     .build()
-            }.toMutableList()
-            return Futures.immediateFuture(resolved)
+            }
+            val occupied = (0 until player.mediaItemCount).mapNotNull { QueueIdentity.key(player.getMediaItemAt(it)) }.toSet()
+            return Futures.immediateFuture(QueueIdentity.unique(resolved, occupied).toMutableList())
         }
 
         override fun onPlaybackResumption(
@@ -339,7 +340,7 @@ class PlaybackService : MediaSessionService() {
                 val saved = runCatching { ResumeStore.load(this@PlaybackService) }.getOrNull()
                 if (saved != null) {
                     launch(Dispatchers.Main) { player.shuffleModeEnabled = saved.shuffle }
-                    future.set(MediaSession.MediaItemsWithStartPosition(saved.items, saved.index, saved.positionMs))
+                    future.set(MediaSession.MediaItemsWithStartPosition(QueueIdentity.unique(saved.items), saved.index, saved.positionMs))
                 } else {
                     future.setException(UnsupportedOperationException("Nada para retomar"))
                 }
