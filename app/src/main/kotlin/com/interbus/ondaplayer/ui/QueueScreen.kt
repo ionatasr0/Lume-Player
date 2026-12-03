@@ -4,11 +4,9 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
-import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -23,46 +21,21 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.gestures.scrollBy
-import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.selected
-import kotlinx.coroutines.delay
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.core.snap
-import androidx.compose.ui.zIndex
-import kotlin.math.roundToInt
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.layout.LocalPinnableContainer
-import androidx.compose.ui.layout.PinnableContainer
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -105,9 +78,17 @@ fun QueueScreen(lib: Library?, listState: LazyListState = rememberLazyListState(
         Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0f to Color(0x990B0B0A), 0.4f to Color(0xE60B0B0A), 1f to OndaColors.Bg)))
 
         val onReorder: (Int, Int, List<String>) -> Unit = { from, to, expected ->
-            if (expected == entries.map { it.second.key }) {
-                val first = order.indexOf(entries[from].first); val last = order.indexOf(entries[to].first)
-                Playback.reorderUpcoming(first, last, upcomingEntries.map { it.second.key })
+            val live = Playback.now
+            if (live != null) {
+                val upcoming = live.upcoming.toSet()
+                val visible = live.playOrder.filter { index -> !live.queue[index].auto || index !in upcoming }
+                if (visible.map { live.queue[it].key } == expected) {
+                    val first = live.upcoming.indexOf(visible[from])
+                    val last = live.upcoming.indexOf(visible[to])
+                    if (first >= 0 && last >= 0 && !live.queue[visible[from]].auto && !live.queue[visible[to]].auto) {
+                        Playback.reorderUpcoming(first, last, live.upcoming.map { live.queue[it].key })
+                    }
+                }
             }
         }
         val meta = listOfNotNull(
@@ -246,128 +227,11 @@ internal fun QueueUpcomingList(
     footer: (androidx.compose.foundation.lazy.LazyListScope.() -> Unit)? = null,
     onReorder: (Int, Int, List<String>) -> Unit,
 ) {
-    val haptics = LocalHapticFeedback.current
-    val rowHeight = 68.dp
-    val rowPx = with(LocalDensity.current) { rowHeight.toPx() }
-
-    // A lista não muda durante o arraste: só a linha arrastada e as vizinhas se deslocam.
-    // A mudança vai para o player uma vez, ao soltar — assim nenhuma música some.
-    val order = entries
-    val keys = entries.map { it.second.key }
-    var dragFrom by remember(keys) { mutableIntStateOf(-1) }
-    var dragOffset by remember(keys) { mutableFloatStateOf(0f) }
-    var pointerY by remember(keys) { mutableFloatStateOf(0f) }
-    var settling by remember { mutableStateOf(false) }
-    LaunchedEffect(settling) { if(settling) { delay(200);settling=false } }
-    val latestAllowed by rememberUpdatedState(reorderableKeys)
-    val latestReorder by rememberUpdatedState(onReorder)
-    // Keep the row under the finger while a long playlist scrolls at either edge.
-    LaunchedEffect(dragFrom, keys) {
-        while(dragFrom>=0) {
-            delay(16)
-            if(dragFrom<0) break
-            val end=listState.layoutInfo.viewportEndOffset
-            val first=order.indexOfFirst { latestAllowed==null || it.second.key in latestAllowed!! }.takeIf{it>=0} ?: dragFrom
-            val last=order.indexOfLast { latestAllowed==null || it.second.key in latestAllowed!! }.takeIf{it>=0} ?: dragFrom
-            val minimum=(first-dragFrom)*rowPx;val maximum=(last-dragFrom)*rowPx
-            val speed=when {
-                pointerY<rowPx && listState.canScrollBackward && dragOffset>minimum->-rowPx/8f
-                pointerY>end-rowPx && listState.canScrollForward && dragOffset<maximum->rowPx/8f
-                else->0f
-            }
-            if(speed!=0f) dragOffset=(dragOffset+listState.scrollBy(speed)).coerceIn(minimum,maximum)
-        }
-    }
-    val dragTarget = if (dragFrom < 0) -1 else (dragFrom + (dragOffset / rowPx).roundToInt()).coerceIn(0, (order.size - 1).coerceAtLeast(0))
-
-    LazyColumn(modifier.testTag("queue_list"), state=listState, contentPadding = PaddingValues(bottom = 24.dp)) {
-        itemsIndexed(entries, key = { _, (_, e) -> e.key }) { pos, (idx, entry) ->
-            val container=LocalPinnableContainer.current
-            var pin by remember(entry.key) { mutableStateOf<PinnableContainer.PinnedHandle?>(null) }
-            DisposableEffect(entry.key) { onDispose { pin?.release();pin=null } }
-            val isDragged = pos == dragFrom
-            val shift = when {
-                dragFrom < 0 || isDragged -> 0f
-                dragFrom < dragTarget && pos in (dragFrom + 1)..dragTarget -> -rowPx
-                dragTarget < dragFrom && pos in dragTarget until dragFrom -> rowPx
-                else -> 0f
-            }
-            // Animate absolute row coordinates only during a manual gesture.
-            // On commit, the new layout position already equals the preview;
-            // subtracting it avoids applying the movement twice.
-            val absoluteY by animateFloatAsState(pos*rowPx+(if(isDragged) dragOffset else shift),
-                if(isDragged || (dragFrom<0 && !settling)) snap() else tween(160),label="manual_row")
-            QueueRow(
-                entry = entry,
-                height = rowHeight,
-                dragging = isDragged,
-                current = entry.key==currentKey,
-                showRemove = showRemove,
-                playable = playable,
-                modifier = Modifier
-                    .zIndex(if (isDragged) 1f else 0f)
-                    .graphicsLayer {
-                        translationY = absoluteY-pos*rowPx
-                        shadowElevation = if (isDragged) 18f else 0f
-                    }.testTag("queue_row_${entry.key}"),
-                onClick = { onJump(idx) },
-                onLongClick = if(!playable || (reorderableKeys!=null && entry.key !in reorderableKeys)) null else ({
-                    if (pos > 0) {
-                        haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-                        val first=entries.indexOfFirst { reorderableKeys==null || it.second.key in reorderableKeys }
-                        if(first>=0 && pos!=first) onReorder(pos, first, keys)
-                    }
-                    Unit
-                }),
-                onRemove = { onRemove(idx) },
-                handle = Modifier.testTag("queue_grip_${entry.key}").pointerInput(entry.key, keys) {
-                    detectDragGesturesAfterLongPress(
-                        onDragStart = {
-                            pin?.release();pin=container?.pin()
-                            dragFrom = pos
-                            settling = false
-                            dragOffset = 0f
-                            pointerY=(listState.layoutInfo.visibleItemsInfo.firstOrNull{it.key==entry.key}?.offset ?: 0)+rowPx/2f
-                            haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-                        },
-                        onDragEnd = {
-                            pin?.release();pin=null
-                            settling = true
-                            val from = dragFrom
-                            val to = (from + (dragOffset / rowPx).roundToInt()).coerceIn(0, order.lastIndex)
-                            if (from >= 0 && to != from && (latestAllowed==null ||
-                                (entries[from].second.key in latestAllowed!! && entries[to].second.key in latestAllowed!!))) latestReorder(from, to, keys)
-                            dragFrom = -1
-                            dragOffset = 0f
-                        },
-                        onDragCancel = {
-                            pin?.release();pin=null
-                            settling = true
-                            dragFrom = -1
-                            dragOffset = 0f
-                        },
-                    ) { change, amount ->
-                        change.consume()
-                        pointerY+=amount.y
-                        val before = (dragOffset / rowPx).roundToInt()
-                        val allowed=order.indices.filter{latestAllowed==null || order[it].second.key in latestAllowed!!}
-                        val min = ((allowed.firstOrNull() ?: pos)-pos) * rowPx
-                        val max = ((allowed.lastOrNull() ?: pos)-pos) * rowPx
-                        dragOffset = (dragOffset + amount.y).coerceIn(min, max)
-                        if ((dragOffset / rowPx).roundToInt() != before) {
-                            haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                        }
-                    }
-                },
-                showHandle = reorderableKeys==null || entry.key in reorderableKeys,
-            )
-        }
-        footer?.invoke(this)
-    }
+    QueueDragList(entries, modifier, onJump, onRemove, currentKey, reorderableKeys, listState, showRemove, playable, footer, onReorder)
 }
 
 @Composable
-private fun QueueRow(
+internal fun QueueRow(
     entry: QueueEntry,
     height: androidx.compose.ui.unit.Dp,
     dragging: Boolean,
