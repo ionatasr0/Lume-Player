@@ -64,6 +64,7 @@ fun CollectionScreen(
 ) {
     val nav = LocalNav.current
     val listState = rememberLazyListState()
+    val trackKeys = remember(tracks) { tracks.keysById { "track:${it.id}" } }
     val heroShift by remember { derivedStateOf { if (listState.firstVisibleItemIndex == 0) listState.firstVisibleItemScrollOffset else 2000 } }
 
     Box(Modifier.fillMaxSize().background(OndaColors.Bg)) {
@@ -133,7 +134,7 @@ fun CollectionScreen(
             if (tracks.isEmpty()) {
                 item { Text(emptyText, style = OndaType.Small, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(32.dp)) }
             }
-            itemsIndexed(tracks, key = { i, t -> "${t.id}-$i" }) { i, t ->
+            itemsIndexed(tracks, key = { i, _ -> trackKeys[i] }, contentType = { _, _ -> "track" }) { i, t ->
                 TrackRow(t, tracks, i, leading, trackExtraMenu(t), origin = title)
             }
             item { Spacer(Modifier.height(LocalBottomSpace.current)) }
