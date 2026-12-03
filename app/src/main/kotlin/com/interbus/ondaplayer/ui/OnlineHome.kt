@@ -46,12 +46,14 @@ import com.interbus.ondaplayer.data.OnlineStore
 import com.interbus.ondaplayer.flow.OnlineForYou
 import com.interbus.ondaplayer.playback.CoverRef
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.derivedStateOf
 import com.interbus.ondaplayer.online.CatalogKind
-import com.interbus.ondaplayer.online.CatalogSection
 import com.interbus.ondaplayer.online.OnlineHomeFeed
 import com.interbus.ondaplayer.online.OnlineTrack
 import com.interbus.ondaplayer.playback.Playback
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /**
  * Home do Onda Online: descoberta de verdade, na linguagem do Onda.
@@ -64,24 +66,27 @@ fun OnlineHomeScreen() {
     val nav = LocalNav.current
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val online by OnlineStore.data.collectAsState()
+    val data by OnlineStore.data.collectAsState()
     val feedState by OnlineHomeFeed.state.collectAsState()
     val forYouState by OnlineForYou.state.collectAsState()
-    val nowOnline = Playback.now?.onlineId
-    // Derivados do armazenamento: recalculados só quando os dados mudam, não a cada recomposição.
-    val resume = remember(online.resume, online.tracks) { online.resume?.let { r -> online.track(r.videoId)?.let { it to r.positionMs } } }
-    val recent = remember(online.recent, online.tracks) { online.recentTracks.take(20) }
-    val favorites = remember(online.favorites, online.tracks) { online.favoriteTracks.take(20) }
-    val artists = remember(online.playCounts, online.favorites, online.tracks) { online.topArtists() }
-    val collections = remember(online.collections) { online.collections.take(16) }
+    val nowOnline by remember { derivedStateOf { Playback.now?.onlineId } }
+    val resume = remember(data.resume, data.tracks, nowOnline) {
+        data.resume?.takeUnless { it.videoId == nowOnline }?.let { r ->
+            data.track(r.videoId)?.let { it to r.positionMs }
+        }
+    }
+    val recent = remember(data.recent, data.tracks) { data.recentTracks.take(20) }
+    val favorites = remember(data.favorites, data.tracks) { data.favoriteTracks.take(20) }
+    val artists = remember(data.playCounts, data.favorites, data.tracks) { data.topArtists() }
+    val collections = remember(data.collections) { data.collections.take(16) }
     LaunchedEffect(Unit) {
-        OnlineHomeFeed.init(context)
+        withContext(Dispatchers.IO) { OnlineHomeFeed.init(context.applicationContext) }
         launch { OnlineHomeFeed.refresh() }
         launch { OnlineForYou.refresh() }
     }
     // Histórico novo (primeira música tocada) libera as seções pessoais.
-    LaunchedEffect(online.recent.isNotEmpty()) {
-        if (online.recent.isNotEmpty() && forYouState is OnlineForYou.State.NotEnoughHistory) OnlineForYou.refresh(force = true)
+    LaunchedEffect(data.recent.isNotEmpty()) {
+        if (data.recent.isNotEmpty() && forYouState is OnlineForYou.State.NotEnoughHistory) OnlineForYou.refresh(force = true)
     }
     val refreshAll: () -> Unit = {
         scope.launch { OnlineHomeFeed.refresh(force = true) }
@@ -104,12 +109,11 @@ fun OnlineHomeScreen() {
         }
 
         // ── Continuar ouvindo ──
-        val showResume = resume != null && nowOnline != resume.first.videoId
-        if (showResume || collections.isNotEmpty()) {
+        if (resume != null || collections.isNotEmpty()) {
             item(key = "continue") {
                 Column(Modifier.enter(2)) {
                     OnlineSectionHeader("Continuar ouvindo")
-                    if (showResume) ContinueOnlineCard(resume!!.first, resume.second)
+                    resume?.let { (track, position) -> ContinueOnlineCard(track, position) }
                     if (collections.isNotEmpty()) CollectionCarousel(collections.take(8), Modifier.padding(top = 14.dp))
                 }
             }
@@ -123,7 +127,7 @@ fun OnlineHomeScreen() {
                     OnlineTrackShelf(picks.forYou, "Feitas para sua Onda", large = true)
                 }
             }
-            forYouState is OnlineForYou.State.Loading || (forYouState is OnlineForYou.State.Idle && online.recent.isNotEmpty()) -> item(key = "foryou_loading") {
+            forYouState is OnlineForYou.State.Loading || (forYouState is OnlineForYou.State.Idle && data.recent.isNotEmpty()) -> item(key = "foryou_loading") {
                 Column { OnlineSectionHeader("Feitas para sua Onda"); ShelfSkeleton(large = true) }
             }
             forYouState is OnlineForYou.State.Error -> item(key = "foryou_error") {
@@ -192,16 +196,13 @@ fun OnlineHomeScreen() {
                     OnlineSectionHeader(section.title, if (section.browseId != null) "Ver mais" else null) {
                         section.browseId?.let { nav.open(Route.OnlineBrowse(it, CatalogKind.PLAYLIST.name, section.title)) }
                     }
-                    when (OnlineHomeFeed.dominantKind(section)) {
+                    val kind = remember(section) { OnlineHomeFeed.dominantKind(section) }
+                    when (kind) {
                         CatalogKind.SONG -> {
                             val tracks = remember(section) { section.items.mapNotNull { it.toTrack() } }
                             OnlineTrackShelf(tracks, section.title)
                         }
-                        else -> LazyRow(contentPadding = PaddingValues(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.padding(top = 14.dp)) {
-                            items(section.items, key = { "${it.kind}:${it.id}" }) { entry ->
-                                OnlineTile(entry, Modifier.width(if (entry.kind == CatalogKind.ARTIST) 112.dp else 132.dp)) { nav.openCatalogItem(entry) }
-                            }
-                        }
+                        else -> OnlineCatalogShelf(section.items, Modifier.padding(top = 14.dp), narrowArtists = true)
                     }
                 }
             }
@@ -358,8 +359,9 @@ internal fun OnlineSectionHeader(title: String, action: String? = null, subtitle
 @Composable
 internal fun OnlineTrackShelf(tracks: List<OnlineTrack>, origin: String, large: Boolean = false) {
     val size = if (large) 148.dp else 112.dp
+    val trackKeys = remember(tracks) { tracks.keysById { "track:${it.videoId}" } }
     LazyRow(contentPadding = PaddingValues(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.padding(top = 14.dp)) {
-        itemsIndexed(tracks, key = { _, t -> t.videoId }) { index, t ->
+        itemsIndexed(tracks, key = { i, _ -> trackKeys[i] }) { index, t ->
             Column(Modifier.width(size).clickable { Playback.playOnline(tracks, index, from = origin) }) {
                 Cover(t.coverRef(), Modifier.size(size), RoundedCornerShape(18.dp), large = large)
                 Text(t.title, style = OndaType.Body, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 10.dp))
@@ -407,8 +409,8 @@ fun OnlineLibraryScreen(initialTab: Int = 0) {
     val nav = LocalNav.current
     val online by OnlineStore.data.collectAsState()
     var tab by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(initialTab) }
-    val favorites = online.favoriteTracks
-    val recent = online.recentTracks
+    val favorites = remember(online.favorites, online.tracks) { online.favoriteTracks }
+    val recent = remember(online.recent, online.tracks) { online.recentTracks }
     Column(Modifier.fillMaxSize().statusBarsPadding()) {
         BackHeader("Biblioteca online", nav.back)
         Row(Modifier.padding(start = 20.dp, top = 14.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -417,25 +419,27 @@ fun OnlineLibraryScreen(initialTab: Int = 0) {
         }
         val list = if (tab == 0) favorites else recent
         val origin = if (tab == 0) "Favoritas online" else "Histórico online"
-        LazyColumn(Modifier.fillMaxSize().padding(top = 10.dp)) {
-            if (list.isNotEmpty()) {
-                item("actions") {
-                    Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        PillButton("Tocar", OndaIcons.Play, { Playback.playOnline(list, 0, from = origin) }, height = 44.dp)
-                        PillButton("Aleatório", OndaIcons.Shuffle, { Playback.playOnline(list, shuffle = true, from = origin) }, background = Color(0x1AFFFFFF), content = OndaColors.Text, height = 44.dp)
-                        if (tab == 1) PillButton("Limpar", null, { OnlineStore.clearHistory() }, background = Color.Transparent, content = OndaColors.Muted, height = 44.dp)
+        androidx.compose.runtime.key(tab) {
+            LazyColumn(Modifier.fillMaxSize().padding(top = 10.dp)) {
+                if (list.isNotEmpty()) {
+                    item("actions") {
+                        Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            PillButton("Tocar", OndaIcons.Play, { Playback.playOnline(list, 0, from = origin) }, height = 44.dp)
+                            PillButton("Aleatório", OndaIcons.Shuffle, { Playback.playOnline(list, shuffle = true, from = origin) }, background = Color(0x1AFFFFFF), content = OndaColors.Text, height = 44.dp)
+                            if (tab == 1) PillButton("Limpar", null, { OnlineStore.clearHistory() }, background = Color.Transparent, content = OndaColors.Muted, height = 44.dp)
+                        }
+                    }
+                    itemsIndexed(list, key = { _, t -> t.videoId }) { i, t -> OnlineRow(t, list, i, origin) }
+                } else {
+                    item("empty") {
+                        Text(
+                            if (tab == 0) "Toque no coração de uma música online para guardá-la aqui." else "O que você ouvir online aparece aqui.",
+                            style = OndaType.Small, modifier = Modifier.padding(24.dp),
+                        )
                     }
                 }
-                itemsIndexed(list, key = { _, t -> t.videoId }) { i, t -> OnlineRow(t, list, i, origin) }
-            } else {
-                item("empty") {
-                    Text(
-                        if (tab == 0) "Toque no coração de uma música online para guardá-la aqui." else "O que você ouvir online aparece aqui.",
-                        style = OndaType.Small, modifier = Modifier.padding(24.dp),
-                    )
-                }
+                item { Spacer(Modifier.height(LocalBottomSpace.current)) }
             }
-            item { Spacer(Modifier.height(LocalBottomSpace.current)) }
         }
     }
 }

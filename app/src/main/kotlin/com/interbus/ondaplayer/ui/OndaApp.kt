@@ -39,12 +39,15 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -57,7 +60,15 @@ import com.interbus.ondaplayer.data.LibraryState
 import com.interbus.ondaplayer.data.OndaSettings
 import com.interbus.ondaplayer.data.OndaTab
 import com.interbus.ondaplayer.data.UserStore
+import com.interbus.ondaplayer.online.CatalogState
 import com.interbus.ondaplayer.playback.Playback
+
+private data class ScreenEntry(
+    val id: Int,
+    val route: Route,
+    val search: CatalogState? = null,
+    val browse: OnlineBrowseState? = null,
+)
 
 @Composable
 fun OndaApp(onRequestPermission: () -> Unit) {
@@ -66,7 +77,33 @@ fun OndaApp(onRequestPermission: () -> Unit) {
     val tabsCfg by OndaSettings.tabs.collectAsState()
 
     var chosenTab by rememberSaveable { mutableStateOf(OndaTab.Inicio) }
-    val stack = remember { mutableStateListOf<Route>() }
+    val stack = remember { mutableStateListOf<ScreenEntry>() }
+    val screenState = rememberSaveableStateHolder()
+    var nextEntryId by rememberSaveable { mutableStateOf(0) }
+    val catalogScope = rememberCoroutineScope()
+    val tabSearch = remember { CatalogState(catalogScope) }
+    DisposableEffect(tabSearch) {
+        onDispose {
+            tabSearch.close()
+            stack.forEach { it.search?.close() }
+        }
+    }
+    fun newEntry(route: Route) = ScreenEntry(
+        nextEntryId++, route,
+        search = if (route is Route.OnlineSearch) CatalogState(catalogScope) else null,
+        browse = if (route is Route.OnlineBrowse) OnlineBrowseState() else null,
+    )
+    fun release(entry: ScreenEntry) {
+        screenState.removeState(entry.id)
+        entry.search?.close()
+    }
+    fun pop() {
+        if (stack.isNotEmpty()) release(stack.removeAt(stack.lastIndex))
+    }
+    fun clearStack() {
+        stack.forEach(::release)
+        stack.clear()
+    }
     var playerOpen by rememberSaveable { mutableStateOf(false) }
     var queueOpen by rememberSaveable { mutableStateOf(false) }
     val queueListState=rememberLazyListState()
@@ -82,16 +119,22 @@ fun OndaApp(onRequestPermission: () -> Unit) {
 
     androidx.compose.runtime.LaunchedEffect(Unit) {
         com.interbus.ondaplayer.files.LibraryFileOperations.changes.collect { change ->
-            val updated=stack.mapNotNull { route ->
-                when(route) {
+            val updated = stack.mapNotNull { entry ->
+                val route = entry.route
+                val next = when(route) {
                     is Route.FolderR -> change.folder?.let { (old,new) ->
                         if(route.path==old || route.path.startsWith(old+"/")) Route.FolderR(new+route.path.removePrefix(old)) else route
                     } ?: route
                     is Route.Mix -> if(route.trackId in change.deleted) null else Route.Mix(change.mapping[route.trackId] ?: route.trackId)
                     else -> route
                 }
+                if (next == route) entry else {
+                    release(entry)
+                    next?.let(::newEntry)
+                }
             }
-            stack.clear();stack.addAll(updated)
+            stack.clear()
+            stack.addAll(updated)
         }
     }
 
@@ -103,12 +146,12 @@ fun OndaApp(onRequestPermission: () -> Unit) {
             open = { r ->
                 playerOpen = false
                 queueOpen = false
-                if (stack.lastOrNull() != r) stack.add(r)
+                if (stack.lastOrNull()?.route != r) stack.add(newEntry(r))
             },
-            back = { if (stack.isNotEmpty()) stack.removeAt(stack.lastIndex) },
+            back = ::pop,
             openPlayer = { playerOpen = true },
             openTab = { t ->
-                stack.clear()
+                clearStack()
                 chosenTab = t
             },
             openQueue = { queueOpen = true },
@@ -143,7 +186,7 @@ fun OndaApp(onRequestPermission: () -> Unit) {
         when {
             queueOpen -> queueOpen = false
             playerOpen -> playerOpen = false
-            stack.isNotEmpty() -> stack.removeAt(stack.lastIndex)
+            stack.isNotEmpty() -> pop()
             else -> chosenTab = OndaTab.Inicio
         }
     }
@@ -166,7 +209,8 @@ fun OndaApp(onRequestPermission: () -> Unit) {
     }
 
     val hasMusic = Playback.now != null
-    val top = stack.lastOrNull()
+    val topEntry = stack.lastOrNull()
+    val top = topEntry?.route
     val showNav = top !is Route.Labs && top !is Route.Mix && top !is Route.NavSettings && top !is Route.Search &&
         top !is Route.Settings && top !is Route.LyricsSettings && top !is Route.SettingsPage &&
         top !is Route.PlaylistOrder && top !is Route.NewPlaylist && top !is Route.OnlineSearch && top !is Route.Login
@@ -202,7 +246,7 @@ fun OndaApp(onRequestPermission: () -> Unit) {
                     Modifier.fillMaxSize().then(if (landscape) Modifier.windowInsetsPadding(sideInsets).padding(start = railSpace) else Modifier),
                 ) {
                     val lib = s.library
-                    val screenKey: Any = top ?: tab
+                    val screenKey: Any = topEntry ?: tab
                     AnimatedContent(
                         targetState = screenKey,
                         transitionSpec = {
@@ -210,45 +254,48 @@ fun OndaApp(onRequestPermission: () -> Unit) {
                             val to = targetState
                             when {
                                 // Abrindo álbum, pasta, Labs…: a tela vem de leve, crescendo e aparecendo.
-                                to is Route -> (fadeIn(tween(260)) + scaleIn(OndaMotion.soft(), initialScale = 0.94f) +
+                                to is ScreenEntry -> (fadeIn(tween(260)) + scaleIn(OndaMotion.soft(), initialScale = 0.94f) +
                                     slideInVertically(OndaMotion.soft()) { it / 14 }) togetherWith
                                     (fadeOut(tween(180)) + scaleOut(tween(220), targetScale = 0.97f))
                                 // Voltando: a tela atual encolhe e some, a de baixo reaparece.
-                                from is Route -> (fadeIn(tween(240)) + scaleIn(OndaMotion.soft(), initialScale = 0.97f)) togetherWith
+                                from is ScreenEntry -> (fadeIn(tween(240)) + scaleIn(OndaMotion.soft(), initialScale = 0.97f)) togetherWith
                                     (fadeOut(tween(200)) + scaleOut(tween(240), targetScale = 0.94f) + slideOutVertically(tween(240)) { it / 14 })
                                 // Entre abas: rápido, com um leve deslize.
                                 else -> (fadeIn(tween(200)) + slideInVertically(OndaMotion.snappy()) { it / 30 }) togetherWith fadeOut(tween(90))
-                            }.apply { targetContentZIndex = if (to is Route) 1f else 0f }
+                            }.apply { targetContentZIndex = if (to is ScreenEntry) 1f else 0f }
                         },
                         label = "screen",
                         modifier = Modifier.fillMaxSize(),
-                    ) { key ->
-                        when (key) {
-                            is Route.AlbumR -> AlbumDetail(lib, key.id)
-                            is Route.ArtistR -> ArtistDetail(lib, key.name)
-                            is Route.FolderR -> FolderDetail(lib, user, key.path)
-                            is Route.PlaylistR -> PlaylistDetail(lib, user, key.key)
-                            is Route.PlaylistOrder -> PlaylistOrderScreen(lib,user,key.id)
-                            is Route.Mix -> lib.byId[key.trackId]?.let { OndaMixScreen(it) }
-                            Route.Labs -> LabsScreen()
-                            Route.NavSettings -> NavSettingsScreen()
-                            Route.Settings -> SettingsHomeScreen()
-                            Route.LyricsSettings -> LyricsSettingsScreen()
-                            is Route.SettingsPage -> SettingsPageScreen(key.page)
-                            Route.Search -> SearchScreen(lib)
-                            Route.NewPlaylist -> NewPlaylistScreen(lib)
-                            is Route.OnlineSearch -> OnlineSearchScreen(key.query)
-                            is Route.OnlineBrowse -> OnlineBrowseScreen(key)
-                            Route.OnlineLibrary -> OnlineLibraryScreen()
-                            Route.OnlineHistory -> OnlineLibraryScreen(initialTab = 1)
-                            Route.Login -> LoginScreen()
-                            is Route.OndaPlaylist -> OndaPlaylistScreen(key.id)
-                            is Route.AccountCollection -> AccountCollectionScreen(key.id, key.title)
-                            OndaTab.Inicio -> OnlineHomeScreen()
-                            OndaTab.Buscar -> OnlineSearchScreen(asTab = true)
-                            OndaTab.Biblioteca -> MaxLibraryScreen()
-                            OndaTab.Aparelho -> DeviceHubScreen(lib, user, needsPermission = needsPermission, loading = libState is LibraryState.Loading, onRequestPermission = onRequestPermission)
-                            else -> Unit
+                    ) { entry ->
+                        val route = entry as? ScreenEntry
+                        screenState.SaveableStateProvider(route?.id ?: (entry as OndaTab).name) {
+                            when (val key = route?.route ?: entry) {
+                                is Route.AlbumR -> AlbumDetail(lib, key.id)
+                                is Route.ArtistR -> ArtistDetail(lib, key.name)
+                                is Route.FolderR -> FolderDetail(lib, user, key.path)
+                                is Route.PlaylistR -> PlaylistDetail(lib, user, key.key)
+                                is Route.PlaylistOrder -> PlaylistOrderScreen(lib,user,key.id)
+                                is Route.Mix -> lib.byId[key.trackId]?.let { OndaMixScreen(it) }
+                                Route.Labs -> LabsScreen()
+                                Route.NavSettings -> NavSettingsScreen()
+                                Route.Settings -> SettingsHomeScreen()
+                                Route.LyricsSettings -> LyricsSettingsScreen()
+                                is Route.SettingsPage -> SettingsPageScreen(key.page)
+                                Route.Search -> SearchScreen(lib)
+                                Route.NewPlaylist -> NewPlaylistScreen(lib)
+                                is Route.OnlineSearch -> OnlineSearchScreen(key.query, retainedState = requireNotNull(route?.search))
+                                is Route.OnlineBrowse -> OnlineBrowseScreen(key, requireNotNull(route?.browse))
+                                Route.OnlineLibrary -> OnlineLibraryScreen()
+                                Route.OnlineHistory -> OnlineLibraryScreen(initialTab = 1)
+                                Route.Login -> LoginScreen()
+                                is Route.OndaPlaylist -> OndaPlaylistScreen(key.id)
+                                is Route.AccountCollection -> AccountCollectionScreen(key.id, key.title)
+                                OndaTab.Inicio -> OnlineHomeScreen()
+                                OndaTab.Buscar -> OnlineSearchScreen(asTab = true, retainedState = tabSearch)
+                                OndaTab.Biblioteca -> MaxLibraryScreen()
+                                OndaTab.Aparelho -> DeviceHubScreen(lib, user, needsPermission = needsPermission, loading = libState is LibraryState.Loading, onRequestPermission = onRequestPermission)
+                                else -> Unit
+                            }
                         }
                     }
                 }
@@ -264,7 +311,7 @@ fun OndaApp(onRequestPermission: () -> Unit) {
                 if (showNav) {
                     GlassNavRail(
                         tabsCfg.visible, if (top == null) tab else null,
-                        { t -> stack.clear(); chosenTab = t },
+                        { t -> clearStack(); chosenTab = t },
                         Modifier.align(Alignment.CenterStart).windowInsetsPadding(sideInsets).padding(start = 12.dp),
                     )
                 }
@@ -299,7 +346,7 @@ fun OndaApp(onRequestPermission: () -> Unit) {
                 }
                 if (showNav) {
                     GlassNavBar(tabsCfg.visible, if (top == null) tab else null, { t ->
-                        stack.clear()
+                        clearStack()
                         chosenTab = t
                     })
                 }

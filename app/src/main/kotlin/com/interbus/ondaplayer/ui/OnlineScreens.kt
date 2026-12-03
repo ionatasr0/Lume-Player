@@ -22,7 +22,6 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
@@ -79,6 +78,8 @@ import com.interbus.ondaplayer.online.OnlineTrack
 import com.interbus.ondaplayer.playback.CoverRef
 import com.interbus.ondaplayer.playback.Playback
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.launch
 
 // ───────────────────────── Peças compartilhadas ─────────────────────────
@@ -100,8 +101,11 @@ fun OnlineRow(
     onPlay: (List<OnlineTrack>, Int) -> Unit = { q, i -> Playback.playOnline(q, i, from = origin) },
 ) {
     val nav = LocalNav.current
-    val now = Playback.now
-    val playing = now?.onlineId == track.videoId
+    val playing by remember(track.videoId) {
+        derivedStateOf(androidx.compose.runtime.structuralEqualityPolicy()) {
+            Playback.now?.onlineId == track.videoId
+        }
+    }
     val titleColor by animateColorAsState(if (playing) OndaColors.Accent else OndaColors.Text, label = "onlineRowTitle")
     val rowBg by animateColorAsState(if (playing) Color(0x14FFFFFF) else Color.Transparent, label = "onlineRowBg")
     Row(
@@ -169,6 +173,19 @@ internal fun OnlineTile(item: CatalogItem, modifier: Modifier = Modifier, onClic
         Text(item.title, style = OndaType.Body, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 10.dp))
         val sub = item.description.ifBlank { item.kind.label }
         Text(sub, style = OndaType.Small, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    }
+}
+
+@Composable
+internal fun OnlineCatalogShelf(entries: List<CatalogItem>, modifier: Modifier = Modifier, narrowArtists: Boolean = false) {
+    val nav = LocalNav.current
+    val keys = remember(entries) { entries.keysById { "${it.kind}:${it.id}" } }
+    LazyRow(contentPadding = PaddingValues(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = modifier) {
+        itemsIndexed(entries, key = { index, _ -> keys[index] }, contentType = { _, entry -> entry.kind }) { _, entry ->
+            OnlineTile(entry, Modifier.width(if (narrowArtists && entry.kind == CatalogKind.ARTIST) 112.dp else 132.dp)) {
+                nav.openCatalogItem(entry)
+            }
+        }
     }
 }
 
@@ -240,26 +257,50 @@ internal fun OnlineSearchScreen(
     catalog: () -> CatalogSource = { OnlineCatalog.handle() },
     // Resultado de busca não é uma playlist: toca só a música escolhida, e o Onda Flow continua
     // com músicas parecidas. Antes, os ~20 resultados entravam na fila como escolhas do usuário.
-    onPlaySong: (List<OnlineTrack>, Int) -> Unit = { q, i -> q.getOrNull(i)?.let { Playback.playOnline(listOf(it), 0, from = "Busca online") } },
+    onPlaySong: (List<OnlineTrack>, Int) -> Unit = ::playSearchResult,
+) = OnlineSearchContent(initialQuery, asTab, catalog, null, onPlaySong)
+
+@Composable
+internal fun OnlineSearchScreen(initialQuery: String = "", asTab: Boolean = false, retainedState: CatalogState) =
+    OnlineSearchContent(initialQuery, asTab, { OnlineCatalog.handle() }, retainedState, ::playSearchResult)
+
+private fun playSearchResult(queue: List<OnlineTrack>, index: Int) {
+    queue.getOrNull(index)?.let { Playback.playOnline(listOf(it), 0, from = "Busca online") }
+}
+
+@Composable
+private fun OnlineSearchContent(
+    initialQuery: String,
+    asTab: Boolean,
+    catalog: () -> CatalogSource,
+    retainedState: CatalogState?,
+    onPlaySong: (List<OnlineTrack>, Int) -> Unit,
 ) {
     val nav = LocalNav.current
     val scope = rememberCoroutineScope()
-    val state = remember { CatalogState(scope, catalog) }
-    DisposableEffect(state) { onDispose { state.close() } }
+    val state = retainedState ?: remember { CatalogState(scope, catalog) }
+    if (retainedState == null) {
+        DisposableEffect(state) { onDispose { state.close() } }
+    }
     var query by rememberSaveable { mutableStateOf(initialQuery) }
     val focus = remember { FocusRequester() }
     val focusManager = LocalFocusManager.current
-    LaunchedEffect(Unit) {
-        if (initialQuery.isNotBlank()) state.search(initialQuery) else if (!asTab) runCatching { focus.requestFocus() }
+    var opened by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(state) {
+        if (!state.searched && initialQuery.isNotBlank()) state.search(initialQuery)
+        else if (!opened && !asTab) runCatching { focus.requestFocus() }
+        opened = true
     }
     val submit = {
         val link = com.interbus.ondaplayer.online.YouTubeSelection.parse(query)
         focusManager.clearFocus()
         if (link != null) Playback.pendingOnlineLink = query.trim() else state.search(query)
     }
-    val songs = state.page.items.filter { it.kind == CatalogKind.SONG }
-    val songQueue = remember(state.page.items) { songs.mapNotNull { it.toTrack() } }
-    val others = state.page.items.filter { it.kind != CatalogKind.SONG }
+    val entries = state.page.items
+    val songQueue = remember(entries) { entries.mapNotNull { it.toTrack() } }
+    val others = remember(entries) { entries.filter { it.kind != CatalogKind.SONG } }
+    val songKeys = remember(songQueue) { songQueue.keysById { "track:${it.videoId}" } }
+    val otherKeys = remember(others) { others.keysById { "${it.kind}:${it.id}" } }
 
     Column(Modifier.fillMaxSize().statusBarsPadding().imePadding()) {
         Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -291,11 +332,11 @@ internal fun OnlineSearchScreen(
             }
             if (others.isNotEmpty()) {
                 item("othersLabel") { SectionLabel(if (state.filter == CatalogFilter.ALL) "Álbuns, artistas e playlists" else state.filter.label, Modifier.padding(start = 20.dp, top = 16.dp, bottom = 6.dp)) }
-                itemsIndexed(others, key = { _, it -> "${it.kind}:${it.id}" }) { i, item -> OnlineItemRow(item, i) { nav.openCatalogItem(item) } }
+                itemsIndexed(others, key = { i, _ -> otherKeys[i] }, contentType = { _, entry -> entry.kind }) { i, item -> OnlineItemRow(item, i) { nav.openCatalogItem(item) } }
             }
-            if (songs.isNotEmpty()) {
+            if (songQueue.isNotEmpty()) {
                 if (others.isNotEmpty()) item("songsLabel") { SectionLabel("Músicas", Modifier.padding(start = 20.dp, top = 16.dp, bottom = 6.dp)) }
-                itemsIndexed(songQueue, key = { _, t -> t.videoId }) { i, t -> OnlineRow(t, songQueue, i, "Busca online", onPlay = onPlaySong) }
+                itemsIndexed(songQueue, key = { i, _ -> songKeys[i] }, contentType = { _, _ -> CatalogKind.SONG }) { i, t -> OnlineRow(t, songQueue, i, "Busca online", onPlay = onPlaySong) }
             }
             if (state.page.continuation != null && state.error == null) {
                 item("more") {
@@ -311,31 +352,61 @@ internal fun OnlineSearchScreen(
 
 // ───────────────────────── Álbum · Artista · Playlist ─────────────────────────
 
+private class BrowseContent(val page: CatalogPage) {
+    val tracks = page.items.mapNotNull { it.toTrack() }
+    val trackKeys = tracks.keysById { "track:${it.videoId}" }
+    val durationMs = tracks.sumOf { it.durationMs }
+    val shelves = page.sections.mapNotNull { section ->
+        val items = section.items.filter { it.kind != CatalogKind.SONG }
+        section.copy(items = items).takeIf { items.isNotEmpty() }
+    }
+    val shelfKeys = shelves.keysById { "shelf:${it.browseId ?: it.title}" }
+}
+
+internal class OnlineBrowseState {
+    private var content by mutableStateOf<BrowseContent?>(null)
+    val page get() = content?.page
+    val tracks get() = content?.tracks.orEmpty()
+    val trackKeys get() = content?.trackKeys.orEmpty()
+    val durationMs get() = content?.durationMs ?: 0L
+    val shelves get() = content?.shelves.orEmpty()
+    val shelfKeys get() = content?.shelfKeys.orEmpty()
+
+    suspend fun show(page: CatalogPage) {
+        content = withContext(Dispatchers.Default) { BrowseContent(page) }
+    }
+}
+
 /** Página de uma coleção do catálogo: a capa se dissolve no fundo, como no álbum local. */
 @Composable
-fun OnlineBrowseScreen(route: Route.OnlineBrowse) {
+fun OnlineBrowseScreen(route: Route.OnlineBrowse) =
+    OnlineBrowseScreen(route, remember(route.id) { OnlineBrowseState() })
+
+@Composable
+internal fun OnlineBrowseScreen(route: Route.OnlineBrowse, state: OnlineBrowseState) {
     val nav = LocalNav.current
     val landscape = LocalLandscape.current
-    var page by remember(route.id) { mutableStateOf<CatalogPage?>(null) }
-    var loading by remember(route.id) { mutableStateOf(true) }
+    var loading by remember(route.id) { mutableStateOf(state.page == null) }
     var error by remember(route.id) { mutableStateOf<String?>(null) }
     var attempt by remember(route.id) { mutableStateOf(0) }
     val scope = rememberCoroutineScope()
     LaunchedEffect(route.id, attempt) {
-        loading = true; error = null
+        if (state.page != null && attempt == 0) return@LaunchedEffect
+        loading = true
+        error = null
         try {
-            page = OnlineCatalog.browse(route.id).also { loaded ->
-                // Volta a ela pela Home ("Continuar ouvindo" / "Álbuns e playlists").
-                if (route.kind != CatalogKind.SONG.name && !route.id.startsWith("FE")) {
-                    val h = loaded.header
-                    OnlineStore.rememberCollection(com.interbus.ondaplayer.data.OnlineCollection(
-                        id = route.id, kind = route.kind,
-                        title = h?.title ?: route.title,
-                        subtitle = h?.subtitle?.ifBlank { null } ?: route.subtitle,
-                        artUrl = route.artUrl ?: h?.thumbnail,
-                        at = System.currentTimeMillis(),
-                    ))
-                }
+            val loaded = OnlineCatalog.browse(route.id)
+            state.show(loaded)
+            // Volta a ela pela Home ("Continuar ouvindo" / "Álbuns e playlists").
+            if (route.kind != CatalogKind.SONG.name && !route.id.startsWith("FE")) {
+                val h = loaded.header
+                OnlineStore.rememberCollection(com.interbus.ondaplayer.data.OnlineCollection(
+                    id = route.id, kind = route.kind,
+                    title = h?.title ?: route.title,
+                    subtitle = h?.subtitle?.ifBlank { null } ?: route.subtitle,
+                    artUrl = route.artUrl ?: h?.thumbnail,
+                    at = System.currentTimeMillis(),
+                ))
             }
         } catch (c: CancellationException) {
             throw c
@@ -344,23 +415,41 @@ fun OnlineBrowseScreen(route: Route.OnlineBrowse) {
         } finally { loading = false }
     }
     fun loadMore() {
-        val cursor = page?.continuation ?: return
+        val current = state.page ?: return
+        val cursor = current.continuation ?: return
         if (loading) return
         loading = true
         scope.launch {
             try {
                 val next = OnlineCatalog.browse(route.id, cursor)
-                page = page?.let { p -> p.copy(items = (p.items + next.items).distinctBy { it.kind to it.id }, continuation = next.continuation.takeIf { it != cursor }) }
-            } catch (c: CancellationException) { throw c } catch (_: Exception) { page = page?.copy(continuation = null) } finally { loading = false }
+                val merged = withContext(Dispatchers.Default) {
+                    val known = current.items.mapTo(HashSet()) { it.kind to it.id }
+                    current.copy(
+                        items = current.items + next.items.filter { known.add(it.kind to it.id) },
+                        continuation = next.continuation.takeIf { it != cursor },
+                    )
+                }
+                state.show(merged)
+            } catch (c: CancellationException) {
+                throw c
+            } catch (_: Exception) {
+                state.show(current.copy(continuation = null))
+            } finally {
+                loading = false
+            }
         }
     }
 
+    val page = state.page
     val header = page?.header
     val title = header?.title ?: route.title
     val subtitle = header?.subtitle?.ifBlank { null } ?: route.subtitle
     val art = route.artUrl ?: header?.thumbnail
-    val tracks = remember(page) { page?.items.orEmpty().mapNotNull { it.toTrack() } }
-    val shelves = page?.sections.orEmpty().filter { s -> s.items.any { it.kind != CatalogKind.SONG } }
+    val tracks = state.tracks
+    val shelves = state.shelves
+    val trackKeys = state.trackKeys
+    val shelfKeys = state.shelfKeys
+    val durationMs = state.durationMs
     val cover = CoverRef(0L, 0L, art)
     val listState = rememberLazyListState()
     val heroShift by remember { derivedStateOf { if (listState.firstVisibleItemIndex == 0) listState.firstVisibleItemScrollOffset else 2000 } }
@@ -389,7 +478,7 @@ fun OnlineBrowseScreen(route: Route.OnlineBrowse) {
                         val meta = listOfNotNull(
                             "Online",
                             tracks.takeIf { it.isNotEmpty() }?.let { plural(it.size, "música", "músicas") },
-                            tracks.sumOf { it.durationMs }.takeIf { it > 0 }?.let(::formatLong),
+                            durationMs.takeIf { it > 0 }?.let(::formatLong),
                         ).joinToString(" · ")
                         Text(meta, style = OndaType.Small.copy(color = Color(0xB8F4F3EE)), modifier = Modifier.padding(top = 4.dp))
                     }
@@ -408,15 +497,11 @@ fun OnlineBrowseScreen(route: Route.OnlineBrowse) {
             }
             if (loading && page == null) item("loading") { OnlineLoading(Modifier.padding(top = 24.dp)) }
             error?.let { e -> item("error") { OnlineError(e, { attempt++ }, Modifier.padding(top = 16.dp)) } }
-            shelves.forEach { shelf ->
-                item(key = "shelf:${shelf.title}") {
+            shelves.forEachIndexed { index, shelf ->
+                item(key = shelfKeys[index]) {
                     Column(Modifier.padding(bottom = 18.dp)) {
                         SectionLabel(shelf.title, Modifier.padding(horizontal = 20.dp))
-                        LazyRow(contentPadding = PaddingValues(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.padding(top = 12.dp)) {
-                            items(shelf.items.filter { it.kind != CatalogKind.SONG }, key = { "${it.kind}:${it.id}" }) { entry ->
-                                OnlineTile(entry, Modifier.width(132.dp)) { nav.openCatalogItem(entry) }
-                            }
-                        }
+                        OnlineCatalogShelf(shelf.items, Modifier.padding(top = 12.dp))
                     }
                 }
             }
@@ -424,7 +509,7 @@ fun OnlineBrowseScreen(route: Route.OnlineBrowse) {
             if (page != null && tracks.isEmpty() && shelves.isEmpty() && error == null && !loading) {
                 item("empty") { Text("Nada para tocar aqui.", style = OndaType.Small, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(32.dp)) }
             }
-            itemsIndexed(tracks, key = { i, t -> "${t.videoId}-$i" }) { i, t ->
+            itemsIndexed(tracks, key = { i, _ -> trackKeys[i] }, contentType = { _, _ -> CatalogKind.SONG }) { i, t ->
                 OnlineRow(t, tracks, i, title, if (route.kind == CatalogKind.ALBUM.name) TrackLeading.Number else TrackLeading.Cover)
             }
             if (page?.continuation != null && loading) item("more") { OnlineLoading() }

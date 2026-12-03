@@ -57,18 +57,23 @@ internal object OnlineHomeFeed {
             val sections = ArrayList<CatalogSection>()
             var continuation: String? = null
             var pages = 0
+            var partial: Feed? = null
             try {
                 do {
                     val page = if (source != null) source.browse(HOME, continuation) else OnlineCatalog.browse(HOME, continuation)
                     sections += page.sections.filter { it.items.isNotEmpty() && it.title.isNotBlank() }
                     val merged = Feed(sections.distinctBy { it.title }, System.currentTimeMillis())
-                    // Carregamento progressivo: a primeira página já vale como Home.
-                    if (merged.sections.isNotEmpty()) _state.value = State.Loading(merged)
+                    if (merged.sections.isNotEmpty()) {
+                        partial = merged
+                        // A abertura a frio mostra resultados progressivos. Uma atualização
+                        // mantém as prateleiras atuais até receber o feed completo.
+                        if (previous == null) _state.value = State.Loading(merged)
+                    }
                     continuation = page.continuation
                     pages++
                 } while (continuation != null && pages < MAX_PAGES)
-                val feed = Feed(sections.distinctBy { it.title }, System.currentTimeMillis())
-                if (feed.sections.isEmpty()) {
+                val feed = partial
+                if (feed == null) {
                     _state.value = State.Error("O catálogo não devolveu recomendações agora.", previous)
                 } else {
                     _state.value = State.Ready(feed)
@@ -78,8 +83,8 @@ internal object OnlineHomeFeed {
                 _state.value = previous?.let { State.Ready(it) } ?: State.Idle
                 throw cancelled
             } catch (failure: Exception) {
-                val partial = (_state.value as? State.Loading)?.feed?.takeIf { it.sections.isNotEmpty() && it !== previous }
-                _state.value = if (partial != null) State.Ready(partial).also { writeCache(partial) }
+                val initialFeed = partial.takeIf { previous == null }
+                _state.value = if (initialFeed != null) State.Ready(initialFeed).also { writeCache(initialFeed) }
                 else State.Error("Não foi possível carregar a Home online. Confira a conexão.", previous)
             }
         } finally {

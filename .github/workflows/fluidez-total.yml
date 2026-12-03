@@ -1,0 +1,48 @@
+name: Onda Fluidez Total
+
+on:
+  push:
+    branches:
+      - codex/fluidez-total-max
+      - codex/fluidez-total-padrao
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  android:
+    if: github.ref_name == 'codex/fluidez-total-max' || github.ref_name == 'codex/fluidez-total-padrao'
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    env:
+      ONDA_VARIANT: ${{ github.ref_name == 'codex/fluidez-total-max' && 'Max' || 'Padrao' }}
+      ONDA_SDK: ${{ github.ref_name == 'codex/fluidez-total-max' && '37' || '36' }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Instalar plataforma Android
+        run: sdkmanager "platforms;android-$ONDA_SDK"
+      - name: Compilar, testar e verificar lint
+        run: ./gradlew --no-daemon :app:testDebugUnitTest :app:lintDebug :app:assembleDebug
+      - name: Verificar assinatura e preparar APK
+        run: |
+          set -euo pipefail
+          apk="Onda-$ONDA_VARIANT-Fluidez-${GITHUB_SHA::7}.apk"
+          mkdir -p experimental
+          cp app/build/outputs/apk/debug/app-debug.apk "experimental/$apk"
+          apksigner="$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -n 1)"
+          "$apksigner" verify "experimental/$apk"
+          cd experimental
+          sha256sum "$apk" > "$apk.sha256"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Onda-${{ env.ONDA_VARIANT }}-Fluidez-${{ github.sha }}
+          path: experimental/
+          if-no-files-found: error

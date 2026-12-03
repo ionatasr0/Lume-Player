@@ -9,7 +9,10 @@ import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
@@ -31,11 +34,15 @@ object OndaMotion {
 fun Modifier.enter(index: Int = 0, key: Any? = Unit, distance: Int = 22): Modifier {
     // Ajustes › Aparência › Animação de entrada (e o modo leve) desligam a cascata.
     if (!OndaLook.animations) return this
+    // Itens lazy salvam este estado pela chave do item quando saem da área visível.
+    var entered by rememberSaveable(key) { mutableStateOf(false) }
+    if (entered) return this
     val progress = remember(key) { Animatable(0f) }
     val px = with(LocalDensity.current) { distance.dp.toPx() }
     LaunchedEffect(key) {
         delay(index.coerceIn(0, 10) * 38L)
         progress.animateTo(1f, OndaMotion.soft())
+        entered = true
     }
     return this.graphicsLayer {
         val p = progress.value
