@@ -4,6 +4,7 @@ name: Compilar APK
 
 on:
   push:
+    branches-ignore: [codex/fluidez-total-padrao]
   workflow_dispatch:
 
 permissions:
