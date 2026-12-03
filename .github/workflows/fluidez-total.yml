@@ -17,7 +17,6 @@ jobs:
     timeout-minutes: 35
     env:
       ONDA_VARIANT: ${{ github.ref_name == 'codex/fluidez-total-max' && 'Max' || 'Padrao' }}
-      ONDA_SDK: ${{ github.ref_name == 'codex/fluidez-total-max' && '37' || '36' }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -27,10 +26,8 @@ jobs:
           distribution: temurin
           java-version: '21'
       - uses: gradle/actions/setup-gradle@v4
-      - name: Instalar plataforma Android
-        run: sdkmanager "platforms;android-$ONDA_SDK"
       - name: Compilar, testar e verificar lint
-        run: ./gradlew --no-daemon :app:testDebugUnitTest :app:lintDebug :app:assembleDebug
+        run: bash gradlew --no-daemon :app:testDebugUnitTest :app:lintDebug :app:assembleDebug
       - name: Verificar assinatura e preparar APK
         run: |
           set -euo pipefail

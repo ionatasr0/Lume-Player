@@ -51,6 +51,7 @@ import com.interbus.ondaplayer.online.CatalogKind
 import com.interbus.ondaplayer.online.OnlineHomeFeed
 import com.interbus.ondaplayer.online.OnlineTrack
 import com.interbus.ondaplayer.playback.Playback
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -62,10 +63,11 @@ import kotlinx.coroutines.withContext
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun OnlineHomeScreen() {
+fun OnlineHomeScreen(refreshScope: CoroutineScope? = null) {
     val nav = LocalNav.current
     val context = LocalContext.current
-    val scope = rememberCoroutineScope()
+    val screenScope = rememberCoroutineScope()
+    val scope = refreshScope ?: screenScope
     val data by OnlineStore.data.collectAsState()
     val feedState by OnlineHomeFeed.state.collectAsState()
     val forYouState by OnlineForYou.state.collectAsState()
@@ -80,9 +82,11 @@ fun OnlineHomeScreen() {
     val artists = remember(data.playCounts, data.favorites, data.tracks) { data.topArtists() }
     val collections = remember(data.collections) { data.collections.take(16) }
     LaunchedEffect(Unit) {
-        withContext(Dispatchers.IO) { OnlineHomeFeed.init(context.applicationContext) }
-        launch { OnlineHomeFeed.refresh() }
-        launch { OnlineForYou.refresh() }
+        scope.launch {
+            withContext(Dispatchers.IO) { OnlineHomeFeed.init(context.applicationContext) }
+            launch { OnlineHomeFeed.refresh() }
+            launch { OnlineForYou.refresh() }
+        }
     }
     // Histórico novo (primeira música tocada) libera as seções pessoais.
     LaunchedEffect(data.recent.isNotEmpty()) {

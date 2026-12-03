@@ -80,8 +80,8 @@ fun OndaApp(onRequestPermission: () -> Unit) {
     val stack = remember { mutableStateListOf<ScreenEntry>() }
     val screenState = rememberSaveableStateHolder()
     var nextEntryId by rememberSaveable { mutableStateOf(0) }
-    val catalogScope = rememberCoroutineScope()
-    val tabSearch = remember { CatalogState(catalogScope) }
+    val onlineScope = rememberCoroutineScope()
+    val tabSearch = remember { CatalogState(onlineScope) }
     DisposableEffect(tabSearch) {
         onDispose {
             tabSearch.close()
@@ -90,7 +90,7 @@ fun OndaApp(onRequestPermission: () -> Unit) {
     }
     fun newEntry(route: Route) = ScreenEntry(
         nextEntryId++, route,
-        search = if (route is Route.OnlineSearch) CatalogState(catalogScope) else null,
+        search = if (route is Route.OnlineSearch) CatalogState(onlineScope) else null,
         browse = if (route is Route.OnlineBrowse) OnlineBrowseState() else null,
     )
     fun release(entry: ScreenEntry) {
@@ -290,7 +290,7 @@ fun OndaApp(onRequestPermission: () -> Unit) {
                                 Route.Login -> LoginScreen()
                                 is Route.OndaPlaylist -> OndaPlaylistScreen(key.id)
                                 is Route.AccountCollection -> AccountCollectionScreen(key.id, key.title)
-                                OndaTab.Inicio -> OnlineHomeScreen()
+                                OndaTab.Inicio -> OnlineHomeScreen(refreshScope = onlineScope)
                                 OndaTab.Buscar -> OnlineSearchScreen(asTab = true, retainedState = tabSearch)
                                 OndaTab.Biblioteca -> MaxLibraryScreen()
                                 OndaTab.Aparelho -> DeviceHubScreen(lib, user, needsPermission = needsPermission, loading = libState is LibraryState.Loading, onRequestPermission = onRequestPermission)
