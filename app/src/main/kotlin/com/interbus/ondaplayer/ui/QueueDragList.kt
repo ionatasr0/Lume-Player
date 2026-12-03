@@ -21,6 +21,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
@@ -33,9 +34,12 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.testTag as semanticsTestTag
 import androidx.compose.ui.unit.dp
 import com.interbus.ondaplayer.playback.QueueEntry
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collectLatest
 
 private class QueueDrag(
     val plan: QueueDragPlan,
@@ -138,18 +142,29 @@ internal fun QueueDragList(
     val active = drag?.takeIf { it.plan == plan }
     LaunchedEffect(active) {
         val gesture = active ?: return@LaunchedEffect
-        var previous = withFrameNanos { it }
-        while (drag === gesture && latestPlan == gesture.plan) {
-            val frame = withFrameNanos { it }
-            if (drag !== gesture || latestPlan != gesture.plan) break
-            val dt = ((frame - previous) / 1_000_000_000f).coerceIn(0f, 0.05f)
-            previous = frame
-            val before = gesture.target
+        fun edgeDelta(seconds: Float): Float {
+            if (drag !== gesture || latestPlan != gesture.plan) return 0f
             val delta = gesture.plan.scrollDelta(
                 gesture.from, gesture.displacement, gesture.pointerY,
-                listState.layoutInfo.viewportSize.height, gesture.rowPx, dt,
+                listState.layoutInfo.viewportSize.height, gesture.rowPx, seconds,
             )
-            if (delta != 0f) {
+            return when {
+                delta < 0f && listState.canScrollBackward -> delta
+                delta > 0f && listState.canScrollForward -> delta
+                else -> 0f
+            }
+        }
+
+        snapshotFlow { edgeDelta(1f).compareTo(0f) }.collectLatest { direction ->
+            if (direction == 0) return@collectLatest
+            var previous = withFrameNanos { it }
+            while (edgeDelta(1f).compareTo(0f) == direction) {
+                val frame = withFrameNanos { it }
+                val dt = ((frame - previous) / 1_000_000_000f).coerceIn(0f, 0.05f)
+                previous = frame
+                val delta = edgeDelta(dt)
+                if (delta.compareTo(0f) != direction) break
+                val before = gesture.target
                 val consumed = listState.scrollBy(delta)
                 if (drag === gesture) {
                     gesture.scrollTravel += consumed
@@ -187,7 +202,10 @@ internal fun QueueDragList(
                     modifier = Modifier.graphicsLayer {
                         translationY = absoluteY - pos * rowPx
                         alpha = if (hidden) 0f else 1f
-                    }.testTag("queue_row_${entry.key}"),
+                    }.then(
+                        if (hidden) Modifier.clearAndSetSemantics {}
+                        else Modifier.testTag("queue_row_${entry.key}"),
+                    ),
                     onClick = { onJump(idx) },
                     onLongClick = if (playable && showHandle) ({
                         val first = plan.slots.firstOrNull()
@@ -253,7 +271,10 @@ internal fun QueueDragList(
                             (landed?.top ?: targetTop) * (1f - progress) + targetTop * progress
                         }
                         shadowElevation = 18f
-                    }.clearAndSetSemantics {},
+                    }.clearAndSetSemantics {
+                        semanticsTestTag = "queue_row_${overlay.key}"
+                        selected = true
+                    },
                     onClick = {}, onLongClick = null, onRemove = {}, handle = Modifier, showHandle = true,
                 )
             }
