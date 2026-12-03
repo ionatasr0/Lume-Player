@@ -26,8 +26,8 @@ jobs:
           distribution: temurin
           java-version: '21'
       - uses: gradle/actions/setup-gradle@v4
-      - name: Compilar, testar e verificar lint
-        run: bash gradlew --no-daemon :app:testDebugUnitTest :app:lintDebug :app:assembleDebug
+      - name: Compilar APK
+        run: bash gradlew --no-daemon :app:assembleDebug
       - name: Verificar assinatura e preparar APK
         run: |
           set -euo pipefail
@@ -53,3 +53,6 @@ jobs:
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -no-snapshot
           script: bash gradlew --no-daemon :app:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=com.interbus.ondaplayer.ui.QueueDragGestureTest
+      - name: Testes unitários e lint
+        if: success() || failure()
+        run: bash gradlew --no-daemon :app:testDebugUnitTest :app:lintDebug
