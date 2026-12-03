@@ -60,7 +60,7 @@ class QueueDragGestureTest {
         list().performTouchInput { down(point) }
         // Let Android's long-press timeout elapse while the pointer stays down.
         Thread.sleep(650)
-        compose.mainClock.advanceTimeBy(32)
+        compose.mainClock.advanceTimeBy(650)
         return point
     }
 
