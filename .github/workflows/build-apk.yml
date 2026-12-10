@@ -63,6 +63,16 @@ jobs:
             exit 1; }
           cp app/build/outputs/apk/debug/app-debug.apk "Onda-novo-${GITHUB_SHA::7}.apk"
 
+      # Cópia de segurança curta (7 dias, ~15 MB): se o GitHub falhar ao criar o release, o APK não se perde.
+      - name: Guardar o APK como artefato (7 dias)
+        uses: actions/upload-artifact@v4
+        with:
+          name: Onda-APK-${{ github.sha }}
+          path: |
+            Onda-novo-*.apk
+          retention-days: 7
+          if-no-files-found: error
+
       # Rascunho privado de release em vez de artefato do Actions:
       # artefatos gastam a cota de armazenamento da conta (500 MB/mês no plano grátis).
       - name: Guardar o APK em rascunho privado de release
@@ -74,11 +84,17 @@ jobs:
           tag="apk-onda-player-$sha"
           apk="Onda-novo-$sha.apk"
           sha256sum "$apk" > "$apk.sha256"
-          if gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-            gh release upload "$tag" "$apk" "$apk.sha256" --repo "$GITHUB_REPOSITORY" --clobber
-          else
-            gh release create "$tag" "$apk" "$apk.sha256" \
-              --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --draft --prerelease \
-              --title "Onda Player · ${GITHUB_REF_NAME} · $sha" \
-              --notes "APK debug privado para teste (branch ${GITHUB_REF_NAME}). Rascunho: não é uma versão publicada."
-          fi
+          publish() {
+            if gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+              gh release upload "$tag" "$apk" "$apk.sha256" --repo "$GITHUB_REPOSITORY" --clobber
+            else
+              gh release create "$tag" "$apk" "$apk.sha256" \
+                --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --draft --prerelease \
+                --title "Onda Player · ${GITHUB_REF_NAME} · $sha" \
+                --notes "APK debug privado para teste (branch ${GITHUB_REF_NAME}). Rascunho: não é uma versão publicada."
+            fi
+          }
+          # O GitHub às vezes responde 500 ao criar release: tenta de novo.
+          for n in 1 2 3; do publish && exit 0; echo "tentativa $n falhou"; sleep $((n * 15)); done
+          echo "::warning title=Release::não consegui criar o rascunho; o APK está no artefato desta execução"
+          exit 0
