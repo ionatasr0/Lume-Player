@@ -13,7 +13,12 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.foundation.gestures.draggable
+import androidx.compose.foundation.gestures.rememberDraggableState
+import androidx.compose.animation.core.spring
+import androidx.compose.ui.layout.onSizeChanged
+import kotlinx.coroutines.launch
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -86,13 +91,23 @@ fun PlayerScreen(lib: Library?, onClose: () -> Unit, onOpenQueue: () -> Unit) {
     }
     val track = now.id?.let { lib?.byId?.get(it) }
     var lyricsOn by rememberSaveable { mutableStateOf(false) }
-    var dragY by remember { mutableFloatStateOf(0f) }
-    val dragAnim by animateFloatAsState(dragY, label = "drag")
+    // Fechar arrastando: a tela cola no dedo (sem animação enquanto arrasta). Ao soltar, ou ela
+    // termina de descer (passou de ~22% da tela ou foi um arremesso) ou volta com uma mola. Nunca
+    // "volta e desce de novo": a posição em que o dedo soltou é de onde a saída continua.
+    val dragOffset = remember { androidx.compose.animation.core.Animatable(0f) }
+    var screenH by remember { mutableFloatStateOf(0f) }
+    val dragScope = androidx.compose.runtime.rememberCoroutineScope()
 
     Box(
         Modifier
             .fillMaxSize()
-            .graphicsLayer { translationY = dragAnim.coerceAtLeast(0f) }
+            .onSizeChanged { screenH = it.height.toFloat() }
+            .graphicsLayer {
+                translationY = dragOffset.value.coerceAtLeast(0f)
+                // Um fiapo de fade e de encolhida ao descer, para parecer que a tela se afasta.
+                val p = if (screenH > 0f) (dragOffset.value / screenH).coerceIn(0f, 1f) else 0f
+                alpha = 1f - 0.35f * p
+            }
             .clipToBounds()
             .background(Color(0xFF140D0A)),
     ) {
@@ -106,15 +121,22 @@ fun PlayerScreen(lib: Library?, onClose: () -> Unit, onOpenQueue: () -> Unit) {
             ),
         )
 
-        val closeDrag = Modifier.pointerInput(Unit) {
-            detectVerticalDragGestures(
-                onDragEnd = {
-                    if (dragY > 220f) onClose()
-                    dragY = 0f
-                },
-                onDragCancel = { dragY = 0f },
-            ) { _, delta -> dragY = (dragY + delta).coerceAtLeast(0f) }
-        }
+        val closeDrag = Modifier.draggable(
+            orientation = Orientation.Vertical,
+            state = rememberDraggableState { delta ->
+                dragScope.launch { dragOffset.snapTo((dragOffset.value + delta).coerceAtLeast(0f)) }
+            },
+            onDragStopped = { velocity ->
+                val far = screenH > 0f && dragOffset.value > screenH * 0.22f
+                if (far || velocity > 1400f) {
+                    // Continua descendo a partir de onde o dedo soltou, e só então fecha.
+                    dragOffset.animateTo(maxOf(screenH, dragOffset.value), tween(180))
+                    onClose()
+                } else {
+                    dragOffset.animateTo(0f, spring(dampingRatio = 0.8f, stiffness = 500f))
+                }
+            },
+        )
 
         AnimatedContent(
             targetState = lyricsOn,
@@ -124,8 +146,8 @@ fun PlayerScreen(lib: Library?, onClose: () -> Unit, onOpenQueue: () -> Unit) {
         ) { showLyrics ->
             if (!showLyrics) {
                 // A capa fica com todo o espaço que sobra: nada de buraco entre os controles e a fila.
-                Column(Modifier.fillMaxSize().navigationBarsPadding()) {
-                    Box(Modifier.fillMaxWidth().weight(1f).then(closeDrag)) {
+                Column(Modifier.fillMaxSize().navigationBarsPadding().then(closeDrag)) {
+                    Box(Modifier.fillMaxWidth().weight(1f)) {
                         Crossfade(now.albumId to (now.id ?: 0L), animationSpec = tween(420), label = "cover") { (album, id) ->
                             FadingCover(album, id, Modifier.fillMaxSize())
                         }
