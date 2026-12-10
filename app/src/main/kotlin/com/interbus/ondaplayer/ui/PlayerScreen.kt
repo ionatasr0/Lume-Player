@@ -94,7 +94,8 @@ fun PlayerScreen(lib: Library?, onClose: () -> Unit, onOpenQueue: () -> Unit) {
     // Fechar arrastando: a tela cola no dedo (sem animação enquanto arrasta). Ao soltar, ou ela
     // termina de descer (passou de ~22% da tela ou foi um arremesso) ou volta com uma mola. Nunca
     // "volta e desce de novo": a posição em que o dedo soltou é de onde a saída continua.
-    val dragOffset = remember { androidx.compose.animation.core.Animatable(0f) }
+    var dragOffset by remember { mutableFloatStateOf(0f) }
+    var settleJob by remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
     var screenH by remember { mutableFloatStateOf(0f) }
     val dragScope = androidx.compose.runtime.rememberCoroutineScope()
 
@@ -103,9 +104,9 @@ fun PlayerScreen(lib: Library?, onClose: () -> Unit, onOpenQueue: () -> Unit) {
             .fillMaxSize()
             .onSizeChanged { screenH = it.height.toFloat() }
             .graphicsLayer {
-                translationY = dragOffset.value.coerceAtLeast(0f)
+                translationY = dragOffset.coerceAtLeast(0f)
                 // Um fiapo de fade e de encolhida ao descer, para parecer que a tela se afasta.
-                val p = if (screenH > 0f) (dragOffset.value / screenH).coerceIn(0f, 1f) else 0f
+                val p = if (screenH > 0f) (dragOffset / screenH).coerceIn(0f, 1f) else 0f
                 alpha = 1f - 0.35f * p
             }
             .clipToBounds()
@@ -124,16 +125,26 @@ fun PlayerScreen(lib: Library?, onClose: () -> Unit, onOpenQueue: () -> Unit) {
         val closeDrag = Modifier.draggable(
             orientation = Orientation.Vertical,
             state = rememberDraggableState { delta ->
-                dragScope.launch { dragOffset.snapTo((dragOffset.value + delta).coerceAtLeast(0f)) }
+                // Síncrono: o valor acompanha o dedo no mesmo quadro, sem fila de corrotinas.
+                dragOffset = (dragOffset + delta).coerceAtLeast(0f)
             },
+            onDragStarted = { settleJob?.cancel() },
             onDragStopped = { velocity ->
-                val far = screenH > 0f && dragOffset.value > screenH * 0.22f
-                if (far || velocity > 1400f) {
-                    // Continua descendo a partir de onde o dedo soltou, e só então fecha.
-                    dragOffset.animateTo(maxOf(screenH, dragOffset.value), tween(180))
-                    onClose()
-                } else {
-                    dragOffset.animateTo(0f, spring(dampingRatio = 0.8f, stiffness = 500f))
+                val far = screenH > 0f && dragOffset > screenH * 0.22f
+                val closing = far || velocity > 1400f
+                settleJob = dragScope.launch {
+                    if (closing) {
+                        // Continua descendo de onde o dedo soltou, e só então fecha.
+                        androidx.compose.animation.core.animate(
+                            dragOffset, maxOf(screenH, dragOffset), animationSpec = tween(180),
+                        ) { v, _ -> dragOffset = v }
+                        onClose()
+                    } else {
+                        androidx.compose.animation.core.animate(
+                            dragOffset, 0f, animationSpec = spring(dampingRatio = 0.8f, stiffness = 500f),
+                        ) { v, _ -> dragOffset = v }
+                        dragOffset = 0f
+                    }
                 }
             },
         )
