@@ -29,6 +29,7 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -140,9 +141,7 @@ fun PlayerScreen(lib: Library?, onClose: () -> Unit, onOpenQueue: () -> Unit) {
                     // Ao abrir, os controles entram em cascata.
                     Column(Modifier.padding(horizontal = 24.dp)) {
                         Box(Modifier.enter(1, distance = 30)) { Transport(now) }
-                        Box(Modifier.enter(2, distance = 30)) { SignalPath(track, onClose) }
-                        Spacer(Modifier.height(12.dp))
-                        Box(Modifier.enter(2, distance = 30)) { NextUpCard(now, onOpenQueue) }
+                        Spacer(Modifier.height(18.dp))
                         Box(Modifier.enter(3, distance = 30)) { BottomActions(lyricsOn = false, onLyrics = { lyricsOn = it }, onClose = onClose) }
                     }
                 }
@@ -158,12 +157,12 @@ fun PlayerScreen(lib: Library?, onClose: () -> Unit, onOpenQueue: () -> Unit) {
             }
         }
 
-        TopBar(now, track, onClose)
+        TopBar(now, track, onClose, onOpenQueue)
     }
 }
 
 @Composable
-private fun TopBar(now: NowPlaying, track: Track?, onClose: () -> Unit) {
+private fun TopBar(now: NowPlaying, track: Track?, onClose: () -> Unit, onOpenQueue: () -> Unit) {
     Row(Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
         GlassCircle(OndaIcons.ChevronDown, "Fechar player", onClose)
         Column(Modifier.weight(1f).padding(horizontal = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -174,6 +173,8 @@ private fun TopBar(now: NowPlaying, track: Track?, onClose: () -> Unit) {
                 modifier = Modifier.padding(top = 2.dp),
             )
         }
+        GlassCircle(OndaIcons.Queue, "Abrir a fila", onOpenQueue)
+        Spacer(Modifier.width(8.dp))
         PlayerMoreMenu(track, now.artist, onClose)
     }
 }
@@ -203,6 +204,7 @@ private fun ColumnScope.TitleBlock(now: NowPlaying, track: Track?) {
                     maxLines = 1, overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f, fill = false).clickable { nav.open(Route.ArtistR(artist)) },
                 )
+                FormatText(track)
             }
         }
         }
@@ -219,6 +221,24 @@ private fun LikeButton(now: NowPlaying, liked: Boolean) {
         size = 48.dp, iconSize = 22.dp,
         background = Color(0x14FFFFFF),
         tint = if (liked) OndaColors.Accent else OndaColors.Text,
+    )
+}
+
+/** Formato em texto miúdo ao lado do artista: "FLAC 16/44,1". Os detalhes do sinal ficam no Labs. */
+@Composable
+private fun FormatText(track: Track?) {
+    track ?: return
+    val engine by OndaEngine.status.collectAsState()
+    val label = if (engine.active && engine.sampleRate > 0 && track.format == "FLAC") {
+        val rate = engine.sampleRate
+        val khz = if (rate % 1000 == 0) "${rate / 1000}" else "%.1f".format(rate / 1000f).replace('.', ',')
+        "FLAC ${engine.bitsPerSample}/$khz"
+    } else track.format
+    Text(
+        "·  $label",
+        style = OndaType.Numbers.copy(fontSize = 12.sp, color = WarmSoft),
+        maxLines = 1, softWrap = false,
+        modifier = Modifier.padding(start = 6.dp),
     )
 }
 
@@ -321,38 +341,6 @@ private fun Transport(now: NowPlaying) {
     }
 }
 
-/** O cartão "Próxima faixa" do player antigo, de volta. */
-@Composable
-private fun NextUpCard(now: NowPlaying, onOpenQueue: () -> Unit) {
-    val next = now.upcoming.firstOrNull()?.let { now.queue.getOrNull(it) }
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .padding(bottom = 10.dp)
-            .height(76.dp)
-            .clip(RoundedCornerShape(22.dp))
-            .background(Color(0x2E000000))
-            .border(1.dp, Color(0x14FFFFFF), RoundedCornerShape(22.dp))
-            .clickable(onClickLabel = "Abrir a fila", onClick = onOpenQueue)
-            .padding(start = 12.dp, end = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        if (next != null) {
-            Cover(next.albumId, Modifier.size(48.dp), RoundedCornerShape(12.dp), next.id ?: 0L)
-            Column(Modifier.weight(1f).padding(start = 12.dp)) {
-                Text("PRÓXIMA FAIXA", style = OndaType.Label.copy(fontSize = 10.sp, lineHeight = 13.sp, color = Color(0xB3FFFFFF)))
-                Text(next.title, style = OndaType.Body.copy(lineHeight = 19.sp), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text(next.artist, style = OndaType.Tiny.copy(lineHeight = 15.sp, color = Color(0xB3FFFFFF)), maxLines = 1, overflow = TextOverflow.Ellipsis)
-            }
-        } else {
-            Text("FIM DA FILA", style = OndaType.Label.copy(color = Color(0xB3FFFFFF)), modifier = Modifier.weight(1f).padding(start = 4.dp))
-        }
-        Box(Modifier.size(44.dp), contentAlignment = Alignment.Center) {
-            Icon(OndaIcons.Queue, "Abrir a fila", Modifier.size(22.dp), tint = OndaColors.Text)
-        }
-    }
-}
-
 /** Seletor do player: Player, Letras e Labs. O Labs abre a tela completa do Onda Labs. */
 @Composable
 private fun BottomActions(lyricsOn: Boolean, onLyrics: (Boolean) -> Unit, onClose: () -> Unit) {
@@ -384,49 +372,6 @@ private fun BottomAction(label: String, icon: ImageVector, modifier: Modifier, s
     ) {
         Icon(icon, null, Modifier.size(17.dp), tint = if (selected) OndaColors.AccentInk else if (label == "Labs") OndaColors.Accent else fg)
         Text(label, style = OndaType.Button.copy(fontSize = 13.5.sp, color = fg), modifier = Modifier.padding(start = 7.dp))
-    }
-}
-
-/**
- * Caminho do som, em chips: de onde vem (formato, bits e taxa), o que passa no meio
- * (equalizador, graves) e por onde sai. Tocar abre o Onda Labs.
- */
-@Composable
-private fun SignalPath(track: Track?, onClose: () -> Unit) {
-    val nav = LocalNav.current
-    val engine by OndaEngine.status.collectAsState()
-    val labs by OndaSettings.labs.collectAsState()
-    fun khz(rate: Int) = if (rate % 1000 == 0) "${rate / 1000}" else "%.1f".format(rate / 1000f).replace('.', ',')
-    val source = when {
-        track == null -> null
-        engine.active && engine.sampleRate > 0 -> "${track.format} ${engine.bitsPerSample}/${khz(engine.sampleRate)}"
-        else -> track.format
-    }
-    val eq = if (labs.eqEnabled) (if (labs.preset == "Plano") "EQ plano" else "EQ ${labs.preset}") else "EQ desligado"
-    val chips = buildList {
-        source?.let { add(it to false) }
-        add(eq to (labs.eqEnabled && labs.preset != "Plano"))
-        if (labs.bass > 0) add("Graves +${labs.bass / 100}" to true)
-        add((if (engine.active && engine.sampleRate > 0) "Saída ${khz(engine.sampleRate)} kHz" else "Saída do sistema") to false)
-    }
-    Row(
-        Modifier.fillMaxWidth().padding(top = 12.dp).clip(RoundedCornerShape(14.dp))
-            .clickable(onClickLabel = "Abrir o Onda Labs") { onClose(); nav.open(Route.Labs) },
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        chips.forEachIndexed { i, (text, on) ->
-            if (i > 0) Icon(OndaIcons.ChevronRight, null, Modifier.size(12.dp), tint = Color(0x66FFFFFF))
-            Text(
-                text,
-                style = OndaType.Numbers.copy(fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = if (on) OndaColors.Accent else Color(0xD9FFFFFF)),
-                maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f, fill = false)
-                    .clip(RoundedCornerShape(50))
-                    .background(Color(0x33000000))
-                    .border(1.dp, if (on) OndaColors.Accent else Color(0x29FFFFFF), RoundedCornerShape(50))
-                    .padding(horizontal = 9.dp, vertical = 5.dp),
-            )
-        }
     }
 }
 
