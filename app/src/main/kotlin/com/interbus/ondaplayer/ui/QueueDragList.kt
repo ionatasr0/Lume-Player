@@ -56,6 +56,8 @@ private class QueueDrag(
     val pointerY get() = initialPointer + pointerTravel
     val top get() = initialTop + pointerTravel
     val target get() = plan.target(from, displacement, rowPx)
+    /** O dedo saiu da lista por cima: em cima de "Tocando agora". */
+    val overNowPlaying get() = pointerY < 0f
 
     fun release() {
         val handle = pin
@@ -80,7 +82,12 @@ internal fun QueueDragList(
     playable: Boolean,
     footer: (LazyListScope.() -> Unit)?,
     onReorder: (Int, Int, List<String>) -> Unit,
+    /** Soltar acima da lista (em "Tocando agora") toca a música na hora. Nulo: desligado. */
+    onDropPlay: ((Int) -> Unit)? = null,
+    onOverNowPlaying: (Boolean) -> Unit = {},
+    onDraggingChange: (Boolean) -> Unit = {},
 ) {
+    val latestDropPlay by rememberUpdatedState(onDropPlay)
     val rowHeight = 68.dp
     val rowPx = with(LocalDensity.current) { rowHeight.roundToPx().toFloat() }
     val gripPx = with(LocalDensity.current) { 44.dp.roundToPx().toFloat() }
@@ -113,6 +120,11 @@ internal fun QueueDragList(
         drag = null
         gesture.release()
         if (gesture.plan != latestPlan) return
+        val dropPlay = latestDropPlay
+        if (commitDrop && dropPlay != null && gesture.overNowPlaying) {
+            dropPlay(gesture.from)
+            return
+        }
         landing = QueueLanding(gesture.entry, gesture.top)
         if (commitDrop) commit(gesture.plan, gesture.from, gesture.target)
     }
@@ -140,6 +152,11 @@ internal fun QueueDragList(
     }
 
     val active = drag?.takeIf { it.plan == plan }
+    val overNow by remember(active) { androidx.compose.runtime.derivedStateOf { onDropPlay != null && active?.overNowPlaying == true } }
+    val latestOverNow by rememberUpdatedState(onOverNowPlaying)
+    LaunchedEffect(overNow) { latestOverNow(overNow) }
+    val latestDragging by rememberUpdatedState(onDraggingChange)
+    LaunchedEffect(active != null) { latestDragging(active != null) }
     LaunchedEffect(active) {
         val gesture = active ?: return@LaunchedEffect
         fun edgeDelta(seconds: Float): Float {
@@ -261,7 +278,8 @@ internal fun QueueDragList(
                     entry = overlay, height = rowHeight, dragging = true, current = overlay.key == currentKey,
                     showRemove = showRemove, playable = false,
                     modifier = Modifier.graphicsLayer {
-                        translationY = if (active != null) active.top else {
+                        // Acima da lista a linha fica presa no topo, à vista, enquanto "Tocando agora" acende.
+                        translationY = if (active != null) active.top.coerceAtLeast(0f) else {
                             val info = listState.layoutInfo
                             val first = info.visibleItemsInfo.firstOrNull()
                             val targetTop = if (first == null) landed?.top ?: 0f else {

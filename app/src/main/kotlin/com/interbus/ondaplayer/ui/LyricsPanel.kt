@@ -1,5 +1,9 @@
 package com.interbus.ondaplayer.ui
 
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.ui.draw.BlurredEdgeTreatment
+import androidx.compose.ui.draw.blur
+
 import androidx.compose.ui.unit.em
 import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.animation.core.tween
@@ -181,7 +185,17 @@ private fun SyncedLyrics(l: Lyrics, isPlaying: Boolean, cfg: LyricsConfig, modif
                     // Linha atual brilha de leve mesmo sem tempo por palavra.
                     shadow = if (isActive && cfg.glow && !karaoke) Shadow(OndaColors.Text.copy(alpha = 0.35f), Offset.Zero, 18f) else null,
                 )
+                // Foco por distância: a linha atual fica nítida e as outras desfocam aos poucos.
+                // Só no Android 12+ e fora do modo leve; nos outros casos vale só a cor mais apagada.
+                val dist = if (active < 0) 0 else kotlin.math.abs(i - active)
+                val blurOn = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && !OndaLook.light
+                val blurDp by animateDpAsState(
+                    if (blurOn) (dist * 1.2f).coerceAtMost(4.5f).dp else 0.dp,
+                    animationSpec = androidx.compose.animation.core.tween(320),
+                    label = "lineBlur",
+                )
                 val lineModifier = Modifier
+                    .then(if (blurDp > 0.2.dp) Modifier.blur(blurDp, BlurredEdgeTreatment.Unbounded) else Modifier)
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(12.dp))
                     .clickable {

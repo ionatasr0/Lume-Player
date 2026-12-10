@@ -9,6 +9,10 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.animation.expandHorizontally
 import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -57,53 +61,73 @@ fun OndaTab.icon(): ImageVector = when (this) {
     OndaTab.Playlists -> OndaIcons.Playlist
 }
 
-/** Barra flutuante: a aba ativa mostra ícone + nome, as outras só o ícone. */
+/**
+ * Base fixa do app: ocupa a largura toda e fica colada embaixo. Leva o miniplayer (quando há
+ * música) e as abas, cada uma com ícone e nome. A aba ativa fica no verde do Onda.
+ */
 @Composable
-fun GlassNavBar(tabs: List<OndaTab>, selected: OndaTab?, onSelect: (OndaTab) -> Unit, modifier: Modifier = Modifier) {
-    Row(
+fun OndaDock(
+    tabs: List<OndaTab>,
+    selected: OndaTab?,
+    showTabs: Boolean,
+    showMini: Boolean,
+    onSelect: (OndaTab) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Column(
         modifier
             .fillMaxWidth()
-            .height(64.dp)
-            .shadow(24.dp, RoundedCornerShape(32.dp), ambientColor = Color.Black, spotColor = Color.Black)
-            .clip(RoundedCornerShape(32.dp))
-            .background(OndaColors.Glass)
-            .border(1.dp, OndaColors.Line, RoundedCornerShape(32.dp))
-            .padding(6.dp),
-        verticalAlignment = Alignment.CenterVertically,
+            .background(OndaColors.Dock)
+            .drawTopLine()
+            .navigationBarsPadding(),
     ) {
-        // Cada aba é um peso na linha: a ativa cresce para caber o nome. Uma mola rápida e sem
-        // quique anima só o peso (layout barato), e o nome entra com um fade curto.
+        AnimatedVisibility(
+            visible = showMini,
+            enter = androidx.compose.animation.expandVertically(OndaMotion.soft()) + fadeIn(tween(220)),
+            exit = androidx.compose.animation.shrinkVertically(tween(200)) + fadeOut(tween(140)),
+        ) { MiniPlayer() }
+        if (showTabs) DockTabs(tabs, selected, onSelect)
+    }
+}
+
+private fun Modifier.drawTopLine(): Modifier = this.drawBehind {
+    drawLine(OndaColors.Line, androidx.compose.ui.geometry.Offset(0f, 0f), androidx.compose.ui.geometry.Offset(size.width, 0f), strokeWidth = 1.dp.toPx())
+}
+
+/** As abas da base: todas do mesmo tamanho, ícone em cima e nome embaixo. */
+@Composable
+fun DockTabs(tabs: List<OndaTab>, selected: OndaTab?, onSelect: (OndaTab) -> Unit, modifier: Modifier = Modifier) {
+    Row(modifier.fillMaxWidth().height(62.dp).padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
         tabs.forEach { tab ->
             val active = tab == selected
-            val weight by animateFloatAsState(
-                if (active) 2.3f else 1f,
-                spring(dampingRatio = 1f, stiffness = 1600f),
-                label = "tabWeight",
-            )
-            val labelAlpha by animateFloatAsState(if (active) 1f else 0f, tween(if (active) 140 else 60), label = "tabLabel")
-            val bg by animateColorAsState(if (active) Color(0x1FFFFFFF) else Color.Transparent, tween(120), label = "tabBg")
-            Row(
+            val tint by animateColorAsState(if (active) OndaColors.Accent else OndaColors.Muted, tween(160), label = "tabTint")
+            val lift by animateFloatAsState(if (active) 1f else 0f, spring(dampingRatio = 0.7f, stiffness = 900f), label = "tabLift")
+            Column(
                 Modifier
-                    .weight(weight)
-                    .height(52.dp)
-                    .clip(RoundedCornerShape(26.dp))
-                    .background(bg)
+                    .weight(1f)
+                    .fillMaxHeight()
                     .clickable(onClickLabel = tab.label, role = Role.Tab) { onSelect(tab) },
-                horizontalArrangement = Arrangement.Center,
-                verticalAlignment = Alignment.CenterVertically,
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center,
             ) {
-                Icon(tab.icon(), tab.label, Modifier.size(22.dp), tint = if (active) OndaColors.Text else OndaColors.Soft)
-                if (labelAlpha > 0.01f) {
-                    Text(
-                        tab.label, style = OndaType.Button, maxLines = 1, softWrap = false,
-                        modifier = Modifier.padding(start = 8.dp).graphicsLayer { alpha = labelAlpha },
-                    )
-                }
+                Icon(tab.icon(), null, Modifier.size(22.dp).graphicsLayer { translationY = -2.dp.toPx() * lift }, tint = tint)
+                Text(
+                    tab.label,
+                    style = OndaType.Tiny.copy(
+                        fontFamily = Sora,
+                        fontSize = 11.sp,
+                        fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
+                        color = tint,
+                    ),
+                    maxLines = 1, softWrap = false,
+                    modifier = Modifier.padding(top = 4.dp),
+                )
             }
         }
     }
 }
 
+/** Miniplayer em faixa: a linha verde no topo é o progresso da música. */
 @Composable
 fun MiniPlayer(modifier: Modifier = Modifier, subtitle: String? = null) {
     val now = Playback.now ?: return
@@ -119,13 +143,13 @@ fun MiniPlayer(modifier: Modifier = Modifier, subtitle: String? = null) {
     Box(
         modifier
             .fillMaxWidth()
-            .height(64.dp)
-            .clip(RoundedCornerShape(22.dp))
-            .background(Color(0xF2202020))
-            .border(1.dp, OndaColors.Line, RoundedCornerShape(22.dp))
+            .height(66.dp)
             .clickable(onClickLabel = "Abrir o player") { nav.openPlayer() },
     ) {
-        Row(Modifier.fillMaxHeight().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.fillMaxWidth().height(2.dp).background(Color(0x14FFFFFF))) {
+            Box(Modifier.fillMaxWidth(progress.coerceIn(0f, 1f)).height(2.dp).background(OndaColors.Accent))
+        }
+        Row(Modifier.fillMaxHeight().padding(start = 14.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             androidx.compose.animation.AnimatedContent(
                 targetState = now,
                 contentKey = { it.id },
@@ -136,7 +160,7 @@ fun MiniPlayer(modifier: Modifier = Modifier, subtitle: String? = null) {
                 modifier = Modifier.weight(1f),
             ) { n ->
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Cover(n.albumId, Modifier.size(46.dp), RoundedCornerShape(14.dp), n.id ?: 0L)
+                    Cover(n.albumId, Modifier.size(44.dp), RoundedCornerShape(12.dp), n.id ?: 0L)
                     Spacer(Modifier.width(12.dp))
                     Column(Modifier.weight(1f)) {
                         Text(n.title, style = OndaType.Body, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -151,11 +175,6 @@ fun MiniPlayer(modifier: Modifier = Modifier, subtitle: String? = null) {
                 background = OndaColors.Text, tint = OndaColors.Bg, border = false, iconSize = 18.dp,
             )
             CircleButton(OndaIcons.Next, "Próxima", { Playback.next() }, background = Color.Transparent, border = false)
-        }
-        Box(
-            Modifier.align(Alignment.BottomStart).padding(horizontal = 22.dp).fillMaxWidth().height(2.dp).background(Color(0x1AFFFFFF)),
-        ) {
-            Box(Modifier.fillMaxWidth(progress.coerceIn(0f, 1f)).height(2.dp).background(OndaColors.Accent))
         }
     }
 }

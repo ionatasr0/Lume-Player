@@ -2,6 +2,12 @@ package com.interbus.ondaplayer.ui
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
@@ -45,6 +51,9 @@ fun QueueScreen(lib: Library?, onClose: () -> Unit) {
     val upcomingEntries = order.mapNotNull { idx -> now.queue.getOrNull(idx)?.let { idx to it } }
     val totalMs = upcomingEntries.sumOf { (_, e) -> e.id?.let { lib?.byId?.get(it)?.durationMs } ?: 0L }
 
+    var dragging by remember { mutableStateOf(false) }
+    var dropHot by remember { mutableStateOf(false) }
+
     Box(Modifier.fillMaxSize().background(OndaColors.Bg)) {
         BlurredBackdrop(now.albumId, now.id ?: 0L, Modifier.fillMaxSize(), radius = 110.dp, alpha = 0.7f)
         Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0f to Color(0x990B0B0A), 0.4f to Color(0xE60B0B0A), 1f to OndaColors.Bg)))
@@ -52,7 +61,7 @@ fun QueueScreen(lib: Library?, onClose: () -> Unit) {
         Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(horizontal = 16.dp)) {
             Row(Modifier.fillMaxWidth().padding(top = 10.dp, bottom = 14.dp).height(44.dp), verticalAlignment = Alignment.CenterVertically) {
                 GlassCircle(OndaIcons.ChevronDown, "Voltar ao player", onClose)
-                Text("Fila", style = OndaType.Title, modifier = Modifier.weight(1f), textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+                Text("Fila", style = OndaType.Title.copy(fontSize = 26.sp), modifier = Modifier.weight(1f), textAlign = androidx.compose.ui.text.style.TextAlign.Center)
                 Box(
                     Modifier.height(44.dp).clip(RoundedCornerShape(22.dp)).background(Color(0x14FFFFFF))
                         .border(1.dp, Color(0x1AFFFFFF), RoundedCornerShape(22.dp))
@@ -64,15 +73,27 @@ fun QueueScreen(lib: Library?, onClose: () -> Unit) {
                 }
             }
 
-            // Tocando agora
+            // Tocando agora. Também é alvo de soltar: arrastar uma música da fila até aqui toca ela na hora.
+            val cardBg by androidx.compose.animation.animateColorAsState(if (dropHot) OndaColors.Accent.copy(alpha = 0.16f) else Color(0x1FFFFFFF), label = "nowBg")
+            val cardLine by androidx.compose.animation.animateColorAsState(
+                when { dropHot -> OndaColors.Accent; dragging -> Color(0x40FFFFFF); else -> Color.Transparent }, label = "nowLine",
+            )
+            val cardScale by androidx.compose.animation.core.animateFloatAsState(if (dropHot) 1.02f else 1f, label = "nowScale")
             Row(
-                Modifier.fillMaxWidth().height(80.dp).clip(RoundedCornerShape(22.dp)).background(Color(0x1FFFFFFF)).padding(start = 12.dp, end = 16.dp),
+                Modifier.fillMaxWidth().height(88.dp)
+                    .graphicsLayer { scaleX = cardScale; scaleY = cardScale }
+                    .clip(RoundedCornerShape(24.dp)).background(cardBg)
+                    .border(1.dp, cardLine, RoundedCornerShape(24.dp))
+                    .padding(start = 12.dp, end = 16.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Cover(now.albumId, Modifier.size(56.dp), RoundedCornerShape(14.dp), now.id ?: 0L)
+                Cover(now.albumId, Modifier.size(62.dp), RoundedCornerShape(16.dp), now.id ?: 0L)
                 Column(Modifier.weight(1f).padding(start = 14.dp)) {
-                    Text("TOCANDO AGORA", style = OndaType.Label.copy(fontSize = OndaType.Tiny.fontSize * 0.92f, color = Color(0xC7FFFFFF)))
-                    Text(now.title, style = OndaType.Body.copy(fontSize = OndaType.Body.fontSize * 1.07f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(
+                        when { dropHot -> "SOLTE PRA TOCAR AGORA"; dragging -> "ARRASTE PRA CÁ PRA TOCAR"; else -> "TOCANDO AGORA" },
+                        style = OndaType.Label.copy(fontSize = OndaType.Tiny.fontSize * 0.92f, color = if (dropHot || !dragging) OndaColors.Accent else Color(0xC7FFFFFF)),
+                    )
+                    Text(now.title, style = OndaType.CardTitle, maxLines = 2, overflow = TextOverflow.Ellipsis)
                     Text(now.artist, style = OndaType.Small.copy(color = Color(0xC7FFFFFF)), maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
                 Icon(if (now.isPlaying) OndaIcons.Wave else OndaIcons.Pause, null, Modifier.size(20.dp), tint = OndaColors.Accent)
@@ -81,7 +102,7 @@ fun QueueScreen(lib: Library?, onClose: () -> Unit) {
             // A seguir
             Row(Modifier.fillMaxWidth().padding(top = 18.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
-                    Text("A seguir", style = OndaType.CardTitle)
+                    Text("A seguir", style = OndaType.Title.copy(fontSize = 21.sp))
                     val meta = listOfNotNull(
                         Playback.origin.takeIf { it.isNotBlank() }?.let { "de $it" },
                         plural(order.size, "faixa", "faixas"),
@@ -98,7 +119,7 @@ fun QueueScreen(lib: Library?, onClose: () -> Unit) {
                 ) { Playback.cycleRepeat() }
             }
             if (order.size > 1) {
-                Text("Segure ⠿ e arraste para mudar a ordem · toque longo na música para ela tocar a seguir.", style = OndaType.Tiny, modifier = Modifier.padding(bottom = 6.dp))
+                Text("Segure ⠿ e arraste para mudar a ordem, ou até Tocando agora para tocar na hora. Toque longo: tocar a seguir.", style = OndaType.Tiny, modifier = Modifier.padding(bottom = 6.dp))
             }
 
             if (order.isEmpty()) {
@@ -113,6 +134,9 @@ fun QueueScreen(lib: Library?, onClose: () -> Unit) {
                 currentKey = null, reorderableKeys = null, listState = listState,
                 showRemove = true, playable = true, footer = null,
                 onReorder = { from, to, expected -> Playback.reorderUpcoming(from, to, expected) },
+                onDropPlay = { pos -> Playback.playUpcomingNow(pos) },
+                onOverNowPlaying = { dropHot = it },
+                onDraggingChange = { dragging = it },
             )
         }
     }

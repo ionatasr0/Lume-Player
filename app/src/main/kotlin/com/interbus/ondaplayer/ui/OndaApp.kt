@@ -128,9 +128,9 @@ fun OndaApp(onRequestPermission: () -> Unit) {
     val showNav = top !is Route.Labs && top !is Route.NavSettings && top !is Route.Search &&
         top !is Route.Settings && top !is Route.LyricsSettings && top !is Route.SettingsPage
     val bottomSpace = when {
-        showNav && hasMusic -> 190.dp
-        showNav -> 120.dp
-        hasMusic -> 110.dp
+        showNav && hasMusic -> 160.dp
+        showNav -> 100.dp
+        hasMusic -> 100.dp
         else -> 32.dp
     }
 
@@ -189,29 +189,21 @@ fun OndaApp(onRequestPermission: () -> Unit) {
                 }
             }
 
-            // Véu para o conteúdo não brigar com a barra e o miniplayer.
-            if (showNav || hasMusic) {
-                Box(
-                    Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(if (showNav && hasMusic) 210.dp else 130.dp)
-                        .background(Brush.verticalGradient(0f to Color.Transparent, 0.45f to OndaColors.Bg.copy(alpha = 0.92f), 1f to OndaColors.Bg)),
-                )
-            }
-
-            Column(
-                Modifier.align(Alignment.BottomCenter).fillMaxWidth().navigationBarsPadding().padding(start = 16.dp, end = 16.dp, bottom = 16.dp),
-            ) {
-                AnimatedVisibility(
-                    visible = hasMusic && !playerOpen,
-                    enter = slideInVertically(OndaMotion.soft()) { it } + fadeIn(tween(240)),
-                    exit = slideOutVertically(tween(220)) { it / 2 } + fadeOut(tween(160)),
-                ) {
-                    MiniPlayer(Modifier.padding(bottom = if (showNav) 12.dp else 0.dp))
-                }
-                if (showNav) {
-                    GlassNavBar(tabsCfg.visible, if (top == null) tab else null, { t ->
+            // Base fixa: miniplayer + abas, colada embaixo e da largura da tela.
+            // Um degradê curto em cima dela para a lista sumir suave ao passar por trás.
+            Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth()) {
+                if (showNav || hasMusic) {
+                    Box(Modifier.fillMaxWidth().height(28.dp).background(Brush.verticalGradient(0f to Color.Transparent, 1f to OndaColors.Dock)))
+                    OndaDock(
+                    tabs = tabsCfg.visible,
+                    selected = if (top == null) tab else null,
+                    showTabs = showNav,
+                    showMini = hasMusic && !playerOpen,
+                    onSelect = { t ->
                         clearStack()
                         chosenTab = t
-                    })
+                    },
+                    )
                 }
             }
 

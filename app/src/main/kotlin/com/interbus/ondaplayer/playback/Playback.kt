@@ -200,6 +200,25 @@ object Playback {
         }
     }
 
+    /**
+     * Toca agora a música que está na posição [pos] de "A seguir" (arrastada até "Tocando agora").
+     * O resto da fila fica como estava. Com o aleatório desligado, ela vira a próxima e pula para
+     * ela; ligado, salta direto para ela.
+     */
+    fun playUpcomingNow(pos: Int) {
+        val c = controller ?: return
+        val list = now?.upcoming ?: return
+        val target = list.getOrNull(pos) ?: return
+        if (c.shuffleModeEnabled || pos == 0) {
+            c.seekToDefaultPosition(target)
+        } else {
+            val next = list.first()
+            c.moveMediaItem(target, next)
+            c.seekToDefaultPosition(next)
+        }
+        c.play()
+    }
+
     fun toggleShuffle() { controller?.let { it.shuffleModeEnabled = !it.shuffleModeEnabled } }
 
     fun cycleRepeat() {

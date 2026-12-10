@@ -33,12 +33,12 @@ import com.interbus.ondaplayer.data.ThemeChoice
 import kotlinx.coroutines.flow.combine
 
 /** Fundo e superfícies de cada tema. Texto e destaque são os mesmos em todos. */
-private class Palette(val bg: Color, val surface: Color, val surface2: Color, val surface3: Color, val glass: Color)
+private class Palette(val bg: Color, val surface: Color, val surface2: Color, val surface3: Color, val glass: Color, val dock: Color)
 
 private val palettes = mapOf(
-    ThemeChoice.Grafite to Palette(Color(0xFF0B0B0A), Color(0xFF161614), Color(0xFF1F1F1C), Color(0xFF262623), Color(0xEB18181A)),
-    ThemeChoice.Amoled to Palette(Color(0xFF000000), Color(0xFF0F0F0E), Color(0xFF181816), Color(0xFF21211E), Color(0xEB111112)),
-    ThemeChoice.Lodo to Palette(Color(0xFF10160D), Color(0xFF192214), Color(0xFF212C1B), Color(0xFF293522), Color(0xEB19221A)),
+    ThemeChoice.Grafite to Palette(Color(0xFF0B0B0A), Color(0xFF161614), Color(0xFF1F1F1C), Color(0xFF262623), Color(0xEB18181A), Color(0xFF0F0F0E)),
+    ThemeChoice.Amoled to Palette(Color(0xFF000000), Color(0xFF0F0F0E), Color(0xFF181816), Color(0xFF21211E), Color(0xEB111112), Color(0xFF070707)),
+    ThemeChoice.Lodo to Palette(Color(0xFF10160D), Color(0xFF192214), Color(0xFF212C1B), Color(0xFF293522), Color(0xEB19221A), Color(0xFF141C11)),
 )
 
 /** Como o app se desenha agora (Ajustes › Aparência e Bateria). Estado do Compose: mudou, redesenha. */
@@ -76,6 +76,8 @@ object OndaColors {
     val Accent = Color(0xFFC9F27A)
     val AccentInk = Color(0xFF121A04)
     val Glass: Color get() = p.glass
+    /** Base fixa (miniplayer + abas): um tom acima do fundo. */
+    val Dock: Color get() = p.dock
 }
 
 @OptIn(ExperimentalTextApi::class)
@@ -90,19 +92,44 @@ private fun inter(w: Int) = Font(
     variationSettings = FontVariation.Settings(FontVariation.weight(w)),
 )
 
+@OptIn(ExperimentalTextApi::class)
+private fun bricolage(w: Int) = Font(
+    R.font.bricolage_grotesque, FontWeight(w),
+    variationSettings = FontVariation.Settings(FontVariation.weight(w)),
+)
+
+@OptIn(ExperimentalTextApi::class)
+private fun sora(w: Int) = Font(
+    R.font.sora, FontWeight(w),
+    variationSettings = FontVariation.Settings(FontVariation.weight(w)),
+)
+
 val InterTight = FontFamily(interTight(500), interTight(600), interTight(700))
 val Inter = FontFamily(inter(400), inter(500), inter(600), inter(700))
 
+/** Títulos: logo, nome das telas, nome da música no player e as letras. Tem um quê torto, de revista. */
+val Bricolage = FontFamily(bricolage(600), bricolage(700), bricolage(800))
+
+/** Nomes nas listas, botões e números. Redonda e firme. */
+val Sora = FontFamily(sora(500), sora(600), sora(700), sora(800))
+
+/**
+ * Três fontes, cada uma com um papel:
+ * Bricolage Grotesque nos títulos, Sora nos nomes, botões e números, Inter no texto pequeno.
+ */
 object OndaType {
-    val Display = TextStyle(fontFamily = InterTight, fontWeight = FontWeight.Bold, fontSize = 34.sp, letterSpacing = (-0.04).em, lineHeight = 36.sp, color = OndaColors.Text)
-    val Hero = TextStyle(fontFamily = InterTight, fontWeight = FontWeight.Bold, fontSize = 36.sp, letterSpacing = (-0.04).em, lineHeight = 38.sp, color = OndaColors.Text)
-    val Title = TextStyle(fontFamily = InterTight, fontWeight = FontWeight.Bold, fontSize = 22.sp, letterSpacing = (-0.03).em, color = OndaColors.Text)
-    val CardTitle = TextStyle(fontFamily = InterTight, fontWeight = FontWeight.Bold, fontSize = 17.sp, letterSpacing = (-0.02).em, color = OndaColors.Text)
-    val Body = TextStyle(fontFamily = Inter, fontWeight = FontWeight.SemiBold, fontSize = 15.sp, color = OndaColors.Text)
+    val Display = TextStyle(fontFamily = Bricolage, fontWeight = FontWeight.ExtraBold, fontSize = 36.sp, letterSpacing = (-0.03).em, lineHeight = 40.sp, color = OndaColors.Text)
+    val Hero = TextStyle(fontFamily = Bricolage, fontWeight = FontWeight.ExtraBold, fontSize = 38.sp, letterSpacing = (-0.03).em, lineHeight = 42.sp, color = OndaColors.Text)
+    val Title = TextStyle(fontFamily = Bricolage, fontWeight = FontWeight.ExtraBold, fontSize = 23.sp, letterSpacing = (-0.02).em, color = OndaColors.Text)
+    val CardTitle = TextStyle(fontFamily = Sora, fontWeight = FontWeight.Bold, fontSize = 16.sp, letterSpacing = (-0.01).em, color = OndaColors.Text)
+    val Body = TextStyle(fontFamily = Sora, fontWeight = FontWeight.SemiBold, fontSize = 14.5.sp, letterSpacing = (-0.005).em, color = OndaColors.Text)
     val Small = TextStyle(fontFamily = Inter, fontWeight = FontWeight.Normal, fontSize = 13.sp, color = OndaColors.Muted)
     val Tiny = TextStyle(fontFamily = Inter, fontWeight = FontWeight.Normal, fontSize = 12.sp, color = OndaColors.Muted)
     val Label = TextStyle(fontFamily = Inter, fontWeight = FontWeight.SemiBold, fontSize = 12.sp, letterSpacing = 0.14.em, color = OndaColors.Muted)
-    val Button = TextStyle(fontFamily = Inter, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, color = OndaColors.Text)
+    val Button = TextStyle(fontFamily = Sora, fontWeight = FontWeight.Bold, fontSize = 14.sp, color = OndaColors.Text)
+
+    /** Números que mudam (tempo, contagens): algarismos de mesma largura, para não ficarem pulando. */
+    val Numbers = TextStyle(fontFamily = Sora, fontWeight = FontWeight.Medium, fontSize = 12.sp, fontFeatureSettings = "tnum", color = OndaColors.Muted)
 }
 
 @Composable

@@ -3,8 +3,19 @@
 O Onda recomeçou do zero: **100% Kotlin**, interface em **Jetpack Compose** e reprodução com **Media3**.
 Nada de JavaScript, WebView ou Java. O CI recusa qualquer arquivo `.java`, `.js`, `.html` ou `.css`.
 
+## Visual novo (branch `newonda`)
+- **Fontes**: Bricolage Grotesque nos títulos e nas letras, Sora nos nomes, botões e números, Inter no texto pequeno.
+  Bricolage e Sora (licença SIL OFL) são baixadas pelo GitHub Actions antes de compilar, para `app/src/main/res/font`.
+  Para compilar no computador, coloque `bricolage_grotesque.ttf` e `sora.ttf` nessa pasta.
+- **Base fixa**: miniplayer em faixa (a linha verde é o progresso) e as 5 abas com ícone e nome, de ponta a ponta.
+- **Início**: parede de álbuns, filtros por pasta, botão verde *Tocar aleatório* e etiqueta *Tocando* no álbum atual.
+- **Player**: barra de progresso em forma de onda, caminho do som em chips (formato → EQ → saída) e seletor Player | Letras | Labs.
+- **Letras**: as linhas longe da atual ficam desfocadas (Android 12+, fora do modo leve).
+- **Fila**: arrastar uma música até *Tocando agora* toca ela na hora.
+- **Pastas**: onde a pasta mora em linguagem de gente (Memória interna, Cartão SD). **Playlists**: convite quando não há nenhuma.
+
 ## O que tem
-- **Barra flutuante** com 5 abas: Início, Pastas, Álbuns, Artistas e Playlists. A aba ativa mostra o nome.
+- **Base fixa** com 5 abas: Início, Pastas, Álbuns, Artistas e Playlists.
   Em *Ajustes › Barra de navegação* dá para esconder abas e arrastar para mudar a ordem (o Início fica sempre).
 - **Início**: continuar ouvindo (capa com blur), pastas, atalho do Onda Labs e tocadas recentemente.
 - **Pastas**: favoritadas em cartões e todas em lista; a estrela favorita a pasta.

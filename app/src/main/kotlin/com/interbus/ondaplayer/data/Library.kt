@@ -79,7 +79,7 @@ class Library(val tracks: List<Track>) {
             tracks = sorted,
             dateAdded = list.maxOf { it.dateAdded },
         )
-    }.sortedBy { it.title.lowercase(Locale.ROOT) }
+    }.sortedBy { it.title.sortKey() }
 
     val albumById: Map<Long, Album> = albums.associateBy { it.id }
 
@@ -258,3 +258,6 @@ object LibraryRepository {
         return if (v.isEmpty() || v == "<unknown>") null else v
     }
 }
+
+/** Chave de ordem A–Z: ignora traços, aspas e pontos do começo ("- Cupid -" fica no C). */
+fun String.sortKey(): String = trimStart { !it.isLetterOrDigit() }.ifEmpty { this }.lowercase(Locale.ROOT)

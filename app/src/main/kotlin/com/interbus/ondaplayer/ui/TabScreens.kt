@@ -1,5 +1,15 @@
 package com.interbus.ondaplayer.ui
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.lazy.grid.itemsIndexed
+import androidx.compose.material3.ripple
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -42,6 +52,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -66,175 +77,166 @@ private fun greeting(): String = when (java.util.Calendar.getInstance().get(java
     else -> "Boa noite"
 }
 
+/** O que a parede do Início mostra: tudo ou só uma pasta. */
+private data class HomeFilter(val path: String?, val label: String)
+
+/**
+ * Início: parede de álbuns. Em cima, filtros por pasta e o botão "Tocar aleatório"
+ * (que toca o que o filtro mostra). O álbum que está tocando ganha a etiqueta "Tocando".
+ */
 @Composable
 fun HomeScreen(lib: Library, user: UserData) {
     val nav = LocalNav.current
-    val labs by OndaSettings.labs.collectAsState()
     val look by OndaSettings.appearance.collectAsState()
-    val last: Track? = user.recent.firstNotNullOfOrNull { lib.byId[it] } ?: lib.albums.firstOrNull()?.tracks?.firstOrNull()
-    val folders = lib.folders.filter { it.path in user.favoriteFolders }.ifEmpty { lib.folders.sortedByDescending { it.tracks.size }.take(6) }
-    val recentAlbums = user.recent.mapNotNull { lib.byId[it]?.albumId }.distinct().mapNotNull { lib.albumById[it] }.take(12)
+    val folders = remember(lib, user.favoriteFolders) {
+        val favs = lib.folders.filter { it.path in user.favoriteFolders }
+        (favs + lib.folders.sortedByDescending { it.tracks.size }).distinctBy { it.path }.take(6)
+    }
+    var filterPath by rememberSaveable { mutableStateOf<String?>(null) }
+    val filters = listOf(HomeFilter(null, "Tudo")) + folders.map { HomeFilter(it.path, it.name) }
+    val current = filters.firstOrNull { it.path == filterPath } ?: filters.first()
+    val tracks = remember(lib, current.path) {
+        if (current.path == null) lib.tracks else lib.tracks.filter { it.folderPath == current.path }
+    }
+    val albums = remember(lib, current.path) {
+        val ids = tracks.mapTo(HashSet()) { it.albumId }
+        lib.albums.filter { it.id in ids }.sortedByDescending { it.dateAdded }
+    }
+    val playingAlbum = Playback.now?.albumId
 
-    LazyColumn(Modifier.fillMaxSize().statusBarsPadding()) {
-        enterItem(0) {
-            Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 16.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                // Toque longo no logo abre direto o Audio Lab.
-                LogoMark(Modifier.clip(RoundedCornerShape(12.dp)).combinedClickable(onClick = {}, onLongClick = { nav.open(Route.Labs) }, onLongClickLabel = "Abrir o Audio Lab"))
-                Spacer(Modifier.weight(1f))
-                CircleButton(OndaIcons.Search, "Pesquisar", { nav.open(Route.Search) })
-                Spacer(Modifier.width(8.dp))
-                CircleButton(OndaIcons.Sliders, "Ajustes", { nav.open(Route.Settings) })
-            }
-            if (look.welcome && look.name.isNotBlank()) {
-                Text(
-                    "${greeting()}, ${look.name.trim()}",
-                    style = OndaType.Title,
-                    modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 10.dp),
-                )
-            }
-        }
-        // Com música tocando o miniplayer já mostra a atual: aqui entra o que vem a seguir.
-        val now = Playback.now
-        if (now == null) {
-            if (last != null) enterItem(1) { ContinueCard(last, lib) }
-        } else if (now.upcoming.isNotEmpty()) {
-            enterItem(2) { UpNextCard() }
-        }
-        if (folders.isNotEmpty()) {
-            enterItem(3) {
-                Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 28.dp), verticalAlignment = Alignment.Bottom) {
-                    Text("Pastas", style = OndaType.Title, modifier = Modifier.weight(1f))
-                    Text("Ver todas", style = OndaType.Small.copy(color = OndaColors.Soft), modifier = Modifier.clickable { nav.openTab(OndaTab.Pastas) })
+    LazyVerticalGrid(
+        columns = GridCells.Fixed(2),
+        modifier = Modifier.fillMaxSize().statusBarsPadding(),
+        contentPadding = PaddingValues(start = 20.dp, end = 20.dp, bottom = LocalBottomSpace.current),
+        horizontalArrangement = Arrangement.spacedBy(14.dp),
+        verticalArrangement = Arrangement.spacedBy(18.dp),
+    ) {
+        item(span = { GridItemSpan(maxLineSpan) }, key = "head") {
+            Column(Modifier.enter(0)) {
+                Row(Modifier.fillMaxWidth().padding(top = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+                    // Toque longo no logo abre direto o Audio Lab.
+                    LogoMark(Modifier.clip(RoundedCornerShape(12.dp)).combinedClickable(onClick = {}, onLongClick = { nav.open(Route.Labs) }, onLongClickLabel = "Abrir o Audio Lab"))
+                    Spacer(Modifier.weight(1f))
+                    CircleButton(OndaIcons.Search, "Pesquisar", { nav.open(Route.Search) })
+                    Spacer(Modifier.width(8.dp))
+                    CircleButton(OndaIcons.Sliders, "Ajustes", { nav.open(Route.Settings) })
                 }
-                LazyRow(contentPadding = PaddingValues(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.padding(top = 14.dp)) {
-                    items(folders, key = { it.path }) { f ->
-                        Column(
-                            Modifier.size(128.dp, 100.dp).clip(RoundedCornerShape(20.dp)).background(OndaColors.Surface)
-                                .border(1.dp, OndaColors.Line, RoundedCornerShape(20.dp))
-                                .clickable { nav.open(Route.FolderR(f.path)) }.padding(14.dp),
-                            verticalArrangement = Arrangement.SpaceBetween,
-                        ) {
-                            Icon(OndaIcons.Folder, null, Modifier.size(20.dp), tint = OndaColors.Accent)
-                            Column {
-                                Text(f.name, style = OndaType.Body, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                Text(plural(f.tracks.size, "música", "músicas"), style = OndaType.Tiny)
-                            }
-                        }
-                    }
-                }
-            }
-        }
-        enterItem(4) {
-            Card(Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 24.dp), onClick = { nav.open(Route.Labs) }) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Box(Modifier.size(48.dp).clip(RoundedCornerShape(16.dp)).background(OndaColors.Accent), contentAlignment = Alignment.Center) {
-                        Icon(OndaIcons.Flask, null, Modifier.size(22.dp), tint = OndaColors.AccentInk)
-                    }
-                    Column(Modifier.weight(1f).padding(start = 14.dp)) {
-                        Text("Onda Labs", style = OndaType.CardTitle)
-                        val parts = buildList {
-                            add(if (labs.eqEnabled) "EQ ${labs.preset}" else "EQ desligado")
-                            if (labs.fadeOut) add("Fade ${labs.fadeSeconds} s")
-                            if (labs.bass > 0) add("Graves +${labs.bass / 100}")
-                            if (labs.skipSilence) add("Sem silêncios")
-                        }
-                        Text(parts.joinToString(" · "), style = OndaType.Small, modifier = Modifier.padding(top = 2.dp))
-                    }
-                    Icon(OndaIcons.ChevronRight, null, Modifier.size(20.dp), tint = OndaColors.Soft)
-                }
-            }
-        }
-        if (recentAlbums.isNotEmpty()) {
-            enterItem(5) {
-                Text("Tocadas recentemente", style = OndaType.Title, modifier = Modifier.padding(start = 20.dp, top = 26.dp))
-                LazyRow(contentPadding = PaddingValues(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.padding(top = 14.dp)) {
-                    items(recentAlbums, key = { it.id }) { a -> AlbumTile(a, Modifier.width(112.dp)) { nav.open(Route.AlbumR(a.id)) } }
+                if (look.welcome && look.name.isNotBlank()) {
+                    Text("${greeting()}, ${look.name.trim()}", style = OndaType.Title, modifier = Modifier.padding(top = 14.dp))
                 }
             }
         }
         if (lib.tracks.isEmpty()) {
-            enterItem(6) { EmptyLibrary() }
+            item(span = { GridItemSpan(maxLineSpan) }, key = "empty") { EmptyLibrary() }
+            return@LazyVerticalGrid
         }
-        item { Spacer(Modifier.height(LocalBottomSpace.current)) }
-    }
-}
-
-@Composable
-private fun ContinueCard(track: Track, lib: Library) {
-    val nav = LocalNav.current
-    val now = Playback.now
-    val album = lib.albumById[track.albumId]
-    Box(
-        Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 14.dp).height(188.dp).clip(RoundedCornerShape(26.dp))
-            .clickable { nav.open(Route.AlbumR(track.albumId)) },
-    ) {
-        BlurredBackdrop(track.albumId, track.id, Modifier.matchParentSizeCompat(), radius = 50.dp)
-        Box(Modifier.matchParentSizeCompat().background(Color(0x590A0806)))
-        Row(Modifier.fillMaxSize().padding(horizontal = 18.dp), verticalAlignment = Alignment.CenterVertically) {
-            Cover(track.albumId, Modifier.size(128.dp), RoundedCornerShape(18.dp), track.id)
-            Column(Modifier.weight(1f).padding(start = 16.dp)) {
-                SectionLabel("Continuar ouvindo")
-                Text(track.title, style = OndaType.Title.copy(fontSize = OndaType.Title.fontSize * 1.1f), maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 4.dp))
-                Text(track.artist, style = OndaType.Small.copy(color = Color(0xD1FFF4E6)), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Row(Modifier.padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                    CircleButton(
-                        if (now?.isPlaying == true) OndaIcons.Pause else OndaIcons.Play,
-                        "Tocar",
-                        {
-                            if (now != null) Playback.toggle()
-                            else {
-                                val list = album?.tracks ?: listOf(track)
-                                Playback.play(list, list.indexOfFirst { it.id == track.id }.coerceAtLeast(0), from = album?.title ?: track.album)
-                            }
+        item(span = { GridItemSpan(maxLineSpan) }, key = "filters") {
+            Column(Modifier.enter(1)) {
+                if (filters.size > 2) {
+                    LazyRow(
+                        Modifier.padding(top = 14.dp).layout { m, c ->
+                            // A fileira de filtros vai de ponta a ponta da tela, além da margem da grade.
+                            val extra = 40.dp.roundToPx()
+                            val p = m.measure(c.copy(maxWidth = c.maxWidth + extra))
+                            layout(c.maxWidth, p.height) { p.place(-extra / 2, 0) }
                         },
-                        background = OndaColors.Text, tint = OndaColors.Bg, border = false, iconSize = 18.dp,
-                    )
-                    if (album != null) Text(album.title, style = OndaType.Small.copy(color = Color(0xD1FFF4E6)), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = 10.dp))
+                        contentPadding = PaddingValues(horizontal = 20.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        items(filters, key = { it.path ?: "" }) { f ->
+                            AccentChip(f.label, f.path == current.path) { filterPath = f.path }
+                        }
+                    }
                 }
+                ShuffleAllButton(tracks.size, Modifier.padding(top = 14.dp)) {
+                    Playback.play(tracks, shuffle = true, from = if (current.path == null) "Todas as músicas" else current.label)
+                }
+            }
+        }
+        itemsIndexed(albums, key = { _, a -> a.id }) { i, a ->
+            Box(if (i < 8) Modifier.enter(2 + i / 2) else Modifier) {
+                WallTile(a, playing = a.id == playingAlbum) { nav.open(Route.AlbumR(a.id)) }
             }
         }
     }
 }
 
-private fun Modifier.matchParentSizeCompat(): Modifier = this.fillMaxSize()
-
-/** "A seguir": as próximas da fila, que o miniplayer não mostra. */
+/** Filtro em pílula: o escolhido fica verde. */
 @Composable
-private fun UpNextCard() {
-    val nav = LocalNav.current
-    val now = Playback.now ?: return
-    val next = now.upcoming.take(3).mapNotNull { i -> now.queue.getOrNull(i)?.let { i to it } }
-    Card(Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 14.dp), padding = PaddingValues(start = 16.dp, end = 8.dp, top = 14.dp, bottom = 8.dp)) {
-        Column {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    SectionLabel("A seguir")
-                    if (Playback.origin.isNotBlank()) {
-                        Text("de ${Playback.origin}", style = OndaType.Small.copy(color = OndaColors.Soft), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 2.dp))
-                    }
-                }
-                Text(
-                    "Ver fila",
-                    style = OndaType.Button.copy(fontSize = OndaType.Small.fontSize, color = OndaColors.Accent),
-                    modifier = Modifier.clip(RoundedCornerShape(50)).clickable { nav.openQueue() }.padding(horizontal = 12.dp, vertical = 10.dp),
-                )
-            }
-            next.forEachIndexed { pos, (index, e) ->
-                Row(
-                    Modifier.fillMaxWidth().padding(top = if (pos == 0) 8.dp else 0.dp).clip(RoundedCornerShape(14.dp))
-                        .clickable { Playback.jumpTo(index) }.padding(vertical = 6.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text("${pos + 1}", style = OndaType.Small.copy(color = OndaColors.Faint), modifier = Modifier.width(18.dp))
-                    Cover(e.albumId, Modifier.size(44.dp), RoundedCornerShape(12.dp), e.id ?: 0L)
-                    Column(Modifier.weight(1f).padding(start = 12.dp)) {
-                        Text(e.title, style = OndaType.Body, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        Text(e.artist, style = OndaType.Tiny, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    }
-                    Icon(OndaIcons.Play, "Tocar agora", Modifier.padding(end = 8.dp).size(16.dp), tint = OndaColors.Soft)
-                }
+fun AccentChip(text: String, selected: Boolean, onClick: () -> Unit) {
+    val bg by animateColorAsState(if (selected) OndaColors.Accent else OndaColors.Surface, label = "achip")
+    val fg by animateColorAsState(if (selected) OndaColors.AccentInk else OndaColors.Text, label = "achipText")
+    Box(
+        Modifier
+            .height(36.dp)
+            .clip(RoundedCornerShape(50))
+            .background(bg)
+            .border(1.dp, if (selected) Color.Transparent else OndaColors.Line, RoundedCornerShape(50))
+            .clickable(role = Role.Tab, onClick = onClick)
+            .padding(horizontal = 16.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(text, style = OndaType.Button.copy(fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = fg), maxLines = 1, overflow = TextOverflow.Ellipsis)
+    }
+}
+
+/** O botão verde de largura total: "Tocar aleatório" e quantas músicas entram. */
+@Composable
+fun ShuffleAllButton(count: Int, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    val source = remember { MutableInteractionSource() }
+    Row(
+        modifier
+            .pressScale(source, 0.97f)
+            .fillMaxWidth()
+            .height(52.dp)
+            .clip(RoundedCornerShape(50))
+            .background(OndaColors.Accent)
+            .clickable(interactionSource = source, indication = ripple(), role = Role.Button, onClickLabel = "Tocar aleatório", onClick = onClick)
+            .padding(horizontal = 22.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(OndaIcons.Shuffle, null, Modifier.size(20.dp), tint = OndaColors.AccentInk)
+        Text("Tocar aleatório", style = OndaType.Button.copy(fontSize = 15.sp, fontWeight = FontWeight.ExtraBold, color = OndaColors.AccentInk), modifier = Modifier.padding(start = 10.dp).weight(1f))
+        Text(plural(count, "música", "músicas"), style = OndaType.Numbers.copy(color = OndaColors.AccentInk.copy(alpha = 0.7f), fontWeight = FontWeight.SemiBold))
+    }
+}
+
+/** Capa grande da parede, com a etiqueta "Tocando" quando é o álbum atual. */
+@Composable
+private fun WallTile(album: com.interbus.ondaplayer.data.Album, playing: Boolean, onClick: () -> Unit) {
+    val source = remember { MutableInteractionSource() }
+    Column(Modifier.pressScale(source, 0.96f).clickable(interactionSource = source, indication = null, onClick = onClick)) {
+        Box {
+            Cover(album.id, Modifier.fillMaxWidth().aspectRatio(1f), RoundedCornerShape(20.dp), album.firstTrackId)
+            androidx.compose.animation.AnimatedVisibility(
+                playing,
+                Modifier.align(Alignment.TopEnd).padding(10.dp),
+                enter = androidx.compose.animation.scaleIn(OndaMotion.snappy()) + androidx.compose.animation.fadeIn(),
+                exit = androidx.compose.animation.fadeOut(),
+            ) { PlayingBadge() }
+        }
+        Text(album.title, style = OndaType.Body.copy(fontSize = 14.sp), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 9.dp))
+        Text(album.artist, style = OndaType.Tiny, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    }
+}
+
+/** Etiqueta verde com três barrinhas que pulam enquanto a música toca. */
+@Composable
+fun PlayingBadge() {
+    val playing = Playback.now?.isPlaying == true && OndaLook.animations
+    val t = androidx.compose.animation.core.rememberInfiniteTransition(label = "eq")
+    val phase by t.animateFloat(0f, 1f, androidx.compose.animation.core.infiniteRepeatable(androidx.compose.animation.core.tween(900, easing = androidx.compose.animation.core.LinearEasing)), label = "eqPhase")
+    Row(
+        Modifier.height(28.dp).clip(RoundedCornerShape(50)).background(OndaColors.Accent).padding(horizontal = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Row(Modifier.height(11.dp), horizontalArrangement = Arrangement.spacedBy(2.dp), verticalAlignment = Alignment.Bottom) {
+            repeat(3) { i ->
+                val h = if (!playing) 0.45f else 0.3f + 0.7f * kotlin.math.abs(kotlin.math.sin((phase + i * 0.33f) * Math.PI.toFloat()))
+                Box(Modifier.width(2.dp).fillMaxHeight(h).background(OndaColors.AccentInk))
             }
         }
+        Text("Tocando", style = OndaType.Button.copy(fontSize = 11.sp, fontWeight = FontWeight.ExtraBold, color = OndaColors.AccentInk), modifier = Modifier.padding(start = 6.dp))
     }
 }
 
@@ -291,12 +293,15 @@ fun FoldersScreen(lib: Library, user: UserData) {
                 Modifier.fillMaxWidth().clickable { nav.open(Route.FolderR(f.path)) }.padding(horizontal = 20.dp, vertical = 10.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Box(Modifier.size(44.dp).clip(RoundedCornerShape(14.dp)).background(OndaColors.Surface2), contentAlignment = Alignment.Center) {
-                    Icon(OndaIcons.Folder, null, Modifier.size(20.dp), tint = OndaColors.Soft)
+                Box(
+                    Modifier.size(44.dp).clip(RoundedCornerShape(14.dp)).background(if (starred) OndaColors.Accent else OndaColors.Surface2),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(OndaIcons.Folder, null, Modifier.size(20.dp), tint = if (starred) OndaColors.AccentInk else OndaColors.Soft)
                 }
                 Column(Modifier.weight(1f).padding(start = 14.dp)) {
                     Text(f.name, style = OndaType.Body, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Text("${f.path} · ${plural(f.tracks.size, "música", "músicas")}", style = OndaType.Tiny, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text("${humanPlace(f.path)} · ${plural(f.tracks.size, "música", "músicas")}", style = OndaType.Tiny, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
                 CircleButton(
                     if (starred) OndaIcons.StarFilled else OndaIcons.Star,
@@ -309,6 +314,21 @@ fun FoldersScreen(lib: Library, user: UserData) {
         }
         item { Spacer(Modifier.height(LocalBottomSpace.current)) }
     }
+}
+
+/**
+ * Onde a pasta mora, em linguagem de gente: "Memória interna · Download"
+ * ou "Cartão SD · Música", em vez do caminho cru.
+ */
+fun humanPlace(path: String): String {
+    val parts = path.trim('/').split('/').filter { it.isNotEmpty() }
+    val (place, rest) = if (path.startsWith("/storage/") && parts.size >= 2 && parts[1] != "emulated") {
+        "Cartão SD" to parts.drop(2)
+    } else {
+        "Memória interna" to parts.dropWhile { it == "storage" || it == "emulated" || it.all(Char::isDigit) }
+    }
+    val parent = rest.dropLast(1)
+    return if (parent.isEmpty()) place else "$place · ${parent.joinToString(" › ")}"
 }
 
 // ───────────────────────── Álbuns ─────────────────────────
@@ -442,7 +462,33 @@ fun PlaylistsScreen(lib: Library, user: UserData) {
         }
         enterItem(1) { SectionLabel("Suas playlists", Modifier.padding(start = 20.dp, top = 26.dp, bottom = 6.dp)) }
         if (user.playlists.isEmpty()) {
-            enterItem(2) { Text("Crie uma playlist com o botão Nova ou pelo menu ⋮ de qualquer música.", style = OndaType.Small, modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp)) }
+            enterItem(2) {
+                Column(
+                    Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp)
+                        .clip(RoundedCornerShape(24.dp))
+                        .drawBehind {
+                            drawRoundRect(
+                                OndaColors.Line.copy(alpha = 0.3f),
+                                cornerRadius = androidx.compose.ui.geometry.CornerRadius(24.dp.toPx()),
+                                style = androidx.compose.ui.graphics.drawscope.Stroke(
+                                    1.5.dp.toPx(),
+                                    pathEffect = androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(10f, 8f)),
+                                ),
+                            )
+                        }
+                        .padding(horizontal = 20.dp, vertical = 26.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    Icon(OndaIcons.Playlist, null, Modifier.size(34.dp), tint = OndaColors.Accent)
+                    Text("Sua primeira playlist começa aqui", style = OndaType.CardTitle, modifier = Modifier.padding(top = 14.dp))
+                    Text(
+                        "Junte músicas de pastas diferentes num só lugar. Também dá pelo menu ⋮ de qualquer música.",
+                        style = OndaType.Small, textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                        modifier = Modifier.padding(top = 6.dp),
+                    )
+                    PillButton("Criar playlist", OndaIcons.Plus, { creating = true }, Modifier.padding(top = 16.dp), background = OndaColors.Accent, content = OndaColors.AccentInk, height = 44.dp)
+                }
+            }
         }
         items(user.playlists, key = { it.id }) { p ->
             val tracks = p.trackIds.mapNotNull { lib.byId[it] }

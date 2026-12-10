@@ -140,9 +140,10 @@ fun PlayerScreen(lib: Library?, onClose: () -> Unit, onOpenQueue: () -> Unit) {
                     // Ao abrir, os controles entram em cascata.
                     Column(Modifier.padding(horizontal = 24.dp)) {
                         Box(Modifier.enter(1, distance = 30)) { Transport(now) }
-                        Spacer(Modifier.height(14.dp))
+                        Box(Modifier.enter(2, distance = 30)) { SignalPath(track, onClose) }
+                        Spacer(Modifier.height(12.dp))
                         Box(Modifier.enter(2, distance = 30)) { NextUpCard(now, onOpenQueue) }
-                        Box(Modifier.enter(3, distance = 30)) { BottomActions(lyricsOn = false, onLyrics = { lyricsOn = true }, onClose = onClose) }
+                        Box(Modifier.enter(3, distance = 30)) { BottomActions(lyricsOn = false, onLyrics = { lyricsOn = it }, onClose = onClose) }
                     }
                 }
             } else {
@@ -152,7 +153,7 @@ fun PlayerScreen(lib: Library?, onClose: () -> Unit, onOpenQueue: () -> Unit) {
                     LyricsPanel(track, now.isPlaying, Modifier.weight(1f).fillMaxWidth())
                     Transport(now)
                     Spacer(Modifier.height(14.dp))
-                    BottomActions(lyricsOn = true, onLyrics = { lyricsOn = false }, onClose = onClose)
+                    BottomActions(lyricsOn = true, onLyrics = { lyricsOn = it }, onClose = onClose)
                 }
             }
         }
@@ -202,7 +203,6 @@ private fun ColumnScope.TitleBlock(now: NowPlaying, track: Track?) {
                     maxLines = 1, overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f, fill = false).clickable { nav.open(Route.ArtistR(artist)) },
                 )
-                FormatChip(track)
             }
         }
         }
@@ -274,8 +274,9 @@ private fun Transport(now: NowPlaying) {
     val duration = now.durationMs.coerceAtLeast(1L)
     val shown = seeking ?: (position.toFloat() / duration).coerceIn(0f, 1f)
     Column {
-        SeekBar(
+        WaveSeekBar(
             value = shown,
+            seed = now.id ?: now.title.hashCode().toLong(),
             onChange = { seeking = it },
             onCommit = {
                 seeking?.let {
@@ -286,12 +287,12 @@ private fun Transport(now: NowPlaying) {
                 seeking = null
             },
             dragging = seeking != null,
-            modifier = Modifier.padding(top = 14.dp),
+            modifier = Modifier.padding(top = 12.dp),
         )
-        Row {
-            Text(formatDuration((shown * duration).toLong()), style = OndaType.Tiny.copy(color = WarmSoft))
+        Row(Modifier.padding(top = 4.dp)) {
+            Text(formatDuration((shown * duration).toLong()), style = OndaType.Numbers.copy(color = WarmSoft))
             Spacer(Modifier.weight(1f))
-            Text("−" + formatDuration(duration - (shown * duration).toLong()), style = OndaType.Tiny.copy(color = WarmSoft))
+            Text("−" + formatDuration(duration - (shown * duration).toLong()), style = OndaType.Numbers.copy(color = WarmSoft))
         }
         Row(
             Modifier.fillMaxWidth().padding(top = 8.dp),
@@ -352,16 +353,18 @@ private fun NextUpCard(now: NowPlaying, onOpenQueue: () -> Unit) {
     }
 }
 
+/** Seletor do player: Player, Letras e Labs. O Labs abre a tela completa do Onda Labs. */
 @Composable
-private fun BottomActions(lyricsOn: Boolean, onLyrics: () -> Unit, onClose: () -> Unit) {
+private fun BottomActions(lyricsOn: Boolean, onLyrics: (Boolean) -> Unit, onClose: () -> Unit) {
     val nav = LocalNav.current
     Row(
-        Modifier.fillMaxWidth().padding(bottom = 14.dp).clip(RoundedCornerShape(24.dp)).background(Color(0x38000000))
-            .border(1.dp, OndaColors.Line, RoundedCornerShape(24.dp)).padding(6.dp),
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        Modifier.fillMaxWidth().padding(bottom = 14.dp).clip(RoundedCornerShape(26.dp)).background(Color(0x47000000))
+            .border(1.dp, Color(0x24FFFFFF), RoundedCornerShape(26.dp)).padding(4.dp),
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
     ) {
-        BottomAction("Letras", OndaIcons.Lyrics, if (lyricsOn) OndaColors.AccentInk else OndaColors.Text, Modifier.weight(1f), selected = lyricsOn, onClick = onLyrics)
-        BottomAction("Labs", OndaIcons.Flask, OndaColors.Accent, Modifier.weight(1f)) {
+        BottomAction("Player", OndaIcons.Disc, Modifier.weight(1f), selected = !lyricsOn) { onLyrics(false) }
+        BottomAction("Letras", OndaIcons.Lyrics, Modifier.weight(1f), selected = lyricsOn) { onLyrics(true) }
+        BottomAction("Labs", OndaIcons.Flask, Modifier.weight(1f)) {
             onClose()
             nav.open(Route.Labs)
         }
@@ -369,20 +372,61 @@ private fun BottomActions(lyricsOn: Boolean, onLyrics: () -> Unit, onClose: () -
 }
 
 @Composable
-private fun BottomAction(label: String, icon: ImageVector, iconTint: Color, modifier: Modifier, selected: Boolean = false, onClick: () -> Unit) {
+private fun BottomAction(label: String, icon: ImageVector, modifier: Modifier, selected: Boolean = false, onClick: () -> Unit) {
+    val bg by androidx.compose.animation.animateColorAsState(if (selected) OndaColors.Accent else Color.Transparent, tween(180), label = "segBg")
+    val fg by androidx.compose.animation.animateColorAsState(if (selected) OndaColors.AccentInk else Color(0xE6FFFFFF), tween(180), label = "segFg")
     Row(
-        modifier.height(44.dp).clip(RoundedCornerShape(18.dp))
-            .background(if (selected) OndaColors.Accent else Color.Transparent)
-            .clickable(role = Role.Button, onClick = onClick),
+        modifier.height(44.dp).clip(RoundedCornerShape(22.dp))
+            .background(bg)
+            .clickable(role = Role.Tab, onClick = onClick),
         horizontalArrangement = Arrangement.Center,
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(icon, null, Modifier.size(18.dp), tint = iconTint)
-        Text(
-            label,
-            style = OndaType.Button.copy(fontSize = OndaType.Small.fontSize, color = if (selected) OndaColors.AccentInk else OndaColors.Text),
-            modifier = Modifier.padding(start = 8.dp),
-        )
+        Icon(icon, null, Modifier.size(17.dp), tint = if (selected) OndaColors.AccentInk else if (label == "Labs") OndaColors.Accent else fg)
+        Text(label, style = OndaType.Button.copy(fontSize = 13.5.sp, color = fg), modifier = Modifier.padding(start = 7.dp))
+    }
+}
+
+/**
+ * Caminho do som, em chips: de onde vem (formato, bits e taxa), o que passa no meio
+ * (equalizador, graves) e por onde sai. Tocar abre o Onda Labs.
+ */
+@Composable
+private fun SignalPath(track: Track?, onClose: () -> Unit) {
+    val nav = LocalNav.current
+    val engine by OndaEngine.status.collectAsState()
+    val labs by OndaSettings.labs.collectAsState()
+    fun khz(rate: Int) = if (rate % 1000 == 0) "${rate / 1000}" else "%.1f".format(rate / 1000f).replace('.', ',')
+    val source = when {
+        track == null -> null
+        engine.active && engine.sampleRate > 0 -> "${track.format} ${engine.bitsPerSample}/${khz(engine.sampleRate)}"
+        else -> track.format
+    }
+    val eq = if (labs.eqEnabled) (if (labs.preset == "Plano") "EQ plano" else "EQ ${labs.preset}") else "EQ desligado"
+    val chips = buildList {
+        source?.let { add(it to false) }
+        add(eq to (labs.eqEnabled && labs.preset != "Plano"))
+        if (labs.bass > 0) add("Graves +${labs.bass / 100}" to true)
+        add((if (engine.active && engine.sampleRate > 0) "Saída ${khz(engine.sampleRate)} kHz" else "Saída do sistema") to false)
+    }
+    Row(
+        Modifier.fillMaxWidth().padding(top = 12.dp).clip(RoundedCornerShape(14.dp))
+            .clickable(onClickLabel = "Abrir o Onda Labs") { onClose(); nav.open(Route.Labs) },
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        chips.forEachIndexed { i, (text, on) ->
+            if (i > 0) Icon(OndaIcons.ChevronRight, null, Modifier.size(12.dp), tint = Color(0x66FFFFFF))
+            Text(
+                text,
+                style = OndaType.Numbers.copy(fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = if (on) OndaColors.Accent else Color(0xD9FFFFFF)),
+                maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f, fill = false)
+                    .clip(RoundedCornerShape(50))
+                    .background(Color(0x33000000))
+                    .border(1.dp, if (on) OndaColors.Accent else Color(0x29FFFFFF), RoundedCornerShape(50))
+                    .padding(horizontal = 9.dp, vertical = 5.dp),
+            )
+        }
     }
 }
 
