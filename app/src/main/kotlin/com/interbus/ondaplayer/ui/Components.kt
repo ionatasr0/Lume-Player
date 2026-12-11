@@ -153,7 +153,7 @@ fun PillButton(text: String, icon: ImageVector?, onClick: () -> Unit, modifier: 
         horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         if (icon != null) Icon(icon, null, Modifier.size(18.dp), tint = content)
-        Text(text, style = OndaType.Body.copy(fontSize = OndaType.Body.fontSize, color = content))
+        Text(text, style = OndaType.Body.copy(fontSize = OndaType.Body.fontSize, color = content), maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
     }
 }
 

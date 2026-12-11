@@ -36,6 +36,8 @@ data class AppearanceConfig(
     /** Saudação no topo do Início. */
     val welcome: Boolean = false,
     val name: String = "",
+    /** No Retrô: capa em encarte (com borda e sombra) ou do jeito padrão, de ponta a ponta. */
+    val retroSleeve: Boolean = true,
 )
 
 /** Normalização de volume pelas tags ReplayGain. */

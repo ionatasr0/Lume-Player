@@ -1,5 +1,8 @@
 package com.interbus.ondaplayer.ui
 
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.runtime.getValue
@@ -59,7 +62,9 @@ fun QueueScreen(lib: Library?, onClose: () -> Unit) {
         BlurredBackdrop(now.albumId, now.id ?: 0L, Modifier.fillMaxSize(), radius = 110.dp, alpha = 0.7f)
         Box(Modifier.fillMaxSize().background(if (PlayerInk.retro) SolidColor(DarkColors.Bg) else Brush.verticalGradient(0f to Color(0x990B0B0A), 0.4f to Color(0xE60B0B0A), 1f to DarkColors.Bg)))
 
-        Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(horizontal = 16.dp)) {
+        // Deitado: o "Tocando agora" e os controles à esquerda, a lista "A seguir" à direita (como no artefato).
+        val land = isLandscape
+        val panel: @Composable ColumnScope.() -> Unit = {
             Row(Modifier.fillMaxWidth().padding(top = 10.dp, bottom = 14.dp).height(44.dp), verticalAlignment = Alignment.CenterVertically) {
                 GlassCircle(OndaIcons.ChevronDown, "Voltar ao player", onClose)
                 Text("Fila", style = PlayerType.Title.copy(fontSize = 26.sp), modifier = Modifier.weight(1f), textAlign = androidx.compose.ui.text.style.TextAlign.Center)
@@ -130,8 +135,10 @@ fun QueueScreen(lib: Library?, onClose: () -> Unit) {
                 )
             }
 
+        }
+        val list: @Composable (Modifier) -> Unit = { m ->
             QueueDragList(
-                upcomingEntries, Modifier.weight(1f), Playback::jumpTo, Playback::removeAt,
+                upcomingEntries, m, Playback::jumpTo, Playback::removeAt,
                 currentKey = null, reorderableKeys = null, listState = listState,
                 showRemove = true, playable = true, footer = null,
                 onReorder = { from, to, expected -> Playback.reorderUpcoming(from, to, expected) },
@@ -139,6 +146,18 @@ fun QueueScreen(lib: Library?, onClose: () -> Unit) {
                 onOverNowPlaying = { dropHot = it },
                 onDraggingChange = { dragging = it },
             )
+        }
+        if (land) {
+            Row(Modifier.fillMaxSize().statusBarsPadding().then(SideInsets).padding(horizontal = 16.dp)) {
+                Column(Modifier.weight(0.42f).fillMaxHeight().verticalScroll(rememberScrollState()).navigationBarsPadding()) { panel() }
+                Spacer(Modifier.width(18.dp))
+                list(Modifier.weight(0.58f).fillMaxHeight())
+            }
+        } else {
+            Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(horizontal = 16.dp)) {
+                panel()
+                list(Modifier.weight(1f))
+            }
         }
     }
 }

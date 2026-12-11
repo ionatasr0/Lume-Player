@@ -163,6 +163,7 @@ object OndaSettings {
             animations = prefs.getBoolean("look_anim", true),
             welcome = prefs.getBoolean("look_welcome", false),
             name = prefs.getString("look_name", "").orEmpty(),
+            retroSleeve = prefs.getBoolean("look_retro_sleeve", true),
         )
         _playback.value = PlaybackConfig(
             resume = prefs.getBoolean("play_resume", true),
@@ -230,6 +231,7 @@ object OndaSettings {
             .putBoolean("look_anim", next.animations)
             .putBoolean("look_welcome", next.welcome)
             .putString("look_name", next.name)
+            .putBoolean("look_retro_sleeve", next.retroSleeve)
             .apply()
     }
 

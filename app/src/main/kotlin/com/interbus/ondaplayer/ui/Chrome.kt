@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.union
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
@@ -346,7 +347,6 @@ fun OndaRail(
     onSelect: (OndaTab) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val nav = LocalNav.current
     Box(modifier.fillMaxHeight().background(OndaColors.Surface).then(StartInsets)) {
         Column(
             Modifier.fillMaxHeight().width(RailWidth)
@@ -357,36 +357,35 @@ fun OndaRail(
                         strokeWidth = (if (OndaColors.isRetro) 2 else 1).dp.toPx(),
                     )
                 }
-                .statusBarsPadding().navigationBarsPadding().padding(vertical = 8.dp),
+                .windowInsetsPadding(
+                    androidx.compose.foundation.layout.WindowInsets.statusBars
+                        .union(androidx.compose.foundation.layout.WindowInsets.navigationBars)
+                        .only(androidx.compose.foundation.layout.WindowInsetsSides.Vertical),
+                ).padding(vertical = 6.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(4.dp),
+            verticalArrangement = Arrangement.spacedBy(2.dp, Alignment.CenterVertically),
         ) {
-            Icon(OndaIcons.Wave, null, Modifier.padding(vertical = 6.dp).size(26.dp), tint = OndaColors.AccentOnBg)
-            Spacer(Modifier.weight(1f))
+            Icon(OndaIcons.Wave, null, Modifier.padding(bottom = 6.dp).size(24.dp), tint = OndaColors.AccentOnBg)
             tabs.forEach { t ->
                 val on = t == selected
                 val bg by animateColorAsState(if (on) OndaColors.Accent else Color.Transparent, tween(180), label = "railBg")
                 val fg = if (on) OndaColors.AccentInk else OndaColors.Soft
                 Column(
-                    Modifier.size(width = 64.dp, height = 54.dp).clip(RoundedCornerShape(16.dp)).background(bg)
+                    Modifier.size(width = 66.dp, height = 52.dp).clip(RoundedCornerShape(16.dp)).background(bg)
                         .clickable(onClickLabel = t.label, role = Role.Tab) { onSelect(t) },
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.Center,
                 ) {
                     Icon(t.icon(), null, Modifier.size(21.dp), tint = fg)
+                    // Tamanho fixo (não cresce com a fonte do sistema), para o nome caber inteiro.
+                    val density = androidx.compose.ui.platform.LocalDensity.current
                     Text(
-                        t.label, maxLines = 1,
-                        style = OndaType.Tiny.copy(fontSize = 10.sp, color = fg, fontWeight = if (on) FontWeight.Bold else FontWeight.Normal),
+                        t.label, maxLines = 1, softWrap = false, overflow = TextOverflow.Clip,
+                        style = OndaType.Tiny.copy(fontSize = with(density) { 10.dp.toSp() }, color = fg, fontWeight = if (on) FontWeight.Bold else FontWeight.Normal),
                         modifier = Modifier.padding(top = 3.dp),
                     )
                 }
             }
-            Spacer(Modifier.weight(1f))
-            Box(
-                Modifier.size(46.dp).clip(CircleShape).background(OndaColors.Float).border(1.dp, OndaColors.Line, CircleShape)
-                    .clickable(onClickLabel = "Buscar", role = Role.Button) { nav.open(Route.Search) },
-                contentAlignment = Alignment.Center,
-            ) { Icon(OndaIcons.Search, "Buscar", Modifier.size(21.dp), tint = OndaColors.Text) }
         }
     }
 }

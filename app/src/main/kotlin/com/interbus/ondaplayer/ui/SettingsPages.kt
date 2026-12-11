@@ -285,6 +285,15 @@ private fun AppearancePage() {
         ChoiceChips(BlurLevel.entries, cfg.blur, { it.label }) { b -> OndaSettings.updateAppearance { it.copy(blur = b) } }
         Note("Fundo desfocado do player, da fila e dos álbuns. No modo leve o desfoque fica mais simples.")
 
+        if (cfg.theme == com.interbus.ondaplayer.data.ThemeChoice.Retro) {
+            GroupLabel("Capa no Retrô")
+            SettingsGroup {
+                SwitchRow("Capa em encarte", "Com borda e sombra. Desligado: a capa fica do jeito padrão, de ponta a ponta", cfg.retroSleeve) { v ->
+                    OndaSettings.updateAppearance { it.copy(retroSleeve = v) }
+                }
+            }
+        }
+
         GroupLabel("Movimento e boas-vindas")
         SettingsGroup {
             SwitchRow("Animação de entrada", "Itens entrando em cascata ao abrir as telas", cfg.animations) { v ->

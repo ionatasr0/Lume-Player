@@ -1,5 +1,7 @@
 package com.interbus.ondaplayer.ui
 
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -90,9 +92,8 @@ fun PlaylistEditorScreen(lib: Library, user: UserData, id: Long) {
     var dragging by remember { mutableStateOf<Long?>(null) }
     var dragDy by remember { mutableFloatStateOf(0f) }
 
-    Box(Modifier.fillMaxSize()) {
-        LazyColumn(Modifier.fillMaxSize().statusBarsPadding()) {
-            item {
+    val land = isLandscape
+    val editorHead: @Composable () -> Unit = {
                 BackHeader(if (existing == null) "Nova playlist" else "Editar playlist", nav.back) {
                     if (existing != null) {
                         Text(
@@ -105,9 +106,7 @@ fun PlaylistEditorScreen(lib: Library, user: UserData, id: Long) {
                         )
                     }
                 }
-            }
-            item {
-                Row(Modifier.padding(horizontal = 20.dp, vertical = 18.dp).enter(0), verticalAlignment = Alignment.CenterVertically) {
+                            Row(Modifier.padding(horizontal = 20.dp, vertical = 18.dp).enter(0), verticalAlignment = Alignment.CenterVertically) {
                     Mosaic(tracks, Modifier.size(104.dp).shadow(10.dp, RoundedCornerShape(14.dp)))
                     Column(Modifier.weight(1f).padding(start = 16.dp)) {
                         Box {
@@ -126,13 +125,17 @@ fun PlaylistEditorScreen(lib: Library, user: UserData, id: Long) {
                         )
                     }
                 }
-            }
-            item {
-                Row(Modifier.padding(horizontal = 20.dp).enter(1), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Row(Modifier.padding(horizontal = 20.dp).enter(1), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Chip("Na playlist · ${tracks.size}", tab == EditTab.NaPlaylist) { tab = EditTab.NaPlaylist }
                     Chip("Adicionar", tab == EditTab.Adicionar) { tab = EditTab.Adicionar }
                 }
-            }
+                }
+    Box(Modifier.fillMaxSize()) {
+        // Deitado: capa, nome e abas à esquerda; as músicas rolam à direita (como no artefato).
+        androidx.compose.foundation.layout.Row(Modifier.fillMaxSize().statusBarsPadding()) {
+        if (land) Column(Modifier.weight(0.42f).fillMaxHeight().then(StartInsets).verticalScroll(rememberScrollState())) { editorHead() }
+        LazyColumn(Modifier.weight(if (land) 0.58f else 1f).fillMaxHeight()) {
+            if (!land) item { Column { editorHead() } }
 
             if (tab == EditTab.NaPlaylist) {
                 item {
@@ -269,6 +272,7 @@ fun PlaylistEditorScreen(lib: Library, user: UserData, id: Long) {
                 }
             }
             item { Spacer(Modifier.height(130.dp)) }
+        }
         }
 
         // Botão fixo embaixo, por cima de um degradê.

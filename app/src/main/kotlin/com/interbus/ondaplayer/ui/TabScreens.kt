@@ -276,6 +276,7 @@ fun FoldersScreen(lib: Library, user: UserData) {
     val nav = LocalNav.current
     val favs = lib.folders.filter { it.path in user.favoriteFolders }
     var infoFor by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf<String?>(null) }
+    val land = isLandscape
     infoFor?.let { p -> lib.folderByPath[p]?.let { f -> FolderInfoSheet(f) { infoFor = null } } }
     LazyColumn(Modifier.fillMaxSize().statusBarsPadding()) {
         enterItem(0) { ScreenTitle("Pastas", "${plural(lib.folders.size, "pasta", "pastas")} · ${plural(lib.tracks.size, "música", "músicas")}") }
@@ -309,36 +310,47 @@ fun FoldersScreen(lib: Library, user: UserData) {
             }
         }
         enterItem(2) { SectionLabel("Todas as pastas", Modifier.padding(start = 20.dp, top = 26.dp, bottom = 4.dp)) }
-        items(lib.folders, key = { it.path }) { f ->
-            val starred = f.path in user.favoriteFolders
-            Row(
-                Modifier.fillMaxWidth().clickable { nav.open(Route.FolderR(f.path)) }.padding(horizontal = 20.dp, vertical = 10.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Box(
-                    Modifier.size(44.dp).clip(RoundedCornerShape(14.dp)).background(if (starred) OndaColors.Accent else OndaColors.Surface2),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(OndaIcons.Folder, null, Modifier.size(20.dp), tint = if (starred) OndaColors.AccentInk else OndaColors.Soft)
-                }
-                Column(Modifier.weight(1f).padding(start = 14.dp)) {
-                    Text(f.name, style = OndaType.Body, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Text("${humanPlace(f.path)} · ${plural(f.tracks.size, "música", "músicas")}", style = OndaType.Tiny, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                }
-                CircleButton(
-                    OndaIcons.Info, "Detalhes da pasta", { infoFor = f.path },
-                    background = Color.Transparent, border = false, tint = OndaColors.Soft,
-                )
-                CircleButton(
-                    if (starred) OndaIcons.StarFilled else OndaIcons.Star,
-                    if (starred) "Tirar dos favoritos" else "Favoritar pasta",
-                    { UserStore.toggleFolder(f.path) },
-                    background = Color.Transparent, border = false,
-                    tint = if (starred) OndaColors.AccentOnBg else OndaColors.Soft,
-                )
+        // Deitado: duas pastas por linha, como no artefato.
+        if (land) items(lib.folders.chunked(2), key = { it.first().path }) { pair ->
+            Row(Modifier.fillMaxWidth()) {
+                pair.forEach { f -> Box(Modifier.weight(1f)) { FolderLine(f, user) { infoFor = f.path } } }
+                if (pair.size == 1) Spacer(Modifier.weight(1f))
             }
-        }
+        } else items(lib.folders, key = { it.path }) { f -> FolderLine(f, user) { infoFor = f.path } }
         item { Spacer(Modifier.height(LocalBottomSpace.current)) }
+    }
+}
+
+/** Uma pasta na lista: ícone, nome, onde está, detalhes e favoritar. */
+@Composable
+private fun FolderLine(f: com.interbus.ondaplayer.data.Folder, user: UserData, onInfo: () -> Unit) {
+    val nav = LocalNav.current
+            val starred = f.path in user.favoriteFolders
+    Row(
+        Modifier.fillMaxWidth().clickable { nav.open(Route.FolderR(f.path)) }.padding(horizontal = 20.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(
+            Modifier.size(44.dp).clip(RoundedCornerShape(14.dp)).background(if (starred) OndaColors.Accent else OndaColors.Surface2),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(OndaIcons.Folder, null, Modifier.size(20.dp), tint = if (starred) OndaColors.AccentInk else OndaColors.Soft)
+        }
+        Column(Modifier.weight(1f).padding(start = 14.dp)) {
+            Text(f.name, style = OndaType.Body, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text("${humanPlace(f.path)} · ${plural(f.tracks.size, "música", "músicas")}", style = OndaType.Tiny, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+        CircleButton(
+            OndaIcons.Info, "Detalhes da pasta", onInfo,
+            background = Color.Transparent, border = false, tint = OndaColors.Soft,
+        )
+        CircleButton(
+            if (starred) OndaIcons.StarFilled else OndaIcons.Star,
+            if (starred) "Tirar dos favoritos" else "Favoritar pasta",
+            { UserStore.toggleFolder(f.path) },
+            background = Color.Transparent, border = false,
+            tint = if (starred) OndaColors.AccentOnBg else OndaColors.Soft,
+        )
     }
 }
 
@@ -396,6 +408,7 @@ fun AlbumsScreen(lib: Library) {
 @Composable
 fun ArtistsScreen(lib: Library, user: UserData) {
     val nav = LocalNav.current
+    val isLandscapeNow = isLandscape
     val top = lib.artists.map { a -> a to a.tracks.sumOf { user.playCounts[it.id] ?: 0 } }
         .filter { it.second > 0 }.sortedByDescending { it.second }.take(10).map { it.first }
     LazyColumn(Modifier.fillMaxSize().statusBarsPadding()) {
@@ -418,20 +431,30 @@ fun ArtistsScreen(lib: Library, user: UserData) {
             }
         }
         enterItem(2) { SectionLabel("Todos", Modifier.padding(start = 20.dp, top = 24.dp, bottom = 4.dp)) }
-        items(lib.artists, key = { it.name }) { a ->
-            Row(
-                Modifier.fillMaxWidth().clickable { nav.open(Route.ArtistR(a.name)) }.padding(horizontal = 20.dp, vertical = 9.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Cover(a.coverAlbum?.id ?: 0L, Modifier.size(46.dp), CircleShape, a.tracks.first().id)
-                Column(Modifier.weight(1f).padding(start = 14.dp)) {
-                    Text(a.name, style = OndaType.Body, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Text("${plural(a.albums.size, "álbum", "álbuns")} · ${plural(a.tracks.size, "música", "músicas")}", style = OndaType.Tiny)
-                }
-                Icon(OndaIcons.ChevronRight, null, Modifier.size(18.dp), tint = OndaColors.Faint)
+        if (isLandscapeNow) items(lib.artists.chunked(3), key = { it.first().name }) { trio ->
+            Row(Modifier.fillMaxWidth()) {
+                trio.forEach { a -> Box(Modifier.weight(1f)) { ArtistLine(a) } }
+                repeat(3 - trio.size) { Spacer(Modifier.weight(1f)) }
             }
-        }
+        } else items(lib.artists, key = { it.name }) { a -> ArtistLine(a) }
         item { Spacer(Modifier.height(LocalBottomSpace.current)) }
+    }
+}
+
+/** Um artista na lista: foto redonda, nome e contagem. */
+@Composable
+private fun ArtistLine(a: com.interbus.ondaplayer.data.Artist) {
+    val nav = LocalNav.current
+            Row(
+        Modifier.fillMaxWidth().clickable { nav.open(Route.ArtistR(a.name)) }.padding(horizontal = 20.dp, vertical = 9.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Cover(a.coverAlbum?.id ?: 0L, Modifier.size(46.dp), CircleShape, a.tracks.first().id)
+        Column(Modifier.weight(1f).padding(start = 14.dp)) {
+            Text(a.name, style = OndaType.Body, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text("${plural(a.albums.size, "álbum", "álbuns")} · ${plural(a.tracks.size, "música", "músicas")}", style = OndaType.Tiny)
+        }
+        Icon(OndaIcons.ChevronRight, null, Modifier.size(18.dp), tint = OndaColors.Faint)
     }
 }
 
@@ -454,13 +477,14 @@ fun PlaylistsScreen(lib: Library, user: UserData) {
     val nav = LocalNav.current
     var creating by remember { mutableStateOf(false) }
     val smart = smartLists(lib, user)
+    val land = isLandscape
     LazyColumn(Modifier.fillMaxSize().statusBarsPadding()) {
         enterItem(0) {
             ScreenTitle("Playlists", null) {
                 PillButton("Nova", OndaIcons.Plus, { nav.open(Route.PlaylistEdit(0L)) }, background = OndaColors.Accent, content = OndaColors.AccentInk, height = 44.dp)
             }
         }
-        items(smart.chunked(2)) { pair ->
+        items(smart.chunked(if (land) 4 else 2)) { pair ->
             Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 5.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 pair.forEach { s ->
                     Row(

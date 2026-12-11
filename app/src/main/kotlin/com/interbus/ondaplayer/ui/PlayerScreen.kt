@@ -115,6 +115,9 @@ fun PlayerScreen(lib: Library?, open: Boolean = true, onClose: () -> Unit, onOpe
     }
     val landscape = androidx.compose.ui.platform.LocalConfiguration.current.orientation ==
         android.content.res.Configuration.ORIENTATION_LANDSCAPE
+    // Retrô: capa em encarte (padrão do tema) ou do jeito padrão, de ponta a ponta (Ajustes › Aparência).
+    val sleeve = OndaSettings.appearance.collectAsState().value.retroSleeve
+    val retroSleeve = PlayerInk.retro && sleeve
     val dragScope = androidx.compose.runtime.rememberCoroutineScope()
 
     Box(
@@ -194,20 +197,24 @@ fun PlayerScreen(lib: Library?, open: Boolean = true, onClose: () -> Unit, onOpe
                     when {
                         showLabs -> PlayerLabsPanel(openFullLabs, left.weight(0.52f))
                         showLyrics -> LyricsPanel(track, now.isPlaying, left.weight(0.52f))
-                        else -> Box(left.aspectRatio(1f, matchHeightConstraintsFirst = true).then(closeDrag)) {
-                            Crossfade(now.albumId to (now.id ?: 0L), animationSpec = tween(420), label = "coverL") { (album, id) ->
-                                if (PlayerInk.retro) RetroCover(album, id, Modifier.fillMaxSize())
-                                else Cover(album, Modifier.fillMaxSize(), RoundedCornerShape(20.dp), id)
+                        // A capa fica na mesma área da letra: assim a coluna da direita (e o seletor
+                        // Player/Letras/Labs) tem SEMPRE a mesma largura, em qualquer painel.
+                        else -> Box(left.weight(0.52f).then(closeDrag), contentAlignment = Alignment.CenterStart) {
+                            Box(Modifier.fillMaxHeight().aspectRatio(1f, matchHeightConstraintsFirst = true)) {
+                                Crossfade(now.albumId to (now.id ?: 0L), animationSpec = tween(420), label = "coverL") { (album, id) ->
+                                    if (retroSleeve) RetroCover(album, id, Modifier.fillMaxSize())
+                                    else Cover(album, Modifier.fillMaxSize(), RoundedCornerShape(20.dp), id)
+                                }
                             }
                         }
                     }
                     Spacer(Modifier.width(24.dp))
                     LandscapeControls(
                         now, track, p, { pane = it }, onClose, onOpenQueue,
-                        Modifier.weight(if (showLyrics) 0.48f else 1f).fillMaxHeight(),
+                        Modifier.weight(0.48f).fillMaxHeight(),
                     )
                 }
-            } else if (PlayerInk.retro && !showLyrics) {
+            } else if (retroSleeve && !showLyrics) {
                 // Retrô: encarte com sombra, título em Shrikhand e o visor LCD no lugar da barra.
                 Column(Modifier.fillMaxSize().navigationBarsPadding().then(closeDrag).padding(horizontal = 24.dp)) {
                     Spacer(Modifier.statusBarsPadding().height(64.dp))
@@ -242,7 +249,12 @@ fun PlayerScreen(lib: Library?, open: Boolean = true, onClose: () -> Unit, onOpe
                     }
                     // Ao abrir, os controles entram em cascata.
                     Column(Modifier.padding(horizontal = 24.dp)) {
-                        Box(Modifier.enter(1, distance = 30)) { Transport(now) }
+                        if (PlayerInk.retro) {
+                            // Retrô com capa padrão: o visor LCD continua no lugar da barra.
+                            Spacer(Modifier.height(12.dp))
+                            Box(Modifier.enter(1, distance = 30)) { RetroLcd(now, track) }
+                            Box(Modifier.enter(2, distance = 30)) { Transport(now, showSeek = false) }
+                        } else Box(Modifier.enter(1, distance = 30)) { Transport(now) }
                         Spacer(Modifier.height(18.dp))
                         Box(Modifier.enter(3, distance = 30)) { BottomActions(pane = p, onPane = { pane = it }) }
                     }
