@@ -27,10 +27,6 @@
       android:theme="@style/Theme.Onda.Starting"
       android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|uiMode"
       android:windowSoftInputMode="adjustResize">
-      <intent-filter>
-        <action android:name="android.intent.action.MAIN" />
-        <category android:name="android.intent.category.LAUNCHER" />
-      </intent-filter>
       <!-- Aparece como app de música do sistema ("Reproduzir música", assistente). -->
       <intent-filter>
         <action android:name="android.intent.action.MAIN" />
@@ -43,6 +39,56 @@
       </intent-filter>
     </activity>
 
+    <!-- Ícones do app: um atalho de abertura por ícone; só um fica ligado (Ajustes › Aparência). -->
+    <activity-alias
+      android:name=".IconClassic"
+      android:targetActivity=".MainActivity"
+      android:exported="true"
+      android:enabled="true"
+      android:icon="@mipmap/ic_launcher"
+      android:roundIcon="@mipmap/ic_launcher">
+      <intent-filter>
+        <action android:name="android.intent.action.MAIN" />
+        <category android:name="android.intent.category.LAUNCHER" />
+      </intent-filter>
+    </activity-alias>
+    <activity-alias
+      android:name=".IconRetro"
+      android:targetActivity=".MainActivity"
+      android:exported="true"
+      android:enabled="false"
+      android:icon="@mipmap/ic_launcher_retro"
+      android:roundIcon="@mipmap/ic_launcher_retro">
+      <intent-filter>
+        <action android:name="android.intent.action.MAIN" />
+        <category android:name="android.intent.category.LAUNCHER" />
+      </intent-filter>
+    </activity-alias>
+    <activity-alias
+      android:name=".IconLime"
+      android:targetActivity=".MainActivity"
+      android:exported="true"
+      android:enabled="false"
+      android:icon="@mipmap/ic_launcher_lime"
+      android:roundIcon="@mipmap/ic_launcher_lime">
+      <intent-filter>
+        <action android:name="android.intent.action.MAIN" />
+        <category android:name="android.intent.category.LAUNCHER" />
+      </intent-filter>
+    </activity-alias>
+    <activity-alias
+      android:name=".IconEspresso"
+      android:targetActivity=".MainActivity"
+      android:exported="true"
+      android:enabled="false"
+      android:icon="@mipmap/ic_launcher_espresso"
+      android:roundIcon="@mipmap/ic_launcher_espresso">
+      <intent-filter>
+        <action android:name="android.intent.action.MAIN" />
+        <category android:name="android.intent.category.LAUNCHER" />
+      </intent-filter>
+    </activity-alias>
+
     <service
       android:name=".playback.PlaybackService"
       android:exported="true"
@@ -54,17 +100,83 @@
       </intent-filter>
     </service>
 
-    <!-- Widget do Onda: capa, nome e controles (2×2, 4×1 e 4×2, no tema Retrô ou normal). -->
+    <!-- Widgets do Onda: um por modelo, para todos aparecerem na lista do Android. -->
     <receiver
       android:name=".widget.OndaWidgetReceiver"
       android:exported="true"
-      android:label="Onda">
+      android:label="@string/widget_label_0">
       <intent-filter>
         <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
       </intent-filter>
       <meta-data
         android:name="android.appwidget.provider"
         android:resource="@xml/onda_widget_info" />
+    </receiver>
+    <receiver
+      android:name=".widget.OndaMiniWidgetReceiver"
+      android:exported="true"
+      android:label="@string/widget_label_1">
+      <intent-filter>
+        <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+      </intent-filter>
+      <meta-data
+        android:name="android.appwidget.provider"
+        android:resource="@xml/onda_widget_mini" />
+    </receiver>
+    <receiver
+      android:name=".widget.OndaCoverWidgetReceiver"
+      android:exported="true"
+      android:label="@string/widget_label_2">
+      <intent-filter>
+        <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+      </intent-filter>
+      <meta-data
+        android:name="android.appwidget.provider"
+        android:resource="@xml/onda_widget_cover" />
+    </receiver>
+    <receiver
+      android:name=".widget.OndaLyricsWidgetReceiver"
+      android:exported="true"
+      android:label="@string/widget_label_3">
+      <intent-filter>
+        <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+      </intent-filter>
+      <meta-data
+        android:name="android.appwidget.provider"
+        android:resource="@xml/onda_widget_lyrics" />
+    </receiver>
+    <receiver
+      android:name=".widget.OndaShortcutsWidgetReceiver"
+      android:exported="true"
+      android:label="@string/widget_label_4">
+      <intent-filter>
+        <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+      </intent-filter>
+      <meta-data
+        android:name="android.appwidget.provider"
+        android:resource="@xml/onda_widget_shortcuts" />
+    </receiver>
+    <receiver
+      android:name=".widget.OndaShuffleWidgetReceiver"
+      android:exported="true"
+      android:label="@string/widget_label_5">
+      <intent-filter>
+        <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+      </intent-filter>
+      <meta-data
+        android:name="android.appwidget.provider"
+        android:resource="@xml/onda_widget_shuffle" />
+    </receiver>
+    <receiver
+      android:name=".widget.OndaStatsWidgetReceiver"
+      android:exported="true"
+      android:label="@string/widget_label_6">
+      <intent-filter>
+        <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+      </intent-filter>
+      <meta-data
+        android:name="android.appwidget.provider"
+        android:resource="@xml/onda_widget_stats" />
     </receiver>
 
     <receiver

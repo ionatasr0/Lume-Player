@@ -129,6 +129,38 @@ fun OndaApp(onRequestPermission: () -> Unit) {
         playerOpen = true
     }
 
+    // Atalhos dos widgets.
+    val shortcut = Playback.pendingShortcut
+    androidx.compose.runtime.LaunchedEffect(shortcut, readyLib, Playback.controller) {
+        val sc = shortcut ?: return@LaunchedEffect
+        when (sc) {
+            "playlists" -> { Playback.pendingShortcut = null; clearStack(); chosenTab = OndaTab.Playlists }
+            "search" -> { Playback.pendingShortcut = null; nav.open(Route.Search) }
+            "shuffle", "favorites" -> {
+                val lib = readyLib ?: return@LaunchedEffect
+                if (Playback.controller == null || lib.tracks.isEmpty()) return@LaunchedEffect
+                Playback.pendingShortcut = null
+                val favs = lib.tracks.filter { it.id in user.favorites }
+                if (sc == "favorites" && favs.isNotEmpty()) Playback.play(favs, shuffle = true, from = "Favoritas")
+                else Playback.play(lib.tracks, shuffle = true, from = "Todas as músicas")
+                playerOpen = true
+            }
+            else -> Playback.pendingShortcut = null
+        }
+    }
+
+    // Resumo para os widgets "Sua Onda" e "Aleatório".
+    val appContext = androidx.compose.ui.platform.LocalContext.current.applicationContext
+    androidx.compose.runtime.LaunchedEffect(user.playCounts, user.favorites, readyLib) {
+        val lib = readyLib ?: return@LaunchedEffect
+        val top = user.playCounts.entries.filter { it.key in lib.byId }.maxByOrNull { it.value }
+        val t = top?.let { lib.byId[it.key] }
+        com.interbus.ondaplayer.widget.OndaWidgetBridge.saveStats(
+            appContext, user.playCounts.values.sum(), t?.title.orEmpty(), t?.artist.orEmpty(), top?.value ?: 0,
+            user.favorites.size, lib.tracks.size,
+        )
+    }
+
     val hasMusic = Playback.now != null
     // Tema claro: ícones escuros na barra de status, menos com o player/fila (sempre escuros) por cima.
     val view = androidx.compose.ui.platform.LocalView.current

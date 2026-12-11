@@ -275,7 +275,11 @@ private fun AppearancePage() {
                 }
             }
         }
-        Note("Muda o fundo, os cartões, o texto e, no Retrô, as fontes. O player, as letras e a fila continuam escuros, por cima da capa.")
+        Note("Muda o fundo, os cartões, o texto e, no Retrô, as fontes. No Retrô o player, as letras e a fila também ficam no papel café; nos outros, escuros por cima da capa.")
+
+        GroupLabel("Ícone do app")
+        AppIconPicker()
+        Note("O ícone muda na tela inicial e na gaveta de apps. O launcher pode levar alguns segundos, e um atalho antigo na tela inicial pode sumir: é só pôr de novo.")
 
         GroupLabel("Blur da capa")
         ChoiceChips(BlurLevel.entries, cfg.blur, { it.label }) { b -> OndaSettings.updateAppearance { it.copy(blur = b) } }

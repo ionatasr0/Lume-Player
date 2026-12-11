@@ -238,6 +238,9 @@ object Playback {
 
     /** Pedido vindo do sistema ("tocar música", assistente): "" toca tudo no aleatório. */
     var pendingSearch: String? by mutableStateOf(null)
+
+    /** Atalho vindo de um widget: "shuffle", "favorites", "playlists" ou "search". */
+    var pendingShortcut: String? by mutableStateOf(null)
 }
 
 fun Track.toMediaItem(): MediaItem = QueueIdentity.withKey(MediaItem.Builder()

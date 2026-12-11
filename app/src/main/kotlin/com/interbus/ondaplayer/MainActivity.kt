@@ -97,6 +97,7 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun handleIntent(intent: android.content.Intent?) {
+        intent?.getStringExtra(com.interbus.ondaplayer.widget.EXTRA_SHORTCUT)?.let { Playback.pendingShortcut = it }
         if (intent?.action == android.provider.MediaStore.INTENT_ACTION_MEDIA_PLAY_FROM_SEARCH) {
             Playback.pendingSearch = intent.getStringExtra(android.app.SearchManager.QUERY).orEmpty()
         }
