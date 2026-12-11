@@ -46,3 +46,8 @@ app/src/main/kotlin/com/interbus/ondaplayer/
 O GitHub Actions compila a cada envio: aba **Actions › execução mais recente › Artifacts › Onda-APK**.
 Localmente: `./gradlew :app:assembleDebug` (precisa do Android SDK 36).
 - **Labs no player:** Player, Letras e Labs trocam no mesmo lugar (deslizando), com as chaves do equalizador, graves, slowed, reverb, surround e modo diversão. A tela completa continua em "Abrir completo".
+- **Player retrô:** no tema Retrô, o player, as letras e a fila também ficam no papel café: capa de encarte com sombra, visor LCD com VU (toque ou arraste para buscar) e letra palavra por palavra com marca-texto âmbar.
+- **Modo Pro:** 32 barrinhas roláveis, ajuste fino de 0,5 dB na banda escolhida e a curva para pintar no "Desenhar".
+- **Barra de abas em cápsula:** só ícones, com a pílula da aba ativa que acompanha o arrastar das páginas; arrastar o dedo pela barra troca de aba.
+- **Editor de playlist:** tela cheia com capa em mosaico, nome, reordenar pela alça e adicionar por música, álbum, pasta ou artista.
+- **Widgets:** 2×2, 4×1 e 4×2, com capa e controles, nas cores do tema Retrô ou do Onda normal.

@@ -215,7 +215,7 @@ fun PlayerScreen(lib: Library?, open: Boolean = true, onClose: () -> Unit, onOpe
                         TopBar(now, track, onClose, onOpenQueue)
                         CompactHeader(now, track, Modifier.then(closeDrag))
                         Spacer(Modifier.weight(1f))
-                        Transport(now, compact = true)
+                        Transport(now, compact = true, format = track)
                         Spacer(Modifier.height(8.dp))
                         BottomActions(pane = p, onPane = { pane = it })
                     }
@@ -266,7 +266,7 @@ fun PlayerScreen(lib: Library?, open: Boolean = true, onClose: () -> Unit, onOpe
                     CompactHeader(now, track, Modifier.then(closeDrag))
                     if (showLabs) PlayerLabsPanel(openFullLabs, Modifier.weight(1f).fillMaxWidth())
                     else LyricsPanel(track, now.isPlaying, Modifier.weight(1f).fillMaxWidth())
-                    Transport(now)
+                    Transport(now, format = track)
                     Spacer(Modifier.height(14.dp))
                     BottomActions(pane = p, onPane = { pane = it })
                 }
@@ -360,7 +360,7 @@ private fun FormatText(track: Track?) {
 }
 
 @Composable
-private fun FormatChip(track: Track?) {
+private fun FormatChip(track: Track?, modifier: Modifier = Modifier.padding(start = 8.dp)) {
     track ?: return
     val engine by OndaEngine.status.collectAsState()
     val label = if (engine.active && track.format == "FLAC") {
@@ -369,7 +369,7 @@ private fun FormatChip(track: Track?) {
         "FLAC · ${engine.bitsPerSample}-bit · $khz kHz"
     } else track.format
     Row(
-        Modifier.padding(start = 8.dp).clip(RoundedCornerShape(8.dp)).background(PlayerInk.on(0.12f)).padding(horizontal = 8.dp, vertical = 3.dp),
+        modifier.clip(RoundedCornerShape(8.dp)).background(PlayerInk.on(0.12f)).padding(horizontal = 8.dp, vertical = 3.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (engine.active && track.format == "FLAC") {
@@ -390,7 +390,6 @@ private fun CompactHeader(now: NowPlaying, track: Track?, modifier: Modifier) {
             Text(now.title, style = PlayerType.CardTitle, maxLines = 1, overflow = TextOverflow.Clip, modifier = Modifier.basicMarquee(iterations = Int.MAX_VALUE, initialDelayMillis = 1500, repeatDelayMillis = 1500, velocity = 40.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(now.artist, style = PlayerType.Small.copy(color = Warm), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
-                FormatChip(track)
             }
         }
         LikeButton(now, liked)
@@ -398,7 +397,8 @@ private fun CompactHeader(now: NowPlaying, track: Track?, modifier: Modifier) {
 }
 
 @Composable
-private fun Transport(now: NowPlaying, compact: Boolean = false, showSeek: Boolean = true) {
+/** [format]: mostra o selo do formato (FLAC · bits · kHz) no meio da linha do tempo. */
+private fun Transport(now: NowPlaying, compact: Boolean = false, showSeek: Boolean = true, format: Track? = null) {
     var position by remember { mutableLongStateOf(Playback.position()) }
     var seeking by remember { mutableStateOf<Float?>(null) }
     LaunchedEffect(now.id, now.isPlaying) {
@@ -431,6 +431,10 @@ private fun Transport(now: NowPlaying, compact: Boolean = false, showSeek: Boole
         Row(Modifier.padding(top = 4.dp)) {
             Text(formatDuration((shown * duration).toLong()), style = PlayerType.Numbers.copy(color = WarmSoft))
             Spacer(Modifier.weight(1f))
+            if (format != null) {
+                FormatChip(format, Modifier)
+                Spacer(Modifier.weight(1f))
+            }
             Text("−" + formatDuration(duration - (shown * duration).toLong()), style = PlayerType.Numbers.copy(color = WarmSoft))
         }
         }
