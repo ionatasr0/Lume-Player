@@ -1,5 +1,7 @@
+@file:OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 package com.interbus.ondaplayer.ui
 
+import androidx.compose.foundation.basicMarquee
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.slideInHorizontally
@@ -95,6 +97,7 @@ fun PlayerScreen(lib: Library?, onClose: () -> Unit, onOpenQueue: () -> Unit) {
     // termina de descer (passou de ~22% da tela ou foi um arremesso) ou volta com uma mola. Nunca
     // "volta e desce de novo": a posição em que o dedo soltou é de onde a saída continua.
     var dragOffset by remember { mutableFloatStateOf(0f) }
+    var closingNow by remember { mutableStateOf(false) }
     var settleJob by remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
     var screenH by remember { mutableFloatStateOf(0f) }
     val dragScope = androidx.compose.runtime.rememberCoroutineScope()
@@ -128,10 +131,11 @@ fun PlayerScreen(lib: Library?, onClose: () -> Unit, onOpenQueue: () -> Unit) {
                 // Síncrono: o valor acompanha o dedo no mesmo quadro, sem fila de corrotinas.
                 dragOffset = (dragOffset + delta).coerceAtLeast(0f)
             },
-            onDragStarted = { settleJob?.cancel() },
+            onDragStarted = { if (!closingNow) settleJob?.cancel() },
             onDragStopped = { velocity ->
                 val far = screenH > 0f && dragOffset > screenH * 0.22f
                 val closing = far || velocity > 1400f
+                if (closing) closingNow = true
                 settleJob = dragScope.launch {
                     if (closing) {
                         // Continua descendo de onde o dedo soltou, e só então fecha.
@@ -229,7 +233,7 @@ private fun ColumnScope.TitleBlock(now: NowPlaying, track: Track?) {
             modifier = Modifier.weight(1f),
         ) { (_, title, artist) ->
         Column {
-            Text(title, style = OndaType.Title.copy(fontSize = OndaType.Title.fontSize * 1.3f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(title, style = OndaType.Title.copy(fontSize = OndaType.Title.fontSize * 1.3f), maxLines = 1, overflow = TextOverflow.Clip, modifier = Modifier.basicMarquee(iterations = Int.MAX_VALUE, initialDelayMillis = 1500, repeatDelayMillis = 1500, velocity = 40.dp))
             Row(Modifier.padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     artist,
@@ -303,7 +307,7 @@ private fun CompactHeader(now: NowPlaying, track: Track?, modifier: Modifier) {
     Row(modifier.fillMaxWidth().padding(bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
         Cover(now.albumId, Modifier.size(56.dp), RoundedCornerShape(14.dp), now.id ?: 0L)
         Column(Modifier.weight(1f).padding(start = 14.dp)) {
-            Text(now.title, style = OndaType.CardTitle, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(now.title, style = OndaType.CardTitle, maxLines = 1, overflow = TextOverflow.Clip, modifier = Modifier.basicMarquee(iterations = Int.MAX_VALUE, initialDelayMillis = 1500, repeatDelayMillis = 1500, velocity = 40.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(now.artist, style = OndaType.Small.copy(color = Warm), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
                 FormatChip(track)

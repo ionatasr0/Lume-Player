@@ -1,5 +1,7 @@
+@file:OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 package com.interbus.ondaplayer.ui
 
+import androidx.compose.foundation.basicMarquee
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.spring
@@ -163,7 +165,7 @@ fun MiniPlayer(modifier: Modifier = Modifier, subtitle: String? = null) {
                     Cover(n.albumId, Modifier.size(44.dp), RoundedCornerShape(12.dp), n.id ?: 0L)
                     Spacer(Modifier.width(12.dp))
                     Column(Modifier.weight(1f)) {
-                        Text(n.title, style = OndaType.Body, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(n.title, style = OndaType.Body, maxLines = 1, overflow = TextOverflow.Clip, modifier = Modifier.basicMarquee(iterations = Int.MAX_VALUE, initialDelayMillis = 1500, repeatDelayMillis = 1500, velocity = 40.dp))
                         Text(subtitle ?: n.artist, style = OndaType.Small, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                 }
