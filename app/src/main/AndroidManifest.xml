@@ -54,6 +54,19 @@
       </intent-filter>
     </service>
 
+    <!-- Widget do Onda: capa, nome e controles (2×2, 4×1 e 4×2, no tema Retrô ou normal). -->
+    <receiver
+      android:name=".widget.OndaWidgetReceiver"
+      android:exported="true"
+      android:label="Onda">
+      <intent-filter>
+        <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+      </intent-filter>
+      <meta-data
+        android:name="android.appwidget.provider"
+        android:resource="@xml/onda_widget_info" />
+    </receiver>
+
     <receiver
       android:name="androidx.media3.session.MediaButtonReceiver"
       android:exported="true">

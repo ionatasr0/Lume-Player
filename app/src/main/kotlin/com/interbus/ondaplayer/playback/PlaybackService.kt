@@ -148,6 +148,11 @@ class PlaybackService : MediaSessionService() {
                 mediaItem?.mediaId?.toLongOrNull()?.let { UserStore.markPlayed(it) }
                 refreshButtons()
                 saveResume(force = true)
+                com.interbus.ondaplayer.widget.OndaWidgetBridge.push(this@PlaybackService, player)
+            }
+
+            override fun onIsPlayingChanged(isPlaying: Boolean) {
+                com.interbus.ondaplayer.widget.OndaWidgetBridge.push(this@PlaybackService, player)
             }
 
             override fun onTracksChanged(tracks: Tracks) {

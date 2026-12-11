@@ -17,6 +17,11 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.core.content.ContextCompat
+import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import com.interbus.ondaplayer.data.LibraryRepository
 import com.interbus.ondaplayer.data.OndaSettings
@@ -67,6 +72,12 @@ class MainActivity : ComponentActivity() {
 
         handleIntent(intent)
 
+        // Tema mudou: os widgets da tela inicial trocam de cor junto.
+        lifecycleScope.launch {
+            OndaSettings.appearance.map { it.theme }.distinctUntilChanged().drop(1).collect {
+                com.interbus.ondaplayer.widget.OndaWidgetBridge.refresh(this@MainActivity)
+            }
+        }
         setContent {
             OndaTheme {
                 // Entrada animada do tema por cima do app, que carrega por baixo.

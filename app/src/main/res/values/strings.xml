@@ -1,4 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
   <string name="app_name">Onda</string>
+  <string name="widget_desc">Capa, música e controles do Onda</string>
 </resources>

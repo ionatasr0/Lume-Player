@@ -64,6 +64,8 @@ dependencies {
     // Instala os perfis de compilação que vêm no Compose: o Android pré-compila o que mais roda.
     implementation("androidx.profileinstaller:profileinstaller:1.4.1")
     implementation("androidx.core:core-splashscreen:1.0.1")
+    // Widgets da tela inicial (Jetpack Glance, em Compose).
+    implementation("androidx.glance:glance-appwidget:1.1.1")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.10.2")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-guava:1.10.2")
     implementation("androidx.media3:media3-exoplayer:$media3")
