@@ -140,11 +140,14 @@ object Playback {
             origin = from
             appContext?.let { ResumeStore.saveOrigin(it, from) }
         }
-        c.shuffleModeEnabled = shuffle
         val first = if (shuffle) tracks.indices.random() else start.coerceIn(0, tracks.lastIndex)
+        // Monta a fila com o aleatório desligado e só depois liga: o serviço então sorteia a ordem
+        // começando pela primeira música, com todas as outras depois dela.
+        c.shuffleModeEnabled = false
         c.setMediaItems(tracks.map { it.toMediaItem() }, first, 0L)
         c.prepare()
         c.play()
+        if (shuffle) c.shuffleModeEnabled = true
     }
 
     fun playNext(track: Track) {

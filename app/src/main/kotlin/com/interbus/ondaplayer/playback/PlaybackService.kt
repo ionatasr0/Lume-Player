@@ -70,6 +70,16 @@ class PlaybackService : MediaSessionService() {
         @Volatile internal var exo: ExoPlayer? = null
             private set
 
+        /** Aleatório a partir da atual: ela primeiro, o resto todo embaralhado depois. */
+        fun shuffleFromCurrent() {
+            val p = exo ?: return
+            val count = p.mediaItemCount
+            if (count < 2) return
+            val cur = p.currentMediaItemIndex.coerceIn(0, count - 1)
+            val rest = (0 until count).filter { it != cur }.shuffled()
+            p.setShuffleOrder(ShuffleOrder.DefaultShuffleOrder((listOf(cur) + rest).toIntArray(), Random.nextLong()))
+        }
+
         /** Define a ordem do aleatório: o que já tocou, a atual e, depois, [upcoming] nesta ordem. */
         fun setUpcomingShuffleOrder(upcoming: List<Int>) {
             val p = exo ?: return
@@ -145,7 +155,13 @@ class PlaybackService : MediaSessionService() {
                 applyVolume()
             }
 
-            override fun onShuffleModeEnabledChanged(shuffleModeEnabled: Boolean) = refreshButtons()
+            override fun onShuffleModeEnabledChanged(shuffleModeEnabled: Boolean) {
+                // Ao ligar o aleatório, a música atual vira a primeira da ordem sorteada e TODAS as
+                // outras vêm depois. (O padrão do Media3 sorteia a fila inteira, e a atual cai no
+                // meio: aí só as que sobraram depois dela tocavam.)
+                if (shuffleModeEnabled) shuffleFromCurrent()
+                refreshButtons()
+            }
 
             override fun onTimelineChanged(timeline: androidx.media3.common.Timeline, reason: Int) = saveResume(force = true)
         })
