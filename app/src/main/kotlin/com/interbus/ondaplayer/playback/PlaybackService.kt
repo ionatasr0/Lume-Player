@@ -256,6 +256,8 @@ class PlaybackService : MediaSessionService() {
         com.interbus.ondaplayer.engine.OndaFx.reverb = cfg.reverb / 100f
         com.interbus.ondaplayer.engine.OndaFx.surround = cfg.surround
         com.interbus.ondaplayer.engine.OndaFx.funMode = cfg.funMode
+        com.interbus.ondaplayer.engine.OndaFx.proEq = cfg.proEq
+        com.interbus.ondaplayer.engine.OndaFx.proGains = cfg.proGains.toFloatArray()
         // Nightcore manda na velocidade; senão vale o slowed.
         val speed = when {
             cfg.funMode == com.interbus.ondaplayer.engine.OndaFx.FUN_NIGHTCORE -> 1.25f
@@ -282,7 +284,8 @@ class PlaybackService : MediaSessionService() {
         applyFx(cfg)
         equalizer?.let { eq ->
             runCatching {
-                eq.setEnabled(cfg.eqEnabled)
+                // No Modo Pro, o equalizador de 32 bandas do Onda substitui o do sistema.
+                eq.setEnabled(cfg.eqEnabled && !cfg.proEq)
                 val range = eq.bandLevelRange
                 val bands = eq.numberOfBands.toInt()
                 for (b in 0 until bands) {

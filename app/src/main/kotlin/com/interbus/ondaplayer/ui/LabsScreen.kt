@@ -1,5 +1,8 @@
 package com.interbus.ondaplayer.ui
 
+import androidx.compose.runtime.setValue
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -106,6 +109,30 @@ fun LabsScreen() {
                 Box(Modifier.fillMaxWidth().height(1.dp).background(OndaColors.Line))
                 ToggleRow("Pular silêncios", "Corta trechos mudos no começo e no fim", cfg.skipSilence) { on ->
                     OndaSettings.updateLabs { it.copy(skipSilence = on) }
+                }
+            }
+        }
+
+        // Modo Pro: equalizador de 32 bandas, feito pelo próprio Onda.
+        Card(Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 14.dp)) {
+            Column {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text("Modo Pro", style = OndaType.Body.copy(fontSize = OndaType.CardTitle.fontSize))
+                        Text("Equalizador de 32 bandas, de 20 Hz a 20 kHz. Substitui o de cima.", style = OndaType.Tiny)
+                    }
+                    OndaSwitch(cfg.proEq, { on -> OndaSettings.updateLabs { it.copy(proEq = on) } })
+                }
+                if (cfg.proEq) {
+                    ProEqGraph(cfg.proGains) { g -> OndaSettings.updateLabs { it.copy(proGains = g) } }
+                    Row(Modifier.padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Chip("Zerar", false) { OndaSettings.updateLabs { it.copy(proGains = List(32) { 0f }) } }
+                        Chip("Copiar do equalizador", false) {
+                            OndaSettings.updateLabs { c ->
+                                c.copy(proGains = com.interbus.ondaplayer.engine.OndaFx.proFreqs.map { hz -> c.gainAt(hz.toFloat()).coerceIn(-12f, 12f) })
+                            }
+                        }
+                    }
                 }
             }
         }
@@ -275,6 +302,103 @@ private fun EqBands(gains: List<Float>, enabled: Boolean, onChange: (Int, Float)
             EqPresets.labels.forEach { l ->
                 Text(l, style = OndaType.Tiny.copy(fontSize = OndaType.Tiny.fontSize * 0.85f), textAlign = TextAlign.Center, modifier = Modifier.width(28.dp))
             }
+        }
+    }
+}
+
+/**
+ * As 32 bandas lado a lado. Arraste o dedo para "pintar" a curva: cada banda que o dedo cruza
+ * vai para a altura dele. Linha do meio = 0 dB; topo +12, base -12.
+ */
+@Composable
+private fun ProEqGraph(gains: List<Float>, onChange: (List<Float>) -> Unit) {
+    val n = com.interbus.ondaplayer.engine.OndaFx.PRO_BANDS
+    val local = androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateListOf<Float>().apply { addAll(gains) } }
+    androidx.compose.runtime.LaunchedEffect(gains) {
+        if (local.toList() != gains && gains.size == n) { local.clear(); local.addAll(gains) }
+    }
+    var touched by androidx.compose.runtime.remember { androidx.compose.runtime.mutableIntStateOf(-1) }
+    val push by androidx.compose.runtime.rememberUpdatedState(onChange)
+    val accent = OndaColors.Accent
+    val accentText = OndaColors.AccentOnBg
+    val line = OndaColors.Line
+    val faint = OndaColors.Faint
+
+    fun label(i: Int): String {
+        val hz = com.interbus.ondaplayer.engine.OndaFx.proFreqs[i]
+        return if (hz >= 1000) "${"%.1f".format(hz / 1000).replace('.', ',')} kHz" else "${hz.toInt()} Hz"
+    }
+
+    Column(Modifier.padding(top = 14.dp)) {
+        Text(
+            if (touched >= 0) "${label(touched)}  ·  ${if (local[touched] >= 0) "+" else ""}${"%.1f".format(local[touched]).replace('.', ',')} dB"
+            else "Arraste sobre as barras para desenhar a curva",
+            style = OndaType.Small.copy(color = if (touched >= 0) accentText else OndaColors.Muted),
+        )
+        androidx.compose.foundation.Canvas(
+            Modifier.fillMaxWidth().height(200.dp).padding(top = 10.dp)
+                .pointerInput(Unit) {
+                    awaitEachGesture {
+                        val down = awaitFirstDown()
+                        down.consume()
+                        var last = -1
+                        fun paint(x: Float, y: Float) {
+                            val i = (x / size.width * n).toInt().coerceIn(0, n - 1)
+                            val db = ((0.5f - y / size.height) * 24f).coerceIn(-12f, 12f).let { if (kotlin.math.abs(it) < 0.6f) 0f else it }
+                            // Dedo rápido: preenche as bandas que ficaram entre um ponto e outro.
+                            if (last >= 0 && kotlin.math.abs(i - last) > 1) {
+                                val from = local[last]
+                                val step = if (i > last) 1 else -1
+                                var k = last + step
+                                while (k != i) {
+                                    local[k] = from + (db - from) * ((k - last).toFloat() / (i - last))
+                                    k += step
+                                }
+                            }
+                            local[i] = db
+                            last = i
+                            touched = i
+                        }
+                        paint(down.position.x, down.position.y)
+                        while (true) {
+                            val ev = awaitPointerEvent()
+                            val c = ev.changes.firstOrNull() ?: break
+                            if (!c.pressed) break
+                            c.consume()
+                            paint(c.position.x, c.position.y)
+                            push(local.toList())
+                        }
+                        push(local.toList())
+                        touched = -1
+                    }
+                },
+        ) {
+            val colW = size.width / n
+            val mid = size.height / 2f
+            // Grade: 0 dB e ±6 dB.
+            for (db in listOf(-6f, 0f, 6f)) {
+                val y = mid - db / 24f * size.height
+                drawLine(if (db == 0f) faint else line, androidx.compose.ui.geometry.Offset(0f, y), androidx.compose.ui.geometry.Offset(size.width, y), strokeWidth = 1.dp.toPx())
+            }
+            val barW = (colW * 0.62f).coerceAtLeast(2f)
+            val path = androidx.compose.ui.graphics.Path()
+            for (i in 0 until n) {
+                val g = local.getOrElse(i) { 0f }
+                val cx = colW * (i + 0.5f)
+                val y = mid - g / 24f * size.height
+                drawRoundRect(
+                    if (i == touched) accent else accent.copy(alpha = 0.55f),
+                    topLeft = androidx.compose.ui.geometry.Offset(cx - barW / 2, minOf(y, mid)),
+                    size = androidx.compose.ui.geometry.Size(barW, kotlin.math.abs(y - mid).coerceAtLeast(2f)),
+                    cornerRadius = androidx.compose.ui.geometry.CornerRadius(barW / 2),
+                )
+                if (i == 0) path.moveTo(cx, y) else path.lineTo(cx, y)
+            }
+            drawPath(path, accentText, style = androidx.compose.ui.graphics.drawscope.Stroke(width = 2.dp.toPx()))
+        }
+        // As bandas seguem a escala logarítmica: 200 Hz e 2 kHz caem em 1/3 e 2/3 da largura.
+        Row(Modifier.fillMaxWidth().padding(top = 6.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+            listOf("20 Hz", "200", "2k", "20 kHz").forEach { t -> Text(t, style = OndaType.Tiny) }
         }
     }
 }

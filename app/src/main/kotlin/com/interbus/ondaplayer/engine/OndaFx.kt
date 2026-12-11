@@ -25,6 +25,17 @@ object OndaFx {
     /** Surround 8D: o som gira devagar em volta da cabeça. */
     @Volatile var surround: Boolean = false
 
+    /** Modo Pro: equalizador de 32 bandas do próprio Onda. */
+    @Volatile var proEq: Boolean = false
+
+    /** Ganho de cada banda, em dB (troca o array inteiro para o áudio perceber). */
+    @Volatile var proGains: FloatArray = FloatArray(PRO_BANDS)
+
+    const val PRO_BANDS = 32
+
+    /** Centros das 32 bandas: de 20 Hz a 20 kHz, em passos iguais na escala logarítmica. */
+    val proFreqs: DoubleArray = DoubleArray(PRO_BANDS) { i -> 20.0 * Math.pow(1000.0, i / (PRO_BANDS - 1.0)) }
+
     /** Modo diversão: 0 nenhum, 1 nightcore (só velocidade), 2 festa ao lado, 3 imersivo. */
     @Volatile var funMode: Int = 0
 
@@ -37,7 +48,7 @@ object OndaFx {
     /** O sink atual (um por player). */
     @Volatile internal var sink: OndaFxSink? = null
 
-    val active: Boolean get() = reverb > 0.001f || surround || funMode == FUN_WATER || funMode == FUN_ATMOS
+    val active: Boolean get() = reverb > 0.001f || surround || funMode == FUN_WATER || funMode == FUN_ATMOS || proEq
 
     const val FUN_NONE = 0
     const val FUN_NIGHTCORE = 1
@@ -228,7 +239,16 @@ internal class FxDsp {
     private var atmosMix = 0f
     private var atmosTarget = 0f
 
-    val busy: Boolean get() = reverbMix > 1e-4f || surroundMix > 1e-4f || waterMix > 1e-4f || atmosMix > 1e-4f
+    val busy: Boolean get() = reverbMix > 1e-4f || surroundMix > 1e-4f || waterMix > 1e-4f || atmosMix > 1e-4f || eqMix > 1e-4f
+
+    // Modo Pro: 32 filtros de pico por canal.
+    private val eqL = Array(OndaFx.PRO_BANDS) { Biquad() }
+    private val eqR = Array(OndaFx.PRO_BANDS) { Biquad() }
+    private val eqUsed = BooleanArray(OndaFx.PRO_BANDS)
+    private var eqGains: FloatArray? = null
+    private var eqPre = 1f
+    private var eqMix = 0f
+    private var eqTarget = 0f
 
     // Festa ao lado: passa-baixa de 24 dB/oitava, com a frequência ondulando devagar.
     private val wL1 = Biquad(); private val wL2 = Biquad()
@@ -272,6 +292,7 @@ internal class FxDsp {
         shelf.lowShelf(sampleRate, 90.0, 8.0)
         taps = intArrayOf(7, 11, 17, 23, 31, 41).map { (it * sampleRate / 1000).coerceAtMost(early.size - 1) }.toIntArray()
         setWater(420.0)
+        eqGains = null
         reset()
     }
 
@@ -281,6 +302,7 @@ internal class FxDsp {
         itd.fill(0f)
         lp = 0f
         wL1.clear(); wL2.clear(); wR1.clear(); wR2.clear(); shelf.clear()
+        eqL.forEach { it.clear() }; eqR.forEach { it.clear() }
         early.fill(0f)
     }
 
@@ -289,6 +311,22 @@ internal class FxDsp {
         surroundTarget = if (OndaFx.surround) 1f else 0f
         waterTarget = if (OndaFx.funMode == OndaFx.FUN_WATER) 1f else 0f
         atmosTarget = if (OndaFx.funMode == OndaFx.FUN_ATMOS) 1f else 0f
+        eqTarget = if (OndaFx.proEq) 1f else 0f
+        val g = OndaFx.proGains
+        if (g !== eqGains) {
+            eqGains = g
+            var top = 0f
+            for (i in 0 until OndaFx.PRO_BANDS) {
+                val db = g.getOrElse(i) { 0f }.toDouble()
+                val hz = OndaFx.proFreqs[i]
+                // Banda zerada ou acima do limite do arquivo: não gasta processamento.
+                eqUsed[i] = kotlin.math.abs(db) > 0.05 && hz < rate * 0.45
+                if (eqUsed[i]) { eqL[i].peak(rate, hz, 4.3, db); eqR[i].peak(rate, hz, 4.3, db) }
+                if (db > top) top = db.toFloat()
+            }
+            // Folga para os reforços não estourarem.
+            eqPre = Math.pow(10.0, -top * 0.75 / 20.0).toFloat()
+        }
         if (waterMix > 1e-4f || waterTarget > 0f) {
             // A "água" ondula: o corte sobe e desce entre ~330 e ~510 Hz, uma vez a cada ~4 s.
             waterPhase += 2 * PI * 0.25 * blockFrames / rate
@@ -308,6 +346,7 @@ internal class FxDsp {
         surroundMix += (surroundTarget - surroundMix) * 0.0005f
         waterMix += (waterTarget - waterMix) * 0.0004f
         atmosMix += (atmosTarget - atmosMix) * 0.0004f
+        eqMix += (eqTarget - eqMix) * 0.0005f
         blockFrames++
         var l = inL
         var r = inR
@@ -334,6 +373,18 @@ internal class FxDsp {
             val level = 1f - 0.12f * back
             l += (sl * level - l) * surroundMix
             r += (sr * level - r) * surroundMix
+        }
+
+        if (eqMix > 1e-4f) {
+            var el = l * eqPre
+            var er = r * eqPre
+            for (i in 0 until OndaFx.PRO_BANDS) {
+                if (!eqUsed[i]) continue
+                el = eqL[i].run(el)
+                er = eqR[i].run(er)
+            }
+            l += (el - l) * eqMix
+            r += (er - r) * eqMix
         }
 
         if (waterMix > 1e-4f) {
@@ -407,6 +458,12 @@ internal class FxDsp {
         fun lowPass(rate: Int, hz: Double, q: Double) {
             val w = 2 * PI * hz / rate; val alpha = sin(w) / (2 * q); val c = cos(w); val a0 = 1 + alpha
             b0 = (1 - c) / 2 / a0; b1 = (1 - c) / a0; b2 = b0; a1 = -2 * c / a0; a2 = (1 - alpha) / a0
+        }
+        fun peak(rate: Int, hz: Double, q: Double, db: Double) {
+            val a = Math.pow(10.0, db / 40); val w = 2 * PI * hz / rate; val alpha = sin(w) / (2 * q); val c = cos(w)
+            val a0 = 1 + alpha / a
+            b0 = (1 + alpha * a) / a0; b1 = -2 * c / a0; b2 = (1 - alpha * a) / a0
+            a1 = -2 * c / a0; a2 = (1 - alpha / a) / a0
         }
         fun lowShelf(rate: Int, hz: Double, db: Double) {
             val a = Math.pow(10.0, db / 40); val w = 2 * PI * hz / rate; val c = cos(w); val s = sin(w)

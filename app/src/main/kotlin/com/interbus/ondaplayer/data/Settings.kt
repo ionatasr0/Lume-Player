@@ -46,6 +46,9 @@ data class LabsConfig(
     val surround: Boolean = false,
     /** Modo diversão: 0 nenhum, 1 nightcore, 2 festa ao lado, 3 imersivo. */
     val funMode: Int = 0,
+    /** Modo Pro: equalizador de 32 bandas (dB, de -12 a +12). */
+    val proEq: Boolean = false,
+    val proGains: List<Float> = List(32) { 0f },
 ) {
     /** Ganho em dB numa frequência qualquer, interpolado em escala logarítmica. */
     fun gainAt(hz: Float): Float {
@@ -192,6 +195,8 @@ object OndaSettings {
             reverb = prefs.getInt("fx_reverb", 0),
             surround = prefs.getBoolean("fx_surround", false),
             funMode = prefs.getInt("fx_fun", 0),
+            proEq = prefs.getBoolean("pro_eq", false),
+            proGains = prefs.getString("pro_gains", null)?.split(',')?.mapNotNull { it.toFloatOrNull() }?.takeIf { it.size == 32 } ?: List(32) { 0f },
         )
         val order = prefs.getString("tabs_order", null)?.split(',')?.mapNotNull { OndaTab.fromKey(it) }
             ?.takeIf { it.toSet() == OndaTab.entries.toSet() } ?: OndaTab.entries.toList()
@@ -307,6 +312,8 @@ object OndaSettings {
             .putInt("fx_reverb", next.reverb)
             .putBoolean("fx_surround", next.surround)
             .putInt("fx_fun", next.funMode)
+            .putBoolean("pro_eq", next.proEq)
+            .putString("pro_gains", next.proGains.joinToString(","))
             .apply()
     }
 
