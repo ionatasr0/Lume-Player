@@ -13,6 +13,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import com.interbus.ondaplayer.data.Library
+import com.interbus.ondaplayer.data.Track
 import com.interbus.ondaplayer.data.UserData
 import com.interbus.ondaplayer.data.UserStore
 
@@ -62,6 +63,8 @@ fun FolderDetail(lib: Library, user: UserData, path: String) {
     val folder = lib.folderByPath[path] ?: return MissingScreen()
     val first = folder.tracks.firstOrNull()
     val starred = path in user.favoriteFolders
+    val sort = FolderSort.of(path)
+    val sorted = androidx.compose.runtime.remember(folder.tracks, sort) { sort.apply(folder.tracks) }
     CollectionScreen(
         title = folder.name,
         link = folder.path,
@@ -69,9 +72,10 @@ fun FolderDetail(lib: Library, user: UserData, path: String) {
         meta = "${plural(folder.tracks.size, "música", "músicas")} · ${formatLong(folder.tracks.sumOf { it.durationMs })}",
         albumId = first?.albumId ?: 0L,
         trackId = first?.id ?: 0L,
-        tracks = folder.tracks,
+        tracks = sorted,
         leading = TrackLeading.Cover,
-        menu = listOf((if (starred) "Tirar dos favoritos" else "Favoritar pasta") to { UserStore.toggleFolder(path) }),
+        menu = SortMode.entries.map { m -> ((if (m == sort) "✓ " else "    ") + "Ordenar: " + m.label) to { FolderSort.set(path, m) } } +
+            listOf((if (starred) "Tirar dos favoritos" else "Favoritar pasta") to { UserStore.toggleFolder(path) }),
     )
 }
 
@@ -135,5 +139,40 @@ fun MissingScreen() {
     Column(Modifier.fillMaxSize().statusBarsPadding()) {
         BackHeader(null, nav.back)
         Text("Isto não está mais no aparelho.", style = OndaType.Body, modifier = Modifier.padding(24.dp))
+    }
+}
+
+/** Ordens possíveis dentro de uma pasta. */
+enum class SortMode(val key: String, val label: String) {
+    Titulo("titulo", "título (A–Z)"),
+    Artista("artista", "artista"),
+    Album("album", "álbum"),
+    Recentes("recentes", "mais recentes"),
+    Duracao("duracao", "duração");
+
+    fun apply(list: List<Track>): List<Track> = when (this) {
+        Titulo -> list.sortedBy { it.title.lowercase().trimStart('-', ' ', '"', '\'', '(') }
+        Artista -> list.sortedWith(compareBy({ it.artist.lowercase() }, { it.album.lowercase() }, { it.trackNumber }))
+        Album -> list.sortedWith(compareBy({ it.album.lowercase() }, { it.trackNumber }, { it.title.lowercase() }))
+        Recentes -> list.sortedByDescending { it.dateAdded }
+        Duracao -> list.sortedByDescending { it.durationMs }
+    }
+}
+
+/** Ordem escolhida em cada pasta; fica guardada entre aberturas do app. */
+object FolderSort {
+    private val modes = androidx.compose.runtime.mutableStateMapOf<String, SortMode>()
+    private var prefs: android.content.SharedPreferences? = null
+
+    @Composable
+    fun of(path: String): SortMode {
+        val ctx = androidx.compose.ui.platform.LocalContext.current
+        if (prefs == null) prefs = ctx.applicationContext.getSharedPreferences("onda_folder_sort", android.content.Context.MODE_PRIVATE)
+        return modes[path] ?: (prefs?.getString(path, null)?.let { k -> SortMode.entries.firstOrNull { it.key == k } } ?: SortMode.Titulo)
+    }
+
+    fun set(path: String, mode: SortMode) {
+        modes[path] = mode
+        prefs?.edit()?.putString(path, mode.key)?.apply()
     }
 }
