@@ -64,7 +64,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /** O que o widget mostra. Guardado num arquivo pequeno para sobreviver ao app fechado. */
-private data class WidgetNow(
+internal data class WidgetNow(
     val has: Boolean,
     val title: String,
     val artist: String,

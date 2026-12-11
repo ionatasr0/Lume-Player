@@ -54,6 +54,8 @@ sealed interface Route {
     data class ArtistR(val name: String) : Route
     data class FolderR(val path: String) : Route
     data class PlaylistR(val key: String) : Route
+    /** Criar (id 0) ou editar uma playlist, em tela cheia. */
+    data class PlaylistEdit(val id: Long) : Route
     data object Labs : Route
     data object NavSettings : Route
     data object Settings : Route

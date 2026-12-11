@@ -431,7 +431,7 @@ fun PlaylistsScreen(lib: Library, user: UserData) {
     LazyColumn(Modifier.fillMaxSize().statusBarsPadding()) {
         enterItem(0) {
             ScreenTitle("Playlists", null) {
-                PillButton("Nova", OndaIcons.Plus, { creating = true }, background = OndaColors.Accent, content = OndaColors.AccentInk, height = 44.dp)
+                PillButton("Nova", OndaIcons.Plus, { nav.open(Route.PlaylistEdit(0L)) }, background = OndaColors.Accent, content = OndaColors.AccentInk, height = 44.dp)
             }
         }
         items(smart.chunked(2)) { pair ->
@@ -486,7 +486,7 @@ fun PlaylistsScreen(lib: Library, user: UserData) {
                         style = OndaType.Small, textAlign = androidx.compose.ui.text.style.TextAlign.Center,
                         modifier = Modifier.padding(top = 6.dp),
                     )
-                    PillButton("Criar playlist", OndaIcons.Plus, { creating = true }, Modifier.padding(top = 16.dp), background = OndaColors.Accent, content = OndaColors.AccentInk, height = 44.dp)
+                    PillButton("Criar playlist", OndaIcons.Plus, { nav.open(Route.PlaylistEdit(0L)) }, Modifier.padding(top = 16.dp), background = OndaColors.Accent, content = OndaColors.AccentInk, height = 44.dp)
                 }
             }
         }

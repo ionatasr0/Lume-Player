@@ -145,7 +145,7 @@ fun OndaApp(onRequestPermission: () -> Unit) {
     val topEntry = stack.lastOrNull()
     val top = topEntry?.route
     val showNav = top !is Route.Labs && top !is Route.NavSettings && top !is Route.Search &&
-        top !is Route.Settings && top !is Route.LyricsSettings && top !is Route.SettingsPage
+        top !is Route.Settings && top !is Route.LyricsSettings && top !is Route.SettingsPage && top !is Route.PlaylistEdit
     val bottomSpace = when {
         showNav && hasMusic -> 184.dp
         showNav -> 108.dp
@@ -204,6 +204,7 @@ fun OndaApp(onRequestPermission: () -> Unit) {
                                 is Route.ArtistR -> ArtistDetail(lib, key.name)
                                 is Route.FolderR -> FolderDetail(lib, user, key.path)
                                 is Route.PlaylistR -> PlaylistDetail(lib, user, key.key)
+                                is Route.PlaylistEdit -> PlaylistEditorScreen(lib, user, key.id)
                                 Route.Labs -> LabsScreen()
                                 Route.NavSettings -> NavSettingsScreen()
                                 Route.Settings -> SettingsHomeScreen()

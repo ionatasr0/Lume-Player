@@ -94,6 +94,7 @@ fun PlaylistDetail(lib: Library, user: UserData, key: String) {
             tracks = tracks,
             leading = TrackLeading.Cover,
             menu = listOf(
+                "Editar playlist" to { nav.open(Route.PlaylistEdit(p.id)) },
                 "Renomear" to { renaming = true },
                 "Apagar playlist" to {
                     UserStore.deletePlaylist(p.id)

@@ -107,6 +107,17 @@ object UserStore {
         return id
     }
 
+    /** Salva nome e músicas (na ordem) de uma playlist; [id] nulo cria uma nova. Devolve o id. */
+    fun savePlaylist(id: Long?, name: String, tracks: List<Long>): Long {
+        val pid = id ?: System.currentTimeMillis()
+        update { d ->
+            val clean = name.trim().ifEmpty { d.playlists.firstOrNull { it.id == pid }?.name ?: "Nova playlist" }
+            if (d.playlists.any { it.id == pid }) d.copy(playlists = d.playlists.map { if (it.id == pid) it.copy(name = clean, trackIds = tracks.distinct()) else it })
+            else d.copy(playlists = d.playlists + Playlist(pid, clean, tracks.distinct()))
+        }
+        return pid
+    }
+
     fun addToPlaylist(playlistId: Long, trackId: Long) = update { d ->
         d.copy(playlists = d.playlists.map { if (it.id == playlistId && trackId !in it.trackIds) it.copy(trackIds = it.trackIds + trackId) else it })
     }
