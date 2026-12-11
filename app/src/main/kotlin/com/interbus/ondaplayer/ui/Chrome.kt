@@ -45,6 +45,9 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.Modifier
+import androidx.compose.foundation.layout.offset
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
@@ -76,11 +79,12 @@ fun OndaDock(
     showMini: Boolean,
     onSelect: (OndaTab) -> Unit,
     modifier: Modifier = Modifier,
+    position: androidx.compose.runtime.State<Float>? = null,
 ) {
     Column(modifier.fillMaxWidth()) {
         // Sem miniplayer, só um degradê curto para a lista sumir suave atrás das abas.
         if (!showMini && showTabs) {
-            Box(Modifier.fillMaxWidth().height(28.dp).background(Brush.verticalGradient(0f to Color.Transparent, 1f to OndaColors.Dock)))
+            Box(Modifier.fillMaxWidth().height(28.dp).background(Brush.verticalGradient(0f to Color.Transparent, 1f to OndaColors.Bg.copy(alpha = 0.85f))))
         }
         AnimatedVisibility(
             visible = showMini,
@@ -98,9 +102,22 @@ fun OndaDock(
             ) { MiniPlayer() }
         }
         if (showTabs) {
-            Box(
-                Modifier.fillMaxWidth().background(OndaColors.Dock).drawTopLine().navigationBarsPadding().then(SideInsets),
-            ) { DockTabs(tabs, selected, onSelect) }
+            // Cápsula flutuante só com ícones + um botão redondo de busca ao lado.
+            val nav = LocalNav.current
+            Row(
+                Modifier.fillMaxWidth().background(OndaColors.Bg.copy(alpha = 0.85f)).navigationBarsPadding().then(SideInsets)
+                    .padding(start = 12.dp, end = 12.dp, top = 2.dp, bottom = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                DockTabs(tabs, selected, onSelect, Modifier.weight(1f), position)
+                Spacer(Modifier.width(10.dp))
+                Box(
+                    Modifier.size(64.dp).shadow(14.dp, CircleShape, ambientColor = Color.Black, spotColor = Color.Black)
+                        .clip(CircleShape).background(OndaColors.Float).border(1.dp, OndaColors.Line, CircleShape)
+                        .clickable(onClickLabel = "Buscar", role = Role.Button) { nav.open(Route.Search) },
+                    contentAlignment = Alignment.Center,
+                ) { Icon(OndaIcons.Search, "Buscar", Modifier.size(24.dp), tint = OndaColors.Text) }
+            }
         }
     }
 }
@@ -109,34 +126,81 @@ private fun Modifier.drawTopLine(): Modifier = this.drawBehind {
     drawLine(OndaColors.Line, androidx.compose.ui.geometry.Offset(0f, 0f), androidx.compose.ui.geometry.Offset(size.width, 0f), strokeWidth = 1.dp.toPx())
 }
 
-/** As abas da base: todas do mesmo tamanho, ícone em cima e nome embaixo. */
+/**
+ * Abas numa cápsula, só ícones. A aba ativa ganha uma pílula por dentro que desliza: segue o
+ * arrastar das páginas e, arrastando o dedo pela própria cápsula, vai trocando de aba.
+ */
 @Composable
-fun DockTabs(tabs: List<OndaTab>, selected: OndaTab?, onSelect: (OndaTab) -> Unit, modifier: Modifier = Modifier) {
-    Row(modifier.fillMaxWidth().height(62.dp).padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-        tabs.forEach { tab ->
-            val active = tab == selected
-            val tint by animateColorAsState(if (active) OndaColors.AccentOnBg else OndaColors.Muted, tween(160), label = "tabTint")
-            val lift by animateFloatAsState(if (active) 1f else 0f, spring(dampingRatio = 0.7f, stiffness = 900f), label = "tabLift")
-            Column(
-                Modifier
-                    .weight(1f)
-                    .fillMaxHeight()
-                    .clickable(onClickLabel = tab.label, role = Role.Tab) { onSelect(tab) },
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.Center,
-            ) {
-                Icon(tab.icon(), null, Modifier.size(22.dp).graphicsLayer { translationY = -2.dp.toPx() * lift }, tint = tint)
-                Text(
-                    tab.label,
-                    style = OndaType.Tiny.copy(
-                        fontFamily = Sora,
-                        fontSize = 11.sp,
-                        fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
-                        color = tint,
-                    ),
-                    maxLines = 1, softWrap = false,
-                    modifier = Modifier.padding(top = 4.dp),
-                )
+fun DockTabs(
+    tabs: List<OndaTab>,
+    selected: OndaTab?,
+    onSelect: (OndaTab) -> Unit,
+    modifier: Modifier = Modifier,
+    position: androidx.compose.runtime.State<Float>? = null,
+) {
+    val n = tabs.size.coerceAtLeast(1)
+    val shape = RoundedCornerShape(50)
+    val selIndex = tabs.indexOf(selected)
+    val sel by androidx.compose.runtime.rememberUpdatedState(selected)
+    val pick by androidx.compose.runtime.rememberUpdatedState(onSelect)
+    var dragX by remember { androidx.compose.runtime.mutableStateOf<Float?>(null) }
+    val fallback by animateFloatAsState(selIndex.coerceAtLeast(0).toFloat(), spring(dampingRatio = 0.8f, stiffness = 500f), label = "tabPill")
+    val shown by animateFloatAsState(if (selIndex >= 0 || dragX != null) 1f else 0f, tween(180), label = "tabPillIn")
+    val haptics = androidx.compose.ui.platform.LocalHapticFeedback.current
+
+    androidx.compose.foundation.layout.BoxWithConstraints(
+        modifier.height(64.dp)
+            .shadow(14.dp, shape, ambientColor = Color.Black, spotColor = Color.Black)
+            .clip(shape).background(OndaColors.Float).border(1.dp, OndaColors.Line, shape)
+            .padding(5.dp)
+            .pointerInput(tabs) {
+                val slot = size.width.toFloat() / n
+                fun idx(x: Float) = (x / slot).toInt().coerceIn(0, n - 1)
+                fun go(x: Float) {
+                    val t = tabs[idx(x)]
+                    if (t != sel) {
+                        haptics.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.TextHandleMove)
+                        pick(t)
+                    }
+                }
+                detectHorizontalDragGestures(
+                    onDragStart = { o -> dragX = o.x; go(o.x) },
+                    onDragEnd = { dragX = null },
+                    onDragCancel = { dragX = null },
+                ) { change, _ ->
+                    change.consume()
+                    dragX = change.position.x
+                    go(change.position.x)
+                }
+            },
+    ) {
+        val slotDp = maxWidth / n
+        val slotPx = constraints.maxWidth.toFloat() / n
+        val pos = dragX?.let { (it / slotPx - 0.5f).coerceIn(0f, (n - 1).toFloat()) }
+            ?: position?.value?.coerceIn(0f, (n - 1).toFloat())
+            ?: fallback
+        Box(
+            Modifier
+                .offset { androidx.compose.ui.unit.IntOffset((pos * slotPx).toInt(), 0) }
+                .width(slotDp).fillMaxHeight()
+                .graphicsLayer { alpha = shown; val k = if (dragX != null) 1.06f else 1f; scaleX = k; scaleY = k }
+                .clip(shape).background(OndaColors.Surface2).border(1.dp, OndaColors.Line, shape),
+        )
+        Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
+            tabs.forEachIndexed { i, tab ->
+                val near = if (selIndex < 0 && dragX == null) 0f else (1f - kotlin.math.abs(pos - i)).coerceIn(0f, 1f)
+                val tint = androidx.compose.ui.graphics.lerp(OndaColors.Muted, OndaColors.AccentOnBg, near)
+                Box(
+                    Modifier.weight(1f).fillMaxHeight().clip(shape)
+                        .clickable(onClickLabel = tab.label, role = Role.Tab) { onSelect(tab) },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        tab.icon(), tab.label,
+                        Modifier.size(24.dp).graphicsLayer { val k = 1f + 0.1f * near; scaleX = k; scaleY = k },
+                        tint = tint,
+                    )
+                }
             }
         }
     }

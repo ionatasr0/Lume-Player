@@ -63,6 +63,8 @@ fun OndaApp(onRequestPermission: () -> Unit) {
 
     var chosenTab by rememberSaveable { mutableStateOf(OndaTab.Inicio) }
     val stack = remember { mutableStateListOf<ScreenEntry>() }
+    // Posição contínua do pager de abas (ex.: 1,4 = entre a 2ª e a 3ª), para a pílula da base acompanhar.
+    val tabPos = remember { androidx.compose.runtime.mutableFloatStateOf(0f) }
     val screenState = rememberSaveableStateHolder()
     var nextEntryId by rememberSaveable { mutableStateOf(0) }
     fun newEntry(route: Route) = ScreenEntry(nextEntryId++, route)
@@ -145,8 +147,8 @@ fun OndaApp(onRequestPermission: () -> Unit) {
     val showNav = top !is Route.Labs && top !is Route.NavSettings && top !is Route.Search &&
         top !is Route.Settings && top !is Route.LyricsSettings && top !is Route.SettingsPage
     val bottomSpace = when {
-        showNav && hasMusic -> 176.dp
-        showNav -> 100.dp
+        showNav && hasMusic -> 184.dp
+        showNav -> 108.dp
         hasMusic -> 110.dp
         else -> 32.dp
     }
@@ -184,7 +186,7 @@ fun OndaApp(onRequestPermission: () -> Unit) {
                     ) { entry ->
                         val route = entry as? ScreenEntry
                         if (route == null) {
-                            TabsPager(tabsCfg.visible, tab, onTab = { t -> chosenTab = t }) { t ->
+                            TabsPager(tabsCfg.visible, tab, onTab = { t -> chosenTab = t }, onPosition = { tabPos.floatValue = it }) { t ->
                                 screenState.SaveableStateProvider(t.name) {
                                     when (t) {
                                         OndaTab.Inicio -> HomeScreen(lib, user)
@@ -228,6 +230,7 @@ fun OndaApp(onRequestPermission: () -> Unit) {
                         clearStack()
                         chosenTab = t
                     },
+                    position = if (top == null) tabPos else null,
                     )
                 }
             }
@@ -294,6 +297,7 @@ private fun TabsPager(
     tabs: List<OndaTab>,
     current: OndaTab,
     onTab: (OndaTab) -> Unit,
+    onPosition: (Float) -> Unit = {},
     page: @Composable (OndaTab) -> Unit,
 ) {
     val index = tabs.indexOf(current).coerceAtLeast(0)
@@ -309,6 +313,10 @@ private fun TabsPager(
         androidx.compose.runtime.snapshotFlow { pager.settledPage }.collect { p ->
             tabs.getOrNull(p)?.let { if (it != cur) pick(it) }
         }
+    }
+    val report by androidx.compose.runtime.rememberUpdatedState(onPosition)
+    androidx.compose.runtime.LaunchedEffect(pager) {
+        androidx.compose.runtime.snapshotFlow { pager.currentPage + pager.currentPageOffsetFraction }.collect { report(it) }
     }
     androidx.compose.foundation.pager.HorizontalPager(
         state = pager,

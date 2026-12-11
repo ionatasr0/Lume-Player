@@ -36,6 +36,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
+import kotlinx.coroutines.launch
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
@@ -71,11 +73,11 @@ fun LabsScreen() {
                     }
                     if (cfg.preset == EqPresets.CUSTOM) Chip(EqPresets.CUSTOM, true) {}
                 }
-                EqBands(cfg.gains, enabled = cfg.eqEnabled) { index, db ->
+                EqBands(cfg.gains, enabled = cfg.eqEnabled, onChange = { index, db ->
                     OndaSettings.updateLabs { c ->
                         c.copy(preset = EqPresets.CUSTOM, eqEnabled = true, gains = c.gains.toMutableList().also { it[index] = db })
                     }
-                }
+                })
             }
         }
 
@@ -329,35 +331,63 @@ private fun ProEqGraph(gains: List<Float>, onChange: (List<Float>) -> Unit) {
     androidx.compose.runtime.LaunchedEffect(gains) {
         if (local.toList() != gains && gains.size == n) { local.clear(); local.addAll(gains) }
     }
-    var touched by androidx.compose.runtime.remember { androidx.compose.runtime.mutableIntStateOf(-1) }
+    // Banda escolhida: é a que os botões − e + ajustam de 0,5 em 0,5 dB.
+    var sel by androidx.compose.runtime.remember { androidx.compose.runtime.mutableIntStateOf(n / 2) }
+    var painting by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
     val push by androidx.compose.runtime.rememberUpdatedState(onChange)
     val accent = OndaColors.Accent
     val accentText = OndaColors.AccentOnBg
     val line = OndaColors.Line
     val faint = OndaColors.Faint
+    val scroll = rememberScrollState()
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    val density = androidx.compose.ui.platform.LocalDensity.current
+    val colW = 36.dp
 
-    fun label(i: Int): String {
+    fun hzLabel(i: Int, short: Boolean = false): String {
         val hz = com.interbus.ondaplayer.engine.OndaFx.proFreqs[i]
-        return if (hz >= 1000) "${"%.1f".format(hz / 1000).replace('.', ',')} kHz" else "${hz.toInt()} Hz"
+        return when {
+            hz >= 10000 -> "${(hz / 1000).roundToInt()}k" + if (short) "" else "Hz"
+            hz >= 1000 -> "${"%.1f".format(hz / 1000).replace('.', ',')}k" + if (short) "" else "Hz"
+            else -> "${hz.roundToInt()}" + if (short) "" else " Hz"
+        }
+    }
+    fun dbText(v: Float) = "${if (v > 0f) "+" else ""}${"%.1f".format(v).replace('.', ',')} dB"
+    fun set(i: Int, db: Float) {
+        local[i] = (kotlin.math.round(db.coerceIn(-12f, 12f) * 2f) / 2f)
+        push(local.toList())
+    }
+    fun focus(i: Int) {
+        sel = i
+        // Leva a barra escolhida para o meio da faixa rolável.
+        scope.launch {
+            val px = with(density) { (colW * i).toPx() }.toInt() - scroll.viewportSize / 2
+            scroll.animateScrollTo(px.coerceIn(0, scroll.maxValue))
+        }
     }
 
     Column(Modifier.padding(top = 14.dp)) {
-        Text(
-            if (touched >= 0) "${label(touched)}  ·  ${if (local[touched] >= 0) "+" else ""}${"%.1f".format(local[touched]).replace('.', ',')} dB"
-            else "Arraste sobre as barras para desenhar a curva",
-            style = OndaType.Small.copy(color = if (touched >= 0) accentText else OndaColors.Muted),
-        )
+        // Visão geral da curva. Toque numa região para ir até a banda; no "Desenhar", arraste para pintar.
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(if (painting) "Arraste para desenhar a curva" else "Toque na curva para escolher a banda", style = OndaType.Tiny, modifier = Modifier.weight(1f))
+            Chip("Desenhar", painting) { painting = !painting }
+        }
         androidx.compose.foundation.Canvas(
-            Modifier.fillMaxWidth().height(200.dp).padding(top = 10.dp)
-                .pointerInput(Unit) {
+            Modifier.fillMaxWidth().height(96.dp).padding(top = 10.dp)
+                .clip(RoundedCornerShape(14.dp)).background(OndaColors.Surface2)
+                .pointerInput(painting) {
                     awaitEachGesture {
                         val down = awaitFirstDown()
                         down.consume()
+                        fun idx(x: Float) = (x / size.width * n).toInt().coerceIn(0, n - 1)
+                        if (!painting) {
+                            focus(idx(down.position.x))
+                            return@awaitEachGesture
+                        }
                         var last = -1
                         fun paint(x: Float, y: Float) {
-                            val i = (x / size.width * n).toInt().coerceIn(0, n - 1)
-                            val db = ((0.5f - y / size.height) * 24f).coerceIn(-12f, 12f).let { if (kotlin.math.abs(it) < 0.6f) 0f else it }
-                            // Dedo rápido: preenche as bandas que ficaram entre um ponto e outro.
+                            val i = idx(x)
+                            val db = ((0.5f - y / size.height) * 24f).coerceIn(-12f, 12f).let { if (kotlin.math.abs(it) < 0.6f) 0f else kotlin.math.round(it * 2f) / 2f }
                             if (last >= 0 && kotlin.math.abs(i - last) > 1) {
                                 val from = local[last]
                                 val step = if (i > last) 1 else -1
@@ -369,7 +399,7 @@ private fun ProEqGraph(gains: List<Float>, onChange: (List<Float>) -> Unit) {
                             }
                             local[i] = db
                             last = i
-                            touched = i
+                            sel = i
                         }
                         paint(down.position.x, down.position.y)
                         while (true) {
@@ -378,39 +408,110 @@ private fun ProEqGraph(gains: List<Float>, onChange: (List<Float>) -> Unit) {
                             if (!c.pressed) break
                             c.consume()
                             paint(c.position.x, c.position.y)
-                            push(local.toList())
                         }
                         push(local.toList())
-                        touched = -1
+                        focus(sel)
                     }
                 },
         ) {
-            val colW = size.width / n
+            val cw = size.width / n
             val mid = size.height / 2f
-            // Grade: 0 dB e ±6 dB.
-            for (db in listOf(-6f, 0f, 6f)) {
-                val y = mid - db / 24f * size.height
-                drawLine(if (db == 0f) faint else line, androidx.compose.ui.geometry.Offset(0f, y), androidx.compose.ui.geometry.Offset(size.width, y), strokeWidth = 1.dp.toPx())
-            }
-            val barW = (colW * 0.62f).coerceAtLeast(2f)
+            drawLine(faint, androidx.compose.ui.geometry.Offset(0f, mid), androidx.compose.ui.geometry.Offset(size.width, mid), strokeWidth = 1.dp.toPx())
+            // Faixa que a barra rolável está mostrando agora.
+            val view = scroll.viewportSize.toFloat()
+            val total = (scroll.maxValue + view).coerceAtLeast(1f)
+            drawRect(
+                accent.copy(alpha = 0.12f),
+                topLeft = androidx.compose.ui.geometry.Offset(scroll.value / total * size.width, 0f),
+                size = androidx.compose.ui.geometry.Size(view / total * size.width, size.height),
+            )
             val path = androidx.compose.ui.graphics.Path()
             for (i in 0 until n) {
-                val g = local.getOrElse(i) { 0f }
-                val cx = colW * (i + 0.5f)
-                val y = mid - g / 24f * size.height
-                drawRoundRect(
-                    if (i == touched) accent else accent.copy(alpha = 0.55f),
-                    topLeft = androidx.compose.ui.geometry.Offset(cx - barW / 2, minOf(y, mid)),
-                    size = androidx.compose.ui.geometry.Size(barW, kotlin.math.abs(y - mid).coerceAtLeast(2f)),
-                    cornerRadius = androidx.compose.ui.geometry.CornerRadius(barW / 2),
-                )
+                val cx = cw * (i + 0.5f)
+                val y = mid - local.getOrElse(i) { 0f } / 26f * size.height
                 if (i == 0) path.moveTo(cx, y) else path.lineTo(cx, y)
             }
             drawPath(path, accentText, style = androidx.compose.ui.graphics.drawscope.Stroke(width = 2.dp.toPx()))
+            val sx = cw * (sel + 0.5f)
+            drawCircle(accentText, 4.dp.toPx(), androidx.compose.ui.geometry.Offset(sx, mid - local.getOrElse(sel) { 0f } / 26f * size.height))
         }
-        // As bandas seguem a escala logarítmica: 200 Hz e 2 kHz caem em 1/3 e 2/3 da largura.
-        Row(Modifier.fillMaxWidth().padding(top = 6.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-            listOf("20 Hz", "200", "2k", "20 kHz").forEach { t -> Text(t, style = OndaType.Tiny) }
+        Row(Modifier.fillMaxWidth().padding(top = 4.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+            listOf("20 Hz", "200", "2k", "20 kHz").forEach { t -> Text(t, style = OndaType.Tiny.copy(fontSize = OndaType.Tiny.fontSize * 0.85f)) }
+        }
+
+        // Ajuste fino da banda escolhida.
+        Row(
+            Modifier.fillMaxWidth().padding(top = 14.dp).clip(RoundedCornerShape(16.dp)).background(OndaColors.Surface2).padding(horizontal = 8.dp, vertical = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            CircleButton(OndaIcons.ChevronRight, "Banda anterior", { focus((sel - 1).coerceAtLeast(0)) }, Modifier.graphicsLayer { rotationZ = 180f }, size = 36.dp, iconSize = 16.dp, background = Color.Transparent, border = false)
+            Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+                Text(hzLabel(sel), style = OndaType.Body)
+                Text(dbText(local.getOrElse(sel) { 0f }), style = OndaType.Tiny.copy(color = accentText))
+            }
+            CircleButton(OndaIcons.ChevronRight, "Próxima banda", { focus((sel + 1).coerceAtMost(n - 1)) }, size = 36.dp, iconSize = 16.dp, background = Color.Transparent, border = false)
+            Spacer(Modifier.width(6.dp))
+            StepButton("−") { set(sel, local[sel] - 0.5f) }
+            Spacer(Modifier.width(6.dp))
+            StepButton("+") { set(sel, local[sel] + 0.5f) }
+        }
+
+        // As 32 barrinhas, rolando de lado: arraste cada uma; toque duplo zera.
+        Row(Modifier.padding(top = 14.dp).fillMaxWidth().horizontalScroll(scroll)) {
+            for (i in 0 until n) {
+                val g = local.getOrElse(i) { 0f }
+                val chosen = i == sel
+                Column(Modifier.width(colW), horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text(
+                        if (g == 0f) "0" else "${if (g > 0) "+" else ""}${"%.1f".format(g).replace('.', ',').removeSuffix(",0")}",
+                        style = OndaType.Tiny.copy(fontSize = OndaType.Tiny.fontSize * 0.8f, color = if (chosen) accentText else OndaColors.Muted),
+                        maxLines = 1,
+                    )
+                    androidx.compose.foundation.Canvas(
+                        Modifier.padding(top = 4.dp).width(colW).height(170.dp)
+                            .pointerInput(i) {
+                                detectTapGestures(onDoubleTap = { sel = i; set(i, 0f) }) { sel = i }
+                            }
+                            .pointerInput(i) {
+                                fun db(y: Float) = (0.5f - y / size.height) * 24f
+                                detectVerticalDragGestures(onDragStart = { sel = i }) { change, _ ->
+                                    change.consume()
+                                    set(i, db(change.position.y))
+                                }
+                            },
+                    ) {
+                        val cx = size.width / 2
+                        val mid = size.height / 2
+                        val railW = 4.dp.toPx()
+                        val knobR = 8.dp.toPx()
+                        val usable = size.height - knobR * 2
+                        val y = mid - g / 24f * usable
+                        drawRoundRect(line, androidx.compose.ui.geometry.Offset(cx - railW / 2, knobR), androidx.compose.ui.geometry.Size(railW, usable), androidx.compose.ui.geometry.CornerRadius(railW))
+                        drawLine(faint, androidx.compose.ui.geometry.Offset(cx - 8.dp.toPx(), mid), androidx.compose.ui.geometry.Offset(cx + 8.dp.toPx(), mid), strokeWidth = 1.dp.toPx())
+                        drawRoundRect(
+                            if (chosen) accent else accent.copy(alpha = 0.6f),
+                            androidx.compose.ui.geometry.Offset(cx - railW / 2, minOf(y, mid)),
+                            androidx.compose.ui.geometry.Size(railW, kotlin.math.abs(y - mid)),
+                            androidx.compose.ui.geometry.CornerRadius(railW),
+                        )
+                        if (chosen) drawCircle(accent.copy(alpha = 0.25f), knobR * 1.7f, androidx.compose.ui.geometry.Offset(cx, y))
+                        drawCircle(OndaColors.Text, knobR, androidx.compose.ui.geometry.Offset(cx, y))
+                    }
+                    Text(
+                        hzLabel(i, short = true),
+                        style = OndaType.Tiny.copy(fontSize = OndaType.Tiny.fontSize * 0.8f, color = if (chosen) accentText else OndaColors.Muted),
+                        maxLines = 1, modifier = Modifier.padding(top = 4.dp),
+                    )
+                }
+            }
         }
     }
+}
+
+@Composable
+private fun StepButton(label: String, onClick: () -> Unit) {
+    Box(
+        Modifier.size(40.dp).clip(CircleShape).background(OndaColors.Text).clickable(onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) { Text(label, style = OndaType.CardTitle.copy(color = OndaColors.Bg)) }
 }
