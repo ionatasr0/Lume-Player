@@ -1,5 +1,11 @@
 package com.interbus.ondaplayer.ui
 
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.layout.size
+import androidx.compose.material3.Icon
+import androidx.compose.runtime.LaunchedEffect
+import kotlinx.coroutines.launch
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -64,6 +70,16 @@ fun CollectionScreen(
 ) {
     val nav = LocalNav.current
     val listState = rememberLazyListState()
+    // Pesquisa dentro da coleção (pasta, álbum, playlist…): filtra pelo nome, artista e álbum.
+    var searching by remember { mutableStateOf(false) }
+    var query by remember { mutableStateOf("") }
+    val shown = remember(tracks, query) {
+        val q = query.trim().lowercase()
+        if (q.isEmpty()) tracks.indices.toList()
+        else tracks.indices.filter { i -> tracks[i].let { "${it.title} ${it.artist} ${it.album}".lowercase().contains(q) } }
+    }
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    androidx.activity.compose.BackHandler(enabled = searching) { searching = false; query = "" }
     val trackKeys = remember(tracks) { tracks.keysById { "track:${it.id}" } }
     val heroShift by remember { derivedStateOf { if (listState.firstVisibleItemIndex == 0) listState.firstVisibleItemScrollOffset else 2000 } }
 
@@ -136,16 +152,57 @@ fun CollectionScreen(
             if (tracks.isEmpty()) {
                 item { Text(emptyText, style = OndaType.Small, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(32.dp)) }
             }
-            itemsIndexed(tracks, key = { i, _ -> trackKeys[i] }, contentType = { _, _ -> "track" }) { i, t ->
+            if (searching && query.isNotBlank() && shown.isEmpty()) {
+                item(key = "nofind") { Text("Nada com \"${query.trim()}\" aqui.", style = OndaType.Small, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(32.dp)) }
+            }
+            // Tocar um resultado toca a coleção inteira a partir dele.
+            items(shown, key = { i -> trackKeys[i] }, contentType = { "track" }) { i ->
+                val t = tracks[i]
                 TrackRow(t, tracks, i, leading, trackExtraMenu(t), origin = title)
             }
             item { Spacer(Modifier.height(LocalBottomSpace.current)) }
         }
 
         Row(Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 16.dp, vertical = 8.dp)) {
-            GlassCircle(OndaIcons.Back, "Voltar", nav.back)
-            Spacer(Modifier.weight(1f))
-            if (menu.isNotEmpty()) CollectionMenu(menu)
+            GlassCircle(OndaIcons.Back, "Voltar", { if (searching) { searching = false; query = "" } else nav.back() })
+            if (searching) {
+                val focus = remember { androidx.compose.ui.focus.FocusRequester() }
+                LaunchedEffect(Unit) { focus.requestFocus() }
+                Row(
+                    Modifier.weight(1f).padding(horizontal = 10.dp).height(44.dp).clip(RoundedCornerShape(50))
+                        .background(Color(0xB3000000)).padding(horizontal = 16.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    androidx.compose.foundation.text.BasicTextField(
+                        value = query,
+                        onValueChange = { query = it },
+                        singleLine = true,
+                        textStyle = PlayerType.Body,
+                        cursorBrush = androidx.compose.ui.graphics.SolidColor(OndaColors.Accent),
+                        modifier = Modifier.weight(1f).focusRequester(focus),
+                        decorationBox = { inner ->
+                            Box(contentAlignment = Alignment.CenterStart) {
+                                if (query.isEmpty()) Text("Pesquisar em $title", style = PlayerType.Body.copy(color = Color(0x99F4F3EE)), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                inner()
+                            }
+                        },
+                    )
+                    if (query.isNotEmpty()) {
+                        Icon(OndaIcons.Close, "Limpar", Modifier.size(18.dp).clickable { query = "" }, tint = Color(0xFFF4F3EE))
+                    }
+                }
+            } else {
+                Spacer(Modifier.weight(1f))
+                if (tracks.size > 1) {
+                    GlassCircle(OndaIcons.Search, "Pesquisar aqui", {
+                        searching = true
+                        // Rola até os botões, para os resultados aparecerem logo abaixo.
+                        scope.launch { listState.animateScrollToItem(1) }
+                    })
+                    Spacer(Modifier.width(8.dp))
+                }
+            }
+            if (menu.isNotEmpty() && !searching) CollectionMenu(menu)
         }
     }
 }
