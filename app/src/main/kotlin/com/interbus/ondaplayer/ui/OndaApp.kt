@@ -130,7 +130,8 @@ fun OndaApp(onRequestPermission: () -> Unit) {
     val hasMusic = Playback.now != null
     // Tema claro: ícones escuros na barra de status, menos com o player/fila (sempre escuros) por cima.
     val view = androidx.compose.ui.platform.LocalView.current
-    val lightBars = OndaColors.isLight && !playerOpen && !queueOpen
+    // No Retrô o player e a fila também são claros (papel café).
+    val lightBars = OndaColors.isLight && (OndaColors.isRetro || (!playerOpen && !queueOpen))
     androidx.compose.runtime.SideEffect {
         (view.context as? android.app.Activity)?.window?.let { w ->
             androidx.core.view.WindowCompat.getInsetsController(w, view).apply {

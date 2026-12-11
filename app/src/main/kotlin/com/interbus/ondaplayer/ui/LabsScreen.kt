@@ -35,6 +35,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
@@ -253,12 +254,23 @@ private fun ToggleRow(title: String, desc: String, checked: Boolean, onChange: (
 
 /** As 10 bandas, cada uma um controle vertical arrastável (−12 a +12 dB). */
 @Composable
-private fun EqBands(gains: List<Float>, enabled: Boolean, onChange: (Int, Float) -> Unit) {
-    val trackHeight: Dp = 150.dp
+internal fun EqBands(
+    gains: List<Float>,
+    enabled: Boolean,
+    onChange: (Int, Float) -> Unit,
+    trackHeight: Dp = 150.dp,
+    line: Color = OndaColors.Line,
+    rail: Color = OndaColors.Surface3,
+    accent: Color = OndaColors.Accent,
+    off: Color = OndaColors.Faint,
+    knob: Color = OndaColors.Text,
+    knobOff: Color = OndaColors.Soft,
+    label: androidx.compose.ui.text.TextStyle = OndaType.Tiny,
+) {
     val max = EqPresets.MAX_DB
     Column(Modifier.padding(top = 18.dp)) {
         Box(Modifier.fillMaxWidth().height(trackHeight)) {
-            Box(Modifier.fillMaxWidth().height(1.dp).align(Alignment.Center).background(OndaColors.Line))
+            Box(Modifier.fillMaxWidth().height(1.dp).align(Alignment.Center).background(line))
             Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.SpaceBetween) {
                 gains.forEachIndexed { i, g ->
                     val frac = ((max - g) / (2 * max)).coerceIn(0f, 1f) // 0 = topo
@@ -281,18 +293,18 @@ private fun EqBands(gains: List<Float>, enabled: Boolean, onChange: (Int, Float)
                             },
                         contentAlignment = Alignment.TopCenter,
                     ) {
-                        Box(Modifier.width(4.dp).fillMaxSize().clip(RoundedCornerShape(2.dp)).background(OndaColors.Surface3))
+                        Box(Modifier.width(4.dp).fillMaxSize().clip(RoundedCornerShape(2.dp)).background(rail))
                         val center = trackHeight / 2
                         val knobY = trackHeight * frac
                         val top = if (knobY < center) knobY else center
                         val h = if (knobY < center) center - knobY else knobY - center
                         Box(
                             Modifier.offset(y = top).width(4.dp).height(h).clip(RoundedCornerShape(2.dp))
-                                .background(if (enabled) OndaColors.Accent else OndaColors.Faint),
+                                .background(if (enabled) accent else off),
                         )
                         Box(
                             Modifier.offset(y = knobY - 9.dp).size(18.dp).shadow(4.dp, CircleShape).clip(CircleShape)
-                                .background(if (enabled) OndaColors.Text else OndaColors.Soft),
+                                .background(if (enabled) knob else knobOff),
                         )
                     }
                 }
@@ -300,7 +312,7 @@ private fun EqBands(gains: List<Float>, enabled: Boolean, onChange: (Int, Float)
         }
         Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.SpaceBetween) {
             EqPresets.labels.forEach { l ->
-                Text(l, style = OndaType.Tiny.copy(fontSize = OndaType.Tiny.fontSize * 0.85f), textAlign = TextAlign.Center, modifier = Modifier.width(28.dp))
+                Text(l, style = label.copy(fontSize = label.fontSize * 0.85f), textAlign = TextAlign.Center, modifier = Modifier.width(28.dp))
             }
         }
     }

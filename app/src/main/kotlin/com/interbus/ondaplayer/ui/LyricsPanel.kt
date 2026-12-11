@@ -125,7 +125,7 @@ fun LyricsPanel(track: Track?, isPlaying: Boolean, modifier: Modifier = Modifier
                         color = DarkColors.Text.copy(alpha = 0.92f),
                     ),
                 )
-                Text(l.source, style = PlayerType.Tiny.copy(color = Color(0x99FFFFFF)), modifier = Modifier.padding(top = 20.dp))
+                Text(l.source, style = PlayerType.Tiny.copy(color = PlayerInk.on(0.6f)), modifier = Modifier.padding(top = 20.dp))
             }
         }
     }
@@ -183,7 +183,7 @@ private fun SyncedLyrics(l: Lyrics, isPlaying: Boolean, cfg: LyricsConfig, modif
                     color = color,
                     fontWeight = FontWeight.Bold,
                     // Linha atual brilha de leve mesmo sem tempo por palavra.
-                    shadow = if (isActive && cfg.glow && !karaoke) Shadow(DarkColors.Text.copy(alpha = 0.35f), Offset.Zero, 18f) else null,
+                    shadow = if (isActive && cfg.glow && !karaoke && !PlayerInk.retro) Shadow(DarkColors.Text.copy(alpha = 0.35f), Offset.Zero, 18f) else null,
                 )
                 // Foco por distância: a linha atual fica nítida e as outras desfocam aos poucos.
                 // Só no Android 12+ e fora do modo leve; nos outros casos vale só a cor mais apagada.
@@ -245,7 +245,7 @@ private fun NoLyrics(
                     "Para ler os .lrc, autorize a pasta das suas músicas uma vez."
                 else -> "Coloque um .lrc com o mesmo nome ao lado da música, ou escolha o arquivo."
             },
-            style = PlayerType.Small.copy(color = Color(0xCCFFFFFF)),
+            style = PlayerType.Small.copy(color = PlayerInk.on(0.8f)),
             textAlign = TextAlign.Center,
             modifier = Modifier.padding(top = 8.dp),
         )
@@ -253,11 +253,11 @@ private fun NoLyrics(
             if (askOnline) PillButton("Permitir busca online", null, onAllowOnline, background = DarkColors.Accent, content = DarkColors.AccentInk, height = 46.dp)
             if (canAuthorize) PillButton(
                 "Autorizar pasta de músicas", null, onPickFolder,
-                background = if (askOnline) Color(0x26FFFFFF) else DarkColors.Text,
+                background = if (askOnline) PlayerInk.on(0.15f) else DarkColors.Text,
                 content = if (askOnline) DarkColors.Text else DarkColors.Bg,
                 height = 46.dp,
             )
-            PillButton("Escolher arquivo .lrc", null, onPickFile, background = Color(0x26FFFFFF), content = DarkColors.Text, height = 46.dp)
+            PillButton("Escolher arquivo .lrc", null, onPickFile, background = PlayerInk.on(0.15f), content = DarkColors.Text, height = 46.dp)
         }
     }
 }

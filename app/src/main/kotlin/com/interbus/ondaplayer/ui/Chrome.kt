@@ -203,7 +203,8 @@ fun MiniPlayer(modifier: Modifier = Modifier, subtitle: String? = null) {
 @Composable
 fun LogoMark(modifier: Modifier = Modifier) {
     Row(modifier, verticalAlignment = Alignment.CenterVertically) {
-        Icon(OndaIcons.Wave, null, Modifier.size(30.dp), tint = OndaColors.AccentOnBg)
+        if (OndaColors.isRetro) RetroRadioIcon(Modifier.size(34.dp))
+        else Icon(OndaIcons.Wave, null, Modifier.size(30.dp), tint = OndaColors.AccentOnBg)
         Spacer(Modifier.width(8.dp))
         Text("onda.", style = OndaType.Display.copy(fontSize = OndaType.Title.fontSize * 1.22f))
     }
@@ -223,14 +224,22 @@ fun BackHeader(label: String?, onBack: () -> Unit, modifier: Modifier = Modifier
 }
 
 @Composable
-fun GlassCircle(icon: ImageVector, label: String, onClick: () -> Unit, size: androidx.compose.ui.unit.Dp = 44.dp) {
+fun GlassCircle(
+    icon: ImageVector,
+    label: String,
+    onClick: () -> Unit,
+    size: androidx.compose.ui.unit.Dp = 44.dp,
+    background: Color = Color(0x40000000),
+    line: Color = Color(0x1FFFFFFF),
+    tint: Color = Color(0xFFF4F3EE),
+) {
     Box(
         Modifier
             .size(size)
             .clip(CircleShape)
-            .background(Color(0x40000000))
-            .border(1.dp, Color(0x1FFFFFFF), CircleShape)
+            .background(background)
+            .border(1.dp, line, CircleShape)
             .clickable(onClickLabel = label, role = Role.Button, onClick = onClick),
         contentAlignment = Alignment.Center,
-    ) { Icon(icon, label, Modifier.size(20.dp), tint = Color(0xFFF4F3EE)) }
+    ) { Icon(icon, label, Modifier.size(20.dp), tint = tint) }
 }

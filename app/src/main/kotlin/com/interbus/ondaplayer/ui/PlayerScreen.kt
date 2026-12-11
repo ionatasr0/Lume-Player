@@ -80,8 +80,8 @@ import com.interbus.ondaplayer.playback.NowPlaying
 import com.interbus.ondaplayer.playback.Playback
 import kotlinx.coroutines.delay
 
-private val Warm = Color(0xD1FFF0E1)
-private val WarmSoft = Color(0xB8FFF0E1)
+private val Warm: Color get() = if (PlayerInk.retro) Color(0xFF6B5645) else Color(0xD1FFF0E1)
+private val WarmSoft: Color get() = if (PlayerInk.retro) Color(0xFF8A7560) else Color(0xB8FFF0E1)
 
 /**
  * Player: a capa ocupa o topo de ponta a ponta e se dissolve num fundo feito dela mesma,
@@ -128,17 +128,20 @@ fun PlayerScreen(lib: Library?, open: Boolean = true, onClose: () -> Unit, onOpe
                 alpha = 1f - 0.35f * p
             }
             .clipToBounds()
-            .background(Color(0xFF140D0A)),
+            .background(PlayerInk.bg),
     ) {
-        // Troca de música suave: fundo, capa e título fazem crossfade.
-        Crossfade(now.albumId to (now.id ?: 0L), animationSpec = tween(600), label = "backdrop") { (album, id) ->
-            BlurredBackdrop(album, id, Modifier.fillMaxSize(), radius = 100.dp, alpha = 0.95f)
+        // No Retrô o fundo é papel café liso; nos outros temas, a capa desfocada.
+        if (!PlayerInk.retro) {
+            // Troca de música suave: fundo, capa e título fazem crossfade.
+            Crossfade(now.albumId to (now.id ?: 0L), animationSpec = tween(600), label = "backdrop") { (album, id) ->
+                BlurredBackdrop(album, id, Modifier.fillMaxSize(), radius = 100.dp, alpha = 0.95f)
+            }
+            Box(
+                Modifier.fillMaxSize().background(
+                    Brush.verticalGradient(0f to Color(0x260A0705), 0.5f to Color(0x6B0A0705), 1f to Color(0xE60A0705)),
+                ),
+            )
         }
-        Box(
-            Modifier.fillMaxSize().background(
-                Brush.verticalGradient(0f to Color(0x260A0705), 0.5f to Color(0x6B0A0705), 1f to Color(0xE60A0705)),
-            ),
-        )
 
         val closeDrag = Modifier.draggable(
             orientation = Orientation.Vertical,
@@ -217,6 +220,23 @@ fun PlayerScreen(lib: Library?, open: Boolean = true, onClose: () -> Unit, onOpe
                         BottomActions(pane = p, onPane = { pane = it })
                     }
                 }
+            } else if (PlayerInk.retro && !showLyrics) {
+                // Retrô: encarte com sombra, título em Shrikhand e o visor LCD no lugar da barra.
+                Column(Modifier.fillMaxSize().navigationBarsPadding().then(closeDrag).padding(horizontal = 24.dp)) {
+                    Spacer(Modifier.statusBarsPadding().height(64.dp))
+                    Box(Modifier.fillMaxWidth().weight(1f).enter(0, distance = 30), contentAlignment = Alignment.Center) {
+                        Crossfade(now.albumId to (now.id ?: 0L), animationSpec = tween(420), label = "coverRetro") { (album, id) ->
+                            RetroCover(album, id)
+                        }
+                    }
+                    Spacer(Modifier.height(16.dp))
+                    Column(Modifier.enter(1, distance = 30)) { TitleBlock(now, track) }
+                    Spacer(Modifier.height(14.dp))
+                    Box(Modifier.enter(2, distance = 30)) { RetroLcd(now, track) }
+                    Box(Modifier.enter(3, distance = 30)) { Transport(now, showSeek = false) }
+                    Spacer(Modifier.height(10.dp))
+                    Box(Modifier.enter(4, distance = 30)) { BottomActions(pane = p, onPane = { pane = it }) }
+                }
             } else if (!showLyrics) {
                 // A capa fica com todo o espaço que sobra: nada de buraco entre os controles e a fila.
                 Column(Modifier.fillMaxSize().navigationBarsPadding().then(closeDrag)) {
@@ -261,16 +281,16 @@ fun PlayerScreen(lib: Library?, open: Boolean = true, onClose: () -> Unit, onOpe
 @Composable
 private fun TopBar(now: NowPlaying, track: Track?, onClose: () -> Unit, onOpenQueue: () -> Unit) {
     Row(Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-        GlassCircle(OndaIcons.ChevronDown, "Fechar player", onClose)
+        GlassCircle(OndaIcons.ChevronDown, "Fechar player", onClose, background = PlayerInk.veil(0.25f), line = PlayerInk.on(0.12f), tint = DarkColors.Text)
         Column(Modifier.weight(1f).padding(horizontal = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            Text("TOCANDO DE", style = PlayerType.Label.copy(color = Color(0xCCFFFFFF), fontSize = PlayerType.Tiny.fontSize * 0.92f))
+            Text("TOCANDO DE", style = PlayerType.Label.copy(color = PlayerInk.on(0.8f), fontSize = PlayerType.Tiny.fontSize * 0.92f))
             Text(
                 Playback.origin.ifBlank { track?.album ?: "" },
                 style = PlayerType.Button, maxLines = 1, overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.padding(top = 2.dp),
             )
         }
-        GlassCircle(OndaIcons.Queue, "Abrir a fila", onOpenQueue)
+        GlassCircle(OndaIcons.Queue, "Abrir a fila", onOpenQueue, background = PlayerInk.veil(0.25f), line = PlayerInk.on(0.12f), tint = DarkColors.Text)
         Spacer(Modifier.width(8.dp))
         PlayerMoreMenu(track, now.artist, onClose)
     }
@@ -316,7 +336,7 @@ private fun LikeButton(now: NowPlaying, liked: Boolean) {
         if (liked) "Remover das favoritas" else "Favoritar",
         { now.id?.let { UserStore.toggleFavorite(it) } },
         size = 48.dp, iconSize = 22.dp,
-        background = Color(0x14FFFFFF),
+        background = PlayerInk.on(0.08f),
         tint = if (liked) DarkColors.Accent else DarkColors.Text,
     )
 }
@@ -349,7 +369,7 @@ private fun FormatChip(track: Track?) {
         "FLAC · ${engine.bitsPerSample}-bit · $khz kHz"
     } else track.format
     Row(
-        Modifier.padding(start = 8.dp).clip(RoundedCornerShape(8.dp)).background(Color(0x1FFFFFFF)).padding(horizontal = 8.dp, vertical = 3.dp),
+        Modifier.padding(start = 8.dp).clip(RoundedCornerShape(8.dp)).background(PlayerInk.on(0.12f)).padding(horizontal = 8.dp, vertical = 3.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (engine.active && track.format == "FLAC") {
@@ -378,7 +398,7 @@ private fun CompactHeader(now: NowPlaying, track: Track?, modifier: Modifier) {
 }
 
 @Composable
-private fun Transport(now: NowPlaying, compact: Boolean = false) {
+private fun Transport(now: NowPlaying, compact: Boolean = false, showSeek: Boolean = true) {
     var position by remember { mutableLongStateOf(Playback.position()) }
     var seeking by remember { mutableStateOf<Float?>(null) }
     LaunchedEffect(now.id, now.isPlaying) {
@@ -391,6 +411,7 @@ private fun Transport(now: NowPlaying, compact: Boolean = false) {
     val duration = now.durationMs.coerceAtLeast(1L)
     val shown = seeking ?: (position.toFloat() / duration).coerceIn(0f, 1f)
     Column {
+        if (showSeek) {
         WaveSeekBar(
             value = shown,
             seed = now.id ?: now.title.hashCode().toLong(),
@@ -404,12 +425,14 @@ private fun Transport(now: NowPlaying, compact: Boolean = false) {
                 seeking = null
             },
             dragging = seeking != null,
+            inactive = PlayerInk.on(0.22f),
             modifier = Modifier.padding(top = if (compact) 6.dp else 12.dp),
         )
         Row(Modifier.padding(top = 4.dp)) {
             Text(formatDuration((shown * duration).toLong()), style = PlayerType.Numbers.copy(color = WarmSoft))
             Spacer(Modifier.weight(1f))
             Text("−" + formatDuration(duration - (shown * duration).toLong()), style = PlayerType.Numbers.copy(color = WarmSoft))
+        }
         }
         Row(
             Modifier.fillMaxWidth().padding(top = 8.dp),
@@ -421,12 +444,16 @@ private fun Transport(now: NowPlaying, compact: Boolean = false) {
                 background = Color.Transparent, border = false, tint = if (now.shuffle) DarkColors.Accent else Warm,
             )
             CircleButton(OndaIcons.Previous, "Anterior", { Playback.previous() }, size = 56.dp, iconSize = 30.dp, background = Color.Transparent, border = false, tint = DarkColors.Text)
-            CircleButton(
-                if (now.isPlaying) OndaIcons.Pause else OndaIcons.Play,
-                if (now.isPlaying) "Pausar" else "Tocar",
-                { Playback.toggle() },
-                size = if (compact) 64.dp else 80.dp, iconSize = if (compact) 26.dp else 30.dp, background = DarkColors.Text, tint = Color(0xFF140D0A), border = false,
-            )
+            if (PlayerInk.retro) {
+                RetroPlayButton(now.isPlaying, if (compact) 64.dp else 76.dp) { Playback.toggle() }
+            } else {
+                CircleButton(
+                    if (now.isPlaying) OndaIcons.Pause else OndaIcons.Play,
+                    if (now.isPlaying) "Pausar" else "Tocar",
+                    { Playback.toggle() },
+                    size = if (compact) 64.dp else 80.dp, iconSize = if (compact) 26.dp else 30.dp, background = DarkColors.Text, tint = Color(0xFF140D0A), border = false,
+                )
+            }
             CircleButton(OndaIcons.Next, "Próxima", { Playback.next() }, size = 56.dp, iconSize = 30.dp, background = Color.Transparent, border = false, tint = DarkColors.Text)
             CircleButton(
                 if (now.repeatMode == Player.REPEAT_MODE_ONE) OndaIcons.RepeatOne else OndaIcons.Repeat,
@@ -442,8 +469,8 @@ private fun Transport(now: NowPlaying, compact: Boolean = false) {
 @Composable
 private fun BottomActions(pane: Int, onPane: (Int) -> Unit) {
     Row(
-        Modifier.fillMaxWidth().padding(bottom = 14.dp).clip(RoundedCornerShape(26.dp)).background(Color(0x47000000))
-            .border(1.dp, Color(0x24FFFFFF), RoundedCornerShape(26.dp)).padding(4.dp),
+        Modifier.fillMaxWidth().padding(bottom = 14.dp).clip(RoundedCornerShape(26.dp)).background(PlayerInk.veil(0.28f))
+            .border(if (PlayerInk.retro) 2.dp else 1.dp, PlayerInk.on(if (PlayerInk.retro) 0.85f else 0.14f), RoundedCornerShape(26.dp)).padding(4.dp),
         horizontalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         BottomAction("Player", OndaIcons.Disc, Modifier.weight(1f), selected = pane == 0) { onPane(0) }
@@ -455,7 +482,7 @@ private fun BottomActions(pane: Int, onPane: (Int) -> Unit) {
 @Composable
 private fun BottomAction(label: String, icon: ImageVector, modifier: Modifier, selected: Boolean = false, onClick: () -> Unit) {
     val bg by androidx.compose.animation.animateColorAsState(if (selected) DarkColors.Accent else Color.Transparent, tween(180), label = "segBg")
-    val fg by androidx.compose.animation.animateColorAsState(if (selected) DarkColors.AccentInk else Color(0xE6FFFFFF), tween(180), label = "segFg")
+    val fg by androidx.compose.animation.animateColorAsState(if (selected) DarkColors.AccentInk else PlayerInk.on(0.9f), tween(180), label = "segFg")
     Row(
         modifier.height(44.dp).clip(RoundedCornerShape(22.dp))
             .background(bg)

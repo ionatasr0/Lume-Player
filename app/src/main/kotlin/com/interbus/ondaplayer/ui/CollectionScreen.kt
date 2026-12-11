@@ -177,12 +177,12 @@ fun CollectionScreen(
                         value = query,
                         onValueChange = { query = it },
                         singleLine = true,
-                        textStyle = PlayerType.Body,
+                        textStyle = DarkType.Body,
                         cursorBrush = androidx.compose.ui.graphics.SolidColor(OndaColors.Accent),
                         modifier = Modifier.weight(1f).focusRequester(focus),
                         decorationBox = { inner ->
                             Box(contentAlignment = Alignment.CenterStart) {
-                                if (query.isEmpty()) Text("Pesquisar em $title", style = PlayerType.Body.copy(color = Color(0x99F4F3EE)), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                if (query.isEmpty()) Text("Pesquisar em $title", style = DarkType.Body.copy(color = Color(0x99F4F3EE)), maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 inner()
                             }
                         },

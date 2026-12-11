@@ -17,6 +17,7 @@ import androidx.compose.ui.draw.BlurredEdgeTreatment
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
@@ -134,6 +135,10 @@ fun KaraokeLine(
     val bright = style.copy(color = DarkColors.Text, shadow = null)
     val glowStyle = style.copy(color = DarkColors.Accent, shadow = null)
     val canBlur = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
+    // Retrô: em vez do brilho verde, um marca-texto âmbar que corre por trás da palavra.
+    val retro = PlayerInk.retro
+    val marker = RetroInk.Amber
+    val padX = with(density) { 3.dp.toPx() }
 
     FlowRow(modifier, horizontalArrangement = Arrangement.spacedBy(space)) {
         words.forEach { u ->
@@ -145,8 +150,23 @@ fun KaraokeLine(
                     translationY = -lift * on
                 },
             ) {
+                if (retro) {
+                    Box(
+                        Modifier.matchParentSize().drawBehind {
+                            val p = u.progress(clock.value)
+                            if (p <= 0f) return@drawBehind
+                            val h = size.height * 0.62f
+                            drawRoundRect(
+                                marker,
+                                topLeft = androidx.compose.ui.geometry.Offset(-padX, size.height - h - size.height * 0.08f),
+                                size = androidx.compose.ui.geometry.Size((size.width + padX * 2) * p, h),
+                                cornerRadius = androidx.compose.ui.geometry.CornerRadius(padX * 1.5f),
+                            )
+                        },
+                    )
+                }
                 // Brilho verde atrás da palavra que está sendo cantada.
-                if (glow && canBlur) {
+                if (glow && canBlur && !retro) {
                     Text(
                         u.text, style = glowStyle,
                         modifier = Modifier
@@ -169,7 +189,7 @@ fun KaraokeLine(
                             if (p <= 0f) return@drawWithContent
                             drawContent()
                             // Verde enquanto canta, clareando para branco depois.
-                            val green = 1f - ((t - u.endMs) / 450f).coerceIn(0f, 1f)
+                            val green = if (retro) 0f else 1f - ((t - u.endMs) / 450f).coerceIn(0f, 1f)
                             if (green > 0f) drawRect(DarkColors.Accent.copy(alpha = green), blendMode = BlendMode.SrcAtop)
                             if (p < 1f) {
                                 val x = p * (size.width + feather)

@@ -117,8 +117,13 @@ object OndaColors {
 }
 
 /** Player, letras e fila: sempre escuros, porque o fundo é a própria capa desfocada. */
+/**
+ * Cores do player, das letras e da fila. Escuras por cima da capa em todos os temas, menos no
+ * Retrô: lá o player também é de papel café, com tinta espresso e destaque ferrugem.
+ */
 object DarkColors {
-    private val p: Palette = palettes.getValue(ThemeChoice.Grafite)
+    private val retro: Boolean get() = OndaLook.theme == ThemeChoice.Retro
+    private val p: Palette get() = palettes.getValue(if (retro) ThemeChoice.Retro else ThemeChoice.Grafite)
     val Bg: Color get() = p.bg
     val Surface: Color get() = p.surface
     val Surface2: Color get() = p.surface2
@@ -128,8 +133,8 @@ object DarkColors {
     val Soft: Color get() = p.soft
     val Muted: Color get() = p.muted
     val Faint: Color get() = p.faint
-    val Accent = Color(0xFFC9F27A)
-    val AccentInk = Color(0xFF121A04)
+    val Accent: Color get() = if (retro) p.accent else Color(0xFFC9F27A)
+    val AccentInk: Color get() = if (retro) p.accentInk else Color(0xFF121A04)
     val AccentOnBg: Color get() = p.accentOnBg
     val Glass: Color get() = p.glass
     /** Base fixa (abas): um tom acima do fundo. */
@@ -222,7 +227,26 @@ object OndaType {
 }
 
 /** Os mesmos estilos, com as cores do tema escuro (player, letras, fila). */
-val PlayerType = TypeSet(palettes.getValue(ThemeChoice.Grafite))
+private val darkPlayerType by lazy { TypeSet(palettes.getValue(ThemeChoice.Grafite)) }
+private val retroPlayerType by lazy { TypeSet(palettes.getValue(ThemeChoice.Retro)) }
+
+/** Tipografia sempre escura (texto claro), para cabeçalhos por cima de capas. */
+val DarkType: TypeSet get() = darkPlayerType
+
+/** Tipografia do player: clara por cima da capa; no Retrô, Shrikhand e Space Mono em espresso. */
+val PlayerType: TypeSet get() = if (OndaLook.theme == ThemeChoice.Retro) retroPlayerType else darkPlayerType
+
+/**
+ * Tinta do player para tons translúcidos: branca por cima da capa escura, espresso no papel do
+ * Retrô. [veil] é o fundo de botões e seletores (preto translúcido ou papel torrado).
+ */
+object PlayerInk {
+    val retro: Boolean get() = OndaLook.theme == ThemeChoice.Retro
+    fun on(alpha: Float): Color = (if (retro) Color(0xFF3A2A1F) else Color.White).copy(alpha = alpha)
+    fun veil(alpha: Float): Color = if (retro) Color(0xFFE3D3B8) else Color.Black.copy(alpha = alpha)
+    /** Fundo inteiro do player. */
+    val bg: Color get() = if (retro) Color(0xFFEFE4D0) else Color(0xFF140D0A)
+}
 
 @Composable
 fun OndaTheme(content: @Composable () -> Unit) {

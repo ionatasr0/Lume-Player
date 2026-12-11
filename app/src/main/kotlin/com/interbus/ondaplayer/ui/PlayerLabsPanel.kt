@@ -44,7 +44,7 @@ import kotlin.math.roundToInt
 @Composable
 fun PlayerLabsPanel(onOpenFull: () -> Unit, modifier: Modifier = Modifier) {
     val cfg by OndaSettings.labs.collectAsState()
-    val inactive = Color(0x33FFFFFF)
+    val inactive = PlayerInk.on(0.2f)
     val sliderColors = SliderDefaults.colors(
         thumbColor = DarkColors.Text,
         activeTrackColor = DarkColors.Accent,
@@ -53,7 +53,7 @@ fun PlayerLabsPanel(onOpenFull: () -> Unit, modifier: Modifier = Modifier) {
 
     Column(modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Row(Modifier.fillMaxWidth().padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text("ONDA LABS", style = PlayerType.Label.copy(color = Color(0xCCFFFFFF)), modifier = Modifier.weight(1f))
+            Text("ONDA LABS", style = PlayerType.Label.copy(color = PlayerInk.on(0.8f)), modifier = Modifier.weight(1f))
             Text(
                 "Abrir completo ›",
                 style = PlayerType.Button.copy(color = DarkColors.Accent, fontSize = PlayerType.Small.fontSize),
@@ -72,6 +72,23 @@ fun PlayerLabsPanel(onOpenFull: () -> Unit, modifier: Modifier = Modifier) {
                     }
                     if (cfg.preset == EqPresets.CUSTOM) PillChip(EqPresets.CUSTOM, true) {}
                 }
+                // As 10 barrinhas: arraste para cima ou para baixo; toque duplo zera a banda.
+                EqBands(
+                    cfg.gains, enabled = !cfg.proEq,
+                    onChange = { index, db ->
+                        OndaSettings.updateLabs { c ->
+                            c.copy(preset = EqPresets.CUSTOM, eqEnabled = true, gains = c.gains.toMutableList().also { it[index] = db })
+                        }
+                    },
+                    trackHeight = 130.dp,
+                    line = PlayerInk.on(0.14f),
+                    rail = PlayerInk.on(0.16f),
+                    accent = DarkColors.Accent,
+                    off = PlayerInk.on(0.3f),
+                    knob = if (PlayerInk.retro) DarkColors.Text else Color.White,
+                    knobOff = PlayerInk.on(0.5f),
+                    label = PlayerType.Tiny,
+                )
             }
         }
 
@@ -131,8 +148,8 @@ fun PlayerLabsPanel(onOpenFull: () -> Unit, modifier: Modifier = Modifier) {
 @Composable
 private fun LabBlock(index: Int, content: @Composable () -> Unit) {
     Column(
-        Modifier.enter(index, distance = 26).fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Color(0x47000000))
-            .border(1.dp, Color(0x24FFFFFF), RoundedCornerShape(20.dp)).padding(horizontal = 16.dp, vertical = 12.dp),
+        Modifier.enter(index, distance = 26).fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(PlayerInk.veil(0.28f))
+            .border(1.dp, PlayerInk.on(0.14f), RoundedCornerShape(20.dp)).padding(horizontal = 16.dp, vertical = 12.dp),
     ) { content() }
 }
 
@@ -152,14 +169,14 @@ private fun SwitchRow(title: String, desc: String, checked: Boolean, onChange: (
 @Composable
 private fun LabSwitch(checked: Boolean, onChange: (Boolean) -> Unit) {
     val knob by animateDpAsState(if (checked) 24.dp else 4.dp, spring(dampingRatio = 0.6f, stiffness = 600f), label = "labKnob")
-    val track by animateColorAsState(if (checked) DarkColors.Accent else Color(0x40FFFFFF), label = "labTrack")
+    val track by animateColorAsState(if (checked) DarkColors.Accent else PlayerInk.on(0.25f), label = "labTrack")
     Box(
         Modifier.size(52.dp, 32.dp).clip(RoundedCornerShape(50)).background(track)
             .clickable(role = Role.Switch) { onChange(!checked) },
     ) {
         Box(
             Modifier.padding(top = 4.dp).offset(x = knob).size(24.dp).clip(CircleShape)
-                .background(if (checked) DarkColors.AccentInk else Color.White),
+                .background(if (checked) DarkColors.AccentInk else if (PlayerInk.retro) RetroInk.Cream else Color.White),
         )
     }
 }
@@ -169,10 +186,10 @@ private fun PillChip(text: String, selected: Boolean, onClick: () -> Unit) {
     val bg by animateColorAsState(if (selected) DarkColors.Accent else Color.Transparent, label = "labChip")
     Box(
         Modifier.height(34.dp).clip(RoundedCornerShape(50)).background(bg)
-            .border(1.dp, if (selected) Color.Transparent else Color(0x33FFFFFF), RoundedCornerShape(50))
+            .border(1.dp, if (selected) Color.Transparent else PlayerInk.on(0.2f), RoundedCornerShape(50))
             .clickable(role = Role.Tab, onClick = onClick).padding(horizontal = 14.dp),
         contentAlignment = Alignment.Center,
     ) {
-        Text(text, style = PlayerType.Button.copy(fontSize = PlayerType.Small.fontSize, color = if (selected) DarkColors.AccentInk else Color(0xE6FFFFFF)))
+        Text(text, style = PlayerType.Button.copy(fontSize = PlayerType.Small.fontSize, color = if (selected) DarkColors.AccentInk else PlayerInk.on(0.9f)))
     }
 }

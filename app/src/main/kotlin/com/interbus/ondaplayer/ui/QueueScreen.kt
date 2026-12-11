@@ -33,6 +33,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
@@ -56,15 +57,15 @@ fun QueueScreen(lib: Library?, onClose: () -> Unit) {
 
     Box(Modifier.fillMaxSize().background(DarkColors.Bg)) {
         BlurredBackdrop(now.albumId, now.id ?: 0L, Modifier.fillMaxSize(), radius = 110.dp, alpha = 0.7f)
-        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0f to Color(0x990B0B0A), 0.4f to Color(0xE60B0B0A), 1f to DarkColors.Bg)))
+        Box(Modifier.fillMaxSize().background(if (PlayerInk.retro) SolidColor(DarkColors.Bg) else Brush.verticalGradient(0f to Color(0x990B0B0A), 0.4f to Color(0xE60B0B0A), 1f to DarkColors.Bg)))
 
         Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(horizontal = 16.dp)) {
             Row(Modifier.fillMaxWidth().padding(top = 10.dp, bottom = 14.dp).height(44.dp), verticalAlignment = Alignment.CenterVertically) {
                 GlassCircle(OndaIcons.ChevronDown, "Voltar ao player", onClose)
                 Text("Fila", style = PlayerType.Title.copy(fontSize = 26.sp), modifier = Modifier.weight(1f), textAlign = androidx.compose.ui.text.style.TextAlign.Center)
                 Box(
-                    Modifier.height(44.dp).clip(RoundedCornerShape(22.dp)).background(Color(0x14FFFFFF))
-                        .border(1.dp, Color(0x1AFFFFFF), RoundedCornerShape(22.dp))
+                    Modifier.height(44.dp).clip(RoundedCornerShape(22.dp)).background(PlayerInk.on(0.08f))
+                        .border(1.dp, PlayerInk.on(0.1f), RoundedCornerShape(22.dp))
                         .clickable(enabled = order.isNotEmpty(), role = Role.Button, onClickLabel = "Tirar da fila as músicas que vêm a seguir") { Playback.clearUpcoming() }
                         .padding(horizontal = 16.dp),
                     contentAlignment = Alignment.Center,
@@ -74,9 +75,9 @@ fun QueueScreen(lib: Library?, onClose: () -> Unit) {
             }
 
             // Tocando agora. Também é alvo de soltar: arrastar uma música da fila até aqui toca ela na hora.
-            val cardBg by androidx.compose.animation.animateColorAsState(if (dropHot) DarkColors.Accent.copy(alpha = 0.16f) else Color(0x1FFFFFFF), label = "nowBg")
+            val cardBg by androidx.compose.animation.animateColorAsState(if (dropHot) DarkColors.Accent.copy(alpha = 0.16f) else PlayerInk.on(0.12f), label = "nowBg")
             val cardLine by androidx.compose.animation.animateColorAsState(
-                when { dropHot -> DarkColors.Accent; dragging -> Color(0x40FFFFFF); else -> Color.Transparent }, label = "nowLine",
+                when { dropHot -> DarkColors.Accent; dragging -> PlayerInk.on(0.25f); else -> Color.Transparent }, label = "nowLine",
             )
             val cardScale by androidx.compose.animation.core.animateFloatAsState(if (dropHot) 1.02f else 1f, label = "nowScale")
             Row(
@@ -91,10 +92,10 @@ fun QueueScreen(lib: Library?, onClose: () -> Unit) {
                 Column(Modifier.weight(1f).padding(start = 14.dp)) {
                     Text(
                         when { dropHot -> "SOLTE PRA TOCAR AGORA"; dragging -> "ARRASTE PRA CÁ PRA TOCAR"; else -> "TOCANDO AGORA" },
-                        style = PlayerType.Label.copy(fontSize = PlayerType.Tiny.fontSize * 0.92f, color = if (dropHot || !dragging) DarkColors.Accent else Color(0xC7FFFFFF)),
+                        style = PlayerType.Label.copy(fontSize = PlayerType.Tiny.fontSize * 0.92f, color = if (dropHot || !dragging) DarkColors.Accent else PlayerInk.on(0.78f)),
                     )
                     Text(now.title, style = PlayerType.CardTitle, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                    Text(now.artist, style = PlayerType.Small.copy(color = Color(0xC7FFFFFF)), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(now.artist, style = PlayerType.Small.copy(color = PlayerInk.on(0.78f)), maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
                 Icon(if (now.isPlaying) OndaIcons.Wave else OndaIcons.Pause, null, Modifier.size(20.dp), tint = DarkColors.Accent)
             }
@@ -195,7 +196,7 @@ private fun QueueToggle(icon: androidx.compose.ui.graphics.vector.ImageVector, l
     CircleButton(
         icon, label, onClick,
         size = 40.dp, iconSize = 18.dp,
-        background = if (on) DarkColors.Accent.copy(alpha = 0.18f) else Color(0x14FFFFFF),
+        background = if (on) DarkColors.Accent.copy(alpha = 0.18f) else PlayerInk.on(0.08f),
         tint = if (on) DarkColors.Accent else DarkColors.Soft,
     )
 }
