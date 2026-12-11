@@ -9,6 +9,12 @@ import android.graphics.Path
 import android.graphics.RectF
 import android.view.KeyEvent
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.graphics.toArgb
@@ -26,6 +32,7 @@ import androidx.glance.action.actionStartActivity
 import androidx.glance.action.clickable
 import androidx.glance.appwidget.GlanceAppWidget
 import androidx.glance.appwidget.GlanceAppWidgetReceiver
+import androidx.glance.appwidget.LinearProgressIndicator
 import androidx.glance.appwidget.SizeMode
 import androidx.glance.appwidget.action.ActionCallback
 import androidx.glance.appwidget.action.actionRunCallback
@@ -61,6 +68,8 @@ import com.interbus.ondaplayer.ui.ArtCache
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -72,6 +81,8 @@ internal data class WidgetNow(
     val albumId: Long,
     val trackId: Long,
     val playing: Boolean,
+    val positionMs: Long = 0L,
+    val durationMs: Long = 0L,
 )
 
 internal data class WidgetStats(
@@ -97,17 +108,30 @@ object OndaWidgetBridge {
             .putString("artist", md?.artist?.toString().orEmpty())
             .putLong("album", md?.extras?.getLong(Playback.EXTRA_ALBUM) ?: 0L)
             .putLong("track", item?.mediaId?.toLongOrNull() ?: 0L)
-            .putBoolean("playing", player.isPlaying)
+            .putBoolean("playing", player.isPlaying || (player.playWhenReady && player.playbackState == Player.STATE_BUFFERING))
+            .putLong("pos", player.currentPosition.coerceAtLeast(0L))
+            .putLong("dur", player.duration.takeIf { it > 0 } ?: 0L)
             .apply()
+        bump()
         val app = context.applicationContext
         scope.launch {
             listOf(OndaMiniWidget(), OndaPlayerWidget(), OndaCoverWidget(), OndaLyricsWidget()).forEach { w -> runCatching { w.updateAll(app) } }
         }
-        followLyrics(context, player)
+        follow(context, player)
     }
+
+    /**
+     * Sobe a cada gravação. Os widgets observam isto DENTRO do provideContent: o Glance mantém a
+     * sessão viva enquanto chegam atualizações, e o que foi lido fora da composição ficava congelado
+     * (era por isso que letra, play/pause e capa paravam no primeiro valor).
+     */
+    private val _version = MutableStateFlow(0L)
+    internal val version: StateFlow<Long> get() = _version
+    private fun bump() { _version.value = _version.value + 1 }
 
     /** Redesenha todos os widgets (ex.: o tema mudou). */
     fun refresh(context: Context) {
+        bump()
         val app = context.applicationContext
         scope.launch {
             allWidgets().forEach { w -> runCatching { w.updateAll(app) } }
@@ -127,6 +151,7 @@ object OndaWidgetBridge {
         if (p.getString("stats_sig", null) == sig) return
         p.edit().putString("stats_sig", sig).putInt("plays", totalPlays).putString("top_title", topTitle).putString("top_artist", topArtist)
             .putInt("top_plays", topPlays).putInt("favs", favorites).putInt("lib", library).apply()
+        bump()
         scope.launch {
             runCatching { OndaStatsWidget().updateAll(app) }
             runCatching { OndaShuffleWidget().updateAll(app) }
@@ -146,44 +171,78 @@ object OndaWidgetBridge {
         return p.getString("lyric_now", "").orEmpty() to p.getString("lyric_next", "").orEmpty()
     }
 
-    private var lyricJob: kotlinx.coroutines.Job? = null
+    private var followJob: kotlinx.coroutines.Job? = null
 
     /**
-     * Widget de letras: enquanto toca, acompanha a linha atual e só redesenha quando ela muda.
-     * Não faz nada se não houver nenhum widget de letras na tela inicial.
+     * Enquanto toca: anda com o tempo (a cada 1 s) e com a linha da letra (a cada 0,5 s).
+     * Antes o laço guardava o "tocando" do momento em que foi criado; na troca de faixa o player
+     * ainda está carregando, então o laço parava logo na primeira volta e a letra congelava.
+     * Agora ele lê o estado de verdade a cada volta e só para quando a música para mesmo.
      */
-    private fun followLyrics(context: Context, player: Player) {
-        lyricJob?.cancel()
+    private fun follow(context: Context, player: Player) {
+        followJob?.cancel()
         val app = context.applicationContext
         val trackId = player.currentMediaItem?.mediaId?.toLongOrNull()
-        val playing = player.isPlaying
-        lyricJob = scope.launch {
-            val ids = runCatching { androidx.glance.appwidget.GlanceAppWidgetManager(app).getGlanceIds(OndaLyricsWidget::class.java) }.getOrDefault(emptyList())
-            if (ids.isEmpty()) return@launch
-            val prefs = app.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-            fun save(now: String, next: String) = prefs.edit().putString("lyric_now", now).putString("lyric_next", next).apply()
-            if (trackId == null) { save("", ""); OndaLyricsWidget().updateAll(app); return@launch }
-            com.interbus.ondaplayer.lyrics.LyricsRepository.init(app)
-            val track = (com.interbus.ondaplayer.data.LibraryRepository.state.value as? com.interbus.ondaplayer.data.LibraryState.Ready)?.library?.byId?.get(trackId)
-            val lyrics = com.interbus.ondaplayer.lyrics.LyricsRepository.peek(trackId)
-                ?: track?.let { runCatching { com.interbus.ondaplayer.lyrics.LyricsRepository.load(app, it) }.getOrNull() }
-            val lines = lyrics?.synced.orEmpty().filter { it.text.isNotBlank() }
-            if (lines.isEmpty()) {
-                val first = lyrics?.plain?.lineSequence()?.firstOrNull { it.isNotBlank() }.orEmpty()
-                save(if (first.isNotEmpty()) first else "Sem letra para esta música", "")
-                OndaLyricsWidget().updateAll(app)
-                return@launch
-            }
-            var last = -2
-            while (true) {
-                val pos = withContext(Dispatchers.Main) { player.currentPosition }
-                val i = lines.indexOfLast { it.timeMs <= pos }
-                if (i != last) {
-                    last = i
-                    if (i < 0) save("♪", lines.first().text) else save(lines[i].text, lines.getOrNull(i + 1)?.text.orEmpty())
-                    runCatching { OndaLyricsWidget().updateAll(app) }
+        val prefs = app.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        fun save(now: String, next: String) = prefs.edit().putString("lyric_now", now).putString("lyric_next", next).apply()
+        followJob = scope.launch {
+            val manager = androidx.glance.appwidget.GlanceAppWidgetManager(app)
+            suspend fun has(k: Class<out GlanceAppWidget>) = runCatching { manager.getGlanceIds(k) }.getOrDefault(emptyList()).isNotEmpty()
+            val wantLyrics = has(OndaLyricsWidget::class.java)
+            val wantTime = has(OndaPlayerWidget::class.java) || wantLyrics
+            if (!wantLyrics && !wantTime) return@launch
+
+            var lines: List<com.interbus.ondaplayer.lyrics.LyricLine> = emptyList()
+            if (wantLyrics) {
+                if (trackId == null) {
+                    save("", "")
+                } else {
+                    save("", "") // não mostra a letra da música anterior enquanto a nova carrega
+                    com.interbus.ondaplayer.lyrics.LyricsRepository.init(app)
+                    val track = (com.interbus.ondaplayer.data.LibraryRepository.state.value as? com.interbus.ondaplayer.data.LibraryState.Ready)?.library?.byId?.get(trackId)
+                    val lyrics = com.interbus.ondaplayer.lyrics.LyricsRepository.peek(trackId)
+                        ?: track?.let { runCatching { com.interbus.ondaplayer.lyrics.LyricsRepository.load(app, it) }.getOrNull() }
+                    lines = lyrics?.synced.orEmpty().filter { it.text.isNotBlank() }
+                    if (lines.isEmpty()) {
+                        val first = lyrics?.plain?.lineSequence()?.firstOrNull { it.isNotBlank() }.orEmpty()
+                        save(if (first.isNotEmpty()) first else "Sem letra para esta música", "")
+                    }
                 }
-                if (!playing) break
+                bump()
+                runCatching { OndaLyricsWidget().updateAll(app) }
+            }
+
+            var lastLine = -2
+            var lastSecond = -1L
+            while (true) {
+                val (pos, dur, active) = withContext(Dispatchers.Main) {
+                    Triple(
+                        player.currentPosition.coerceAtLeast(0L),
+                        player.duration.takeIf { it > 0 } ?: 0L,
+                        player.isPlaying || (player.playWhenReady && player.playbackState == Player.STATE_BUFFERING),
+                    )
+                }
+                var lyricChanged = false
+                if (lines.isNotEmpty()) {
+                    val i = lines.indexOfLast { it.timeMs <= pos }
+                    if (i != lastLine) {
+                        lastLine = i
+                        if (i < 0) save("♪", lines.first().text) else save(lines[i].text, lines.getOrNull(i + 1)?.text.orEmpty())
+                        lyricChanged = true
+                    }
+                }
+                val second = pos / 1000
+                val timeChanged = wantTime && second != lastSecond
+                if (timeChanged) {
+                    lastSecond = second
+                    prefs.edit().putLong("pos", pos).putLong("dur", dur).putBoolean("playing", active).apply()
+                }
+                if (lyricChanged || timeChanged) {
+                    bump()
+                    if (wantLyrics) runCatching { OndaLyricsWidget().updateAll(app) }
+                    if (timeChanged) runCatching { OndaPlayerWidget().updateAll(app) }
+                }
+                if (!active) break
                 kotlinx.coroutines.delay(500)
             }
         }
@@ -198,6 +257,8 @@ object OndaWidgetBridge {
             albumId = p.getLong("album", 0L),
             trackId = p.getLong("track", 0L),
             playing = p.getBoolean("playing", false),
+            positionMs = p.getLong("pos", 0L),
+            durationMs = p.getLong("dur", 0L),
         )
     }
 }
@@ -320,12 +381,27 @@ internal class WidgetData(
 abstract class OndaBaseWidget : GlanceAppWidget() {
     override suspend fun provideGlance(context: Context, id: GlanceId) {
         OndaSettings.init(context)
-        val now = OndaWidgetBridge.read(context)
-        val retro = OndaSettings.appearance.value.theme == ThemeChoice.Retro
-        val cover = if (now.has) runCatching { ArtCache.load(context, now.albumId, now.trackId, false)?.asAndroidBitmap() }.getOrNull() else null
-        val (ln, lx) = OndaWidgetBridge.readLyric(context)
-        val data = WidgetData(now, cover, WidgetColors(retro), OndaWidgetBridge.readStats(context), ln, lx)
-        provideContent { Body(data) }
+        var coverKey = Long.MIN_VALUE to Long.MIN_VALUE
+        var coverBmp: Bitmap? = null
+        suspend fun load(): WidgetData {
+            val now = OndaWidgetBridge.read(context)
+            val retro = OndaSettings.appearance.value.theme == ThemeChoice.Retro
+            // A capa só é decodificada de novo quando a música muda (o tempo atualiza toda hora).
+            val key = (if (now.has) now.albumId else -1L) to now.trackId
+            if (key != coverKey) {
+                coverKey = key
+                coverBmp = if (now.has) runCatching { ArtCache.load(context, now.albumId, now.trackId, false)?.asAndroidBitmap() }.getOrNull() else null
+            }
+            val (ln, lx) = OndaWidgetBridge.readLyric(context)
+            return WidgetData(now, coverBmp, WidgetColors(retro), OndaWidgetBridge.readStats(context), ln, lx)
+        }
+        val first = load()
+        provideContent {
+            val version by OndaWidgetBridge.version.collectAsState()
+            var data by remember { mutableStateOf(first) }
+            LaunchedEffect(version) { data = load() }
+            Body(data)
+        }
     }
 
     @Composable
@@ -349,6 +425,26 @@ private fun openApp(shortcut: String? = null) = androidx.glance.appwidget.action
 
 /** Extra que os widgets mandam ao abrir o app: "shuffle", "favorites", "playlists", "search". */
 const val EXTRA_SHORTCUT = "onda.shortcut"
+
+private fun clock(ms: Long): String { val t = (ms / 1000).coerceAtLeast(0); return "%d:%02d".format(t / 60, t % 60) }
+private fun fraction(now: WidgetNow) = if (now.durationMs > 0) (now.positionMs.toFloat() / now.durationMs).coerceIn(0f, 1f) else 0f
+
+/** Tempo e barra: "1:23 ━━━━━━──── 3:45". */
+@Composable
+private fun TimeBar(now: WidgetNow, c: WidgetColors) {
+    Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Txt(clock(now.positionMs), c.muted, 10, family = font(c))
+        Spacer(GlanceModifier.width(8.dp))
+        LinearProgressIndicator(
+            progress = fraction(now),
+            modifier = GlanceModifier.defaultWeight().height(4.dp).cornerRadius(2.dp),
+            color = ColorProvider(c.accent),
+            backgroundColor = ColorProvider(c.surface),
+        )
+        Spacer(GlanceModifier.width(8.dp))
+        Txt(if (now.durationMs > 0) clock(now.durationMs) else "--:--", c.muted, 10, family = font(c))
+    }
+}
 
 private fun title(now: WidgetNow) = if (now.has) now.title.ifBlank { "Sem título" } else "Nada tocando"
 private fun artist(now: WidgetNow) = if (now.has) now.artist else "Toque para abrir o Onda"
@@ -432,9 +528,21 @@ class OndaPlayerWidget : OndaBaseWidget() {
             }
             Spacer(GlanceModifier.defaultWeight())
             if (c.retro) {
+                // Visor LCD: a onda anda junto com o tempo e mostra o relógio da música.
+                val wave = "▂▃▅▇▆▄▃▅▇▅▃▂▃▅▆▄▂▃▅▇▆▄"
+                val shift = ((d.now.positionMs / 1000) % wave.length).toInt()
+                val moving = if (d.now.playing) (wave.substring(shift) + wave.substring(0, shift)).take(14) else "▂".repeat(14)
                 Box(GlanceModifier.fillMaxWidth().cornerRadius(10.dp).background(c.lcd).padding(horizontal = 10.dp, vertical = 5.dp)) {
-                    Txt(if (d.now.playing) "▂▃▅▇▆▄▃▅▇▅▃▂▃▅▆▄▂▃▅▇▆▄" else "▂▂▂▂▂▂▂▂▂▂▂▂▂▂▂▂▂▂▂▂▂▂", c.amber, 12, family = FontFamily.Monospace)
+                    Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Txt(clock(d.now.positionMs), c.amber, 12, bold = true, family = FontFamily.Monospace)
+                        Spacer(GlanceModifier.width(8.dp))
+                        Txt(moving, c.amber, 12, family = FontFamily.Monospace, modifier = GlanceModifier.defaultWeight())
+                        Txt(if (d.now.durationMs > 0) clock(d.now.durationMs) else "--:--", Color(0xFFD9C3A0), 12, family = FontFamily.Monospace)
+                    }
                 }
+                Spacer(GlanceModifier.height(8.dp))
+            } else if (d.now.has) {
+                TimeBar(d.now, c)
                 Spacer(GlanceModifier.height(8.dp))
             }
             Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalAlignment = Alignment.CenterHorizontally) {
@@ -500,6 +608,7 @@ class OndaLyricsWidget : OndaBaseWidget() {
                 Txt(d.lyricNext, c.muted, 14, family = font(c), lines = 1)
             }
             Spacer(GlanceModifier.defaultWeight())
+            if (d.now.has) TimeBar(d.now, c)
         }
     }
 }
