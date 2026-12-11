@@ -103,9 +103,11 @@ fun HomeScreen(lib: Library, user: UserData) {
         lib.albums.filter { it.id in ids }.sortedByDescending { it.dateAdded }
     }
     val playingAlbum = Playback.now?.albumId
+    val land = isLandscape
 
     LazyVerticalGrid(
-        columns = GridCells.Adaptive(minSize = 160.dp),
+        // Deitado: 5 capas por linha, como no artefato.
+        columns = if (land) GridCells.Fixed(5) else GridCells.Adaptive(minSize = 160.dp),
         modifier = Modifier.fillMaxSize().statusBarsPadding(),
         contentPadding = PaddingValues(start = 20.dp, end = 20.dp, bottom = LocalBottomSpace.current),
         horizontalArrangement = Arrangement.spacedBy(14.dp),
@@ -113,7 +115,7 @@ fun HomeScreen(lib: Library, user: UserData) {
     ) {
         item(span = { GridItemSpan(maxLineSpan) }, key = "head") {
             Column(Modifier.enter(0)) {
-                Row(Modifier.fillMaxWidth().padding(top = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+                Row(Modifier.fillMaxWidth().padding(top = if (land) 8.dp else 16.dp), verticalAlignment = Alignment.CenterVertically) {
                     // Toque longo no logo abre direto o Audio Lab.
                     LogoMark(Modifier.clip(RoundedCornerShape(12.dp)).combinedClickable(onClick = {}, onLongClick = { nav.open(Route.Labs) }, onLongClickLabel = "Abrir o Audio Lab"))
                     Spacer(Modifier.weight(1f))
@@ -122,7 +124,11 @@ fun HomeScreen(lib: Library, user: UserData) {
                     CircleButton(OndaIcons.Sliders, "Ajustes", { nav.open(Route.Settings) })
                 }
                 if (look.welcome && look.name.isNotBlank()) {
-                    Text("${greeting()}, ${look.name.trim()}", style = OndaType.Title, modifier = Modifier.padding(top = 14.dp))
+                    Text(
+                        "${greeting()}, ${look.name.trim()}",
+                        style = if (land) OndaType.Small else OndaType.Title,
+                        modifier = Modifier.padding(top = if (land) 2.dp else 14.dp),
+                    )
                 }
             }
         }
@@ -130,7 +136,21 @@ fun HomeScreen(lib: Library, user: UserData) {
             item(span = { GridItemSpan(maxLineSpan) }, key = "empty") { EmptyLibrary() }
             return@LazyVerticalGrid
         }
-        item(span = { GridItemSpan(maxLineSpan) }, key = "filters") {
+        if (land) item(span = { GridItemSpan(maxLineSpan) }, key = "filtersLand") {
+            // Deitado: filtros e "Tocar aleatório" na mesma linha, para sobrar altura para as capas.
+            Row(Modifier.enter(1).padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                LazyRow(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    items(filters, key = { it.path ?: "" }) { f ->
+                        AccentChip(f.label, f.path == current.path) { filterPath = f.path }
+                    }
+                }
+                Spacer(Modifier.width(12.dp))
+                PillButton("Tocar aleatório · ${tracks.size}", OndaIcons.Shuffle, {
+                    Playback.play(tracks, shuffle = true, from = if (current.path == null) "Todas as músicas" else current.label)
+                }, background = OndaColors.Accent, content = OndaColors.AccentInk, height = 44.dp)
+            }
+        }
+        if (!land) item(span = { GridItemSpan(maxLineSpan) }, key = "filters") {
             Column(Modifier.enter(1)) {
                 if (filters.size > 2) {
                     LazyRow(
