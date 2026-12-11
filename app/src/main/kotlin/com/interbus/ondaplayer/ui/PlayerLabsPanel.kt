@@ -1,0 +1,178 @@
+package com.interbus.ondaplayer.ui
+
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.unit.dp
+import com.interbus.ondaplayer.data.EqPresets
+import com.interbus.ondaplayer.data.OndaSettings
+import kotlin.math.roundToInt
+
+/**
+ * Onda Labs dentro do player: as chaves mais usadas ficam aqui, sem abrir outra página.
+ * O equalizador de 32 bandas e o resto continuam na tela completa ("Abrir completo").
+ */
+@Composable
+fun PlayerLabsPanel(onOpenFull: () -> Unit, modifier: Modifier = Modifier) {
+    val cfg by OndaSettings.labs.collectAsState()
+    val inactive = Color(0x33FFFFFF)
+    val sliderColors = SliderDefaults.colors(
+        thumbColor = DarkColors.Text,
+        activeTrackColor = DarkColors.Accent,
+        inactiveTrackColor = inactive,
+    )
+
+    Column(modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Row(Modifier.fillMaxWidth().padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text("ONDA LABS", style = PlayerType.Label.copy(color = Color(0xCCFFFFFF)), modifier = Modifier.weight(1f))
+            Text(
+                "Abrir completo ›",
+                style = PlayerType.Button.copy(color = DarkColors.Accent, fontSize = PlayerType.Small.fontSize),
+                modifier = Modifier.clip(RoundedCornerShape(12.dp)).clickable(onClick = onOpenFull).padding(horizontal = 8.dp, vertical = 6.dp),
+            )
+        }
+
+        LabBlock(1) {
+            SwitchRow("Equalizador", if (cfg.proEq) "O Modo Pro está no lugar deste" else cfg.preset, cfg.eqEnabled) { on ->
+                OndaSettings.updateLabs { it.copy(eqEnabled = on) }
+            }
+            if (cfg.eqEnabled) {
+                Row(Modifier.padding(top = 10.dp).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    EqPresets.all.forEach { (name, gains) ->
+                        PillChip(name, cfg.preset == name) { OndaSettings.updateLabs { it.copy(preset = name, gains = gains, eqEnabled = true) } }
+                    }
+                    if (cfg.preset == EqPresets.CUSTOM) PillChip(EqPresets.CUSTOM, true) {}
+                }
+            }
+        }
+
+        LabBlock(2) {
+            Text("Graves reforçados", style = PlayerType.Body)
+            Text(if (cfg.bass == 0) "Desligado" else "Intensidade ${cfg.bass / 10}%", style = PlayerType.Tiny)
+            Slider(
+                value = cfg.bass / 1000f,
+                onValueChange = { v -> OndaSettings.updateLabs { it.copy(bass = (v * 1000).roundToInt()) } },
+                colors = sliderColors,
+            )
+        }
+
+        LabBlock(3) {
+            SwitchRow("Slowed", "Velocidade e tom descem juntos · ${"%.2f".format(cfg.slowSpeed / 100f).replace('.', ',')}×", cfg.slowed) { on ->
+                OndaSettings.updateLabs { it.copy(slowed = on, funMode = if (on && it.funMode == 1) 0 else it.funMode) }
+            }
+            Text("Reverb · ${if (cfg.reverb == 0) "desligado" else "${cfg.reverb}%"}", style = PlayerType.Body, modifier = Modifier.padding(top = 8.dp))
+            Slider(
+                value = cfg.reverb / 100f,
+                onValueChange = { v -> OndaSettings.updateLabs { it.copy(reverb = (v * 100).roundToInt()) } },
+                colors = sliderColors,
+            )
+            SwitchRow("Surround 8D", "Use fone", cfg.surround) { on -> OndaSettings.updateLabs { it.copy(surround = on) } }
+        }
+
+        LabBlock(4) {
+            Text("Modo diversão", style = PlayerType.Body)
+            Row(Modifier.padding(top = 10.dp).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                listOf(1 to "Nightcore", 2 to "Festa ao lado", 3 to "Imersivo").forEach { (mode, name) ->
+                    val on = cfg.funMode == mode
+                    PillChip(name, on) {
+                        OndaSettings.updateLabs {
+                            if (on) it.copy(funMode = 0)
+                            else it.copy(funMode = mode, slowed = if (mode == 1) false else it.slowed)
+                        }
+                    }
+                }
+            }
+        }
+
+        LabBlock(5) {
+            SwitchRow("Fade de saída", "Termina cada faixa suavemente · ${cfg.fadeSeconds} s", cfg.fadeOut) { on ->
+                OndaSettings.updateLabs { it.copy(fadeOut = on) }
+            }
+            Spacer(Modifier.height(8.dp))
+            SwitchRow("Pular silêncios", "Corta trechos mudos no começo e no fim", cfg.skipSilence) { on ->
+                OndaSettings.updateLabs { it.copy(skipSilence = on) }
+            }
+            Spacer(Modifier.height(8.dp))
+            SwitchRow("Motor Onda", "Vale a partir da próxima música", cfg.engine) { on -> OndaSettings.updateLabs { it.copy(engine = on) } }
+        }
+        Spacer(Modifier.height(6.dp))
+    }
+}
+
+@Composable
+private fun LabBlock(index: Int, content: @Composable () -> Unit) {
+    Column(
+        Modifier.enter(index, distance = 26).fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Color(0x47000000))
+            .border(1.dp, Color(0x24FFFFFF), RoundedCornerShape(20.dp)).padding(horizontal = 16.dp, vertical = 12.dp),
+    ) { content() }
+}
+
+/** Linha com título, detalhe e a chave seletora à direita. */
+@Composable
+private fun SwitchRow(title: String, desc: String, checked: Boolean, onChange: (Boolean) -> Unit) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f).padding(end = 12.dp)) {
+            Text(title, style = PlayerType.Body)
+            Text(desc, style = PlayerType.Tiny, modifier = Modifier.padding(top = 2.dp))
+        }
+        LabSwitch(checked, onChange)
+    }
+}
+
+/** Chave seletora escura (o player é sempre escuro, em qualquer tema). */
+@Composable
+private fun LabSwitch(checked: Boolean, onChange: (Boolean) -> Unit) {
+    val knob by animateDpAsState(if (checked) 24.dp else 4.dp, spring(dampingRatio = 0.6f, stiffness = 600f), label = "labKnob")
+    val track by animateColorAsState(if (checked) DarkColors.Accent else Color(0x40FFFFFF), label = "labTrack")
+    Box(
+        Modifier.size(52.dp, 32.dp).clip(RoundedCornerShape(50)).background(track)
+            .clickable(role = Role.Switch) { onChange(!checked) },
+    ) {
+        Box(
+            Modifier.padding(top = 4.dp).offset(x = knob).size(24.dp).clip(CircleShape)
+                .background(if (checked) DarkColors.AccentInk else Color.White),
+        )
+    }
+}
+
+@Composable
+private fun PillChip(text: String, selected: Boolean, onClick: () -> Unit) {
+    val bg by animateColorAsState(if (selected) DarkColors.Accent else Color.Transparent, label = "labChip")
+    Box(
+        Modifier.height(34.dp).clip(RoundedCornerShape(50)).background(bg)
+            .border(1.dp, if (selected) Color.Transparent else Color(0x33FFFFFF), RoundedCornerShape(50))
+            .clickable(role = Role.Tab, onClick = onClick).padding(horizontal = 14.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(text, style = PlayerType.Button.copy(fontSize = PlayerType.Small.fontSize, color = if (selected) DarkColors.AccentInk else Color(0xE6FFFFFF)))
+    }
+}

@@ -20,6 +20,7 @@ import androidx.compose.ui.text.ExperimentalTextApi
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontSynthesis
 import androidx.compose.ui.text.font.FontVariation
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.em
@@ -45,6 +46,11 @@ internal class Palette(
     val accentOnBg: Color = Color(0xFFC9F27A),
     /** Cartão flutuante (miniplayer). */
     val float: Color = Color(0xF21C1C1B),
+    /** Cor de preenchimento do destaque (botões, chaves, barra de progresso) e o texto sobre ela. */
+    val accent: Color = Color(0xFFC9F27A),
+    val accentInk: Color = Color(0xFF121A04),
+    /** Tema Retrô: troca as fontes (Shrikhand nos títulos, Space Mono no resto). */
+    val retro: Boolean = false,
 )
 
 private val palettes = mapOf(
@@ -56,6 +62,14 @@ private val palettes = mapOf(
         glass = Color(0xEBFFFFFF), dock = Color(0xFFFFFFFF), light = true,
         text = Color(0xFF151513), soft = Color(0xFF45443F), muted = Color(0xFF6A6963), faint = Color(0xFF9B9A92),
         line = Color(0x1A000000), accentOnBg = Color(0xFF4E7F12), float = Color(0xF7FFFFFF),
+    ),
+    // Retrô: branco café, espresso no texto e ferrugem no destaque (contraste do texto ≥ 4,5:1 no fundo).
+    ThemeChoice.Retro to Palette(
+        bg = Color(0xFFEFE4D0), surface = Color(0xFFF6EEDD), surface2 = Color(0xFFE3D3B8), surface3 = Color(0xFFD5C2A2),
+        glass = Color(0xEBEFE4D0), dock = Color(0xFFE3D3B8), light = true,
+        text = Color(0xFF3A2A1F), soft = Color(0xFF5A4433), muted = Color(0xFF6B5645), faint = Color(0xFF8A7560),
+        line = Color(0x333A2A1F), accentOnBg = Color(0xFFA8431F), float = Color(0xF2F6EEDD),
+        accent = Color(0xFFA8431F), accentInk = Color(0xFFEFE4D0), retro = true,
     ),
 )
 
@@ -91,14 +105,15 @@ object OndaColors {
     val Soft: Color get() = p.soft
     val Muted: Color get() = p.muted
     val Faint: Color get() = p.faint
-    val Accent = Color(0xFFC9F27A)
-    val AccentInk = Color(0xFF121A04)
+    val Accent: Color get() = p.accent
+    val AccentInk: Color get() = p.accentInk
     val AccentOnBg: Color get() = p.accentOnBg
     val Glass: Color get() = p.glass
     /** Base fixa (abas): um tom acima do fundo. */
     val Dock: Color get() = p.dock
     val Float: Color get() = p.float
     val isLight: Boolean get() = p.light
+    val isRetro: Boolean get() = p.retro
 }
 
 /** Player, letras e fila: sempre escuros, porque o fundo é a própria capa desfocada. */
@@ -147,6 +162,13 @@ private fun sora(w: Int) = Font(
     variationSettings = FontVariation.Settings(FontVariation.weight(w)),
 )
 
+/** Retrô: títulos em Shrikhand (só tem o peso normal) e o resto em Space Mono. Baixadas pelo CI. */
+val Shrikhand = FontFamily(Font(R.font.shrikhand, FontWeight.Normal))
+val SpaceMono = FontFamily(
+    Font(R.font.space_mono_regular, FontWeight.Normal),
+    Font(R.font.space_mono_bold, FontWeight.Bold),
+)
+
 val InterTight = FontFamily(interTight(500), interTight(600), interTight(700))
 val Inter = FontFamily(inter(400), inter(500), inter(600), inter(700))
 
@@ -161,18 +183,27 @@ val Sora = FontFamily(sora(500), sora(600), sora(700), sora(800))
  * Bricolage Grotesque nos títulos, Sora nos nomes, botões e números, Inter no texto pequeno.
  */
 class TypeSet internal constructor(c: Palette) {
-    val Display = TextStyle(fontFamily = Bricolage, fontWeight = FontWeight.ExtraBold, fontSize = 36.sp, letterSpacing = (-0.03).em, lineHeight = 40.sp, color = c.text)
-    val Hero = TextStyle(fontFamily = Bricolage, fontWeight = FontWeight.ExtraBold, fontSize = 38.sp, letterSpacing = (-0.03).em, lineHeight = 42.sp, color = c.text)
-    val Title = TextStyle(fontFamily = Bricolage, fontWeight = FontWeight.ExtraBold, fontSize = 23.sp, letterSpacing = (-0.02).em, color = c.text)
-    val CardTitle = TextStyle(fontFamily = Sora, fontWeight = FontWeight.Bold, fontSize = 16.sp, letterSpacing = (-0.01).em, color = c.text)
-    val Body = TextStyle(fontFamily = Sora, fontWeight = FontWeight.SemiBold, fontSize = 14.5.sp, letterSpacing = (-0.005).em, color = c.text)
-    val Small = TextStyle(fontFamily = Inter, fontWeight = FontWeight.Normal, fontSize = 13.sp, color = c.muted)
-    val Tiny = TextStyle(fontFamily = Inter, fontWeight = FontWeight.Normal, fontSize = 12.sp, color = c.muted)
-    val Label = TextStyle(fontFamily = Inter, fontWeight = FontWeight.SemiBold, fontSize = 12.sp, letterSpacing = 0.14.em, color = c.muted)
-    val Button = TextStyle(fontFamily = Sora, fontWeight = FontWeight.Bold, fontSize = 14.sp, color = c.text)
+    // No Retrô: Shrikhand (só tem um peso, sem negrito falso) e Space Mono. Nos demais, como sempre.
+    private val title = if (c.retro) Shrikhand else Bricolage
+    private val name = if (c.retro) SpaceMono else Sora
+    private val small = if (c.retro) SpaceMono else Inter
+    private val titleWeight = if (c.retro) FontWeight.Normal else FontWeight.ExtraBold
+    private val titleSpacing = if (c.retro) 0.em else (-0.03).em
+    private val k = if (c.retro) 0.84f else 1f // Shrikhand é larga: títulos um pouco menores
+    private val synth = if (c.retro) FontSynthesis.None else FontSynthesis.All
+
+    val Display = TextStyle(fontFamily = title, fontWeight = titleWeight, fontSynthesis = synth, fontSize = (36 * k).sp, letterSpacing = titleSpacing, lineHeight = (40 * k).sp, color = c.text)
+    val Hero = TextStyle(fontFamily = title, fontWeight = titleWeight, fontSynthesis = synth, fontSize = (38 * k).sp, letterSpacing = titleSpacing, lineHeight = (42 * k).sp, color = c.text)
+    val Title = TextStyle(fontFamily = title, fontWeight = titleWeight, fontSynthesis = synth, fontSize = (23 * k).sp, letterSpacing = if (c.retro) 0.em else (-0.02).em, color = c.text)
+    val CardTitle = TextStyle(fontFamily = name, fontWeight = FontWeight.Bold, fontSynthesis = synth, fontSize = if (c.retro) 15.sp else 16.sp, letterSpacing = if (c.retro) 0.em else (-0.01).em, color = c.text)
+    val Body = TextStyle(fontFamily = name, fontWeight = if (c.retro) FontWeight.Bold else FontWeight.SemiBold, fontSynthesis = synth, fontSize = if (c.retro) 13.5.sp else 14.5.sp, letterSpacing = if (c.retro) 0.em else (-0.005).em, color = c.text)
+    val Small = TextStyle(fontFamily = small, fontWeight = FontWeight.Normal, fontSynthesis = synth, fontSize = if (c.retro) 12.sp else 13.sp, color = c.muted)
+    val Tiny = TextStyle(fontFamily = small, fontWeight = FontWeight.Normal, fontSynthesis = synth, fontSize = if (c.retro) 11.sp else 12.sp, color = c.muted)
+    val Label = TextStyle(fontFamily = small, fontWeight = if (c.retro) FontWeight.Bold else FontWeight.SemiBold, fontSynthesis = synth, fontSize = if (c.retro) 11.sp else 12.sp, letterSpacing = 0.14.em, color = c.muted)
+    val Button = TextStyle(fontFamily = name, fontWeight = FontWeight.Bold, fontSynthesis = synth, fontSize = if (c.retro) 13.sp else 14.sp, color = c.text)
 
     /** Números que mudam (tempo, contagens): algarismos de mesma largura, para não ficarem pulando. */
-    val Numbers = TextStyle(fontFamily = Sora, fontWeight = FontWeight.Medium, fontSize = 12.sp, fontFeatureSettings = "tnum", color = c.muted)
+    val Numbers = TextStyle(fontFamily = name, fontWeight = FontWeight.Medium, fontSynthesis = synth, fontSize = if (c.retro) 11.sp else 12.sp, fontFeatureSettings = "tnum", color = c.muted)
 }
 
 object OndaType {
@@ -217,7 +248,7 @@ fun OndaTheme(content: @Composable () -> Unit) {
     }
     val scheme = if (OndaColors.isLight) androidx.compose.material3.lightColorScheme(
             primary = OndaColors.AccentOnBg,
-            onPrimary = Color.White,
+            onPrimary = if (OndaColors.isRetro) OndaColors.AccentInk else Color.White,
             secondary = OndaColors.AccentOnBg,
             background = OndaColors.Bg,
             onBackground = OndaColors.Text,
@@ -252,3 +283,6 @@ fun OndaTheme(content: @Composable () -> Unit) {
 
 /** Cor de fundo e de cartão de um tema, para os cartões de escolha em Ajustes › Aparência. */
 internal fun themeSwatch(t: ThemeChoice): Pair<Color, Color> = palettes.getValue(t).let { it.bg to it.surface2 }
+
+/** Cor do destaque de um tema, para o ponto do cartão de escolha em Ajustes › Aparência. */
+internal fun themeAccent(t: ThemeChoice): Color = palettes.getValue(t).accent

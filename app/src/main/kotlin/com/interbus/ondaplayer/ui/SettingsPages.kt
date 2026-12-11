@@ -250,25 +250,32 @@ private fun AppearancePage() {
     val tabs by OndaSettings.tabs.collectAsState()
     SettingsPageFrame("Aparência") {
         GroupLabel("Tema")
-        Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            ThemeChoice.entries.forEach { t ->
-                val on = cfg.theme == t
-                val (bg, card) = themeSwatch(t)
-                Column(
-                    Modifier.weight(1f).clip(RoundedCornerShape(18.dp)).background(OndaColors.Surface)
-                        .border(2.dp, if (on) OndaColors.Accent else OndaColors.Line, RoundedCornerShape(18.dp))
-                        .clickable(role = Role.RadioButton) { OndaSettings.updateAppearance { it.copy(theme = t) } }
-                        .padding(10.dp),
-                ) {
-                    Box(Modifier.fillMaxWidth().height(44.dp).clip(RoundedCornerShape(10.dp)).background(bg).padding(8.dp)) {
-                        Box(Modifier.fillMaxWidth(0.7f).height(10.dp).clip(RoundedCornerShape(5.dp)).background(card))
-                        Box(Modifier.align(Alignment.BottomEnd).size(10.dp).clip(RoundedCornerShape(5.dp)).background(OndaColors.Accent))
+        Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            // Três cartões por linha: com cinco temas, uma linha só deixaria os nomes espremidos.
+            ThemeChoice.entries.chunked(3).forEach { linha ->
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    linha.forEach { t ->
+                        val on = cfg.theme == t
+                        val (bg, card) = themeSwatch(t)
+                        Column(
+                            Modifier.weight(1f).clip(RoundedCornerShape(18.dp)).background(OndaColors.Surface)
+                                .border(2.dp, if (on) OndaColors.Accent else OndaColors.Line, RoundedCornerShape(18.dp))
+                                .clickable(role = Role.RadioButton) { OndaSettings.updateAppearance { it.copy(theme = t) } }
+                                .padding(10.dp),
+                        ) {
+                            Box(Modifier.fillMaxWidth().height(44.dp).clip(RoundedCornerShape(10.dp)).background(bg).padding(8.dp)) {
+                                Box(Modifier.fillMaxWidth(0.7f).height(10.dp).clip(RoundedCornerShape(5.dp)).background(card))
+                                Box(Modifier.align(Alignment.BottomEnd).size(10.dp).clip(RoundedCornerShape(5.dp)).background(themeAccent(t)))
+                            }
+                            Text(t.label, style = OndaType.Small.copy(color = OndaColors.Text), modifier = Modifier.padding(top = 8.dp))
+                        }
                     }
-                    Text(t.label, style = OndaType.Small.copy(color = OndaColors.Text), modifier = Modifier.padding(top = 8.dp))
+                    // Completa a última linha para os cartões manterem a mesma largura.
+                    repeat(3 - linha.size) { Box(Modifier.weight(1f)) }
                 }
             }
         }
-        Note("Muda o fundo, os cartões e o texto. O player, as letras e a fila continuam escuros, por cima da capa.")
+        Note("Muda o fundo, os cartões, o texto e, no Retrô, as fontes. O player, as letras e a fila continuam escuros, por cima da capa.")
 
         GroupLabel("Blur da capa")
         ChoiceChips(BlurLevel.entries, cfg.blur, { it.label }) { b -> OndaSettings.updateAppearance { it.copy(blur = b) } }

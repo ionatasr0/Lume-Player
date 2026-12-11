@@ -9,6 +9,7 @@ import androidx.compose.animation.Crossfade
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -94,7 +95,9 @@ fun PlayerScreen(lib: Library?, open: Boolean = true, onClose: () -> Unit, onOpe
         return
     }
     val track = now.id?.let { lib?.byId?.get(it) }
-    var lyricsOn by rememberSaveable { mutableStateOf(false) }
+    // 0 = Player, 1 = Letras, 2 = Labs (chaves do Onda Labs dentro do próprio player).
+    var pane by rememberSaveable { mutableStateOf(0) }
+    val nav = LocalNav.current
     // Fechar arrastando: a tela cola no dedo (sem animação enquanto arrasta). Ao soltar, ou ela
     // termina de descer (passou de ~22% da tela ou foi um arremesso) ou volta com uma mola. Nunca
     // "volta e desce de novo": a posição em que o dedo soltou é de onde a saída continua.
@@ -166,11 +169,20 @@ fun PlayerScreen(lib: Library?, open: Boolean = true, onClose: () -> Unit, onOpe
         )
 
         AnimatedContent(
-            targetState = lyricsOn,
-            transitionSpec = { fadeIn(tween(220)) togetherWith fadeOut(tween(160)) },
+            targetState = pane,
+            // Desliza para o lado de onde o painel vem (Player › Letras › Labs) e some com fade:
+            // a troca parece um deslizar contínuo, não um corte.
+            transitionSpec = {
+                val dir = if (targetState > initialState) 1 else -1
+                (fadeIn(tween(280, delayMillis = 60)) + slideInHorizontally(tween(340, easing = FastOutSlowInEasing)) { dir * it / 9 }) togetherWith
+                    (fadeOut(tween(160)) + slideOutHorizontally(tween(300, easing = FastOutSlowInEasing)) { -dir * it / 9 })
+            },
             label = "lyrics",
             modifier = Modifier.fillMaxSize(),
-        ) { showLyrics ->
+        ) { p ->
+            val showLyrics = p != 0
+            val showLabs = p == 2
+            val openFullLabs: () -> Unit = { onClose(); nav.open(Route.Labs) }
             if (landscape && !showLyrics) {
                 // Deitado: capa quadrada à esquerda, controles à direita.
                 Row(Modifier.fillMaxSize().then(SideInsets).navigationBarsPadding().then(closeDrag).padding(horizontal = 20.dp)) {
@@ -186,14 +198,15 @@ fun PlayerScreen(lib: Library?, open: Boolean = true, onClose: () -> Unit, onOpe
                         TitleBlock(now, track)
                         Transport(now, compact = true)
                         Spacer(Modifier.height(8.dp))
-                        BottomActions(lyricsOn = false, onLyrics = { lyricsOn = it }, onClose = onClose)
+                        BottomActions(pane = p, onPane = { pane = it })
                     }
                 }
             } else if (landscape) {
                 // Deitado com letras: a letra entra no lugar da capa (esquerda) e os controles
                 // continuam à direita, no mesmo lugar do modo Player.
                 Row(Modifier.fillMaxSize().then(SideInsets).navigationBarsPadding().padding(horizontal = 20.dp)) {
-                    LyricsPanel(track, now.isPlaying, Modifier.weight(0.55f).fillMaxHeight().statusBarsPadding())
+                    if (showLabs) PlayerLabsPanel(openFullLabs, Modifier.weight(0.55f).fillMaxHeight().statusBarsPadding())
+                    else LyricsPanel(track, now.isPlaying, Modifier.weight(0.55f).fillMaxHeight().statusBarsPadding())
                     Spacer(Modifier.width(24.dp))
                     Column(Modifier.weight(0.45f).fillMaxHeight()) {
                         TopBar(now, track, onClose, onOpenQueue)
@@ -201,7 +214,7 @@ fun PlayerScreen(lib: Library?, open: Boolean = true, onClose: () -> Unit, onOpe
                         Spacer(Modifier.weight(1f))
                         Transport(now, compact = true)
                         Spacer(Modifier.height(8.dp))
-                        BottomActions(lyricsOn = true, onLyrics = { lyricsOn = it }, onClose = onClose)
+                        BottomActions(pane = p, onPane = { pane = it })
                     }
                 }
             } else if (!showLyrics) {
@@ -224,17 +237,18 @@ fun PlayerScreen(lib: Library?, open: Boolean = true, onClose: () -> Unit, onOpe
                     Column(Modifier.padding(horizontal = 24.dp)) {
                         Box(Modifier.enter(1, distance = 30)) { Transport(now) }
                         Spacer(Modifier.height(18.dp))
-                        Box(Modifier.enter(3, distance = 30)) { BottomActions(lyricsOn = false, onLyrics = { lyricsOn = it }, onClose = onClose) }
+                        Box(Modifier.enter(3, distance = 30)) { BottomActions(pane = p, onPane = { pane = it }) }
                     }
                 }
             } else {
                 Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(horizontal = 24.dp)) {
                     Spacer(Modifier.height(64.dp))
                     CompactHeader(now, track, Modifier.then(closeDrag))
-                    LyricsPanel(track, now.isPlaying, Modifier.weight(1f).fillMaxWidth())
+                    if (showLabs) PlayerLabsPanel(openFullLabs, Modifier.weight(1f).fillMaxWidth())
+                    else LyricsPanel(track, now.isPlaying, Modifier.weight(1f).fillMaxWidth())
                     Transport(now)
                     Spacer(Modifier.height(14.dp))
-                    BottomActions(lyricsOn = true, onLyrics = { lyricsOn = it }, onClose = onClose)
+                    BottomActions(pane = p, onPane = { pane = it })
                 }
             }
         }
@@ -424,21 +438,17 @@ private fun Transport(now: NowPlaying, compact: Boolean = false) {
     }
 }
 
-/** Seletor do player: Player, Letras e Labs. O Labs abre a tela completa do Onda Labs. */
+/** Seletor do player: Player, Letras e Labs trocam o painel no mesmo lugar, sem abrir outra tela. */
 @Composable
-private fun BottomActions(lyricsOn: Boolean, onLyrics: (Boolean) -> Unit, onClose: () -> Unit) {
-    val nav = LocalNav.current
+private fun BottomActions(pane: Int, onPane: (Int) -> Unit) {
     Row(
         Modifier.fillMaxWidth().padding(bottom = 14.dp).clip(RoundedCornerShape(26.dp)).background(Color(0x47000000))
             .border(1.dp, Color(0x24FFFFFF), RoundedCornerShape(26.dp)).padding(4.dp),
         horizontalArrangement = Arrangement.spacedBy(4.dp),
     ) {
-        BottomAction("Player", OndaIcons.Disc, Modifier.weight(1f), selected = !lyricsOn) { onLyrics(false) }
-        BottomAction("Letras", OndaIcons.Lyrics, Modifier.weight(1f), selected = lyricsOn) { onLyrics(true) }
-        BottomAction("Labs", OndaIcons.Flask, Modifier.weight(1f)) {
-            onClose()
-            nav.open(Route.Labs)
-        }
+        BottomAction("Player", OndaIcons.Disc, Modifier.weight(1f), selected = pane == 0) { onPane(0) }
+        BottomAction("Letras", OndaIcons.Lyrics, Modifier.weight(1f), selected = pane == 1) { onPane(1) }
+        BottomAction("Labs", OndaIcons.Flask, Modifier.weight(1f), selected = pane == 2) { onPane(2) }
     }
 }
 

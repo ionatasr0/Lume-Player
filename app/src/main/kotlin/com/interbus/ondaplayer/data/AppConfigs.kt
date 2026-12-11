@@ -1,11 +1,15 @@
 package com.interbus.ondaplayer.data
 
-/** Ajustes › Aparência › Tema. As cores de destaque e do texto são as mesmas nos três. */
+/**
+ * Ajustes › Aparência › Tema. Nos quatro primeiros o destaque é o verde do Onda;
+ * o Retrô troca o destaque (ferrugem), as cores (branco café) e as fontes (Shrikhand e Space Mono).
+ */
 enum class ThemeChoice(val key: String, val label: String) {
     Grafite("grafite", "Grafite"),
     Amoled("amoled", "Preto AMOLED"),
     Lodo("lodo", "Verde lodo"),
-    Claro("claro", "Claro");
+    Claro("claro", "Claro"),
+    Retro("retro", "Retrô");
 
     companion object {
         fun fromKey(k: String?): ThemeChoice = entries.firstOrNull { it.key == k } ?: Grafite

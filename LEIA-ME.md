@@ -7,6 +7,8 @@ Nada de JavaScript, WebView ou Java. O CI recusa qualquer arquivo `.java`, `.js`
 - **Fontes**: Bricolage Grotesque nos títulos e nas letras, Sora nos nomes, botões e números, Inter no texto pequeno.
   Bricolage e Sora (licença SIL OFL) são baixadas pelo GitHub Actions antes de compilar, para `app/src/main/res/font`.
   Para compilar no computador, coloque `bricolage_grotesque.ttf` e `sora.ttf` nessa pasta.
+- **Temas**: Grafite, Preto AMOLED, Verde lodo, Claro e **Retrô** (branco café, destaque ferrugem, títulos em Shrikhand e texto em Space Mono — baixadas pelo CI, licença SIL OFL). Escolha em *Ajustes › Aparência*.
+- **Entrada animada** (`ui/Splash.kt`): a ondinha se desenha e o "onda." sobe letra por letra; no Retrô, o rádio cai, a antena abre e saem ondas de rádio. Desligue em *Ajustes › Aparência › Animação de entrada* (o modo leve também pula).
 - **Base fixa**: miniplayer em faixa (a linha verde é o progresso) e as 5 abas com ícone e nome, de ponta a ponta.
 - **Início**: parede de álbuns, filtros por pasta, botão verde *Tocar aleatório* e etiqueta *Tocando* no álbum atual.
 - **Player**: enxuto — capa grande, título, onda de progresso, controles e seletor Player | Letras | Labs. A fila fica no botão do topo; o formato (FLAC 16/44,1) vai em texto miúdo ao lado do artista e o caminho do som fica no Labs.
@@ -43,3 +45,4 @@ app/src/main/kotlin/com/interbus/ondaplayer/
 ## Compilar
 O GitHub Actions compila a cada envio: aba **Actions › execução mais recente › Artifacts › Onda-APK**.
 Localmente: `./gradlew :app:assembleDebug` (precisa do Android SDK 36).
+- **Labs no player:** Player, Letras e Labs trocam no mesmo lugar (deslizando), com as chaves do equalizador, graves, slowed, reverb, surround e modo diversão. A tela completa continua em "Abrir completo".

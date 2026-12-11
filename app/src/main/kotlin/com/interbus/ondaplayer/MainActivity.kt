@@ -9,6 +9,13 @@ import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 import androidx.core.content.ContextCompat
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import com.interbus.ondaplayer.data.LibraryRepository
@@ -17,6 +24,7 @@ import com.interbus.ondaplayer.data.UserStore
 import com.interbus.ondaplayer.playback.Playback
 import com.interbus.ondaplayer.ui.OndaApp
 import com.interbus.ondaplayer.ui.OndaLook
+import com.interbus.ondaplayer.ui.OndaSplash
 import com.interbus.ondaplayer.ui.VaultAuth
 import com.interbus.ondaplayer.ui.OndaTheme
 
@@ -60,7 +68,15 @@ class MainActivity : ComponentActivity() {
         handleIntent(intent)
 
         setContent {
-            OndaTheme { OndaApp(onRequestPermission = ::askPermissions) }
+            OndaTheme {
+                // Entrada animada do tema por cima do app, que carrega por baixo.
+                // Só na abertura do app (não volta ao girar a tela) e só com "Animação de entrada" ligada.
+                var splash by rememberSaveable { mutableStateOf(OndaLook.animations) }
+                Box(Modifier.fillMaxSize()) {
+                    OndaApp(onRequestPermission = ::askPermissions)
+                    if (splash) OndaSplash { splash = false }
+                }
+            }
         }
     }
 
