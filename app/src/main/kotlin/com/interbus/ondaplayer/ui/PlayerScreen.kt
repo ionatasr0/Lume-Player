@@ -191,15 +191,22 @@ fun PlayerScreen(lib: Library?, open: Boolean = true, onClose: () -> Unit, onOpe
                 Row(Modifier.fillMaxSize().then(SideInsets).navigationBarsPadding().then(closeDrag).padding(horizontal = 20.dp)) {
                     Box(Modifier.fillMaxHeight().statusBarsPadding().padding(vertical = 16.dp).aspectRatio(1f, matchHeightConstraintsFirst = true)) {
                         Crossfade(now.albumId to (now.id ?: 0L), animationSpec = tween(420), label = "coverL") { (album, id) ->
-                            Cover(album, Modifier.fillMaxSize(), RoundedCornerShape(20.dp), id)
+                            // Lado esquerdo só mostra: a capa (encarte no Retrô). Nada de botão aqui.
+                            if (PlayerInk.retro) RetroCover(album, id, Modifier.fillMaxSize())
+                            else Cover(album, Modifier.fillMaxSize(), RoundedCornerShape(20.dp), id)
                         }
                     }
                     Spacer(Modifier.width(24.dp))
+                    // Lado direito: tudo o que se toca, de cima a baixo, sempre no mesmo lugar.
                     Column(Modifier.weight(1f).fillMaxHeight()) {
                         TopBar(now, track, onClose, onOpenQueue)
                         Spacer(Modifier.weight(1f))
                         TitleBlock(now, track)
-                        Transport(now, compact = true)
+                        if (PlayerInk.retro) {
+                            Spacer(Modifier.height(8.dp))
+                            RetroLcd(now, track)
+                            Transport(now, compact = true, showSeek = false)
+                        } else Transport(now, compact = true)
                         Spacer(Modifier.height(8.dp))
                         BottomActions(pane = p, onPane = { pane = it })
                     }

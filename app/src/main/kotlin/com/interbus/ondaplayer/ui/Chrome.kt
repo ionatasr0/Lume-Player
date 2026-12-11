@@ -13,6 +13,7 @@ import androidx.compose.animation.expandHorizontally
 import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
@@ -307,4 +308,55 @@ fun GlassCircle(
             .clickable(onClickLabel = label, role = Role.Button, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) { Icon(icon, label, Modifier.size(20.dp), tint = tint) }
+}
+
+/** Largura da barra lateral do modo deitado. */
+val RailWidth = 76.dp
+
+/** O celular está deitado? */
+val isLandscape: Boolean
+    @Composable get() = androidx.compose.ui.platform.LocalConfiguration.current.orientation ==
+        android.content.res.Configuration.ORIENTATION_LANDSCAPE
+
+/**
+ * Deitado, as abas saem de baixo (comiam metade da altura) e viram uma barra na lateral
+ * esquerda: logo em cima, as abas no meio e a busca embaixo. A lista ganha a altura toda.
+ */
+@Composable
+fun OndaRail(
+    tabs: List<OndaTab>,
+    selected: OndaTab?,
+    onSelect: (OndaTab) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val nav = LocalNav.current
+    Column(
+        modifier.fillMaxHeight().background(OndaColors.Bg).then(SideInsets).width(RailWidth)
+            .drawBehind {
+                drawLine(OndaColors.Line, androidx.compose.ui.geometry.Offset(size.width, 0f), androidx.compose.ui.geometry.Offset(size.width, size.height), strokeWidth = 1.dp.toPx())
+            }
+            .statusBarsPadding().navigationBarsPadding().padding(vertical = 10.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        Icon(OndaIcons.Wave, null, Modifier.size(26.dp), tint = OndaColors.AccentOnBg)
+        Spacer(Modifier.weight(1f))
+        tabs.forEach { t ->
+            val on = t == selected
+            val bg by animateColorAsState(if (on) OndaColors.Accent else Color.Transparent, tween(180), label = "railBg")
+            Box(
+                Modifier.size(width = 56.dp, height = 46.dp).clip(RoundedCornerShape(16.dp)).background(bg)
+                    .clickable(onClickLabel = t.label, role = Role.Tab) { onSelect(t) },
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(t.icon(), t.label, Modifier.size(22.dp), tint = if (on) OndaColors.AccentInk else OndaColors.Soft)
+            }
+        }
+        Spacer(Modifier.weight(1f))
+        Box(
+            Modifier.size(50.dp).clip(CircleShape).background(OndaColors.Float).border(1.dp, OndaColors.Line, CircleShape)
+                .clickable(onClickLabel = "Buscar", role = Role.Button) { nav.open(Route.Search) },
+            contentAlignment = Alignment.Center,
+        ) { Icon(OndaIcons.Search, "Buscar", Modifier.size(22.dp), tint = OndaColors.Text) }
+    }
 }

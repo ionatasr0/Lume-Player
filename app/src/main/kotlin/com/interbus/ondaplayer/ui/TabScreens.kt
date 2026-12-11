@@ -255,6 +255,8 @@ fun EmptyLibrary() {
 fun FoldersScreen(lib: Library, user: UserData) {
     val nav = LocalNav.current
     val favs = lib.folders.filter { it.path in user.favoriteFolders }
+    var infoFor by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf<String?>(null) }
+    infoFor?.let { p -> lib.folderByPath[p]?.let { f -> FolderInfoSheet(f) { infoFor = null } } }
     LazyColumn(Modifier.fillMaxSize().statusBarsPadding()) {
         enterItem(0) { ScreenTitle("Pastas", "${plural(lib.folders.size, "pasta", "pastas")} · ${plural(lib.tracks.size, "música", "músicas")}") }
         if (favs.isNotEmpty()) {
@@ -303,6 +305,10 @@ fun FoldersScreen(lib: Library, user: UserData) {
                     Text(f.name, style = OndaType.Body, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     Text("${humanPlace(f.path)} · ${plural(f.tracks.size, "música", "músicas")}", style = OndaType.Tiny, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
+                CircleButton(
+                    OndaIcons.Info, "Detalhes da pasta", { infoFor = f.path },
+                    background = Color.Transparent, border = false, tint = OndaColors.Soft,
+                )
                 CircleButton(
                     if (starred) OndaIcons.StarFilled else OndaIcons.Star,
                     if (starred) "Tirar dos favoritos" else "Favoritar pasta",
