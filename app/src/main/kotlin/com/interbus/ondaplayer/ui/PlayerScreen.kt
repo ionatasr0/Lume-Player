@@ -321,7 +321,8 @@ private fun ColumnScope.TitleBlock(now: NowPlaying, track: Track?) {
                     maxLines = 1, overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f, fill = false).clickable { nav.open(Route.ArtistR(artist)) },
                 )
-                FormatText(track)
+                // No Retrô o formato já aparece no visor LCD: aqui só o artista.
+                if (!PlayerInk.retro) FormatText(track)
             }
         }
         }

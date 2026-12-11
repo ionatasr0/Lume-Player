@@ -337,7 +337,7 @@ abstract class OndaBaseWidget : GlanceAppWidget() {
 private fun cmd(name: String) = actionRunCallback<OndaWidgetAction>(actionParametersOf(CmdKey to name))
 
 @Composable
-private fun openApp(shortcut: String? = null) = actionStartActivity(
+private fun openApp(shortcut: String? = null) = androidx.glance.appwidget.action.actionStartActivity(
     Intent(androidx.glance.LocalContext.current, MainActivity::class.java).apply {
         if (shortcut != null) {
             putExtra(EXTRA_SHORTCUT, shortcut)
