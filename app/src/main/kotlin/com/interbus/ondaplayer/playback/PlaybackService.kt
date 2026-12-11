@@ -255,8 +255,14 @@ class PlaybackService : MediaSessionService() {
     private fun applyFx(cfg: LabsConfig) {
         com.interbus.ondaplayer.engine.OndaFx.reverb = cfg.reverb / 100f
         com.interbus.ondaplayer.engine.OndaFx.surround = cfg.surround
-        com.interbus.ondaplayer.engine.OndaFx.forceInt16 = cfg.slowed
-        val speed = if (cfg.slowed) (cfg.slowSpeed / 100f).coerceIn(0.5f, 1f) else 1f
+        com.interbus.ondaplayer.engine.OndaFx.funMode = cfg.funMode
+        // Nightcore manda na velocidade; senão vale o slowed.
+        val speed = when {
+            cfg.funMode == com.interbus.ondaplayer.engine.OndaFx.FUN_NIGHTCORE -> 1.25f
+            cfg.slowed -> (cfg.slowSpeed / 100f).coerceIn(0.5f, 1f)
+            else -> 1f
+        }
+        com.interbus.ondaplayer.engine.OndaFx.forceInt16 = speed != 1f
         if (player.playbackParameters.speed != speed || player.playbackParameters.pitch != speed) {
             player.playbackParameters = androidx.media3.common.PlaybackParameters(speed, speed)
         }

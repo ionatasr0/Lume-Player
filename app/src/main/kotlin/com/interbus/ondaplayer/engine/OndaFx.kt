@@ -25,6 +25,9 @@ object OndaFx {
     /** Surround 8D: o som gira devagar em volta da cabeça. */
     @Volatile var surround: Boolean = false
 
+    /** Modo diversão: 0 nenhum, 1 nightcore (só velocidade), 2 festa ao lado, 3 imersivo. */
+    @Volatile var funMode: Int = 0
+
     /**
      * Slowed ligado: áudio de alta resolução (24 bits/float) passa a sair em 16 bits, porque é
      * só nesse caminho que o Media3 aplica velocidade e tom.
@@ -34,7 +37,12 @@ object OndaFx {
     /** O sink atual (um por player). */
     @Volatile internal var sink: OndaFxSink? = null
 
-    val active: Boolean get() = reverb > 0.001f || surround
+    val active: Boolean get() = reverb > 0.001f || surround || funMode == FUN_WATER || funMode == FUN_ATMOS
+
+    const val FUN_NONE = 0
+    const val FUN_NIGHTCORE = 1
+    const val FUN_WATER = 2
+    const val FUN_ATMOS = 3
 
     /**
      * true quando a música atual precisa ser reaberta para o slowed valer (ou para voltar ao float):
@@ -215,8 +223,24 @@ internal class FxDsp {
     private var surroundMix = 0f
     private var reverbTarget = 0f
     private var surroundTarget = 0f
+    private var waterMix = 0f
+    private var waterTarget = 0f
+    private var atmosMix = 0f
+    private var atmosTarget = 0f
 
-    val busy: Boolean get() = reverbMix > 1e-4f || surroundMix > 1e-4f
+    val busy: Boolean get() = reverbMix > 1e-4f || surroundMix > 1e-4f || waterMix > 1e-4f || atmosMix > 1e-4f
+
+    // Festa ao lado: passa-baixa de 24 dB/oitava, com a frequência ondulando devagar.
+    private val wL1 = Biquad(); private val wL2 = Biquad()
+    private val wR1 = Biquad(); private val wR2 = Biquad()
+    private var waterPhase = 0.0
+    private var blockFrames = 0
+
+    // Imersivo: grave encorpado, palco aberto e reflexões curtas espalhadas pelos lados.
+    private val shelf = Biquad()
+    private val early = FloatArray(4096)
+    private var earlyPos = 0
+    private var taps = IntArray(0)
 
     // Surround
     private var phase = 0.0
@@ -245,6 +269,9 @@ internal class FxDsp {
         }
         phaseStep = 2.0 * PI * 0.07 / sampleRate // uma volta a cada ~14 s
         lpK = (1.0 - kotlin.math.exp(-2.0 * PI * 3500.0 / sampleRate)).toFloat()
+        shelf.lowShelf(sampleRate, 90.0, 8.0)
+        taps = intArrayOf(7, 11, 17, 23, 31, 41).map { (it * sampleRate / 1000).coerceAtMost(early.size - 1) }.toIntArray()
+        setWater(420.0)
         reset()
     }
 
@@ -253,16 +280,35 @@ internal class FxDsp {
         apsL.forEach { it?.clear() }; apsR.forEach { it?.clear() }
         itd.fill(0f)
         lp = 0f
+        wL1.clear(); wL2.clear(); wR1.clear(); wR2.clear(); shelf.clear()
+        early.fill(0f)
     }
 
     fun beginBlock() {
         reverbTarget = OndaFx.reverb.coerceIn(0f, 1f)
         surroundTarget = if (OndaFx.surround) 1f else 0f
+        waterTarget = if (OndaFx.funMode == OndaFx.FUN_WATER) 1f else 0f
+        atmosTarget = if (OndaFx.funMode == OndaFx.FUN_ATMOS) 1f else 0f
+        if (waterMix > 1e-4f || waterTarget > 0f) {
+            // A "água" ondula: o corte sobe e desce entre ~330 e ~510 Hz, uma vez a cada ~4 s.
+            waterPhase += 2 * PI * 0.25 * blockFrames / rate
+            if (waterPhase > 2 * PI) waterPhase -= 2 * PI
+            setWater(420.0 + 90.0 * sin(waterPhase))
+        }
+        blockFrames = 0
+    }
+
+    private fun setWater(hz: Double) {
+        wL1.lowPass(rate, hz, 0.54); wL2.lowPass(rate, hz, 1.31)
+        wR1.lowPass(rate, hz, 0.54); wR2.lowPass(rate, hz, 1.31)
     }
 
     fun process(inL: Float, inR: Float) {
         reverbMix += (reverbTarget - reverbMix) * 0.0005f
         surroundMix += (surroundTarget - surroundMix) * 0.0005f
+        waterMix += (waterTarget - waterMix) * 0.0004f
+        atmosMix += (atmosTarget - atmosMix) * 0.0004f
+        blockFrames++
         var l = inL
         var r = inR
 
@@ -288,6 +334,31 @@ internal class FxDsp {
             val level = 1f - 0.12f * back
             l += (sl * level - l) * surroundMix
             r += (sr * level - r) * surroundMix
+        }
+
+        if (waterMix > 1e-4f) {
+            val fl = wL2.run(wL1.run(l)) * 1.7f
+            val fr = wR2.run(wR1.run(r)) * 1.7f
+            l += (fl - l) * waterMix
+            r += (fr - r) * waterMix
+        }
+
+        if (atmosMix > 1e-4f) {
+            val mid = (l + r) * 0.5f
+            val side = (l - r) * 0.5f
+            val deep = shelf.run(mid) * 0.8f
+            early[earlyPos] = mid
+            var eL = 0f
+            var eR = 0f
+            for (t in taps.indices) {
+                val v = early[(earlyPos - taps[t] + early.size) % early.size] * (0.2f - 0.025f * t)
+                if (t % 2 == 0) { eL += v; eR -= v * 0.35f } else { eR += v; eL -= v * 0.35f }
+            }
+            earlyPos = (earlyPos + 1) % early.size
+            val al = deep + side * 1.7f + eL
+            val ar = deep - side * 1.7f + eR
+            l += (al - l) * atmosMix
+            r += (ar - r) * atmosMix
         }
 
         if (reverbMix > 1e-4f) {
@@ -320,6 +391,33 @@ internal class FxDsp {
         if (a <= 0.9f) return x
         val y = 0.9f + 0.1f * kotlin.math.tanh(((a - 0.9f) / 0.1f).toDouble()).toFloat()
         return if (x < 0) -y else y
+    }
+
+    /** Filtro biquad (receitas do RBJ). */
+    private class Biquad {
+        private var b0 = 1.0; private var b1 = 0.0; private var b2 = 0.0; private var a1 = 0.0; private var a2 = 0.0
+        private var z1 = 0.0; private var z2 = 0.0
+        fun run(x: Float): Float {
+            val y = b0 * x + z1
+            z1 = b1 * x - a1 * y + z2
+            z2 = b2 * x - a2 * y
+            return y.toFloat()
+        }
+        fun clear() { z1 = 0.0; z2 = 0.0 }
+        fun lowPass(rate: Int, hz: Double, q: Double) {
+            val w = 2 * PI * hz / rate; val alpha = sin(w) / (2 * q); val c = cos(w); val a0 = 1 + alpha
+            b0 = (1 - c) / 2 / a0; b1 = (1 - c) / a0; b2 = b0; a1 = -2 * c / a0; a2 = (1 - alpha) / a0
+        }
+        fun lowShelf(rate: Int, hz: Double, db: Double) {
+            val a = Math.pow(10.0, db / 40); val w = 2 * PI * hz / rate; val c = cos(w); val s = sin(w)
+            val alpha = s / 2 * sqrt(2.0); val sa = 2 * sqrt(a) * alpha
+            val a0 = (a + 1) + (a - 1) * c + sa
+            b0 = a * ((a + 1) - (a - 1) * c + sa) / a0
+            b1 = 2 * a * ((a - 1) - (a + 1) * c) / a0
+            b2 = a * ((a + 1) - (a - 1) * c - sa) / a0
+            a1 = -2 * ((a - 1) + (a + 1) * c) / a0
+            a2 = ((a + 1) + (a - 1) * c - sa) / a0
+        }
     }
 
     private class Comb(size: Int) {

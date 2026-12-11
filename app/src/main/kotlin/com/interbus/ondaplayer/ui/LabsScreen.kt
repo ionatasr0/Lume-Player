@@ -1,5 +1,6 @@
 package com.interbus.ondaplayer.ui
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
@@ -109,6 +110,41 @@ fun LabsScreen() {
             }
         }
 
+        // Modo diversão: um toque e a música muda de cara. Tocar de novo desliga.
+        Card(Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 14.dp)) {
+            Column {
+                Text("Modo diversão", style = OndaType.Body.copy(fontSize = OndaType.CardTitle.fontSize))
+                Text("Um efeito por vez. Toque de novo para desligar.", style = OndaType.Tiny)
+                Column(Modifier.padding(top = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    listOf(
+                        Triple(1, "Nightcore", "Mais rápido e mais agudo"),
+                        Triple(2, "Festa ao lado", "Abafado e ondulando, como em outro cômodo ou embaixo d'água"),
+                        Triple(3, "Imersivo", "Palco aberto e grave envolvente, no espírito do Atmos. Melhor com fone"),
+                    ).forEach { (mode, name, desc) ->
+                        val on = cfg.funMode == mode
+                        Row(
+                            Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp))
+                                .background(if (on) OndaColors.Accent else OndaColors.Surface2)
+                                .clickable {
+                                    OndaSettings.updateLabs {
+                                        if (on) it.copy(funMode = 0)
+                                        else it.copy(funMode = mode, slowed = if (mode == 1) false else it.slowed)
+                                    }
+                                }
+                                .padding(horizontal = 16.dp, vertical = 12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Column(Modifier.weight(1f)) {
+                                Text(name, style = OndaType.Body.copy(color = if (on) OndaColors.AccentInk else OndaColors.Text))
+                                Text(desc, style = OndaType.Tiny.copy(color = if (on) OndaColors.AccentInk.copy(alpha = 0.75f) else OndaColors.Muted), modifier = Modifier.padding(top = 2.dp))
+                            }
+                            if (on) Text("Ligado", style = OndaType.Button.copy(color = OndaColors.AccentInk, fontSize = OndaType.Small.fontSize))
+                        }
+                    }
+                }
+            }
+        }
+
         // Slowed + reverb + surround: o "som de edit".
         Card(Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 14.dp)) {
             Column {
@@ -125,8 +161,8 @@ fun LabsScreen() {
                         }
                     }
                 }
-                ToggleRow("Slowed", "Velocidade e tom descem juntos · ${"%.2f".format(cfg.slowSpeed / 100f).replace('.', ',')}×", cfg.slowed) { on ->
-                    OndaSettings.updateLabs { it.copy(slowed = on) }
+                ToggleRow(if (cfg.funMode == 1) "Slowed (o Nightcore está ligado)" else "Slowed", "Velocidade e tom descem juntos · ${"%.2f".format(cfg.slowSpeed / 100f).replace('.', ',')}×", cfg.slowed) { on ->
+                    OndaSettings.updateLabs { it.copy(slowed = on, funMode = if (on && it.funMode == 1) 0 else it.funMode) }
                 }
                 if (cfg.slowed) {
                     Row(Modifier.padding(bottom = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
