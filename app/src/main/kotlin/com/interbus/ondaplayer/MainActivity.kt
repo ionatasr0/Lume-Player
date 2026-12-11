@@ -48,6 +48,7 @@ class MainActivity : ComponentActivity() {
             statusBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
             navigationBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
         )
+        pickFastestRefreshRate()
         OndaSettings.init(this)
         UserStore.init(this)
         OndaLook.sync(OndaSettings.appearance.value, OndaSettings.lightMode.value)
@@ -92,5 +93,22 @@ class MainActivity : ComponentActivity() {
         // O Onda Vault tranca sempre que o app sai da tela.
         if (!isChangingConfigurations && !VaultAuth.inProgress) OndaSettings.setVaultLocked(true)
         if (!isChangingConfigurations) Playback.release()
+    }
+
+    /**
+     * Pede a tela na taxa mais alta que ela tem (120 Hz no M34), na mesma resolução.
+     * O sistema ainda pode baixar quando a tela fica parada, para poupar bateria.
+     */
+    private fun pickFastestRefreshRate() {
+        val d = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) display else @Suppress("DEPRECATION") windowManager.defaultDisplay
+        d ?: return
+        val cur = d.mode
+        val best = d.supportedModes
+            .filter { it.physicalWidth == cur.physicalWidth && it.physicalHeight == cur.physicalHeight }
+            .maxByOrNull { it.refreshRate } ?: return
+        window.attributes = window.attributes.also {
+            it.preferredDisplayModeId = best.modeId
+            it.preferredRefreshRate = best.refreshRate
+        }
     }
 }

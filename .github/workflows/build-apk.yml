@@ -58,10 +58,10 @@ jobs:
         run: |
           set -o pipefail
           chmod +x gradlew
-          ./gradlew --no-daemon :app:assembleDebug 2>&1 | tee build.log || {
+          ./gradlew --no-daemon :app:assembleRelease 2>&1 | tee build.log || {
             grep -E "^e: |error:|FAILED|What went wrong" -A2 build.log | head -60 | while IFS= read -r line; do echo "::error title=Gradle::${line//%/%25}"; done
             exit 1; }
-          cp app/build/outputs/apk/debug/app-debug.apk "Onda-novo-${GITHUB_SHA::7}.apk"
+          cp app/build/outputs/apk/release/app-release.apk "Onda-novo-${GITHUB_SHA::7}.apk"
 
       # Cópia de segurança curta (7 dias, ~15 MB): se o GitHub falhar ao criar o release, o APK não se perde.
       - name: Guardar o APK como artefato (7 dias)
