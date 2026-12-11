@@ -4,7 +4,8 @@ package com.interbus.ondaplayer.data
 enum class ThemeChoice(val key: String, val label: String) {
     Grafite("grafite", "Grafite"),
     Amoled("amoled", "Preto AMOLED"),
-    Lodo("lodo", "Verde lodo");
+    Lodo("lodo", "Verde lodo"),
+    Claro("claro", "Claro");
 
     companion object {
         fun fromKey(k: String?): ThemeChoice = entries.firstOrNull { it.key == k } ?: Grafite

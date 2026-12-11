@@ -130,9 +130,9 @@ fun KaraokeLine(
     val space = with(density) { (style.fontSize * 0.27f).toDp() }
     val lift = with(density) { 3.dp.toPx() }
     val feather = with(density) { 14.dp.toPx() }
-    val dim = style.copy(color = OndaColors.Text.copy(alpha = 0.40f), shadow = null)
-    val bright = style.copy(color = OndaColors.Text, shadow = null)
-    val glowStyle = style.copy(color = OndaColors.Accent, shadow = null)
+    val dim = style.copy(color = DarkColors.Text.copy(alpha = 0.40f), shadow = null)
+    val bright = style.copy(color = DarkColors.Text, shadow = null)
+    val glowStyle = style.copy(color = DarkColors.Accent, shadow = null)
     val canBlur = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
 
     FlowRow(modifier, horizontalArrangement = Arrangement.spacedBy(space)) {
@@ -170,7 +170,7 @@ fun KaraokeLine(
                             drawContent()
                             // Verde enquanto canta, clareando para branco depois.
                             val green = 1f - ((t - u.endMs) / 450f).coerceIn(0f, 1f)
-                            if (green > 0f) drawRect(OndaColors.Accent.copy(alpha = green), blendMode = BlendMode.SrcAtop)
+                            if (green > 0f) drawRect(DarkColors.Accent.copy(alpha = green), blendMode = BlendMode.SrcAtop)
                             if (p < 1f) {
                                 val x = p * (size.width + feather)
                                 drawRect(

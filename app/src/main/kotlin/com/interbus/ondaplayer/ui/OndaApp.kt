@@ -128,6 +128,17 @@ fun OndaApp(onRequestPermission: () -> Unit) {
     }
 
     val hasMusic = Playback.now != null
+    // Tema claro: ícones escuros na barra de status, menos com o player/fila (sempre escuros) por cima.
+    val view = androidx.compose.ui.platform.LocalView.current
+    val lightBars = OndaColors.isLight && !playerOpen && !queueOpen
+    androidx.compose.runtime.SideEffect {
+        (view.context as? android.app.Activity)?.window?.let { w ->
+            androidx.core.view.WindowCompat.getInsetsController(w, view).apply {
+                isAppearanceLightStatusBars = lightBars
+                isAppearanceLightNavigationBars = lightBars
+            }
+        }
+    }
     val topEntry = stack.lastOrNull()
     val top = topEntry?.route
     val showNav = top !is Route.Labs && top !is Route.NavSettings && top !is Route.Search &&
@@ -143,12 +154,13 @@ fun OndaApp(onRequestPermission: () -> Unit) {
         Box(Modifier.fillMaxSize().background(OndaColors.Bg)) {
             when (val s = libState) {
                 LibraryState.Loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    CircularProgressIndicator(color = OndaColors.Accent)
+                    CircularProgressIndicator(color = OndaColors.AccentOnBg)
                 }
                 LibraryState.NoPermission -> PermissionScreen(onRequestPermission)
                 is LibraryState.Ready -> {
                     val lib = s.library
-                    val screenKey: Any = topEntry ?: tab
+                    // As abas vivem num pager (arrasta para o lado); telas abertas por cima continuam animadas.
+                    val screenKey: Any = topEntry ?: TabsKey
                     AnimatedContent(
                         targetState = screenKey,
                         transitionSpec = {
@@ -170,8 +182,21 @@ fun OndaApp(onRequestPermission: () -> Unit) {
                         modifier = Modifier.fillMaxSize().then(SideInsets),
                     ) { entry ->
                         val route = entry as? ScreenEntry
-                        screenState.SaveableStateProvider(route?.id ?: (entry as OndaTab).name) {
-                            when (val key = route?.route ?: entry) {
+                        if (route == null) {
+                            TabsPager(tabsCfg.visible, tab, onTab = { t -> chosenTab = t }) { t ->
+                                screenState.SaveableStateProvider(t.name) {
+                                    when (t) {
+                                        OndaTab.Inicio -> HomeScreen(lib, user)
+                                        OndaTab.Pastas -> FoldersScreen(lib, user)
+                                        OndaTab.Albuns -> AlbumsScreen(lib)
+                                        OndaTab.Artistas -> ArtistsScreen(lib, user)
+                                        OndaTab.Playlists -> PlaylistsScreen(lib, user)
+                                        else -> Unit
+                                    }
+                                }
+                            }
+                        } else screenState.SaveableStateProvider(route.id) {
+                            when (val key = route.route) {
                                 is Route.AlbumR -> AlbumDetail(lib, key.id)
                                 is Route.ArtistR -> ArtistDetail(lib, key.name)
                                 is Route.FolderR -> FolderDetail(lib, user, key.path)
@@ -182,11 +207,6 @@ fun OndaApp(onRequestPermission: () -> Unit) {
                                 Route.LyricsSettings -> LyricsSettingsScreen()
                                 is Route.SettingsPage -> SettingsPageScreen(key.page)
                                 Route.Search -> SearchScreen(lib)
-                                OndaTab.Inicio -> HomeScreen(lib, user)
-                                OndaTab.Pastas -> FoldersScreen(lib, user)
-                                OndaTab.Albuns -> AlbumsScreen(lib)
-                                OndaTab.Artistas -> ArtistsScreen(lib, user)
-                                OndaTab.Playlists -> PlaylistsScreen(lib, user)
                                 else -> Unit
                             }
                         }
@@ -248,7 +268,7 @@ private fun PermissionScreen(onRequest: () -> Unit) {
         verticalArrangement = androidx.compose.foundation.layout.Arrangement.Center,
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Icon(OndaIcons.Wave, null, Modifier.size(64.dp), tint = OndaColors.Accent)
+        Icon(OndaIcons.Wave, null, Modifier.size(64.dp), tint = OndaColors.AccentOnBg)
         Text("Bem-vindo ao Onda.", style = OndaType.Display, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 20.dp))
         Text(
             "Para tocar suas músicas, o Onda precisa ler os arquivos de áudio do aparelho. Nada sai do seu celular.",
@@ -263,3 +283,36 @@ private fun PermissionScreen(onRequest: () -> Unit) {
 /** Na horizontal, os botões do sistema e o recorte da câmera ficam do lado: o conteúdo desvia deles. */
 val SideInsets: Modifier
     @Composable get() = Modifier.windowInsetsPadding(androidx.compose.foundation.layout.WindowInsets.displayCutout.union(androidx.compose.foundation.layout.WindowInsets.navigationBars).only(androidx.compose.foundation.layout.WindowInsetsSides.Horizontal))
+
+/** Chave da camada de abas no AnimatedContent (as abas em si ficam no pager). */
+private object TabsKey
+
+/** As abas lado a lado: arrastar troca de aba, e tocar numa aba desliza até ela. */
+@Composable
+private fun TabsPager(
+    tabs: List<OndaTab>,
+    current: OndaTab,
+    onTab: (OndaTab) -> Unit,
+    page: @Composable (OndaTab) -> Unit,
+) {
+    val index = tabs.indexOf(current).coerceAtLeast(0)
+    val pager = androidx.compose.foundation.pager.rememberPagerState(initialPage = index) { tabs.size }
+    val cur by androidx.compose.runtime.rememberUpdatedState(current)
+    val pick by androidx.compose.runtime.rememberUpdatedState(onTab)
+    // Toque numa aba (ou voltar): o pager desliza até ela.
+    androidx.compose.runtime.LaunchedEffect(index) {
+        if (pager.currentPage != index) pager.animateScrollToPage(index)
+    }
+    // Arrastou e assentou numa página: essa vira a aba atual.
+    androidx.compose.runtime.LaunchedEffect(pager, tabs) {
+        androidx.compose.runtime.snapshotFlow { pager.settledPage }.collect { p ->
+            tabs.getOrNull(p)?.let { if (it != cur) pick(it) }
+        }
+    }
+    androidx.compose.foundation.pager.HorizontalPager(
+        state = pager,
+        modifier = Modifier.fillMaxSize(),
+        key = { tabs[it].name },
+        beyondViewportPageCount = 1,
+    ) { p -> page(tabs[p]) }
+}

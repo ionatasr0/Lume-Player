@@ -32,13 +32,31 @@ import com.interbus.ondaplayer.data.OndaSettings
 import com.interbus.ondaplayer.data.ThemeChoice
 import kotlinx.coroutines.flow.combine
 
-/** Fundo e superfícies de cada tema. Texto e destaque são os mesmos em todos. */
-private class Palette(val bg: Color, val surface: Color, val surface2: Color, val surface3: Color, val glass: Color, val dock: Color)
+/** Cores de cada tema. O verde de destaque (preenchimentos) é o mesmo em todos. */
+internal class Palette(
+    val bg: Color, val surface: Color, val surface2: Color, val surface3: Color, val glass: Color, val dock: Color,
+    val light: Boolean = false,
+    val text: Color = Color(0xFFF4F3EE),
+    val soft: Color = Color(0xFFB9B8B0),
+    val muted: Color = Color(0xFF9C9B94),
+    val faint: Color = Color(0xFF6E6D67),
+    val line: Color = Color(0x14FFFFFF),
+    /** Verde usado como texto/ícone sobre o fundo (no claro, mais escuro para dar leitura). */
+    val accentOnBg: Color = Color(0xFFC9F27A),
+    /** Cartão flutuante (miniplayer). */
+    val float: Color = Color(0xF21C1C1B),
+)
 
 private val palettes = mapOf(
     ThemeChoice.Grafite to Palette(Color(0xFF0B0B0A), Color(0xFF161614), Color(0xFF1F1F1C), Color(0xFF262623), Color(0xEB18181A), Color(0xFF0F0F0E)),
     ThemeChoice.Amoled to Palette(Color(0xFF000000), Color(0xFF0F0F0E), Color(0xFF181816), Color(0xFF21211E), Color(0xEB111112), Color(0xFF070707)),
     ThemeChoice.Lodo to Palette(Color(0xFF10160D), Color(0xFF192214), Color(0xFF212C1B), Color(0xFF293522), Color(0xEB19221A), Color(0xFF141C11)),
+    ThemeChoice.Claro to Palette(
+        bg = Color(0xFFF6F5F0), surface = Color(0xFFFFFFFF), surface2 = Color(0xFFEDECE6), surface3 = Color(0xFFE0DFD8),
+        glass = Color(0xEBFFFFFF), dock = Color(0xFFFFFFFF), light = true,
+        text = Color(0xFF151513), soft = Color(0xFF45443F), muted = Color(0xFF6A6963), faint = Color(0xFF9B9A92),
+        line = Color(0x1A000000), accentOnBg = Color(0xFF4E7F12), float = Color(0xF7FFFFFF),
+    ),
 )
 
 /** Como o app se desenha agora (Ajustes › Aparência e Bateria). Estado do Compose: mudou, redesenha. */
@@ -68,16 +86,41 @@ object OndaColors {
     val Surface: Color get() = p.surface
     val Surface2: Color get() = p.surface2
     val Surface3: Color get() = p.surface3
-    val Line = Color(0x14FFFFFF)
-    val Text = Color(0xFFF4F3EE)
-    val Soft = Color(0xFFB9B8B0)
-    val Muted = Color(0xFF9C9B94)
-    val Faint = Color(0xFF6E6D67)
+    val Line: Color get() = p.line
+    val Text: Color get() = p.text
+    val Soft: Color get() = p.soft
+    val Muted: Color get() = p.muted
+    val Faint: Color get() = p.faint
     val Accent = Color(0xFFC9F27A)
     val AccentInk = Color(0xFF121A04)
+    val AccentOnBg: Color get() = p.accentOnBg
     val Glass: Color get() = p.glass
-    /** Base fixa (miniplayer + abas): um tom acima do fundo. */
+    /** Base fixa (abas): um tom acima do fundo. */
     val Dock: Color get() = p.dock
+    val Float: Color get() = p.float
+    val isLight: Boolean get() = p.light
+}
+
+/** Player, letras e fila: sempre escuros, porque o fundo é a própria capa desfocada. */
+object DarkColors {
+    private val p: Palette = palettes.getValue(ThemeChoice.Grafite)
+    val Bg: Color get() = p.bg
+    val Surface: Color get() = p.surface
+    val Surface2: Color get() = p.surface2
+    val Surface3: Color get() = p.surface3
+    val Line: Color get() = p.line
+    val Text: Color get() = p.text
+    val Soft: Color get() = p.soft
+    val Muted: Color get() = p.muted
+    val Faint: Color get() = p.faint
+    val Accent = Color(0xFFC9F27A)
+    val AccentInk = Color(0xFF121A04)
+    val AccentOnBg: Color get() = p.accentOnBg
+    val Glass: Color get() = p.glass
+    /** Base fixa (abas): um tom acima do fundo. */
+    val Dock: Color get() = p.dock
+    val Float: Color get() = p.float
+    val isLight: Boolean get() = p.light
 }
 
 @OptIn(ExperimentalTextApi::class)
@@ -117,20 +160,38 @@ val Sora = FontFamily(sora(500), sora(600), sora(700), sora(800))
  * Três fontes, cada uma com um papel:
  * Bricolage Grotesque nos títulos, Sora nos nomes, botões e números, Inter no texto pequeno.
  */
-object OndaType {
-    val Display = TextStyle(fontFamily = Bricolage, fontWeight = FontWeight.ExtraBold, fontSize = 36.sp, letterSpacing = (-0.03).em, lineHeight = 40.sp, color = OndaColors.Text)
-    val Hero = TextStyle(fontFamily = Bricolage, fontWeight = FontWeight.ExtraBold, fontSize = 38.sp, letterSpacing = (-0.03).em, lineHeight = 42.sp, color = OndaColors.Text)
-    val Title = TextStyle(fontFamily = Bricolage, fontWeight = FontWeight.ExtraBold, fontSize = 23.sp, letterSpacing = (-0.02).em, color = OndaColors.Text)
-    val CardTitle = TextStyle(fontFamily = Sora, fontWeight = FontWeight.Bold, fontSize = 16.sp, letterSpacing = (-0.01).em, color = OndaColors.Text)
-    val Body = TextStyle(fontFamily = Sora, fontWeight = FontWeight.SemiBold, fontSize = 14.5.sp, letterSpacing = (-0.005).em, color = OndaColors.Text)
-    val Small = TextStyle(fontFamily = Inter, fontWeight = FontWeight.Normal, fontSize = 13.sp, color = OndaColors.Muted)
-    val Tiny = TextStyle(fontFamily = Inter, fontWeight = FontWeight.Normal, fontSize = 12.sp, color = OndaColors.Muted)
-    val Label = TextStyle(fontFamily = Inter, fontWeight = FontWeight.SemiBold, fontSize = 12.sp, letterSpacing = 0.14.em, color = OndaColors.Muted)
-    val Button = TextStyle(fontFamily = Sora, fontWeight = FontWeight.Bold, fontSize = 14.sp, color = OndaColors.Text)
+class TypeSet internal constructor(c: Palette) {
+    val Display = TextStyle(fontFamily = Bricolage, fontWeight = FontWeight.ExtraBold, fontSize = 36.sp, letterSpacing = (-0.03).em, lineHeight = 40.sp, color = c.text)
+    val Hero = TextStyle(fontFamily = Bricolage, fontWeight = FontWeight.ExtraBold, fontSize = 38.sp, letterSpacing = (-0.03).em, lineHeight = 42.sp, color = c.text)
+    val Title = TextStyle(fontFamily = Bricolage, fontWeight = FontWeight.ExtraBold, fontSize = 23.sp, letterSpacing = (-0.02).em, color = c.text)
+    val CardTitle = TextStyle(fontFamily = Sora, fontWeight = FontWeight.Bold, fontSize = 16.sp, letterSpacing = (-0.01).em, color = c.text)
+    val Body = TextStyle(fontFamily = Sora, fontWeight = FontWeight.SemiBold, fontSize = 14.5.sp, letterSpacing = (-0.005).em, color = c.text)
+    val Small = TextStyle(fontFamily = Inter, fontWeight = FontWeight.Normal, fontSize = 13.sp, color = c.muted)
+    val Tiny = TextStyle(fontFamily = Inter, fontWeight = FontWeight.Normal, fontSize = 12.sp, color = c.muted)
+    val Label = TextStyle(fontFamily = Inter, fontWeight = FontWeight.SemiBold, fontSize = 12.sp, letterSpacing = 0.14.em, color = c.muted)
+    val Button = TextStyle(fontFamily = Sora, fontWeight = FontWeight.Bold, fontSize = 14.sp, color = c.text)
 
     /** Números que mudam (tempo, contagens): algarismos de mesma largura, para não ficarem pulando. */
-    val Numbers = TextStyle(fontFamily = Sora, fontWeight = FontWeight.Medium, fontSize = 12.sp, fontFeatureSettings = "tnum", color = OndaColors.Muted)
+    val Numbers = TextStyle(fontFamily = Sora, fontWeight = FontWeight.Medium, fontSize = 12.sp, fontFeatureSettings = "tnum", color = c.muted)
 }
+
+object OndaType {
+    private val cache = HashMap<ThemeChoice, TypeSet>()
+    private val cur: TypeSet get() = OndaLook.theme.let { t -> cache.getOrPut(t) { TypeSet(palettes.getValue(t)) } }
+    val Display: TextStyle get() = cur.Display
+    val Hero: TextStyle get() = cur.Hero
+    val Title: TextStyle get() = cur.Title
+    val CardTitle: TextStyle get() = cur.CardTitle
+    val Body: TextStyle get() = cur.Body
+    val Small: TextStyle get() = cur.Small
+    val Tiny: TextStyle get() = cur.Tiny
+    val Label: TextStyle get() = cur.Label
+    val Button: TextStyle get() = cur.Button
+    val Numbers: TextStyle get() = cur.Numbers
+}
+
+/** Os mesmos estilos, com as cores do tema escuro (player, letras, fila). */
+val PlayerType = TypeSet(palettes.getValue(ThemeChoice.Grafite))
 
 @Composable
 fun OndaTheme(content: @Composable () -> Unit) {
@@ -154,8 +215,21 @@ fun OndaTheme(content: @Composable () -> Unit) {
         }
         onDispose { runCatching { context.unregisterReceiver(receiver) } }
     }
-    MaterialTheme(
-        colorScheme = darkColorScheme(
+    val scheme = if (OndaColors.isLight) androidx.compose.material3.lightColorScheme(
+            primary = OndaColors.AccentOnBg,
+            onPrimary = Color.White,
+            secondary = OndaColors.AccentOnBg,
+            background = OndaColors.Bg,
+            onBackground = OndaColors.Text,
+            surface = OndaColors.Surface,
+            onSurface = OndaColors.Text,
+            surfaceVariant = OndaColors.Surface2,
+            onSurfaceVariant = OndaColors.Soft,
+            surfaceContainer = OndaColors.Surface,
+            surfaceContainerHigh = OndaColors.Surface2,
+            surfaceContainerLow = OndaColors.Surface,
+            outline = OndaColors.Line,
+        ) else darkColorScheme(
             primary = OndaColors.Accent,
             onPrimary = OndaColors.AccentInk,
             secondary = OndaColors.Accent,
@@ -169,7 +243,9 @@ fun OndaTheme(content: @Composable () -> Unit) {
             surfaceContainerHigh = OndaColors.Surface2,
             surfaceContainerLow = OndaColors.Surface,
             outline = OndaColors.Line,
-        ),
+        )
+    MaterialTheme(
+        colorScheme = scheme,
         content = content,
     )
 }

@@ -163,19 +163,19 @@ fun Chip(text: String, selected: Boolean, onClick: () -> Unit) {
             .height(36.dp)
             .clip(RoundedCornerShape(50))
             .background(bg)
-            .border(1.dp, if (selected) Color.Transparent else Color(0x1AFFFFFF), RoundedCornerShape(50))
+            .border(1.dp, if (selected) Color.Transparent else OndaColors.Line, RoundedCornerShape(50))
             .clickable(role = Role.Tab, onClick = onClick)
             .padding(horizontal = 16.dp),
         contentAlignment = Alignment.Center,
     ) {
-        Text(text, style = OndaType.Button.copy(fontSize = OndaType.Small.fontSize, color = if (selected) OndaColors.Bg else Color(0xFFD6D5CD)))
+        Text(text, style = OndaType.Button.copy(fontSize = OndaType.Small.fontSize, color = if (selected) OndaColors.Bg else if (OndaColors.isLight) OndaColors.Soft else Color(0xFFD6D5CD)))
     }
 }
 
 @Composable
 fun OndaSwitch(checked: Boolean, onChange: (Boolean) -> Unit, enabled: Boolean = true) {
     val knob by animateDpAsState(if (checked) 24.dp else 4.dp, label = "knob")
-    val track by animateColorAsState(if (checked) OndaColors.Accent else Color(0xFF2E2E2B), label = "track")
+    val track by animateColorAsState(if (checked) OndaColors.Accent else OndaColors.Surface3, label = "track")
     Box(
         Modifier
             .size(52.dp, 32.dp)
@@ -238,8 +238,8 @@ fun TrackRow(
 ) {
     val now = Playback.now
     val playing = now?.id == track.id
-    val titleColor by animateColorAsState(if (playing) OndaColors.Accent else OndaColors.Text, label = "rowTitle")
-    val rowBg by animateColorAsState(if (playing) Color(0x14FFFFFF) else Color.Transparent, label = "rowBg")
+    val titleColor by animateColorAsState(if (playing) OndaColors.AccentOnBg else OndaColors.Text, label = "rowTitle")
+    val rowBg by animateColorAsState(if (playing) OndaColors.Line else Color.Transparent, label = "rowBg")
     Row(
         Modifier
             .then(if (index < 14) Modifier.enter(index) else Modifier)
@@ -255,7 +255,7 @@ fun TrackRow(
             TrackLeading.Cover -> Cover(track.albumId, Modifier.size(46.dp), RoundedCornerShape(12.dp), track.id)
             TrackLeading.Number -> Text(
                 if (track.trackNumber > 0) track.trackNumber.toString() else "${index + 1}",
-                style = OndaType.Small.copy(color = if (playing) OndaColors.Accent else OndaColors.Muted),
+                style = OndaType.Small.copy(color = if (playing) OndaColors.AccentOnBg else OndaColors.Muted),
                 modifier = Modifier.width(28.dp),
             )
         }
@@ -331,7 +331,7 @@ fun PlaylistPicker(track: Track, onDone: () -> Unit) {
                         )
                     }
                     Text(
-                        "+ Nova playlist", style = OndaType.Body.copy(color = OndaColors.Accent),
+                        "+ Nova playlist", style = OndaType.Body.copy(color = OndaColors.AccentOnBg),
                         modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable { creating = true }.padding(vertical = 14.dp, horizontal = 8.dp),
                     )
                 }
@@ -341,7 +341,7 @@ fun PlaylistPicker(track: Track, onDone: () -> Unit) {
             if (creating) TextButton(onClick = {
                 UserStore.createPlaylist(name, track.id)
                 onDone()
-            }) { Text("Criar", color = OndaColors.Accent) }
+            }) { Text("Criar", color = OndaColors.AccentOnBg) }
         },
         dismissButton = { TextButton(onClick = onDone) { Text("Cancelar", color = OndaColors.Soft) } },
     )

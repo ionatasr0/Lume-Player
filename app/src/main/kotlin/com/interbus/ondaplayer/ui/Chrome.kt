@@ -91,7 +91,7 @@ fun OndaDock(
             Box(
                 Modifier
                     .fillMaxWidth()
-                    .background(Brush.verticalGradient(0f to Color.Transparent, 1f to Color(0xD90A0A0A)))
+                    .background(Brush.verticalGradient(0f to Color.Transparent, 1f to OndaColors.Bg.copy(alpha = 0.85f)))
                     .then(if (showTabs) Modifier else Modifier.navigationBarsPadding())
                     .then(SideInsets)
                     .padding(start = 12.dp, end = 12.dp, top = 14.dp, bottom = 10.dp),
@@ -115,7 +115,7 @@ fun DockTabs(tabs: List<OndaTab>, selected: OndaTab?, onSelect: (OndaTab) -> Uni
     Row(modifier.fillMaxWidth().height(62.dp).padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
         tabs.forEach { tab ->
             val active = tab == selected
-            val tint by animateColorAsState(if (active) OndaColors.Accent else OndaColors.Muted, tween(160), label = "tabTint")
+            val tint by animateColorAsState(if (active) OndaColors.AccentOnBg else OndaColors.Muted, tween(160), label = "tabTint")
             val lift by animateFloatAsState(if (active) 1f else 0f, spring(dampingRatio = 0.7f, stiffness = 900f), label = "tabLift")
             Column(
                 Modifier
@@ -162,12 +162,12 @@ fun MiniPlayer(modifier: Modifier = Modifier, subtitle: String? = null) {
             .height(64.dp)
             .shadow(18.dp, shape, ambientColor = Color.Black, spotColor = Color.Black)
             .clip(shape)
-            .background(Color(0xF21C1C1B))
+            .background(OndaColors.Float)
             .border(1.dp, OndaColors.Line, shape)
             .clickable(onClickLabel = "Abrir o player") { nav.openPlayer() },
     ) {
         // Progresso: um fio na base do cartão.
-        Box(Modifier.align(Alignment.BottomStart).padding(horizontal = 18.dp).fillMaxWidth().height(2.dp).clip(RoundedCornerShape(1.dp)).background(Color(0x14FFFFFF))) {
+        Box(Modifier.align(Alignment.BottomStart).padding(horizontal = 18.dp).fillMaxWidth().height(2.dp).clip(RoundedCornerShape(1.dp)).background(OndaColors.Line)) {
             Box(Modifier.fillMaxWidth(progress.coerceIn(0f, 1f)).height(2.dp).background(OndaColors.Accent))
         }
         Row(Modifier.fillMaxHeight().padding(start = 10.dp, end = 6.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -203,7 +203,7 @@ fun MiniPlayer(modifier: Modifier = Modifier, subtitle: String? = null) {
 @Composable
 fun LogoMark(modifier: Modifier = Modifier) {
     Row(modifier, verticalAlignment = Alignment.CenterVertically) {
-        Icon(OndaIcons.Wave, null, Modifier.size(30.dp), tint = OndaColors.Accent)
+        Icon(OndaIcons.Wave, null, Modifier.size(30.dp), tint = OndaColors.AccentOnBg)
         Spacer(Modifier.width(8.dp))
         Text("onda.", style = OndaType.Display.copy(fontSize = OndaType.Title.fontSize * 1.22f))
     }
@@ -232,5 +232,5 @@ fun GlassCircle(icon: ImageVector, label: String, onClick: () -> Unit, size: and
             .border(1.dp, Color(0x1FFFFFFF), CircleShape)
             .clickable(onClickLabel = label, role = Role.Button, onClick = onClick),
         contentAlignment = Alignment.Center,
-    ) { Icon(icon, label, Modifier.size(20.dp), tint = OndaColors.Text) }
+    ) { Icon(icon, label, Modifier.size(20.dp), tint = Color(0xFFF4F3EE)) }
 }

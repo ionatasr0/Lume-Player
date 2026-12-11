@@ -109,6 +109,47 @@ fun LabsScreen() {
             }
         }
 
+        // Slowed + reverb + surround: o "som de edit".
+        Card(Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 14.dp)) {
+            Column {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text("Slowed + reverb", style = OndaType.Body.copy(fontSize = OndaType.CardTitle.fontSize))
+                        Text("Mais lento, mais grave, numa sala grande", style = OndaType.Tiny)
+                    }
+                    val fxOn = cfg.slowed || cfg.reverb > 0 || cfg.surround
+                    Chip(if (fxOn) "Desligar tudo" else "Ligar o clássico", fxOn) {
+                        OndaSettings.updateLabs {
+                            if (fxOn) it.copy(slowed = false, reverb = 0, surround = false)
+                            else it.copy(slowed = true, slowSpeed = 85, reverb = 45)
+                        }
+                    }
+                }
+                ToggleRow("Slowed", "Velocidade e tom descem juntos · ${"%.2f".format(cfg.slowSpeed / 100f).replace('.', ',')}×", cfg.slowed) { on ->
+                    OndaSettings.updateLabs { it.copy(slowed = on) }
+                }
+                if (cfg.slowed) {
+                    Row(Modifier.padding(bottom = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        listOf(80, 85, 90, 95).forEach { v ->
+                            Chip("${"%.2f".format(v / 100f).replace('.', ',')}×", cfg.slowSpeed == v) { OndaSettings.updateLabs { it.copy(slowSpeed = v) } }
+                        }
+                    }
+                }
+                Box(Modifier.fillMaxWidth().height(1.dp).background(OndaColors.Line))
+                Text("Reverb", style = OndaType.Body, modifier = Modifier.padding(top = 12.dp))
+                Text(if (cfg.reverb == 0) "Desligado" else "${cfg.reverb}%", style = OndaType.Tiny, modifier = Modifier.padding(top = 2.dp))
+                Slider(
+                    value = cfg.reverb / 100f,
+                    onValueChange = { v -> OndaSettings.updateLabs { it.copy(reverb = (v * 100).roundToInt()) } },
+                    colors = SliderDefaults.colors(thumbColor = OndaColors.Text, activeTrackColor = OndaColors.Accent, inactiveTrackColor = OndaColors.Surface3),
+                )
+                Box(Modifier.fillMaxWidth().height(1.dp).background(OndaColors.Line))
+                ToggleRow("Surround 8D", "O som gira devagar em volta da cabeça. Use fone.", cfg.surround) { on ->
+                    OndaSettings.updateLabs { it.copy(surround = on) }
+                }
+            }
+        }
+
         val engine by com.interbus.ondaplayer.engine.OndaEngine.status.collectAsState()
         Card(Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 14.dp), padding = androidx.compose.foundation.layout.PaddingValues(horizontal = 16.dp, vertical = 4.dp)) {
             Column {
@@ -120,7 +161,7 @@ fun LabsScreen() {
                 if (engine.active) {
                     Text(
                         "Agora: FLAC ${engine.bitsPerSample}-bit · ${engine.sampleRate} Hz · ${engine.channels} canais · ${if (engine.floatOutput) "float 32" else "PCM 16"}",
-                        style = OndaType.Tiny.copy(color = OndaColors.Accent),
+                        style = OndaType.Tiny.copy(color = OndaColors.AccentOnBg),
                         modifier = Modifier.padding(bottom = 12.dp),
                     )
                 }

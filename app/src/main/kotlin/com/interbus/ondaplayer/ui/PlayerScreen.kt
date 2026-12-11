@@ -190,18 +190,19 @@ fun PlayerScreen(lib: Library?, open: Boolean = true, onClose: () -> Unit, onOpe
                     }
                 }
             } else if (landscape) {
-                // Deitado com letras: controles à esquerda, letra ocupando a direita.
-                Row(Modifier.fillMaxSize().then(SideInsets).statusBarsPadding().navigationBarsPadding().padding(horizontal = 20.dp)) {
+                // Deitado com letras: a letra entra no lugar da capa (esquerda) e os controles
+                // continuam à direita, no mesmo lugar do modo Player.
+                Row(Modifier.fillMaxSize().then(SideInsets).navigationBarsPadding().padding(horizontal = 20.dp)) {
+                    LyricsPanel(track, now.isPlaying, Modifier.weight(0.55f).fillMaxHeight().statusBarsPadding())
+                    Spacer(Modifier.width(24.dp))
                     Column(Modifier.weight(0.45f).fillMaxHeight()) {
-                        Spacer(Modifier.height(56.dp))
+                        TopBar(now, track, onClose, onOpenQueue)
                         CompactHeader(now, track, Modifier.then(closeDrag))
                         Spacer(Modifier.weight(1f))
                         Transport(now, compact = true)
                         Spacer(Modifier.height(8.dp))
                         BottomActions(lyricsOn = true, onLyrics = { lyricsOn = it }, onClose = onClose)
                     }
-                    Spacer(Modifier.width(24.dp))
-                    LyricsPanel(track, now.isPlaying, Modifier.weight(0.55f).fillMaxHeight())
                 }
             } else if (!showLyrics) {
                 // A capa fica com todo o espaço que sobra: nada de buraco entre os controles e a fila.
@@ -238,10 +239,8 @@ fun PlayerScreen(lib: Library?, open: Boolean = true, onClose: () -> Unit, onOpe
             }
         }
 
-        // Na horizontal sem letras, a barra de cima já está dentro da coluna da direita.
-        if (!landscape || lyricsOn) {
-            Box(if (landscape) Modifier.then(SideInsets).fillMaxWidth(0.45f) else Modifier) { TopBar(now, track, onClose, onOpenQueue) }
-        }
+        // Na horizontal, a barra de cima fica dentro da coluna da direita.
+        if (!landscape) TopBar(now, track, onClose, onOpenQueue)
     }
 }
 
@@ -250,10 +249,10 @@ private fun TopBar(now: NowPlaying, track: Track?, onClose: () -> Unit, onOpenQu
     Row(Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
         GlassCircle(OndaIcons.ChevronDown, "Fechar player", onClose)
         Column(Modifier.weight(1f).padding(horizontal = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            Text("TOCANDO DE", style = OndaType.Label.copy(color = Color(0xCCFFFFFF), fontSize = OndaType.Tiny.fontSize * 0.92f))
+            Text("TOCANDO DE", style = PlayerType.Label.copy(color = Color(0xCCFFFFFF), fontSize = PlayerType.Tiny.fontSize * 0.92f))
             Text(
                 Playback.origin.ifBlank { track?.album ?: "" },
-                style = OndaType.Button, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                style = PlayerType.Button, maxLines = 1, overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.padding(top = 2.dp),
             )
         }
@@ -280,11 +279,11 @@ private fun ColumnScope.TitleBlock(now: NowPlaying, track: Track?) {
             modifier = Modifier.weight(1f),
         ) { (_, title, artist) ->
         Column {
-            Text(title, style = OndaType.Title.copy(fontSize = OndaType.Title.fontSize * 1.3f), maxLines = 1, overflow = TextOverflow.Clip, modifier = Modifier.basicMarquee(iterations = Int.MAX_VALUE, initialDelayMillis = 1500, repeatDelayMillis = 1500, velocity = 40.dp))
+            Text(title, style = PlayerType.Title.copy(fontSize = PlayerType.Title.fontSize * 1.3f), maxLines = 1, overflow = TextOverflow.Clip, modifier = Modifier.basicMarquee(iterations = Int.MAX_VALUE, initialDelayMillis = 1500, repeatDelayMillis = 1500, velocity = 40.dp))
             Row(Modifier.padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     artist,
-                    style = OndaType.Body.copy(color = Warm, fontWeight = FontWeight.Normal),
+                    style = PlayerType.Body.copy(color = Warm, fontWeight = FontWeight.Normal),
                     maxLines = 1, overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f, fill = false).clickable { nav.open(Route.ArtistR(artist)) },
                 )
@@ -304,7 +303,7 @@ private fun LikeButton(now: NowPlaying, liked: Boolean) {
         { now.id?.let { UserStore.toggleFavorite(it) } },
         size = 48.dp, iconSize = 22.dp,
         background = Color(0x14FFFFFF),
-        tint = if (liked) OndaColors.Accent else OndaColors.Text,
+        tint = if (liked) DarkColors.Accent else DarkColors.Text,
     )
 }
 
@@ -320,7 +319,7 @@ private fun FormatText(track: Track?) {
     } else track.format
     Text(
         "·  $label",
-        style = OndaType.Numbers.copy(fontSize = 12.sp, color = WarmSoft),
+        style = PlayerType.Numbers.copy(fontSize = 12.sp, color = WarmSoft),
         maxLines = 1, softWrap = false,
         modifier = Modifier.padding(start = 6.dp),
     )
@@ -340,10 +339,10 @@ private fun FormatChip(track: Track?) {
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (engine.active && track.format == "FLAC") {
-            Box(Modifier.size(6.dp).clip(RoundedCornerShape(50)).background(OndaColors.Accent))
+            Box(Modifier.size(6.dp).clip(RoundedCornerShape(50)).background(DarkColors.Accent))
             Spacer(Modifier.size(6.dp))
         }
-        Text(label, style = OndaType.Tiny.copy(color = OndaColors.Text, fontWeight = FontWeight.SemiBold), maxLines = 1)
+        Text(label, style = PlayerType.Tiny.copy(color = DarkColors.Text, fontWeight = FontWeight.SemiBold), maxLines = 1)
     }
 }
 
@@ -354,9 +353,9 @@ private fun CompactHeader(now: NowPlaying, track: Track?, modifier: Modifier) {
     Row(modifier.fillMaxWidth().padding(bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
         Cover(now.albumId, Modifier.size(56.dp), RoundedCornerShape(14.dp), now.id ?: 0L)
         Column(Modifier.weight(1f).padding(start = 14.dp)) {
-            Text(now.title, style = OndaType.CardTitle, maxLines = 1, overflow = TextOverflow.Clip, modifier = Modifier.basicMarquee(iterations = Int.MAX_VALUE, initialDelayMillis = 1500, repeatDelayMillis = 1500, velocity = 40.dp))
+            Text(now.title, style = PlayerType.CardTitle, maxLines = 1, overflow = TextOverflow.Clip, modifier = Modifier.basicMarquee(iterations = Int.MAX_VALUE, initialDelayMillis = 1500, repeatDelayMillis = 1500, velocity = 40.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(now.artist, style = OndaType.Small.copy(color = Warm), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+                Text(now.artist, style = PlayerType.Small.copy(color = Warm), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
                 FormatChip(track)
             }
         }
@@ -394,9 +393,9 @@ private fun Transport(now: NowPlaying, compact: Boolean = false) {
             modifier = Modifier.padding(top = if (compact) 6.dp else 12.dp),
         )
         Row(Modifier.padding(top = 4.dp)) {
-            Text(formatDuration((shown * duration).toLong()), style = OndaType.Numbers.copy(color = WarmSoft))
+            Text(formatDuration((shown * duration).toLong()), style = PlayerType.Numbers.copy(color = WarmSoft))
             Spacer(Modifier.weight(1f))
-            Text("−" + formatDuration(duration - (shown * duration).toLong()), style = OndaType.Numbers.copy(color = WarmSoft))
+            Text("−" + formatDuration(duration - (shown * duration).toLong()), style = PlayerType.Numbers.copy(color = WarmSoft))
         }
         Row(
             Modifier.fillMaxWidth().padding(top = 8.dp),
@@ -405,21 +404,21 @@ private fun Transport(now: NowPlaying, compact: Boolean = false) {
         ) {
             CircleButton(
                 OndaIcons.Shuffle, "Aleatório", { Playback.toggleShuffle() }, size = 48.dp, iconSize = 22.dp,
-                background = Color.Transparent, border = false, tint = if (now.shuffle) OndaColors.Accent else Warm,
+                background = Color.Transparent, border = false, tint = if (now.shuffle) DarkColors.Accent else Warm,
             )
-            CircleButton(OndaIcons.Previous, "Anterior", { Playback.previous() }, size = 56.dp, iconSize = 30.dp, background = Color.Transparent, border = false)
+            CircleButton(OndaIcons.Previous, "Anterior", { Playback.previous() }, size = 56.dp, iconSize = 30.dp, background = Color.Transparent, border = false, tint = DarkColors.Text)
             CircleButton(
                 if (now.isPlaying) OndaIcons.Pause else OndaIcons.Play,
                 if (now.isPlaying) "Pausar" else "Tocar",
                 { Playback.toggle() },
-                size = if (compact) 64.dp else 80.dp, iconSize = if (compact) 26.dp else 30.dp, background = OndaColors.Text, tint = Color(0xFF140D0A), border = false,
+                size = if (compact) 64.dp else 80.dp, iconSize = if (compact) 26.dp else 30.dp, background = DarkColors.Text, tint = Color(0xFF140D0A), border = false,
             )
-            CircleButton(OndaIcons.Next, "Próxima", { Playback.next() }, size = 56.dp, iconSize = 30.dp, background = Color.Transparent, border = false)
+            CircleButton(OndaIcons.Next, "Próxima", { Playback.next() }, size = 56.dp, iconSize = 30.dp, background = Color.Transparent, border = false, tint = DarkColors.Text)
             CircleButton(
                 if (now.repeatMode == Player.REPEAT_MODE_ONE) OndaIcons.RepeatOne else OndaIcons.Repeat,
                 "Repetir", { Playback.cycleRepeat() }, size = 48.dp, iconSize = 22.dp,
                 background = Color.Transparent, border = false,
-                tint = if (now.repeatMode != Player.REPEAT_MODE_OFF) OndaColors.Accent else Warm,
+                tint = if (now.repeatMode != Player.REPEAT_MODE_OFF) DarkColors.Accent else Warm,
             )
         }
     }
@@ -445,8 +444,8 @@ private fun BottomActions(lyricsOn: Boolean, onLyrics: (Boolean) -> Unit, onClos
 
 @Composable
 private fun BottomAction(label: String, icon: ImageVector, modifier: Modifier, selected: Boolean = false, onClick: () -> Unit) {
-    val bg by androidx.compose.animation.animateColorAsState(if (selected) OndaColors.Accent else Color.Transparent, tween(180), label = "segBg")
-    val fg by androidx.compose.animation.animateColorAsState(if (selected) OndaColors.AccentInk else Color(0xE6FFFFFF), tween(180), label = "segFg")
+    val bg by androidx.compose.animation.animateColorAsState(if (selected) DarkColors.Accent else Color.Transparent, tween(180), label = "segBg")
+    val fg by androidx.compose.animation.animateColorAsState(if (selected) DarkColors.AccentInk else Color(0xE6FFFFFF), tween(180), label = "segFg")
     Row(
         modifier.height(44.dp).clip(RoundedCornerShape(22.dp))
             .background(bg)
@@ -454,8 +453,8 @@ private fun BottomAction(label: String, icon: ImageVector, modifier: Modifier, s
         horizontalArrangement = Arrangement.Center,
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(icon, null, Modifier.size(17.dp), tint = if (selected) OndaColors.AccentInk else if (label == "Labs") OndaColors.Accent else fg)
-        Text(label, style = OndaType.Button.copy(fontSize = 13.5.sp, color = fg), modifier = Modifier.padding(start = 7.dp))
+        Icon(icon, null, Modifier.size(17.dp), tint = if (selected) DarkColors.AccentInk else if (label == "Labs") DarkColors.Accent else fg)
+        Text(label, style = PlayerType.Button.copy(fontSize = 13.5.sp, color = fg), modifier = Modifier.padding(start = 7.dp))
     }
 }
 
@@ -474,32 +473,32 @@ private fun PlayerMoreMenu(track: Track?, artist: String, onClose: () -> Unit) {
     }
     Box {
         GlassCircle(OndaIcons.More, "Mais opções", { open = true })
-        DropdownMenu(open, { open = false; timerMenu = false }, containerColor = OndaColors.Surface2) {
+        DropdownMenu(open, { open = false; timerMenu = false }, containerColor = DarkColors.Surface2) {
             if (!timerMenu) {
                 DropdownMenuItem(
-                    text = { Text(if (sleepAt != null) "Timer · faltam ${(left / 60000) + 1} min" else "Timer para dormir", style = OndaType.Body) },
-                    leadingIcon = { Icon(OndaIcons.Timer, null, Modifier.size(18.dp), tint = if (sleepAt != null) OndaColors.Accent else OndaColors.Soft) },
+                    text = { Text(if (sleepAt != null) "Timer · faltam ${(left / 60000) + 1} min" else "Timer para dormir", style = PlayerType.Body) },
+                    leadingIcon = { Icon(OndaIcons.Timer, null, Modifier.size(18.dp), tint = if (sleepAt != null) DarkColors.Accent else DarkColors.Soft) },
                     onClick = { timerMenu = true },
                 )
                 if (track != null) {
                     DropdownMenuItem(
-                        text = { Text("Informações da música", style = OndaType.Body) },
-                        leadingIcon = { Icon(OndaIcons.Info, null, Modifier.size(18.dp), tint = OndaColors.Soft) },
+                        text = { Text("Informações da música", style = PlayerType.Body) },
+                        leadingIcon = { Icon(OndaIcons.Info, null, Modifier.size(18.dp), tint = DarkColors.Soft) },
                         onClick = {
                             open = false
                             nav.showInfo(track)
                         },
                     )
                 }
-                HorizontalDivider(color = OndaColors.Line)
+                HorizontalDivider(color = DarkColors.Line)
                 if (track != null) {
-                    DropdownMenuItem(text = { Text("Ir para o álbum", style = OndaType.Body) }, onClick = {
+                    DropdownMenuItem(text = { Text("Ir para o álbum", style = PlayerType.Body) }, onClick = {
                         open = false
                         onClose()
                         nav.open(Route.AlbumR(track.albumId))
                     })
                 }
-                DropdownMenuItem(text = { Text("Ir para o artista", style = OndaType.Body) }, onClick = {
+                DropdownMenuItem(text = { Text("Ir para o artista", style = PlayerType.Body) }, onClick = {
                     open = false
                     onClose()
                     nav.open(Route.ArtistR(artist))
@@ -508,14 +507,14 @@ private fun PlayerMoreMenu(track: Track?, artist: String, onClose: () -> Unit) {
                 val standard = OndaSettings.playback.collectAsState().value.defaultTimer
                 (listOf(standard) + listOf(15, 30, 45, 60, 90).filter { it != standard }).forEach { m ->
                     val label = if (m == standard) "Parar em $m min · padrão" else "Parar em $m min"
-                    DropdownMenuItem(text = { Text(label, style = OndaType.Body) }, onClick = {
+                    DropdownMenuItem(text = { Text(label, style = PlayerType.Body) }, onClick = {
                         OndaSettings.setSleepTimer(m)
                         open = false
                         timerMenu = false
                     })
                 }
                 if (sleepAt != null) {
-                    DropdownMenuItem(text = { Text("Cancelar timer", style = OndaType.Body.copy(color = OndaColors.Accent)) }, onClick = {
+                    DropdownMenuItem(text = { Text("Cancelar timer", style = PlayerType.Body.copy(color = DarkColors.Accent)) }, onClick = {
                         OndaSettings.setSleepTimer(null)
                         open = false
                         timerMenu = false

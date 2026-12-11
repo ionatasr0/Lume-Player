@@ -274,7 +274,7 @@ fun FoldersScreen(lib: Library, user: UserData) {
                                     Spacer(Modifier.width(4.dp))
                                 }
                                 Spacer(Modifier.weight(1f))
-                                Icon(OndaIcons.StarFilled, "Favoritada", Modifier.size(18.dp), tint = OndaColors.Accent)
+                                Icon(OndaIcons.StarFilled, "Favoritada", Modifier.size(18.dp), tint = OndaColors.AccentOnBg)
                             }
                             Column {
                                 Text(f.name, style = OndaType.Body, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -308,7 +308,7 @@ fun FoldersScreen(lib: Library, user: UserData) {
                     if (starred) "Tirar dos favoritos" else "Favoritar pasta",
                     { UserStore.toggleFolder(f.path) },
                     background = Color.Transparent, border = false,
-                    tint = if (starred) OndaColors.Accent else OndaColors.Soft,
+                    tint = if (starred) OndaColors.AccentOnBg else OndaColors.Soft,
                 )
             }
         }
@@ -450,7 +450,7 @@ fun PlaylistsScreen(lib: Library, user: UserData) {
                                 "top" -> OndaIcons.Wave
                                 else -> OndaIcons.Timer
                             }
-                            Icon(icon, null, Modifier.size(20.dp), tint = OndaColors.Accent)
+                            Icon(icon, null, Modifier.size(20.dp), tint = OndaColors.AccentOnBg)
                         }
                         Column(Modifier.padding(start = 12.dp)) {
                             Text(s.name, style = OndaType.Body.copy(fontSize = OndaType.Button.fontSize), maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -479,7 +479,7 @@ fun PlaylistsScreen(lib: Library, user: UserData) {
                         .padding(horizontal = 20.dp, vertical = 26.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
-                    Icon(OndaIcons.Playlist, null, Modifier.size(34.dp), tint = OndaColors.Accent)
+                    Icon(OndaIcons.Playlist, null, Modifier.size(34.dp), tint = OndaColors.AccentOnBg)
                     Text("Sua primeira playlist começa aqui", style = OndaType.CardTitle, modifier = Modifier.padding(top = 14.dp))
                     Text(
                         "Junte músicas de pastas diferentes num só lugar. Também dá pelo menu ⋮ de qualquer música.",
@@ -543,7 +543,7 @@ fun NameDialog(title: String, initial: String, onDismiss: () -> Unit, onConfirm:
         containerColor = OndaColors.Surface2,
         title = { Text(title, style = OndaType.CardTitle) },
         text = { OutlinedTextField(value = name, onValueChange = { name = it }, singleLine = true, label = { Text("Nome") }) },
-        confirmButton = { TextButton(onClick = { onConfirm(name) }) { Text("Salvar", color = OndaColors.Accent) } },
+        confirmButton = { TextButton(onClick = { onConfirm(name) }) { Text("Salvar", color = OndaColors.AccentOnBg) } },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Cancelar", color = OndaColors.Soft) } },
     )
 }

@@ -54,14 +54,14 @@ fun QueueScreen(lib: Library?, onClose: () -> Unit) {
     var dragging by remember { mutableStateOf(false) }
     var dropHot by remember { mutableStateOf(false) }
 
-    Box(Modifier.fillMaxSize().background(OndaColors.Bg)) {
+    Box(Modifier.fillMaxSize().background(DarkColors.Bg)) {
         BlurredBackdrop(now.albumId, now.id ?: 0L, Modifier.fillMaxSize(), radius = 110.dp, alpha = 0.7f)
-        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0f to Color(0x990B0B0A), 0.4f to Color(0xE60B0B0A), 1f to OndaColors.Bg)))
+        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0f to Color(0x990B0B0A), 0.4f to Color(0xE60B0B0A), 1f to DarkColors.Bg)))
 
         Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(horizontal = 16.dp)) {
             Row(Modifier.fillMaxWidth().padding(top = 10.dp, bottom = 14.dp).height(44.dp), verticalAlignment = Alignment.CenterVertically) {
                 GlassCircle(OndaIcons.ChevronDown, "Voltar ao player", onClose)
-                Text("Fila", style = OndaType.Title.copy(fontSize = 26.sp), modifier = Modifier.weight(1f), textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+                Text("Fila", style = PlayerType.Title.copy(fontSize = 26.sp), modifier = Modifier.weight(1f), textAlign = androidx.compose.ui.text.style.TextAlign.Center)
                 Box(
                     Modifier.height(44.dp).clip(RoundedCornerShape(22.dp)).background(Color(0x14FFFFFF))
                         .border(1.dp, Color(0x1AFFFFFF), RoundedCornerShape(22.dp))
@@ -69,14 +69,14 @@ fun QueueScreen(lib: Library?, onClose: () -> Unit) {
                         .padding(horizontal = 16.dp),
                     contentAlignment = Alignment.Center,
                 ) {
-                    Text("Limpar", style = OndaType.Button.copy(fontSize = OndaType.Small.fontSize, color = if (order.isNotEmpty()) OndaColors.Text else OndaColors.Faint))
+                    Text("Limpar", style = PlayerType.Button.copy(fontSize = PlayerType.Small.fontSize, color = if (order.isNotEmpty()) DarkColors.Text else DarkColors.Faint))
                 }
             }
 
             // Tocando agora. Também é alvo de soltar: arrastar uma música da fila até aqui toca ela na hora.
-            val cardBg by androidx.compose.animation.animateColorAsState(if (dropHot) OndaColors.Accent.copy(alpha = 0.16f) else Color(0x1FFFFFFF), label = "nowBg")
+            val cardBg by androidx.compose.animation.animateColorAsState(if (dropHot) DarkColors.Accent.copy(alpha = 0.16f) else Color(0x1FFFFFFF), label = "nowBg")
             val cardLine by androidx.compose.animation.animateColorAsState(
-                when { dropHot -> OndaColors.Accent; dragging -> Color(0x40FFFFFF); else -> Color.Transparent }, label = "nowLine",
+                when { dropHot -> DarkColors.Accent; dragging -> Color(0x40FFFFFF); else -> Color.Transparent }, label = "nowLine",
             )
             val cardScale by androidx.compose.animation.core.animateFloatAsState(if (dropHot) 1.02f else 1f, label = "nowScale")
             Row(
@@ -91,24 +91,24 @@ fun QueueScreen(lib: Library?, onClose: () -> Unit) {
                 Column(Modifier.weight(1f).padding(start = 14.dp)) {
                     Text(
                         when { dropHot -> "SOLTE PRA TOCAR AGORA"; dragging -> "ARRASTE PRA CÁ PRA TOCAR"; else -> "TOCANDO AGORA" },
-                        style = OndaType.Label.copy(fontSize = OndaType.Tiny.fontSize * 0.92f, color = if (dropHot || !dragging) OndaColors.Accent else Color(0xC7FFFFFF)),
+                        style = PlayerType.Label.copy(fontSize = PlayerType.Tiny.fontSize * 0.92f, color = if (dropHot || !dragging) DarkColors.Accent else Color(0xC7FFFFFF)),
                     )
-                    Text(now.title, style = OndaType.CardTitle, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                    Text(now.artist, style = OndaType.Small.copy(color = Color(0xC7FFFFFF)), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(now.title, style = PlayerType.CardTitle, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    Text(now.artist, style = PlayerType.Small.copy(color = Color(0xC7FFFFFF)), maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
-                Icon(if (now.isPlaying) OndaIcons.Wave else OndaIcons.Pause, null, Modifier.size(20.dp), tint = OndaColors.Accent)
+                Icon(if (now.isPlaying) OndaIcons.Wave else OndaIcons.Pause, null, Modifier.size(20.dp), tint = DarkColors.Accent)
             }
 
             // A seguir
             Row(Modifier.fillMaxWidth().padding(top = 18.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
-                    Text("A seguir", style = OndaType.Title.copy(fontSize = 21.sp))
+                    Text("A seguir", style = PlayerType.Title.copy(fontSize = 21.sp))
                     val meta = listOfNotNull(
                         Playback.origin.takeIf { it.isNotBlank() }?.let { "de $it" },
                         plural(order.size, "faixa", "faixas"),
                         totalMs.takeIf { it > 0 }?.let { formatLong(it) },
                     ).joinToString(" · ")
-                    Text(meta, style = OndaType.Tiny, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(meta, style = PlayerType.Tiny, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
                 QueueToggle(OndaIcons.Shuffle, "Aleatório", now.shuffle) { Playback.toggleShuffle() }
                 Spacer(Modifier.width(8.dp))
@@ -119,13 +119,13 @@ fun QueueScreen(lib: Library?, onClose: () -> Unit) {
                 ) { Playback.cycleRepeat() }
             }
             if (order.size > 1) {
-                Text("Segure ⠿ e arraste para mudar a ordem, ou até Tocando agora para tocar na hora. Toque longo: tocar a seguir.", style = OndaType.Tiny, modifier = Modifier.padding(bottom = 6.dp))
+                Text("Segure ⠿ e arraste para mudar a ordem, ou até Tocando agora para tocar na hora. Toque longo: tocar a seguir.", style = PlayerType.Tiny, modifier = Modifier.padding(bottom = 6.dp))
             }
 
             if (order.isEmpty()) {
                 Text(
                     "A fila está vazia. Use “Tocar a seguir” ou “Adicionar à fila” no menu ⋮ de qualquer música.",
-                    style = OndaType.Small, modifier = Modifier.padding(vertical = 24.dp),
+                    style = PlayerType.Small, modifier = Modifier.padding(vertical = 24.dp),
                 )
             }
 
@@ -162,7 +162,7 @@ internal fun QueueRow(
             .fillMaxWidth()
             .height(height)
             .clip(RoundedCornerShape(16.dp))
-            .background(if (dragging) OndaColors.Surface2 else Color.Transparent)
+            .background(if (dragging) DarkColors.Surface2 else Color.Transparent)
             .padding(start = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -176,15 +176,15 @@ internal fun QueueRow(
         ) {
             Cover(entry.albumId, Modifier.size(48.dp), RoundedCornerShape(12.dp), entry.id ?: 0L)
             Column(Modifier.weight(1f).padding(start = 12.dp)) {
-                Text(entry.title, style = OndaType.Body, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text(entry.artist, style = OndaType.Tiny, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(entry.title, style = PlayerType.Body, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(entry.artist, style = PlayerType.Tiny, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
-            if (current) Icon(OndaIcons.Wave, "Música atual", Modifier.size(18.dp), tint = OndaColors.Accent)
+            if (current) Icon(OndaIcons.Wave, "Música atual", Modifier.size(18.dp), tint = DarkColors.Accent)
         }
-        if (showRemove) CircleButton(OndaIcons.Close, "Tirar da fila", onRemove, background = Color.Transparent, border = false, tint = OndaColors.Muted, iconSize = 16.dp)
+        if (showRemove) CircleButton(OndaIcons.Close, "Tirar da fila", onRemove, background = Color.Transparent, border = false, tint = DarkColors.Muted, iconSize = 16.dp)
         if (showHandle) {
             Box(handle.size(44.dp), contentAlignment = Alignment.Center) {
-                Icon(OndaIcons.Grip, "Segure e arraste para mudar a ordem", Modifier.size(18.dp), tint = OndaColors.Soft)
+                Icon(OndaIcons.Grip, "Segure e arraste para mudar a ordem", Modifier.size(18.dp), tint = DarkColors.Soft)
             }
         }
     }
@@ -195,7 +195,7 @@ private fun QueueToggle(icon: androidx.compose.ui.graphics.vector.ImageVector, l
     CircleButton(
         icon, label, onClick,
         size = 40.dp, iconSize = 18.dp,
-        background = if (on) OndaColors.Accent.copy(alpha = 0.18f) else Color(0x14FFFFFF),
-        tint = if (on) OndaColors.Accent else OndaColors.Soft,
+        background = if (on) DarkColors.Accent.copy(alpha = 0.18f) else Color(0x14FFFFFF),
+        tint = if (on) DarkColors.Accent else DarkColors.Soft,
     )
 }

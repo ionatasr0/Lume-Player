@@ -168,7 +168,7 @@ private fun ConfirmDialog(title: String, text: String, confirm: String, onConfir
         containerColor = OndaColors.Surface2,
         title = { Text(title, style = OndaType.CardTitle) },
         text = { Text(text, style = OndaType.Small) },
-        confirmButton = { TextButton(onClick = { onDismiss(); onConfirm() }) { Text(confirm, style = OndaType.Button.copy(color = OndaColors.Accent)) } },
+        confirmButton = { TextButton(onClick = { onDismiss(); onConfirm() }) { Text(confirm, style = OndaType.Button.copy(color = OndaColors.AccentOnBg)) } },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Cancelar", style = OndaType.Button) } },
     )
 }
@@ -207,7 +207,7 @@ private fun FolderListRow(name: String, path: String, onRemove: () -> Unit) {
         Modifier.fillMaxWidth().heightIn(min = 60.dp).padding(start = 16.dp, end = 6.dp, top = 8.dp, bottom = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(OndaIcons.Folder, null, Modifier.size(20.dp), tint = OndaColors.Accent)
+        Icon(OndaIcons.Folder, null, Modifier.size(20.dp), tint = OndaColors.AccentOnBg)
         Column(Modifier.weight(1f).padding(start = 12.dp)) {
             Text(name, style = OndaType.Body)
             Text(path, style = OndaType.Tiny)
@@ -268,7 +268,7 @@ private fun AppearancePage() {
                 }
             }
         }
-        Note("Muda o fundo e os cartões. O verde de destaque e o texto continuam iguais.")
+        Note("Muda o fundo, os cartões e o texto. O player, as letras e a fila continuam escuros, por cima da capa.")
 
         GroupLabel("Blur da capa")
         ChoiceChips(BlurLevel.entries, cfg.blur, { it.label }) { b -> OndaSettings.updateAppearance { it.copy(blur = b) } }
@@ -559,7 +559,7 @@ private fun VaultPage() {
                     .background(OndaColors.Surface).border(1.dp, OndaColors.Line, RoundedCornerShape(24.dp)).padding(20.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                Icon(OndaIcons.Lock, null, Modifier.size(36.dp), tint = OndaColors.Accent)
+                Icon(OndaIcons.Lock, null, Modifier.size(36.dp), tint = OndaColors.AccentOnBg)
                 Text("Trancado", style = OndaType.CardTitle, modifier = Modifier.padding(top = 10.dp))
                 Text(
                     if (lib.vault.isEmpty()) "Abra para escolher as pastas protegidas." else plural(lib.vault.size, "pasta protegida", "pastas protegidas"),

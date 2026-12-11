@@ -37,6 +37,13 @@ data class LabsConfig(
     val skipSilence: Boolean = false,
     /** Motor Onda: FLAC decodificado em Kotlin e entregue ao AudioTrack (24 bits em float). */
     val engine: Boolean = true,
+    /** Slowed: velocidade e tom juntos, em % (ex.: 85 = 0,85×). */
+    val slowed: Boolean = false,
+    val slowSpeed: Int = 85,
+    /** Reverb, 0 a 100. */
+    val reverb: Int = 0,
+    /** Surround 8D: o som gira em volta da cabeça. */
+    val surround: Boolean = false,
 ) {
     /** Ganho em dB numa frequência qualquer, interpolado em escala logarítmica. */
     fun gainAt(hz: Float): Float {
@@ -178,6 +185,10 @@ object OndaSettings {
             fadeSeconds = prefs.getInt("fade_seconds", 6),
             skipSilence = prefs.getBoolean("skip_silence", false),
             engine = prefs.getBoolean("engine", true),
+            slowed = prefs.getBoolean("fx_slowed", false),
+            slowSpeed = prefs.getInt("fx_slow_speed", 85),
+            reverb = prefs.getInt("fx_reverb", 0),
+            surround = prefs.getBoolean("fx_surround", false),
         )
         val order = prefs.getString("tabs_order", null)?.split(',')?.mapNotNull { OndaTab.fromKey(it) }
             ?.takeIf { it.toSet() == OndaTab.entries.toSet() } ?: OndaTab.entries.toList()
@@ -288,6 +299,10 @@ object OndaSettings {
             .putInt("fade_seconds", next.fadeSeconds)
             .putBoolean("skip_silence", next.skipSilence)
             .putBoolean("engine", next.engine)
+            .putBoolean("fx_slowed", next.slowed)
+            .putInt("fx_slow_speed", next.slowSpeed)
+            .putInt("fx_reverb", next.reverb)
+            .putBoolean("fx_surround", next.surround)
             .apply()
     }
 

@@ -71,7 +71,9 @@ fun CollectionScreen(
         BlurredBackdrop(albumId, trackId, Modifier.fillMaxSize(), alpha = 0.85f)
         Box(
             Modifier.fillMaxSize().background(
-                Brush.verticalGradient(
+                if (OndaColors.isLight) Brush.verticalGradient(
+                    0f to OndaColors.Bg.copy(alpha = 0.15f), 0.45f to OndaColors.Bg.copy(alpha = 0.6f), 0.8f to OndaColors.Bg.copy(alpha = 0.95f), 1f to OndaColors.Bg,
+                ) else Brush.verticalGradient(
                     0f to Color(0x1A0C0806), 0.45f to Color(0x8C0C0806), 0.8f to Color(0xF20B0B0A), 1f to OndaColors.Bg,
                 ),
             ),
@@ -92,11 +94,11 @@ fun CollectionScreen(
                         if (link != null) {
                             Text(
                                 link,
-                                style = OndaType.Body.copy(color = Color(0xFFF6CFA0), fontWeight = androidx.compose.ui.text.font.FontWeight.Medium, textDecoration = if (onLink != null) TextDecoration.Underline else null),
+                                style = OndaType.Body.copy(color = if (OndaColors.isLight) Color(0xFF9A5A14) else Color(0xFFF6CFA0), fontWeight = androidx.compose.ui.text.font.FontWeight.Medium, textDecoration = if (onLink != null) TextDecoration.Underline else null),
                                 modifier = Modifier.padding(top = 10.dp).then(if (onLink != null) Modifier.clickable(onClick = onLink) else Modifier),
                             )
                         }
-                        Text(meta, style = OndaType.Small.copy(color = Color(0xB8F4F3EE)), modifier = Modifier.padding(top = 8.dp), textAlign = TextAlign.Center)
+                        Text(meta, style = OndaType.Small.copy(color = if (OndaColors.isLight) OndaColors.Soft else Color(0xB8F4F3EE)), modifier = Modifier.padding(top = 8.dp), textAlign = TextAlign.Center)
                     }
                 }
             }

@@ -141,10 +141,12 @@ class OndaFlacRenderer(handler: Handler?, listener: AudioRendererEventListener?,
 @OptIn(UnstableApi::class)
 class OndaRenderersFactory(context: Context) : DefaultRenderersFactory(context) {
     override fun buildAudioSink(context: Context, enableFloatOutput: Boolean, enableAudioOutputPlaybackParams: Boolean): AudioSink? =
-        DefaultAudioSink.Builder(context)
-            .setEnableFloatOutput(true)
-            .setEnableAudioOutputPlaybackParameters(enableAudioOutputPlaybackParams)
-            .build()
+        OndaFxSink(
+            DefaultAudioSink.Builder(context)
+                .setEnableFloatOutput(true)
+                .setEnableAudioOutputPlaybackParameters(enableAudioOutputPlaybackParams)
+                .build(),
+        )
 
     override fun buildAudioRenderers(
         context: Context,

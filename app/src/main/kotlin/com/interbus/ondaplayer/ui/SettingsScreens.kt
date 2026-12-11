@@ -308,7 +308,7 @@ fun LyricsSettingsScreen() {
                 )
                 Text(
                     "Permitir",
-                    style = OndaType.Button.copy(color = OndaColors.Accent),
+                    style = OndaType.Button.copy(color = OndaColors.AccentOnBg),
                     modifier = Modifier.clip(RoundedCornerShape(50)).clickable(role = Role.Button) {
                         OndaSettings.setNetworkAllowed(true)
                     }.padding(horizontal = 12.dp, vertical = 12.dp),
@@ -332,7 +332,7 @@ fun LyricsSettingsScreen() {
                     }
                 },
                 modifier = Modifier.padding(start = 20.dp, top = 14.dp),
-                background = Color(0x26FFFFFF), content = OndaColors.Text, height = 46.dp,
+                background = OndaColors.Surface3, content = OndaColors.Text, height = 46.dp,
             )
         }
         Spacer(Modifier.height(140.dp))
@@ -351,7 +351,7 @@ private fun LyricsPreview(cfg: LyricsConfig, modifier: Modifier = Modifier) {
                 !karaoke -> SpanStyle(color = OndaColors.Text)
                 i < 4 -> SpanStyle(color = OndaColors.Text)
                 i == 4 -> SpanStyle(
-                    color = OndaColors.Accent,
+                    color = OndaColors.AccentOnBg,
                     shadow = if (cfg.glow) Shadow(OndaColors.Accent.copy(alpha = 0.55f), Offset.Zero, 22f) else null,
                 )
                 else -> SpanStyle(color = OndaColors.Text.copy(alpha = 0.42f))
@@ -369,7 +369,7 @@ private fun LyricsPreview(cfg: LyricsConfig, modifier: Modifier = Modifier) {
                 karaoke -> "PALAVRA POR PALAVRA"
                 else -> "LINHA POR LINHA"
             },
-            style = OndaType.Label.copy(color = OndaColors.Accent),
+            style = OndaType.Label.copy(color = OndaColors.AccentOnBg),
         )
         Text(
             text,

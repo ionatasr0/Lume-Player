@@ -208,7 +208,7 @@ fun TrackInfoSheet(track: Track, onDismiss: () -> Unit) {
 
             Text(
                 if (more) "Menos detalhes" else "Mais detalhes",
-                style = OndaType.Body.copy(color = OndaColors.Accent),
+                style = OndaType.Body.copy(color = OndaColors.AccentOnBg),
                 modifier = Modifier.clip(RoundedCornerShape(8.dp)).clickable { more = !more }.padding(vertical = 6.dp),
             )
             AnimatedVisibility(more) {

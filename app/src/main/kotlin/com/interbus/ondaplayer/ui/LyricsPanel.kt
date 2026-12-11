@@ -106,7 +106,7 @@ fun LyricsPanel(track: Track?, isPlaying: Boolean, modifier: Modifier = Modifier
     val l = lyrics
     Box(modifier, contentAlignment = Alignment.Center) {
         when {
-            l == null && loading -> CircularProgressIndicator(color = OndaColors.Text.copy(alpha = 0.6f), strokeWidth = 2.dp)
+            l == null && loading -> CircularProgressIndicator(color = DarkColors.Text.copy(alpha = 0.6f), strokeWidth = 2.dp)
             l == null -> NoLyrics(
                 cfg = cfg,
                 network = network,
@@ -119,13 +119,13 @@ fun LyricsPanel(track: Track?, isPlaying: Boolean, modifier: Modifier = Modifier
             else -> Column(Modifier.fillMaxSize().fadeEdges().verticalScroll(rememberScrollState()).padding(vertical = 40.dp)) {
                 Text(
                     l.plain,
-                    style = OndaType.Title.copy(
+                    style = PlayerType.Title.copy(
                         fontSize = (cfg.textSize.sp - 2f).sp,
                         lineHeight = ((cfg.textSize.sp - 2f) * 1.45f).sp,
-                        color = OndaColors.Text.copy(alpha = 0.92f),
+                        color = DarkColors.Text.copy(alpha = 0.92f),
                     ),
                 )
-                Text(l.source, style = OndaType.Tiny.copy(color = Color(0x99FFFFFF)), modifier = Modifier.padding(top = 20.dp))
+                Text(l.source, style = PlayerType.Tiny.copy(color = Color(0x99FFFFFF)), modifier = Modifier.padding(top = 20.dp))
             }
         }
     }
@@ -170,20 +170,20 @@ private fun SyncedLyrics(l: Lyrics, isPlaying: Boolean, cfg: LyricsConfig, modif
             itemsIndexed(lines) { i, line ->
                 val isActive = i == active
                 val color by animateColorAsState(
-                    OndaColors.Text.copy(alpha = if (isActive) 1f else if (i < active) 0.38f else 0.5f),
+                    DarkColors.Text.copy(alpha = if (isActive) 1f else if (i < active) 0.38f else 0.5f),
                     animationSpec = androidx.compose.animation.core.tween(260),
                     label = "c",
                 )
                 // Só a linha atual lê a palavra atual: as outras não recompõem a cada palavra.
                 val karaoke = isActive && wordMode && line.words.isNotEmpty()
-                val lineStyle = OndaType.Title.copy(
+                val lineStyle = PlayerType.Title.copy(
                     fontSize = fontSp.sp,
                     lineHeight = (fontSp * 1.34f).sp,
                     letterSpacing = (-0.01).em,
                     color = color,
                     fontWeight = FontWeight.Bold,
                     // Linha atual brilha de leve mesmo sem tempo por palavra.
-                    shadow = if (isActive && cfg.glow && !karaoke) Shadow(OndaColors.Text.copy(alpha = 0.35f), Offset.Zero, 18f) else null,
+                    shadow = if (isActive && cfg.glow && !karaoke) Shadow(DarkColors.Text.copy(alpha = 0.35f), Offset.Zero, 18f) else null,
                 )
                 // Foco por distância: a linha atual fica nítida e as outras desfocam aos poucos.
                 // Só no Android 12+ e fora do modo leve; nos outros casos vale só a cor mais apagada.
@@ -236,7 +236,7 @@ private fun NoLyrics(
 ) {
     val askOnline = cfg.useOnline && !network
     Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.padding(horizontal = 12.dp)) {
-        Text("Sem letra para esta música", style = OndaType.CardTitle, textAlign = TextAlign.Center)
+        Text("Sem letra para esta música", style = PlayerType.CardTitle, textAlign = TextAlign.Center)
         Text(
             when {
                 askOnline -> "O Onda pode buscar a letra online (Better Lyrics e LRCLIB). Para isso, permita o acesso à rede — só as letras usam a internet."
@@ -245,19 +245,19 @@ private fun NoLyrics(
                     "Para ler os .lrc, autorize a pasta das suas músicas uma vez."
                 else -> "Coloque um .lrc com o mesmo nome ao lado da música, ou escolha o arquivo."
             },
-            style = OndaType.Small.copy(color = Color(0xCCFFFFFF)),
+            style = PlayerType.Small.copy(color = Color(0xCCFFFFFF)),
             textAlign = TextAlign.Center,
             modifier = Modifier.padding(top = 8.dp),
         )
         Column(Modifier.padding(top = 18.dp), verticalArrangement = Arrangement.spacedBy(10.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            if (askOnline) PillButton("Permitir busca online", null, onAllowOnline, background = OndaColors.Accent, content = OndaColors.AccentInk, height = 46.dp)
+            if (askOnline) PillButton("Permitir busca online", null, onAllowOnline, background = DarkColors.Accent, content = DarkColors.AccentInk, height = 46.dp)
             if (canAuthorize) PillButton(
                 "Autorizar pasta de músicas", null, onPickFolder,
-                background = if (askOnline) Color(0x26FFFFFF) else OndaColors.Text,
-                content = if (askOnline) OndaColors.Text else OndaColors.Bg,
+                background = if (askOnline) Color(0x26FFFFFF) else DarkColors.Text,
+                content = if (askOnline) DarkColors.Text else DarkColors.Bg,
                 height = 46.dp,
             )
-            PillButton("Escolher arquivo .lrc", null, onPickFile, background = Color(0x26FFFFFF), content = OndaColors.Text, height = 46.dp)
+            PillButton("Escolher arquivo .lrc", null, onPickFile, background = Color(0x26FFFFFF), content = DarkColors.Text, height = 46.dp)
         }
     }
 }

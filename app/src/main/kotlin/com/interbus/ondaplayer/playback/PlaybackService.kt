@@ -235,9 +235,29 @@ class PlaybackService : MediaSessionService() {
         ResumeStore.save(this, ids, player.currentMediaItemIndex, player.currentPosition, player.shuffleModeEnabled)
     }
 
+    /** Slowed (velocidade + tom), reverb e surround 8D. */
+    private fun applyFx(cfg: LabsConfig) {
+        com.interbus.ondaplayer.engine.OndaFx.reverb = cfg.reverb / 100f
+        com.interbus.ondaplayer.engine.OndaFx.surround = cfg.surround
+        com.interbus.ondaplayer.engine.OndaFx.forceInt16 = cfg.slowed
+        val speed = if (cfg.slowed) (cfg.slowSpeed / 100f).coerceIn(0.5f, 1f) else 1f
+        if (player.playbackParameters.speed != speed || player.playbackParameters.pitch != speed) {
+            player.playbackParameters = androidx.media3.common.PlaybackParameters(speed, speed)
+        }
+        // Música em 24 bits tocando: reabre no mesmo ponto para o slowed valer (ou para voltar ao float).
+        if (com.interbus.ondaplayer.engine.OndaFx.needsReconfigure() && player.mediaItemCount > 0) {
+            val idx = player.currentMediaItemIndex
+            val pos = player.currentPosition
+            player.stop()
+            player.prepare()
+            player.seekTo(idx, pos)
+        }
+    }
+
     private fun apply(cfg: LabsConfig) {
         OndaEngine.enabled = cfg.engine
         player.skipSilenceEnabled = cfg.skipSilence
+        applyFx(cfg)
         equalizer?.let { eq ->
             runCatching {
                 eq.setEnabled(cfg.eqEnabled)
