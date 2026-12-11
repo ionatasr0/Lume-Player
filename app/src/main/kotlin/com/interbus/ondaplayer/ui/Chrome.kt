@@ -1,6 +1,7 @@
 @file:OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 package com.interbus.ondaplayer.ui
 
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.foundation.basicMarquee
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateContentSize
@@ -76,19 +77,31 @@ fun OndaDock(
     onSelect: (OndaTab) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    Column(
-        modifier
-            .fillMaxWidth()
-            .background(OndaColors.Dock)
-            .drawTopLine()
-            .navigationBarsPadding(),
-    ) {
+    Column(modifier.fillMaxWidth()) {
+        // Sem miniplayer, só um degradê curto para a lista sumir suave atrás das abas.
+        if (!showMini && showTabs) {
+            Box(Modifier.fillMaxWidth().height(28.dp).background(Brush.verticalGradient(0f to Color.Transparent, 1f to OndaColors.Dock)))
+        }
         AnimatedVisibility(
             visible = showMini,
             enter = androidx.compose.animation.expandVertically(OndaMotion.soft()) + fadeIn(tween(220)),
             exit = androidx.compose.animation.shrinkVertically(tween(200)) + fadeOut(tween(140)),
-        ) { MiniPlayer() }
-        if (showTabs) DockTabs(tabs, selected, onSelect)
+        ) {
+            // O miniplayer flutua: um cartão solto, com margem e sombra, sobre um degradê.
+            Box(
+                Modifier
+                    .fillMaxWidth()
+                    .background(Brush.verticalGradient(0f to Color.Transparent, 1f to Color(0xD90A0A0A)))
+                    .then(if (showTabs) Modifier else Modifier.navigationBarsPadding())
+                    .then(SideInsets)
+                    .padding(start = 12.dp, end = 12.dp, top = 14.dp, bottom = 10.dp),
+            ) { MiniPlayer() }
+        }
+        if (showTabs) {
+            Box(
+                Modifier.fillMaxWidth().background(OndaColors.Dock).drawTopLine().navigationBarsPadding().then(SideInsets),
+            ) { DockTabs(tabs, selected, onSelect) }
+        }
     }
 }
 
@@ -142,16 +155,22 @@ fun MiniPlayer(modifier: Modifier = Modifier, subtitle: String? = null) {
             delay(500)
         }
     }
+    val shape = RoundedCornerShape(22.dp)
     Box(
         modifier
             .fillMaxWidth()
-            .height(66.dp)
+            .height(64.dp)
+            .shadow(18.dp, shape, ambientColor = Color.Black, spotColor = Color.Black)
+            .clip(shape)
+            .background(Color(0xF21C1C1B))
+            .border(1.dp, OndaColors.Line, shape)
             .clickable(onClickLabel = "Abrir o player") { nav.openPlayer() },
     ) {
-        Box(Modifier.fillMaxWidth().height(2.dp).background(Color(0x14FFFFFF))) {
+        // Progresso: um fio na base do cartão.
+        Box(Modifier.align(Alignment.BottomStart).padding(horizontal = 18.dp).fillMaxWidth().height(2.dp).clip(RoundedCornerShape(1.dp)).background(Color(0x14FFFFFF))) {
             Box(Modifier.fillMaxWidth(progress.coerceIn(0f, 1f)).height(2.dp).background(OndaColors.Accent))
         }
-        Row(Modifier.fillMaxHeight().padding(start = 14.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.fillMaxHeight().padding(start = 10.dp, end = 6.dp), verticalAlignment = Alignment.CenterVertically) {
             androidx.compose.animation.AnimatedContent(
                 targetState = now,
                 contentKey = { it.id },

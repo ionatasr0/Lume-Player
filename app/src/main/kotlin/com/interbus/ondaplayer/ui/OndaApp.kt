@@ -1,5 +1,10 @@
 package com.interbus.ondaplayer.ui
 
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.displayCutout
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.union
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
@@ -128,9 +133,9 @@ fun OndaApp(onRequestPermission: () -> Unit) {
     val showNav = top !is Route.Labs && top !is Route.NavSettings && top !is Route.Search &&
         top !is Route.Settings && top !is Route.LyricsSettings && top !is Route.SettingsPage
     val bottomSpace = when {
-        showNav && hasMusic -> 160.dp
+        showNav && hasMusic -> 176.dp
         showNav -> 100.dp
-        hasMusic -> 100.dp
+        hasMusic -> 110.dp
         else -> 32.dp
     }
 
@@ -162,7 +167,7 @@ fun OndaApp(onRequestPermission: () -> Unit) {
                             }.apply { targetContentZIndex = if (to is ScreenEntry) 1f else 0f }
                         },
                         label = "screen",
-                        modifier = Modifier.fillMaxSize(),
+                        modifier = Modifier.fillMaxSize().then(SideInsets),
                     ) { entry ->
                         val route = entry as? ScreenEntry
                         screenState.SaveableStateProvider(route?.id ?: (entry as OndaTab).name) {
@@ -193,7 +198,6 @@ fun OndaApp(onRequestPermission: () -> Unit) {
             // Um degradê curto em cima dela para a lista sumir suave ao passar por trás.
             Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth()) {
                 if (showNav || hasMusic) {
-                    Box(Modifier.fillMaxWidth().height(28.dp).background(Brush.verticalGradient(0f to Color.Transparent, 1f to OndaColors.Dock)))
                     OndaDock(
                     tabs = tabsCfg.visible,
                     selected = if (top == null) tab else null,
@@ -213,7 +217,13 @@ fun OndaApp(onRequestPermission: () -> Unit) {
                     scaleIn(spring(dampingRatio = 0.88f, stiffness = 260f), initialScale = 0.96f),
                 exit = slideOutVertically(spring(dampingRatio = 1f, stiffness = 380f)) { it } + fadeOut(tween(260)),
             ) {
-                PlayerScreen((libState as? LibraryState.Ready)?.library, onClose = { playerOpen = false }, onOpenQueue = { queueOpen = true })
+                // "open" diz se o player está entrando ou saindo: se ele for reaberto no meio da
+                // saída (toque no miniplayer), a tela volta para o lugar em vez de ficar fora dela.
+                PlayerScreen(
+                    (libState as? LibraryState.Ready)?.library,
+                    open = transition.targetState == androidx.compose.animation.EnterExitState.Visible,
+                    onClose = { playerOpen = false }, onOpenQueue = { queueOpen = true },
+                )
             }
 
             AnimatedVisibility(
@@ -221,7 +231,9 @@ fun OndaApp(onRequestPermission: () -> Unit) {
                 enter = slideInVertically(spring(dampingRatio = 0.88f, stiffness = 300f)) { it } + fadeIn(tween(220)),
                 exit = slideOutVertically(spring(dampingRatio = 1f, stiffness = 400f)) { it } + fadeOut(tween(220)),
             ) {
-                QueueScreen((libState as? LibraryState.Ready)?.library) { queueOpen = false }
+                Box(Modifier.fillMaxSize().background(OndaColors.Bg).then(SideInsets)) {
+                    QueueScreen((libState as? LibraryState.Ready)?.library) { queueOpen = false }
+                }
             }
 
             infoTrack?.let { t -> TrackInfoSheet(t) { infoTrack = null } }
@@ -247,3 +259,7 @@ private fun PermissionScreen(onRequest: () -> Unit) {
         PillButton("Permitir acesso às músicas", null, onRequest, Modifier.padding(top = 28.dp), background = OndaColors.Accent, content = OndaColors.AccentInk)
     }
 }
+
+/** Na horizontal, os botões do sistema e o recorte da câmera ficam do lado: o conteúdo desvia deles. */
+val SideInsets: Modifier
+    @Composable get() = Modifier.windowInsetsPadding(androidx.compose.foundation.layout.WindowInsets.displayCutout.union(androidx.compose.foundation.layout.WindowInsets.navigationBars).only(androidx.compose.foundation.layout.WindowInsetsSides.Horizontal))

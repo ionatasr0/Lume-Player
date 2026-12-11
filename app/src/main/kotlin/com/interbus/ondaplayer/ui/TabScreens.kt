@@ -105,7 +105,7 @@ fun HomeScreen(lib: Library, user: UserData) {
     val playingAlbum = Playback.now?.albumId
 
     LazyVerticalGrid(
-        columns = GridCells.Fixed(2),
+        columns = GridCells.Adaptive(minSize = 160.dp),
         modifier = Modifier.fillMaxSize().statusBarsPadding(),
         contentPadding = PaddingValues(start = 20.dp, end = 20.dp, bottom = LocalBottomSpace.current),
         horizontalArrangement = Arrangement.spacedBy(14.dp),
@@ -343,7 +343,7 @@ fun AlbumsScreen(lib: Library) {
         else -> lib.albums
     }
     LazyVerticalGrid(
-        columns = GridCells.Fixed(2),
+        columns = GridCells.Adaptive(minSize = 160.dp),
         modifier = Modifier.fillMaxSize().statusBarsPadding(),
         contentPadding = PaddingValues(start = 20.dp, end = 20.dp, bottom = LocalBottomSpace.current),
         horizontalArrangement = Arrangement.spacedBy(14.dp),

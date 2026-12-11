@@ -1,6 +1,8 @@
 @file:OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 package com.interbus.ondaplayer.ui
 
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.basicMarquee
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.Crossfade
@@ -85,7 +87,7 @@ private val WarmSoft = Color(0xB8FFF0E1)
  * desfocado — o mesmo detalhe da tela de álbum. Com Letras, a capa vira um cabeçalho compacto.
  */
 @Composable
-fun PlayerScreen(lib: Library?, onClose: () -> Unit, onOpenQueue: () -> Unit) {
+fun PlayerScreen(lib: Library?, open: Boolean = true, onClose: () -> Unit, onOpenQueue: () -> Unit) {
     val now = Playback.now
     if (now == null) {
         LaunchedEffect(Unit) { onClose() }
@@ -100,6 +102,16 @@ fun PlayerScreen(lib: Library?, onClose: () -> Unit, onOpenQueue: () -> Unit) {
     var closingNow by remember { mutableStateOf(false) }
     var settleJob by remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
     var screenH by remember { mutableFloatStateOf(0f) }
+    // Reaberto no meio da saída: cancela o fechamento e traz a tela de volta para o lugar.
+    LaunchedEffect(open) {
+        if (open) {
+            settleJob?.cancel()
+            closingNow = false
+            dragOffset = 0f
+        }
+    }
+    val landscape = androidx.compose.ui.platform.LocalConfiguration.current.orientation ==
+        android.content.res.Configuration.ORIENTATION_LANDSCAPE
     val dragScope = androidx.compose.runtime.rememberCoroutineScope()
 
     Box(
@@ -159,7 +171,39 @@ fun PlayerScreen(lib: Library?, onClose: () -> Unit, onOpenQueue: () -> Unit) {
             label = "lyrics",
             modifier = Modifier.fillMaxSize(),
         ) { showLyrics ->
-            if (!showLyrics) {
+            if (landscape && !showLyrics) {
+                // Deitado: capa quadrada à esquerda, controles à direita.
+                Row(Modifier.fillMaxSize().then(SideInsets).navigationBarsPadding().then(closeDrag).padding(horizontal = 20.dp)) {
+                    Box(Modifier.fillMaxHeight().statusBarsPadding().padding(vertical = 16.dp).aspectRatio(1f, matchHeightConstraintsFirst = true)) {
+                        Crossfade(now.albumId to (now.id ?: 0L), animationSpec = tween(420), label = "coverL") { (album, id) ->
+                            Cover(album, Modifier.fillMaxSize(), RoundedCornerShape(20.dp), id)
+                        }
+                    }
+                    Spacer(Modifier.width(24.dp))
+                    Column(Modifier.weight(1f).fillMaxHeight()) {
+                        TopBar(now, track, onClose, onOpenQueue)
+                        Spacer(Modifier.weight(1f))
+                        TitleBlock(now, track)
+                        Transport(now, compact = true)
+                        Spacer(Modifier.height(8.dp))
+                        BottomActions(lyricsOn = false, onLyrics = { lyricsOn = it }, onClose = onClose)
+                    }
+                }
+            } else if (landscape) {
+                // Deitado com letras: controles à esquerda, letra ocupando a direita.
+                Row(Modifier.fillMaxSize().then(SideInsets).statusBarsPadding().navigationBarsPadding().padding(horizontal = 20.dp)) {
+                    Column(Modifier.weight(0.45f).fillMaxHeight()) {
+                        Spacer(Modifier.height(56.dp))
+                        CompactHeader(now, track, Modifier.then(closeDrag))
+                        Spacer(Modifier.weight(1f))
+                        Transport(now, compact = true)
+                        Spacer(Modifier.height(8.dp))
+                        BottomActions(lyricsOn = true, onLyrics = { lyricsOn = it }, onClose = onClose)
+                    }
+                    Spacer(Modifier.width(24.dp))
+                    LyricsPanel(track, now.isPlaying, Modifier.weight(0.55f).fillMaxHeight())
+                }
+            } else if (!showLyrics) {
                 // A capa fica com todo o espaço que sobra: nada de buraco entre os controles e a fila.
                 Column(Modifier.fillMaxSize().navigationBarsPadding().then(closeDrag)) {
                     Box(Modifier.fillMaxWidth().weight(1f)) {
@@ -194,7 +238,10 @@ fun PlayerScreen(lib: Library?, onClose: () -> Unit, onOpenQueue: () -> Unit) {
             }
         }
 
-        TopBar(now, track, onClose, onOpenQueue)
+        // Na horizontal sem letras, a barra de cima já está dentro da coluna da direita.
+        if (!landscape || lyricsOn) {
+            Box(if (landscape) Modifier.then(SideInsets).fillMaxWidth(0.45f) else Modifier) { TopBar(now, track, onClose, onOpenQueue) }
+        }
     }
 }
 
@@ -318,7 +365,7 @@ private fun CompactHeader(now: NowPlaying, track: Track?, modifier: Modifier) {
 }
 
 @Composable
-private fun Transport(now: NowPlaying) {
+private fun Transport(now: NowPlaying, compact: Boolean = false) {
     var position by remember { mutableLongStateOf(Playback.position()) }
     var seeking by remember { mutableStateOf<Float?>(null) }
     LaunchedEffect(now.id, now.isPlaying) {
@@ -344,7 +391,7 @@ private fun Transport(now: NowPlaying) {
                 seeking = null
             },
             dragging = seeking != null,
-            modifier = Modifier.padding(top = 12.dp),
+            modifier = Modifier.padding(top = if (compact) 6.dp else 12.dp),
         )
         Row(Modifier.padding(top = 4.dp)) {
             Text(formatDuration((shown * duration).toLong()), style = OndaType.Numbers.copy(color = WarmSoft))
@@ -365,7 +412,7 @@ private fun Transport(now: NowPlaying) {
                 if (now.isPlaying) OndaIcons.Pause else OndaIcons.Play,
                 if (now.isPlaying) "Pausar" else "Tocar",
                 { Playback.toggle() },
-                size = 80.dp, iconSize = 30.dp, background = OndaColors.Text, tint = Color(0xFF140D0A), border = false,
+                size = if (compact) 64.dp else 80.dp, iconSize = if (compact) 26.dp else 30.dp, background = OndaColors.Text, tint = Color(0xFF140D0A), border = false,
             )
             CircleButton(OndaIcons.Next, "Próxima", { Playback.next() }, size = 56.dp, iconSize = 30.dp, background = Color.Transparent, border = false)
             CircleButton(
