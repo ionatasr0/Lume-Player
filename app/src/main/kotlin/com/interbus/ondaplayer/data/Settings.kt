@@ -2,6 +2,8 @@ package com.interbus.ondaplayer.data
 
 import android.content.Context
 import android.content.SharedPreferences
+import android.os.Handler
+import android.os.Looper
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlin.math.ln
@@ -134,6 +136,9 @@ object OndaSettings {
     private var ready = false
     private val _labs = MutableStateFlow(LabsConfig())
     val labs: StateFlow<LabsConfig> = _labs
+    private val labsHandler by lazy { Handler(Looper.getMainLooper()) }
+    private var labsDirty = false
+    private val saveLabs = Runnable { flushLabs() }
     private val _tabs = MutableStateFlow(TabsConfig())
     val tabs: StateFlow<TabsConfig> = _tabs
     private val _lyrics = MutableStateFlow(LyricsConfig())
@@ -166,6 +171,8 @@ object OndaSettings {
     /** Relê tudo do disco (depois de importar um backup). */
     @Synchronized
     fun reload(context: Context) {
+        if (labsDirty) labsHandler.removeCallbacks(saveLabs)
+        labsDirty = false
         ready = false
         init(context)
     }
@@ -323,10 +330,24 @@ object OndaSettings {
         prefs.edit().putBoolean("network_allowed", allowed).apply()
     }
 
+    @Synchronized
     fun updateLabs(block: (LabsConfig) -> LabsConfig) {
-        val next = block(_labs.value)
+        val previous = _labs.value
+        val next = block(previous)
+        if (next == previous) return
         _labs.value = next
         if (!ready) return
+        labsDirty = true
+        labsHandler.removeCallbacks(saveLabs)
+        labsHandler.postDelayed(saveLabs, 250)
+    }
+
+    @Synchronized
+    internal fun flushLabs() {
+        if (!ready || !labsDirty) return
+        labsHandler.removeCallbacks(saveLabs)
+        labsDirty = false
+        val next = _labs.value
         prefs.edit()
             .putBoolean("eq_enabled", next.eqEnabled)
             .putString("eq_preset", next.preset)

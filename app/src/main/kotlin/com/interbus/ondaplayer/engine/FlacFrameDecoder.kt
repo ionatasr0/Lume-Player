@@ -110,6 +110,7 @@ class FlacFrameDecoder(val info: FlacStreamInfo) {
     val bytesPerSample: Int = if (outputFloat) 4 else 2
     private val maxBlock = if (info.maxBlockSize in 16..65535) info.maxBlockSize else 65535
     private val channelData = Array(info.channels.coerceAtLeast(1)) { IntArray(maxBlock) }
+    private val lpcCoefficients = IntArray(32)
     private val reader = BitReader(ByteArray(0), 0, 0)
 
     /** Bytes do último frame decodificado, incluindo o CRC-16. */
@@ -258,9 +259,9 @@ class FlacFrameDecoder(val info: FlacStreamInfo) {
                 if (precision == 16) throw FlacDecodeException("Precisão LPC inválida")
                 val shift = r.readSigned(5)
                 if (shift < 0) throw FlacDecodeException("Deslocamento LPC negativo")
-                val coefs = IntArray(order) { r.readSigned(precision) }
+                for (i in 0 until order) lpcCoefficients[i] = r.readSigned(precision)
                 readResidual(r, out, blockSize, order)
-                restoreLpc(out, blockSize, coefs, shift)
+                restoreLpc(out, blockSize, order, shift)
             }
             else -> throw FlacDecodeException("Subframe reservado: $type")
         }
@@ -300,11 +301,10 @@ class FlacFrameDecoder(val info: FlacStreamInfo) {
         }
     }
 
-    private fun restoreLpc(s: IntArray, n: Int, coefs: IntArray, shift: Int) {
-        val order = coefs.size
+    private fun restoreLpc(s: IntArray, n: Int, order: Int, shift: Int) {
         for (i in order until n) {
             var sum = 0L
-            for (j in 0 until order) sum += coefs[j].toLong() * s[i - 1 - j]
+            for (j in 0 until order) sum += lpcCoefficients[j].toLong() * s[i - 1 - j]
             s[i] += (sum shr shift).toInt()
         }
     }

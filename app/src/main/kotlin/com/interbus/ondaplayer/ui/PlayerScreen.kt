@@ -5,7 +5,6 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.basicMarquee
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.Crossfade
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.ui.draw.clipToBounds
@@ -136,7 +135,7 @@ fun PlayerScreen(lib: Library?, open: Boolean = true, onClose: () -> Unit, onOpe
         // No Retrô o fundo é papel café liso; nos outros temas, a capa desfocada.
         if (!PlayerInk.retro) {
             // Troca de música suave: fundo, capa e título fazem crossfade.
-            Crossfade(now.albumId to (now.id ?: 0L), animationSpec = tween(600), label = "backdrop") { (album, id) ->
+            ArtworkCrossfade(now.albumId, now.id ?: 0L, 600, "backdrop") { (album, id) ->
                 BlurredBackdrop(album, id, Modifier.fillMaxSize(), radius = 100.dp, alpha = 0.95f)
             }
             Box(
@@ -193,7 +192,7 @@ fun PlayerScreen(lib: Library?, open: Boolean = true, onClose: () -> Unit, onOpe
                 // Deitado: capa quadrada à esquerda, controles à direita.
                 Row(Modifier.fillMaxSize().then(SideInsets).navigationBarsPadding().then(closeDrag).padding(horizontal = 20.dp)) {
                     Box(Modifier.fillMaxHeight().statusBarsPadding().padding(vertical = 16.dp).aspectRatio(1f, matchHeightConstraintsFirst = true)) {
-                        Crossfade(now.albumId to (now.id ?: 0L), animationSpec = tween(420), label = "coverL") { (album, id) ->
+                        ArtworkCrossfade(now.albumId, now.id ?: 0L, 420, "coverL") { (album, id) ->
                             Cover(album, Modifier.fillMaxSize(), RoundedCornerShape(20.dp), id)
                         }
                     }
@@ -228,7 +227,7 @@ fun PlayerScreen(lib: Library?, open: Boolean = true, onClose: () -> Unit, onOpe
                 Column(Modifier.fillMaxSize().navigationBarsPadding().then(closeDrag).padding(horizontal = 24.dp)) {
                     Spacer(Modifier.statusBarsPadding().height(64.dp))
                     Box(Modifier.fillMaxWidth().weight(1f).enter(0, distance = 30), contentAlignment = Alignment.Center) {
-                        Crossfade(now.albumId to (now.id ?: 0L), animationSpec = tween(420), label = "coverRetro") { (album, id) ->
+                        ArtworkCrossfade(now.albumId, now.id ?: 0L, 420, "coverRetro", large = true) { (album, id) ->
                             RetroCover(album, id)
                         }
                     }
@@ -249,7 +248,7 @@ fun PlayerScreen(lib: Library?, open: Boolean = true, onClose: () -> Unit, onOpe
                             Modifier.fillMaxWidth().aspectRatio(1f, matchHeightConstraintsFirst = false)
                                 .shadow(24.dp, RoundedCornerShape(22.dp), clip = false),
                         ) {
-                            Crossfade(now.albumId to (now.id ?: 0L), animationSpec = tween(420), label = "coverClassic") { (album, id) ->
+                            ArtworkCrossfade(now.albumId, now.id ?: 0L, 420, "coverClassic", large = true) { (album, id) ->
                                 Cover(album, Modifier.fillMaxSize(), RoundedCornerShape(22.dp), id, large = true, fit = true)
                             }
                         }
@@ -264,7 +263,7 @@ fun PlayerScreen(lib: Library?, open: Boolean = true, onClose: () -> Unit, onOpe
                 // A capa fica com todo o espaço que sobra: nada de buraco entre os controles e a fila.
                 Column(Modifier.fillMaxSize().navigationBarsPadding().then(closeDrag)) {
                     Box(Modifier.fillMaxWidth().weight(1f)) {
-                        Crossfade(now.albumId to (now.id ?: 0L), animationSpec = tween(420), label = "cover") { (album, id) ->
+                        ArtworkCrossfade(now.albumId, now.id ?: 0L, 420, "cover", large = true) { (album, id) ->
                             FadingCover(album, id, Modifier.fillMaxSize())
                         }
                         // Véu no topo para os botões e o "Tocando de" ficarem legíveis em capas claras.

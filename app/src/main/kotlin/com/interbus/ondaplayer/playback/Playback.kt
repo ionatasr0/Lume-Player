@@ -68,7 +68,13 @@ object Playback {
                     if (events.containsAny(Player.EVENT_POSITION_DISCONTINUITY, Player.EVENT_PLAYBACK_PARAMETERS_CHANGED)) {
                         positionRevision++
                     }
-                    refresh()
+                    if (events.containsAny(
+                            Player.EVENT_TIMELINE_CHANGED, Player.EVENT_MEDIA_ITEM_TRANSITION,
+                            Player.EVENT_POSITION_DISCONTINUITY, Player.EVENT_PLAYBACK_STATE_CHANGED,
+                            Player.EVENT_IS_PLAYING_CHANGED, Player.EVENT_PLAY_WHEN_READY_CHANGED,
+                            Player.EVENT_SHUFFLE_MODE_ENABLED_CHANGED, Player.EVENT_REPEAT_MODE_CHANGED,
+                        )
+                    ) refresh(timelineChanged = events.contains(Player.EVENT_TIMELINE_CHANGED))
                 }
             })
             if (origin.isEmpty()) origin = ResumeStore.origin(app)
@@ -101,7 +107,7 @@ object Playback {
         now = null
     }
 
-    private fun refresh() {
+    private fun refresh(timelineChanged: Boolean = true) {
         val c = controller ?: return
         if (c.mediaItemCount == 0) {
             now = null
@@ -109,7 +115,9 @@ object Playback {
         }
         val item = c.currentMediaItem
         val md = item?.mediaMetadata
-        val queue = List(c.mediaItemCount) { i ->
+        val previous = now
+        val queueChanged = timelineChanged || previous?.queue?.size != c.mediaItemCount
+        val queue = if (!queueChanged && previous != null) previous.queue else List(c.mediaItemCount) { i ->
             val mi = c.getMediaItemAt(i)
             QueueEntry(
                 key = QueueIdentity.key(mi) ?: "legacy:$i:${mi.mediaId}",
@@ -119,14 +127,17 @@ object Playback {
                 albumId = mi.mediaMetadata.extras?.getLong(EXTRA_ALBUM) ?: 0L,
             )
         }
-        val upcoming = ArrayList<Int>()
-        val timeline = c.currentTimeline
-        if (!timeline.isEmpty) {
-            var i = c.currentMediaItemIndex
-            while (upcoming.size < c.mediaItemCount) {
-                i = timeline.getNextWindowIndex(i, Player.REPEAT_MODE_OFF, c.shuffleModeEnabled)
-                if (i == C.INDEX_UNSET) break
-                upcoming += i
+        val upcoming = if (!queueChanged && previous != null &&
+            previous.index == c.currentMediaItemIndex && previous.shuffle == c.shuffleModeEnabled
+        ) previous.upcoming else buildList {
+            val timeline = c.currentTimeline
+            if (!timeline.isEmpty) {
+                var i = c.currentMediaItemIndex
+                while (size < c.mediaItemCount) {
+                    i = timeline.getNextWindowIndex(i, Player.REPEAT_MODE_OFF, c.shuffleModeEnabled)
+                    if (i == C.INDEX_UNSET) break
+                    add(i)
+                }
             }
         }
         now = NowPlaying(

@@ -45,7 +45,9 @@ import androidx.compose.material3.Icon
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.updateTransition
 import androidx.compose.animation.core.tween
 import kotlinx.coroutines.withContext
 import kotlin.math.abs
@@ -204,6 +206,27 @@ fun Cover(albumId: Long, modifier: Modifier, shape: Shape, trackId: Long = 0L, l
             Icon(OndaIcons.Note, null, Modifier.size(28.dp), tint = Color.White.copy(alpha = 0.55f))
         }
     }
+}
+
+/** O cache compartilha a capa do álbum; sem imagem em cache preservamos a busca pela faixa. */
+@OptIn(androidx.compose.animation.ExperimentalAnimationApi::class)
+@Composable
+internal fun ArtworkCrossfade(
+    albumId: Long,
+    trackId: Long,
+    duration: Int,
+    label: String,
+    large: Boolean = false,
+    content: @Composable (Pair<Long, Long>) -> Unit,
+) {
+    val transition = updateTransition(albumId to trackId, label)
+    transition.Crossfade(
+        animationSpec = tween(duration),
+        contentKey = { (album, track) ->
+            album to if (album > 0 && ArtCache.peek(album, large, track) != null) 0L else track
+        },
+        content = content,
+    )
 }
 
 /** Fundo feito da própria capa, bem desfocado. */

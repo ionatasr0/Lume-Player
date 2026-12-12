@@ -185,17 +185,17 @@ private fun SyncedLyrics(l: Lyrics, isPlaying: Boolean, cfg: LyricsConfig, modif
                     // Linha atual brilha de leve mesmo sem tempo por palavra.
                     shadow = if (isActive && cfg.glow && !karaoke && !PlayerInk.retro) Shadow(DarkColors.Text.copy(alpha = 0.35f), Offset.Zero, 18f) else null,
                 )
-                // Foco por distância: a linha atual fica nítida e as outras desfocam aos poucos.
+                // Limita o blur às vizinhas; nas demais, a cor mantém a hierarquia.
                 // Só no Android 12+ e fora do modo leve; nos outros casos vale só a cor mais apagada.
                 val dist = if (active < 0) 0 else kotlin.math.abs(i - active)
                 val blurOn = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && !OndaLook.light
                 val blurDp by animateDpAsState(
-                    if (blurOn) (dist * 1.2f).coerceAtMost(4.5f).dp else 0.dp,
+                    if (blurOn && dist in 1..2) (dist * 1.2f).dp else 0.dp,
                     animationSpec = androidx.compose.animation.core.tween(320),
                     label = "lineBlur",
                 )
                 val lineModifier = Modifier
-                    .then(if (blurDp > 0.2.dp) Modifier.blur(blurDp, BlurredEdgeTreatment.Unbounded) else Modifier)
+                    .then(if (dist <= 2 && blurDp > 0.2.dp) Modifier.blur(blurDp, BlurredEdgeTreatment.Unbounded) else Modifier)
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(12.dp))
                     .clickable {

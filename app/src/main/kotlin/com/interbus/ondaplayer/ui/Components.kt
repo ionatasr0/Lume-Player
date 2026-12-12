@@ -240,8 +240,7 @@ fun TrackRow(
     extraMenu: List<Pair<String, () -> Unit>> = emptyList(),
     origin: String = "",
 ) {
-    val now = Playback.now
-    val playing = now?.id == track.id
+    val playing by remember(track.id) { androidx.compose.runtime.derivedStateOf { Playback.now?.id == track.id } }
     val titleColor by animateColorAsState(if (playing) OndaColors.AccentOnBg else OndaColors.Text, label = "rowTitle")
     val rowBg by animateColorAsState(if (playing) OndaColors.Line else Color.Transparent, label = "rowBg")
     Row(

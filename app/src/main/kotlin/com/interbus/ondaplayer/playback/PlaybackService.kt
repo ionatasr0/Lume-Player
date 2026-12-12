@@ -59,6 +59,9 @@ class PlaybackService : MediaSessionService() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private var equalizer: Equalizer? = null
     private var bassBoost: BassBoost? = null
+    private var systemEffectsUpdate: Job? = null
+    private var appliedEq: Pair<Boolean, List<Float>>? = null
+    private var appliedBass: Int? = null
     private var lastSave = 0L
     private var pendingResumeSave: Job? = null
     private val playing = MutableStateFlow(false)
@@ -378,23 +381,43 @@ class PlaybackService : MediaSessionService() {
         OndaEngine.enabled = cfg.engine
         player.skipSilenceEnabled = cfg.skipSilence
         applyFx(cfg)
-        equalizer?.let { eq ->
+        scheduleSystemEffects(cfg)
+    }
+
+    private fun scheduleSystemEffects(cfg: LabsConfig) {
+        val eq = (cfg.eqEnabled && !cfg.proEq) to cfg.gains
+        val bass = if (cfg.eqEnabled) cfg.bass.coerceIn(0, 1000) else 0
+        if ((equalizer == null || eq == appliedEq) && (bassBoost == null || bass == appliedBass)) return
+        if (systemEffectsUpdate?.isActive == true) return
+        systemEffectsUpdate = scope.launch {
+            delay(40)
+            applySystemEffects(OndaSettings.labs.value)
+        }
+    }
+
+    private fun applySystemEffects(cfg: LabsConfig) {
+        val eqConfig = (cfg.eqEnabled && !cfg.proEq) to cfg.gains
+        if (eqConfig != appliedEq) equalizer?.let { eq ->
             runCatching {
-                // No Modo Pro, o equalizador de 32 bandas do Onda substitui o do sistema.
-                eq.setEnabled(cfg.eqEnabled && !cfg.proEq)
-                val range = eq.bandLevelRange
-                val bands = eq.numberOfBands.toInt()
-                for (b in 0 until bands) {
-                    val hz = eq.getCenterFreq(b.toShort()) / 1000f
-                    val mb = (cfg.gainAt(hz) * 100).toInt().coerceIn(range[0].toInt(), range[1].toInt())
-                    eq.setBandLevel(b.toShort(), mb.toShort())
+                if (!eqConfig.first) eq.setEnabled(false)
+                if (appliedEq?.second != cfg.gains) {
+                    val range = eq.bandLevelRange
+                    for (band in 0 until eq.numberOfBands.toInt()) {
+                        val hz = eq.getCenterFreq(band.toShort()) / 1000f
+                        val mb = (cfg.gainAt(hz) * 100).toInt().coerceIn(range[0].toInt(), range[1].toInt())
+                        eq.setBandLevel(band.toShort(), mb.toShort())
+                    }
                 }
+                if (eqConfig.first) eq.setEnabled(true)
+                appliedEq = eqConfig
             }
         }
-        bassBoost?.let { bb ->
+        val strength = if (cfg.eqEnabled) cfg.bass.coerceIn(0, 1000) else 0
+        if (strength != appliedBass) bassBoost?.let { bb ->
             runCatching {
-                bb.setEnabled(cfg.eqEnabled && cfg.bass > 0)
-                if (bb.strengthSupported) bb.setStrength(cfg.bass.coerceIn(0, 1000).toShort())
+                if (bb.strengthSupported) bb.setStrength(strength.toShort())
+                bb.setEnabled(strength > 0)
+                appliedBass = strength
             }
         }
     }

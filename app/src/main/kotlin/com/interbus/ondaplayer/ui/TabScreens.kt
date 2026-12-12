@@ -44,6 +44,8 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -105,7 +107,7 @@ fun HomeScreen(lib: Library, user: UserData) {
         val ids = tracks.mapTo(HashSet()) { it.albumId }
         lib.albums.filter { it.id in ids }.sortedByDescending { it.dateAdded }
     }
-    val playingAlbum = Playback.now?.albumId
+    val playingAlbum by remember { derivedStateOf { Playback.now?.albumId } }
 
     LazyVerticalGrid(
         columns = GridCells.Adaptive(minSize = 160.dp),
@@ -228,8 +230,9 @@ private fun WallTile(album: com.interbus.ondaplayer.data.Album, playing: Boolean
 fun PlayingBadge() {
     val owner = androidx.lifecycle.compose.LocalLifecycleOwner.current
     val lifecycleState by owner.lifecycle.currentStateAsState()
+    val isPlaying by remember { derivedStateOf { Playback.now?.isPlaying == true } }
     val playing = lifecycleState.isAtLeast(androidx.lifecycle.Lifecycle.State.STARTED) &&
-        Playback.now?.isPlaying == true && OndaLook.animations
+        isPlaying && OndaLook.animations
     val phase = if (playing) {
         val transition = androidx.compose.animation.core.rememberInfiniteTransition(label = "eq")
         transition.animateFloat(0f, 1f, androidx.compose.animation.core.infiniteRepeatable(androidx.compose.animation.core.tween(900, easing = androidx.compose.animation.core.LinearEasing)), label = "eqPhase")
@@ -348,10 +351,12 @@ fun humanPlace(path: String): String {
 fun AlbumsScreen(lib: Library) {
     val nav = LocalNav.current
     var sort by rememberSaveable { mutableStateOf(0) }
-    val albums = when (sort) {
-        1 -> lib.albums.sortedByDescending { it.dateAdded }
-        2 -> lib.albums.sortedByDescending { it.year }
-        else -> lib.albums
+    val albums = remember(lib.albums, sort) {
+        when (sort) {
+            1 -> lib.albums.sortedByDescending { it.dateAdded }
+            2 -> lib.albums.sortedByDescending { it.year }
+            else -> lib.albums
+        }
     }
     LazyVerticalGrid(
         columns = GridCells.Adaptive(minSize = 160.dp),
@@ -381,8 +386,10 @@ fun AlbumsScreen(lib: Library) {
 @Composable
 fun ArtistsScreen(lib: Library, user: UserData) {
     val nav = LocalNav.current
-    val top = lib.artists.map { a -> a to a.tracks.sumOf { user.playCounts[it.id] ?: 0 } }
-        .filter { it.second > 0 }.sortedByDescending { it.second }.take(10).map { it.first }
+    val top = remember(lib.artists, user.playCounts) {
+        lib.artists.map { a -> a to a.tracks.sumOf { user.playCounts[it.id] ?: 0 } }
+            .filter { it.second > 0 }.sortedByDescending { it.second }.take(10).map { it.first }
+    }
     LazyColumn(Modifier.fillMaxSize().statusBarsPadding()) {
         enterItem(0) {
             ScreenTitle("Artistas", plural(lib.artists.size, "artista", "artistas")) {
@@ -424,8 +431,10 @@ fun ArtistsScreen(lib: Library, user: UserData) {
 
 data class SmartList(val key: String, val name: String, val tracks: List<Track>)
 
-fun smartLists(lib: Library, user: UserData): List<SmartList> {
-    val monthAgo = System.currentTimeMillis() / 1000 - 30L * 24 * 3600
+private const val RECENT_SECONDS = 30L * 24 * 3600
+
+fun smartLists(lib: Library, user: UserData, nowSeconds: Long = System.currentTimeMillis() / 1000): List<SmartList> {
+    val monthAgo = nowSeconds - RECENT_SECONDS
     return listOf(
         SmartList("fav", "Favoritas", user.favorites.mapNotNull { lib.byId[it] }),
         SmartList("new", "Adicionadas", lib.tracks.filter { it.dateAdded >= monthAgo }.sortedByDescending { it.dateAdded }),
@@ -438,14 +447,24 @@ fun smartLists(lib: Library, user: UserData): List<SmartList> {
 fun PlaylistsScreen(lib: Library, user: UserData) {
     val nav = LocalNav.current
     var creating by remember { mutableStateOf(false) }
-    val smart = smartLists(lib, user)
+    var nowSeconds by remember { mutableLongStateOf(System.currentTimeMillis() / 1000) }
+    val smart = remember(lib, user, nowSeconds) { smartLists(lib, user, nowSeconds).chunked(2) }
+    LaunchedWhileStarted(lib.tracks) {
+        while (true) {
+            val nowMs = System.currentTimeMillis()
+            nowSeconds = nowMs / 1000
+            val expiresAt = lib.tracks.asSequence().map { it.dateAdded + RECENT_SECONDS + 1 }
+                .filter { it > nowSeconds }.minOrNull() ?: break
+            kotlinx.coroutines.delay((expiresAt * 1000 - nowMs).coerceAtLeast(1))
+        }
+    }
     LazyColumn(Modifier.fillMaxSize().statusBarsPadding()) {
         enterItem(0) {
             ScreenTitle("Playlists", null) {
                 PillButton("Nova", OndaIcons.Plus, { nav.open(Route.PlaylistEdit(0L)) }, background = OndaColors.Accent, content = OndaColors.AccentInk, height = 44.dp)
             }
         }
-        items(smart.chunked(2)) { pair ->
+        items(smart) { pair ->
             Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 5.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 pair.forEach { s ->
                     Row(

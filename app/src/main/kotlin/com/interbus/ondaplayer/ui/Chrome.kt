@@ -33,6 +33,11 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
+import androidx.compose.foundation.Canvas
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.vector.rememberVectorPainter
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -176,30 +181,38 @@ fun DockTabs(
     ) {
         val slotDp = maxWidth / n
         val slotPx = constraints.maxWidth.toFloat() / n
-        val pos = dragX?.let { (it / slotPx - 0.5f).coerceIn(0f, (n - 1).toFloat()) }
-            ?: position?.value?.coerceIn(0f, (n - 1).toFloat())
-            ?: fallback
+        fun pillPosition(): Float =
+            dragX?.let { (it / slotPx - 0.5f).coerceIn(0f, (n - 1).toFloat()) }
+                ?: position?.value?.coerceIn(0f, (n - 1).toFloat())
+                ?: fallback
         Box(
             Modifier
-                .offset { androidx.compose.ui.unit.IntOffset((pos * slotPx).toInt(), 0) }
+                .offset { androidx.compose.ui.unit.IntOffset((pillPosition() * slotPx).toInt(), 0) }
                 .width(slotDp).fillMaxHeight()
                 .graphicsLayer { alpha = shown; val k = if (dragX != null) 1.06f else 1f; scaleX = k; scaleY = k }
                 .clip(shape).background(OndaColors.Surface2).border(1.dp, OndaColors.Line, shape),
         )
         Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
             tabs.forEachIndexed { i, tab ->
-                val near = if (selIndex < 0 && dragX == null) 0f else (1f - kotlin.math.abs(pos - i)).coerceIn(0f, 1f)
-                val tint = androidx.compose.ui.graphics.lerp(OndaColors.Muted, OndaColors.AccentOnBg, near)
+                fun proximity(): Float =
+                    if (selIndex < 0 && dragX == null) 0f
+                    else (1f - kotlin.math.abs(pillPosition() - i)).coerceIn(0f, 1f)
+                val muted = OndaColors.Muted
+                val accent = OndaColors.AccentOnBg
+                val painter = rememberVectorPainter(tab.icon())
                 Box(
                     Modifier.weight(1f).fillMaxHeight().clip(shape)
                         .clickable(onClickLabel = tab.label, role = Role.Tab) { onSelect(tab) },
                     contentAlignment = Alignment.Center,
                 ) {
-                    Icon(
-                        tab.icon(), tab.label,
-                        Modifier.size(24.dp).graphicsLayer { val k = 1f + 0.1f * near; scaleX = k; scaleY = k },
-                        tint = tint,
-                    )
+                    Canvas(Modifier.size(24.dp).graphicsLayer {
+                        val scale = 1f + 0.1f * proximity()
+                        scaleX = scale
+                        scaleY = scale
+                    }.semantics { contentDescription = tab.label }) {
+                        val tint = androidx.compose.ui.graphics.lerp(muted, accent, proximity())
+                        with(painter) { draw(size, colorFilter = ColorFilter.tint(tint)) }
+                    }
                 }
             }
         }
@@ -231,8 +244,10 @@ fun MiniPlayer(modifier: Modifier = Modifier, subtitle: String? = null) {
             .clickable(onClickLabel = "Abrir o player") { nav.openPlayer() },
     ) {
         // Progresso: um fio na base do cartão.
-        Box(Modifier.align(Alignment.BottomStart).padding(horizontal = 18.dp).fillMaxWidth().height(2.dp).clip(RoundedCornerShape(1.dp)).background(OndaColors.Line)) {
-            Box(Modifier.fillMaxWidth(progress.coerceIn(0f, 1f)).height(2.dp).background(OndaColors.Accent))
+        val progressColor = OndaColors.Accent
+        Canvas(Modifier.align(Alignment.BottomStart).padding(horizontal = 18.dp).fillMaxWidth().height(2.dp)
+            .clip(RoundedCornerShape(1.dp)).background(OndaColors.Line)) {
+            drawRect(progressColor, size = size.copy(width = size.width * progress.coerceIn(0f, 1f)))
         }
         Row(Modifier.fillMaxHeight().padding(start = 10.dp, end = 6.dp), verticalAlignment = Alignment.CenterVertically) {
             androidx.compose.animation.AnimatedContent(

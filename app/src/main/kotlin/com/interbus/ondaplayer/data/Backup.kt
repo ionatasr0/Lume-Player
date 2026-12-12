@@ -20,6 +20,7 @@ object Backup {
     }
 
     fun export(context: Context, uri: Uri): Result = runCatching {
+        OndaSettings.flushLabs()
         val root = JSONObject().put("format", FORMAT).put("version", VERSION).put("createdAt", System.currentTimeMillis())
         var count = 0
         val prefs = JSONObject()
@@ -61,6 +62,7 @@ object Backup {
         if (root.optString("format") != FORMAT) return Result.Failed("Esse arquivo não é um backup do Onda")
         if (root.optInt("version") > VERSION) return Result.Failed("Backup de uma versão mais nova do Onda")
         val prefs = root.optJSONObject("prefs") ?: return Result.Failed("Backup vazio")
+        OndaSettings.flushLabs()
         var count = 0
         for (name in files) {
             val obj = prefs.optJSONObject(name) ?: continue
