@@ -426,7 +426,6 @@ fun smartLists(lib: Library, user: UserData): List<SmartList> {
 @Composable
 fun PlaylistsScreen(lib: Library, user: UserData) {
     val nav = LocalNav.current
-    var creating by remember { mutableStateOf(false) }
     val smart = smartLists(lib, user)
     LazyColumn(Modifier.fillMaxSize().statusBarsPadding()) {
         enterItem(0) {
@@ -505,11 +504,6 @@ fun PlaylistsScreen(lib: Library, user: UserData) {
             }
         }
         item { Spacer(Modifier.height(LocalBottomSpace.current)) }
-    }
-    if (creating) NameDialog("Nova playlist", "", { creating = false }) { name ->
-        val id = UserStore.createPlaylist(name)
-        creating = false
-        nav.open(Route.PlaylistR("u:$id"))
     }
 }
 
