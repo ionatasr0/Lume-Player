@@ -35,9 +35,11 @@ import com.interbus.ondaplayer.data.UserStore
 import com.interbus.ondaplayer.data.albumArtUri
 import com.interbus.ondaplayer.engine.OndaEngine
 import com.interbus.ondaplayer.engine.OndaFlacException
+import com.interbus.ondaplayer.engine.OndaFx
 import com.interbus.ondaplayer.engine.OndaRenderersFactory
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
@@ -54,6 +56,8 @@ class PlaybackService : MediaSessionService() {
     private var equalizer: Equalizer? = null
     private var bassBoost: BassBoost? = null
     private var lastSave = 0L
+    private var fxOutputChangePending = false
+    private var fxOutputChange: Job? = null
 
     /** Normalização (ReplayGain) da música atual: só abaixa, nunca passa de 1. */
     private var gainFactor = 1f
@@ -135,11 +139,10 @@ class PlaybackService : MediaSessionService() {
                 if (fromEngine && !OndaEngine.failedThisSession) {
                     OndaEngine.failedThisSession = true
                     OndaEngine.clear()
-                    val pos = player.currentPosition
                     player.prepare()
-                    player.seekTo(pos)
-                    player.play()
+                    return
                 }
+                if (fromEngine || isTrackError(error.errorCode)) skipFailedTrack()
             }
 
             override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
@@ -153,6 +156,10 @@ class PlaybackService : MediaSessionService() {
 
             override fun onIsPlayingChanged(isPlaying: Boolean) {
                 com.interbus.ondaplayer.widget.OndaWidgetBridge.push(this@PlaybackService, player)
+            }
+
+            override fun onPlaybackStateChanged(playbackState: Int) {
+                if (playbackState == Player.STATE_READY) scheduleFxOutputChange()
             }
 
             override fun onTracksChanged(tracks: Tracks) {
@@ -221,6 +228,32 @@ class PlaybackService : MediaSessionService() {
         super.onDestroy()
     }
 
+    private fun isTrackError(code: Int): Boolean = when (code) {
+        PlaybackException.ERROR_CODE_IO_UNSPECIFIED,
+        PlaybackException.ERROR_CODE_IO_FILE_NOT_FOUND,
+        PlaybackException.ERROR_CODE_IO_NO_PERMISSION,
+        PlaybackException.ERROR_CODE_IO_READ_POSITION_OUT_OF_RANGE,
+        PlaybackException.ERROR_CODE_PARSING_CONTAINER_MALFORMED,
+        PlaybackException.ERROR_CODE_PARSING_CONTAINER_UNSUPPORTED,
+        PlaybackException.ERROR_CODE_DECODER_INIT_FAILED,
+        PlaybackException.ERROR_CODE_DECODING_FAILED,
+        PlaybackException.ERROR_CODE_DECODING_FORMAT_EXCEEDS_CAPABILITIES,
+        PlaybackException.ERROR_CODE_DECODING_FORMAT_UNSUPPORTED -> true
+        else -> false
+    }
+
+    private fun skipFailedTrack() {
+        val timeline = player.currentTimeline
+        if (timeline.isEmpty) return
+        // Mantém a ordem atual, inclusive no aleatório, sem voltar a uma faixa que já falhou.
+        val next = timeline.getNextWindowIndex(
+            player.currentMediaItemIndex, Player.REPEAT_MODE_OFF, player.shuffleModeEnabled,
+        )
+        if (next == C.INDEX_UNSET) return
+        player.seekToDefaultPosition(next)
+        player.prepare()
+    }
+
     // ── Notificação: favoritar e aleatório ao lado dos controles ──
 
     private fun buttons(): List<CommandButton> {
@@ -281,17 +314,31 @@ class PlaybackService : MediaSessionService() {
             cfg.slowed -> (cfg.slowSpeed / 100f).coerceIn(0.5f, 1f)
             else -> 1f
         }
-        com.interbus.ondaplayer.engine.OndaFx.forceInt16 = speed != 1f
+        val forceInt16 = speed != 1f
+        if (OndaFx.forceInt16 != forceInt16) {
+            OndaFx.forceInt16 = forceInt16
+            fxOutputChangePending = true
+            scheduleFxOutputChange()
+        }
         if (player.playbackParameters.speed != speed || player.playbackParameters.pitch != speed) {
             player.playbackParameters = androidx.media3.common.PlaybackParameters(speed, speed)
         }
-        // Música em 24 bits tocando: reabre no mesmo ponto para o slowed valer (ou para voltar ao float).
-        if (com.interbus.ondaplayer.engine.OndaFx.needsReconfigure() && player.mediaItemCount > 0) {
-            val idx = player.currentMediaItemIndex
-            val pos = player.currentPosition
+    }
+
+    private fun scheduleFxOutputChange() {
+        if (!fxOutputChangePending || player.playbackState != Player.STATE_READY) return
+        fxOutputChange?.cancel()
+        fxOutputChange = scope.launch {
+            // Agrupa mudanças rápidas e espera a preparação atual terminar antes de reabrir.
+            delay(150)
+            if (player.playbackState != Player.STATE_READY) return@launch
+            fxOutputChangePending = false
+            if (!OndaFx.needsReconfigure() || player.mediaItemCount == 0) return@launch
+            val index = player.currentMediaItemIndex
+            val position = player.currentPosition
             player.stop()
+            player.seekTo(index, position)
             player.prepare()
-            player.seekTo(idx, pos)
         }
     }
 

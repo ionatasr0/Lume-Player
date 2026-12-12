@@ -2,6 +2,8 @@ package com.interbus.ondaplayer.ui
 
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -322,7 +324,7 @@ fun PlaylistPicker(track: Track, onDone: () -> Unit) {
             if (creating) {
                 OutlinedTextField(value = name, onValueChange = { name = it }, singleLine = true, label = { Text("Nome") })
             } else {
-                Column {
+                Column(Modifier.verticalScroll(rememberScrollState())) {
                     user.playlists.forEach { p ->
                         Text(
                             p.name, style = OndaType.Body,

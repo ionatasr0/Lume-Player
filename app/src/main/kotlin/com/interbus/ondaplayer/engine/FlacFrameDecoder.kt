@@ -238,6 +238,7 @@ class FlacFrameDecoder(val info: FlacStreamInfo) {
         var wasted = 0
         if (r.read(1) == 1) wasted = r.readUnary() + 1
         val bps = bpsIn - wasted
+        if (bps <= 0) throw FlacDecodeException("Bits desperdiçados inválidos")
         when {
             type == 0 -> {
                 val v = r.readSigned(bps)
@@ -256,6 +257,7 @@ class FlacFrameDecoder(val info: FlacStreamInfo) {
                 val precision = r.read(4) + 1
                 if (precision == 16) throw FlacDecodeException("Precisão LPC inválida")
                 val shift = r.readSigned(5)
+                if (shift < 0) throw FlacDecodeException("Deslocamento LPC negativo")
                 val coefs = IntArray(order) { r.readSigned(precision) }
                 readResidual(r, out, blockSize, order)
                 restoreLpc(out, blockSize, coefs, shift)
@@ -272,6 +274,7 @@ class FlacFrameDecoder(val info: FlacStreamInfo) {
         val escape = if (method == 0) 15 else 31
         val partitionOrder = r.read(4)
         val partitions = 1 shl partitionOrder
+        if (blockSize % partitions != 0) throw FlacDecodeException("Partição inválida")
         val perPartition = blockSize shr partitionOrder
         var index = order
         for (p in 0 until partitions) {

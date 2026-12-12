@@ -13,6 +13,7 @@ import androidx.media3.common.MediaMetadata
 import androidx.media3.common.Player
 import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
+import com.google.common.util.concurrent.ListenableFuture
 import com.interbus.ondaplayer.data.OndaSettings
 import com.interbus.ondaplayer.data.Track
 
@@ -40,7 +41,7 @@ object Playback {
     var now: NowPlaying? by mutableStateOf(null)
         private set
 
-    private var connecting = false
+    private var pendingController: ListenableFuture<MediaController>? = null
     private var appContext: Context? = null
 
     /** De onde veio a fila (álbum, pasta, playlist…). */
@@ -48,14 +49,15 @@ object Playback {
         private set
 
     fun connect(context: Context) {
-        if (controller != null || connecting) return
-        connecting = true
+        if (controller != null || pendingController != null) return
         val app = context.applicationContext
         appContext = app
         val token = SessionToken(app, ComponentName(app, PlaybackService::class.java))
         val future = MediaController.Builder(app, token).buildAsync()
+        pendingController = future
         future.addListener({
-            connecting = false
+            if (pendingController !== future) return@addListener
+            pendingController = null
             val c = runCatching { future.get() }.getOrNull() ?: return@addListener
             controller = c
             c.addListener(object : Player.Listener {
@@ -83,6 +85,9 @@ object Playback {
     }
 
     fun release() {
+        val pending = pendingController
+        pendingController = null
+        pending?.let { MediaController.releaseFuture(it) }
         controller?.release()
         controller = null
         now = null

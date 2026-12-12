@@ -93,7 +93,7 @@ fun PlaylistDetail(lib: Library, user: UserData, key: String) {
             link = "Playlist",
             onLink = null,
             meta = "${plural(tracks.size, "música", "músicas")} · ${formatLong(tracks.sumOf { it.durationMs })}",
-            albumId = first?.albumId ?: p.id,
+            albumId = first?.albumId ?: 0L,
             trackId = first?.id ?: 0L,
             tracks = tracks,
             leading = TrackLeading.Cover,

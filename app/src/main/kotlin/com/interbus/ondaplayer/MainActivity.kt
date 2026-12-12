@@ -120,7 +120,11 @@ class MainActivity : ComponentActivity() {
         super.onStop()
         // O Onda Vault tranca sempre que o app sai da tela.
         if (!isChangingConfigurations && !VaultAuth.inProgress) OndaSettings.setVaultLocked(true)
+    }
+
+    override fun onDestroy() {
         if (!isChangingConfigurations) Playback.release()
+        super.onDestroy()
     }
 
     /**
