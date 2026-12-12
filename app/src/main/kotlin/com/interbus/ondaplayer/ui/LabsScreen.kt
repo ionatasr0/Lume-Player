@@ -209,9 +209,105 @@ fun LabsScreen() {
                     onValueChange = { v -> OndaSettings.updateLabs { it.copy(reverb = (v * 100).roundToInt()) } },
                     colors = SliderDefaults.colors(thumbColor = OndaColors.Text, activeTrackColor = OndaColors.Accent, inactiveTrackColor = OndaColors.Surface3),
                 )
+                if (cfg.reverb > 0) {
+                    LabSlider("Sala", if (cfg.reverbSize < 34) "Quarto" else if (cfg.reverbSize < 67) "Salão" else "Catedral", cfg.reverbSize / 100f) { v ->
+                        OndaSettings.updateLabs { it.copy(reverbSize = (v * 100).roundToInt()) }
+                    }
+                    LabSlider("Abafamento", if (cfg.reverbDamp < 34) "Brilhante" else if (cfg.reverbDamp < 67) "Macio" else "Abafado", cfg.reverbDamp / 100f) { v ->
+                        OndaSettings.updateLabs { it.copy(reverbDamp = (v * 100).roundToInt()) }
+                    }
+                    LabSlider("Pré-delay", "${cfg.reverbPreDelay} ms", cfg.reverbPreDelay / 100f) { v ->
+                        OndaSettings.updateLabs { it.copy(reverbPreDelay = (v * 100).roundToInt()) }
+                    }
+                }
                 Box(Modifier.fillMaxWidth().height(1.dp).background(OndaColors.Line))
-                ToggleRow("Surround 8D", "O som gira devagar em volta da cabeça. Use fone.", cfg.surround) { on ->
+                ToggleRow("Surround 8D", "O som gira em volta da cabeça. Use fone.", cfg.surround) { on ->
                     OndaSettings.updateLabs { it.copy(surround = on) }
+                }
+                if (cfg.surround) {
+                    LabSlider("Velocidade do giro", if (cfg.surroundSpeed < 25) "Bem lento" else if (cfg.surroundSpeed < 60) "Clássico" else "Rápido", cfg.surroundSpeed / 100f) { v ->
+                        OndaSettings.updateLabs { it.copy(surroundSpeed = (v * 100).roundToInt()) }
+                    }
+                    LabSlider("Intensidade", "${cfg.surroundDepth}%", cfg.surroundDepth / 100f) { v ->
+                        OndaSettings.updateLabs { it.copy(surroundDepth = (v * 100).roundToInt().coerceAtLeast(10)) }
+                    }
+                }
+            }
+        }
+
+        // Fone e palco: crossfeed, largura estéreo e karaokê.
+        Card(Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 14.dp)) {
+            Column {
+                Text("Fone e palco", style = OndaType.Body.copy(fontSize = OndaType.CardTitle.fontSize))
+                Text("Ajuste onde o som fica em volta de você", style = OndaType.Tiny)
+                Text("Crossfeed", style = OndaType.Body, modifier = Modifier.padding(top = 14.dp))
+                Text("Mistura um pouco de cada lado no outro, como caixas de som. Tira o cansaço de discos antigos no fone.", style = OndaType.Tiny, modifier = Modifier.padding(top = 2.dp))
+                Row(Modifier.padding(top = 10.dp).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    listOf(0 to "Desligado", 1 to "Suave", 2 to "Médio", 3 to "Forte").forEach { (v, name) ->
+                        Chip(name, cfg.crossfeed == v) { OndaSettings.updateLabs { it.copy(crossfeed = v) } }
+                    }
+                }
+                Box(Modifier.fillMaxWidth().padding(top = 14.dp).height(1.dp).background(OndaColors.Line))
+                LabSlider(
+                    "Largura estéreo",
+                    when {
+                        cfg.width == 0 -> "Mono"
+                        cfg.width in 95..105 -> "Normal"
+                        cfg.width < 100 -> "Mais fechado · ${cfg.width}%"
+                        else -> "Mais aberto · ${cfg.width}%"
+                    },
+                    cfg.width / 200f,
+                ) { v ->
+                    // Gruda no "Normal" perto do meio.
+                    val w = (v * 200).roundToInt().let { if (it in 95..105) 100 else it }
+                    OndaSettings.updateLabs { it.copy(width = w) }
+                }
+                Box(Modifier.fillMaxWidth().height(1.dp).background(OndaColors.Line))
+                ToggleRow("Karaokê", "Tira a voz do centro e mantém o grave. Funciona melhor em gravações de estúdio.", cfg.karaoke) { on ->
+                    OndaSettings.updateLabs { it.copy(karaoke = on) }
+                }
+            }
+        }
+
+        // Volume noturno: compressor que aproxima o baixinho do alto.
+        Card(Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 14.dp)) {
+            Column {
+                Text("Volume noturno", style = OndaType.Body.copy(fontSize = OndaType.CardTitle.fontSize))
+                Text("O baixinho sobe e o alto desce. Bom à noite, no ônibus ou com volume baixo.", style = OndaType.Tiny)
+                Row(Modifier.padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    listOf(0 to "Desligado", 1 to "Leve", 2 to "Forte").forEach { (v, name) ->
+                        Chip(name, cfg.night == v) { OndaSettings.updateLabs { it.copy(night = v) } }
+                    }
+                }
+            }
+        }
+
+        // Retrô: um modo por vez. Tocar de novo desliga.
+        Card(Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 14.dp)) {
+            Column {
+                Text("Retrô", style = OndaType.Body.copy(fontSize = OndaType.CardTitle.fontSize))
+                Text("Um som de outra época. Toque de novo para desligar.", style = OndaType.Tiny)
+                Column(Modifier.padding(top = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    listOf(
+                        Triple(1, "Vinil", "Chiado de superfície, estalos e o balanço do toca-discos"),
+                        Triple(2, "Fita cassete", "Grave encorpado, saturação quente e oscilação de fita"),
+                        Triple(3, "Rádio AM", "Mono, faixa estreita e um pouco sujo, como rádio de pilha"),
+                    ).forEach { (mode, name, desc) ->
+                        val on = cfg.vintage == mode
+                        Row(
+                            Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp))
+                                .background(if (on) OndaColors.Accent else OndaColors.Surface2)
+                                .clickable { OndaSettings.updateLabs { it.copy(vintage = if (on) 0 else mode) } }
+                                .padding(horizontal = 16.dp, vertical = 12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Column(Modifier.weight(1f)) {
+                                Text(name, style = OndaType.Body.copy(color = if (on) OndaColors.AccentInk else OndaColors.Text))
+                                Text(desc, style = OndaType.Tiny.copy(color = if (on) OndaColors.AccentInk.copy(alpha = 0.75f) else OndaColors.Muted), modifier = Modifier.padding(top = 2.dp))
+                            }
+                            if (on) Text("Ligado", style = OndaType.Button.copy(color = OndaColors.AccentInk, fontSize = OndaType.Small.fontSize))
+                        }
+                    }
                 }
             }
         }
@@ -240,6 +336,22 @@ fun LabsScreen() {
             modifier = Modifier.padding(horizontal = 24.dp, vertical = 14.dp),
         )
         Spacer(Modifier.height(110.dp))
+    }
+}
+
+/** Controle deslizante com título e valor, no padrão dos cartões do Labs. */
+@Composable
+private fun LabSlider(title: String, value: String, fraction: Float, onChange: (Float) -> Unit) {
+    Column(Modifier.padding(top = 10.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(title, style = OndaType.Body, modifier = Modifier.weight(1f))
+            Text(value, style = OndaType.Tiny.copy(color = OndaColors.AccentOnBg))
+        }
+        Slider(
+            value = fraction.coerceIn(0f, 1f),
+            onValueChange = onChange,
+            colors = SliderDefaults.colors(thumbColor = OndaColors.Text, activeTrackColor = OndaColors.Accent, inactiveTrackColor = OndaColors.Surface3),
+        )
     }
 }
 

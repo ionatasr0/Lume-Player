@@ -128,6 +128,19 @@ fun PlayerLabsPanel(onOpenFull: () -> Unit, modifier: Modifier = Modifier) {
                     }
                 }
             }
+            Text("Retrô", style = PlayerType.Body, modifier = Modifier.padding(top = 12.dp))
+            Row(Modifier.padding(top = 10.dp).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                listOf(1 to "Vinil", 2 to "Fita", 3 to "Rádio AM").forEach { (mode, name) ->
+                    val on = cfg.vintage == mode
+                    PillChip(name, on) { OndaSettings.updateLabs { it.copy(vintage = if (on) 0 else mode) } }
+                }
+            }
+            Text("Volume noturno", style = PlayerType.Body, modifier = Modifier.padding(top = 12.dp))
+            Row(Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                listOf(0 to "Desligado", 1 to "Leve", 2 to "Forte").forEach { (v, name) ->
+                    PillChip(name, cfg.night == v) { OndaSettings.updateLabs { it.copy(night = v) } }
+                }
+            }
         }
 
         LabBlock(5) {

@@ -256,13 +256,25 @@ class PlaybackService : MediaSessionService() {
         ResumeStore.save(this, ids, player.currentMediaItemIndex, player.currentPosition, player.shuffleModeEnabled)
     }
 
-    /** Slowed (velocidade + tom), reverb e surround 8D. */
+    /** Efeitos do Onda (uma foto inteira por vez para a thread de áudio) e slowed. */
     private fun applyFx(cfg: LabsConfig) {
-        com.interbus.ondaplayer.engine.OndaFx.reverb = cfg.reverb / 100f
-        com.interbus.ondaplayer.engine.OndaFx.surround = cfg.surround
-        com.interbus.ondaplayer.engine.OndaFx.funMode = cfg.funMode
-        com.interbus.ondaplayer.engine.OndaFx.proEq = cfg.proEq
-        com.interbus.ondaplayer.engine.OndaFx.proGains = cfg.proGains.toFloatArray()
+        com.interbus.ondaplayer.engine.OndaFx.settings = com.interbus.ondaplayer.engine.FxSettings(
+            reverb = cfg.reverb / 100f,
+            reverbSize = cfg.reverbSize / 100f,
+            reverbDamp = cfg.reverbDamp / 100f,
+            reverbPreDelayMs = cfg.reverbPreDelay.toFloat(),
+            surround = cfg.surround,
+            surroundSpeed = cfg.surroundSpeed / 100f,
+            surroundDepth = cfg.surroundDepth / 100f,
+            funMode = cfg.funMode,
+            proEq = cfg.proEq,
+            proGains = cfg.proGains.toFloatArray(),
+            crossfeed = cfg.crossfeed,
+            night = cfg.night,
+            vintage = cfg.vintage,
+            width = cfg.width / 100f,
+            karaoke = cfg.karaoke,
+        )
         // Nightcore manda na velocidade; senão vale o slowed.
         val speed = when {
             cfg.funMode == com.interbus.ondaplayer.engine.OndaFx.FUN_NIGHTCORE -> 1.25f

@@ -49,6 +49,23 @@ data class LabsConfig(
     /** Modo Pro: equalizador de 32 bandas (dB, de -12 a +12). */
     val proEq: Boolean = false,
     val proGains: List<Float> = List(32) { 0f },
+    /** Reverb: sala (0 quarto … 100 catedral), abafamento (0 … 100) e pré-delay em ms. */
+    val reverbSize: Int = 60,
+    val reverbDamp: Int = 40,
+    val reverbPreDelay: Int = 20,
+    /** Surround 8D: velocidade do giro e intensidade, 0 a 100. */
+    val surroundSpeed: Int = 35,
+    val surroundDepth: Int = 100,
+    /** Crossfeed para fone: 0 desligado, 1 suave, 2 médio, 3 forte. */
+    val crossfeed: Int = 0,
+    /** Volume noturno: 0 desligado, 1 leve, 2 forte. */
+    val night: Int = 0,
+    /** Retrô: 0 desligado, 1 vinil, 2 fita, 3 rádio AM. */
+    val vintage: Int = 0,
+    /** Largura estéreo em %: 0 mono, 100 normal, 200 bem aberto. */
+    val width: Int = 100,
+    /** Karaokê: tira a voz do centro. */
+    val karaoke: Boolean = false,
 ) {
     /** Ganho em dB numa frequência qualquer, interpolado em escala logarítmica. */
     fun gainAt(hz: Float): Float {
@@ -197,6 +214,16 @@ object OndaSettings {
             funMode = prefs.getInt("fx_fun", 0),
             proEq = prefs.getBoolean("pro_eq", false),
             proGains = prefs.getString("pro_gains", null)?.split(',')?.mapNotNull { it.toFloatOrNull() }?.takeIf { it.size == 32 } ?: List(32) { 0f },
+            reverbSize = prefs.getInt("fx_rev_size", 60),
+            reverbDamp = prefs.getInt("fx_rev_damp", 40),
+            reverbPreDelay = prefs.getInt("fx_rev_pre", 20),
+            surroundSpeed = prefs.getInt("fx_8d_speed", 35),
+            surroundDepth = prefs.getInt("fx_8d_depth", 100),
+            crossfeed = prefs.getInt("fx_crossfeed", 0),
+            night = prefs.getInt("fx_night", 0),
+            vintage = prefs.getInt("fx_vintage", 0),
+            width = prefs.getInt("fx_width", 100),
+            karaoke = prefs.getBoolean("fx_karaoke", false),
         )
         val order = prefs.getString("tabs_order", null)?.split(',')?.mapNotNull { OndaTab.fromKey(it) }
             ?.takeIf { it.toSet() == OndaTab.entries.toSet() } ?: OndaTab.entries.toList()
@@ -314,6 +341,16 @@ object OndaSettings {
             .putInt("fx_fun", next.funMode)
             .putBoolean("pro_eq", next.proEq)
             .putString("pro_gains", next.proGains.joinToString(","))
+            .putInt("fx_rev_size", next.reverbSize)
+            .putInt("fx_rev_damp", next.reverbDamp)
+            .putInt("fx_rev_pre", next.reverbPreDelay)
+            .putInt("fx_8d_speed", next.surroundSpeed)
+            .putInt("fx_8d_depth", next.surroundDepth)
+            .putInt("fx_crossfeed", next.crossfeed)
+            .putInt("fx_night", next.night)
+            .putInt("fx_vintage", next.vintage)
+            .putInt("fx_width", next.width)
+            .putBoolean("fx_karaoke", next.karaoke)
             .apply()
     }
 
