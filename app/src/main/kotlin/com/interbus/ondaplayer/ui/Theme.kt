@@ -35,7 +35,7 @@ import kotlinx.coroutines.flow.combine
 
 /** Cores de cada tema. O verde de destaque (preenchimentos) é o mesmo em todos. */
 internal class Palette(
-    val bg: Color, val surface: Color, val surface2: Color, val surface3: Color, val glass: Color, val dock: Color,
+    val bg: Color, val surface: Color, val surface2: Color, val surface3: Color,
     val light: Boolean = false,
     val text: Color = Color(0xFFF4F3EE),
     val soft: Color = Color(0xFFB9B8B0),
@@ -54,19 +54,19 @@ internal class Palette(
 )
 
 private val palettes = mapOf(
-    ThemeChoice.Grafite to Palette(Color(0xFF0B0B0A), Color(0xFF161614), Color(0xFF1F1F1C), Color(0xFF262623), Color(0xEB18181A), Color(0xFF0F0F0E)),
-    ThemeChoice.Amoled to Palette(Color(0xFF000000), Color(0xFF0F0F0E), Color(0xFF181816), Color(0xFF21211E), Color(0xEB111112), Color(0xFF070707)),
-    ThemeChoice.Lodo to Palette(Color(0xFF10160D), Color(0xFF192214), Color(0xFF212C1B), Color(0xFF293522), Color(0xEB19221A), Color(0xFF141C11)),
+    ThemeChoice.Grafite to Palette(Color(0xFF0B0B0A), Color(0xFF161614), Color(0xFF1F1F1C), Color(0xFF262623)),
+    ThemeChoice.Amoled to Palette(Color(0xFF000000), Color(0xFF0F0F0E), Color(0xFF181816), Color(0xFF21211E)),
+    ThemeChoice.Lodo to Palette(Color(0xFF10160D), Color(0xFF192214), Color(0xFF212C1B), Color(0xFF293522)),
     ThemeChoice.Claro to Palette(
         bg = Color(0xFFF6F5F0), surface = Color(0xFFFFFFFF), surface2 = Color(0xFFEDECE6), surface3 = Color(0xFFE0DFD8),
-        glass = Color(0xEBFFFFFF), dock = Color(0xFFFFFFFF), light = true,
+        light = true,
         text = Color(0xFF151513), soft = Color(0xFF45443F), muted = Color(0xFF6A6963), faint = Color(0xFF9B9A92),
         line = Color(0x1A000000), accentOnBg = Color(0xFF4E7F12), float = Color(0xF7FFFFFF),
     ),
     // Retrô: branco café, espresso no texto e ferrugem no destaque (contraste do texto ≥ 4,5:1 no fundo).
     ThemeChoice.Retro to Palette(
         bg = Color(0xFFEFE4D0), surface = Color(0xFFF6EEDD), surface2 = Color(0xFFE3D3B8), surface3 = Color(0xFFD5C2A2),
-        glass = Color(0xEBEFE4D0), dock = Color(0xFFE3D3B8), light = true,
+        light = true,
         text = Color(0xFF3A2A1F), soft = Color(0xFF5A4433), muted = Color(0xFF6B5645), faint = Color(0xFF8A7560),
         line = Color(0x333A2A1F), accentOnBg = Color(0xFFA8431F), float = Color(0xF2F6EEDD),
         accent = Color(0xFFA8431F), accentInk = Color(0xFFEFE4D0), retro = true,
@@ -108,15 +108,11 @@ object OndaColors {
     val Accent: Color get() = p.accent
     val AccentInk: Color get() = p.accentInk
     val AccentOnBg: Color get() = p.accentOnBg
-    val Glass: Color get() = p.glass
-    /** Base fixa (abas): um tom acima do fundo. */
-    val Dock: Color get() = p.dock
     val Float: Color get() = p.float
     val isLight: Boolean get() = p.light
     val isRetro: Boolean get() = p.retro
 }
 
-/** Player, letras e fila: sempre escuros, porque o fundo é a própria capa desfocada. */
 /**
  * Cores do player, das letras e da fila. Escuras por cima da capa em todos os temas, menos no
  * Retrô: lá o player também é de papel café, com tinta espresso e destaque ferrugem.
@@ -136,18 +132,9 @@ object DarkColors {
     val Accent: Color get() = if (retro) p.accent else Color(0xFFC9F27A)
     val AccentInk: Color get() = if (retro) p.accentInk else Color(0xFF121A04)
     val AccentOnBg: Color get() = p.accentOnBg
-    val Glass: Color get() = p.glass
-    /** Base fixa (abas): um tom acima do fundo. */
-    val Dock: Color get() = p.dock
     val Float: Color get() = p.float
     val isLight: Boolean get() = p.light
 }
-
-@OptIn(ExperimentalTextApi::class)
-private fun interTight(w: Int) = Font(
-    R.font.inter_tight, FontWeight(w),
-    variationSettings = FontVariation.Settings(FontVariation.weight(w)),
-)
 
 @OptIn(ExperimentalTextApi::class)
 private fun inter(w: Int) = Font(
@@ -174,7 +161,6 @@ val SpaceMono = FontFamily(
     Font(R.font.space_mono_bold, FontWeight.Bold),
 )
 
-val InterTight = FontFamily(interTight(500), interTight(600), interTight(700))
 val Inter = FontFamily(inter(400), inter(500), inter(600), inter(700))
 
 /** Títulos: logo, nome das telas, nome da música no player e as letras. Tem um quê torto, de revista. */
