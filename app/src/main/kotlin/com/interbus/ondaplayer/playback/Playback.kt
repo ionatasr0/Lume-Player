@@ -41,6 +41,9 @@ object Playback {
     var now: NowPlaying? by mutableStateOf(null)
         private set
 
+    var positionRevision by mutableStateOf(0)
+        private set
+
     private var pendingController: ListenableFuture<MediaController>? = null
     private var appContext: Context? = null
 
@@ -61,7 +64,12 @@ object Playback {
             val c = runCatching { future.get() }.getOrNull() ?: return@addListener
             controller = c
             c.addListener(object : Player.Listener {
-                override fun onEvents(player: Player, events: Player.Events) = refresh()
+                override fun onEvents(player: Player, events: Player.Events) {
+                    if (events.containsAny(Player.EVENT_POSITION_DISCONTINUITY, Player.EVENT_PLAYBACK_PARAMETERS_CHANGED)) {
+                        positionRevision++
+                    }
+                    refresh()
+                }
             })
             if (origin.isEmpty()) origin = ResumeStore.origin(app)
             refresh()

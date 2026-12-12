@@ -34,7 +34,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
@@ -213,7 +212,7 @@ fun MiniPlayer(modifier: Modifier = Modifier, subtitle: String? = null) {
     val now = Playback.now ?: return
     val nav = LocalNav.current
     var progress by remember { mutableFloatStateOf(0f) }
-    LaunchedEffect(now.id, now.isPlaying, now.durationMs) {
+    LaunchedWhileStarted(now.id, now.isPlaying, now.durationMs, Playback.positionRevision) {
         while (true) {
             progress = if (now.durationMs > 0) Playback.position().toFloat() / now.durationMs else 0f
             if (!now.isPlaying) break

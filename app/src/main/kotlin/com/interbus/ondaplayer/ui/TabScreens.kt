@@ -2,6 +2,7 @@ package com.interbus.ondaplayer.ui
 
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloat
+import androidx.lifecycle.compose.currentStateAsState
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.lazy.grid.itemsIndexed
@@ -53,6 +54,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -223,17 +226,25 @@ private fun WallTile(album: com.interbus.ondaplayer.data.Album, playing: Boolean
 /** Etiqueta verde com três barrinhas que pulam enquanto a música toca. */
 @Composable
 fun PlayingBadge() {
-    val playing = Playback.now?.isPlaying == true && OndaLook.animations
-    val t = androidx.compose.animation.core.rememberInfiniteTransition(label = "eq")
-    val phase by t.animateFloat(0f, 1f, androidx.compose.animation.core.infiniteRepeatable(androidx.compose.animation.core.tween(900, easing = androidx.compose.animation.core.LinearEasing)), label = "eqPhase")
+    val owner = androidx.lifecycle.compose.LocalLifecycleOwner.current
+    val lifecycleState by owner.lifecycle.currentStateAsState()
+    val playing = lifecycleState.isAtLeast(androidx.lifecycle.Lifecycle.State.STARTED) &&
+        Playback.now?.isPlaying == true && OndaLook.animations
+    val phase = if (playing) {
+        val transition = androidx.compose.animation.core.rememberInfiniteTransition(label = "eq")
+        transition.animateFloat(0f, 1f, androidx.compose.animation.core.infiniteRepeatable(androidx.compose.animation.core.tween(900, easing = androidx.compose.animation.core.LinearEasing)), label = "eqPhase")
+    } else null
+    val ink = OndaColors.AccentInk
     Row(
         Modifier.height(28.dp).clip(RoundedCornerShape(50)).background(OndaColors.Accent).padding(horizontal = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Row(Modifier.height(11.dp), horizontalArrangement = Arrangement.spacedBy(2.dp), verticalAlignment = Alignment.Bottom) {
+        androidx.compose.foundation.Canvas(Modifier.size(width = 10.dp, height = 11.dp)) {
+            val current = phase?.value
             repeat(3) { i ->
-                val h = if (!playing) 0.45f else 0.3f + 0.7f * kotlin.math.abs(kotlin.math.sin((phase + i * 0.33f) * Math.PI.toFloat()))
-                Box(Modifier.width(2.dp).fillMaxHeight(h).background(OndaColors.AccentInk))
+                val fraction = if (current == null) 0.45f else 0.3f + 0.7f * kotlin.math.abs(kotlin.math.sin((current + i * 0.33f) * Math.PI.toFloat()))
+                val height = size.height * fraction
+                drawRect(ink, Offset(i * 4.dp.toPx(), size.height - height), Size(2.dp.toPx(), height))
             }
         }
         Text("Tocando", style = OndaType.Button.copy(fontSize = 11.sp, fontWeight = FontWeight.ExtraBold, color = OndaColors.AccentInk), modifier = Modifier.padding(start = 6.dp))

@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.remember
@@ -36,15 +35,16 @@ import com.interbus.ondaplayer.playback.Playback
 @Composable
 fun rememberLyricsClock(isPlaying: Boolean, perFrame: Boolean): State<Long> {
     val pos = remember { mutableLongStateOf(Playback.position()) }
-    LaunchedEffect(isPlaying, perFrame) {
+    LaunchedWhileStarted(isPlaying, perFrame, Playback.positionRevision) {
         pos.longValue = Playback.position()
-        if (!isPlaying) return@LaunchedEffect
+        if (!isPlaying) return@LaunchedWhileStarted
         if (!perFrame) {
             while (true) {
                 kotlinx.coroutines.delay(120)
                 pos.longValue = Playback.position()
             }
         } else {
+            val speed = Playback.controller?.playbackParameters?.speed ?: 1f
             var base = Playback.position()
             var baseAt = withFrameNanos { it }
             while (true) {
@@ -53,7 +53,7 @@ fun rememberLyricsClock(isPlaying: Boolean, perFrame: Boolean): State<Long> {
                         base = Playback.position()
                         baseAt = now
                     }
-                    pos.longValue = base + (now - baseAt) / 1_000_000L
+                    pos.longValue = base + ((now - baseAt) / 1_000_000.0 * speed).toLong()
                 }
             }
         }

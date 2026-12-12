@@ -19,7 +19,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
@@ -110,7 +109,7 @@ fun RetroCover(albumId: Long, trackId: Long, modifier: Modifier = Modifier) {
 fun RetroLcd(now: NowPlaying, track: Track?, modifier: Modifier = Modifier) {
     var position by remember { mutableLongStateOf(Playback.position()) }
     var seeking by remember { mutableStateOf<Float?>(null) }
-    LaunchedEffect(now.id, now.isPlaying) {
+    LaunchedWhileStarted(now.id, now.isPlaying, Playback.positionRevision) {
         while (true) {
             if (seeking == null) position = Playback.position()
             if (!now.isPlaying) break
@@ -119,7 +118,7 @@ fun RetroLcd(now: NowPlaying, track: Track?, modifier: Modifier = Modifier) {
     }
     // Relógio dos quadros só para o VU dançar (só redesenha; nada é recomposto).
     var frame by remember { mutableLongStateOf(0L) }
-    LaunchedEffect(now.isPlaying) {
+    LaunchedWhileStarted(now.isPlaying) {
         while (now.isPlaying) withFrameNanos { frame = it }
     }
     val duration = now.durationMs.coerceAtLeast(1L)

@@ -17,6 +17,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
 
 /** Molas do Onda: suaves, sem quique exagerado. */
@@ -62,5 +66,14 @@ fun Modifier.pressScale(source: MutableInteractionSource, pressed: Float = 0.94f
     return this.graphicsLayer {
         scaleX = scale
         scaleY = scale
+    }
+}
+
+/** Para consultas e relógios da interface enquanto a Activity está fora da tela. */
+@Composable
+internal fun LaunchedWhileStarted(vararg keys: Any?, block: suspend CoroutineScope.() -> Unit) {
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    LaunchedEffect(lifecycle, *keys) {
+        lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED, block)
     }
 }

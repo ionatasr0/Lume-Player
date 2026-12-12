@@ -425,7 +425,7 @@ private fun CompactHeader(now: NowPlaying, track: Track?, modifier: Modifier) {
 private fun Transport(now: NowPlaying, compact: Boolean = false, showSeek: Boolean = true, format: Track? = null) {
     var position by remember { mutableLongStateOf(Playback.position()) }
     var seeking by remember { mutableStateOf<Float?>(null) }
-    LaunchedEffect(now.id, now.isPlaying) {
+    LaunchedWhileStarted(now.id, now.isPlaying, Playback.positionRevision) {
         while (true) {
             if (seeking == null) position = Playback.position()
             if (!now.isPlaying) break
@@ -530,9 +530,10 @@ private fun PlayerMoreMenu(track: Track?, artist: String, onClose: () -> Unit) {
     var open by remember { mutableStateOf(false) }
     var timerMenu by remember { mutableStateOf(false) }
     var left by remember { mutableLongStateOf(0L) }
-    LaunchedEffect(sleepAt) {
-        while (sleepAt != null) {
-            left = (sleepAt!! - System.currentTimeMillis()).coerceAtLeast(0)
+    LaunchedWhileStarted(open, sleepAt) {
+        val deadline = sleepAt ?: return@LaunchedWhileStarted
+        while (open) {
+            left = (deadline - System.currentTimeMillis()).coerceAtLeast(0)
             delay(1000)
         }
     }

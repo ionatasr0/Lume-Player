@@ -152,11 +152,18 @@ object OndaWidgetBridge {
      * Widget de letras: enquanto toca, acompanha a linha atual e só redesenha quando ela muda.
      * Não faz nada se não houver nenhum widget de letras na tela inicial.
      */
-    private fun followLyrics(context: Context, player: Player) {
+    internal fun stopFollowingLyrics() {
         lyricJob?.cancel()
+        lyricJob = null
+    }
+
+    internal fun followLyrics(context: Context, player: Player) {
+        stopFollowingLyrics()
         val app = context.applicationContext
         val trackId = player.currentMediaItem?.mediaId?.toLongOrNull()
         val playing = player.isPlaying
+        val speed = player.playbackParameters.speed
+        val skipSilence = (player as? androidx.media3.exoplayer.ExoPlayer)?.skipSilenceEnabled == true
         lyricJob = scope.launch {
             val ids = runCatching { androidx.glance.appwidget.GlanceAppWidgetManager(app).getGlanceIds(OndaLyricsWidget::class.java) }.getOrDefault(emptyList())
             if (ids.isEmpty()) return@launch
@@ -184,7 +191,10 @@ object OndaWidgetBridge {
                     runCatching { OndaLyricsWidget().updateAll(app) }
                 }
                 if (!playing) break
-                kotlinx.coroutines.delay(500)
+                val nextTime = lines.getOrNull(i + 1)?.timeMs ?: break
+                val untilNext = kotlin.math.ceil((nextTime - pos) / speed.toDouble()).toLong().coerceAtLeast(16)
+                // O sink pode adiantar o relógio em silêncio antes de publicar a descontinuidade.
+                kotlinx.coroutines.delay(if (skipSilence) minOf(untilNext, 500) else untilNext)
             }
         }
     }

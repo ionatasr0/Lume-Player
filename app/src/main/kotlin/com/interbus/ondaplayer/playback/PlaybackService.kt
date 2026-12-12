@@ -43,6 +43,10 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlin.random.Random
@@ -56,6 +60,8 @@ class PlaybackService : MediaSessionService() {
     private var equalizer: Equalizer? = null
     private var bassBoost: BassBoost? = null
     private var lastSave = 0L
+    private var pendingResumeSave: Job? = null
+    private val playing = MutableStateFlow(false)
     private var fxOutputChangePending = false
     private var fxOutputChange: Job? = null
 
@@ -150,11 +156,16 @@ class PlaybackService : MediaSessionService() {
                 applyVolume()
                 mediaItem?.mediaId?.toLongOrNull()?.let { UserStore.markPlayed(it) }
                 refreshButtons()
-                saveResume(force = true)
+                if (pendingResumeSave?.isActive != true) saveResume(force = true)
                 com.interbus.ondaplayer.widget.OndaWidgetBridge.push(this@PlaybackService, player)
             }
 
             override fun onIsPlayingChanged(isPlaying: Boolean) {
+                playing.value = isPlaying
+                if (!isPlaying) {
+                    fadeFactor = 1f
+                    applyVolume()
+                }
                 com.interbus.ondaplayer.widget.OndaWidgetBridge.push(this@PlaybackService, player)
             }
 
@@ -175,7 +186,21 @@ class PlaybackService : MediaSessionService() {
                 refreshButtons()
             }
 
-            override fun onTimelineChanged(timeline: androidx.media3.common.Timeline, reason: Int) = saveResume(force = true)
+            override fun onEvents(player: Player, events: Player.Events) {
+                if (events.containsAny(Player.EVENT_POSITION_DISCONTINUITY, Player.EVENT_PLAYBACK_PARAMETERS_CHANGED, Player.EVENT_SKIP_SILENCE_ENABLED_CHANGED) &&
+                    !events.containsAny(Player.EVENT_MEDIA_ITEM_TRANSITION, Player.EVENT_IS_PLAYING_CHANGED)
+                ) {
+                    com.interbus.ondaplayer.widget.OndaWidgetBridge.followLyrics(this@PlaybackService, player)
+                }
+            }
+
+            override fun onTimelineChanged(timeline: androidx.media3.common.Timeline, reason: Int) {
+                if (pendingResumeSave?.isActive == true) return
+                pendingResumeSave = scope.launch {
+                    delay(300)
+                    saveResume(force = true)
+                }
+            }
         })
 
         val open = PendingIntent.getActivity(
@@ -199,9 +224,15 @@ class PlaybackService : MediaSessionService() {
         }
         scope.launch { UserStore.data.collect { refreshButtons() } }
         scope.launch {
-            while (isActive) {
-                tick()
-                delay(150)
+            combine(playing, OndaSettings.sleepAt) { isPlaying, sleepAt ->
+                isPlaying || sleepAt != null
+            }.distinctUntilChanged().collectLatest { needsTick ->
+                if (needsTick) {
+                    while (isActive) {
+                        tick()
+                        delay(150)
+                    }
+                }
             }
         }
     }
@@ -217,6 +248,7 @@ class PlaybackService : MediaSessionService() {
     override fun onDestroy() {
         saveResume(force = true)
         exo = null
+        com.interbus.ondaplayer.widget.OndaWidgetBridge.stopFollowingLyrics()
         scope.cancel()
         runCatching { equalizer?.release() }
         runCatching { bassBoost?.release() }
@@ -283,7 +315,7 @@ class PlaybackService : MediaSessionService() {
     private fun saveResume(force: Boolean = false) {
         if (!::player.isInitialized || player.mediaItemCount == 0) return
         val now = System.currentTimeMillis()
-        if (!force && now - lastSave < 5000) return
+        if (!force && (pendingResumeSave?.isActive == true || now - lastSave < 5000)) return
         lastSave = now
         val ids = (0 until player.mediaItemCount).take(2000).mapNotNull { player.getMediaItemAt(it).mediaId.toLongOrNull() }
         ResumeStore.save(this, ids, player.currentMediaItemIndex, player.currentPosition, player.shuffleModeEnabled)
