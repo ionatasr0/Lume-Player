@@ -9,6 +9,7 @@ import androidx.compose.animation.Crossfade
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.draw.shadow
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -95,6 +96,8 @@ fun PlayerScreen(lib: Library?, open: Boolean = true, onClose: () -> Unit, onOpe
         return
     }
     val track = now.id?.let { lib?.byId?.get(it) }
+    val look by OndaSettings.appearance.collectAsState()
+    val classicCover = look.playerCover == com.interbus.ondaplayer.data.PlayerCoverStyle.Classica
     // 0 = Player, 1 = Letras, 2 = Labs (chaves do Onda Labs dentro do próprio player).
     var pane by rememberSaveable { mutableStateOf(0) }
     val nav = LocalNav.current
@@ -236,6 +239,26 @@ fun PlayerScreen(lib: Library?, open: Boolean = true, onClose: () -> Unit, onOpe
                     Box(Modifier.enter(3, distance = 30)) { Transport(now, showSeek = false) }
                     Spacer(Modifier.height(10.dp))
                     Box(Modifier.enter(4, distance = 30)) { BottomActions(pane = p, onPane = { pane = it }) }
+                }
+            } else if (!showLyrics && classicCover) {
+                // Clássica: a capa inteira, quadrada e sem cortes, por cima do fundo borrado.
+                Column(Modifier.fillMaxSize().navigationBarsPadding().then(closeDrag).padding(horizontal = 24.dp)) {
+                    Spacer(Modifier.statusBarsPadding().height(64.dp))
+                    Box(Modifier.fillMaxWidth().weight(1f).enter(0, distance = 30), contentAlignment = Alignment.Center) {
+                        Box(
+                            Modifier.fillMaxWidth().aspectRatio(1f, matchHeightConstraintsFirst = false)
+                                .shadow(24.dp, RoundedCornerShape(22.dp), clip = false),
+                        ) {
+                            Crossfade(now.albumId to (now.id ?: 0L), animationSpec = tween(420), label = "coverClassic") { (album, id) ->
+                                Cover(album, Modifier.fillMaxSize(), RoundedCornerShape(22.dp), id, large = true, fit = true)
+                            }
+                        }
+                    }
+                    Spacer(Modifier.height(20.dp))
+                    Column(Modifier.enter(1, distance = 30)) { TitleBlock(now, track) }
+                    Box(Modifier.enter(2, distance = 30)) { Transport(now) }
+                    Spacer(Modifier.height(18.dp))
+                    Box(Modifier.enter(3, distance = 30)) { BottomActions(pane = p, onPane = { pane = it }) }
                 }
             } else if (!showLyrics) {
                 // A capa fica com todo o espaço que sobra: nada de buraco entre os controles e a fila.

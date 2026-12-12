@@ -281,6 +281,15 @@ private fun AppearancePage() {
         AppIconPicker()
         Note("O ícone muda na tela inicial e na gaveta de apps. O launcher pode levar alguns segundos, e um atalho antigo na tela inicial pode sumir: é só pôr de novo.")
 
+        GroupLabel("Capa no player")
+        ChoiceChips(com.interbus.ondaplayer.data.PlayerCoverStyle.entries, cfg.playerCover, { it.label }) { c ->
+            OndaSettings.updateAppearance { it.copy(playerCover = c) }
+        }
+        Note(
+            if (cfg.playerCover == com.interbus.ondaplayer.data.PlayerCoverStyle.Imersiva) "Imersiva: a capa ocupa a largura toda e se dissolve no fundo."
+            else "Clássica: a capa inteira, quadrada e sem cortes, com o fundo borrado atrás. No Retrô o encarte continua igual.",
+        )
+
         GroupLabel("Blur da capa")
         ChoiceChips(BlurLevel.entries, cfg.blur, { it.label }) { b -> OndaSettings.updateAppearance { it.copy(blur = b) } }
         Note("Fundo desfocado do player, da fila e dos álbuns. No modo leve o desfoque fica mais simples.")

@@ -180,6 +180,7 @@ object OndaSettings {
             animations = prefs.getBoolean("look_anim", true),
             welcome = prefs.getBoolean("look_welcome", false),
             name = prefs.getString("look_name", "").orEmpty(),
+            playerCover = PlayerCoverStyle.fromKey(prefs.getString("look_player_cover", null)),
         )
         _playback.value = PlaybackConfig(
             resume = prefs.getBoolean("play_resume", true),
@@ -257,6 +258,7 @@ object OndaSettings {
             .putBoolean("look_anim", next.animations)
             .putBoolean("look_welcome", next.welcome)
             .putString("look_name", next.name)
+            .putString("look_player_cover", next.playerCover.key)
             .apply()
     }
 

@@ -27,6 +27,18 @@ enum class BlurLevel(val key: String, val label: String, val factor: Float) {
     }
 }
 
+/** Como a capa aparece no player (tela em pé, temas que não são o Retrô). */
+enum class PlayerCoverStyle(val key: String, val label: String) {
+    /** Capa ocupando a largura toda e se dissolvendo no fundo. */
+    Imersiva("imersiva", "Imersiva"),
+    /** Capa quadrada inteira, sem cortes, por cima do fundo borrado. */
+    Classica("classica", "Clássica");
+
+    companion object {
+        fun fromKey(k: String?): PlayerCoverStyle = entries.firstOrNull { it.key == k } ?: Imersiva
+    }
+}
+
 /** Ajustes › Aparência. */
 data class AppearanceConfig(
     val theme: ThemeChoice = ThemeChoice.Grafite,
@@ -36,6 +48,8 @@ data class AppearanceConfig(
     /** Saudação no topo do Início. */
     val welcome: Boolean = false,
     val name: String = "",
+    /** Capa no player: imersiva (padrão) ou clássica. */
+    val playerCover: PlayerCoverStyle = PlayerCoverStyle.Imersiva,
 )
 
 /** Normalização de volume pelas tags ReplayGain. */

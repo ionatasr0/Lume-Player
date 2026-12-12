@@ -184,18 +184,22 @@ fun placeholderBrush(seed: Long): Brush {
 @Composable
 private fun rememberPlaceholder(seed: Long): Brush = remember(seed) { placeholderBrush(seed) }
 
-/** Capa quadrada (ou o placeholder com nota musical). */
+/**
+ * Capa quadrada (ou o placeholder com nota musical). Com [fit], a imagem aparece inteira, sem
+ * cortes: uma capa que não é quadrada sobra com o fundo de trás aparecendo nas bordas.
+ */
 @Composable
-fun Cover(albumId: Long, modifier: Modifier, shape: Shape, trackId: Long = 0L, large: Boolean = false) {
+fun Cover(albumId: Long, modifier: Modifier, shape: Shape, trackId: Long = 0L, large: Boolean = false, fit: Boolean = false) {
     val art = rememberArt(albumId, trackId, large)
     // Capa que chega depois aparece com fade; a que já estava em cache entra direto.
     val shown by animateFloatAsState(if (art != null) 1f else 0f, tween(380), label = "coverIn")
-    Box(modifier.clip(shape).background(rememberPlaceholder(albumId)), contentAlignment = Alignment.Center) {
+    val bg = if (fit && art != null) Modifier else Modifier.background(rememberPlaceholder(albumId))
+    Box(modifier.clip(shape).then(bg), contentAlignment = Alignment.Center) {
         if (art != null) {
             Image(art, null, Modifier.fillMaxSize().graphicsLayer {
                 compositingStrategy = CompositingStrategy.ModulateAlpha
                 alpha = shown
-            }, contentScale = ContentScale.Crop, filterQuality = FilterQuality.Medium)
+            }, contentScale = if (fit) ContentScale.Fit else ContentScale.Crop, filterQuality = FilterQuality.Medium)
         } else {
             Icon(OndaIcons.Note, null, Modifier.size(28.dp), tint = Color.White.copy(alpha = 0.55f))
         }
