@@ -177,7 +177,7 @@ fun SearchScreen(lib: Library) {
                         onValueChange = { query = it },
                         singleLine = true,
                         textStyle = OndaType.Body.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.Normal),
-                        cursorBrush = SolidColor(OndaColors.Accent),
+                        cursorBrush = SolidColor(OndaColors.AccentOnBg),
                         modifier = Modifier.fillMaxWidth().focusRequester(focus),
                     )
                 }

@@ -244,7 +244,7 @@ fun MiniPlayer(modifier: Modifier = Modifier, subtitle: String? = null) {
             .clickable(onClickLabel = "Abrir o player") { nav.openPlayer() },
     ) {
         // Progresso: um fio na base do cartão.
-        val progressColor = OndaColors.Accent
+        val progressColor = OndaColors.AccentOnBg
         Canvas(Modifier.align(Alignment.BottomStart).padding(horizontal = 18.dp).fillMaxWidth().height(2.dp)
             .clip(RoundedCornerShape(1.dp)).background(OndaColors.Line)) {
             drawRect(progressColor, size = size.copy(width = size.width * progress.coerceIn(0f, 1f)))

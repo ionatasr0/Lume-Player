@@ -75,6 +75,7 @@ import com.interbus.ondaplayer.data.Library
 import com.interbus.ondaplayer.data.OndaSettings
 import com.interbus.ondaplayer.data.Track
 import com.interbus.ondaplayer.data.UserStore
+import com.interbus.ondaplayer.engine.EngineStatus
 import com.interbus.ondaplayer.engine.OndaEngine
 import com.interbus.ondaplayer.playback.NowPlaying
 import com.interbus.ondaplayer.playback.Playback
@@ -364,16 +365,22 @@ private fun LikeButton(now: NowPlaying, liked: Boolean) {
     )
 }
 
+private fun EngineStatus.hasFlacDetails(track: Track): Boolean =
+    active && sampleRate > 0 && track.format == "FLAC"
+
+private fun EngineStatus.formatLabel(track: Track, compact: Boolean): String {
+    if (!hasFlacDetails(track)) return track.format
+    val khz = if (sampleRate % 1000 == 0) (sampleRate / 1000).toString()
+        else "%.1f".format(sampleRate / 1000f).replace('.', ',')
+    return if (compact) "FLAC ${bitsPerSample}/$khz" else "FLAC · ${bitsPerSample}-bit · $khz kHz"
+}
+
 /** Formato em texto miúdo ao lado do artista: "FLAC 16/44,1". Os detalhes do sinal ficam no Labs. */
 @Composable
 private fun FormatText(track: Track?) {
     track ?: return
     val engine by OndaEngine.status.collectAsState()
-    val label = if (engine.active && engine.sampleRate > 0 && track.format == "FLAC") {
-        val rate = engine.sampleRate
-        val khz = if (rate % 1000 == 0) "${rate / 1000}" else "%.1f".format(rate / 1000f).replace('.', ',')
-        "FLAC ${engine.bitsPerSample}/$khz"
-    } else track.format
+    val label = engine.formatLabel(track, compact = true)
     Text(
         "·  $label",
         style = PlayerType.Numbers.copy(fontSize = 12.sp, color = WarmSoft),
@@ -386,16 +393,12 @@ private fun FormatText(track: Track?) {
 private fun FormatChip(track: Track?, modifier: Modifier = Modifier.padding(start = 8.dp)) {
     track ?: return
     val engine by OndaEngine.status.collectAsState()
-    val label = if (engine.active && track.format == "FLAC") {
-        val rate = engine.sampleRate
-        val khz = if (rate % 1000 == 0) "${rate / 1000}" else "%.1f".format(rate / 1000f).replace('.', ',')
-        "FLAC · ${engine.bitsPerSample}-bit · $khz kHz"
-    } else track.format
+    val label = engine.formatLabel(track, compact = false)
     Row(
         modifier.clip(RoundedCornerShape(8.dp)).background(PlayerInk.on(0.12f)).padding(horizontal = 8.dp, vertical = 3.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        if (engine.active && track.format == "FLAC") {
+        if (engine.hasFlacDetails(track)) {
             Box(Modifier.size(6.dp).clip(RoundedCornerShape(50)).background(DarkColors.Accent))
             Spacer(Modifier.size(6.dp))
         }

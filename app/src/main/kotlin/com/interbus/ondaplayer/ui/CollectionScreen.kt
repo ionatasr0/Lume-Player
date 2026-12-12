@@ -69,6 +69,10 @@ fun CollectionScreen(
     emptyText: String = "Nada aqui ainda.",
 ) {
     val nav = LocalNav.current
+    val configuration = androidx.compose.ui.platform.LocalConfiguration.current
+    val landscape = configuration.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
+    val coverSize = if (landscape) Modifier.size((configuration.screenHeightDp * 0.52f).dp)
+        else Modifier.fillMaxWidth().aspectRatio(1f)
     val listState = rememberLazyListState()
     // Pesquisa dentro da coleção (pasta, álbum, playlist…): filtra pelo nome, artista e álbum.
     var searching by remember { mutableStateOf(false) }
@@ -100,7 +104,7 @@ fun CollectionScreen(
                 Box(Modifier.fillMaxWidth()) {
                     FadingCover(
                         albumId, trackId,
-                        Modifier.fillMaxWidth().aspectRatio(1f).graphicsLayer { translationY = heroShift * 0.4f },
+                        coverSize.align(Alignment.TopCenter).graphicsLayer { translationY = heroShift * 0.4f },
                     )
                     Column(
                         Modifier.fillMaxWidth().align(Alignment.BottomCenter).padding(horizontal = 24.dp),
@@ -128,9 +132,7 @@ fun CollectionScreen(
                     PillButton("Tocar", OndaIcons.Play, { Playback.play(tracks, 0, from = title) })
                     if (tracks.isNotEmpty()) {
                         Box(Modifier.width(52.dp), contentAlignment = Alignment.Center) {
-                            Box(Modifier.background(Color(0x40000000), RoundedCornerShape(50))) {
-                                QueueAllMenu(tracks)
-                            }
+                            QueueAllMenu(tracks)
                         }
                     }
                 }

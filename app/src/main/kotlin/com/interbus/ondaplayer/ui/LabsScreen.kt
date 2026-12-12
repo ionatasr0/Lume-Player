@@ -92,7 +92,7 @@ fun LabsScreen() {
                 Slider(
                     value = cfg.bass / 1000f,
                     onValueChange = { v -> OndaSettings.updateLabs { it.copy(bass = (v * 1000).roundToInt()) } },
-                    colors = SliderDefaults.colors(thumbColor = OndaColors.Text, activeTrackColor = OndaColors.Accent, inactiveTrackColor = OndaColors.Surface3),
+                    colors = SliderDefaults.colors(thumbColor = OndaColors.Text, activeTrackColor = OndaColors.AccentOnBg, inactiveTrackColor = OndaColors.Surface3),
                 )
             }
         }
@@ -207,7 +207,7 @@ fun LabsScreen() {
                 Slider(
                     value = cfg.reverb / 100f,
                     onValueChange = { v -> OndaSettings.updateLabs { it.copy(reverb = (v * 100).roundToInt()) } },
-                    colors = SliderDefaults.colors(thumbColor = OndaColors.Text, activeTrackColor = OndaColors.Accent, inactiveTrackColor = OndaColors.Surface3),
+                    colors = SliderDefaults.colors(thumbColor = OndaColors.Text, activeTrackColor = OndaColors.AccentOnBg, inactiveTrackColor = OndaColors.Surface3),
                 )
                 if (cfg.reverb > 0) {
                     LabSlider("Sala", if (cfg.reverbSize < 34) "Quarto" else if (cfg.reverbSize < 67) "Salão" else "Catedral", cfg.reverbSize / 100f) { v ->
@@ -350,7 +350,7 @@ private fun LabSlider(title: String, value: String, fraction: Float, onChange: (
         Slider(
             value = fraction.coerceIn(0f, 1f),
             onValueChange = onChange,
-            colors = SliderDefaults.colors(thumbColor = OndaColors.Text, activeTrackColor = OndaColors.Accent, inactiveTrackColor = OndaColors.Surface3),
+            colors = SliderDefaults.colors(thumbColor = OndaColors.Text, activeTrackColor = OndaColors.AccentOnBg, inactiveTrackColor = OndaColors.Surface3),
         )
     }
 }
@@ -375,7 +375,7 @@ internal fun EqBands(
     trackHeight: Dp = 150.dp,
     line: Color = OndaColors.Line,
     rail: Color = OndaColors.Surface3,
-    accent: Color = OndaColors.Accent,
+    accent: Color = OndaColors.AccentOnBg,
     off: Color = OndaColors.Faint,
     knob: Color = OndaColors.Text,
     knobOff: Color = OndaColors.Soft,
@@ -447,7 +447,7 @@ private fun ProEqGraph(gains: List<Float>, onChange: (List<Float>) -> Unit) {
     var sel by androidx.compose.runtime.remember { androidx.compose.runtime.mutableIntStateOf(n / 2) }
     var painting by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
     val push by androidx.compose.runtime.rememberUpdatedState(onChange)
-    val accent = OndaColors.Accent
+    val accent = OndaColors.AccentOnBg
     val accentText = OndaColors.AccentOnBg
     val line = OndaColors.Line
     val faint = OndaColors.Faint
