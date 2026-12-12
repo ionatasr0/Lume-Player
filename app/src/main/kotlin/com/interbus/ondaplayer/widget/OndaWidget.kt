@@ -15,6 +15,8 @@ import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.annotation.OptIn
+import androidx.media3.common.util.UnstableApi
 import androidx.glance.GlanceId
 import androidx.glance.GlanceModifier
 import androidx.glance.Image
@@ -157,6 +159,7 @@ object OndaWidgetBridge {
         lyricJob = null
     }
 
+    @OptIn(UnstableApi::class)
     internal fun followLyrics(context: Context, player: Player) {
         stopFollowingLyrics()
         val app = context.applicationContext
@@ -283,6 +286,7 @@ private object WidgetIcons {
 private val CmdKey = ActionParameters.Key<String>("onda.cmd")
 
 /** Botões do widget: comandam o player direto quando o serviço está vivo. */
+@OptIn(UnstableApi::class)
 class OndaWidgetAction : ActionCallback {
     override suspend fun onAction(context: Context, glanceId: GlanceId, parameters: ActionParameters) {
         val cmd = parameters[CmdKey] ?: return

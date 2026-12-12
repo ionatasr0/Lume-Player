@@ -51,6 +51,7 @@ object OndaEngine {
     }
 }
 
+@OptIn(UnstableApi::class)
 class OndaFlacException(message: String, cause: Throwable? = null) : DecoderException(message, cause)
 
 /** FLAC → PCM em Kotlin, dentro do pipeline do Media3 (mesmo relógio, fila e MediaSession). */

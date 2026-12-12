@@ -31,7 +31,7 @@ object LrcParser {
     fun looksSynced(text: String): Boolean = timeTag.containsMatchIn(text)
 
     fun parse(text: String, source: String): Lyrics {
-        val clean = text.replace("\r\n", "\n").replace('\r', '\n').removePrefix("﻿")
+        val clean = text.replace("\r\n", "\n").replace('\r', '\n').removePrefix("\uFEFF")
         if (!looksSynced(clean)) {
             val plain = clean.lines().filterNot { metaTag.matches(it.trim()) }.joinToString("\n").trim()
             return Lyrics(emptyList(), plain, source)

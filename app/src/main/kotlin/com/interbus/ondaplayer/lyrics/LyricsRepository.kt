@@ -97,14 +97,6 @@ object LyricsRepository {
         forget(trackId)
     }
 
-    fun clearManual(context: Context, trackId: Long) {
-        init(context)
-        prefs.edit().remove("manual_$trackId").apply()
-        forget(trackId)
-    }
-
-    fun hasManual(trackId: Long): Boolean = ::prefs.isInitialized && prefs.contains("manual_$trackId")
-
     fun grantFolder(context: Context, tree: Uri) {
         runCatching { context.contentResolver.takePersistableUriPermission(tree, Intent.FLAG_GRANT_READ_URI_PERMISSION) }
         forgetMissing()

@@ -62,8 +62,6 @@ object OndaIcons {
     val Timer = icon("timer", listOf(circle(12f, 13f, 8f), "M12,9 v4 l2.5,1.5", "M9.5,2.5 h5"))
     val Grip = icon("grip", fill = listOf(circle(9f, 6f, 1.6f), circle(15f, 6f, 1.6f), circle(9f, 12f, 1.6f), circle(15f, 12f, 1.6f), circle(9f, 18f, 1.6f), circle(15f, 18f, 1.6f)))
     val Close = icon("close", listOf("M6,6 l12,12", "M18,6 L6,18"))
-    val Sort = icon("sort", listOf("M4,7 h16", "M7,12 h10", "M10,17 h4"))
-    val Phone = icon("phone", listOf("M8,2.5 h8 a2,2 0 0 1 2,2 v15 a2,2 0 0 1 -2,2 h-8 a2,2 0 0 1 -2,-2 v-15 a2,2 0 0 1 2,-2 Z", "M11,18 h2"))
     val Wave = icon("wave", listOf("M2.5,13 c2,0 2.6,-6.5 4.8,-6.5 S10,18 12,18 s2.6,-12 4.8,-12 S19.5,13 21.5,13"), width = 2.4f)
     val Lyrics = icon("lyrics", listOf("M4,6 h16", "M4,11 h11", "M4,16 h14", "M4,21 h8"))
     val Share = icon("share", listOf(circle(18f, 5.5f, 2.5f), circle(6f, 12f, 2.5f), circle(18f, 18.5f, 2.5f), "M8.2,10.8 l7.6,-4.1", "M8.2,13.2 l7.6,4.1"))

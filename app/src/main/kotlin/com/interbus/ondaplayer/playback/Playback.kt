@@ -115,9 +115,8 @@ object Playback {
         }
         val item = c.currentMediaItem
         val md = item?.mediaMetadata
-        val previous = now
-        val queueChanged = timelineChanged || previous?.queue?.size != c.mediaItemCount
-        val queue = if (!queueChanged && previous != null) previous.queue else List(c.mediaItemCount) { i ->
+        val previous = now?.takeUnless { timelineChanged || it.queue.size != c.mediaItemCount }
+        val queue = previous?.queue ?: List(c.mediaItemCount) { i ->
             val mi = c.getMediaItemAt(i)
             QueueEntry(
                 key = QueueIdentity.key(mi) ?: "legacy:$i:${mi.mediaId}",
@@ -127,7 +126,7 @@ object Playback {
                 albumId = mi.mediaMetadata.extras?.getLong(EXTRA_ALBUM) ?: 0L,
             )
         }
-        val upcoming = if (!queueChanged && previous != null &&
+        val upcoming = if (previous != null &&
             previous.index == c.currentMediaItemIndex && previous.shuffle == c.shuffleModeEnabled
         ) previous.upcoming else buildList {
             val timeline = c.currentTimeline
@@ -200,7 +199,6 @@ object Playback {
     fun seekTo(ms: Long) { controller?.seekTo(ms) }
     fun jumpTo(index: Int) { controller?.let { it.seekToDefaultPosition(index); it.play() } }
     fun removeAt(index: Int) { controller?.removeMediaItem(index) }
-    fun moveItem(from: Int, to: Int) { controller?.moveMediaItem(from, to) }
 
     /** Tira da fila tudo o que viria depois da atual. */
     fun clearUpcoming() {

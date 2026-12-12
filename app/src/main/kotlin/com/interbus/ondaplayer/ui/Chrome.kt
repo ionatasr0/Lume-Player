@@ -13,7 +13,6 @@ import androidx.compose.animation.expandHorizontally
 import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.navigationBarsPadding
-import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.border
@@ -125,10 +124,6 @@ fun OndaDock(
             }
         }
     }
-}
-
-private fun Modifier.drawTopLine(): Modifier = this.drawBehind {
-    drawLine(OndaColors.Line, androidx.compose.ui.geometry.Offset(0f, 0f), androidx.compose.ui.geometry.Offset(size.width, 0f), strokeWidth = 1.dp.toPx())
 }
 
 /**

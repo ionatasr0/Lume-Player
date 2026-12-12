@@ -446,7 +446,6 @@ fun smartLists(lib: Library, user: UserData, nowSeconds: Long = System.currentTi
 @Composable
 fun PlaylistsScreen(lib: Library, user: UserData) {
     val nav = LocalNav.current
-    var creating by remember { mutableStateOf(false) }
     var nowSeconds by remember { mutableLongStateOf(System.currentTimeMillis() / 1000) }
     val smart = remember(lib, user, nowSeconds) { smartLists(lib, user, nowSeconds).chunked(2) }
     LaunchedWhileStarted(lib.tracks) {
@@ -535,11 +534,6 @@ fun PlaylistsScreen(lib: Library, user: UserData) {
             }
         }
         item { Spacer(Modifier.height(LocalBottomSpace.current)) }
-    }
-    if (creating) NameDialog("Nova playlist", "", { creating = false }) { name ->
-        val id = UserStore.createPlaylist(name)
-        creating = false
-        nav.open(Route.PlaylistR("u:$id"))
     }
 }
 

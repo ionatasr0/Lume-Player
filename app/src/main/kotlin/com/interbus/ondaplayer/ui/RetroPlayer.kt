@@ -52,7 +52,6 @@ import kotlin.math.sin
 /** Cores fixas do visual retrô (as mesmas do tema Retrô). */
 internal object RetroInk {
     val Paper = Color(0xFFEFE4D0)
-    val Toasted = Color(0xFFE3D3B8)
     val Espresso = Color(0xFF3A2A1F)
     val Rust = Color(0xFFA8431F)
     val Amber = Color(0xFFF2B84B)
