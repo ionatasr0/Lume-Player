@@ -23,7 +23,6 @@ import kotlinx.coroutines.delay
 object OndaMotion {
     fun <T> soft() = spring<T>(dampingRatio = 0.86f, stiffness = Spring.StiffnessMediumLow)
     fun <T> snappy() = spring<T>(dampingRatio = 0.9f, stiffness = Spring.StiffnessMedium)
-    fun <T> gentle() = spring<T>(dampingRatio = 0.92f, stiffness = Spring.StiffnessLow)
 }
 
 /**

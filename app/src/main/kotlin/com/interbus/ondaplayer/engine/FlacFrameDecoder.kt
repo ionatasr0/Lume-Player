@@ -67,14 +67,6 @@ class BitReader(private var buf: ByteArray, private var pos: Int, private var li
         return (v shl (32 - n)) shr (32 - n)
     }
 
-    fun readLongSigned(n: Int): Long {
-        if (n <= 32) return readSigned(n).toLong()
-        val hi = read(n - 32).toLong()
-        val lo = read(32).toLong() and 0xFFFFFFFFL
-        val v = (hi shl 32) or lo
-        return (v shl (64 - n)) shr (64 - n)
-    }
-
     fun readUnary(): Int {
         var count = 0
         while (true) {
@@ -111,10 +103,6 @@ class FlacFrameDecoder(val info: FlacStreamInfo) {
     private val maxBlock = if (info.maxBlockSize in 16..65535) info.maxBlockSize else 65535
     private val channelData = Array(info.channels.coerceAtLeast(1)) { IntArray(maxBlock) }
     private val reader = BitReader(ByteArray(0), 0, 0)
-
-    /** Bytes do último frame decodificado, incluindo o CRC-16. */
-    var lastFrameBytes = 0
-        private set
 
     val maxOutputBytes: Int get() = maxBlock * info.channels * bytesPerSample
 
@@ -187,7 +175,6 @@ class FlacFrameDecoder(val info: FlacStreamInfo) {
             decodeSubframe(r, channelData[ch], blockSize, bps + extra)
         }
         r.alignToByte()
-        lastFrameBytes = r.bytePosition() + 2 - start
 
         // Descorrelação estéreo.
         if (assignment != 0) {

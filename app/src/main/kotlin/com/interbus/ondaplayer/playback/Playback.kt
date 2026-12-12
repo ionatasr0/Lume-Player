@@ -176,7 +176,6 @@ object Playback {
     fun seekTo(ms: Long) { controller?.seekTo(ms) }
     fun jumpTo(index: Int) { controller?.let { it.seekToDefaultPosition(index); it.play() } }
     fun removeAt(index: Int) { controller?.removeMediaItem(index) }
-    fun moveItem(from: Int, to: Int) { controller?.moveMediaItem(from, to) }
 
     /** Tira da fila tudo o que viria depois da atual. */
     fun clearUpcoming() {
