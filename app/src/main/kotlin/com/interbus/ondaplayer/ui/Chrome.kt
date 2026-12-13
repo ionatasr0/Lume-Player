@@ -1,5 +1,7 @@
 package com.interbus.ondaplayer.ui
 
+import androidx.compose.ui.unit.sp
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.spring
@@ -103,29 +105,47 @@ fun GlassNavBar(tabs: List<OndaTab>, selected: OndaTab?, onSelect: (OndaTab) -> 
     }
 }
 
-/** Barra de navegação de pé, para o celular deitado: fica na lateral esquerda, só com os ícones. */
+/**
+ * A mesma barra da vertical, de pé na lateral esquerda para o celular deitado: o mesmo vidro, a
+ * aba ativa com o realce claro, ícone em branco e o nome logo abaixo; as outras só com o ícone.
+ */
 @Composable
 fun GlassNavRail(tabs: List<OndaTab>, selected: OndaTab?, onSelect: (OndaTab) -> Unit, modifier: Modifier = Modifier) {
     Column(
         modifier
-            .width(64.dp)
-            .shadow(24.dp, RoundedCornerShape(32.dp), ambientColor = Color.Black, spotColor = Color.Black)
-            .clip(RoundedCornerShape(32.dp))
+            .width(76.dp)
+            .shadow(24.dp, RoundedCornerShape(38.dp), ambientColor = Color.Black, spotColor = Color.Black)
+            .clip(RoundedCornerShape(38.dp))
             .background(OndaColors.Glass)
-            .border(1.dp, OndaColors.Line, RoundedCornerShape(32.dp))
+            .border(1.dp, OndaColors.Line, RoundedCornerShape(38.dp))
             .padding(6.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
+        // Como na barra de baixo: a ativa cresce para caber o nome, com a mesma mola rápida e sem
+        // quique, e o nome entra com um fade curto.
         tabs.forEach { tab ->
             val active = tab == selected
+            val height by animateDpAsState(
+                if (active) 72.dp else 52.dp,
+                spring(dampingRatio = 1f, stiffness = 1600f),
+                label = "railHeight",
+            )
+            val labelAlpha by animateFloatAsState(if (active) 1f else 0f, tween(if (active) 140 else 60), label = "railLabel")
             val bg by animateColorAsState(if (active) Color(0x1FFFFFFF) else Color.Transparent, tween(120), label = "railBg")
-            Box(
-                Modifier.size(52.dp).clip(RoundedCornerShape(26.dp)).background(bg)
+            Column(
+                Modifier.fillMaxWidth().height(height).clip(RoundedCornerShape(26.dp)).background(bg)
                     .clickable(onClickLabel = tab.label, role = Role.Tab) { onSelect(tab) },
-                contentAlignment = Alignment.Center,
+                verticalArrangement = Arrangement.Center,
+                horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                Icon(tab.icon(), tab.label, Modifier.size(22.dp), tint = if (active) OndaColors.Accent else OndaColors.Soft)
+                Icon(tab.icon(), tab.label, Modifier.size(22.dp), tint = if (active) OndaColors.Text else OndaColors.Soft)
+                if (labelAlpha > 0.01f) {
+                    Text(
+                        tab.label, style = OndaType.Button.copy(fontSize = 11.sp), maxLines = 1, softWrap = false,
+                        modifier = Modifier.padding(top = 4.dp).graphicsLayer { alpha = labelAlpha },
+                    )
+                }
             }
         }
     }

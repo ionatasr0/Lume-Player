@@ -228,7 +228,7 @@ fun OndaApp(onRequestPermission: () -> Unit) {
         else -> 32.dp
     }
     val sideInsets = WindowInsets.displayCutout.union(WindowInsets.navigationBars).only(WindowInsetsSides.Horizontal)
-    val railSpace = if (landscape && showNav) 88.dp else 0.dp
+    val railSpace = if (landscape && showNav) 100.dp else 0.dp
 
     CompositionLocalProvider(LocalNav provides nav, LocalBottomSpace provides bottomSpace, LocalFileActions provides fileActions, LocalLandscape provides landscape) {
         Box(Modifier.fillMaxSize().background(OndaColors.Bg)) {
