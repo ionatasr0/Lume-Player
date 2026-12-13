@@ -81,6 +81,10 @@ data class LabsConfig(
     /** Tom: grave e agudo em dB, de -12 a +12. */
     val toneBass: Int = 0,
     val toneTreble: Int = 0,
+    /** Perfil de fone (AutoEq): o meu fone e o fone a imitar ("" = som neutro), chaves "nome|tipo", e a intensidade. */
+    val hpMine: String = "",
+    val hpTarget: String = "",
+    val hpAmount: Int = 100,
 ) {
     /** Ganho em dB numa frequência qualquer, interpolado em escala logarítmica. */
     fun gainAt(hz: Float): Float {
@@ -255,6 +259,9 @@ object OndaSettings {
             deEsser = prefs.getInt("fx_deesser", 0),
             toneBass = prefs.getInt("fx_tone_bass", 0),
             toneTreble = prefs.getInt("fx_tone_treble", 0),
+            hpMine = prefs.getString("hp_mine", "") ?: "",
+            hpTarget = prefs.getString("hp_target", "") ?: "",
+            hpAmount = prefs.getInt("hp_amount", 100),
         )
         val order = prefs.getString("tabs_order", null)?.split(',')?.mapNotNull { OndaTab.fromKey(it) }
             ?.takeIf { it.toSet() == OndaTab.entries.toSet() } ?: OndaTab.entries.toList()
@@ -407,6 +414,9 @@ object OndaSettings {
             .putInt("fx_deesser", next.deEsser)
             .putInt("fx_tone_bass", next.toneBass)
             .putInt("fx_tone_treble", next.toneTreble)
+            .putString("hp_mine", next.hpMine)
+            .putString("hp_target", next.hpTarget)
+            .putInt("hp_amount", next.hpAmount)
             .apply()
     }
 

@@ -116,6 +116,9 @@ fun LabsScreen() {
             }
         }
 
+        // Perfil do fone (AutoEq): o resultado vai para o Modo Pro logo abaixo.
+        HeadphoneCard(cfg)
+
         // Modo Pro: equalizador de 32 bandas, feito pelo próprio Onda.
         Card(Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 14.dp)) {
             Column {
