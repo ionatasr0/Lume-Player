@@ -98,6 +98,7 @@ fun PlayerScreen(lib: Library?, open: Boolean = true, onClose: () -> Unit, onOpe
     val track = now.id?.let { lib?.byId?.get(it) }
     val look by OndaSettings.appearance.collectAsState()
     val classicCover = look.playerCover == com.interbus.ondaplayer.data.PlayerCoverStyle.Classica
+    val miniCover = look.playerCover == com.interbus.ondaplayer.data.PlayerCoverStyle.Mini
     // 0 = Player, 1 = Letras, 2 = Labs (chaves do Onda Labs dentro do próprio player).
     var pane by rememberSaveable { mutableStateOf(0) }
     val nav = LocalNav.current
@@ -232,7 +233,7 @@ fun PlayerScreen(lib: Library?, open: Boolean = true, onClose: () -> Unit, onOpe
                         }
                     }
                     Spacer(Modifier.height(16.dp))
-                    Column(Modifier.enter(1, distance = 30)) { TitleBlock(now, track) }
+                    Column(Modifier.enter(1, distance = 30)) { TitleBlock(now, track, onClose) }
                     Spacer(Modifier.height(14.dp))
                     Box(Modifier.enter(2, distance = 30)) { RetroLcd(now, track) }
                     Box(Modifier.enter(3, distance = 30)) { Transport(now, showSeek = false) }
@@ -254,10 +255,38 @@ fun PlayerScreen(lib: Library?, open: Boolean = true, onClose: () -> Unit, onOpe
                         }
                     }
                     Spacer(Modifier.height(20.dp))
-                    Column(Modifier.enter(1, distance = 30)) { TitleBlock(now, track) }
+                    Column(Modifier.enter(1, distance = 30)) { TitleBlock(now, track, onClose) }
                     Box(Modifier.enter(2, distance = 30)) { Transport(now) }
                     Spacer(Modifier.height(18.dp))
                     Box(Modifier.enter(3, distance = 30)) { BottomActions(pane = p, onPane = { pane = it }) }
+                }
+            } else if (!showLyrics && miniCover) {
+                // Mini imersiva: a capa vai de ponta a ponta, mas só até ~55% da tela, e se dissolve no fundo.
+                BoxWithConstraints(Modifier.fillMaxSize()) {
+                    val coverH = (maxHeight * 0.56f).coerceAtMost(maxHeight - 300.dp).coerceAtLeast(240.dp)
+                    Column(Modifier.fillMaxSize().navigationBarsPadding().then(closeDrag)) {
+                        Box(Modifier.fillMaxWidth().height(coverH)) {
+                            ArtworkCrossfade(now.albumId, now.id ?: 0L, 420, "coverMini", large = true) { (album, id) ->
+                                FadingCover(album, id, Modifier.fillMaxSize(), fadeFrom = 0.5f)
+                            }
+                            Box(
+                                Modifier.fillMaxWidth().height(150.dp)
+                                    .background(Brush.verticalGradient(0f to Color(0x8C000000), 1f to Color.Transparent)),
+                            )
+                            Column(Modifier.align(Alignment.BottomStart).padding(horizontal = 24.dp).enter(0, distance = 30)) {
+                                TitleBlock(now, track, onClose)
+                            }
+                        }
+                        Spacer(Modifier.weight(1f))
+                        Column(Modifier.padding(horizontal = 24.dp)) {
+                            if (PlayerInk.retro) {
+                                Box(Modifier.enter(1, distance = 30)) { RetroLcd(now, track) }
+                                Box(Modifier.enter(2, distance = 30)) { Transport(now, showSeek = false) }
+                            } else Box(Modifier.enter(1, distance = 30)) { Transport(now) }
+                            Spacer(Modifier.height(18.dp))
+                            Box(Modifier.enter(3, distance = 30)) { BottomActions(pane = p, onPane = { pane = it }) }
+                        }
+                    }
                 }
             } else if (!showLyrics) {
                 // A capa fica com todo o espaço que sobra: nada de buraco entre os controles e a fila.
@@ -272,7 +301,7 @@ fun PlayerScreen(lib: Library?, open: Boolean = true, onClose: () -> Unit, onOpe
                                 .background(Brush.verticalGradient(0f to Color(0x8C000000), 1f to Color.Transparent)),
                         )
                         Column(Modifier.align(Alignment.BottomStart).padding(horizontal = 24.dp).enter(0, distance = 30)) {
-                            TitleBlock(now, track)
+                            TitleBlock(now, track, onClose)
                         }
                     }
                     // Ao abrir, os controles entram em cascata.
@@ -290,7 +319,7 @@ fun PlayerScreen(lib: Library?, open: Boolean = true, onClose: () -> Unit, onOpe
             } else {
                 Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(horizontal = 24.dp)) {
                     Spacer(Modifier.height(64.dp))
-                    CompactHeader(now, track, Modifier.then(closeDrag))
+                    CompactHeader(now, track, onClose, Modifier.then(closeDrag))
                     if (showLabs) PlayerLabsPanel(openFullLabs, Modifier.weight(1f).fillMaxWidth())
                     else LyricsPanel(track, now.isPlaying, Modifier.weight(1f).fillMaxWidth())
                     Transport(now, format = track)
@@ -359,6 +388,9 @@ private fun LandscapeControls(
 
 @Composable
 private fun TopBar(now: NowPlaying, track: Track?, onClose: () -> Unit, onOpenQueue: () -> Unit) {
+    // A próxima faixa: respeita o aleatório; no "repetir uma", a própria faixa; sem próxima, só o ícone.
+    val next = if (now.repeatMode == androidx.media3.common.Player.REPEAT_MODE_ONE) now.queue.getOrNull(now.index)
+    else now.upcoming.firstOrNull()?.let { now.queue.getOrNull(it) }
     Row(Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
         GlassCircle(OndaIcons.ChevronDown, "Fechar player", onClose, background = PlayerInk.veil(0.25f), line = PlayerInk.on(0.12f), tint = DarkColors.Text)
         Column(Modifier.weight(1f).padding(horizontal = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -369,14 +401,27 @@ private fun TopBar(now: NowPlaying, track: Track?, onClose: () -> Unit, onOpenQu
                 modifier = Modifier.padding(top = 2.dp),
             )
         }
-        GlassCircle(OndaIcons.Queue, "Abrir a fila", onOpenQueue, background = PlayerInk.veil(0.25f), line = PlayerInk.on(0.12f), tint = DarkColors.Text)
-        Spacer(Modifier.width(8.dp))
-        PlayerMoreMenu(track, now.artist, onClose)
+        if (next == null) {
+            GlassCircle(OndaIcons.Queue, "Abrir a fila", onOpenQueue, background = PlayerInk.veil(0.25f), line = PlayerInk.on(0.12f), tint = DarkColors.Text)
+        } else {
+            Row(
+                Modifier.height(44.dp).clip(RoundedCornerShape(50))
+                    .background(PlayerInk.veil(0.25f))
+                    .border(1.dp, PlayerInk.on(0.12f), RoundedCornerShape(50))
+                    .clickable(onClickLabel = "Abrir a fila", role = Role.Button, onClick = onOpenQueue)
+                    .padding(start = 6.dp, end = 14.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Cover(next.albumId, Modifier.size(32.dp), RoundedCornerShape(50), next.id ?: 0L)
+                Text("Fila", style = PlayerType.Button.copy(color = DarkColors.Text), maxLines = 1, softWrap = false)
+            }
+        }
     }
 }
 
 @Composable
-private fun ColumnScope.TitleBlock(now: NowPlaying, track: Track?) {
+private fun ColumnScope.TitleBlock(now: NowPlaying, track: Track?, onClose: () -> Unit) {
     val nav = LocalNav.current
     val user by UserStore.data.collectAsState()
     val liked = now.id != null && now.id in user.favorites
@@ -405,7 +450,11 @@ private fun ColumnScope.TitleBlock(now: NowPlaying, track: Track?) {
             }
         }
         }
-        LikeButton(now, liked)
+        // Coração e "mais opções" lado a lado, no canto do título.
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            LikeButton(now, liked)
+            PlayerMoreMenu(track, now.artist, onClose, inline = true)
+        }
     }
 }
 
@@ -463,7 +512,7 @@ private fun FormatChip(track: Track?, modifier: Modifier = Modifier.padding(star
 }
 
 @Composable
-private fun CompactHeader(now: NowPlaying, track: Track?, modifier: Modifier) {
+private fun CompactHeader(now: NowPlaying, track: Track?, onClose: () -> Unit, modifier: Modifier) {
     val user by UserStore.data.collectAsState()
     val liked = now.id != null && now.id in user.favorites
     Row(modifier.fillMaxWidth().padding(bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -474,7 +523,10 @@ private fun CompactHeader(now: NowPlaying, track: Track?, modifier: Modifier) {
                 Text(now.artist, style = PlayerType.Small.copy(color = Warm), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
             }
         }
-        LikeButton(now, liked)
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            LikeButton(now, liked)
+            PlayerMoreMenu(track, now.artist, onClose, inline = true)
+        }
     }
 }
 
@@ -582,7 +634,7 @@ private fun BottomAction(label: String, icon: ImageVector, modifier: Modifier, s
 }
 
 @Composable
-private fun PlayerMoreMenu(track: Track?, artist: String, onClose: () -> Unit, modifier: Modifier = Modifier, pill: Boolean = false) {
+private fun PlayerMoreMenu(track: Track?, artist: String, onClose: () -> Unit, modifier: Modifier = Modifier, pill: Boolean = false, inline: Boolean = false) {
     val nav = LocalNav.current
     val sleepAt by OndaSettings.sleepAt.collectAsState()
     var open by remember { mutableStateOf(false) }
@@ -597,6 +649,7 @@ private fun PlayerMoreMenu(track: Track?, artist: String, onClose: () -> Unit, m
     }
     Box(modifier) {
         if (pill) PillButton("Mais opções", OndaIcons.More, { open = true }, Modifier.fillMaxWidth(), background = PlayerInk.on(0.08f), content = DarkColors.Text, height = 44.dp)
+        else if (inline) GlassCircle(OndaIcons.More, "Mais opções", { open = true }, size = 48.dp, background = PlayerInk.on(0.08f), line = Color.Transparent)
         else GlassCircle(OndaIcons.More, "Mais opções", { open = true })
         DropdownMenu(open, { open = false; timerMenu = false }, containerColor = DarkColors.Surface2) {
             if (!timerMenu) {

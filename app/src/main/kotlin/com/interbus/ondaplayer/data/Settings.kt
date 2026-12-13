@@ -171,6 +171,14 @@ object OndaSettings {
     private val _sleepAt = MutableStateFlow<Long?>(null)
     val sleepAt: StateFlow<Long?> = _sleepAt
 
+    /** Tutorial de boas-vindas já visto. Falso na primeira abertura; "Ver o tutorial" em Ajustes volta a ligar. */
+    private val _onboarded = MutableStateFlow(true)
+    val onboarded: StateFlow<Boolean> = _onboarded
+    fun setOnboarded(done: Boolean) {
+        _onboarded.value = done
+        if (ready) prefs.edit().putBoolean("onboarded_v1", done).apply()
+    }
+
     private val _appearance = MutableStateFlow(AppearanceConfig())
     val appearance: StateFlow<AppearanceConfig> = _appearance
     private val _playback = MutableStateFlow(PlaybackConfig())
@@ -200,6 +208,15 @@ object OndaSettings {
     fun init(context: Context) {
         if (ready) return
         prefs = context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        _onboarded.value = prefs.getBoolean("onboarded_v1", false)
+        // A "Mini imersiva" é a nova capa padrão. Quem ficou com a "Imersiva" só porque era o padrão
+        // antigo (o valor é gravado junto com qualquer ajuste de aparência) passa a ela uma vez;
+        // depois disso a escolha da pessoa é respeitada.
+        if (!prefs.getBoolean("cover_mini_migrated", false)) {
+            val edit = prefs.edit().putBoolean("cover_mini_migrated", true)
+            if (prefs.getString("look_player_cover", null) == "imersiva") edit.putString("look_player_cover", "mini")
+            edit.apply()
+        }
         _appearance.value = AppearanceConfig(
             theme = ThemeChoice.fromKey(prefs.getString("look_theme", null)),
             blur = BlurLevel.fromKey(prefs.getString("look_blur", null)),
