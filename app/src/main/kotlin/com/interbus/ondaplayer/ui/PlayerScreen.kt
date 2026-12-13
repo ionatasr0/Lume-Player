@@ -433,7 +433,8 @@ private fun ColumnScope.TitleBlock(now: NowPlaying, track: Track?, onClose: () -
     val nav = LocalNav.current
     val user by UserStore.data.collectAsState()
     val liked = now.id != null && now.id in user.favorites
-    Row(verticalAlignment = Alignment.Bottom) {
+    // Coração e ⋯ centralizados no bloco título + artista (antes encostavam embaixo e invadiam o título).
+    Row(verticalAlignment = Alignment.CenterVertically) {
         AnimatedContent(
             targetState = Triple(now.id, now.title, now.artist),
             contentKey = { it.first },
@@ -457,6 +458,7 @@ private fun ColumnScope.TitleBlock(now: NowPlaying, track: Track?, onClose: () -
         }
         }
         // Coração e "mais opções" lado a lado, no canto do título.
+        Spacer(Modifier.width(12.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
             LikeButton(now, liked)
             PlayerMoreMenu(track, now.artist, onClose, inline = true)
