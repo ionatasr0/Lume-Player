@@ -173,12 +173,9 @@ internal class FxDsp {
     private var cfHiL = 0f; private var cfHiR = 0f
     private var cfPrevL = 0f; private var cfPrevR = 0f
 
-    // ── Reverb (Freeverb com pré-delay e corte de grave na entrada) ──
+    // ── Reverb (placa Dattorro com pré-delay e corte de grave na entrada) ──
     private var reverbMix = 0f
-    private val combsL = arrayOfNulls<Comb>(8)
-    private val combsR = arrayOfNulls<Comb>(8)
-    private val apsL = arrayOfNulls<AllPass>(4)
-    private val apsR = arrayOfNulls<AllPass>(4)
+    private val plate = PlateReverb()
     private var pre = FloatArray(1)
     private var prePos = 0
     private var preLen = 0
@@ -205,14 +202,7 @@ internal class FxDsp {
         rate = sampleRate
         k = (1.0 - exp(-1.0 / (0.035 * sampleRate))).toFloat()
         val s = sampleRate / 44100f
-        for (i in 0 until 8) {
-            combsL[i] = Comb((COMB[i] * s).toInt())
-            combsR[i] = Comb(((COMB[i] + SPREAD) * s).toInt())
-        }
-        for (i in 0 until 4) {
-            apsL[i] = AllPass((ALLPASS[i] * s).toInt())
-            apsR[i] = AllPass(((ALLPASS[i] + SPREAD) * s).toInt())
-        }
+        plate.configure(sampleRate)
         pre = FloatArray((0.15 * sampleRate).toInt() + 2)
         revHpK = exp(-2.0 * PI * 180.0 / sampleRate).toFloat()
         backK = (1.0 - exp(-2.0 * PI * 3500.0 / sampleRate)).toFloat()
@@ -241,8 +231,7 @@ internal class FxDsp {
         early.fill(0f)
         itd.fill(0f); backLp = 0f
         cfLoL = 0f; cfLoR = 0f; cfHiL = 0f; cfHiR = 0f; cfPrevL = 0f; cfPrevR = 0f
-        combsL.forEach { it?.clear() }; combsR.forEach { it?.clear() }
-        apsL.forEach { it?.clear() }; apsR.forEach { it?.clear() }
+        plate.clear()
         pre.fill(0f); revHp = 0f; revHpPrev = 0f
         nightEnvDb = -90f; nightGain = nightTarget; nightPeak = 0f; nightCount = 0
         limGain = 1f
@@ -622,38 +611,29 @@ internal class FxDsp {
     private fun stageReverb(l: FloatArray, r: FloatArray, n: Int, s: FxSettings) {
         val target = s.reverb.coerceIn(0f, 1f)
         if (reverbMix < 1e-4f && target <= 0.001f) { reverbMix = 0f; return }
-        val room = 0.70f + 0.28f * s.reverbSize.coerceIn(0f, 1f)
-        val damp = 0.10f + 0.60f * s.reverbDamp.coerceIn(0f, 1f)
-        for (i in 0 until 8) { combsL[i]!!.set(room, damp); combsR[i]!!.set(room, damp) }
+        // Tamanho: quanto a sala segura o som. Abafamento: quanto as paredes comem o agudo.
+        plate.decay = 0.40f + 0.48f * s.reverbSize.coerceIn(0f, 1f)
+        plate.damping = 0.15f + 0.55f * s.reverbDamp.coerceIn(0f, 1f)
         preLen = (s.reverbPreDelayMs.coerceIn(0f, 120f) * rate / 1000f).toInt().coerceIn(0, pre.size - 1)
         val pl = pre.size
         var m = reverbMix
         for (j in 0 until n) {
             m += (target - m) * k
             // Grave fora da sala: o eco não embola o baixo.
-            val x = (l[j] + r[j]) * 0.015f
+            val x = (l[j] + r[j]) * 0.5f
             revHp = revHpK * (revHp + x - revHpPrev)
             revHpPrev = x
             pre[prePos] = revHp
             var rp = prePos - preLen; if (rp < 0) rp += pl
             val input = pre[rp]
             prePos++; if (prePos >= pl) prePos = 0
-            var wl = 0f
-            var wr = 0f
-            for (i in 0 until 8) {
-                wl += combsL[i]!!.process(input)
-                wr += combsR[i]!!.process(input)
-            }
-            for (i in 0 until 4) {
-                wl = apsL[i]!!.process(wl)
-                wr = apsR[i]!!.process(wr)
-            }
-            val wet = m * 1.1f
+            plate.process(input)
+            val wl = plate.outL
+            val wr = plate.outR
+            val wet = m * WET
             val dry = 1f - 0.3f * m
-            val nl = l[j] * dry + (wl * 0.9f + wr * 0.1f) * wet
-            val nr = r[j] * dry + (wr * 0.9f + wl * 0.1f) * wet
-            l[j] = nl
-            r[j] = nr
+            l[j] = l[j] * dry + wl * wet
+            r[j] = r[j] * dry + wr * wet
         }
         reverbMix = if (m < 1e-4f && target <= 0.001f) 0f else m
     }
@@ -780,41 +760,9 @@ internal class FxDsp {
         }
     }
 
-    private class Comb(size: Int) {
-        private val buf = FloatArray(size.coerceAtLeast(1))
-        private var i = 0
-        private var store = 0f
-        private var room = ROOM
-        private var damp = DAMP
-        fun set(room: Float, damp: Float) { this.room = room; this.damp = damp }
-        fun process(x: Float): Float {
-            val y = buf[i]
-            store = y * (1f - damp) + store * damp
-            buf[i] = x + store * room
-            if (++i >= buf.size) i = 0
-            return y
-        }
-        fun clear() { buf.fill(0f); store = 0f }
-    }
-
-    private class AllPass(size: Int) {
-        private val buf = FloatArray(size.coerceAtLeast(1))
-        private var i = 0
-        fun process(x: Float): Float {
-            val b = buf[i]
-            buf[i] = x + b * 0.5f
-            if (++i >= buf.size) i = 0
-            return b - x
-        }
-        fun clear() = buf.fill(0f)
-    }
-
     private companion object {
-        val COMB = intArrayOf(1116, 1188, 1277, 1356, 1422, 1491, 1557, 1617)
-        val ALLPASS = intArrayOf(556, 441, 341, 225)
-        const val SPREAD = 23
-        const val ROOM = 0.86f
-        const val DAMP = 0.35f
+        /** Volume do eco, calibrado para soar tão presente quanto o reverb antigo na mesma porcentagem. */
+        const val WET = 0.48f
         const val CTRL = 32.0
         const val CTRL_I = 32
         /** -0,3 dBFS. */
