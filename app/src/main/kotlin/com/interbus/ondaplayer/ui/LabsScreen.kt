@@ -210,6 +210,11 @@ fun LabsScreen() {
                     colors = SliderDefaults.colors(thumbColor = OndaColors.Text, activeTrackColor = OndaColors.AccentOnBg, inactiveTrackColor = OndaColors.Surface3),
                 )
                 if (cfg.reverb > 0) {
+                    Row(Modifier.padding(bottom = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        listOf(0 to "Placa · estúdio", 1 to "Salão de concerto").forEach { (v, name) ->
+                            Chip(name, cfg.reverbType == v) { OndaSettings.updateLabs { it.copy(reverbType = v) } }
+                        }
+                    }
                     LabSlider("Sala", if (cfg.reverbSize < 34) "Quarto" else if (cfg.reverbSize < 67) "Salão" else "Catedral", cfg.reverbSize / 100f) { v ->
                         OndaSettings.updateLabs { it.copy(reverbSize = (v * 100).roundToInt()) }
                     }
@@ -231,6 +236,58 @@ fun LabsScreen() {
                     LabSlider("Intensidade", "${cfg.surroundDepth}%", cfg.surroundDepth / 100f) { v ->
                         OndaSettings.updateLabs { it.copy(surroundDepth = (v * 100).roundToInt().coerceAtLeast(10)) }
                     }
+                }
+            }
+        }
+
+        // Mais efeitos: eco, chorus, brilho, menos "S" e tom.
+        Card(Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 14.dp)) {
+            Column {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text("Mais efeitos", style = OndaType.Body.copy(fontSize = OndaType.CardTitle.fontSize))
+                        Text("Eco, chorus, brilho e tom", style = OndaType.Tiny)
+                    }
+                    // Sala de festa: ambiência curta, um eco discreto e um pouco mais de grave.
+                    val party = cfg.echo == 18 && cfg.echoTime == 110 && cfg.reverb == 25 && cfg.toneBass == 3
+                    Chip(if (party) "Festa ligada" else "Festa", party) {
+                        OndaSettings.updateLabs {
+                            if (party) it.copy(echo = 0, reverb = 0, toneBass = 0)
+                            else it.copy(
+                                reverb = 25, reverbType = 0, reverbSize = 45, reverbDamp = 50, reverbPreDelay = 15,
+                                echo = 18, echoTime = 110, echoFeedback = 20, toneBass = 3,
+                            )
+                        }
+                    }
+                }
+                LabSlider("Eco", if (cfg.echo == 0) "Desligado" else "${cfg.echo}%", cfg.echo / 100f) { v ->
+                    OndaSettings.updateLabs { it.copy(echo = (v * 100).roundToInt()) }
+                }
+                if (cfg.echo > 0) {
+                    LabSlider("Tempo do eco", "${cfg.echoTime} ms", (cfg.echoTime - 60) / 740f) { v ->
+                        OndaSettings.updateLabs { it.copy(echoTime = 60 + (v * 740).roundToInt()) }
+                    }
+                    LabSlider("Repetições", if (cfg.echoFeedback < 25) "Poucas" else if (cfg.echoFeedback < 60) "Algumas" else "Muitas", cfg.echoFeedback / 85f) { v ->
+                        OndaSettings.updateLabs { it.copy(echoFeedback = (v * 85).roundToInt()) }
+                    }
+                }
+                Box(Modifier.fillMaxWidth().height(1.dp).background(OndaColors.Line))
+                LabSlider("Chorus", if (cfg.chorus == 0) "Desligado · engorda o som, como mais gente tocando" else "${cfg.chorus}%", cfg.chorus / 100f) { v ->
+                    OndaSettings.updateLabs { it.copy(chorus = (v * 100).roundToInt()) }
+                }
+                LabSlider("Brilho", if (cfg.exciter == 0) "Desligado · mais ar e detalhe no agudo" else "${cfg.exciter}%", cfg.exciter / 100f) { v ->
+                    OndaSettings.updateLabs { it.copy(exciter = (v * 100).roundToInt()) }
+                }
+                LabSlider("Menos \"S\"", if (cfg.deEsser == 0) "Desligado · suaviza gravações estridentes" else "${cfg.deEsser}%", cfg.deEsser / 100f) { v ->
+                    OndaSettings.updateLabs { it.copy(deEsser = (v * 100).roundToInt()) }
+                }
+                Box(Modifier.fillMaxWidth().height(1.dp).background(OndaColors.Line))
+                fun db(v: Int) = if (v == 0) "Normal" else (if (v > 0) "+$v dB" else "$v dB")
+                LabSlider("Grave", db(cfg.toneBass), (cfg.toneBass + 12) / 24f) { v ->
+                    OndaSettings.updateLabs { it.copy(toneBass = (v * 24).roundToInt() - 12) }
+                }
+                LabSlider("Agudo", db(cfg.toneTreble), (cfg.toneTreble + 12) / 24f) { v ->
+                    OndaSettings.updateLabs { it.copy(toneTreble = (v * 24).roundToInt() - 12) }
                 }
             }
         }

@@ -342,6 +342,15 @@ class PlaybackService : MediaSessionService() {
             vintage = cfg.vintage,
             width = cfg.width / 100f,
             karaoke = cfg.karaoke,
+            reverbType = cfg.reverbType,
+            echo = cfg.echo / 100f,
+            echoTimeMs = cfg.echoTime.toFloat(),
+            echoFeedback = cfg.echoFeedback / 100f,
+            chorus = cfg.chorus / 100f,
+            exciter = cfg.exciter / 100f,
+            deEsser = cfg.deEsser / 100f,
+            toneBass = cfg.toneBass.toFloat(),
+            toneTreble = cfg.toneTreble.toFloat(),
         )
         // Nightcore manda na velocidade; senão vale o slowed.
         val speed = when {

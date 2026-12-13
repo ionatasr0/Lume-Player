@@ -68,6 +68,19 @@ data class LabsConfig(
     val width: Int = 100,
     /** Karaokê: tira a voz do centro. */
     val karaoke: Boolean = false,
+    /** Tipo do reverb: 0 placa (estúdio), 1 salão de concerto. */
+    val reverbType: Int = 0,
+    /** Eco: quantidade 0 a 100, tempo em ms (60 a 800) e repetições 0 a 85. */
+    val echo: Int = 0,
+    val echoTime: Int = 320,
+    val echoFeedback: Int = 35,
+    /** Chorus, exciter e de-esser: 0 a 100. */
+    val chorus: Int = 0,
+    val exciter: Int = 0,
+    val deEsser: Int = 0,
+    /** Tom: grave e agudo em dB, de -12 a +12. */
+    val toneBass: Int = 0,
+    val toneTreble: Int = 0,
 ) {
     /** Ganho em dB numa frequência qualquer, interpolado em escala logarítmica. */
     fun gainAt(hz: Float): Float {
@@ -233,6 +246,15 @@ object OndaSettings {
             vintage = prefs.getInt("fx_vintage", 0),
             width = prefs.getInt("fx_width", 100),
             karaoke = prefs.getBoolean("fx_karaoke", false),
+            reverbType = prefs.getInt("fx_rev_type", 0),
+            echo = prefs.getInt("fx_echo", 0),
+            echoTime = prefs.getInt("fx_echo_time", 320),
+            echoFeedback = prefs.getInt("fx_echo_fb", 35),
+            chorus = prefs.getInt("fx_chorus", 0),
+            exciter = prefs.getInt("fx_exciter", 0),
+            deEsser = prefs.getInt("fx_deesser", 0),
+            toneBass = prefs.getInt("fx_tone_bass", 0),
+            toneTreble = prefs.getInt("fx_tone_treble", 0),
         )
         val order = prefs.getString("tabs_order", null)?.split(',')?.mapNotNull { OndaTab.fromKey(it) }
             ?.takeIf { it.toSet() == OndaTab.entries.toSet() } ?: OndaTab.entries.toList()
@@ -376,6 +398,15 @@ object OndaSettings {
             .putInt("fx_vintage", next.vintage)
             .putInt("fx_width", next.width)
             .putBoolean("fx_karaoke", next.karaoke)
+            .putInt("fx_rev_type", next.reverbType)
+            .putInt("fx_echo", next.echo)
+            .putInt("fx_echo_time", next.echoTime)
+            .putInt("fx_echo_fb", next.echoFeedback)
+            .putInt("fx_chorus", next.chorus)
+            .putInt("fx_exciter", next.exciter)
+            .putInt("fx_deesser", next.deEsser)
+            .putInt("fx_tone_bass", next.toneBass)
+            .putInt("fx_tone_treble", next.toneTreble)
             .apply()
     }
 

@@ -46,10 +46,25 @@ class FxSettings(
     val width: Float = 1f,
     /** Karaokê: tira a voz do centro e mantém o grave. */
     val karaoke: Boolean = false,
+    /** Tipo do reverb: 0 placa (estúdio), 1 salão de concerto. */
+    val reverbType: Int = 0,
+    /** Eco: quantidade 0 a 1, tempo em ms e quanto cada repetição volta (0 a 0,85). */
+    val echo: Float = 0f,
+    val echoTimeMs: Float = 320f,
+    val echoFeedback: Float = 0.35f,
+    /** Chorus, exciter e de-esser, de 0 a 1. */
+    val chorus: Float = 0f,
+    val exciter: Float = 0f,
+    val deEsser: Float = 0f,
+    /** Tom: grave e agudo em dB, de -12 a +12. */
+    val toneBass: Float = 0f,
+    val toneTreble: Float = 0f,
 ) {
     val active: Boolean
         get() = reverb > 0.001f || surround || funMode == OndaFx.FUN_WATER || funMode == OndaFx.FUN_ATMOS ||
-            proEq || crossfeed != 0 || night != 0 || vintage != 0 || abs(width - 1f) > 0.005f || karaoke
+            proEq || crossfeed != 0 || night != 0 || vintage != 0 || abs(width - 1f) > 0.005f || karaoke ||
+            echo > 0.001f || chorus > 0.001f || exciter > 0.001f || deEsser > 0.001f ||
+            abs(toneBass) > 0.05f || abs(toneTreble) > 0.05f
 }
 
 /** O que o motor sabe sobre o caminho do áudio atual (implementado pelo sink). */
@@ -101,8 +116,8 @@ object OndaFx {
  * O processamento em si, em blocos: cada efeito passa pelo bloco inteiro de uma vez e efeitos
  * desligados nem entram no laço. Ligar, desligar e trocar de modo é sempre suave.
  *
- * Ordem: EQ Pro → palco (largura/karaokê) → retrô → diversão → 8D → crossfeed → reverb →
- * volume noturno → limitador.
+ * Ordem: EQ Pro → tom → de-esser → exciter → palco (largura/karaokê) → retrô → diversão →
+ * chorus → 8D → crossfeed → eco → reverb → volume noturno → limitador.
  */
 internal class FxDsp {
     private var rate = 44100
@@ -111,7 +126,30 @@ internal class FxDsp {
     val busy: Boolean
         get() = eqMix > 1e-4f || stageMix > 1e-4f || abs(curWidth - 1f) > 1e-3f || vMix > 1e-4f ||
             waterMix > 1e-4f || atmosMix > 1e-4f || surroundMix > 1e-4f || cfMix > 1e-4f ||
-            reverbMix > 1e-4f || nightMix > 1e-4f
+            reverbMix > 1e-4f || nightMix > 1e-4f || echoMix > 1e-4f || chorusMix > 1e-4f ||
+            exciterMix > 1e-4f || deEssMix > 1e-4f || toneOn
+
+    // ── Extras: tom, de-esser, exciter, chorus, eco e salão ──
+    private val tone = ToneStack()
+    private val deEss = DeEsser()
+    private val exciterFx = Exciter()
+    private val chorusFx = Chorus()
+    private val echoFx = Echo()
+    private val hall = HallReverb()
+    private var toneOn = false
+    private var curBass = 0f
+    private var curTreble = 0f
+    private var echoMix = 0f
+    private var chorusMix = 0f
+    private var exciterMix = 0f
+    private var deEssMix = 0f
+    private var hallMix = 0f
+    /** Suavização por bloco: aproxima o valor do alvo como a suavização por amostra faria em [n] amostras. */
+    private fun glide(cur: Float, target: Float, n: Int): Float {
+        val a = 1f - (1f - k).pow(n)
+        val next = cur + (target - cur) * a
+        return if (abs(next - target) < 1e-4f) target else next
+    }
 
     // ── EQ Pro ──
     private val eqL = Array(OndaFx.PRO_BANDS) { Biquad() }
@@ -203,6 +241,9 @@ internal class FxDsp {
         k = (1.0 - exp(-1.0 / (0.035 * sampleRate))).toFloat()
         val s = sampleRate / 44100f
         plate.configure(sampleRate)
+        hall.configure(sampleRate)
+        tone.configure(sampleRate); deEss.configure(sampleRate); exciterFx.configure(sampleRate)
+        chorusFx.configure(sampleRate); echoFx.configure(sampleRate)
         pre = FloatArray((0.15 * sampleRate).toInt() + 2)
         revHpK = exp(-2.0 * PI * 180.0 / sampleRate).toFloat()
         backK = (1.0 - exp(-2.0 * PI * 3500.0 / sampleRate)).toFloat()
@@ -231,7 +272,8 @@ internal class FxDsp {
         early.fill(0f)
         itd.fill(0f); backLp = 0f
         cfLoL = 0f; cfLoR = 0f; cfHiL = 0f; cfHiR = 0f; cfPrevL = 0f; cfPrevR = 0f
-        plate.clear()
+        plate.clear(); hall.clear()
+        tone.clear(); deEss.clear(); exciterFx.clear(); chorusFx.clear(); echoFx.clear()
         pre.fill(0f); revHp = 0f; revHpPrev = 0f
         nightEnvDb = -90f; nightGain = nightTarget; nightPeak = 0f; nightCount = 0
         limGain = 1f
@@ -241,11 +283,16 @@ internal class FxDsp {
     fun process(l: FloatArray, r: FloatArray, n: Int, s: FxSettings) {
         if (n <= 0) return
         stageEq(l, r, n, s)
+        stageTone(l, r, n, s)
+        stageDeEss(l, r, n, s)
+        stageExciter(l, r, n, s)
         stageStage(l, r, n, s)
         stageVintage(l, r, n, s)
         stageFun(l, r, n, s)
+        stageChorus(l, r, n, s)
         stageSurround(l, r, n, s)
         stageCrossfeed(l, r, n, s)
+        stageEcho(l, r, n, s)
         stageReverb(l, r, n, s)
         stageNight(l, r, n, s)
         stageLimiter(l, r, n)
@@ -614,6 +661,7 @@ internal class FxDsp {
         // Tamanho: quanto a sala segura o som. Abafamento: quanto as paredes comem o agudo.
         plate.decay = 0.40f + 0.48f * s.reverbSize.coerceIn(0f, 1f)
         plate.damping = 0.15f + 0.55f * s.reverbDamp.coerceIn(0f, 1f)
+        hall.set(s.reverbSize.coerceIn(0f, 1f), s.reverbDamp.coerceIn(0f, 1f))
         preLen = (s.reverbPreDelayMs.coerceIn(0f, 120f) * rate / 1000f).toInt().coerceIn(0, pre.size - 1)
         val pl = pre.size
         var m = reverbMix
@@ -627,9 +675,12 @@ internal class FxDsp {
             var rp = prePos - preLen; if (rp < 0) rp += pl
             val input = pre[rp]
             prePos++; if (prePos >= pl) prePos = 0
-            plate.process(input)
-            val wl = plate.outL
-            val wr = plate.outR
+            var wl = 0f
+            var wr = 0f
+            if (hallMix < 0.9999f) { plate.process(input); wl = plate.outL * (1f - hallMix); wr = plate.outR * (1f - hallMix) }
+            if (hallMix > 1e-4f) { hall.process(input); wl += hall.outL * hallMix * HALL_WET; wr += hall.outR * hallMix * HALL_WET }
+            hallMix += ((if (s.reverbType == 1) 1f else 0f) - hallMix) * k
+            if (hallMix < 1e-4f) hallMix = 0f else if (hallMix > 0.9999f) hallMix = 1f
             val wet = m * WET
             val dry = 1f - 0.3f * m
             l[j] = l[j] * dry + wl * wet
@@ -637,6 +688,51 @@ internal class FxDsp {
         }
         reverbMix = if (m < 1e-4f && target <= 0.001f) 0f else m
     }
+
+    // ───────────────────────── Extras ─────────────────────────
+
+    private fun stageTone(l: FloatArray, r: FloatArray, n: Int, s: FxSettings) {
+        val tb = s.toneBass.coerceIn(-12f, 12f); val tt = s.toneTreble.coerceIn(-12f, 12f)
+        curBass = glide(curBass, tb, n); curTreble = glide(curTreble, tt, n)
+        toneOn = abs(curBass) > 0.05f || abs(curTreble) > 0.05f
+        if (!toneOn) { curBass = 0f; curTreble = 0f; return }
+        // Passos de 0,1 dB: o filtro só é recalculado quando o valor muda de verdade.
+        tone.process(l, r, n, (curBass * 10).roundToIntF() / 10f, (curTreble * 10).roundToIntF() / 10f)
+    }
+
+    private fun stageDeEss(l: FloatArray, r: FloatArray, n: Int, s: FxSettings) {
+        val t = s.deEsser.coerceIn(0f, 1f)
+        if (deEssMix == 0f && t <= 0.001f) return
+        if (deEssMix == 0f) deEss.clear()
+        deEssMix = glide(deEssMix, t, n)
+        deEss.process(l, r, n, deEssMix)
+    }
+
+    private fun stageExciter(l: FloatArray, r: FloatArray, n: Int, s: FxSettings) {
+        val t = s.exciter.coerceIn(0f, 1f)
+        if (exciterMix == 0f && t <= 0.001f) return
+        if (exciterMix == 0f) exciterFx.clear()
+        exciterMix = glide(exciterMix, t, n)
+        exciterFx.process(l, r, n, exciterMix)
+    }
+
+    private fun stageChorus(l: FloatArray, r: FloatArray, n: Int, s: FxSettings) {
+        val t = s.chorus.coerceIn(0f, 1f)
+        if (chorusMix == 0f && t <= 0.001f) return
+        if (chorusMix == 0f) chorusFx.clear()
+        chorusMix = glide(chorusMix, t, n)
+        chorusFx.process(l, r, n, chorusMix)
+    }
+
+    private fun stageEcho(l: FloatArray, r: FloatArray, n: Int, s: FxSettings) {
+        val t = s.echo.coerceIn(0f, 1f)
+        if (echoMix == 0f && t <= 0.001f) return
+        if (echoMix == 0f) echoFx.clear()
+        echoMix = glide(echoMix, t, n)
+        echoFx.process(l, r, n, echoMix, s.echoTimeMs, s.echoFeedback)
+    }
+
+    private fun Float.roundToIntF(): Int = if (this >= 0f) (this + 0.5f).toInt() else (this - 0.5f).toInt()
 
     // ───────────────────────── Volume noturno ─────────────────────────
 
@@ -763,6 +859,8 @@ internal class FxDsp {
     private companion object {
         /** Volume do eco, calibrado para soar tão presente quanto o reverb antigo na mesma porcentagem. */
         const val WET = 0.48f
+        /** Volume do salão de concerto, calibrado para soar tão presente quanto a placa. */
+        const val HALL_WET = 3.2f
         const val CTRL = 32.0
         const val CTRL_I = 32
         /** -0,3 dBFS. */
