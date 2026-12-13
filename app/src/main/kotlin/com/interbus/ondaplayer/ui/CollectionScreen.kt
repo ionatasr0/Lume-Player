@@ -143,13 +143,16 @@ fun CollectionScreen(
             contentPadding = androidx.compose.foundation.layout.PaddingValues(top = if (land) 60.dp else 0.dp),
         ) {
             if (!land) item(key = "hero") {
-                Box(Modifier.fillMaxWidth()) {
+                // Como no YouTube Music: a capa ganha o espaço dela, inteira até quase o fim, e só a
+                // borda de baixo se dissolve. O título vem logo abaixo, sem cobrir a arte.
+                Column(Modifier.fillMaxWidth()) {
                     FadingCover(
                         albumId, trackId,
-                        coverSize.align(Alignment.TopCenter).graphicsLayer { translationY = heroShift * 0.4f },
+                        coverSize.align(Alignment.CenterHorizontally).graphicsLayer { translationY = heroShift * 0.4f },
+                        fadeFrom = 0.8f,
                     )
                     Column(
-                        Modifier.fillMaxWidth().align(Alignment.BottomCenter).padding(horizontal = 24.dp),
+                        Modifier.fillMaxWidth().offset(y = (-24).dp).padding(horizontal = 24.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
                         Text(title, style = OndaType.Hero, textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis)

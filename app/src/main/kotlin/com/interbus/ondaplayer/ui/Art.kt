@@ -262,14 +262,15 @@ fun BlurredBackdrop(albumId: Long, trackId: Long, modifier: Modifier = Modifier,
 
 /** A capa ocupando a largura toda e se dissolvendo para baixo — usada no álbum e no player. */
 @Composable
-fun FadingCover(albumId: Long, trackId: Long, modifier: Modifier) {
+/** [fadeFrom]: até onde a capa fica inteira antes de começar a se dissolver no fundo. */
+fun FadingCover(albumId: Long, trackId: Long, modifier: Modifier, fadeFrom: Float = 0.55f) {
     val art = rememberArt(albumId, trackId, large = true)
     val shown by animateFloatAsState(if (art != null) 1f else 0f, tween(520), label = "heroIn")
     Box(
         modifier
             .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
             .drawWithCache {
-                val fade = Brush.verticalGradient(0f to Color.Black, 0.55f to Color.Black, 1f to Color.Transparent)
+                val fade = Brush.verticalGradient(0f to Color.Black, fadeFrom to Color.Black, 1f to Color.Transparent)
                 onDrawWithContent {
                     drawContent()
                     drawRect(fade, blendMode = BlendMode.DstIn)
