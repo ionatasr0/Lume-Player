@@ -261,20 +261,22 @@ fun PlayerScreen(lib: Library?, open: Boolean = true, onClose: () -> Unit, onOpe
                     Box(Modifier.enter(3, distance = 30)) { BottomActions(pane = p, onPane = { pane = it }) }
                 }
             } else if (!showLyrics && miniCover) {
-                // Mini imersiva: a capa vai de ponta a ponta e começa a se dissolver cedo, deixando o título sobre o fundo borrado.
-                run {
+                // Mini imersiva: a capa vai de ponta a ponta mas só até metade da tela; o título fica
+                // logo abaixo, no espaço que sobra, sobre o fundo borrado.
+                BoxWithConstraints(Modifier.fillMaxSize()) {
+                    val coverH = (maxHeight * 0.5f).coerceAtMost(maxHeight - 400.dp).coerceAtLeast(220.dp)
                     Column(Modifier.fillMaxSize().navigationBarsPadding().then(closeDrag)) {
-                        Box(Modifier.fillMaxWidth().weight(1f)) {
+                        Box(Modifier.fillMaxWidth().height(coverH)) {
                             ArtworkCrossfade(now.albumId, now.id ?: 0L, 420, "coverMini", large = true) { (album, id) ->
-                                FadingCover(album, id, Modifier.fillMaxSize(), fadeFrom = 0.38f)
+                                FadingCover(album, id, Modifier.fillMaxSize(), fadeFrom = 0.6f)
                             }
                             Box(
                                 Modifier.fillMaxWidth().height(200.dp)
                                     .background(Brush.verticalGradient(0f to Color(0xB3000000), 1f to Color.Transparent)),
                             )
-                            Column(Modifier.align(Alignment.BottomStart).padding(horizontal = 24.dp).enter(0, distance = 30)) {
-                                TitleBlock(now, track, onClose)
-                            }
+                        }
+                        Column(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 24.dp).enter(0, distance = 30), verticalArrangement = Arrangement.Center) {
+                            TitleBlock(now, track, onClose)
                         }
                         Column(Modifier.padding(horizontal = 24.dp)) {
                             if (PlayerInk.retro) {
