@@ -256,7 +256,7 @@ fun PlayerScreen(lib: Library?, open: Boolean = true, onClose: () -> Unit, onOpe
                     }
                     Spacer(Modifier.height(20.dp))
                     Column(Modifier.enter(1, distance = 30)) { TitleBlock(now, track, onClose) }
-                    Box(Modifier.enter(2, distance = 30)) { Transport(now) }
+                    Box(Modifier.enter(2, distance = 30)) { Transport(now, format = track) }
                     Spacer(Modifier.height(18.dp))
                     Box(Modifier.enter(3, distance = 30)) { BottomActions(pane = p, onPane = { pane = it }) }
                 }
@@ -280,7 +280,7 @@ fun PlayerScreen(lib: Library?, open: Boolean = true, onClose: () -> Unit, onOpe
                             if (PlayerInk.retro) {
                                 Box(Modifier.enter(1, distance = 30)) { RetroLcd(now, track) }
                                 Box(Modifier.enter(2, distance = 30)) { Transport(now, showSeek = false) }
-                            } else Box(Modifier.enter(1, distance = 30)) { Transport(now) }
+                            } else Box(Modifier.enter(1, distance = 30)) { Transport(now, format = track) }
                             Spacer(Modifier.height(18.dp))
                             Box(Modifier.enter(3, distance = 30)) { BottomActions(pane = p, onPane = { pane = it }) }
                         }
@@ -309,7 +309,7 @@ fun PlayerScreen(lib: Library?, open: Boolean = true, onClose: () -> Unit, onOpe
                             Spacer(Modifier.height(12.dp))
                             Box(Modifier.enter(1, distance = 30)) { RetroLcd(now, track) }
                             Box(Modifier.enter(2, distance = 30)) { Transport(now, showSeek = false) }
-                        } else Box(Modifier.enter(1, distance = 30)) { Transport(now) }
+                        } else Box(Modifier.enter(1, distance = 30)) { Transport(now, format = track) }
                         Spacer(Modifier.height(18.dp))
                         Box(Modifier.enter(3, distance = 30)) { BottomActions(pane = p, onPane = { pane = it }) }
                     }
