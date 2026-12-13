@@ -1,8 +1,5 @@
 package com.interbus.ondaplayer.ui
 
-import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.ui.draw.BlurredEdgeTreatment
-import androidx.compose.ui.draw.blur
 
 import androidx.compose.ui.unit.em
 import androidx.compose.foundation.gestures.animateScrollBy
@@ -169,8 +166,15 @@ private fun SyncedLyrics(l: Lyrics, isPlaying: Boolean, cfg: LyricsConfig, modif
         ) {
             itemsIndexed(lines) { i, line ->
                 val isActive = i == active
+                // Sem blur: a hierarquia vem só da transparência, que cai com a distância da linha atual.
+                // Mais leve para a bateria e igual em todos os aparelhos.
+                val dist = if (active < 0) 0 else kotlin.math.abs(i - active)
+                val alpha = when {
+                    isActive -> 1f
+                    else -> (0.62f - 0.09f * (dist - 1)).coerceAtLeast(0.22f) * (if (i < active) 0.85f else 1f)
+                }
                 val color by animateColorAsState(
-                    DarkColors.Text.copy(alpha = if (isActive) 1f else if (i < active) 0.38f else 0.5f),
+                    DarkColors.Text.copy(alpha = alpha),
                     animationSpec = androidx.compose.animation.core.tween(260),
                     label = "c",
                 )
@@ -185,17 +189,7 @@ private fun SyncedLyrics(l: Lyrics, isPlaying: Boolean, cfg: LyricsConfig, modif
                     // Linha atual brilha de leve mesmo sem tempo por palavra.
                     shadow = if (isActive && cfg.glow && !karaoke && !PlayerInk.retro) Shadow(DarkColors.Text.copy(alpha = 0.35f), Offset.Zero, 18f) else null,
                 )
-                // Limita o blur às vizinhas; nas demais, a cor mantém a hierarquia.
-                // Só no Android 12+ e fora do modo leve; nos outros casos vale só a cor mais apagada.
-                val dist = if (active < 0) 0 else kotlin.math.abs(i - active)
-                val blurOn = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && !OndaLook.light
-                val blurDp by animateDpAsState(
-                    if (blurOn && dist in 1..2) (dist * 1.2f).dp else 0.dp,
-                    animationSpec = androidx.compose.animation.core.tween(320),
-                    label = "lineBlur",
-                )
                 val lineModifier = Modifier
-                    .then(if (dist <= 2 && blurDp > 0.2.dp) Modifier.blur(blurDp, BlurredEdgeTreatment.Unbounded) else Modifier)
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(12.dp))
                     .clickable {

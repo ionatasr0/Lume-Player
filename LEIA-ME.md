@@ -12,7 +12,7 @@ Nada de JavaScript, WebView ou Java. O CI recusa qualquer arquivo `.java`, `.js`
 - **Base fixa**: miniplayer em faixa (a linha verde é o progresso) e as 5 abas com ícone e nome, de ponta a ponta.
 - **Início**: parede de álbuns, filtros por pasta, botão verde *Tocar aleatório* e etiqueta *Tocando* no álbum atual.
 - **Player**: enxuto — capa grande, título, onda de progresso, controles e seletor Player | Letras | Labs. A fila fica no botão do topo; o formato (FLAC 16/44,1) vai em texto miúdo ao lado do artista e o caminho do som fica no Labs.
-- **Letras**: as linhas longe da atual ficam desfocadas (Android 12+, fora do modo leve).
+- **Letras**: sem blur — as linhas vão ficando mais transparentes conforme se afastam da atual.
 - **Fila**: arrastar uma música até *Tocando agora* toca ela na hora.
 - **Pastas**: onde a pasta mora em linguagem de gente (Memória interna, Cartão SD). **Playlists**: convite quando não há nenhuma.
 
