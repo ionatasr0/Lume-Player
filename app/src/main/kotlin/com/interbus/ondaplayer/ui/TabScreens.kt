@@ -108,9 +108,11 @@ fun HomeScreen(lib: Library, user: UserData) {
         lib.albums.filter { it.id in ids }.sortedByDescending { it.dateAdded }
     }
     val playingAlbum by remember { derivedStateOf { Playback.now?.albumId } }
+    val land = isLandscape
 
     LazyVerticalGrid(
-        columns = GridCells.Adaptive(minSize = 160.dp),
+        // Deitado: 5 capas por linha, como no artefato.
+        columns = if (land) GridCells.Fixed(5) else GridCells.Adaptive(minSize = 160.dp),
         modifier = Modifier.fillMaxSize().statusBarsPadding(),
         contentPadding = PaddingValues(start = 20.dp, end = 20.dp, bottom = LocalBottomSpace.current),
         horizontalArrangement = Arrangement.spacedBy(14.dp),
@@ -118,7 +120,7 @@ fun HomeScreen(lib: Library, user: UserData) {
     ) {
         item(span = { GridItemSpan(maxLineSpan) }, key = "head") {
             Column(Modifier.enter(0)) {
-                Row(Modifier.fillMaxWidth().padding(top = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+                Row(Modifier.fillMaxWidth().padding(top = if (land) 8.dp else 16.dp), verticalAlignment = Alignment.CenterVertically) {
                     // Toque longo no logo abre direto o Audio Lab.
                     LogoMark(Modifier.clip(RoundedCornerShape(12.dp)).combinedClickable(onClick = {}, onLongClick = { nav.open(Route.Labs) }, onLongClickLabel = "Abrir o Audio Lab"))
                     Spacer(Modifier.weight(1f))
@@ -127,7 +129,11 @@ fun HomeScreen(lib: Library, user: UserData) {
                     CircleButton(OndaIcons.Sliders, "Ajustes", { nav.open(Route.Settings) })
                 }
                 if (look.welcome && look.name.isNotBlank()) {
-                    Text("${greeting()}, ${look.name.trim()}", style = OndaType.Title, modifier = Modifier.padding(top = 14.dp))
+                    Text(
+                        "${greeting()}, ${look.name.trim()}",
+                        style = if (land) OndaType.Small else OndaType.Title,
+                        modifier = Modifier.padding(top = if (land) 2.dp else 14.dp),
+                    )
                 }
             }
         }
@@ -135,7 +141,21 @@ fun HomeScreen(lib: Library, user: UserData) {
             item(span = { GridItemSpan(maxLineSpan) }, key = "empty") { EmptyLibrary() }
             return@LazyVerticalGrid
         }
-        item(span = { GridItemSpan(maxLineSpan) }, key = "filters") {
+        if (land) item(span = { GridItemSpan(maxLineSpan) }, key = "filtersLand") {
+            // Deitado: filtros e "Tocar aleatório" na mesma linha, para sobrar altura para as capas.
+            Row(Modifier.enter(1).padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                LazyRow(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    items(filters, key = { it.path ?: "" }) { f ->
+                        AccentChip(f.label, f.path == current.path) { filterPath = f.path }
+                    }
+                }
+                Spacer(Modifier.width(12.dp))
+                PillButton("Tocar aleatório · ${tracks.size}", OndaIcons.Shuffle, {
+                    Playback.play(tracks, shuffle = true, from = if (current.path == null) "Todas as músicas" else current.label)
+                }, background = OndaColors.Accent, content = OndaColors.AccentInk, height = 44.dp)
+            }
+        }
+        if (!land) item(span = { GridItemSpan(maxLineSpan) }, key = "filters") {
             Column(Modifier.enter(1)) {
                 if (filters.size > 2) {
                     LazyRow(
@@ -269,6 +289,9 @@ fun EmptyLibrary() {
 fun FoldersScreen(lib: Library, user: UserData) {
     val nav = LocalNav.current
     val favs = lib.folders.filter { it.path in user.favoriteFolders }
+    var infoFor by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf<String?>(null) }
+    val land = isLandscape
+    infoFor?.let { p -> lib.folderByPath[p]?.let { f -> FolderInfoSheet(f) { infoFor = null } } }
     LazyColumn(Modifier.fillMaxSize().statusBarsPadding()) {
         enterItem(0) { ScreenTitle("Pastas", "${plural(lib.folders.size, "pasta", "pastas")} · ${plural(lib.tracks.size, "música", "músicas")}") }
         if (favs.isNotEmpty()) {
@@ -301,32 +324,47 @@ fun FoldersScreen(lib: Library, user: UserData) {
             }
         }
         enterItem(2) { SectionLabel("Todas as pastas", Modifier.padding(start = 20.dp, top = 26.dp, bottom = 4.dp)) }
-        items(lib.folders, key = { it.path }) { f ->
-            val starred = f.path in user.favoriteFolders
-            Row(
-                Modifier.fillMaxWidth().clickable { nav.open(Route.FolderR(f.path)) }.padding(horizontal = 20.dp, vertical = 10.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Box(
-                    Modifier.size(44.dp).clip(RoundedCornerShape(14.dp)).background(if (starred) OndaColors.Accent else OndaColors.Surface2),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(OndaIcons.Folder, null, Modifier.size(20.dp), tint = if (starred) OndaColors.AccentInk else OndaColors.Soft)
-                }
-                Column(Modifier.weight(1f).padding(start = 14.dp)) {
-                    Text(f.name, style = OndaType.Body, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Text("${humanPlace(f.path)} · ${plural(f.tracks.size, "música", "músicas")}", style = OndaType.Tiny, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                }
-                CircleButton(
-                    if (starred) OndaIcons.StarFilled else OndaIcons.Star,
-                    if (starred) "Tirar dos favoritos" else "Favoritar pasta",
-                    { UserStore.toggleFolder(f.path) },
-                    background = Color.Transparent, border = false,
-                    tint = if (starred) OndaColors.AccentOnBg else OndaColors.Soft,
-                )
+        // Deitado: duas pastas por linha, como no artefato.
+        if (land) items(lib.folders.chunked(2), key = { it.first().path }) { pair ->
+            Row(Modifier.fillMaxWidth()) {
+                pair.forEach { f -> Box(Modifier.weight(1f)) { FolderLine(f, user) { infoFor = f.path } } }
+                if (pair.size == 1) Spacer(Modifier.weight(1f))
             }
-        }
+        } else items(lib.folders, key = { it.path }) { f -> FolderLine(f, user) { infoFor = f.path } }
         item { Spacer(Modifier.height(LocalBottomSpace.current)) }
+    }
+}
+
+/** Uma pasta na lista: ícone, nome, onde está, detalhes e favoritar. */
+@Composable
+private fun FolderLine(f: com.interbus.ondaplayer.data.Folder, user: UserData, onInfo: () -> Unit) {
+    val nav = LocalNav.current
+            val starred = f.path in user.favoriteFolders
+    Row(
+        Modifier.fillMaxWidth().clickable { nav.open(Route.FolderR(f.path)) }.padding(horizontal = 20.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(
+            Modifier.size(44.dp).clip(RoundedCornerShape(14.dp)).background(if (starred) OndaColors.Accent else OndaColors.Surface2),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(OndaIcons.Folder, null, Modifier.size(20.dp), tint = if (starred) OndaColors.AccentInk else OndaColors.Soft)
+        }
+        Column(Modifier.weight(1f).padding(start = 14.dp)) {
+            Text(f.name, style = OndaType.Body, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text("${humanPlace(f.path)} · ${plural(f.tracks.size, "música", "músicas")}", style = OndaType.Tiny, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+        CircleButton(
+            OndaIcons.Info, "Detalhes da pasta", onInfo,
+            background = Color.Transparent, border = false, tint = OndaColors.Soft,
+        )
+        CircleButton(
+            if (starred) OndaIcons.StarFilled else OndaIcons.Star,
+            if (starred) "Tirar dos favoritos" else "Favoritar pasta",
+            { UserStore.toggleFolder(f.path) },
+            background = Color.Transparent, border = false,
+            tint = if (starred) OndaColors.AccentOnBg else OndaColors.Soft,
+        )
     }
 }
 
@@ -386,6 +424,7 @@ fun AlbumsScreen(lib: Library) {
 @Composable
 fun ArtistsScreen(lib: Library, user: UserData) {
     val nav = LocalNav.current
+    val isLandscapeNow = isLandscape
     val top = remember(lib.artists, user.playCounts) {
         lib.artists.map { a -> a to a.tracks.sumOf { user.playCounts[it.id] ?: 0 } }
             .filter { it.second > 0 }.sortedByDescending { it.second }.take(10).map { it.first }
@@ -410,20 +449,30 @@ fun ArtistsScreen(lib: Library, user: UserData) {
             }
         }
         enterItem(2) { SectionLabel("Todos", Modifier.padding(start = 20.dp, top = 24.dp, bottom = 4.dp)) }
-        items(lib.artists, key = { it.name }) { a ->
-            Row(
-                Modifier.fillMaxWidth().clickable { nav.open(Route.ArtistR(a.name)) }.padding(horizontal = 20.dp, vertical = 9.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Cover(a.coverAlbum?.id ?: 0L, Modifier.size(46.dp), CircleShape, a.tracks.first().id)
-                Column(Modifier.weight(1f).padding(start = 14.dp)) {
-                    Text(a.name, style = OndaType.Body, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Text("${plural(a.albums.size, "álbum", "álbuns")} · ${plural(a.tracks.size, "música", "músicas")}", style = OndaType.Tiny)
-                }
-                Icon(OndaIcons.ChevronRight, null, Modifier.size(18.dp), tint = OndaColors.Faint)
+        if (isLandscapeNow) items(lib.artists.chunked(3), key = { it.first().name }) { trio ->
+            Row(Modifier.fillMaxWidth()) {
+                trio.forEach { a -> Box(Modifier.weight(1f)) { ArtistLine(a) } }
+                repeat(3 - trio.size) { Spacer(Modifier.weight(1f)) }
             }
-        }
+        } else items(lib.artists, key = { it.name }) { a -> ArtistLine(a) }
         item { Spacer(Modifier.height(LocalBottomSpace.current)) }
+    }
+}
+
+/** Um artista na lista: foto redonda, nome e contagem. */
+@Composable
+private fun ArtistLine(a: com.interbus.ondaplayer.data.Artist) {
+    val nav = LocalNav.current
+            Row(
+        Modifier.fillMaxWidth().clickable { nav.open(Route.ArtistR(a.name)) }.padding(horizontal = 20.dp, vertical = 9.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Cover(a.coverAlbum?.id ?: 0L, Modifier.size(46.dp), CircleShape, a.tracks.first().id)
+        Column(Modifier.weight(1f).padding(start = 14.dp)) {
+            Text(a.name, style = OndaType.Body, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text("${plural(a.albums.size, "álbum", "álbuns")} · ${plural(a.tracks.size, "música", "músicas")}", style = OndaType.Tiny)
+        }
+        Icon(OndaIcons.ChevronRight, null, Modifier.size(18.dp), tint = OndaColors.Faint)
     }
 }
 
@@ -446,8 +495,9 @@ fun smartLists(lib: Library, user: UserData, nowSeconds: Long = System.currentTi
 @Composable
 fun PlaylistsScreen(lib: Library, user: UserData) {
     val nav = LocalNav.current
+    val land = isLandscape
     var nowSeconds by remember { mutableLongStateOf(System.currentTimeMillis() / 1000) }
-    val smart = remember(lib, user, nowSeconds) { smartLists(lib, user, nowSeconds).chunked(2) }
+    val smart = remember(lib, user, nowSeconds, land) { smartLists(lib, user, nowSeconds).chunked(if (land) 4 else 2) }
     LaunchedWhileStarted(lib.tracks) {
         while (true) {
             val nowMs = System.currentTimeMillis()

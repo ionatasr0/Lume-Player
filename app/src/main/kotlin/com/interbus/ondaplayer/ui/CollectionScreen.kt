@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -87,6 +88,22 @@ fun CollectionScreen(
     val trackKeys = remember(tracks) { tracks.keysById { "track:${it.id}" } }
     val heroShift by remember { derivedStateOf { if (listState.firstVisibleItemIndex == 0) listState.firstVisibleItemScrollOffset else 2000 } }
 
+    val land = isLandscape
+    val actions: @Composable () -> Unit = {
+                Row(
+                Modifier.fillMaxWidth().padding(top = 22.dp, bottom = 18.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                GlassCircle(OndaIcons.Shuffle, "Aleatório", { Playback.play(tracks, shuffle = true, from = title) }, size = 52.dp)
+                PillButton("Tocar", OndaIcons.Play, { Playback.play(tracks, 0, from = title) })
+                if (tracks.isNotEmpty()) {
+                    Box(Modifier.width(52.dp), contentAlignment = Alignment.Center) {
+                        QueueAllMenu(tracks)
+                    }
+                }
+            }
+    }
     Box(Modifier.fillMaxSize().background(OndaColors.Bg)) {
         BlurredBackdrop(albumId, trackId, Modifier.fillMaxSize(), alpha = 0.85f)
         Box(
@@ -99,8 +116,33 @@ fun CollectionScreen(
             ),
         )
 
-        LazyColumn(state = listState, modifier = Modifier.fillMaxSize()) {
-            item(key = "hero") {
+        Row(Modifier.fillMaxSize()) {
+        if (land) {
+            // Deitado: capa, título e botões à esquerda; as músicas rolam à direita.
+            Column(
+                Modifier.weight(0.4f).fillMaxHeight().then(StartInsets).statusBarsPadding()
+                    .padding(start = 20.dp, end = 12.dp, top = 60.dp, bottom = 12.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Cover(albumId, Modifier.weight(1f, fill = false).aspectRatio(1f), RoundedCornerShape(22.dp), trackId)
+                Text(title, style = OndaType.Title, textAlign = TextAlign.Center, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 10.dp))
+                if (link != null) {
+                    Text(
+                        link, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                        style = OndaType.Small.copy(color = if (OndaColors.isLight) Color(0xFF9A5A14) else Color(0xFFF6CFA0), textDecoration = if (onLink != null) TextDecoration.Underline else null),
+                        modifier = Modifier.then(if (onLink != null) Modifier.clickable(onClick = onLink) else Modifier),
+                    )
+                }
+                Text(meta, style = OndaType.Tiny, textAlign = TextAlign.Center, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                actions()
+            }
+        }
+        LazyColumn(
+            state = listState,
+            modifier = Modifier.weight(if (land) 0.6f else 1f).fillMaxHeight().then(if (land) Modifier.statusBarsPadding() else Modifier),
+            contentPadding = androidx.compose.foundation.layout.PaddingValues(top = if (land) 60.dp else 0.dp),
+        ) {
+            if (!land) item(key = "hero") {
                 Box(Modifier.fillMaxWidth()) {
                     FadingCover(
                         albumId, trackId,
@@ -122,21 +164,7 @@ fun CollectionScreen(
                     }
                 }
             }
-            item(key = "actions") {
-                Row(
-                    Modifier.fillMaxWidth().padding(top = 22.dp, bottom = 18.dp),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    GlassCircle(OndaIcons.Shuffle, "Aleatório", { Playback.play(tracks, shuffle = true, from = title) }, size = 52.dp)
-                    PillButton("Tocar", OndaIcons.Play, { Playback.play(tracks, 0, from = title) })
-                    if (tracks.isNotEmpty()) {
-                        Box(Modifier.width(52.dp), contentAlignment = Alignment.Center) {
-                            QueueAllMenu(tracks)
-                        }
-                    }
-                }
-            }
+            if (!land) item(key = "actions") { actions() }
             if (albums.size > 1) {
                 item(key = "albums") {
                     Column(Modifier.padding(bottom = 18.dp)) {
@@ -165,6 +193,7 @@ fun CollectionScreen(
             item { Spacer(Modifier.height(LocalBottomSpace.current)) }
         }
 
+        }
         Row(Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 16.dp, vertical = 8.dp)) {
             GlassCircle(OndaIcons.Back, "Voltar", { if (searching) { searching = false; query = "" } else nav.back() })
             if (searching) {

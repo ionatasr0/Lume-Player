@@ -50,6 +50,8 @@ data class AppearanceConfig(
     val name: String = "",
     /** Capa no player: imersiva (padrão) ou clássica. */
     val playerCover: PlayerCoverStyle = PlayerCoverStyle.Imersiva,
+    /** No Retrô: capa em encarte (com borda e sombra) ou do jeito padrão, de ponta a ponta. */
+    val retroSleeve: Boolean = true,
 )
 
 /** Normalização de volume pelas tags ReplayGain. */

@@ -118,6 +118,9 @@ fun PlayerScreen(lib: Library?, open: Boolean = true, onClose: () -> Unit, onOpe
     }
     val landscape = androidx.compose.ui.platform.LocalConfiguration.current.orientation ==
         android.content.res.Configuration.ORIENTATION_LANDSCAPE
+    // Retrô: capa em encarte (padrão do tema) ou do jeito padrão, de ponta a ponta (Ajustes › Aparência).
+    val sleeve = OndaSettings.appearance.collectAsState().value.retroSleeve
+    val retroSleeve = PlayerInk.retro && sleeve
     val dragScope = androidx.compose.runtime.rememberCoroutineScope()
 
     Box(
@@ -189,41 +192,32 @@ fun PlayerScreen(lib: Library?, open: Boolean = true, onClose: () -> Unit, onOpe
             val showLyrics = p != 0
             val showLabs = p == 2
             val openFullLabs: () -> Unit = { onClose(); nav.open(Route.Labs) }
-            if (landscape && !showLyrics) {
-                // Deitado: capa quadrada à esquerda, controles à direita.
-                Row(Modifier.fillMaxSize().then(SideInsets).navigationBarsPadding().then(closeDrag).padding(horizontal = 20.dp)) {
-                    Box(Modifier.fillMaxHeight().statusBarsPadding().padding(vertical = 16.dp).aspectRatio(1f, matchHeightConstraintsFirst = true)) {
-                        ArtworkCrossfade(now.albumId, now.id ?: 0L, 420, "coverL") { (album, id) ->
-                            Cover(album, Modifier.fillMaxSize(), RoundedCornerShape(20.dp), id)
+            if (landscape) {
+                // Deitado: o lado esquerdo só mostra (capa, letra ou Labs) e TUDO o que se toca fica
+                // na coluna da direita, de cima a baixo: seletor, título, visor, controles, fila/menu.
+                Row(Modifier.fillMaxSize().then(SideInsets).navigationBarsPadding().padding(horizontal = 20.dp)) {
+                    val left = Modifier.fillMaxHeight().statusBarsPadding().padding(vertical = 12.dp)
+                    when {
+                        showLabs -> PlayerLabsPanel(openFullLabs, left.weight(0.52f))
+                        showLyrics -> LyricsPanel(track, now.isPlaying, left.weight(0.52f))
+                        // A capa fica na mesma área da letra: assim a coluna da direita (e o seletor
+                        // Player/Letras/Labs) tem SEMPRE a mesma largura, em qualquer painel.
+                        else -> Box(left.weight(0.52f).then(closeDrag), contentAlignment = Alignment.CenterStart) {
+                            Box(Modifier.fillMaxHeight().aspectRatio(1f, matchHeightConstraintsFirst = true)) {
+                                ArtworkCrossfade(now.albumId, now.id ?: 0L, 420, "coverL") { (album, id) ->
+                                    if (retroSleeve) RetroCover(album, id, Modifier.fillMaxSize())
+                                    else Cover(album, Modifier.fillMaxSize(), RoundedCornerShape(20.dp), id)
+                                }
+                            }
                         }
                     }
                     Spacer(Modifier.width(24.dp))
-                    Column(Modifier.weight(1f).fillMaxHeight()) {
-                        TopBar(now, track, onClose, onOpenQueue)
-                        Spacer(Modifier.weight(1f))
-                        TitleBlock(now, track)
-                        Transport(now, compact = true)
-                        Spacer(Modifier.height(8.dp))
-                        BottomActions(pane = p, onPane = { pane = it })
-                    }
+                    LandscapeControls(
+                        now, track, p, { pane = it }, onClose, onOpenQueue,
+                        Modifier.weight(0.48f).fillMaxHeight(),
+                    )
                 }
-            } else if (landscape) {
-                // Deitado com letras: a letra entra no lugar da capa (esquerda) e os controles
-                // continuam à direita, no mesmo lugar do modo Player.
-                Row(Modifier.fillMaxSize().then(SideInsets).navigationBarsPadding().padding(horizontal = 20.dp)) {
-                    if (showLabs) PlayerLabsPanel(openFullLabs, Modifier.weight(0.55f).fillMaxHeight().statusBarsPadding())
-                    else LyricsPanel(track, now.isPlaying, Modifier.weight(0.55f).fillMaxHeight().statusBarsPadding())
-                    Spacer(Modifier.width(24.dp))
-                    Column(Modifier.weight(0.45f).fillMaxHeight()) {
-                        TopBar(now, track, onClose, onOpenQueue)
-                        CompactHeader(now, track, Modifier.then(closeDrag))
-                        Spacer(Modifier.weight(1f))
-                        Transport(now, compact = true, format = track)
-                        Spacer(Modifier.height(8.dp))
-                        BottomActions(pane = p, onPane = { pane = it })
-                    }
-                }
-            } else if (PlayerInk.retro && !showLyrics) {
+            } else if (retroSleeve && !showLyrics) {
                 // Retrô: encarte com sombra, título em Shrikhand e o visor LCD no lugar da barra.
                 Column(Modifier.fillMaxSize().navigationBarsPadding().then(closeDrag).padding(horizontal = 24.dp)) {
                     Spacer(Modifier.statusBarsPadding().height(64.dp))
@@ -278,7 +272,12 @@ fun PlayerScreen(lib: Library?, open: Boolean = true, onClose: () -> Unit, onOpe
                     }
                     // Ao abrir, os controles entram em cascata.
                     Column(Modifier.padding(horizontal = 24.dp)) {
-                        Box(Modifier.enter(1, distance = 30)) { Transport(now) }
+                        if (PlayerInk.retro) {
+                            // Retrô com capa padrão: o visor LCD continua no lugar da barra.
+                            Spacer(Modifier.height(12.dp))
+                            Box(Modifier.enter(1, distance = 30)) { RetroLcd(now, track) }
+                            Box(Modifier.enter(2, distance = 30)) { Transport(now, showSeek = false) }
+                        } else Box(Modifier.enter(1, distance = 30)) { Transport(now) }
                         Spacer(Modifier.height(18.dp))
                         Box(Modifier.enter(3, distance = 30)) { BottomActions(pane = p, onPane = { pane = it }) }
                     }
@@ -298,6 +297,58 @@ fun PlayerScreen(lib: Library?, open: Boolean = true, onClose: () -> Unit, onOpe
 
         // Na horizontal, a barra de cima fica dentro da coluna da direita.
         if (!landscape) TopBar(now, track, onClose, onOpenQueue)
+    }
+}
+
+/**
+ * Coluna da direita do player deitado (igual ao desenho do artefato): seletor Player/Letras/Labs
+ * com o fechar ao lado, título, visor (LCD no Retrô, onda nos outros), controles e Fila/Mais opções.
+ */
+@Composable
+private fun LandscapeControls(
+    now: NowPlaying,
+    track: Track?,
+    pane: Int,
+    onPane: (Int) -> Unit,
+    onClose: () -> Unit,
+    onOpenQueue: () -> Unit,
+    modifier: Modifier,
+) {
+    val user by UserStore.data.collectAsState()
+    val liked = now.id != null && now.id in user.favorites
+    val nav = LocalNav.current
+    Column(modifier.statusBarsPadding().padding(vertical = 10.dp), verticalArrangement = Arrangement.SpaceBetween) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.weight(1f)) { BottomActions(pane = pane, onPane = onPane, bottomPad = 0.dp) }
+            Spacer(Modifier.width(10.dp))
+            GlassCircle(OndaIcons.ChevronDown, "Fechar player", onClose, background = PlayerInk.veil(0.25f), line = PlayerInk.on(0.12f), tint = DarkColors.Text)
+        }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text(
+                    now.title, style = PlayerType.Title, maxLines = 1, overflow = TextOverflow.Clip,
+                    modifier = Modifier.basicMarquee(iterations = Int.MAX_VALUE, initialDelayMillis = 1500, repeatDelayMillis = 1500, velocity = 40.dp),
+                )
+                val origin = Playback.origin.ifBlank { track?.album ?: "" }
+                Text(
+                    listOfNotNull(now.artist, origin.takeIf { it.isNotBlank() }?.let { "tocando de $it" }).joinToString(" · "),
+                    style = PlayerType.Small.copy(color = Warm),
+                    maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.padding(top = 2.dp).clickable { onClose(); nav.open(Route.ArtistR(now.artist)) },
+                )
+            }
+            LikeButton(now, liked)
+        }
+        if (PlayerInk.retro) {
+            RetroLcd(now, track, compact = true)
+            Transport(now, compact = true, showSeek = false)
+        } else {
+            Transport(now, compact = true)
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            PillButton("Fila", OndaIcons.Queue, onOpenQueue, Modifier.weight(1f), background = PlayerInk.on(0.08f), content = DarkColors.Text, height = 44.dp)
+            PlayerMoreMenu(track, now.artist, onClose, Modifier.weight(1f), pill = true)
+        }
     }
 }
 
@@ -497,9 +548,9 @@ private fun Transport(now: NowPlaying, compact: Boolean = false, showSeek: Boole
 
 /** Seletor do player: Player, Letras e Labs trocam o painel no mesmo lugar, sem abrir outra tela. */
 @Composable
-private fun BottomActions(pane: Int, onPane: (Int) -> Unit) {
+private fun BottomActions(pane: Int, onPane: (Int) -> Unit, bottomPad: Dp = 14.dp) {
     Row(
-        Modifier.fillMaxWidth().padding(bottom = 14.dp).clip(RoundedCornerShape(26.dp)).background(PlayerInk.veil(0.28f))
+        Modifier.fillMaxWidth().padding(bottom = bottomPad).clip(RoundedCornerShape(26.dp)).background(PlayerInk.veil(0.28f))
             .border(if (PlayerInk.retro) 2.dp else 1.dp, PlayerInk.on(if (PlayerInk.retro) 0.85f else 0.14f), RoundedCornerShape(26.dp)).padding(4.dp),
         horizontalArrangement = Arrangement.spacedBy(4.dp),
     ) {
@@ -526,7 +577,7 @@ private fun BottomAction(label: String, icon: ImageVector, modifier: Modifier, s
 }
 
 @Composable
-private fun PlayerMoreMenu(track: Track?, artist: String, onClose: () -> Unit) {
+private fun PlayerMoreMenu(track: Track?, artist: String, onClose: () -> Unit, modifier: Modifier = Modifier, pill: Boolean = false) {
     val nav = LocalNav.current
     val sleepAt by OndaSettings.sleepAt.collectAsState()
     var open by remember { mutableStateOf(false) }
@@ -539,8 +590,9 @@ private fun PlayerMoreMenu(track: Track?, artist: String, onClose: () -> Unit) {
             delay(1000)
         }
     }
-    Box {
-        GlassCircle(OndaIcons.More, "Mais opções", { open = true })
+    Box(modifier) {
+        if (pill) PillButton("Mais opções", OndaIcons.More, { open = true }, Modifier.fillMaxWidth(), background = PlayerInk.on(0.08f), content = DarkColors.Text, height = 44.dp)
+        else GlassCircle(OndaIcons.More, "Mais opções", { open = true })
         DropdownMenu(open, { open = false; timerMenu = false }, containerColor = DarkColors.Surface2) {
             if (!timerMenu) {
                 DropdownMenuItem(

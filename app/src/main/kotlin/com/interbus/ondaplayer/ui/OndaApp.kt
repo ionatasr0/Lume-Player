@@ -178,7 +178,13 @@ fun OndaApp(onRequestPermission: () -> Unit) {
     val top = topEntry?.route
     val showNav = top !is Route.Labs && top !is Route.NavSettings && top !is Route.Search &&
         top !is Route.Settings && top !is Route.LyricsSettings && top !is Route.SettingsPage && top !is Route.PlaylistEdit
+    // Deitado, as abas vão para a barra lateral: embaixo fica só o miniplayer.
+    val landscape = isLandscape
+    val rail = landscape && showNav
+    val railPad = if (rail) Modifier.padding(start = RailWidth) else Modifier
     val bottomSpace = when {
+        landscape && hasMusic -> 110.dp
+        landscape -> 32.dp
         showNav && hasMusic -> 184.dp
         showNav -> 108.dp
         hasMusic -> 110.dp
@@ -214,7 +220,7 @@ fun OndaApp(onRequestPermission: () -> Unit) {
                             }.apply { targetContentZIndex = if (to is ScreenEntry) 1f else 0f }
                         },
                         label = "screen",
-                        modifier = Modifier.fillMaxSize().then(SideInsets),
+                        modifier = Modifier.fillMaxSize().then(railPad).then(SideInsets),
                     ) { entry ->
                         val route = entry as? ScreenEntry
                         if (route == null) {
@@ -252,12 +258,23 @@ fun OndaApp(onRequestPermission: () -> Unit) {
 
             // Base fixa: miniplayer + abas, colada embaixo e da largura da tela.
             // Um degradê curto em cima dela para a lista sumir suave ao passar por trás.
-            Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth()) {
-                if (showNav || hasMusic) {
+            if (rail && libState is LibraryState.Ready) {
+                OndaRail(
+                    tabs = tabsCfg.visible,
+                    selected = if (top == null) tab else null,
+                    onSelect = { t ->
+                        clearStack()
+                        chosenTab = t
+                    },
+                    modifier = Modifier.align(Alignment.CenterStart),
+                )
+            }
+            Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().then(railPad)) {
+                if ((showNav && !landscape) || hasMusic) {
                     OndaDock(
                     tabs = tabsCfg.visible,
                     selected = if (top == null) tab else null,
-                    showTabs = showNav,
+                    showTabs = showNav && !landscape,
                     showMini = hasMusic && !playerOpen,
                     onSelect = { t ->
                         clearStack()

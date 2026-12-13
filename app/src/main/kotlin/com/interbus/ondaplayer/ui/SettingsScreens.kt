@@ -235,15 +235,21 @@ fun LyricsSettingsScreen() {
 
     fun update(block: (LyricsConfig) -> LyricsConfig) = OndaSettings.updateLyrics(block)
 
-    Column(Modifier.fillMaxSize().statusBarsPadding().verticalScroll(rememberScrollState())) {
+    // Deitado: a prévia fica parada à esquerda e os ajustes rolam à direita (como no artefato).
+    val land = isLandscape
+    val head: @Composable () -> Unit = {
         BackHeader("Ajustes", nav.back)
         Text(
             "Letras",
-            style = OndaType.Display.copy(fontSize = OndaType.Display.fontSize * 0.94f),
-            modifier = Modifier.padding(start = 20.dp, top = 18.dp, end = 20.dp),
+            style = OndaType.Display.copy(fontSize = OndaType.Display.fontSize * (if (land) 0.7f else 0.94f)),
+            modifier = Modifier.padding(start = 20.dp, top = if (land) 6.dp else 18.dp, end = 20.dp),
         )
-
-        LyricsPreview(cfg, Modifier.padding(start = 20.dp, end = 20.dp, top = 20.dp))
+        LyricsPreview(cfg, Modifier.padding(start = 20.dp, end = 20.dp, top = if (land) 12.dp else 20.dp))
+    }
+    androidx.compose.foundation.layout.Row(Modifier.fillMaxSize().statusBarsPadding()) {
+    if (land) Column(Modifier.weight(0.42f).fillMaxSize().then(StartInsets).verticalScroll(rememberScrollState())) { head() }
+    Column(Modifier.weight(if (land) 0.58f else 1f).fillMaxSize().verticalScroll(rememberScrollState())) {
+        if (!land) head()
 
         GroupLabel("Letras ao vivo")
         SettingsGroup {
@@ -336,6 +342,7 @@ fun LyricsSettingsScreen() {
             )
         }
         Spacer(Modifier.height(140.dp))
+    }
     }
 }
 

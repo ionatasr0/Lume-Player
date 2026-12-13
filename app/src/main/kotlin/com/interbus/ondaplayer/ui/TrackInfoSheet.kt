@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
@@ -146,13 +147,22 @@ fun TrackInfoSheet(track: Track, onDismiss: () -> Unit) {
     val details by produceState<FileDetails?>(null, track.id) { value = readDetails(context, track) }
     var more by remember { mutableStateOf(false) }
     val lossless = track.format in setOf("FLAC", "WAV", "ALAC", "AIFF")
+    // A folha usa a cor do tema (no Retrô, papel café). Antes ela era sempre preta e o texto do
+    // Retrô (marrom-escuro) sumia nela. O cartão do formato continua escuro, com texto claro.
+    val retro = OndaColors.isRetro
+    val cardBg = if (retro) Color(0xFF2C1F17) else Color(0xFF0E0E0D)
+    val cardText = if (retro) Color(0xFFF5EBD8) else Color(0xFFF4F2EC)
+    val cardSoft = if (retro) Color(0xFFD9C3A0) else Color(0xFFA3A39C)
+    val cardTile = cardText.copy(alpha = 0.09f)
+    val badgeBg = if (lossless) (if (retro) Color(0xFFF2B84B) else OndaColors.Accent) else cardText.copy(alpha = 0.14f)
+    val badgeFg = if (lossless) (if (retro) Color(0xFF2C1F17) else OndaColors.AccentInk) else cardText
 
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheet, containerColor = Color(0xFF141413)) {
+    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheet, containerColor = OndaColors.Bg) {
         Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 24.dp).navigationBarsPadding()) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Cover(track.albumId, Modifier.size(76.dp), RoundedCornerShape(18.dp), track.id)
                 Column(Modifier.weight(1f).padding(start = 16.dp)) {
-                    Text(track.title, style = OndaType.Title.copy(fontSize = 24.sp), maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    Text(track.title, style = OndaType.Title.copy(fontSize = 24.sp, color = OndaColors.Text), maxLines = 2, overflow = TextOverflow.Ellipsis)
                     Text("${track.artist} · ${track.album}", style = OndaType.Small.copy(color = OndaColors.Soft), maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
                 CircleButton(OndaIcons.Close, "Fechar", onDismiss, size = 52.dp, background = OndaColors.Surface2, border = false)
@@ -160,16 +170,15 @@ fun TrackInfoSheet(track: Track, onDismiss: () -> Unit) {
 
             // Cartão do formato
             Column(
-                Modifier.padding(top = 20.dp).fillMaxWidth().clip(RoundedCornerShape(26.dp)).background(Color(0xFF0E0E0D))
-                    .border(1.dp, OndaColors.Line, RoundedCornerShape(26.dp)).padding(20.dp),
+                Modifier.padding(top = 20.dp).fillMaxWidth().clip(RoundedCornerShape(26.dp)).background(cardBg).padding(20.dp),
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(track.format, style = OndaType.Hero.copy(fontSize = 44.sp, lineHeight = 46.sp), modifier = Modifier.weight(1f))
+                    Text(track.format, style = OndaType.Hero.copy(fontSize = 44.sp, lineHeight = 46.sp, color = cardText), modifier = Modifier.weight(1f))
                     Text(
                         if (lossless) "Sem perdas" else "Com perdas",
-                        style = OndaType.Button.copy(color = if (lossless) OndaColors.AccentInk else OndaColors.Text),
+                        style = OndaType.Button.copy(color = badgeFg),
                         modifier = Modifier.clip(RoundedCornerShape(50))
-                            .background(if (lossless) OndaColors.Accent else OndaColors.Surface3)
+                            .background(badgeBg)
                             .padding(horizontal = 14.dp, vertical = 8.dp),
                     )
                 }
@@ -179,21 +188,22 @@ fun TrackInfoSheet(track: Track, onDismiss: () -> Unit) {
                     d?.bits?.takeIf { it > 0 }?.let { "$it bits" },
                     d?.channels?.let { channelName(it) }?.takeIf { it.isNotEmpty() },
                 ).joinToString(" · ")
-                Text(line.ifEmpty { "…" }, style = OndaType.Body.copy(fontWeight = FontWeight.Normal, color = OndaColors.Soft), modifier = Modifier.padding(top = 6.dp))
-                Row(Modifier.padding(top = 16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    InfoTile("Duração", formatDuration(track.durationMs), Modifier.weight(1f))
-                    InfoTile("Tamanho", d?.let { formatSize(it.sizeBytes) } ?: "…", Modifier.weight(1f))
-                    InfoTile("Taxa média", d?.bitrateKbps?.takeIf { it > 0 }?.let { "$it kbps" } ?: "…", Modifier.weight(1f))
+                Text(line.ifEmpty { "…" }, style = OndaType.Body.copy(fontWeight = FontWeight.Normal, color = cardSoft), modifier = Modifier.padding(top = 6.dp))
+                // Os três números com a mesma altura, mesmo quando um quebra de linha.
+                Row(Modifier.padding(top = 16.dp).fillMaxWidth().height(androidx.compose.foundation.layout.IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    InfoTile("Duração", formatDuration(track.durationMs), Modifier.weight(1f), cardTile, cardSoft, cardText)
+                    InfoTile("Tamanho", d?.let { formatSize(it.sizeBytes) } ?: "…", Modifier.weight(1f), cardTile, cardSoft, cardText)
+                    InfoTile("Taxa média", d?.bitrateKbps?.takeIf { it > 0 }?.let { "$it kbps" } ?: "…", Modifier.weight(1f), cardTile, cardSoft, cardText)
                 }
             }
 
             // Pasta e arquivo
             Row(Modifier.padding(top = 18.dp), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
-                    Text("Pasta", style = OndaType.Small)
+                    Text("Pasta", style = OndaType.Small.copy(color = OndaColors.Soft))
                     Text(
                         track.folderPath.trim('/').split('/').takeLast(2).joinToString(" › ").ifEmpty { track.folderName },
-                        style = OndaType.Body, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                        style = OndaType.Body.copy(color = OndaColors.Text), maxLines = 1, overflow = TextOverflow.Ellipsis,
                     )
                 }
                 PillButton("Abrir", null, {
@@ -202,8 +212,8 @@ fun TrackInfoSheet(track: Track, onDismiss: () -> Unit) {
                 }, background = OndaColors.Surface2, content = OndaColors.Text, height = 44.dp)
             }
             Box(Modifier.padding(vertical = 14.dp).fillMaxWidth().height(1.dp).background(OndaColors.Line))
-            Text("Arquivo", style = OndaType.Small)
-            Text(details?.fileName ?: track.dataPath.substringAfterLast('/'), style = OndaType.Body)
+            Text("Arquivo", style = OndaType.Small.copy(color = OndaColors.Soft))
+            Text(details?.fileName ?: track.dataPath.substringAfterLast('/'), style = OndaType.Body.copy(color = OndaColors.Text))
             Box(Modifier.padding(vertical = 14.dp).fillMaxWidth().height(1.dp).background(OndaColors.Line))
 
             Text(
@@ -227,7 +237,7 @@ fun TrackInfoSheet(track: Track, onDismiss: () -> Unit) {
                 PillButton("Tocar a seguir", OndaIcons.Play, {
                     com.interbus.ondaplayer.playback.Playback.playNext(track)
                     onDismiss()
-                }, Modifier.weight(1f), height = 56.dp)
+                }, Modifier.weight(1f), background = OndaColors.Accent, content = OndaColors.AccentInk, height = 56.dp)
                 Spacer(Modifier.size(12.dp))
                 CircleButton(OndaIcons.Share, "Compartilhar", {
                     val send = Intent(Intent.ACTION_SEND)
@@ -242,17 +252,20 @@ fun TrackInfoSheet(track: Track, onDismiss: () -> Unit) {
 }
 
 @Composable
-private fun InfoTile(label: String, value: String, modifier: Modifier) {
-    Column(modifier.clip(RoundedCornerShape(18.dp)).background(OndaColors.Surface2).padding(horizontal = 14.dp, vertical = 12.dp)) {
-        Text(label, style = OndaType.Small.copy(color = OndaColors.Soft))
-        Text(value, style = OndaType.CardTitle.copy(fontSize = 18.sp), maxLines = 1)
+private fun InfoTile(label: String, value: String, modifier: Modifier, bg: Color, soft: Color, text: Color) {
+    Column(
+        modifier.fillMaxHeight().clip(RoundedCornerShape(18.dp)).background(bg).padding(horizontal = 14.dp, vertical = 12.dp),
+        verticalArrangement = Arrangement.SpaceBetween,
+    ) {
+        Text(label, style = OndaType.Small.copy(color = soft))
+        Text(value, style = OndaType.CardTitle.copy(fontSize = 18.sp, color = text), maxLines = 1)
     }
 }
 
 @Composable
 private fun DetailRow(label: String, value: String) {
     Column {
-        Text(label, style = OndaType.Tiny)
-        Text(value, style = OndaType.Body.copy(fontWeight = FontWeight.Normal))
+        Text(label, style = OndaType.Tiny.copy(color = OndaColors.Soft))
+        Text(value, style = OndaType.Body.copy(fontWeight = FontWeight.Normal, color = OndaColors.Text))
     }
 }

@@ -65,6 +65,7 @@ fun FolderDetail(lib: Library, user: UserData, path: String) {
     val starred = path in user.favoriteFolders
     val sort = FolderSort.of(path)
     val sorted = androidx.compose.runtime.remember(folder.tracks, sort) { sort.apply(folder.tracks) }
+    var details by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
     CollectionScreen(
         title = folder.name,
         link = folder.path,
@@ -74,9 +75,11 @@ fun FolderDetail(lib: Library, user: UserData, path: String) {
         trackId = first?.id ?: 0L,
         tracks = sorted,
         leading = TrackLeading.Cover,
-        menu = SortMode.entries.map { m -> ((if (m == sort) "✓ " else "    ") + "Ordenar: " + m.label) to { FolderSort.set(path, m) } } +
+        menu = listOf("ⓘ  Detalhes da pasta" to { details = true }) +
+            SortMode.entries.map { m -> ((if (m == sort) "✓ " else "    ") + "Ordenar: " + m.label) to { FolderSort.set(path, m) } } +
             listOf((if (starred) "Tirar dos favoritos" else "Favoritar pasta") to { UserStore.toggleFolder(path) }),
     )
+    if (details) FolderInfoSheet(folder) { details = false }
 }
 
 @Composable

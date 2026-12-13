@@ -105,7 +105,7 @@ fun RetroCover(albumId: Long, trackId: Long, modifier: Modifier = Modifier) {
  * para ir a outro ponto), tempo corrido e o que falta.
  */
 @Composable
-fun RetroLcd(now: NowPlaying, track: Track?, modifier: Modifier = Modifier) {
+fun RetroLcd(now: NowPlaying, track: Track?, modifier: Modifier = Modifier, compact: Boolean = false) {
     var position by remember { mutableLongStateOf(Playback.position()) }
     var seeking by remember { mutableStateOf<Float?>(null) }
     LaunchedWhileStarted(now.id, now.isPlaying, Playback.positionRevision) {
@@ -145,13 +145,14 @@ fun RetroLcd(now: NowPlaying, track: Track?, modifier: Modifier = Modifier) {
 
     Column(
         modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(RetroInk.Lcd)
-            .border(3.dp, RetroInk.LcdEdge, RoundedCornerShape(18.dp)).padding(horizontal = 16.dp, vertical = 12.dp),
+            .border(3.dp, RetroInk.LcdEdge, RoundedCornerShape(18.dp))
+            .padding(horizontal = if (compact) 12.dp else 16.dp, vertical = if (compact) 7.dp else 12.dp),
     ) {
         Row {
             Text(format, style = label, modifier = Modifier.weight(1f), maxLines = 1)
             Text(channels, style = label)
         }
-        BoxWithConstraints(Modifier.fillMaxWidth().height(46.dp).padding(vertical = 6.dp)) {
+        BoxWithConstraints(Modifier.fillMaxWidth().height(if (compact) 34.dp else 46.dp).padding(vertical = if (compact) 4.dp else 6.dp)) {
             val w = constraints.maxWidth.toFloat()
             fun at(x: Float) = (x / w).coerceIn(0f, 1f)
             Canvas(
@@ -193,12 +194,12 @@ fun RetroLcd(now: NowPlaying, track: Track?, modifier: Modifier = Modifier) {
         Row(verticalAlignment = Alignment.Bottom) {
             Text(
                 formatDuration((shown * duration).toLong()),
-                style = PlayerType.Numbers.copy(color = RetroInk.Amber, fontSize = 24.sp, fontWeight = FontWeight.Bold),
+                style = PlayerType.Numbers.copy(color = RetroInk.Amber, fontSize = if (compact) 17.sp else 24.sp, fontWeight = FontWeight.Bold),
                 modifier = Modifier.weight(1f),
             )
             Text(
                 "-" + formatDuration(duration - (shown * duration).toLong()),
-                style = PlayerType.Numbers.copy(color = RetroInk.Cream, fontSize = 18.sp, fontWeight = FontWeight.Bold),
+                style = PlayerType.Numbers.copy(color = RetroInk.Cream, fontSize = if (compact) 15.sp else 18.sp, fontWeight = FontWeight.Bold),
             )
         }
     }

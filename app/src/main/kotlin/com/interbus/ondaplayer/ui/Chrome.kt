@@ -13,6 +13,14 @@ import androidx.compose.animation.expandHorizontally
 import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.layout.displayCutout
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.union
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.border
@@ -316,4 +324,78 @@ fun GlassCircle(
             .clickable(onClickLabel = label, role = Role.Button, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) { Icon(icon, label, Modifier.size(20.dp), tint = tint) }
+}
+
+/** Largura da barra lateral do modo deitado (sem contar o recorte da câmera). */
+val RailWidth = 76.dp
+
+/** O celular está deitado? */
+val isLandscape: Boolean
+    @Composable get() = androidx.compose.ui.platform.LocalConfiguration.current.orientation ==
+        android.content.res.Configuration.ORIENTATION_LANDSCAPE
+
+/**
+ * Só o lado esquerdo (câmera / botões do sistema se estiverem à esquerda). A barra lateral NÃO pode
+ * usar o SideInsets, que também desvia do lado direito: era isso que deixava a barra larga demais
+ * e cortava o começo de todas as telas.
+ */
+val StartInsets: Modifier
+    @Composable get() = Modifier.windowInsetsPadding(
+        androidx.compose.foundation.layout.WindowInsets.displayCutout
+            .union(androidx.compose.foundation.layout.WindowInsets.navigationBars)
+            .only(androidx.compose.foundation.layout.WindowInsetsSides.Start),
+    )
+
+/**
+ * Deitado, as abas saem de baixo e viram uma barra na lateral esquerda (como no artefato):
+ * logo em cima, cada aba com ícone e nome, a escolhida em destaque, e a busca embaixo.
+ */
+@Composable
+fun OndaRail(
+    tabs: List<OndaTab>,
+    selected: OndaTab?,
+    onSelect: (OndaTab) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Box(modifier.fillMaxHeight().background(OndaColors.Surface).then(StartInsets)) {
+        Column(
+            Modifier.fillMaxHeight().width(RailWidth)
+                .drawBehind {
+                    drawLine(
+                        if (OndaColors.isRetro) OndaColors.Text else OndaColors.Line,
+                        androidx.compose.ui.geometry.Offset(size.width, 0f), androidx.compose.ui.geometry.Offset(size.width, size.height),
+                        strokeWidth = (if (OndaColors.isRetro) 2 else 1).dp.toPx(),
+                    )
+                }
+                .windowInsetsPadding(
+                    androidx.compose.foundation.layout.WindowInsets.statusBars
+                        .union(androidx.compose.foundation.layout.WindowInsets.navigationBars)
+                        .only(androidx.compose.foundation.layout.WindowInsetsSides.Vertical),
+                ).padding(vertical = 6.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(2.dp, Alignment.CenterVertically),
+        ) {
+            Icon(OndaIcons.Wave, null, Modifier.padding(bottom = 6.dp).size(24.dp), tint = OndaColors.AccentOnBg)
+            tabs.forEach { t ->
+                val on = t == selected
+                val bg by animateColorAsState(if (on) OndaColors.Accent else Color.Transparent, tween(180), label = "railBg")
+                val fg = if (on) OndaColors.AccentInk else OndaColors.Soft
+                Column(
+                    Modifier.size(width = 66.dp, height = 52.dp).clip(RoundedCornerShape(16.dp)).background(bg)
+                        .clickable(onClickLabel = t.label, role = Role.Tab) { onSelect(t) },
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center,
+                ) {
+                    Icon(t.icon(), null, Modifier.size(21.dp), tint = fg)
+                    // Tamanho fixo (não cresce com a fonte do sistema), para o nome caber inteiro.
+                    val density = androidx.compose.ui.platform.LocalDensity.current
+                    Text(
+                        t.label, maxLines = 1, softWrap = false, overflow = TextOverflow.Clip,
+                        style = OndaType.Tiny.copy(fontSize = with(density) { 10.dp.toSp() }, color = fg, fontWeight = if (on) FontWeight.Bold else FontWeight.Normal),
+                        modifier = Modifier.padding(top = 3.dp),
+                    )
+                }
+            }
+        }
+    }
 }
