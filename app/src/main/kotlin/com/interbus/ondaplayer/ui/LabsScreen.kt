@@ -47,12 +47,14 @@ import com.interbus.ondaplayer.data.OndaSettings
 import kotlin.math.roundToInt
 
 @Composable
-fun LabsScreen() {
+fun LabsScreen(asTab: Boolean = false) {
     val nav = LocalNav.current
     val cfg by OndaSettings.labs.collectAsState()
 
     Column(Modifier.fillMaxSize().statusBarsPadding().verticalScroll(rememberScrollState())) {
-        BackHeader("Seu jeito de ouvir", nav.back)
+        // Como aba da barra não há para onde voltar: fica só o rótulo.
+        if (asTab) Text("Seu jeito de ouvir", style = OndaType.Small, modifier = Modifier.padding(start = 20.dp, top = 22.dp))
+        else BackHeader("Seu jeito de ouvir", nav.back)
         Text("Onda Labs", style = OndaType.Display, modifier = Modifier.padding(start = 20.dp, top = 18.dp))
 
         Card(Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 20.dp)) {
@@ -395,7 +397,7 @@ fun LabsScreen() {
             style = OndaType.Tiny,
             modifier = Modifier.padding(horizontal = 24.dp, vertical = 14.dp),
         )
-        Spacer(Modifier.height(110.dp))
+        Spacer(Modifier.height(if (asTab) LocalBottomSpace.current else 110.dp))
     }
 }
 

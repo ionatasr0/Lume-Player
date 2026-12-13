@@ -142,8 +142,7 @@ fun HomeScreen(lib: Library, user: UserData) {
                     // Toque longo no logo abre direto o Audio Lab.
                     LogoMark(Modifier.clip(RoundedCornerShape(12.dp)).combinedClickable(onClick = {}, onLongClick = { nav.open(Route.Labs) }, onLongClickLabel = "Abrir o Audio Lab"))
                     Spacer(Modifier.weight(1f))
-                    CircleButton(OndaIcons.Search, "Pesquisar", { nav.open(Route.Search) })
-                    Spacer(Modifier.width(8.dp))
+                    // A pesquisa fica só no botão de baixo, ao lado da barra (mais perto do dedão).
                     CircleButton(OndaIcons.Sliders, "Ajustes", { nav.open(Route.Settings) })
                 }
                 if (look.welcome && look.name.isNotBlank()) {
@@ -466,99 +465,6 @@ fun humanPlace(path: String): String {
     }
     val parent = rest.dropLast(1)
     return if (parent.isEmpty()) place else "$place · ${parent.joinToString(" › ")}"
-}
-
-// ───────────────────────── Álbuns ─────────────────────────
-
-@Composable
-fun AlbumsScreen(lib: Library) {
-    val nav = LocalNav.current
-    var sort by rememberSaveable { mutableStateOf(0) }
-    val albums = remember(lib.albums, sort) {
-        when (sort) {
-            1 -> lib.albums.sortedByDescending { it.dateAdded }
-            2 -> lib.albums.sortedByDescending { it.year }
-            else -> lib.albums
-        }
-    }
-    LazyVerticalGrid(
-        columns = GridCells.Adaptive(minSize = 160.dp),
-        modifier = Modifier.fillMaxSize().statusBarsPadding(),
-        contentPadding = PaddingValues(start = 20.dp, end = 20.dp, bottom = LocalBottomSpace.current),
-        horizontalArrangement = Arrangement.spacedBy(14.dp),
-        verticalArrangement = Arrangement.spacedBy(18.dp),
-    ) {
-        item(span = { GridItemSpan(maxLineSpan) }) {
-            Column {
-                ScreenTitle("Álbuns", plural(lib.albums.size, "álbum", "álbuns"), inset = 0.dp) {
-                    CircleButton(OndaIcons.Search, "Pesquisar", { nav.open(Route.Search) })
-                }
-                Row(Modifier.padding(top = 18.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Chip("A–Z", sort == 0) { sort = 0 }
-                    Chip("Recentes", sort == 1) { sort = 1 }
-                    Chip("Ano", sort == 2) { sort = 2 }
-                }
-            }
-        }
-        items(albums, key = { it.id }) { a -> AlbumTile(a) { nav.open(Route.AlbumR(a.id)) } }
-    }
-}
-
-// ───────────────────────── Artistas ─────────────────────────
-
-@Composable
-fun ArtistsScreen(lib: Library, user: UserData) {
-    val nav = LocalNav.current
-    val isLandscapeNow = isLandscape
-    val top = remember(lib.artists, user.playCounts) {
-        lib.artists.map { a -> a to a.tracks.sumOf { user.playCounts[it.id] ?: 0 } }
-            .filter { it.second > 0 }.sortedByDescending { it.second }.take(10).map { it.first }
-    }
-    LazyColumn(Modifier.fillMaxSize().statusBarsPadding()) {
-        enterItem(0) {
-            ScreenTitle("Artistas", plural(lib.artists.size, "artista", "artistas")) {
-                CircleButton(OndaIcons.Search, "Pesquisar", { nav.open(Route.Search) })
-            }
-        }
-        if (top.isNotEmpty()) {
-            enterItem(1) {
-                SectionLabel("Mais ouvidos", Modifier.padding(start = 20.dp, top = 22.dp))
-                LazyRow(contentPadding = PaddingValues(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(16.dp), modifier = Modifier.padding(top = 12.dp)) {
-                    items(top, key = { it.name }) { a ->
-                        Column(Modifier.width(78.dp).clickable { nav.open(Route.ArtistR(a.name)) }, horizontalAlignment = Alignment.CenterHorizontally) {
-                            Cover(a.coverAlbum?.id ?: 0L, Modifier.size(78.dp), CircleShape, a.tracks.first().id)
-                            Text(a.name, style = OndaType.Small.copy(color = OndaColors.Text), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 8.dp))
-                        }
-                    }
-                }
-            }
-        }
-        enterItem(2) { SectionLabel("Todos", Modifier.padding(start = 20.dp, top = 24.dp, bottom = 4.dp)) }
-        if (isLandscapeNow) items(lib.artists.chunked(3), key = { it.first().name }) { trio ->
-            Row(Modifier.fillMaxWidth()) {
-                trio.forEach { a -> Box(Modifier.weight(1f)) { ArtistLine(a) } }
-                repeat(3 - trio.size) { Spacer(Modifier.weight(1f)) }
-            }
-        } else items(lib.artists, key = { it.name }) { a -> ArtistLine(a) }
-        item { Spacer(Modifier.height(LocalBottomSpace.current)) }
-    }
-}
-
-/** Um artista na lista: foto redonda, nome e contagem. */
-@Composable
-private fun ArtistLine(a: com.interbus.ondaplayer.data.Artist) {
-    val nav = LocalNav.current
-            Row(
-        Modifier.fillMaxWidth().clickable { nav.open(Route.ArtistR(a.name)) }.padding(horizontal = 20.dp, vertical = 9.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Cover(a.coverAlbum?.id ?: 0L, Modifier.size(46.dp), CircleShape, a.tracks.first().id)
-        Column(Modifier.weight(1f).padding(start = 14.dp)) {
-            Text(a.name, style = OndaType.Body, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text("${plural(a.albums.size, "álbum", "álbuns")} · ${plural(a.tracks.size, "música", "músicas")}", style = OndaType.Tiny)
-        }
-        Icon(OndaIcons.ChevronRight, null, Modifier.size(18.dp), tint = OndaColors.Faint)
-    }
 }
 
 // ───────────────────────── Playlists ─────────────────────────

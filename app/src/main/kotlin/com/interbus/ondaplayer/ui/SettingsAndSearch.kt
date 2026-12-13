@@ -60,9 +60,8 @@ import java.util.Locale
 private val tabNotes = mapOf(
     OndaTab.Inicio to "Sempre visível",
     OndaTab.Pastas to "Navegar pelo armazenamento",
-    OndaTab.Albuns to "Grade de capas",
-    OndaTab.Artistas to "Agrupado por artista",
     OndaTab.Playlists to "Suas listas e as automáticas",
+    OndaTab.Labs to "Equalizador e efeitos",
 )
 
 @Composable

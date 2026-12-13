@@ -9,7 +9,7 @@ Nada de JavaScript, WebView ou Java. O CI recusa qualquer arquivo `.java`, `.js`
   Para compilar no computador, coloque `bricolage_grotesque.ttf` e `sora.ttf` nessa pasta.
 - **Temas**: Grafite, Preto AMOLED, Verde lodo, Claro e **Retrô** (branco café, destaque ferrugem, títulos em Shrikhand e texto em Space Mono — baixadas pelo CI, licença SIL OFL). Escolha em *Ajustes › Aparência*.
 - **Entrada animada** (`ui/Splash.kt`): a ondinha se desenha e o "onda." sobe letra por letra; no Retrô, o rádio cai, a antena abre e saem ondas de rádio. Desligue em *Ajustes › Aparência › Animação de entrada* (o modo leve também pula).
-- **Base fixa**: miniplayer em faixa (a linha verde é o progresso) e as 5 abas com ícone e nome, de ponta a ponta.
+- **Base fixa**: miniplayer em faixa (a linha verde é o progresso) e as abas Início, Pastas, Playlists e Labs, com a pesquisa no botão ao lado.
 - **Início**: parede de álbuns, filtros por pasta, botão verde *Tocar aleatório* e etiqueta *Tocando* no álbum atual.
 - **Player**: enxuto — capa grande, título, onda de progresso, controles e seletor Player | Letras | Labs. A fila fica no botão do topo; o formato (FLAC 16/44,1) vai em texto miúdo ao lado do artista e o caminho do som fica no Labs.
 - **Letras**: sem blur — as linhas vão ficando mais transparentes conforme se afastam da atual.
@@ -17,7 +17,7 @@ Nada de JavaScript, WebView ou Java. O CI recusa qualquer arquivo `.java`, `.js`
 - **Pastas**: onde a pasta mora em linguagem de gente (Memória interna, Cartão SD). **Playlists**: convite quando não há nenhuma.
 
 ## O que tem
-- **Base fixa** com 5 abas: Início, Pastas, Álbuns, Artistas e Playlists.
+- **Base fixa** com 4 abas: Início, Pastas, Playlists e Labs. Álbuns e Artistas viraram modos do Início (botão *Organizar*).
   Em *Ajustes › Barra de navegação* dá para esconder abas e arrastar para mudar a ordem (o Início fica sempre).
 - **Início**: continuar ouvindo (capa com blur), pastas, atalho do Onda Labs e tocadas recentemente.
 - **Pastas**: favoritadas em cartões e todas em lista; a estrela favorita a pasta.

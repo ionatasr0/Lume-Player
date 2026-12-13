@@ -229,9 +229,8 @@ fun OndaApp(onRequestPermission: () -> Unit) {
                                     when (t) {
                                         OndaTab.Inicio -> HomeScreen(lib, user)
                                         OndaTab.Pastas -> FoldersScreen(lib, user)
-                                        OndaTab.Albuns -> AlbumsScreen(lib)
-                                        OndaTab.Artistas -> ArtistsScreen(lib, user)
                                         OndaTab.Playlists -> PlaylistsScreen(lib, user)
+                                        OndaTab.Labs -> LabsScreen(asTab = true)
                                         else -> Unit
                                     }
                                 }

@@ -191,7 +191,12 @@ fun PlayerScreen(lib: Library?, open: Boolean = true, onClose: () -> Unit, onOpe
         ) { p ->
             val showLyrics = p != 0
             val showLabs = p == 2
-            val openFullLabs: () -> Unit = { onClose(); nav.open(Route.Labs) }
+            // Labs na barra: abre a mesma aba (um laboratório só). Se a aba estiver escondida, abre por cima.
+            val openFullLabs: () -> Unit = {
+                onClose()
+                if (com.interbus.ondaplayer.data.OndaTab.Labs in OndaSettings.tabs.value.visible) nav.openTab(com.interbus.ondaplayer.data.OndaTab.Labs)
+                else nav.open(Route.Labs)
+            }
             if (landscape) {
                 // Deitado: o lado esquerdo só mostra (capa, letra ou Labs) e TUDO o que se toca fica
                 // na coluna da direita, de cima a baixo: seletor, título, visor, controles, fila/menu.

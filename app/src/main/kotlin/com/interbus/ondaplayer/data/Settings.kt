@@ -8,13 +8,15 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlin.math.ln
 
-/** As 5 abas da barra. O Início não pode ser desligado. */
+/**
+ * As abas da barra. O Início não pode ser desligado. Álbuns e Artistas saíram da barra: agora
+ * são modos do próprio Início (Álbuns / Faixas / Artistas), e o Labs ganhou o lugar.
+ */
 enum class OndaTab(val key: String, val label: String) {
     Inicio("inicio", "Início"),
     Pastas("pastas", "Pastas"),
-    Albuns("albuns", "Álbuns"),
-    Artistas("artistas", "Artistas"),
-    Playlists("playlists", "Playlists");
+    Playlists("playlists", "Playlists"),
+    Labs("labs", "Labs");
 
     companion object {
         fun fromKey(k: String): OndaTab? = entries.firstOrNull { it.key == k }
@@ -265,8 +267,9 @@ object OndaSettings {
             hpTarget = prefs.getString("hp_target", "") ?: "",
             hpAmount = prefs.getInt("hp_amount", 100),
         )
-        val order = prefs.getString("tabs_order", null)?.split(',')?.mapNotNull { OndaTab.fromKey(it) }
-            ?.takeIf { it.toSet() == OndaTab.entries.toSet() } ?: OndaTab.entries.toList()
+        // Ordem salva (abas que não existem mais são ignoradas) + as abas novas no fim.
+        val saved = prefs.getString("tabs_order", null)?.split(',')?.mapNotNull { OndaTab.fromKey(it) }?.distinct().orEmpty()
+        val order = (saved + OndaTab.entries).distinct()
         val hidden = prefs.getString("tabs_hidden", "")!!.split(',').mapNotNull { OndaTab.fromKey(it) }.toSet() - OndaTab.Inicio
         _tabs.value = TabsConfig(order, hidden)
         _lyrics.value = LyricsConfig(

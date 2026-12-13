@@ -74,9 +74,8 @@ import kotlinx.coroutines.delay
 fun OndaTab.icon(): ImageVector = when (this) {
     OndaTab.Inicio -> OndaIcons.Home
     OndaTab.Pastas -> OndaIcons.Folder
-    OndaTab.Albuns -> OndaIcons.Disc
-    OndaTab.Artistas -> OndaIcons.Mic
     OndaTab.Playlists -> OndaIcons.Playlist
+    OndaTab.Labs -> OndaIcons.Flask
 }
 
 /**
