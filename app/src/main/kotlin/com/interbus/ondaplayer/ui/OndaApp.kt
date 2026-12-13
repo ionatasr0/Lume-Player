@@ -191,7 +191,11 @@ fun OndaApp(onRequestPermission: () -> Unit) {
         else -> 32.dp
     }
 
+    val onboarded by OndaSettings.onboarded.collectAsState()
     CompositionLocalProvider(LocalNav provides nav, LocalBottomSpace provides bottomSpace) {
+      if (!onboarded) {
+        OnboardingScreen(onRequestPermission, onDone = { OndaSettings.setOnboarded(true) })
+      } else {
         Box(Modifier.fillMaxSize().background(OndaColors.Bg)) {
             when (val s = libState) {
                 LibraryState.Loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -315,6 +319,7 @@ fun OndaApp(onRequestPermission: () -> Unit) {
 
             infoTrack?.let { t -> TrackInfoSheet(t) { infoTrack = null } }
         }
+      }
     }
 }
 

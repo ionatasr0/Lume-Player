@@ -67,7 +67,8 @@ class MainActivity : ComponentActivity() {
         OndaLook.sync(OndaSettings.appearance.value, OndaSettings.lightMode.value)
 
         if (hasAudioPermission()) LibraryRepository.start(this, true)
-        else if (savedInstanceState == null) askPermissions()
+        // Na primeira abertura, a permissão é pedida dentro do tutorial de boas-vindas.
+        else if (savedInstanceState == null && OndaSettings.onboarded.value) askPermissions()
         else LibraryRepository.start(this, false)
 
         handleIntent(intent)

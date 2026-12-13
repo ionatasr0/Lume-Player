@@ -169,6 +169,8 @@ fun SettingsHomeScreen() {
             RowDivider()
             LinkRow(OndaIcons.Upload, "Backup", "Exportar e importar .json") { nav.open(page(SettingsPageId.Backup)) }
             RowDivider()
+            LinkRow(OndaIcons.Wave, "Ver o tutorial", "As boas-vindas do Onda de novo") { OndaSettings.setOnboarded(false) }
+            RowDivider()
             LinkRow(OndaIcons.Info, "Sobre", "Versão $version · JoojDevs") { nav.open(page(SettingsPageId.About)) }
         }
         Spacer(Modifier.height(140.dp))
