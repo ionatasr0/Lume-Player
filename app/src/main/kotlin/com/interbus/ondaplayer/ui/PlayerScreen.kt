@@ -261,23 +261,21 @@ fun PlayerScreen(lib: Library?, open: Boolean = true, onClose: () -> Unit, onOpe
                     Box(Modifier.enter(3, distance = 30)) { BottomActions(pane = p, onPane = { pane = it }) }
                 }
             } else if (!showLyrics && miniCover) {
-                // Mini imersiva: a capa vai de ponta a ponta, mas só até ~55% da tela, e se dissolve no fundo.
-                BoxWithConstraints(Modifier.fillMaxSize()) {
-                    val coverH = (maxHeight * 0.56f).coerceAtMost(maxHeight - 300.dp).coerceAtLeast(240.dp)
+                // Mini imersiva: a capa vai de ponta a ponta e começa a se dissolver cedo, deixando o título sobre o fundo borrado.
+                run {
                     Column(Modifier.fillMaxSize().navigationBarsPadding().then(closeDrag)) {
-                        Box(Modifier.fillMaxWidth().height(coverH)) {
+                        Box(Modifier.fillMaxWidth().weight(1f)) {
                             ArtworkCrossfade(now.albumId, now.id ?: 0L, 420, "coverMini", large = true) { (album, id) ->
-                                FadingCover(album, id, Modifier.fillMaxSize(), fadeFrom = 0.5f)
+                                FadingCover(album, id, Modifier.fillMaxSize(), fadeFrom = 0.38f)
                             }
                             Box(
-                                Modifier.fillMaxWidth().height(150.dp)
-                                    .background(Brush.verticalGradient(0f to Color(0x8C000000), 1f to Color.Transparent)),
+                                Modifier.fillMaxWidth().height(200.dp)
+                                    .background(Brush.verticalGradient(0f to Color(0xB3000000), 1f to Color.Transparent)),
                             )
                             Column(Modifier.align(Alignment.BottomStart).padding(horizontal = 24.dp).enter(0, distance = 30)) {
                                 TitleBlock(now, track, onClose)
                             }
                         }
-                        Spacer(Modifier.weight(1f))
                         Column(Modifier.padding(horizontal = 24.dp)) {
                             if (PlayerInk.retro) {
                                 Box(Modifier.enter(1, distance = 30)) { RetroLcd(now, track) }
