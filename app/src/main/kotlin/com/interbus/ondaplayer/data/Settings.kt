@@ -209,6 +209,9 @@ object OndaSettings {
             playerCover = PlayerCoverStyle.fromKey(prefs.getString("look_player_cover", null)),
             retroSleeve = prefs.getBoolean("look_retro_sleeve", true),
             homeView = HomeView.fromKey(prefs.getString("look_home_view", null)),
+            albumCols = prefs.getInt("look_cols_albums", 2).coerceIn(2, 4),
+            trackCols = prefs.getInt("look_cols_tracks", 1).coerceIn(1, 4),
+            artistCols = prefs.getInt("look_cols_artists", 3).coerceIn(2, 4),
         )
         _playback.value = PlaybackConfig(
             resume = prefs.getBoolean("play_resume", true),
@@ -303,6 +306,9 @@ object OndaSettings {
             .putString("look_player_cover", next.playerCover.key)
             .putBoolean("look_retro_sleeve", next.retroSleeve)
             .putString("look_home_view", next.homeView.key)
+            .putInt("look_cols_albums", next.albumCols)
+            .putInt("look_cols_tracks", next.trackCols)
+            .putInt("look_cols_artists", next.artistCols)
             .apply()
     }
 

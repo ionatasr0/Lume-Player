@@ -123,14 +123,18 @@ fun HomeScreen(lib: Library, user: UserData) {
     }
     val setView: (com.interbus.ondaplayer.data.HomeView) -> Unit = { v -> OndaSettings.updateAppearance { it.copy(homeView = v) } }
 
+    // Quantos por linha vem do botão "Organizar" (número fixo: não muda com o tamanho da exibição).
+    // Deitado cabe mais: álbuns e artistas ganham 3 colunas a mais; a lista de faixas vira 2 colunas.
+    val cols = look.colsFor(view)
+    val trackRows = view == com.interbus.ondaplayer.data.HomeView.Faixas && cols == 1
+    val gridCols = when {
+        trackRows -> if (land) 2 else 1
+        view == com.interbus.ondaplayer.data.HomeView.Faixas -> if (land) cols + 2 else cols
+        else -> if (land) cols + 3 else cols
+    }
+
     LazyVerticalGrid(
-        // Em pé, no mínimo 2 capas por linha mesmo com a exibição ampliada (antes 160 dp virava 1 só).
-        // Deitado: 5 capas por linha. Artistas são menores; faixas ocupam a linha toda.
-        columns = when {
-            view == com.interbus.ondaplayer.data.HomeView.Artistas -> if (land) GridCells.Fixed(6) else GridCells.Adaptive(minSize = 96.dp)
-            land -> GridCells.Fixed(5)
-            else -> GridCells.Adaptive(minSize = 140.dp)
-        },
+        columns = GridCells.Fixed(gridCols),
         modifier = Modifier.fillMaxSize().statusBarsPadding(),
         contentPadding = PaddingValues(start = 20.dp, end = 20.dp, bottom = LocalBottomSpace.current),
         horizontalArrangement = Arrangement.spacedBy(14.dp),
@@ -167,7 +171,7 @@ fun HomeScreen(lib: Library, user: UserData) {
                     }
                 }
                 Spacer(Modifier.width(10.dp))
-                HomeViewSwitch(view, setView)
+                OrganizeButton(look, setView)
                 Spacer(Modifier.width(10.dp))
                 PillButton("Tocar aleatório · ${tracks.size}", OndaIcons.Shuffle, {
                     Playback.play(tracks, shuffle = true, from = if (current.path == null) "Todas as músicas" else current.label)
@@ -193,7 +197,7 @@ fun HomeScreen(lib: Library, user: UserData) {
                             }
                         }
                     } else Spacer(Modifier.weight(1f))
-                    HomeViewSwitch(view, setView)
+                    OrganizeButton(look, setView)
                 }
                 ShuffleAllButton(tracks.size, Modifier.padding(top = 14.dp)) {
                     Playback.play(tracks, shuffle = true, from = if (current.path == null) "Todas as músicas" else current.label)
@@ -206,16 +210,19 @@ fun HomeScreen(lib: Library, user: UserData) {
                     WallTile(a, playing = a.id == playingAlbum) { nav.open(Route.AlbumR(a.id)) }
                 }
             }
-            com.interbus.ondaplayer.data.HomeView.Faixas -> itemsIndexed(
-                trackList, key = { _, t -> "t${t.id}" }, span = { _, _ -> GridItemSpan(maxLineSpan) },
-            ) { i, t ->
-                // A lista encosta nas bordas como nas outras telas (a TrackRow já tem a própria margem).
-                Box(Modifier.layout { m, c ->
-                    val extra = 16.dp.roundToPx()
-                    val p = m.measure(c.copy(minWidth = c.minWidth + extra, maxWidth = c.maxWidth + extra))
-                    layout(c.maxWidth, p.height) { p.place(-extra / 2, 0) }
-                }) {
-                    TrackRow(t, trackList, i, origin = if (current.path == null) "Todas as músicas" else current.label)
+            com.interbus.ondaplayer.data.HomeView.Faixas -> itemsIndexed(trackList, key = { _, t -> "t${t.id}" }) { i, t ->
+                val origin = if (current.path == null) "Todas as músicas" else current.label
+                if (trackRows) {
+                    // Lista (1 por linha): encosta nas bordas como nas outras telas (a TrackRow já tem margem).
+                    Box(if (gridCols == 1) Modifier.layout { m, c ->
+                        val extra = 16.dp.roundToPx()
+                        val p = m.measure(c.copy(minWidth = c.minWidth + extra, maxWidth = c.maxWidth + extra))
+                        layout(c.maxWidth, p.height) { p.place(-extra / 2, 0) }
+                    } else Modifier) {
+                        TrackRow(t, trackList, i, origin = origin)
+                    }
+                } else {
+                    Box(if (i < 8) Modifier.enter(2 + i / 2) else Modifier) { TrackTile(t, trackList, i, origin, small = gridCols >= 4) }
                 }
             }
             com.interbus.ondaplayer.data.HomeView.Artistas -> itemsIndexed(artists, key = { _, a -> "r${a.name}" }) { i, a ->
@@ -225,33 +232,83 @@ fun HomeScreen(lib: Library, user: UserData) {
     }
 }
 
-/** Seletor do Início: Álbuns (grade), Faixas (lista) ou Artistas. A escolha fica salva. */
+/**
+ * Botão pequeno "Organizar" do Início: escolhe o que aparece (Álbuns, Faixas ou Artistas) e quantos
+ * por linha. O menu fica aberto enquanto se escolhe, para combinar as duas coisas de uma vez.
+ */
 @Composable
-private fun HomeViewSwitch(view: com.interbus.ondaplayer.data.HomeView, onChange: (com.interbus.ondaplayer.data.HomeView) -> Unit) {
-    Row(
-        Modifier.height(36.dp).clip(RoundedCornerShape(50)).background(OndaColors.Surface)
-            .border(1.dp, OndaColors.Line, RoundedCornerShape(50)).padding(3.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        com.interbus.ondaplayer.data.HomeView.entries.forEach { v ->
-            val selected = v == view
-            val bg by animateColorAsState(if (selected) OndaColors.Accent else Color.Transparent, label = "hv")
-            val fg by animateColorAsState(if (selected) OndaColors.AccentInk else OndaColors.Muted, label = "hvInk")
-            Box(
-                Modifier.size(width = 36.dp, height = 30.dp).clip(RoundedCornerShape(50)).background(bg)
-                    .clickable(role = Role.Tab, onClickLabel = "Mostrar ${v.label.lowercase()}") { onChange(v) },
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(
-                    when (v) {
-                        com.interbus.ondaplayer.data.HomeView.Albuns -> OndaIcons.Grid
-                        com.interbus.ondaplayer.data.HomeView.Faixas -> OndaIcons.Rows
-                        com.interbus.ondaplayer.data.HomeView.Artistas -> OndaIcons.Mic
-                    },
-                    v.label, Modifier.size(17.dp), tint = fg,
-                )
+private fun OrganizeButton(
+    look: com.interbus.ondaplayer.data.AppearanceConfig,
+    onView: (com.interbus.ondaplayer.data.HomeView) -> Unit,
+) {
+    var open by remember { mutableStateOf(false) }
+    val view = look.homeView
+    Box {
+        Row(
+            Modifier.height(36.dp).clip(RoundedCornerShape(50)).background(OndaColors.Surface)
+                .border(1.dp, OndaColors.Line, RoundedCornerShape(50))
+                .clickable(role = Role.Button, onClickLabel = "Organizar o Início") { open = true }
+                .padding(horizontal = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(
+                if (view == com.interbus.ondaplayer.data.HomeView.Faixas && look.trackCols == 1) OndaIcons.Rows else OndaIcons.Grid,
+                null, Modifier.size(15.dp), tint = OndaColors.Text,
+            )
+            Text(
+                "Organizar",
+                style = OndaType.Button.copy(fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = OndaColors.Text),
+                modifier = Modifier.padding(start = 6.dp),
+            )
+        }
+        androidx.compose.material3.DropdownMenu(
+            expanded = open, onDismissRequest = { open = false },
+            containerColor = OndaColors.Surface2, shape = RoundedCornerShape(20.dp),
+        ) {
+            Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
+                Text("Mostrar", style = OndaType.Tiny)
+                Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    com.interbus.ondaplayer.data.HomeView.entries.forEach { v ->
+                        AccentChip(v.label, v == view) { onView(v) }
+                    }
+                }
+                Text("Por linha", style = OndaType.Tiny, modifier = Modifier.padding(top = 16.dp))
+                val options = if (view == com.interbus.ondaplayer.data.HomeView.Faixas) 1..4 else 2..4
+                val chosen = look.colsFor(view)
+                Row(Modifier.padding(top = 8.dp, bottom = 4.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    options.forEach { n ->
+                        AccentChip("$n×$n", n == chosen) {
+                            OndaSettings.updateAppearance {
+                                when (view) {
+                                    com.interbus.ondaplayer.data.HomeView.Albuns -> it.copy(albumCols = n)
+                                    com.interbus.ondaplayer.data.HomeView.Faixas -> it.copy(trackCols = n)
+                                    com.interbus.ondaplayer.data.HomeView.Artistas -> it.copy(artistCols = n)
+                                }
+                            }
+                        }
+                    }
+                }
+                if (view == com.interbus.ondaplayer.data.HomeView.Faixas) {
+                    Text("1×1 é a lista; 2×2 ou mais mostra as faixas com capa.", style = OndaType.Tiny, modifier = Modifier.padding(top = 8.dp))
+                }
             }
         }
+    }
+}
+
+/** Faixa em grade (2×2 ou mais): capa, título e artista. Tocar toca a partir dela. */
+@Composable
+private fun TrackTile(t: Track, queue: List<Track>, index: Int, origin: String, small: Boolean) {
+    val playing by remember(t.id) { derivedStateOf { Playback.now?.id == t.id } }
+    val source = remember { MutableInteractionSource() }
+    Column(Modifier.pressScale(source, 0.96f).clickable(interactionSource = source, indication = null) { Playback.play(queue, index, from = origin) }) {
+        Cover(t.albumId, Modifier.fillMaxWidth().aspectRatio(1f), RoundedCornerShape(if (small) 12.dp else 18.dp), t.id)
+        Text(
+            t.title,
+            style = OndaType.Body.copy(fontSize = if (small) 12.sp else 14.sp, color = if (playing) OndaColors.AccentOnBg else OndaColors.Text),
+            maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 8.dp),
+        )
+        Text(t.artist, style = OndaType.Tiny, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 

@@ -65,7 +65,17 @@ data class AppearanceConfig(
     val retroSleeve: Boolean = true,
     /** Início: álbuns (grade), faixas (lista) ou artistas. */
     val homeView: HomeView = HomeView.Albuns,
-)
+    /** Quantos por linha no Início (em pé), botão "Organizar". Álbuns e artistas: 2 a 4; faixas: 1 (lista) a 4. */
+    val albumCols: Int = 2,
+    val trackCols: Int = 1,
+    val artistCols: Int = 3,
+) {
+    fun colsFor(v: HomeView): Int = when (v) {
+        HomeView.Albuns -> albumCols
+        HomeView.Faixas -> trackCols
+        HomeView.Artistas -> artistCols
+    }
+}
 
 /** Normalização de volume pelas tags ReplayGain. */
 enum class NormalizeMode(val key: String, val label: String) {

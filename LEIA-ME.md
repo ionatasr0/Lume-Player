@@ -17,7 +17,7 @@ Nada de JavaScript, WebView ou Java. O CI recusa qualquer arquivo `.java`, `.js`
 - **Pastas**: onde a pasta mora em linguagem de gente (Memória interna, Cartão SD). **Playlists**: convite quando não há nenhuma.
 
 ## O que tem
-- **Base fixa** com 4 abas: Início, Pastas, Playlists e Labs. Álbuns e Artistas viraram modos do Início (botão *Organizar*).
+- **Base fixa** com 4 abas: Início, Pastas, Playlists e Labs. Álbuns e Artistas viraram modos do Início: o botão *Organizar* escolhe Álbuns, Faixas ou Artistas e quantos por linha (2×2 a 4×4; faixas de 1×1, a lista, a 4×4).
   Em *Ajustes › Barra de navegação* dá para esconder abas e arrastar para mudar a ordem (o Início fica sempre).
 - **Início**: continuar ouvindo (capa com blur), pastas, atalho do Onda Labs e tocadas recentemente.
 - **Pastas**: favoritadas em cartões e todas em lista; a estrela favorita a pasta.
