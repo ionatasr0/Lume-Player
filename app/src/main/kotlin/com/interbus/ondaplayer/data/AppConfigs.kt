@@ -39,6 +39,17 @@ enum class PlayerCoverStyle(val key: String, val label: String) {
     }
 }
 
+/** O que a parede do Início mostra. */
+enum class HomeView(val key: String, val label: String) {
+    Albuns("albuns", "Álbuns"),
+    Faixas("faixas", "Faixas"),
+    Artistas("artistas", "Artistas");
+
+    companion object {
+        fun fromKey(k: String?): HomeView = entries.firstOrNull { it.key == k } ?: Albuns
+    }
+}
+
 /** Ajustes › Aparência. */
 data class AppearanceConfig(
     val theme: ThemeChoice = ThemeChoice.Grafite,
@@ -52,6 +63,8 @@ data class AppearanceConfig(
     val playerCover: PlayerCoverStyle = PlayerCoverStyle.Classica,
     /** No Retrô: capa em encarte (com borda e sombra) ou do jeito padrão, de ponta a ponta. */
     val retroSleeve: Boolean = true,
+    /** Início: álbuns (grade), faixas (lista) ou artistas. */
+    val homeView: HomeView = HomeView.Albuns,
 )
 
 /** Normalização de volume pelas tags ReplayGain. */
