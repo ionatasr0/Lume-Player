@@ -61,10 +61,11 @@ fun ArtistDetail(lib: Library, name: String) {
 @Composable
 fun FolderDetail(lib: Library, user: UserData, path: String) {
     val folder = lib.folderByPath[path] ?: return MissingScreen()
-    val first = folder.tracks.firstOrNull()
     val starred = path in user.favoriteFolders
     val sort = FolderSort.of(path)
     val sorted = androidx.compose.runtime.remember(folder.tracks, sort) { sort.apply(folder.tracks) }
+    // A capa acompanha a ordem escolhida: é sempre a da primeira música da lista ordenada.
+    val first = sorted.firstOrNull()
     var details by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
     CollectionScreen(
         title = folder.name,
