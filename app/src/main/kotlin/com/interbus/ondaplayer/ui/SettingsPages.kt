@@ -475,6 +475,12 @@ private fun LibraryPage() {
             SwitchRow("Incluir áudios do WhatsApp", "Mensagens de voz e áudios recebidos", cfg.whatsapp) { v ->
                 OndaSettings.updateLibrary { it.copy(whatsapp = v) }
             }
+            RowDivider()
+            SwitchRow(
+                "Ocultar faixas repetidas",
+                "Mesma música baixada mais de uma vez: mostra só a de melhor qualidade. Nada é apagado.",
+                cfg.hideDuplicates,
+            ) { v -> OndaSettings.updateLibrary { it.copy(hideDuplicates = v) } }
         }
 
         GroupLabel("Pastas ignoradas")

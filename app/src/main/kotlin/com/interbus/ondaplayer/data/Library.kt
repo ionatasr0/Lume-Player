@@ -32,6 +32,8 @@ data class Track(
     val mimeType: String,
     val dateAdded: Long,
     val dataPath: String = "",
+    /** Tamanho do arquivo em bytes (para escolher a melhor cópia entre faixas repetidas). */
+    val sizeBytes: Long = 0L,
 ) {
     val uri: Uri get() = ContentUris.withAppendedId(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, id)
     val artUri: Uri get() = albumArtUri(albumId)
@@ -65,8 +67,15 @@ data class Artist(val name: String, val albums: List<Album>, val tracks: List<Tr
 
 data class Folder(val path: String, val name: String, val tracks: List<Track>)
 
-class Library(val tracks: List<Track>) {
-    val byId: Map<Long, Track> = tracks.associateBy { it.id }
+/**
+ * [aliases]: cópias repetidas escondidas → a cópia que ficou. Assim playlists, favoritas e
+ * "mais tocadas" que apontam para a cópia escondida continuam achando a música.
+ */
+class Library(val tracks: List<Track>, aliases: Map<Long, Long> = emptyMap()) {
+    val byId: Map<Long, Track> = tracks.associateBy { it.id }.let { base ->
+        if (aliases.isEmpty()) base
+        else HashMap(base).also { m -> aliases.forEach { (hidden, kept) -> base[kept]?.let { m.putIfAbsent(hidden, it) } } }
+    }
 
     val albums: List<Album> = tracks.groupBy { it.albumId }.map { (id, list) ->
         val sorted = list.sortedWith(compareBy<Track>({ it.trackNumber }, { it.title.lowercase() }))
@@ -166,7 +175,13 @@ object LibraryRepository {
 
     @Synchronized
     private fun publish(tracks: List<Track>) {
-        _state.value = LibraryState.Ready(Library(visible(tracks)))
+        val shown = visible(tracks)
+        if (OndaSettings.library.value.hideDuplicates) {
+            val (kept, aliases) = Duplicates.collapse(shown)
+            _state.value = LibraryState.Ready(Library(kept, aliases))
+        } else {
+            _state.value = LibraryState.Ready(Library(shown))
+        }
     }
 
     private fun visible(tracks: List<Track>): List<Track> {
@@ -209,6 +224,7 @@ object LibraryRepository {
             MediaStore.Audio.Media.MIME_TYPE,
             MediaStore.Audio.Media.DATE_ADDED,
             MediaStore.Audio.Media.DATA,
+            MediaStore.Audio.Media.SIZE,
         )
         val selection = "${MediaStore.Audio.Media.DURATION} >= 5000"
         val out = ArrayList<Track>()
@@ -227,6 +243,7 @@ object LibraryRepository {
             val iMime = c.getColumnIndexOrThrow(MediaStore.Audio.Media.MIME_TYPE)
             val iAdded = c.getColumnIndexOrThrow(MediaStore.Audio.Media.DATE_ADDED)
             val iData = c.getColumnIndexOrThrow(MediaStore.Audio.Media.DATA)
+            val iSize = c.getColumnIndex(MediaStore.Audio.Media.SIZE)
             while (c.moveToNext()) {
                 val data = c.getString(iData).orEmpty()
                 val parent = File(data).parent ?: "/"
@@ -247,6 +264,7 @@ object LibraryRepository {
                     mimeType = c.getString(iMime).orEmpty(),
                     dateAdded = c.getLong(iAdded),
                     dataPath = data,
+                    sizeBytes = if (iSize >= 0) c.getLong(iSize) else 0L,
                 )
             }
         }
@@ -261,3 +279,47 @@ object LibraryRepository {
 
 /** Chave de ordem A–Z: ignora traços, aspas e pontos do começo ("- Cupid -" fica no C). */
 fun String.sortKey(): String = trimStart { !it.isLetterOrDigit() }.ifEmpty { this }.lowercase(Locale.ROOT)
+
+/**
+ * Ajustes › Pastas e biblioteca › "Ocultar faixas repetidas". Repetida = mesmo título, artista e
+ * álbum (sem diferenciar maiúsculas) e duração com até 2 s de diferença. Fica só a melhor cópia;
+ * nenhum arquivo é apagado. "Ao vivo" e remixes têm outro título ou outra duração, então não somem.
+ */
+object Duplicates {
+    const val TOLERANCE_MS = 2_000L
+
+    /** Devolve as faixas que ficam (na ordem original) e o mapa cópia escondida → cópia que ficou. */
+    fun collapse(tracks: List<Track>): Pair<List<Track>, Map<Long, Long>> {
+        val aliases = HashMap<Long, Long>()
+        tracks.groupBy { Triple(it.title.norm(), it.artist.norm(), it.album.norm()) }.values.forEach { group ->
+            if (group.size < 2) return@forEach
+            // Dentro do mesmo nome, junta as que têm duração parecida (em ordem de duração).
+            var cluster = ArrayList<Track>()
+            group.sortedBy { it.durationMs }.forEach { t ->
+                if (cluster.isNotEmpty() && t.durationMs - cluster.first().durationMs > TOLERANCE_MS) {
+                    pick(cluster, aliases); cluster = ArrayList()
+                }
+                cluster += t
+            }
+            pick(cluster, aliases)
+        }
+        if (aliases.isEmpty()) return tracks to emptyMap()
+        return tracks.filter { it.id !in aliases } to aliases
+    }
+
+    private fun pick(cluster: List<Track>, aliases: MutableMap<Long, Long>) {
+        if (cluster.size < 2) return
+        val best = cluster.maxWith(compareBy<Track>({ it.qualityRank() }, { it.sizeBytes }, { -it.dateAdded }))
+        cluster.forEach { if (it.id != best.id) aliases[it.id] = best.id }
+    }
+
+    /** Sem perdas > AAC/OGG/Opus > MP3 > o resto. Empate: o arquivo maior, depois o mais antigo. */
+    private fun Track.qualityRank(): Int = when (format) {
+        "FLAC", "WAV" -> 3
+        "AAC", "OGG" -> 2
+        "MP3" -> 1
+        else -> if (mimeType.contains("alac", true) || mimeType.contains("aiff", true)) 3 else 0
+    }
+
+    private fun String.norm(): String = trim().lowercase(Locale.ROOT)
+}

@@ -183,6 +183,7 @@ private fun PlaybackConfig.summary(): String = buildList {
 private fun LibraryConfig.summary(shown: Int?): String = buildList {
     if (shown != null) add(plural(shown, "música", "músicas"))
     if (skipShort) add("sem áudios curtos")
+    if (hideDuplicates) add("sem repetidas")
     if (ignored.isNotEmpty()) add(plural(ignored.size, "pasta ignorada", "pastas ignoradas"))
 }.joinToString(" · ").ifEmpty { "Todas as músicas do aparelho" }
 

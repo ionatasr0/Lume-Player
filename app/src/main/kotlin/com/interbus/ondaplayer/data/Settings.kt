@@ -221,6 +221,7 @@ object OndaSettings {
             whatsapp = prefs.getBoolean("lib_whatsapp", false),
             ignored = prefs.getStringSet("lib_ignored", emptySet()).orEmpty().toSet(),
             vault = prefs.getStringSet("lib_vault", emptySet()).orEmpty().toSet(),
+            hideDuplicates = prefs.getBoolean("lib_hide_dupes", false),
         )
         _lightMode.value = LightMode.fromKey(prefs.getString("perf_light", null))
         val gains = prefs.getString("eq_gains", null)?.split(',')?.mapNotNull { it.toFloatOrNull() }
@@ -326,6 +327,7 @@ object OndaSettings {
             .putBoolean("lib_whatsapp", next.whatsapp)
             .putStringSet("lib_ignored", next.ignored)
             .putStringSet("lib_vault", next.vault)
+            .putBoolean("lib_hide_dupes", next.hideDuplicates)
             .apply()
     }
 
