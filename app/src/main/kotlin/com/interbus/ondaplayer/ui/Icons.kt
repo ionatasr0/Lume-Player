@@ -76,4 +76,12 @@ object OndaIcons {
     val Grid = icon("grid", listOf("M4,4 h6.5 v6.5 H4 Z", "M13.5,4 H20 v6.5 h-6.5 Z", "M4,13.5 h6.5 V20 H4 Z", "M13.5,13.5 H20 V20 h-6.5 Z"), width = 1.8f)
     val Rows = icon("rows", listOf("M4,6 h16", "M4,12 h16", "M4,18 h16"))
     val Lock = icon("lock", listOf("M6,11 h12 v9 H6 Z", "M8.5,11 V8 a3.5,3.5 0 0,1 7,0 v3"))
+
+    // Ícones dos mini menus.
+    val PlayNext = icon("playNext", listOf("M3,6 h18", "M3,12 h8", "M3,18 h8"), fill = listOf("M15,11 l6,3.5 l-6,3.5 Z"))
+    val AddQueue = icon("addQueue", listOf("M3,6 h18", "M3,12 h18", "M3,18 h9", "M18,15 v6", "M15,18 h6"))
+    val Person = icon("person", listOf(circle(12f, 8f, 4f), "M4,21 c1,-5 15,-5 16,0"))
+    val Pencil = icon("pencil", listOf("M4,20 h4 L19,9 a2.1,2.1 0 0 0 -4,-4 L4,16 Z", "M13.5,6.5 l4,4"))
+    val Trash = icon("trash", listOf("M4,7 h16", "M9,7 V4.5 h6 V7", "M6,7 l1,13 h10 l1,-13", "M10,11 v5", "M14,11 v5"))
+    val Check = icon("check", listOf("M5,12.5 l4.5,4.5 L19,7.5"), width = 2.2f)
 }

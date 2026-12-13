@@ -287,23 +287,27 @@ fun TrackMenu(track: Track, extra: List<Pair<String, () -> Unit>> = emptyList(),
             Modifier.size(44.dp).clip(CircleShape).clickable(onClickLabel = "Opções da faixa", role = Role.Button) { open = true },
             contentAlignment = Alignment.Center,
         ) { Icon(icon, "Opções da faixa", Modifier.size(18.dp), tint = tint) }
-        DropdownMenu(expanded = open, onDismissRequest = { open = false }, containerColor = OndaColors.Surface2) {
+        OndaMenu(open, { open = false }) {
             val fav = track.id in user.favorites
+            OndaMenuTiles(
+                listOf(
+                    MenuTile("A seguir", OndaIcons.PlayNext, { open = false; Playback.playNext(track) }),
+                    MenuTile("Fila", OndaIcons.AddQueue, { open = false; Playback.addToQueue(track) }),
+                    MenuTile(if (fav) "Favorita" else "Favoritar", if (fav) OndaIcons.HeartFilled else OndaIcons.Heart, { open = false; UserStore.toggleFavorite(track.id) }, on = fav),
+                ),
+            )
             val items = buildList<Pair<String, () -> Unit>> {
-                add("Tocar a seguir" to { Playback.playNext(track) })
-                add("Adicionar à fila" to { Playback.addToQueue(track) })
-                add("Adicionar à playlist…" to { pickPlaylist = true })
-                add((if (fav) "Remover das favoritas" else "Favoritar") to { UserStore.toggleFavorite(track.id) })
-                add("Informações" to { nav.showInfo(track) })
+                add("Adicionar à playlist" to { pickPlaylist = true })
                 add("Ir para o álbum" to { nav.open(Route.AlbumR(track.albumId)) })
                 add("Ir para o artista" to { nav.open(Route.ArtistR(track.artist)) })
+                add("Informações" to { nav.showInfo(track) })
                 addAll(extra)
             }
             items.forEach { (label, action) ->
-                DropdownMenuItem(text = { Text(label, style = OndaType.Body.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.Medium)) }, onClick = {
+                OndaMenuItem(label, menuIconFor(label), {
                     open = false
                     action()
-                })
+                }, danger = label.startsWith("Remover da"))
             }
         }
     }

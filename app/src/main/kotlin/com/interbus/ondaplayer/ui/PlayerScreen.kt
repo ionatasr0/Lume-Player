@@ -143,11 +143,19 @@ fun PlayerScreen(lib: Library?, open: Boolean = true, onClose: () -> Unit, onOpe
             ArtworkCrossfade(now.albumId, now.id ?: 0L, 600, "backdrop") { (album, id) ->
                 BlurredBackdrop(album, id, Modifier.fillMaxSize(), radius = 100.dp, alpha = 0.95f)
             }
+            // Degradê do tema ativo por cima da capa desfocada (verde no Lodo, grafite, preto…).
             Box(
                 Modifier.fillMaxSize().background(
-                    Brush.verticalGradient(0f to Color(0x260A0705), 0.5f to Color(0x6B0A0705), 1f to Color(0xE60A0705)),
+                    Brush.verticalGradient(
+                        0f to PlayerTint.top.copy(alpha = 0.38f),
+                        0.5f to PlayerTint.base.copy(alpha = 0.6f),
+                        1f to PlayerTint.base.copy(alpha = 0.93f),
+                    ),
                 ),
             )
+        } else {
+            // Retrô: papel café com um degradê torrado no topo.
+            Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0f to PlayerTint.top, 0.6f to PlayerTint.base)))
         }
 
         val closeDrag = Modifier.draggable(
@@ -377,7 +385,7 @@ private fun LandscapeControls(
             RetroLcd(now, track, compact = true)
             Transport(now, compact = true, showSeek = false)
         } else {
-            Transport(now, compact = true)
+            Transport(now, compact = true, format = track)
         }
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             PillButton("Fila", OndaIcons.Queue, onOpenQueue, Modifier.weight(1f), background = PlayerInk.on(0.08f), content = DarkColors.Text, height = 44.dp)
@@ -445,8 +453,6 @@ private fun ColumnScope.TitleBlock(now: NowPlaying, track: Track?, onClose: () -
                     maxLines = 1, overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f, fill = false).clickable { nav.open(Route.ArtistR(artist)) },
                 )
-                // No Retrô o formato já aparece no visor LCD: aqui só o artista.
-                if (!PlayerInk.retro) FormatText(track)
             }
         }
         }
@@ -480,34 +486,22 @@ private fun EngineStatus.formatLabel(track: Track, compact: Boolean): String {
     return if (compact) "FLAC ${bitsPerSample}/$khz" else "FLAC · ${bitsPerSample}-bit · $khz kHz"
 }
 
-/** Formato em texto miúdo ao lado do artista: "FLAC 16/44,1". Os detalhes do sinal ficam no Labs. */
-@Composable
-private fun FormatText(track: Track?) {
-    track ?: return
-    val engine by OndaEngine.status.collectAsState()
-    val label = engine.formatLabel(track, compact = true)
-    Text(
-        "·  $label",
-        style = PlayerType.Numbers.copy(fontSize = 12.sp, color = WarmSoft),
-        maxLines = 1, softWrap = false,
-        modifier = Modifier.padding(start = 6.dp),
-    )
-}
-
 @Composable
 private fun FormatChip(track: Track?, modifier: Modifier = Modifier.padding(start = 8.dp)) {
     track ?: return
     val engine by OndaEngine.status.collectAsState()
     val label = engine.formatLabel(track, compact = false)
     Row(
-        modifier.clip(RoundedCornerShape(8.dp)).background(PlayerInk.on(0.12f)).padding(horizontal = 8.dp, vertical = 3.dp),
+        // Fundo e borda próprios: dá para ler por cima de qualquer capa, clara ou escura.
+        modifier.height(28.dp).clip(RoundedCornerShape(50)).background(PlayerInk.veil(0.42f))
+            .border(1.dp, PlayerInk.on(0.14f), RoundedCornerShape(50)).padding(horizontal = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (engine.hasFlacDetails(track)) {
             Box(Modifier.size(6.dp).clip(RoundedCornerShape(50)).background(DarkColors.Accent))
             Spacer(Modifier.size(6.dp))
         }
-        Text(label, style = PlayerType.Tiny.copy(color = DarkColors.Text, fontWeight = FontWeight.SemiBold), maxLines = 1)
+        Text(label, style = PlayerType.Tiny.copy(color = DarkColors.Text, fontWeight = FontWeight.SemiBold), maxLines = 1, softWrap = false)
     }
 }
 
@@ -546,6 +540,12 @@ private fun Transport(now: NowPlaying, compact: Boolean = false, showSeek: Boole
     val shown = seeking ?: (position.toFloat() / duration).coerceIn(0f, 1f)
     Column {
         if (showSeek) {
+        // Selo do formato (FLAC · bits · kHz) em cima da barra de tempo, no centro.
+        if (format != null) {
+            Box(Modifier.fillMaxWidth().padding(top = if (compact) 6.dp else 12.dp), contentAlignment = Alignment.Center) {
+                FormatChip(format, Modifier)
+            }
+        }
         WaveSeekBar(
             value = shown,
             seed = now.id ?: now.title.hashCode().toLong(),
@@ -560,15 +560,11 @@ private fun Transport(now: NowPlaying, compact: Boolean = false, showSeek: Boole
             },
             dragging = seeking != null,
             inactive = PlayerInk.on(0.22f),
-            modifier = Modifier.padding(top = if (compact) 6.dp else 12.dp),
+            modifier = Modifier.padding(top = if (format != null) 8.dp else if (compact) 6.dp else 12.dp),
         )
         Row(Modifier.padding(top = 4.dp)) {
             Text(formatDuration((shown * duration).toLong()), style = PlayerType.Numbers.copy(color = WarmSoft))
             Spacer(Modifier.weight(1f))
-            if (format != null) {
-                FormatChip(format, Modifier)
-                Spacer(Modifier.weight(1f))
-            }
             Text("−" + formatDuration(duration - (shown * duration).toLong()), style = PlayerType.Numbers.copy(color = WarmSoft))
         }
         }
@@ -651,54 +647,45 @@ private fun PlayerMoreMenu(track: Track?, artist: String, onClose: () -> Unit, m
         if (pill) PillButton("Mais opções", OndaIcons.More, { open = true }, Modifier.fillMaxWidth(), background = PlayerInk.on(0.08f), content = DarkColors.Text, height = 44.dp)
         else if (inline) GlassCircle(OndaIcons.More, "Mais opções", { open = true }, size = inlineSize, background = PlayerInk.on(0.08f), line = Color.Transparent)
         else GlassCircle(OndaIcons.More, "Mais opções", { open = true })
-        DropdownMenu(open, { open = false; timerMenu = false }, containerColor = DarkColors.Surface2) {
-            if (!timerMenu) {
-                DropdownMenuItem(
-                    text = { Text(if (sleepAt != null) "Timer · faltam ${(left / 60000) + 1} min" else "Timer para dormir", style = PlayerType.Body) },
-                    leadingIcon = { Icon(OndaIcons.Timer, null, Modifier.size(18.dp), tint = if (sleepAt != null) DarkColors.Accent else DarkColors.Soft) },
-                    onClick = { timerMenu = true },
-                )
-                if (track != null) {
-                    DropdownMenuItem(
-                        text = { Text("Informações da música", style = PlayerType.Body) },
-                        leadingIcon = { Icon(OndaIcons.Info, null, Modifier.size(18.dp), tint = DarkColors.Soft) },
-                        onClick = {
-                            open = false
-                            nav.showInfo(track)
-                        },
-                    )
-                }
-                HorizontalDivider(color = DarkColors.Line)
-                if (track != null) {
-                    DropdownMenuItem(text = { Text("Ir para o álbum", style = PlayerType.Body) }, onClick = {
+        OndaMenu(open, { open = false; timerMenu = false }, MenuLook.player) {
+            // Timer: abre as opções dentro do próprio menu.
+            OndaMenuItem(
+                "Timer para dormir", OndaIcons.Timer, { timerMenu = !timerMenu },
+                trailing = (if (sleepAt != null) "${(left / 60000) + 1} min" else "Desligado") + if (timerMenu) "  ▴" else "  ▾",
+            )
+            if (timerMenu) {
+                val standard = OndaSettings.playback.collectAsState().value.defaultTimer
+                val mins = (listOf(15, 30, 45, 60, 90) + standard).distinct().sorted()
+                val labels = mins.map { if (it == standard) "$it ★" else "$it" } + if (sleepAt != null) listOf("Desligar") else emptyList()
+                labels.chunked(3).forEach { row ->
+                    OndaMenuSegments(row, -1) { i ->
+                        val label = row[i]
+                        if (label == "Desligar") OndaSettings.setSleepTimer(null)
+                        else OndaSettings.setSleepTimer(label.removeSuffix(" ★").toInt())
                         open = false
-                        onClose()
-                        nav.open(Route.AlbumR(track.albumId))
-                    })
+                        timerMenu = false
+                    }
+                    Spacer(Modifier.height(4.dp))
                 }
-                DropdownMenuItem(text = { Text("Ir para o artista", style = PlayerType.Body) }, onClick = {
+                OndaMenuLabel("Minutos · ★ é o padrão (Ajustes)")
+            }
+            OndaMenuDivider()
+            if (track != null) {
+                OndaMenuItem("Informações da música", OndaIcons.Info, {
+                    open = false
+                    nav.showInfo(track)
+                })
+                OndaMenuItem("Ir para o álbum", OndaIcons.Disc, {
                     open = false
                     onClose()
-                    nav.open(Route.ArtistR(artist))
+                    nav.open(Route.AlbumR(track.albumId))
                 })
-            } else {
-                val standard = OndaSettings.playback.collectAsState().value.defaultTimer
-                (listOf(standard) + listOf(15, 30, 45, 60, 90).filter { it != standard }).forEach { m ->
-                    val label = if (m == standard) "Parar em $m min · padrão" else "Parar em $m min"
-                    DropdownMenuItem(text = { Text(label, style = PlayerType.Body) }, onClick = {
-                        OndaSettings.setSleepTimer(m)
-                        open = false
-                        timerMenu = false
-                    })
-                }
-                if (sleepAt != null) {
-                    DropdownMenuItem(text = { Text("Cancelar timer", style = PlayerType.Body.copy(color = DarkColors.Accent)) }, onClick = {
-                        OndaSettings.setSleepTimer(null)
-                        open = false
-                        timerMenu = false
-                    })
-                }
             }
+            OndaMenuItem("Ir para o artista", OndaIcons.Person, {
+                open = false
+                onClose()
+                nav.open(Route.ArtistR(artist))
+            })
         }
     }
 }

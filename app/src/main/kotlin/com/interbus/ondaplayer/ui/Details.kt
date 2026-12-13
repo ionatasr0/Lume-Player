@@ -76,9 +76,14 @@ fun FolderDetail(lib: Library, user: UserData, path: String) {
         trackId = first?.id ?: 0L,
         tracks = sorted,
         leading = TrackLeading.Cover,
-        menu = listOf("ⓘ  Detalhes da pasta" to { details = true }) +
-            SortMode.entries.map { m -> ((if (m == sort) "✓ " else "    ") + "Ordenar: " + m.label) to { FolderSort.set(path, m) } } +
-            listOf((if (starred) "Tirar dos favoritos" else "Favoritar pasta") to { UserStore.toggleFolder(path) }),
+        menu = listOf(
+            "Detalhes da pasta" to { details = true },
+            (if (starred) "Tirar dos favoritos" else "Favoritar pasta") to { UserStore.toggleFolder(path) },
+        ),
+        sort = MenuSort(
+            SortMode.entries.map { m -> m.label.replaceFirstChar { it.uppercase() } },
+            SortMode.entries.indexOf(sort),
+        ) { i -> FolderSort.set(path, SortMode.entries[i]) },
     )
     if (details) FolderInfoSheet(folder) { details = false }
 }

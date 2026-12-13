@@ -231,7 +231,28 @@ object PlayerInk {
     fun on(alpha: Float): Color = (if (retro) Color(0xFF3A2A1F) else Color.White).copy(alpha = alpha)
     fun veil(alpha: Float): Color = if (retro) Color(0xFFE3D3B8) else Color.Black.copy(alpha = alpha)
     /** Fundo inteiro do player. */
-    val bg: Color get() = if (retro) Color(0xFFEFE4D0) else Color(0xFF140D0A)
+    val bg: Color get() = PlayerTint.base
+}
+
+/**
+ * Degradê do player, tirado do tema ativo: [top] tinge o alto da tela e [base] é o fundo.
+ * Nos temas escuros vai por cima da capa desfocada; no Retrô, é o próprio papel.
+ */
+object PlayerTint {
+    val top: Color get() = when (OndaLook.theme) {
+        ThemeChoice.Lodo -> Color(0xFF2F6A48)
+        ThemeChoice.Amoled -> Color(0xFF1E211E)
+        ThemeChoice.Claro -> Color(0xFF4A4A44)
+        ThemeChoice.Retro -> Color(0xFFD9C49F)
+        ThemeChoice.Grafite -> Color(0xFF34342F)
+    }
+    val base: Color get() = when (OndaLook.theme) {
+        ThemeChoice.Lodo -> Color(0xFF0A120C)
+        ThemeChoice.Amoled -> Color(0xFF000000)
+        ThemeChoice.Claro -> Color(0xFF121211)
+        ThemeChoice.Retro -> Color(0xFFEFE4D0)
+        ThemeChoice.Grafite -> Color(0xFF0B0B0A)
+    }
 }
 
 @Composable

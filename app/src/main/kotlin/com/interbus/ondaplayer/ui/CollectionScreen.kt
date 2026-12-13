@@ -65,6 +65,7 @@ fun CollectionScreen(
     tracks: List<Track>,
     leading: TrackLeading,
     menu: List<Pair<String, () -> Unit>> = emptyList(),
+    sort: MenuSort? = null,
     trackExtraMenu: (Track) -> List<Pair<String, () -> Unit>> = { emptyList() },
     albums: List<Album> = emptyList(),
     emptyText: String = "Nada aqui ainda.",
@@ -234,7 +235,7 @@ fun CollectionScreen(
                 // Rola até os botões, para os resultados aparecerem logo abaixo.
                 scope.launch { listState.animateScrollToItem(1) }
             }) + menu else menu
-            if (fullMenu.isNotEmpty() && !searching) CollectionMenu(fullMenu)
+            if ((fullMenu.isNotEmpty() || sort != null) && !searching) CollectionMenu(fullMenu, sort)
         }
     }
 }
@@ -244,12 +245,12 @@ private fun QueueAllMenu(tracks: List<Track>) {
     var open by remember { mutableStateOf(false) }
     Box {
         GlassCircle(OndaIcons.Plus, "Adicionar tudo à fila", { open = true }, size = 52.dp)
-        DropdownMenu(open, { open = false }, containerColor = OndaColors.Surface2) {
-            DropdownMenuItem(text = { Text("Tocar tudo a seguir", style = OndaType.Body) }, onClick = {
+        OndaMenu(open, { open = false }) {
+            OndaMenuItem("Tocar tudo a seguir", OndaIcons.PlayNext, {
                 open = false
                 tracks.asReversed().forEach { Playback.playNext(it) }
             })
-            DropdownMenuItem(text = { Text("Adicionar tudo à fila", style = OndaType.Body) }, onClick = {
+            OndaMenuItem("Adicionar tudo à fila", OndaIcons.AddQueue, {
                 open = false
                 tracks.forEach { Playback.addToQueue(it) }
             })
@@ -258,16 +259,33 @@ private fun QueueAllMenu(tracks: List<Track>) {
 }
 
 @Composable
-private fun CollectionMenu(items: List<Pair<String, () -> Unit>>) {
+private fun CollectionMenu(items: List<Pair<String, () -> Unit>>, sort: MenuSort? = null) {
     var open by remember { mutableStateOf(false) }
+    // "Ordenar" abre e fecha dentro do próprio menu, para não virar uma lista comprida.
+    var sorting by remember { mutableStateOf(false) }
     Box {
         GlassCircle(OndaIcons.More, "Mais opções", { open = true })
-        DropdownMenu(open, { open = false }, containerColor = OndaColors.Surface2) {
+        OndaMenu(open, { open = false; sorting = false }) {
             items.forEach { (label, action) ->
-                DropdownMenuItem(text = { Text(label, style = OndaType.Body) }, onClick = {
+                OndaMenuItem(label, menuIconFor(label), {
                     open = false
                     action()
-                })
+                }, danger = label.startsWith("Apagar"))
+            }
+            if (sort != null) {
+                if (items.isNotEmpty()) OndaMenuDivider()
+                OndaMenuItem(
+                    "Ordenar", OndaIcons.Rows, { sorting = !sorting },
+                    trailing = sort.options.getOrNull(sort.selected).orEmpty() + if (sorting) "  ▴" else "  ▾",
+                )
+                if (sorting) {
+                    OndaMenuChoices(sort.options, sort.selected) { i ->
+                        sort.onPick(i)
+                        open = false
+                        sorting = false
+                    }
+                    Spacer(Modifier.height(4.dp))
+                }
             }
         }
     }

@@ -261,37 +261,24 @@ private fun OrganizeButton(
                 modifier = Modifier.padding(start = 6.dp),
             )
         }
-        androidx.compose.material3.DropdownMenu(
-            expanded = open, onDismissRequest = { open = false },
-            containerColor = OndaColors.Surface2, shape = RoundedCornerShape(20.dp),
-        ) {
-            Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
-                Text("Mostrar", style = OndaType.Tiny)
-                Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    com.interbus.ondaplayer.data.HomeView.entries.forEach { v ->
-                        AccentChip(v.label, v == view) { onView(v) }
+        OndaMenu(open, { open = false }) {
+            val views = com.interbus.ondaplayer.data.HomeView.entries
+            OndaMenuLabel("Mostrar")
+            OndaMenuSegments(views.map { it.label }, views.indexOf(view)) { onView(views[it]) }
+            OndaMenuLabel("Tamanho da grade")
+            val options = if (view == com.interbus.ondaplayer.data.HomeView.Faixas) listOf(1, 2, 3, 4) else listOf(2, 3, 4)
+            OndaMenuGrids(options, look.colsFor(view)) { n ->
+                OndaSettings.updateAppearance {
+                    when (view) {
+                        com.interbus.ondaplayer.data.HomeView.Albuns -> it.copy(albumCols = n)
+                        com.interbus.ondaplayer.data.HomeView.Faixas -> it.copy(trackCols = n)
+                        com.interbus.ondaplayer.data.HomeView.Artistas -> it.copy(artistCols = n)
                     }
-                }
-                Text("Por linha", style = OndaType.Tiny, modifier = Modifier.padding(top = 16.dp))
-                val options = if (view == com.interbus.ondaplayer.data.HomeView.Faixas) 1..4 else 2..4
-                val chosen = look.colsFor(view)
-                Row(Modifier.padding(top = 8.dp, bottom = 4.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    options.forEach { n ->
-                        AccentChip("$n×$n", n == chosen) {
-                            OndaSettings.updateAppearance {
-                                when (view) {
-                                    com.interbus.ondaplayer.data.HomeView.Albuns -> it.copy(albumCols = n)
-                                    com.interbus.ondaplayer.data.HomeView.Faixas -> it.copy(trackCols = n)
-                                    com.interbus.ondaplayer.data.HomeView.Artistas -> it.copy(artistCols = n)
-                                }
-                            }
-                        }
-                    }
-                }
-                if (view == com.interbus.ondaplayer.data.HomeView.Faixas) {
-                    Text("1×1 é a lista; 2×2 ou mais mostra as faixas com capa.", style = OndaType.Tiny, modifier = Modifier.padding(top = 8.dp))
                 }
             }
+            if (view == com.interbus.ondaplayer.data.HomeView.Faixas) {
+                Text("1×1 é a lista; 2×2 ou mais mostra as faixas com capa.", style = OndaType.Tiny, modifier = Modifier.padding(start = 10.dp, end = 10.dp, top = 8.dp, bottom = 4.dp))
+            } else Spacer(Modifier.height(4.dp))
         }
     }
 }
