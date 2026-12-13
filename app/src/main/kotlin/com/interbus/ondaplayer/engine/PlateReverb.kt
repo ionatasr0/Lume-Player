@@ -54,6 +54,8 @@ internal class PlateReverb {
     }
 
     private var rate = 44100
+    /** O player pode limpar o efeito antes de configurá-lo (ao abrir a música): até lá, nada a fazer. */
+    private var ready = false
     private var sc = 1f
     private fun n(samples29k: Int) = (samples29k * sc).toInt().coerceAtLeast(1)
 
@@ -108,10 +110,12 @@ internal class PlateReverb {
         // Corte de agudo na entrada em ~7,5 kHz: o chiado do "S" não entra na sala.
         bw = (1.0 - exp(-2.0 * PI * 7500.0 / sampleRate)).toFloat()
         lfoStep = 2.0 * PI * 0.9 / sampleRate
+        ready = true
         clear()
     }
 
     fun clear() {
+        if (!ready) return
         for (a in listOf(in1, in2, in3, in4, apL2, apR2)) a.line.clear()
         apL1.line.clear(); apR1.line.clear()
         dlL1.clear(); dlR1.clear(); dlL2.clear(); dlR2.clear()
@@ -120,6 +124,7 @@ internal class PlateReverb {
 
     /** Uma amostra mono de entrada; o eco estéreo fica em [outL] e [outR]. */
     fun process(x: Float) {
+        if (!ready) { outL = 0f; outR = 0f; return }
         bwState += bw * (x - bwState)
         var d = in1.process(bwState)
         d = in2.process(d)
