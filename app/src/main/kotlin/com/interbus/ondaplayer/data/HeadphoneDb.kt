@@ -7,7 +7,7 @@ import kotlinx.coroutines.withContext
 
 /**
  * Banco de fones do Onda, montado a partir do projeto AutoEq de Jaakko Pasanen (licença MIT,
- * texto em assets/AUTOEQ_LICENSE.txt). Cada linha: nome|tipo|fonte da medição|48 valores em
+ * texto em assets/AUTOEQ_LICENSE.txt), guardado em assets/fones.bin (gzip). Cada linha: nome|tipo|fonte da medição|48 valores em
  * décimos de dB da correção até o som neutro (curva Harman). Fica dentro do app: funciona sem internet.
  */
 object HeadphoneDb {
@@ -24,8 +24,16 @@ object HeadphoneDb {
 
     @Volatile private var cache: List<Entry>? = null
 
+    /**
+     * O arquivo é gzip com extensão .bin: com .gz o empacotador do Android descompacta e renomeia
+     * o asset sozinho. Se faltar ou vier estragado, a lista fica vazia em vez de derrubar o app.
+     */
     suspend fun load(context: Context): List<Entry> = cache ?: withContext(Dispatchers.IO) {
-        cache ?: GZIPInputStream(context.assets.open("fones.txt.gz")).bufferedReader().useLines { seq ->
+        cache ?: runCatching { readAll(context) }.getOrElse { emptyList() }.also { if (it.isNotEmpty()) cache = it }
+    }
+
+    private fun readAll(context: Context): List<Entry> =
+        GZIPInputStream(context.assets.open("fones.bin")).bufferedReader().useLines { seq ->
             seq.mapNotNull { line ->
                 val p = line.split('|')
                 if (p.size < 4) return@mapNotNull null
@@ -33,8 +41,7 @@ object HeadphoneDb {
                 if (v.size != HeadphoneFit.POINTS) return@mapNotNull null
                 Entry(p[0], p[1], p[2], FloatArray(v.size) { v[it] / 10f })
             }.toList()
-        }.also { cache = it }
-    }
+        }
 
     fun find(all: List<Entry>, key: String): Entry? = if (key.isEmpty()) null else all.firstOrNull { it.key == key }
 
