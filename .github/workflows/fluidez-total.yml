@@ -5,6 +5,7 @@ on:
     branches:
       - codex/fluidez-total-max
       - codex/fluidez-total-padrao
+      - claude/max-hotbar
   workflow_dispatch:
 
 permissions:
@@ -12,7 +13,7 @@ permissions:
 
 jobs:
   android:
-    if: github.ref_name == 'codex/fluidez-total-max' || github.ref_name == 'codex/fluidez-total-padrao'
+    if: github.ref_name == 'codex/fluidez-total-max' || github.ref_name == 'codex/fluidez-total-padrao' || github.ref_name == 'claude/max-hotbar'
     runs-on: ubuntu-latest
     timeout-minutes: 35
     env:
