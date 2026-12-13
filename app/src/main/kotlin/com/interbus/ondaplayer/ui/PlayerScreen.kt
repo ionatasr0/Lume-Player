@@ -264,7 +264,7 @@ fun PlayerScreen(lib: Library?, open: Boolean = true, onClose: () -> Unit, onOpe
                 // Mini imersiva: a capa vai de ponta a ponta mas só até metade da tela; o título fica
                 // logo abaixo, no espaço que sobra, sobre o fundo borrado.
                 BoxWithConstraints(Modifier.fillMaxSize()) {
-                    val coverH = (maxHeight * 0.5f).coerceAtMost(maxHeight - 400.dp).coerceAtLeast(220.dp)
+                    val coverH = (maxHeight * 0.58f).coerceAtMost(maxHeight - 400.dp).coerceAtLeast(220.dp)
                     Column(Modifier.fillMaxSize().navigationBarsPadding().then(closeDrag)) {
                         Box(Modifier.fillMaxWidth().height(coverH)) {
                             ArtworkCrossfade(now.albumId, now.id ?: 0L, 420, "coverMini", large = true) { (album, id) ->
@@ -318,7 +318,7 @@ fun PlayerScreen(lib: Library?, open: Boolean = true, onClose: () -> Unit, onOpe
                 }
             } else {
                 Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(horizontal = 24.dp)) {
-                    Spacer(Modifier.height(64.dp))
+                    Spacer(Modifier.height(60.dp))
                     CompactHeader(now, track, onClose, Modifier.then(closeDrag))
                     if (showLabs) PlayerLabsPanel(openFullLabs, Modifier.weight(1f).fillMaxWidth())
                     else LyricsPanel(track, now.isPlaying, Modifier.weight(1f).fillMaxWidth())
@@ -459,12 +459,12 @@ private fun ColumnScope.TitleBlock(now: NowPlaying, track: Track?, onClose: () -
 }
 
 @Composable
-private fun LikeButton(now: NowPlaying, liked: Boolean) {
+private fun LikeButton(now: NowPlaying, liked: Boolean, size: androidx.compose.ui.unit.Dp = 48.dp) {
     CircleButton(
         if (liked) OndaIcons.HeartFilled else OndaIcons.Heart,
         if (liked) "Remover das favoritas" else "Favoritar",
         { now.id?.let { UserStore.toggleFavorite(it) } },
-        size = 48.dp, iconSize = 22.dp,
+        size = size, iconSize = if (size < 48.dp) 20.dp else 22.dp,
         background = PlayerInk.on(0.08f),
         tint = if (liked) DarkColors.Accent else DarkColors.Text,
     )
@@ -516,16 +516,16 @@ private fun CompactHeader(now: NowPlaying, track: Track?, onClose: () -> Unit, m
     val user by UserStore.data.collectAsState()
     val liked = now.id != null && now.id in user.favorites
     Row(modifier.fillMaxWidth().padding(bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-        Cover(now.albumId, Modifier.size(56.dp), RoundedCornerShape(14.dp), now.id ?: 0L)
-        Column(Modifier.weight(1f).padding(start = 14.dp)) {
+        Cover(now.albumId, Modifier.size(48.dp), RoundedCornerShape(12.dp), now.id ?: 0L)
+        Column(Modifier.weight(1f).padding(start = 12.dp)) {
             Text(now.title, style = PlayerType.CardTitle, maxLines = 1, overflow = TextOverflow.Clip, modifier = Modifier.basicMarquee(iterations = Int.MAX_VALUE, initialDelayMillis = 1500, repeatDelayMillis = 1500, velocity = 40.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(now.artist, style = PlayerType.Small.copy(color = Warm), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
             }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-            LikeButton(now, liked)
-            PlayerMoreMenu(track, now.artist, onClose, inline = true)
+            LikeButton(now, liked, 40.dp)
+            PlayerMoreMenu(track, now.artist, onClose, inline = true, inlineSize = 40.dp)
         }
     }
 }
@@ -634,7 +634,7 @@ private fun BottomAction(label: String, icon: ImageVector, modifier: Modifier, s
 }
 
 @Composable
-private fun PlayerMoreMenu(track: Track?, artist: String, onClose: () -> Unit, modifier: Modifier = Modifier, pill: Boolean = false, inline: Boolean = false) {
+private fun PlayerMoreMenu(track: Track?, artist: String, onClose: () -> Unit, modifier: Modifier = Modifier, pill: Boolean = false, inline: Boolean = false, inlineSize: androidx.compose.ui.unit.Dp = 48.dp) {
     val nav = LocalNav.current
     val sleepAt by OndaSettings.sleepAt.collectAsState()
     var open by remember { mutableStateOf(false) }
@@ -649,7 +649,7 @@ private fun PlayerMoreMenu(track: Track?, artist: String, onClose: () -> Unit, m
     }
     Box(modifier) {
         if (pill) PillButton("Mais opções", OndaIcons.More, { open = true }, Modifier.fillMaxWidth(), background = PlayerInk.on(0.08f), content = DarkColors.Text, height = 44.dp)
-        else if (inline) GlassCircle(OndaIcons.More, "Mais opções", { open = true }, size = 48.dp, background = PlayerInk.on(0.08f), line = Color.Transparent)
+        else if (inline) GlassCircle(OndaIcons.More, "Mais opções", { open = true }, size = inlineSize, background = PlayerInk.on(0.08f), line = Color.Transparent)
         else GlassCircle(OndaIcons.More, "Mais opções", { open = true })
         DropdownMenu(open, { open = false; timerMenu = false }, containerColor = DarkColors.Surface2) {
             if (!timerMenu) {

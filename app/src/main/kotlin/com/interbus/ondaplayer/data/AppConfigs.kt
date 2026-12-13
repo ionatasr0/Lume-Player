@@ -18,6 +18,7 @@ enum class ThemeChoice(val key: String, val label: String) {
 
 /** Intensidade do desfoque da capa no fundo do player, do álbum e da fila. */
 enum class BlurLevel(val key: String, val label: String, val factor: Float) {
+    Off("off", "Sem blur", 0f),
     Leve("leve", "Leve", 0.45f),
     Medio("medio", "Médio", 1f),
     Forte("forte", "Forte", 1.6f);

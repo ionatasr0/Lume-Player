@@ -242,7 +242,10 @@ fun BlurredBackdrop(albumId: Long, trackId: Long, modifier: Modifier = Modifier,
                     art, null,
                     Modifier.fillMaxSize()
                         .graphicsLayer { scaleX = 1.35f; scaleY = 1.35f; this.alpha = alpha * shown }
-                        .blur(radius * OndaLook.blur.factor, BlurredEdgeTreatment.Rectangle),
+                        .then(
+                            if (OndaLook.blur.factor > 0f) Modifier.blur(radius * OndaLook.blur.factor, BlurredEdgeTreatment.Rectangle)
+                            else Modifier,
+                        ),
                     contentScale = ContentScale.Crop,
                 )
             } else {

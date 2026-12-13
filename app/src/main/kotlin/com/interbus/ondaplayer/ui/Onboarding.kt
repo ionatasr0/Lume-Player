@@ -31,6 +31,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
+import androidx.compose.ui.draw.blur
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -61,7 +62,7 @@ fun OnboardingScreen(onRequestPermission: () -> Unit, onDone: () -> Unit) {
     val libState by LibraryRepository.state.collectAsState()
     val look by OndaSettings.appearance.collectAsState()
     val granted = libState !is LibraryState.NoPermission
-    val last = 4
+    val last = 6
 
     BackHandler(enabled = step > 0) { step-- }
     fun next() { if (step >= last) onDone() else step++ }
@@ -69,7 +70,7 @@ fun OnboardingScreen(onRequestPermission: () -> Unit, onDone: () -> Unit) {
     Column(Modifier.fillMaxSize().background(OndaColors.Bg).statusBarsPadding().navigationBarsPadding().imePadding().padding(horizontal = 28.dp)) {
         // Topo: pular (só nas telas 1, 3 e 4; a de permissão não tem).
         Row(Modifier.fillMaxWidth().height(56.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.End) {
-            if (step == 0 || step == 2 || step == 3) {
+            if (step == 0 || step in 2..5) {
                 Text(
                     "Pular", style = OndaType.Body.copy(color = OndaColors.Muted),
                     modifier = Modifier.clip(RoundedCornerShape(50)).clickable(role = Role.Button) { onDone() }.padding(horizontal = 14.dp, vertical = 10.dp),
@@ -102,7 +103,30 @@ fun OnboardingScreen(onRequestPermission: () -> Unit, onDone: () -> Unit) {
                             OndaSwitch(look.welcome, { v -> OndaSettings.updateAppearance { it.copy(welcome = v) } })
                         }
                     }
-                    3 -> Page(
+                    3 -> Page(OndaIcons.Wave, "Deixe com a sua cara", "Escolha o tema e como a capa aparece no player. Dá pra mudar depois em Ajustes.") {
+                        Label("Tema")
+                        Chips(com.interbus.ondaplayer.data.ThemeChoice.entries, look.theme, { it.label }) { t -> OndaSettings.updateAppearance { it.copy(theme = t) } }
+                        Label("Capa no player")
+                        Chips(com.interbus.ondaplayer.data.PlayerCoverStyle.entries, look.playerCover, { it.label }) { c -> OndaSettings.updateAppearance { it.copy(playerCover = c) } }
+                    }
+                    4 -> {
+                        val play by OndaSettings.playback.collectAsState()
+                        Page(OndaIcons.Note, "Blur e volume", "O fundo desfocado da capa e o volume parelho entre as músicas. Os dois podem ser desligados.") {
+                            BlurExample(look.blur)
+                            Chips(com.interbus.ondaplayer.data.BlurLevel.entries, look.blur, { it.label }) { b -> OndaSettings.updateAppearance { it.copy(blur = b) } }
+                            Row(Modifier.fillMaxWidth().padding(top = 20.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Column(Modifier.weight(1f).padding(end = 12.dp)) {
+                                    Text("Normalizar o volume", style = OndaType.Body)
+                                    Text("Usa as tags ReplayGain, quando existirem", style = OndaType.Tiny)
+                                }
+                                OndaSwitch(
+                                    play.normalize != com.interbus.ondaplayer.data.NormalizeMode.Off,
+                                    { on -> OndaSettings.updatePlayback { it.copy(normalize = if (on) com.interbus.ondaplayer.data.NormalizeMode.Track else com.interbus.ondaplayer.data.NormalizeMode.Off) } },
+                                )
+                            }
+                        }
+                    }
+                    5 -> Page(
                         OndaIcons.Grid, "Organize do seu jeito",
                         "No botão Organizar, da tela Início, você escolhe mostrar álbuns, faixas ou artistas e quantos por linha: de 2×2 até 4×4.",
                     )
@@ -158,5 +182,53 @@ private fun NameField(value: String, onChange: (String) -> Unit) {
             cursorBrush = SolidColor(OndaColors.Accent),
             modifier = Modifier.fillMaxWidth(),
         )
+    }
+}
+
+@Composable
+private fun Label(text: String) {
+    Text(text, style = OndaType.Label, modifier = Modifier.fillMaxWidth().padding(top = 20.dp, bottom = 8.dp))
+}
+
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@Composable
+private fun <T> Chips(options: List<T>, selected: T, label: (T) -> String, onPick: (T) -> Unit) {
+    androidx.compose.foundation.layout.FlowRow(
+        Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        options.forEach { o ->
+            val on = o == selected
+            Text(
+                label(o),
+                style = OndaType.Small.copy(color = if (on) OndaColors.AccentInk else OndaColors.Text, fontWeight = FontWeight.SemiBold),
+                modifier = Modifier.clip(RoundedCornerShape(50))
+                    .background(if (on) OndaColors.Accent else OndaColors.Surface3)
+                    .clickable(role = Role.RadioButton) { onPick(o) }
+                    .padding(horizontal = 16.dp, vertical = 10.dp),
+            )
+        }
+    }
+}
+
+/** Exemplo do fundo desfocado: uma "capa" de mentira, ao fundo (com o blur escolhido) e inteira na frente. */
+@Composable
+private fun BlurExample(level: com.interbus.ondaplayer.data.BlurLevel) {
+    Box(Modifier.fillMaxWidth().padding(vertical = 18.dp).height(150.dp).clip(RoundedCornerShape(20.dp)), contentAlignment = Alignment.Center) {
+        val blurMod = if (level.factor > 0f && android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S)
+            Modifier.blur((28 * level.factor).dp, androidx.compose.ui.draw.BlurredEdgeTreatment.Rectangle) else Modifier
+        Box(Modifier.fillMaxSize().then(blurMod)) { SampleArt(Modifier.fillMaxSize()) }
+        SampleArt(Modifier.size(104.dp).clip(RoundedCornerShape(14.dp)))
+    }
+}
+
+@Composable
+private fun SampleArt(modifier: Modifier) {
+    androidx.compose.foundation.Canvas(modifier) {
+        drawRect(androidx.compose.ui.graphics.Brush.linearGradient(listOf(androidx.compose.ui.graphics.Color(0xFF2F5D50), androidx.compose.ui.graphics.Color(0xFFCDEB7A))))
+        drawCircle(androidx.compose.ui.graphics.Color(0xFFF4F3EE), radius = size.minDimension * 0.22f, center = androidx.compose.ui.geometry.Offset(size.width * 0.35f, size.height * 0.4f))
+        drawCircle(androidx.compose.ui.graphics.Color(0xFF1B1D1C), radius = size.minDimension * 0.14f, center = androidx.compose.ui.geometry.Offset(size.width * 0.68f, size.height * 0.62f))
+        drawRect(androidx.compose.ui.graphics.Color(0xFFE8744A), topLeft = androidx.compose.ui.geometry.Offset(size.width * 0.1f, size.height * 0.78f), size = androidx.compose.ui.geometry.Size(size.width * 0.8f, size.height * 0.08f))
     }
 }
