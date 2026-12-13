@@ -112,6 +112,20 @@ fun PlayerLabsPanel(onOpenFull: () -> Unit, modifier: Modifier = Modifier) {
                 onValueChange = { v -> OndaSettings.updateLabs { it.copy(reverb = (v * 100).roundToInt()) } },
                 colors = sliderColors,
             )
+            Text("Eco · ${if (cfg.echo == 0) "desligado" else "${cfg.echo}%"}", style = PlayerType.Body, modifier = Modifier.padding(top = 8.dp))
+            Slider(
+                value = cfg.echo / 100f,
+                onValueChange = { v -> OndaSettings.updateLabs { it.copy(echo = (v * 100).roundToInt()) } },
+                colors = sliderColors,
+            )
+            if (cfg.echo > 0) {
+                Text("Tempo do eco · ${cfg.echoTime} ms", style = PlayerType.Tiny)
+                Slider(
+                    value = (cfg.echoTime - 60) / 740f,
+                    onValueChange = { v -> OndaSettings.updateLabs { it.copy(echoTime = 60 + (v * 740).roundToInt()) } },
+                    colors = sliderColors,
+                )
+            }
             SwitchRow("Surround 8D", "Use fone", cfg.surround) { on -> OndaSettings.updateLabs { it.copy(surround = on) } }
         }
 
