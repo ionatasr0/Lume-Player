@@ -227,16 +227,14 @@ fun CollectionScreen(
                 }
             } else {
                 Spacer(Modifier.weight(1f))
-                if (tracks.size > 1) {
-                    GlassCircle(OndaIcons.Search, "Pesquisar aqui", {
-                        searching = true
-                        // Rola até os botões, para os resultados aparecerem logo abaixo.
-                        scope.launch { listState.animateScrollToItem(1) }
-                    })
-                    Spacer(Modifier.width(8.dp))
-                }
             }
-            if (menu.isNotEmpty() && !searching) CollectionMenu(menu)
+            // Uma lupa só no app (a da barra de baixo): "Pesquisar aqui" mora no menu ⋯.
+            val fullMenu = if (tracks.size > 1) listOf<Pair<String, () -> Unit>>("Pesquisar aqui" to {
+                searching = true
+                // Rola até os botões, para os resultados aparecerem logo abaixo.
+                scope.launch { listState.animateScrollToItem(1) }
+            }) + menu else menu
+            if (fullMenu.isNotEmpty() && !searching) CollectionMenu(fullMenu)
         }
     }
 }
