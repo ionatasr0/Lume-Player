@@ -92,6 +92,7 @@ fun OndaDock(
     onSelect: (OndaTab) -> Unit,
     modifier: Modifier = Modifier,
     position: androidx.compose.runtime.State<Float>? = null,
+    compact: Boolean = false,
 ) {
     Column(modifier.fillMaxWidth()) {
         // Sem miniplayer, só um degradê curto para a lista sumir suave atrás das abas.
@@ -107,7 +108,7 @@ fun OndaDock(
             Box(
                 Modifier
                     .fillMaxWidth()
-                    .background(Brush.verticalGradient(0f to Color.Transparent, 1f to OndaColors.Bg.copy(alpha = 0.85f)))
+                    .then(if (compact) Modifier else Modifier.background(Brush.verticalGradient(0f to Color.Transparent, 1f to OndaColors.Bg.copy(alpha = 0.85f))))
                     .then(if (showTabs) Modifier else Modifier.navigationBarsPadding())
                     .then(SideInsets)
                     .padding(start = 12.dp, end = 12.dp, top = 14.dp, bottom = 10.dp),
@@ -327,7 +328,9 @@ fun GlassCircle(
 }
 
 /** Largura da barra lateral do modo deitado (sem contar o recorte da câmera). */
-val RailWidth = 76.dp
+/** Largura da cápsula lateral; [RailWidth] é o espaço que o conteúdo deixa para ela. */
+val RailCapsule = 68.dp
+val RailWidth = 100.dp
 
 /** O celular está deitado? */
 val isLandscape: Boolean
@@ -347,8 +350,9 @@ val StartInsets: Modifier
     )
 
 /**
- * Deitado, as abas saem de baixo e viram uma barra na lateral esquerda (como no artefato):
- * logo em cima, cada aba com ícone e nome, a escolhida em destaque, e a busca embaixo.
+ * Deitado, as abas saem de baixo e viram uma cápsula flutuante na lateral esquerda (como no
+ * Onda Max): só ícones, a aba escolhida num círculo em destaque, e a busca num botão redondo
+ * logo abaixo, igual ao par cápsula + busca da base em pé.
  */
 @Composable
 fun OndaRail(
@@ -357,45 +361,44 @@ fun OndaRail(
     onSelect: (OndaTab) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    Box(modifier.fillMaxHeight().background(OndaColors.Surface).then(StartInsets)) {
+    val nav = LocalNav.current
+    val retro = OndaColors.isRetro
+    val edge = if (retro) OndaColors.Text else OndaColors.Line
+    val edgeW = if (retro) 2.dp else 1.dp
+    Column(
+        modifier.fillMaxHeight().then(StartInsets)
+            .windowInsetsPadding(
+                androidx.compose.foundation.layout.WindowInsets.statusBars
+                    .union(androidx.compose.foundation.layout.WindowInsets.navigationBars)
+                    .only(androidx.compose.foundation.layout.WindowInsetsSides.Vertical),
+            ).padding(start = 16.dp, top = 8.dp, bottom = 8.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterVertically),
+    ) {
         Column(
-            Modifier.fillMaxHeight().width(RailWidth)
-                .drawBehind {
-                    drawLine(
-                        if (OndaColors.isRetro) OndaColors.Text else OndaColors.Line,
-                        androidx.compose.ui.geometry.Offset(size.width, 0f), androidx.compose.ui.geometry.Offset(size.width, size.height),
-                        strokeWidth = (if (OndaColors.isRetro) 2 else 1).dp.toPx(),
-                    )
-                }
-                .windowInsetsPadding(
-                    androidx.compose.foundation.layout.WindowInsets.statusBars
-                        .union(androidx.compose.foundation.layout.WindowInsets.navigationBars)
-                        .only(androidx.compose.foundation.layout.WindowInsetsSides.Vertical),
-                ).padding(vertical = 6.dp),
+            Modifier.width(RailCapsule).shadow(14.dp, RoundedCornerShape(RailCapsule / 2), ambientColor = Color.Black, spotColor = Color.Black)
+                .clip(RoundedCornerShape(RailCapsule / 2)).background(OndaColors.Float)
+                .border(edgeW, edge, RoundedCornerShape(RailCapsule / 2)).padding(vertical = 8.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(2.dp, Alignment.CenterVertically),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
-            Icon(OndaIcons.Wave, null, Modifier.padding(bottom = 6.dp).size(24.dp), tint = OndaColors.AccentOnBg)
             tabs.forEach { t ->
                 val on = t == selected
-                val bg by animateColorAsState(if (on) OndaColors.Accent else Color.Transparent, tween(180), label = "railBg")
-                val fg = if (on) OndaColors.AccentInk else OndaColors.Soft
-                Column(
-                    Modifier.size(width = 66.dp, height = 52.dp).clip(RoundedCornerShape(16.dp)).background(bg)
-                        .clickable(onClickLabel = t.label, role = Role.Tab) { onSelect(t) },
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.Center,
-                ) {
-                    Icon(t.icon(), null, Modifier.size(21.dp), tint = fg)
-                    // Tamanho fixo (não cresce com a fonte do sistema), para o nome caber inteiro.
-                    val density = androidx.compose.ui.platform.LocalDensity.current
-                    Text(
-                        t.label, maxLines = 1, softWrap = false, overflow = TextOverflow.Clip,
-                        style = OndaType.Tiny.copy(fontSize = with(density) { 10.dp.toSp() }, color = fg, fontWeight = if (on) FontWeight.Bold else FontWeight.Normal),
-                        modifier = Modifier.padding(top = 3.dp),
-                    )
-                }
+                val bg by animateColorAsState(if (on) OndaColors.Surface3 else Color.Transparent, tween(180), label = "railBg")
+                val fg by animateColorAsState(if (on) OndaColors.AccentOnBg else OndaColors.Soft, tween(180), label = "railFg")
+                Box(
+                    Modifier.size(RailCapsule - 12.dp).clip(CircleShape).background(bg)
+                        .clickable(onClickLabel = t.label, role = Role.Tab) { onSelect(t) }
+                        .semantics { contentDescription = t.label },
+                    contentAlignment = Alignment.Center,
+                ) { Icon(t.icon(), null, Modifier.size(24.dp), tint = fg) }
             }
         }
+        Box(
+            Modifier.size(RailCapsule - 4.dp).shadow(14.dp, CircleShape, ambientColor = Color.Black, spotColor = Color.Black)
+                .clip(CircleShape).background(OndaColors.Float).border(edgeW, edge, CircleShape)
+                .clickable(onClickLabel = "Buscar", role = Role.Button) { nav.open(Route.Search) },
+            contentAlignment = Alignment.Center,
+        ) { Icon(OndaIcons.Search, "Buscar", Modifier.size(22.dp), tint = OndaColors.Text) }
     }
 }

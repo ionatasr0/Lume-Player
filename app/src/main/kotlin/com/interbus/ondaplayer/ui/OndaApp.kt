@@ -269,7 +269,10 @@ fun OndaApp(onRequestPermission: () -> Unit) {
                     modifier = Modifier.align(Alignment.CenterStart),
                 )
             }
-            Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().then(railPad)) {
+            // Deitado, o miniplayer é um cartão compacto no canto direito (como no Onda Max).
+            val dockPlace = if (landscape) Modifier.align(Alignment.BottomEnd).fillMaxWidth(0.46f)
+                else Modifier.align(Alignment.BottomCenter).fillMaxWidth().then(railPad)
+            Column(dockPlace) {
                 if ((showNav && !landscape) || hasMusic) {
                     OndaDock(
                     tabs = tabsCfg.visible,
@@ -281,6 +284,7 @@ fun OndaApp(onRequestPermission: () -> Unit) {
                         chosenTab = t
                     },
                     position = if (top == null) tabPos else null,
+                    compact = landscape,
                     )
                 }
             }
