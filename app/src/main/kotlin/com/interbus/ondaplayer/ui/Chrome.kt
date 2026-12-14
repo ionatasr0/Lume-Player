@@ -113,7 +113,7 @@ fun OndaDock(
                     .then(if (compact) Modifier else Modifier.background(Brush.verticalGradient(0f to Color.Transparent, 1f to OndaColors.Bg.copy(alpha = 0.85f))))
                     .then(if (showTabs) Modifier else Modifier.navigationBarsPadding())
                     .then(SideInsets)
-                    .padding(start = 12.dp, end = 12.dp, top = 14.dp, bottom = 10.dp),
+                    .padding(start = 12.dp, end = 12.dp, top = 6.dp, bottom = 6.dp),
             ) { MiniPlayer() }
         }
         if (showTabs) {
@@ -127,7 +127,7 @@ fun OndaDock(
                 DockTabs(tabs, selected, onSelect, Modifier.weight(1f), position)
                 Spacer(Modifier.width(10.dp))
                 Box(
-                    Modifier.size(64.dp).shadow(14.dp, CircleShape, ambientColor = Color.Black, spotColor = Color.Black)
+                    Modifier.size(56.dp).shadow(14.dp, CircleShape, ambientColor = Color.Black, spotColor = Color.Black)
                         .clip(CircleShape).background(OndaColors.Float).border(1.dp, OndaColors.Line, CircleShape)
                         .clickable(onClickLabel = "Buscar", role = Role.Button) { nav.open(Route.Search) },
                     contentAlignment = Alignment.Center,
@@ -160,7 +160,7 @@ fun DockTabs(
     val haptics = androidx.compose.ui.platform.LocalHapticFeedback.current
 
     androidx.compose.foundation.layout.BoxWithConstraints(
-        modifier.height(64.dp)
+        modifier.height(56.dp)
             .shadow(14.dp, shape, ambientColor = Color.Black, spotColor = Color.Black)
             .clip(shape).background(OndaColors.Float).border(1.dp, OndaColors.Line, shape)
             .padding(5.dp)
@@ -242,7 +242,7 @@ fun MiniPlayer(modifier: Modifier = Modifier, subtitle: String? = null) {
     Box(
         modifier
             .fillMaxWidth()
-            .height(64.dp)
+            .height(58.dp)
             .shadow(18.dp, shape, ambientColor = Color.Black, spotColor = Color.Black)
             .clip(shape)
             .background(OndaColors.Float)

@@ -87,7 +87,7 @@ private fun greeting(): String = when (java.util.Calendar.getInstance().get(java
 private data class HomeFilter(val path: String?, val label: String)
 
 /**
- * Início: parede de álbuns. Em cima, filtros por pasta e o botão "Tocar aleatório"
+ * Início: parede de álbuns. Em cima, filtros por pasta; o aleatório fica ao lado do "Organizar"
  * (que toca o que o filtro mostra). O álbum que está tocando ganha a etiqueta "Tocando".
  */
 @Composable
@@ -152,11 +152,12 @@ fun HomeScreen(lib: Library, user: UserData) {
         modifier = Modifier.fillMaxSize().statusBarsPadding(),
         contentPadding = PaddingValues(start = 20.dp, end = 20.dp, bottom = LocalBottomSpace.current),
         horizontalArrangement = Arrangement.spacedBy(14.dp),
-        verticalArrangement = Arrangement.spacedBy(18.dp),
+        // Na lista, a própria linha já dá o respiro: sem vão extra entre as músicas.
+        verticalArrangement = Arrangement.spacedBy(if (trackRows) 0.dp else 18.dp),
     ) {
         item(span = { GridItemSpan(maxLineSpan) }, key = "head") {
             Column(Modifier.enter(0)) {
-                Row(Modifier.fillMaxWidth().padding(top = if (land) 8.dp else 16.dp), verticalAlignment = Alignment.CenterVertically) {
+                Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                     // Toque longo no logo abre direto o Audio Lab.
                     LogoMark(Modifier.clip(RoundedCornerShape(12.dp)).combinedClickable(onClick = {}, onLongClick = { nav.open(Route.Labs) }, onLongClickLabel = "Abrir o Audio Lab"))
                     Spacer(Modifier.weight(1f))
@@ -182,53 +183,36 @@ fun HomeScreen(lib: Library, user: UserData) {
                 favFolder?.let { f -> FavoriteFolderCard(f.name, f.path, f.tracks.size) }
             }
         }
-        if (land && !look.simpleHome) item(span = { GridItemSpan(maxLineSpan) }, key = "filtersLand") {
-            // Deitado: filtros e "Tocar aleatório" na mesma linha, para sobrar altura para as capas.
-            Row(Modifier.enter(1).padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                LazyRow(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    items(filters, key = { it.path ?: "" }) { f ->
-                        AccentChip(f.label, f.path == current.path) { filterPath = f.path }
-                    }
-                }
-                Spacer(Modifier.width(10.dp))
-                PillButton("Tocar aleatório · ${tracks.size}", OndaIcons.Shuffle, {
-                    Playback.play(tracks, shuffle = true, from = if (current.path == null) "Todas as músicas" else current.label)
-                }, background = OndaColors.Accent, content = OndaColors.AccentInk, height = 44.dp)
-            }
-        }
-        if (!land && !look.simpleHome) item(span = { GridItemSpan(maxLineSpan) }, key = "filters") {
-            Column(Modifier.enter(1)) {
-                Row(Modifier.fillMaxWidth().padding(top = 14.dp), verticalAlignment = Alignment.CenterVertically) {
-                    if (filters.size > 2) {
-                        LazyRow(
-                            Modifier.weight(1f).layout { m, c ->
-                                // A fileira de filtros sai pela margem esquerda da grade, até a borda da tela.
-                                val extra = 20.dp.roundToPx()
-                                val p = m.measure(c.copy(minWidth = c.minWidth + extra, maxWidth = c.maxWidth + extra))
-                                layout(c.maxWidth, p.height) { p.place(-extra, 0) }
-                            },
-                            contentPadding = PaddingValues(start = 20.dp, end = 8.dp),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        ) {
-                            items(filters, key = { it.path ?: "" }) { f ->
-                                AccentChip(f.label, f.path == current.path) { filterPath = f.path }
-                            }
-                        }
-                    } else Spacer(Modifier.weight(1f))
-                }
-                ShuffleAllButton(tracks.size, Modifier.padding(top = 14.dp)) {
-                    Playback.play(tracks, shuffle = true, from = if (current.path == null) "Todas as músicas" else current.label)
+        // Filtros por pasta (no Início simples não há). O aleatório fica ao lado do "Organizar".
+        if (!look.simpleHome && filters.size > 2) item(span = { GridItemSpan(maxLineSpan) }, key = "filters") {
+            LazyRow(
+                Modifier.enter(1).padding(top = if (land) 6.dp else 10.dp).fillMaxWidth().layout { m, c ->
+                    // A fileira de filtros sai pelas margens da grade, até a borda da tela.
+                    val extra = 40.dp.roundToPx()
+                    val p = m.measure(c.copy(minWidth = c.minWidth + extra, maxWidth = c.maxWidth + extra))
+                    layout(c.maxWidth, p.height) { p.place(-extra / 2, 0) }
+                },
+                contentPadding = PaddingValues(horizontal = 20.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                items(filters, key = { it.path ?: "" }) { f ->
+                    AccentChip(f.label, f.path == current.path) { filterPath = f.path }
                 }
             }
         }
         item(span = { GridItemSpan(maxLineSpan) }, key = "title") {
-            Row(Modifier.enter(1).fillMaxWidth().padding(top = if (land) 6.dp else 10.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text(view.label, style = OndaType.Title, maxLines = 1, modifier = Modifier.weight(1f))
-                if (look.simpleHome) {
-                    CircleButton(OndaIcons.Shuffle, "Tocar aleatório", { Playback.play(tracks, shuffle = true, from = "Todas as músicas") }, size = 36.dp, iconSize = 17.dp)
-                    Spacer(Modifier.width(8.dp))
+            Row(Modifier.enter(1).fillMaxWidth().padding(top = if (land) 6.dp else 10.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text(view.label, style = OndaType.Title, maxLines = 1)
+                    Text(plural(tracks.size, "música", "músicas"), style = OndaType.Small, maxLines = 1)
                 }
                 OrganizeButton(look, view, if (look.simpleHome) null else setView)
+                Spacer(Modifier.width(8.dp))
+                CircleButton(
+                    OndaIcons.Shuffle, "Tocar aleatório",
+                    { Playback.play(tracks, shuffle = true, from = if (current.path == null) "Todas as músicas" else current.label) },
+                    background = OndaColors.Accent, tint = OndaColors.AccentInk, border = false,
+                )
             }
         }
         when (view) {
@@ -246,7 +230,7 @@ fun HomeScreen(lib: Library, user: UserData) {
                         val p = m.measure(c.copy(minWidth = c.minWidth + extra, maxWidth = c.maxWidth + extra))
                         layout(c.maxWidth, p.height) { p.place(-extra / 2, 0) }
                     } else Modifier) {
-                        TrackRow(t, trackList, i, origin = origin)
+                        TrackRow(t, trackList, i, origin = origin, vertical = 6.dp)
                     }
                 } else {
                     Box(if (i < 8) Modifier.enter(2 + i / 2) else Modifier) { TrackTile(t, trackList, i, origin, small = gridCols >= 4) }
@@ -471,27 +455,6 @@ fun AccentChip(text: String, selected: Boolean, onClick: () -> Unit) {
         contentAlignment = Alignment.Center,
     ) {
         Text(text, style = OndaType.Button.copy(fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = fg), maxLines = 1, overflow = TextOverflow.Ellipsis)
-    }
-}
-
-/** O botão verde de largura total: "Tocar aleatório" e quantas músicas entram. */
-@Composable
-fun ShuffleAllButton(count: Int, modifier: Modifier = Modifier, onClick: () -> Unit) {
-    val source = remember { MutableInteractionSource() }
-    Row(
-        modifier
-            .pressScale(source, 0.97f)
-            .fillMaxWidth()
-            .height(52.dp)
-            .clip(RoundedCornerShape(50))
-            .background(OndaColors.Accent)
-            .clickable(interactionSource = source, indication = ripple(), role = Role.Button, onClickLabel = "Tocar aleatório", onClick = onClick)
-            .padding(horizontal = 22.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Icon(OndaIcons.Shuffle, null, Modifier.size(20.dp), tint = OndaColors.AccentInk)
-        Text("Tocar aleatório", style = OndaType.Button.copy(fontSize = 15.sp, fontWeight = FontWeight.ExtraBold, color = OndaColors.AccentInk), modifier = Modifier.padding(start = 10.dp).weight(1f))
-        Text(plural(count, "música", "músicas"), style = OndaType.Numbers.copy(color = OndaColors.AccentInk.copy(alpha = 0.7f), fontWeight = FontWeight.SemiBold))
     }
 }
 

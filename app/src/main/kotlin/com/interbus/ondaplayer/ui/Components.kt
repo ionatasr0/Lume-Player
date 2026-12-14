@@ -239,6 +239,7 @@ fun TrackRow(
     leading: TrackLeading = TrackLeading.Cover,
     extraMenu: List<Pair<String, () -> Unit>> = emptyList(),
     origin: String = "",
+    vertical: Dp = 8.dp,
 ) {
     val playing by remember(track.id) { androidx.compose.runtime.derivedStateOf { Playback.now?.id == track.id } }
     val titleColor by animateColorAsState(if (playing) OndaColors.AccentOnBg else OndaColors.Text, label = "rowTitle")
@@ -251,7 +252,7 @@ fun TrackRow(
             .clip(RoundedCornerShape(16.dp))
             .background(rowBg)
             .clickable { Playback.play(queue, index, from = origin) }
-            .padding(start = 8.dp, top = 8.dp, bottom = 8.dp),
+            .padding(start = 8.dp, top = vertical, bottom = vertical),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         when (leading) {

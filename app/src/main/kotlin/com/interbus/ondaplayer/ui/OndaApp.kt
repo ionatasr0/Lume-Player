@@ -185,11 +185,11 @@ fun OndaApp(onRequestPermission: () -> Unit) {
     val rail = landscape && showNav
     val railPad = if (rail) Modifier.padding(start = RailWidth) else Modifier
     val bottomSpace = when {
-        landscape && hasMusic -> 110.dp
+        landscape && hasMusic -> 96.dp
         landscape -> 32.dp
-        showNav && hasMusic -> 184.dp
-        showNav -> 108.dp
-        hasMusic -> 110.dp
+        showNav && hasMusic -> 156.dp
+        showNav -> 100.dp
+        hasMusic -> 96.dp
         else -> 32.dp
     }
 
