@@ -39,7 +39,7 @@ private const val MAX_OUTPUT = 64 * 1024
 
 @Suppress("UNCHECKED_CAST")
 @OptIn(UnstableApi::class)
-internal class OndaCodecDecoder(private val format: Format) :
+class OndaCodecDecoder internal constructor(private val format: Format) :
     SimpleDecoder<DecoderInputBuffer, SimpleDecoderOutputBuffer, OndaFlacException>(
         arrayOfNulls<DecoderInputBuffer>(16) as Array<DecoderInputBuffer>,
         arrayOfNulls<SimpleDecoderOutputBuffer>(16) as Array<SimpleDecoderOutputBuffer>,
