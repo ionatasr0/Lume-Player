@@ -1,6 +1,9 @@
 package com.interbus.ondaplayer.ui
 
 
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.AlertDialog
 import androidx.compose.ui.unit.em
 import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.animation.core.tween
@@ -101,6 +104,25 @@ fun LyricsPanel(track: Track?, isPlaying: Boolean, modifier: Modifier = Modifier
     }
 
     val l = lyrics
+    // Pergunta uma vez, só quando buscar online pode melhorar o que está na tela.
+    val asked by OndaSettings.onlineAsked.collectAsState()
+    var later by rememberSaveable { mutableStateOf(false) }
+    val couldImprove = l == null || LyricsRepository.rank(l, cfg) < LyricsRepository.bestRank(cfg)
+    if (track != null && !loading && cfg.useOnline && !network && !asked && !later && couldImprove) {
+        AlertDialog(
+            onDismissRequest = { later = true },
+            containerColor = DarkColors.Surface2,
+            title = { Text("Letras animadas online?", style = PlayerType.CardTitle) },
+            text = {
+                Text(
+                    "O Onda pode buscar letras animadas na internet (Better Lyrics e LRCLIB) sempre que possível, enviando o nome da música, artista, álbum e duração. Dá para mudar em Ajustes › Rede e privacidade.",
+                    style = PlayerType.Small.copy(color = PlayerInk.on(0.8f)),
+                )
+            },
+            confirmButton = { TextButton(onClick = { OndaSettings.answerOnlineLyrics(true) }) { Text("Sempre permitir", color = DarkColors.Accent) } },
+            dismissButton = { TextButton(onClick = { OndaSettings.answerOnlineLyrics(false) }) { Text("Não, só as locais", color = DarkColors.Text) } },
+        )
+    }
     Box(modifier, contentAlignment = Alignment.Center) {
         when {
             l == null && loading -> CircularProgressIndicator(color = DarkColors.Text.copy(alpha = 0.6f), strokeWidth = 2.dp)

@@ -61,7 +61,7 @@ object LyricsRepository {
         var retryable = false
         val found = runCatching { find(context, track) { retryable = true } }.getOrNull()?.takeIf { !it.isEmpty }
         when {
-            found != null -> cache.put(k, found)
+            found != null -> if (!retryable) cache.put(k, found)
             // Sem internet agora: não marca como "sem letra", tenta de novo na próxima vez.
             !retryable -> synchronized(missing) { missing += k }
         }
@@ -107,25 +107,55 @@ object LyricsRepository {
             .filter { it.isReadPermission && runCatching { DocumentsContract.getTreeDocumentId(it.uri) }.isSuccess }
             .map { it.uri }
 
+    /**
+     * A letra animada tem prioridade: palavra por palavra, depois linha por linha, depois texto
+     * parado. Com a rede liberada, busca online quando o que há no aparelho não é o melhor que dá;
+     * no empate, fica o arquivo da pessoa. Arquivo escolhido à mão ganha sempre.
+     */
     private fun find(context: Context, track: Track, onRetryable: () -> Unit): Lyrics? {
         val cfg = OndaSettings.lyrics.value
         prefs.getString("manual_${track.id}", null)?.let { s ->
             readText(context, Uri.parse(s))?.let { text -> parseAny(text, "Arquivo escolhido")?.let { return it } }
         }
+        val best = bestRank(cfg)
+        var local: Lyrics? = null
+        fun keep(l: Lyrics?): Boolean {
+            if (l == null || l.isEmpty) return false
+            if (local.let { it == null || rank(l, cfg) > rank(it, cfg) }) local = l
+            return rank(l, cfg) >= best
+        }
         if (cfg.useFiles) {
-            sidecar(context, track, listOf(".ttml", ".TTML"))?.let { text ->
-                TtmlParser.parse(text, "Arquivo .ttml da pasta")?.let { return it }
-            }
-            sidecar(context, track, listOf(".lrc", ".LRC", ".Lrc"))?.let { return LrcParser.parse(it, "Arquivo .lrc da pasta") }
+            val ttml = sidecar(context, track, listOf(".ttml", ".TTML"))
+            if (keep(ttml?.let { TtmlParser.parse(it, "Arquivo .ttml da pasta") })) return local
+            val lrc = sidecar(context, track, listOf(".lrc", ".LRC", ".Lrc"))
+            if (keep(lrc?.let { LrcParser.parse(it, "Arquivo .lrc da pasta") })) return local
         }
         if (cfg.useEmbedded) {
             val embedded = runCatching {
                 context.contentResolver.openInputStream(track.uri)?.use { EmbeddedLyrics.read(it) }
             }.getOrNull()
-            if (!embedded.isNullOrBlank()) parseAny(embedded, "Letra no arquivo")?.let { return it }
+            if (!embedded.isNullOrBlank() && keep(parseAny(embedded, "Letra no arquivo"))) return local
         }
-        if (cfg.useOnline) return online(track, cfg, onRetryable)
-        return null
+        if (!cfg.useOnline) return local
+        // Sem rede liberada, o online só completa quem não tem nada (cópias já salvas).
+        if (local != null && !OndaSettings.network.value) return local
+        val remote = runCatching { online(track, cfg, onRetryable) }.getOrNull()
+        keep(remote)
+        return local
+    }
+
+    /** 2 = palavra por palavra, 1 = linha por linha, 0 = texto parado. */
+    fun rank(l: Lyrics, cfg: LyricsConfig): Int = when {
+        !cfg.synced || !l.isSynced -> 0
+        cfg.wordByWord && l.synced.any { it.words.isNotEmpty() } -> 2
+        else -> 1
+    }
+
+    /** O máximo de animação que os ajustes deixam mostrar. */
+    fun bestRank(cfg: LyricsConfig): Int = when {
+        !cfg.synced -> 0
+        cfg.wordByWord -> 2
+        else -> 1
     }
 
     /** TTML ou LRC/texto, conforme o conteúdo. */

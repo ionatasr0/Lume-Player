@@ -176,6 +176,9 @@ object OndaSettings {
     /** Ajustes › Rede e privacidade. Desligado por padrão: nada sai do aparelho. */
     private val _network = MutableStateFlow(false)
     val network: StateFlow<Boolean> = _network
+    /** Já respondeu à pergunta "Letras animadas online?". */
+    private val _onlineAsked = MutableStateFlow(false)
+    val onlineAsked: StateFlow<Boolean> = _onlineAsked
 
     /** Fim do timer de dormir (epoch ms) ou null. */
     private val _sleepAt = MutableStateFlow<Long?>(null)
@@ -320,6 +323,7 @@ object OndaSettings {
             saveOffline = prefs.getBoolean("lyrics_save", true),
         )
         _network.value = prefs.getBoolean("network_allowed", false)
+        _onlineAsked.value = prefs.getBoolean("lyrics_online_asked", false)
         // Audio Lab › "Ao abrir o app: sempre Plano". Só na memória: o último preset continua salvo.
         if (_playback.value.labsStartFlat) {
             _labs.value = _labs.value.copy(preset = "Plano", gains = EqPresets.flat, bass = 0)
@@ -403,6 +407,12 @@ object OndaSettings {
             .putBoolean("lyrics_src_online", next.useOnline)
             .putBoolean("lyrics_save", next.saveOffline)
             .apply()
+    }
+
+    fun answerOnlineLyrics(allow: Boolean) {
+        _onlineAsked.value = true
+        prefs.edit().putBoolean("lyrics_online_asked", true).apply()
+        setNetworkAllowed(allow)
     }
 
     fun setNetworkAllowed(allowed: Boolean) {
