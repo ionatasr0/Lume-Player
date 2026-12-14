@@ -4,6 +4,8 @@ import android.content.ContentUris
 import android.content.Context
 import android.database.ContentObserver
 import android.net.Uri
+import com.interbus.ondaplayer.engine.WmaMeta
+import com.interbus.ondaplayer.engine.WmaNative
 import android.os.Handler
 import android.os.Looper
 import android.provider.MediaStore
@@ -39,6 +41,7 @@ data class Track(
     val format: String
         get() = when {
             mimeType.contains("flac") -> "FLAC"
+            mimeType.contains("wma") -> "WMA"
             mimeType.contains("mpeg") || mimeType.contains("mp3") -> "MP3"
             mimeType.contains("mp4") || mimeType.contains("m4a") || mimeType.contains("aac") -> "AAC"
             mimeType.contains("ogg") || mimeType.contains("opus") -> "OGG"
@@ -222,7 +225,8 @@ object LibraryRepository {
             MediaStore.Audio.Media.DATA,
             MediaStore.Audio.Media.SIZE,
         )
-        val selection = "${MediaStore.Audio.Media.DURATION} >= 5000"
+        // Os WMA podem vir sem duração do Android; quem mede é o FFmpeg, logo abaixo.
+        val selection = "(${MediaStore.Audio.Media.DURATION} >= 5000 OR ${MediaStore.Audio.Media.DATA} LIKE '%.wma')"
         val out = ArrayList<Track>()
         val root = "/storage/emulated/0"
         context.contentResolver.query(
@@ -244,15 +248,22 @@ object LibraryRepository {
                 val data = c.getString(iData).orEmpty()
                 val parent = File(data).parent ?: "/"
                 val display = parent.removePrefix(root).ifEmpty { "/" }
-                val artist = c.getString(iArtist).cleanTag() ?: Library.UNKNOWN_ARTIST
-                val title = c.getString(iTitle).cleanTag() ?: File(data).nameWithoutExtension
+                val size = if (iSize >= 0) c.getLong(iSize) else 0L
+                var wma: WmaMeta? = null
+                if (data.endsWith(".wma", ignoreCase = true)) {
+                    val uri = ContentUris.withAppendedId(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, c.getLong(iId))
+                    wma = WmaNative.meta(context.contentResolver, uri, size) ?: continue
+                    if (wma.durationMs < 5000) continue
+                }
+                val artist = wma?.artist ?: c.getString(iArtist).cleanTag() ?: Library.UNKNOWN_ARTIST
+                val title = wma?.title ?: c.getString(iTitle).cleanTag() ?: File(data).nameWithoutExtension
                 out += Track(
                     id = c.getLong(iId),
                     title = title,
                     artist = artist,
-                    album = c.getString(iAlbum).cleanTag() ?: File(parent).name,
+                    album = wma?.album ?: c.getString(iAlbum).cleanTag() ?: File(parent).name,
                     albumId = c.getLong(iAlbumId),
-                    durationMs = c.getLong(iDur),
+                    durationMs = wma?.durationMs ?: c.getLong(iDur),
                     trackNumber = c.getInt(iTrack) % 1000,
                     year = c.getInt(iYear),
                     folderPath = display,
@@ -260,7 +271,7 @@ object LibraryRepository {
                     mimeType = c.getString(iMime).orEmpty(),
                     dateAdded = c.getLong(iAdded),
                     dataPath = data,
-                    sizeBytes = if (iSize >= 0) c.getLong(iSize) else 0L,
+                    sizeBytes = size,
                 )
             }
         }

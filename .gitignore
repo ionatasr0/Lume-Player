@@ -11,3 +11,4 @@ node_modules/
 
 app/src/labs/assets/onda-native-build.json
 __pycache__/
+app/src/main/jniLibs/
