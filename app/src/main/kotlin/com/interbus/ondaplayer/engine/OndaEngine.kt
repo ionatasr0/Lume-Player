@@ -1,6 +1,8 @@
 package com.interbus.ondaplayer.engine
 
 import android.content.Context
+import android.media.AudioFormat
+import android.media.MediaFormat
 import android.os.Handler
 import androidx.annotation.OptIn
 import androidx.media3.common.C
@@ -19,6 +21,7 @@ import androidx.media3.exoplayer.audio.AudioRendererEventListener
 import androidx.media3.exoplayer.audio.AudioSink
 import androidx.media3.exoplayer.audio.DecoderAudioRenderer
 import androidx.media3.exoplayer.audio.DefaultAudioSink
+import androidx.media3.exoplayer.audio.MediaCodecAudioRenderer
 import androidx.media3.exoplayer.mediacodec.MediaCodecSelector
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -167,5 +170,32 @@ class OndaRenderersFactory(context: Context) : DefaultRenderersFactory(context) 
         out.add(OndaFlacRenderer(eventHandler, eventListener, audioSink))
         out.add(OndaCodecRenderer(eventHandler, eventListener, audioSink))
         super.buildAudioRenderers(context, extensionRendererMode, mediaCodecSelector, enableDecoderFallback, audioSink, eventHandler, eventListener, out)
+        val system = out.indexOfFirst { it.javaClass == MediaCodecAudioRenderer::class.java }
+        if (system >= 0) {
+            out[system] = SystemAudioRenderer(context, mediaCodecSelector, enableDecoderFallback, eventHandler, eventListener, audioSink)
+        }
+    }
+}
+
+/**
+ * Decodificador do sistema, sempre em 16 bits. Como o AudioTrack aceita float, o Media3 pediria
+ * float ao Android; há decodificadores que dizem que sim e continuam entregando 16 bits, e aí a
+ * música sai no dobro da velocidade e estourada.
+ */
+@OptIn(UnstableApi::class)
+private class SystemAudioRenderer(
+    context: Context,
+    selector: MediaCodecSelector,
+    decoderFallback: Boolean,
+    handler: Handler,
+    listener: AudioRendererEventListener,
+    sink: AudioSink,
+) : MediaCodecAudioRenderer(context, selector, decoderFallback, handler, listener, sink) {
+    override fun getMediaFormat(format: Format, codecMimeType: String, codecMaxInputSize: Int, codecOperatingRate: Float): MediaFormat {
+        val mediaFormat = super.getMediaFormat(format, codecMimeType, codecMaxInputSize, codecOperatingRate)
+        if (MimeTypes.AUDIO_RAW != format.sampleMimeType) {
+            mediaFormat.setInteger(MediaFormat.KEY_PCM_ENCODING, AudioFormat.ENCODING_PCM_16BIT)
+        }
+        return mediaFormat
     }
 }
