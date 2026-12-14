@@ -333,7 +333,7 @@ private fun PermissionScreen(onRequest: () -> Unit) {
         verticalArrangement = androidx.compose.foundation.layout.Arrangement.Center,
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Icon(OndaIcons.Wave, null, Modifier.size(64.dp), tint = OndaColors.AccentOnBg)
+        Icon(OndaIcons.Logo, null, Modifier.size(72.dp), tint = OndaColors.AccentOnBg)
         Text("Bem-vindo ao Onda.", style = OndaType.Display, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 20.dp))
         Text(
             "Para tocar suas músicas, o Onda precisa ler os arquivos de áudio do aparelho. Nada sai do seu celular.",

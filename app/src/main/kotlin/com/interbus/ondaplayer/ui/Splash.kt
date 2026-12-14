@@ -25,6 +25,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathMeasure
+import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.DrawScope
@@ -107,7 +108,7 @@ private fun Wordmark(t: () -> Float) {
     }
 }
 
-/** Marca do Onda: a ondinha se desenha e três anéis de pulso saem do centro. */
+/** Marca do Onda: o fone com onda se desenha e três anéis de pulso saem do centro. */
 private fun DrawScope.drawWave(t: Float, color: Color) {
     val u = size.minDimension / 120f
     for (i in 0..2) {
@@ -121,23 +122,25 @@ private fun DrawScope.drawWave(t: Float, color: Color) {
             )
         }
     }
-    val frac = easeOut(ph(t, 0.04f, 0.36f))
-    if (frac <= 0f) return
-    val path = Path().apply {
-        moveTo(10f * u, 62f * u)
-        lineTo(30f * u, 62f * u)
-        lineTo(44f * u, 28f * u)
-        lineTo(62f * u, 94f * u)
-        lineTo(80f * u, 40f * u)
-        lineTo(92f * u, 76f * u)
-        lineTo(102f * u, 62f * u)
-        lineTo(112f * u, 62f * u)
+    // O logo se desenha: arco, conchas e por fim a onda.
+    val inicio = floatArrayOf(0.02f, 0.10f, 0.10f, 0.18f)
+    val k = 100f * u / 24f
+    val margem = 10f * u
+    OndaIcons.LogoPaths.forEachIndexed { i, d ->
+        val frac = easeOut(ph(t, inicio[i], inicio[i] + 0.22f))
+        if (frac <= 0f) return@forEachIndexed
+        val path = androidx.compose.ui.graphics.vector.PathParser().parsePathString(d).toPath()
+        val measure = PathMeasure()
+        measure.setPath(path, false)
+        val trecho = Path()
+        measure.getSegment(0f, measure.length * frac, trecho, true)
+        withTransform({
+            translate(margem, margem)
+            scale(k, k, pivot = Offset.Zero)
+        }) {
+            drawPath(trecho, color, style = Stroke(width = 1.55f, cap = StrokeCap.Round, join = StrokeJoin.Round))
+        }
     }
-    val measure = PathMeasure()
-    measure.setPath(path, false)
-    val trecho = Path()
-    measure.getSegment(0f, measure.length * frac, trecho, true)
-    drawPath(trecho, color, style = Stroke(width = 9f * u, cap = StrokeCap.Round, join = StrokeJoin.Round))
 }
 
 /** Rádio retrô: cai com quique, a antena abre, a ondinha se desenha no visor, os botões estouram. */

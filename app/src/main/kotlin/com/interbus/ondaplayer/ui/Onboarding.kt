@@ -89,7 +89,7 @@ fun OnboardingScreen(onRequestPermission: () -> Unit, onDone: () -> Unit) {
         ) { s ->
             Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
                 when (s) {
-                    0 -> Page(OndaIcons.Wave, "Seu som, do seu jeito", "O Onda toca as músicas que já estão no seu celular, com letras, fila e um player feito para ficar bonito.")
+                    0 -> Page(OndaIcons.Logo, "Seu som, do seu jeito", "O Onda toca as músicas que já estão no seu celular, com letras, fila e um player feito para ficar bonito.")
                     1 -> Page(
                         OndaIcons.Folder, "Suas músicas ficam com você",
                         "Para tocar, o Onda precisa ler os arquivos de áudio do aparelho. Nada sai do seu celular: a rede vem desligada por padrão.",
