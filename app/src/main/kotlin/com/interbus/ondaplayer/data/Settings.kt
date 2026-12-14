@@ -16,7 +16,12 @@ enum class OndaTab(val key: String, val label: String) {
     Inicio("inicio", "Início"),
     Pastas("pastas", "Pastas"),
     Playlists("playlists", "Playlists"),
-    Labs("labs", "Labs");
+    Labs("labs", "Labs"),
+    Albuns("albuns", "Álbuns"),
+    Artistas("artistas", "Artistas");
+
+    /** Só aparecem na barra com o Início simples ligado. */
+    val simpleOnly: Boolean get() = this == Albuns || this == Artistas
 
     companion object {
         fun fromKey(k: String): OndaTab? = entries.firstOrNull { it.key == k }
@@ -24,10 +29,15 @@ enum class OndaTab(val key: String, val label: String) {
 }
 
 data class TabsConfig(
-    val order: List<OndaTab> = OndaTab.entries.toList(),
+    val order: List<OndaTab> = OndaTab.entries.filterNot { it.simpleOnly },
     val hidden: Set<OndaTab> = emptySet(),
 ) {
     val visible: List<OndaTab> get() = order.filter { it == OndaTab.Inicio || it !in hidden }
+
+    /** Abas da barra: no Início simples, Álbuns e Artistas entram logo depois do Início. */
+    fun visibleFor(simple: Boolean): List<OndaTab> =
+        if (!simple) visible
+        else visible.toMutableList().apply { addAll(indexOf(OndaTab.Inicio) + 1, listOf(OndaTab.Albuns, OndaTab.Artistas)) }
 }
 
 /** Ajustes do Onda Labs. As 10 bandas de referência são convertidas para as bandas do aparelho. */
@@ -217,6 +227,10 @@ object OndaSettings {
             if (prefs.getString("look_player_cover", null) == "imersiva") edit.putString("look_player_cover", "mini")
             edit.apply()
         }
+        // Faixas passou a ser a primeira opção do Início (uma vez só; depois vale a escolha do usuário).
+        if (!prefs.getBoolean("home_faixas_migrated", false)) {
+            prefs.edit().putBoolean("home_faixas_migrated", true).putString("look_home_view", "faixas").apply()
+        }
         _appearance.value = AppearanceConfig(
             theme = ThemeChoice.fromKey(prefs.getString("look_theme", null)),
             blur = BlurLevel.fromKey(prefs.getString("look_blur", null)),
@@ -231,6 +245,7 @@ object OndaSettings {
             artistCols = prefs.getInt("look_cols_artists", 3).coerceIn(2, 4),
             homeSort = HomeSort.fromKey(prefs.getString("look_home_sort", null)),
             simpleHome = prefs.getBoolean("look_home_simple", false),
+            homeSortDesc = prefs.getBoolean("look_home_desc", true),
         )
         _playback.value = PlaybackConfig(
             resume = prefs.getBoolean("play_resume", true),
@@ -291,7 +306,7 @@ object OndaSettings {
         )
         // Ordem salva (abas que não existem mais são ignoradas) + as abas novas no fim.
         val saved = prefs.getString("tabs_order", null)?.split(',')?.mapNotNull { OndaTab.fromKey(it) }?.distinct().orEmpty()
-        val order = (saved + OndaTab.entries).distinct()
+        val order = (saved + OndaTab.entries).distinct().filterNot { it.simpleOnly }
         val hidden = prefs.getString("tabs_hidden", "")!!.split(',').mapNotNull { OndaTab.fromKey(it) }.toSet() - OndaTab.Inicio
         _tabs.value = TabsConfig(order, hidden)
         _lyrics.value = LyricsConfig(
@@ -330,6 +345,7 @@ object OndaSettings {
             .putInt("look_cols_artists", next.artistCols)
             .putString("look_home_sort", next.homeSort.key)
             .putBoolean("look_home_simple", next.simpleHome)
+            .putBoolean("look_home_desc", next.homeSortDesc)
             .apply()
     }
 

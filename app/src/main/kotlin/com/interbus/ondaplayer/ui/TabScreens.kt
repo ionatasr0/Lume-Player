@@ -107,37 +107,32 @@ fun HomeScreen(lib: Library, user: UserData) {
     val tracks = remember(lib, current.path) {
         if (current.path == null) lib.tracks else lib.tracks.filter { it.folderPath == current.path }
     }
-    val view = look.homeView
+    // No Início simples só faixas: álbuns e artistas têm aba própria.
+    val view = if (look.simpleHome) com.interbus.ondaplayer.data.HomeView.Faixas else look.homeView
     val sort = look.homeSort
-    val albums = remember(lib, current.path, sort) {
+    val desc = look.homeSortDesc
+    val albums = remember(lib, current.path, sort, desc) {
         val ids = tracks.mapTo(HashSet()) { it.albumId }
-        val list = lib.albums.filter { it.id in ids }
-        when (sort) {
-            HomeSort.Nome -> list.sortedBy { sortName(it.title) }
-            HomeSort.Recentes -> list.sortedByDescending { it.dateAdded }
-            HomeSort.Ano -> list.sortedByDescending { it.year }
-        }
+        sortAlbums(lib.albums.filter { it.id in ids }, sort, desc)
     }
     val playingAlbum by remember { derivedStateOf { Playback.now?.albumId } }
     val land = isLandscape
-    val trackList = remember(tracks, view, sort) {
+    val trackList = remember(tracks, view, sort, desc) {
         if (view != com.interbus.ondaplayer.data.HomeView.Faixas) emptyList()
-        else when (sort) {
-            HomeSort.Nome -> tracks.sortedBy { sortName(it.title) }
-            HomeSort.Recentes -> tracks.sortedByDescending { it.dateAdded }
-            HomeSort.Ano -> tracks.sortedByDescending { it.year }
-        }
+        else ordered(
+            when (sort) {
+                HomeSort.Nome -> tracks.sortedBy { sortName(it.title) }
+                HomeSort.Recentes -> tracks.sortedBy { it.dateAdded }
+                HomeSort.Ano -> tracks.sortedBy { it.year }
+            },
+            desc,
+        )
     }
-    val artists = remember(lib, tracks, view, sort) {
+    val artists = remember(lib, tracks, view, sort, desc) {
         if (view != com.interbus.ondaplayer.data.HomeView.Artistas) emptyList()
         else {
             val names = tracks.mapTo(HashSet()) { it.artist }
-            val list = lib.artists.filter { it.name in names }
-            when (sort) {
-                HomeSort.Nome -> list.sortedBy { sortName(it.name) }
-                HomeSort.Recentes -> list.sortedByDescending { a -> a.tracks.maxOfOrNull { it.dateAdded } ?: 0L }
-                HomeSort.Ano -> list.sortedByDescending { a -> a.tracks.maxOfOrNull { it.year } ?: 0 }
-            }
+            sortArtists(lib.artists.filter { it.name in names }, sort, desc)
         }
     }
     val setView: (com.interbus.ondaplayer.data.HomeView) -> Unit = { v -> OndaSettings.updateAppearance { it.copy(homeView = v) } }
@@ -233,7 +228,7 @@ fun HomeScreen(lib: Library, user: UserData) {
                     CircleButton(OndaIcons.Shuffle, "Tocar aleatório", { Playback.play(tracks, shuffle = true, from = "Todas as músicas") }, size = 36.dp, iconSize = 17.dp)
                     Spacer(Modifier.width(8.dp))
                 }
-                OrganizeButton(look, setView)
+                OrganizeButton(look, view, if (look.simpleHome) null else setView)
             }
         }
         when (view) {
@@ -271,15 +266,17 @@ fun HomeScreen(lib: Library, user: UserData) {
 @Composable
 private fun OrganizeButton(
     look: com.interbus.ondaplayer.data.AppearanceConfig,
-    onView: (com.interbus.ondaplayer.data.HomeView) -> Unit,
+    view: com.interbus.ondaplayer.data.HomeView,
+    /** Nulo esconde o "Mostrar" (abas e Início simples têm um conteúdo fixo). */
+    onView: ((com.interbus.ondaplayer.data.HomeView) -> Unit)?,
+    showSimpleSwitch: Boolean = true,
 ) {
     var open by remember { mutableStateOf(false) }
-    val view = look.homeView
     Box {
         Row(
             Modifier.height(36.dp).clip(RoundedCornerShape(50)).background(OndaColors.Surface)
                 .border(1.dp, OndaColors.Line, RoundedCornerShape(50))
-                .clickable(role = Role.Button, onClickLabel = "Organizar o Início") { open = true }
+                .clickable(role = Role.Button, onClickLabel = "Organizar") { open = true }
                 .padding(horizontal = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -295,11 +292,19 @@ private fun OrganizeButton(
         }
         OndaMenu(open, { open = false }) {
             val views = com.interbus.ondaplayer.data.HomeView.entries
-            OndaMenuLabel("Mostrar")
-            OndaMenuSegments(views.map { it.label }, views.indexOf(view)) { onView(views[it]) }
+            if (onView != null) {
+                OndaMenuLabel("Mostrar")
+                OndaMenuSegments(views.map { it.label }, views.indexOf(view)) { onView(views[it]) }
+            }
             OndaMenuLabel("Ordenar por")
             OndaMenuSegments(HomeSort.entries.map { it.label }, look.homeSort.ordinal) { i ->
-                OndaSettings.updateAppearance { it.copy(homeSort = HomeSort.entries[i]) }
+                val picked = HomeSort.entries[i]
+                // Nome começa em A→Z; datas começam pelo mais novo.
+                OndaSettings.updateAppearance { it.copy(homeSort = picked, homeSortDesc = picked != HomeSort.Nome) }
+            }
+            Spacer(Modifier.height(6.dp))
+            OndaMenuSegments(listOf("Crescente", "Decrescente"), if (look.homeSortDesc) 1 else 0) { i ->
+                OndaSettings.updateAppearance { it.copy(homeSortDesc = i == 1) }
             }
             OndaMenuLabel("Visual")
             val faixas = view == com.interbus.ondaplayer.data.HomeView.Faixas
@@ -313,17 +318,67 @@ private fun OrganizeButton(
                     }
                 }
             }
-            OndaMenuDivider()
-            Row(Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f).padding(end = 10.dp)) {
-                    Text("Início simples", style = OndaType.Body.copy(fontSize = 13.5.sp))
-                    Text("Favoritos no topo, sem filtros", style = OndaType.Tiny)
+            if (showSimpleSwitch) {
+                OndaMenuDivider()
+                Row(Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f).padding(end = 10.dp)) {
+                        Text("Início simples", style = OndaType.Body.copy(fontSize = 13.5.sp))
+                        Text("Álbuns e Artistas vão para a barra", style = OndaType.Tiny)
+                    }
+                    OndaSwitch(look.simpleHome, { v -> OndaSettings.updateAppearance { it.copy(simpleHome = v) } })
                 }
-                OndaSwitch(look.simpleHome, { v ->
-                    OndaSettings.updateAppearance { if (v) it.copy(simpleHome = true, homeView = com.interbus.ondaplayer.data.HomeView.Faixas) else it.copy(simpleHome = false) }
-                })
             }
         }
+    }
+}
+
+/** A lista já vem em ordem crescente; decrescente só inverte. */
+private fun <T> ordered(ascending: List<T>, desc: Boolean): List<T> = if (desc) ascending.asReversed() else ascending
+
+private fun sortAlbums(list: List<com.interbus.ondaplayer.data.Album>, sort: HomeSort, desc: Boolean) = ordered(
+    when (sort) {
+        HomeSort.Nome -> list.sortedBy { sortName(it.title) }
+        HomeSort.Recentes -> list.sortedBy { it.dateAdded }
+        HomeSort.Ano -> list.sortedBy { it.year }
+    },
+    desc,
+)
+
+private fun sortArtists(list: List<com.interbus.ondaplayer.data.Artist>, sort: HomeSort, desc: Boolean) = ordered(
+    when (sort) {
+        HomeSort.Nome -> list.sortedBy { sortName(it.name) }
+        HomeSort.Recentes -> list.sortedBy { a -> a.tracks.maxOfOrNull { it.dateAdded } ?: 0L }
+        HomeSort.Ano -> list.sortedBy { a -> a.tracks.maxOfOrNull { it.year } ?: 0 }
+    },
+    desc,
+)
+
+/** Abas "Álbuns" e "Artistas" da barra, no Início simples. */
+@Composable
+fun LibraryGridScreen(lib: Library, view: com.interbus.ondaplayer.data.HomeView) {
+    val nav = LocalNav.current
+    val look by OndaSettings.appearance.collectAsState()
+    val isAlbums = view == com.interbus.ondaplayer.data.HomeView.Albuns
+    val albums = remember(lib, look.homeSort, look.homeSortDesc) { sortAlbums(lib.albums, look.homeSort, look.homeSortDesc) }
+    val artists = remember(lib, look.homeSort, look.homeSortDesc) { sortArtists(lib.artists, look.homeSort, look.homeSortDesc) }
+    val playingAlbum by remember { derivedStateOf { Playback.now?.albumId } }
+    val cols = look.colsFor(view) + if (isLandscape) 3 else 0
+    LazyVerticalGrid(
+        columns = GridCells.Fixed(cols),
+        modifier = Modifier.fillMaxSize().statusBarsPadding(),
+        contentPadding = PaddingValues(start = 20.dp, end = 20.dp, bottom = LocalBottomSpace.current),
+        horizontalArrangement = Arrangement.spacedBy(14.dp),
+        verticalArrangement = Arrangement.spacedBy(18.dp),
+    ) {
+        item(span = { GridItemSpan(maxLineSpan) }, key = "title") {
+            Row(Modifier.fillMaxWidth().padding(top = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(view.label, style = OndaType.Title, maxLines = 1, modifier = Modifier.weight(1f))
+                OrganizeButton(look, view, null, showSimpleSwitch = false)
+            }
+        }
+        if (isAlbums) items(albums, key = { it.id }) { a ->
+            WallTile(a, playing = a.id == playingAlbum) { nav.open(Route.AlbumR(a.id)) }
+        } else items(artists, key = { it.name }) { a -> ArtistTile(a) }
     }
 }
 

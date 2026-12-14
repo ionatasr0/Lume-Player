@@ -278,11 +278,17 @@ private fun CollectionMenu(items: List<Pair<String, () -> Unit>>, sort: MenuSort
                 if (items.isNotEmpty()) OndaMenuDivider()
                 OndaMenuItem(
                     "Ordenar", OndaIcons.Rows, { sorting = !sorting },
-                    trailing = sort.options.getOrNull(sort.selected).orEmpty() + if (sorting) "  ▴" else "  ▾",
+                    trailing = sort.options.getOrNull(sort.selected).orEmpty() + (if (sort.descending) " ↓" else " ↑") + if (sorting) "  ▴" else "  ▾",
                 )
                 if (sorting) {
                     OndaMenuChoices(sort.options, sort.selected) { i ->
                         sort.onPick(i)
+                        open = false
+                        sorting = false
+                    }
+                    Spacer(Modifier.height(6.dp))
+                    OndaMenuSegments(listOf("Crescente", "Decrescente"), if (sort.descending) 1 else 0) { i ->
+                        sort.onDirection(i == 1)
                         open = false
                         sorting = false
                     }

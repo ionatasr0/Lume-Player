@@ -63,7 +63,8 @@ fun FolderDetail(lib: Library, user: UserData, path: String) {
     val folder = lib.folderByPath[path] ?: return MissingScreen()
     val starred = path in user.favoriteFolders
     val sort = FolderSort.of(path)
-    val sorted = androidx.compose.runtime.remember(folder.tracks, sort) { sort.apply(folder.tracks) }
+    val desc = FolderSort.isDescending(path, sort)
+    val sorted = androidx.compose.runtime.remember(folder.tracks, sort, desc) { sort.apply(folder.tracks, desc) }
     // A capa acompanha a ordem escolhida: é sempre a da primeira música da lista ordenada.
     val first = sorted.firstOrNull()
     var details by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
@@ -84,6 +85,8 @@ fun FolderDetail(lib: Library, user: UserData, path: String) {
         sort = MenuSort(
             SortMode.entries.map { m -> m.label.replaceFirstChar { it.uppercase() } },
             SortMode.entries.indexOf(sort),
+            descending = desc,
+            onDirection = { FolderSort.setDescending(path, it) },
         ) { i -> FolderSort.set(path, SortMode.entries[i]) },
     )
     if (details) FolderInfoSheet(folder) { details = false }
@@ -161,12 +164,17 @@ enum class SortMode(val key: String, val label: String) {
     Recentes("recentes", "mais recentes"),
     Duracao("duracao", "duração");
 
-    fun apply(list: List<Track>): List<Track> = when (this) {
+    /** Datas e duração começam do maior para o menor. */
+    val startsDescending: Boolean get() = this == Recentes || this == Duracao
+
+    fun apply(list: List<Track>, desc: Boolean): List<Track> = ascending(list).let { if (desc) it.asReversed() else it }
+
+    private fun ascending(list: List<Track>): List<Track> = when (this) {
         Titulo -> list.sortedBy { it.title.lowercase().trimStart('-', ' ', '"', '\'', '(') }
         Artista -> list.sortedWith(compareBy({ it.artist.lowercase() }, { it.album.lowercase() }, { it.trackNumber }))
         Album -> list.sortedWith(compareBy({ it.album.lowercase() }, { it.trackNumber }, { it.title.lowercase() }))
-        Recentes -> list.sortedByDescending { it.dateAdded }
-        Duracao -> list.sortedByDescending { it.durationMs }
+        Recentes -> list.sortedBy { it.dateAdded }
+        Duracao -> list.sortedBy { it.durationMs }
     }
 }
 
@@ -182,8 +190,21 @@ object FolderSort {
         return modes[path] ?: (prefs?.getString(path, null)?.let { k -> SortMode.entries.firstOrNull { it.key == k } } ?: SortMode.Titulo)
     }
 
+    /** Escolher outra ordem volta ao sentido natural dela. */
     fun set(path: String, mode: SortMode) {
         modes[path] = mode
-        prefs?.edit()?.putString(path, mode.key)?.apply()
+        directions[path] = mode.startsDescending
+        prefs?.edit()?.putString(path, mode.key)?.remove("desc:$path")?.apply()
+    }
+
+    private val directions = androidx.compose.runtime.mutableStateMapOf<String, Boolean>()
+
+    /** Chamar depois de [of], que abre as preferências. */
+    fun isDescending(path: String, mode: SortMode): Boolean =
+        directions[path] ?: (prefs?.getBoolean("desc:$path", mode.startsDescending) ?: mode.startsDescending)
+
+    fun setDescending(path: String, desc: Boolean) {
+        directions[path] = desc
+        prefs?.edit()?.putBoolean("desc:$path", desc)?.apply()
     }
 }

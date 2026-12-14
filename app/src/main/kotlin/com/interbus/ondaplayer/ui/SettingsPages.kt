@@ -306,8 +306,8 @@ private fun AppearancePage() {
 
         GroupLabel("Início")
         SettingsGroup {
-            SwitchRow("Início simples", "Playlist e pasta favoritas no topo, depois as músicas", cfg.simpleHome) { v ->
-                OndaSettings.updateAppearance { if (v) it.copy(simpleHome = true, homeView = com.interbus.ondaplayer.data.HomeView.Faixas) else it.copy(simpleHome = false) }
+            SwitchRow("Início simples", "Favoritos no topo; Álbuns e Artistas vão para a barra", cfg.simpleHome) { v ->
+                OndaSettings.updateAppearance { it.copy(simpleHome = v) }
             }
         }
 

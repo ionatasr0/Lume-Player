@@ -77,6 +77,8 @@ fun OndaTab.icon(): ImageVector = when (this) {
     OndaTab.Pastas -> OndaIcons.Folder
     OndaTab.Playlists -> OndaIcons.Playlist
     OndaTab.Labs -> OndaIcons.Flask
+    OndaTab.Albuns -> OndaIcons.Disc
+    OndaTab.Artistas -> OndaIcons.Person
 }
 
 /**
@@ -397,7 +399,7 @@ fun OndaRail(
                 val bg by animateColorAsState(if (on) OndaColors.Surface3 else Color.Transparent, tween(180), label = "railBg")
                 val fg by animateColorAsState(if (on) OndaColors.AccentOnBg else OndaColors.Soft, tween(180), label = "railFg")
                 Box(
-                    Modifier.size(RailCapsule - 12.dp).clip(CircleShape).background(bg)
+                    Modifier.size(if (tabs.size > 4) 44.dp else RailCapsule - 12.dp).clip(CircleShape).background(bg)
                         .clickable(onClickLabel = t.label, role = Role.Tab) { onSelect(t) }
                         .semantics { contentDescription = t.label },
                     contentAlignment = Alignment.Center,

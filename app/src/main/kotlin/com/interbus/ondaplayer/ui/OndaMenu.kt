@@ -273,4 +273,10 @@ fun menuIconFor(label: String): ImageVector? = when {
 }
 
 /** Um seletor "Ordenar" dentro do menu ⋯ de uma coleção. */
-class MenuSort(val options: List<String>, val selected: Int, val onPick: (Int) -> Unit)
+class MenuSort(
+    val options: List<String>,
+    val selected: Int,
+    val descending: Boolean,
+    val onDirection: (Boolean) -> Unit,
+    val onPick: (Int) -> Unit,
+)

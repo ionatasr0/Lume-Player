@@ -60,6 +60,8 @@ fun OndaApp(onRequestPermission: () -> Unit) {
     val libState by LibraryRepository.state.collectAsState()
     val user by UserStore.data.collectAsState()
     val tabsCfg by OndaSettings.tabs.collectAsState()
+    val appearance by OndaSettings.appearance.collectAsState()
+    val barTabs = remember(tabsCfg, appearance.simpleHome) { tabsCfg.visibleFor(appearance.simpleHome) }
 
     var chosenTab by rememberSaveable { mutableStateOf(OndaTab.Inicio) }
     val stack = remember { mutableStateListOf<ScreenEntry>() }
@@ -83,7 +85,7 @@ fun OndaApp(onRequestPermission: () -> Unit) {
     var infoTrack by remember { mutableStateOf<com.interbus.ondaplayer.data.Track?>(null) }
 
     // Se a aba atual for escondida nos ajustes, mostra o Início.
-    val tab = if (chosenTab in tabsCfg.visible) chosenTab else OndaTab.Inicio
+    val tab = if (chosenTab in barTabs) chosenTab else OndaTab.Inicio
 
     val nav = remember {
         OndaNav(
@@ -228,14 +230,15 @@ fun OndaApp(onRequestPermission: () -> Unit) {
                     ) { entry ->
                         val route = entry as? ScreenEntry
                         if (route == null) {
-                            TabsPager(tabsCfg.visible, tab, onTab = { t -> chosenTab = t }, onPosition = { tabPos.floatValue = it }) { t ->
+                            TabsPager(barTabs, tab, onTab = { t -> chosenTab = t }, onPosition = { tabPos.floatValue = it }) { t ->
                                 screenState.SaveableStateProvider(t.name) {
                                     when (t) {
                                         OndaTab.Inicio -> HomeScreen(lib, user)
                                         OndaTab.Pastas -> FoldersScreen(lib, user)
                                         OndaTab.Playlists -> PlaylistsScreen(lib, user)
                                         OndaTab.Labs -> LabsScreen(asTab = true)
-                                        else -> Unit
+                                        OndaTab.Albuns -> LibraryGridScreen(lib, com.interbus.ondaplayer.data.HomeView.Albuns)
+                                        OndaTab.Artistas -> LibraryGridScreen(lib, com.interbus.ondaplayer.data.HomeView.Artistas)
                                     }
                                 }
                             }
@@ -263,7 +266,7 @@ fun OndaApp(onRequestPermission: () -> Unit) {
             // Um degradê curto em cima dela para a lista sumir suave ao passar por trás.
             if (rail && libState is LibraryState.Ready) {
                 OndaRail(
-                    tabs = tabsCfg.visible,
+                    tabs = barTabs,
                     selected = if (top == null) tab else null,
                     onSelect = { t ->
                         clearStack()
@@ -278,7 +281,7 @@ fun OndaApp(onRequestPermission: () -> Unit) {
             Column(dockPlace) {
                 if ((showNav && !landscape) || hasMusic) {
                     OndaDock(
-                    tabs = tabsCfg.visible,
+                    tabs = barTabs,
                     selected = if (top == null) tab else null,
                     showTabs = showNav && !landscape,
                     showMini = hasMusic && !playerOpen,

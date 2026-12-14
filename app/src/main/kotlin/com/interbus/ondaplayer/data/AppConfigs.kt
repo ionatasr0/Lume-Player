@@ -44,18 +44,18 @@ enum class PlayerCoverStyle(val key: String, val label: String) {
 
 /** O que a parede do Início mostra. */
 enum class HomeView(val key: String, val label: String) {
-    Albuns("albuns", "Álbuns"),
     Faixas("faixas", "Faixas"),
+    Albuns("albuns", "Álbuns"),
     Artistas("artistas", "Artistas");
 
     companion object {
-        fun fromKey(k: String?): HomeView = entries.firstOrNull { it.key == k } ?: Albuns
+        fun fromKey(k: String?): HomeView = entries.firstOrNull { it.key == k } ?: Faixas
     }
 }
 
 /** Ordem do Início (botão "Organizar"). */
 enum class HomeSort(val key: String, val label: String) {
-    Nome("az", "A–Z"),
+    Nome("az", "Nome"),
     Recentes("recentes", "Recentes"),
     Ano("ano", "Ano");
 
@@ -78,12 +78,14 @@ data class AppearanceConfig(
     /** No Retrô: capa em encarte (com borda e sombra) ou do jeito padrão, de ponta a ponta. */
     val retroSleeve: Boolean = true,
     /** Início: álbuns (grade), faixas (lista) ou artistas. */
-    val homeView: HomeView = HomeView.Albuns,
+    val homeView: HomeView = HomeView.Faixas,
     /** Quantos por linha no Início (em pé), botão "Organizar". Álbuns e artistas: 2 a 4; faixas: 1 (lista) a 4. */
     val albumCols: Int = 2,
     val trackCols: Int = 1,
     val artistCols: Int = 3,
     val homeSort: HomeSort = HomeSort.Recentes,
+    /** Ordem decrescente (Z→A, mais novo primeiro). */
+    val homeSortDesc: Boolean = true,
     /** Início simples: playlist e pasta favoritas no topo, sem filtros. Opcional. */
     val simpleHome: Boolean = false,
 ) {
