@@ -30,6 +30,7 @@ data class EngineStatus(
     val sampleRate: Int = 0,
     val channels: Int = 0,
     val floatOutput: Boolean = false,
+    val codec: String = "FLAC",
 )
 
 object OndaEngine {
@@ -44,6 +45,10 @@ object OndaEngine {
 
     internal fun report(info: FlacStreamInfo?, float: Boolean) {
         _status.value = if (info == null) EngineStatus() else EngineStatus(true, info.bitsPerSample, info.sampleRate, info.channels, float)
+    }
+
+    internal fun report(codec: String, bits: Int, rate: Int, channels: Int, float: Boolean) {
+        _status.value = EngineStatus(true, bits, rate, channels, float, codec)
     }
 
     fun clear() {
@@ -160,6 +165,7 @@ class OndaRenderersFactory(context: Context) : DefaultRenderersFactory(context) 
         out: ArrayList<Renderer>,
     ) {
         out.add(OndaFlacRenderer(eventHandler, eventListener, audioSink))
+        out.add(OndaCodecRenderer(eventHandler, eventListener, audioSink))
         super.buildAudioRenderers(context, extensionRendererMode, mediaCodecSelector, enableDecoderFallback, audioSink, eventHandler, eventListener, out)
     }
 }

@@ -479,7 +479,7 @@ private fun LikeButton(now: NowPlaying, liked: Boolean, size: androidx.compose.u
 }
 
 private fun EngineStatus.hasFlacDetails(track: Track): Boolean =
-    active && sampleRate > 0 && track.format == "FLAC"
+    active && sampleRate > 0 && codec == "FLAC" && track.format == "FLAC"
 
 private fun EngineStatus.formatLabel(track: Track, compact: Boolean): String {
     if (!hasFlacDetails(track)) return track.format

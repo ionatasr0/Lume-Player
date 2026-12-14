@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Compila um FFmpeg mínimo (só ASF + WMA) e a ponte JNI do Onda para arm64.
+# Compila um FFmpeg mínimo (WMA, MP3, AAC e Opus) e as pontes JNI do Onda para arm64.
 # Uso: ANDROID_NDK_HOME=/caminho/do/ndk tools/build-ffmpeg-wma.sh
 # As bibliotecas vão para app/src/main/jniLibs (fora do git). FFmpeg é LGPL 2.1+.
 set -euo pipefail
@@ -21,17 +21,18 @@ cd "$work/build"
   --nm="$tc/llvm-nm" --ar="$tc/llvm-ar" --ranlib="$tc/llvm-ranlib" --strip="$tc/llvm-strip" \
   --enable-shared --disable-static --enable-pic --enable-small \
   --disable-everything --disable-autodetect --disable-programs --disable-doc \
-  --disable-avdevice --disable-avfilter --disable-swscale --disable-swresample --disable-network \
-  --enable-demuxer=asf --enable-decoder=wmav1,wmav2,wmapro,wmalossless \
+  --disable-avdevice --disable-avfilter --disable-swscale --disable-network \
+  --enable-demuxer=asf --enable-decoder=wmav1,wmav2,wmapro,wmalossless,mp3float,aac,opus \
   --extra-ldflags="-Wl,-z,max-page-size=16384"
 make -j"$(nproc)"
 make install
 
 mkdir -p "$jni"
-cp "$out/lib/libavutil.so" "$out/lib/libavcodec.so" "$out/lib/libavformat.so" "$jni/"
+cp "$out/lib/libavutil.so" "$out/lib/libavcodec.so" "$out/lib/libavformat.so" "$out/lib/libswresample.so" "$jni/"
 "$tc/aarch64-linux-android26-clang" -shared -fPIC -O2 -Wall \
   -Wl,-z,max-page-size=16384 -Wl,-soname,libondawma.so \
   -I"$out/include" "$root/app/src/main/native/onda_wma.c" "$root/app/src/main/native/onda_wma_jni.c" \
-  -L"$jni" -lavformat -lavcodec -lavutil -o "$jni/libondawma.so"
+  "$root/app/src/main/native/onda_dec.c" "$root/app/src/main/native/onda_dec_jni.c" \
+  -L"$jni" -lavformat -lavcodec -lswresample -lavutil -o "$jni/libondawma.so"
 "$tc/llvm-strip" --strip-unneeded "$jni"/*.so
 ls -l "$jni"

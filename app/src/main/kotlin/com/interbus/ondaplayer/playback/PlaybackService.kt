@@ -139,7 +139,7 @@ class PlaybackService : MediaSessionService() {
 
         player.addListener(object : Player.Listener {
             override fun onPlayerError(error: PlaybackException) {
-                // Se o motor Onda falhar num FLAC, volta para o decodificador do sistema e continua.
+                // Se o motor Onda falhar num arquivo, volta para o decodificador do sistema e continua.
                 var cause: Throwable? = error
                 var fromEngine = false
                 while (cause != null) {

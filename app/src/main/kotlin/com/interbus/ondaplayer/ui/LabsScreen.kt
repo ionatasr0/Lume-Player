@@ -379,12 +379,12 @@ fun LabsScreen(asTab: Boolean = false) {
             Column {
                 ToggleRow(
                     "Motor Onda (AudioTrack)",
-                    "FLAC decodificado pelo próprio Onda e entregue direto ao AudioTrack — 24 bits viram float 32, sem reduzir para 16. Vale a partir da próxima música.",
+                    "MP3, AAC, Opus e FLAC decodificados pelo próprio Onda e entregues ao AudioTrack (no FLAC, 24 bits viram float 32). WAV já vai direto. Vale a partir da próxima música.",
                     cfg.engine,
                 ) { on -> OndaSettings.updateLabs { it.copy(engine = on) } }
                 if (engine.active) {
                     Text(
-                        "Agora: FLAC ${engine.bitsPerSample}-bit · ${engine.sampleRate} Hz · ${engine.channels} canais · ${if (engine.floatOutput) "float 32" else "PCM 16"}",
+                        "Agora: ${engine.codec} ${engine.bitsPerSample}-bit · ${engine.sampleRate} Hz · ${engine.channels} canais · ${if (engine.floatOutput) "float 32" else "PCM 16"}",
                         style = OndaType.Tiny.copy(color = OndaColors.AccentOnBg),
                         modifier = Modifier.padding(bottom = 12.dp),
                     )

@@ -398,11 +398,11 @@ private fun QualityPage() {
     val engine by OndaEngine.status.collectAsState()
     val output = remember { outputRate(context) }
     SettingsPageFrame("Qualidade de áudio") {
-        GroupLabel("FLAC")
+        GroupLabel("Motor Onda")
         SettingsGroup {
             SwitchRow(
-                "Alta resolução para FLAC",
-                "O motor do Onda decodifica o FLAC e entrega 24 bits ao Android, sem reduzir para 16",
+                "Usar o motor do Onda",
+                "Decodifica MP3, AAC, Opus e FLAC (este em até 24 bits). WAV já vai direto",
                 labs.engine,
             ) { v -> OndaSettings.updateLabs { it.copy(engine = v) } }
         }
@@ -412,7 +412,7 @@ private fun QualityPage() {
         SettingsGroup {
             InfoRow(
                 "Tocando",
-                if (engine.active) "Motor Onda · ${engine.bitsPerSample} bits · ${khz(engine.sampleRate)}" else "Decodificador do sistema",
+                if (engine.active) "Motor Onda · ${engine.codec} · ${engine.bitsPerSample} bits · ${khz(engine.sampleRate)}" else "Decodificador do sistema",
             )
             RowDivider()
             InfoRow("Saída do aparelho", output)

@@ -147,7 +147,7 @@ fun SettingsHomeScreen() {
             RowDivider()
             LinkRow(OndaIcons.PlayCircle, "Reprodução", play.summary()) { nav.open(page(SettingsPageId.Playback)) }
             RowDivider()
-            LinkRow(OndaIcons.Wave, "Qualidade de áudio", if (labs.engine) "Alta resolução ligada" else "Decodificador do sistema") { nav.open(page(SettingsPageId.Quality)) }
+            LinkRow(OndaIcons.Wave, "Qualidade de áudio", if (labs.engine) "Motor Onda ligado" else "Decodificador do sistema") { nav.open(page(SettingsPageId.Quality)) }
             RowDivider()
             LinkRow(OndaIcons.Flask, "Audio Lab", if (play.labsStartFlat) "Abre sempre no Plano" else "Abre com o último preset · ${labs.preset}") { nav.open(page(SettingsPageId.AudioLab)) }
         }
