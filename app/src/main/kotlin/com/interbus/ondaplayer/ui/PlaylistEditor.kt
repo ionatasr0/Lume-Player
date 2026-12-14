@@ -238,7 +238,7 @@ fun PlaylistEditorScreen(lib: Library, user: UserData, id: Long) {
                             PickRow(
                                 title = a.title, subtitle = "${a.artist} · ${if (n > 0) "$n de ${a.tracks.size}" else plural(a.tracks.size, "música", "músicas")}",
                                 checked = n == a.tracks.size && n > 0, partial = n in 1 until a.tracks.size, onClick = { toggleAll(a.tracks) },
-                            ) { Cover(a.id, Modifier.size(44.dp), RoundedCornerShape(10.dp)) }
+                            ) { Cover(a.id, Modifier.size(44.dp), RoundedCornerShape(10.dp), a.firstTrackId) }
                         }
                     }
                     AddMode.Pastas -> {

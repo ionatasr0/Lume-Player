@@ -273,7 +273,7 @@ fun Track.toMediaItem(): MediaItem = QueueIdentity.withKey(MediaItem.Builder()
             .setTitle(title)
             .setArtist(artist)
             .setAlbumTitle(album)
-            .setArtworkUri(artUri)
+            .setArtworkUri(uri) // a capa sai do próprio arquivo (ver OndaBitmapLoader)
             .setExtras(Bundle().apply { putLong(Playback.EXTRA_ALBUM, albumId) })
             .build(),
     )

@@ -192,7 +192,7 @@ fun SearchScreen(lib: Library) {
                     LazyRow(contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 20.dp), modifier = Modifier.padding(top = 12.dp)) {
                         items(artists, key = { it.name }) { a ->
                             Column(Modifier.width(84.dp).padding(end = 8.dp).clickable { nav.open(Route.ArtistR(a.name)) }, horizontalAlignment = Alignment.CenterHorizontally) {
-                                Cover(a.coverAlbum?.id ?: 0L, Modifier.size(72.dp), CircleShape, a.tracks.first().id)
+                                Cover(a.coverAlbum?.id ?: 0L, Modifier.size(72.dp), CircleShape, a.coverAlbum?.firstTrackId ?: 0L)
                                 Text(a.name, style = OndaType.Tiny.copy(color = OndaColors.Text), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 6.dp))
                             }
                         }

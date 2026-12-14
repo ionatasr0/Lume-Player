@@ -308,7 +308,7 @@ private fun ArtistTile(a: com.interbus.ondaplayer.data.Artist) {
         Modifier.pressScale(source, 0.96f).clickable(interactionSource = source, indication = null) { nav.open(Route.ArtistR(a.name)) },
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Cover(a.coverAlbum?.id ?: 0L, Modifier.fillMaxWidth().aspectRatio(1f), CircleShape, a.tracks.firstOrNull()?.id ?: 0L)
+        Cover(a.coverAlbum?.id ?: 0L, Modifier.fillMaxWidth().aspectRatio(1f), CircleShape, a.coverAlbum?.firstTrackId ?: 0L)
         Text(a.name, style = OndaType.Body.copy(fontSize = 13.sp), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 8.dp))
         Text(plural(a.tracks.size, "música", "músicas"), style = OndaType.Tiny, maxLines = 1)
     }
@@ -434,8 +434,8 @@ fun FoldersScreen(lib: Library, user: UserData) {
                             verticalArrangement = Arrangement.SpaceBetween,
                         ) {
                             Row {
-                                f.tracks.map { it.albumId }.distinct().take(3).forEach { a ->
-                                    Cover(a, Modifier.size(34.dp).padding(end = 0.dp), RoundedCornerShape(10.dp))
+                                f.tracks.take(3).forEach { t ->
+                                    Cover(t.albumId, Modifier.size(34.dp).padding(end = 0.dp), RoundedCornerShape(10.dp), t.id)
                                     Spacer(Modifier.width(4.dp))
                                 }
                                 Spacer(Modifier.weight(1f))
@@ -624,22 +624,12 @@ fun PlaylistsScreen(lib: Library, user: UserData) {
 
 @Composable
 fun Mosaic(tracks: List<Track>, modifier: Modifier) {
-    val albums = tracks.map { it.albumId }.distinct().take(4)
     Box(modifier.clip(RoundedCornerShape(14.dp)).background(OndaColors.Surface2), contentAlignment = Alignment.Center) {
-        if (albums.size < 4) {
-            if (albums.isNotEmpty()) Cover(albums.first(), Modifier.fillMaxSize(), RoundedCornerShape(0.dp))
-            else Icon(OndaIcons.Playlist, null, Modifier.size(22.dp), tint = OndaColors.Muted)
+        if (tracks.isNotEmpty()) {
+            val first = tracks.first()
+            Cover(first.albumId, Modifier.fillMaxSize(), RoundedCornerShape(0.dp), first.id, mosaic = tracks.map { it.id })
         } else {
-            Column {
-                Row(Modifier.weight(1f)) {
-                    Cover(albums[0], Modifier.weight(1f).aspectRatio(1f), RoundedCornerShape(0.dp))
-                    Cover(albums[1], Modifier.weight(1f).aspectRatio(1f), RoundedCornerShape(0.dp))
-                }
-                Row(Modifier.weight(1f)) {
-                    Cover(albums[2], Modifier.weight(1f).aspectRatio(1f), RoundedCornerShape(0.dp))
-                    Cover(albums[3], Modifier.weight(1f).aspectRatio(1f), RoundedCornerShape(0.dp))
-                }
-            }
+            Icon(OndaIcons.Playlist, null, Modifier.size(22.dp), tint = OndaColors.Muted)
         }
     }
 }

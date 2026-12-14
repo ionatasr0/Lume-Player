@@ -69,6 +69,7 @@ fun CollectionScreen(
     trackExtraMenu: (Track) -> List<Pair<String, () -> Unit>> = { emptyList() },
     albums: List<Album> = emptyList(),
     emptyText: String = "Nada aqui ainda.",
+    mosaic: List<Long> = emptyList(),
 ) {
     val nav = LocalNav.current
     val configuration = androidx.compose.ui.platform.LocalConfiguration.current
@@ -125,7 +126,7 @@ fun CollectionScreen(
                     .padding(start = 20.dp, end = 12.dp, top = 60.dp, bottom = 12.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                Cover(albumId, Modifier.weight(1f, fill = false).aspectRatio(1f), RoundedCornerShape(22.dp), trackId)
+                Cover(albumId, Modifier.weight(1f, fill = false).aspectRatio(1f), RoundedCornerShape(22.dp), trackId, mosaic = mosaic)
                 Text(title, style = OndaType.Title, textAlign = TextAlign.Center, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 10.dp))
                 if (link != null) {
                     Text(
@@ -151,6 +152,7 @@ fun CollectionScreen(
                         albumId, trackId,
                         coverSize.align(Alignment.CenterHorizontally).graphicsLayer { translationY = heroShift * 0.4f },
                         fadeFrom = 0.8f,
+                        mosaic = mosaic,
                     )
                     Column(
                         Modifier.fillMaxWidth().offset(y = (-24).dp).padding(horizontal = 24.dp),

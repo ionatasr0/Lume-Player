@@ -4,6 +4,9 @@ import android.content.ContentUris
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.graphics.Canvas
+import android.graphics.Paint
+import android.graphics.Rect
 import android.media.MediaMetadataRetriever
 import android.os.Build
 import android.os.SystemClock
@@ -64,7 +67,7 @@ object ArtCache {
     private var generation = 0L
 
     private fun key(albumId: Long, trackId: Long, large: Boolean) =
-        "local:${if (albumId > 0) "album:$albumId" else "track:$trackId"}:$large"
+        "local:${if (trackId > 0) "track:$trackId" else "album:$albumId"}:$large"
 
     fun peek(albumId: Long, large: Boolean, trackId: Long = 0L): ImageBitmap? =
         cache.get(key(albumId, trackId, large))
@@ -115,34 +118,68 @@ object ArtCache {
         }
     }
 
+    /**
+     * A capa é sempre a da própria faixa. O Android junta no mesmo "álbum" os arquivos sem essa tag
+     * que estão na mesma pasta, então buscar por albumId repetiria a capa de um em todos.
+     */
     private fun decode(context: Context, albumId: Long, trackId: Long, px: Int): Bitmap? {
         val resolver = context.contentResolver
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+        if (trackId <= 0) {
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return null
             val albumUri = ContentUris.withAppendedId(MediaStore.Audio.Albums.EXTERNAL_CONTENT_URI, albumId)
-            runCatching { resolver.loadThumbnail(albumUri, Size(px, px), null) }.getOrNull()?.let { return it.software() }
-            if (trackId > 0) {
-                val trackUri = ContentUris.withAppendedId(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, trackId)
-                runCatching { resolver.loadThumbnail(trackUri, Size(px, px), null) }.getOrNull()?.let { return it.software() }
-            }
-        } else {
-            runCatching {
-                resolver.openInputStream(com.interbus.ondaplayer.data.albumArtUri(albumId))?.use { input ->
-                    val bytes = input.readBytes()
-                    decodeSampled(bytes, px)
-                }
-            }.getOrNull()?.let { return it }
+            return runCatching { resolver.loadThumbnail(albumUri, Size(px, px), null).software() }.getOrNull()
         }
-        if (trackId > 0) {
-            val r = MediaMetadataRetriever()
-            try {
-                r.setDataSource(context, ContentUris.withAppendedId(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, trackId))
-                r.embeddedPicture?.let { return decodeSampled(it, px) }
-            } catch (_: Exception) {
-            } finally {
-                runCatching { r.release() }
-            }
+        val trackUri = ContentUris.withAppendedId(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, trackId)
+        val r = MediaMetadataRetriever()
+        try {
+            r.setDataSource(context, trackUri)
+            r.embeddedPicture?.let { bytes -> decodeSampled(bytes, px)?.let { return it } }
+        } catch (_: Exception) {
+        } finally {
+            runCatching { r.release() }
+        }
+        // Sem capa dentro do arquivo: o sistema ainda pode achar uma imagem na pasta dele.
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            return runCatching { resolver.loadThumbnail(trackUri, Size(px, px), null).software() }.getOrNull()
         }
         return null
+    }
+
+    /**
+     * Mosaico 2×2 com as quatro primeiras capas diferentes entre [trackIds] (olha no máximo 24).
+     * Com menos de quatro, devolve a primeira capa encontrada.
+     */
+    suspend fun mosaic(context: Context, trackIds: List<Long>, large: Boolean): ImageBitmap? {
+        val cacheKey = "mosaic:${trackIds.take(24).joinToString(",")}:$large"
+        cache.get(cacheKey)?.let { return it }
+        val started = synchronized(cacheLock) { generation }
+        val covers = ArrayList<Bitmap>(4)
+        for (id in trackIds.take(24)) {
+            val art = load(context, 0L, id, large = false)?.asAndroidBitmap() ?: continue
+            if (covers.none { it.sameAs(art) }) covers += art
+            if (covers.size == 4) break
+        }
+        if (covers.size < 4) {
+            val first = trackIds.take(24).firstOrNull { peek(0L, false, it) != null } ?: return null
+            return load(context, 0L, first, large)
+        }
+        return withContext(imageIo) {
+            val half = if (large) 512 else 160
+            val out = Bitmap.createBitmap(half * 2, half * 2, Bitmap.Config.ARGB_8888)
+            val canvas = Canvas(out)
+            val paint = Paint(Paint.FILTER_BITMAP_FLAG)
+            covers.forEachIndexed { i, b ->
+                val side = minOf(b.width, b.height)
+                val x = (b.width - side) / 2
+                val y = (b.height - side) / 2
+                val left = (i % 2) * half
+                val top = (i / 2) * half
+                canvas.drawBitmap(b, Rect(x, y, x + side, y + side), Rect(left, top, left + half, top + half), paint)
+            }
+            out.asImageBitmap().also { image ->
+                synchronized(cacheLock) { if (started == generation) cache.put(cacheKey, image) }
+            }
+        }
     }
 
     private fun decodeSampled(bytes: ByteArray, px: Int): Bitmap? {
@@ -163,6 +200,16 @@ fun rememberArt(albumId: Long, trackId: Long = 0L, large: Boolean = false): Imag
     return key(albumId, trackId, large) {
         produceState(ArtCache.peek(albumId, large, trackId)) {
             if (value == null) value = ArtCache.load(context, albumId, trackId, large)
+        }.value
+    }
+}
+
+@Composable
+private fun rememberMosaic(trackIds: List<Long>, large: Boolean): ImageBitmap? {
+    val context = LocalContext.current
+    return key(trackIds, large) {
+        produceState<ImageBitmap?>(null) {
+            if (trackIds.isNotEmpty()) value = ArtCache.mosaic(context, trackIds, large)
         }.value
     }
 }
@@ -191,8 +238,8 @@ private fun rememberPlaceholder(seed: Long): Brush = remember(seed) { placeholde
  * cortes: uma capa que não é quadrada sobra com o fundo de trás aparecendo nas bordas.
  */
 @Composable
-fun Cover(albumId: Long, modifier: Modifier, shape: Shape, trackId: Long = 0L, large: Boolean = false, fit: Boolean = false) {
-    val art = rememberArt(albumId, trackId, large)
+fun Cover(albumId: Long, modifier: Modifier, shape: Shape, trackId: Long = 0L, large: Boolean = false, fit: Boolean = false, mosaic: List<Long> = emptyList()) {
+    val art = if (mosaic.isEmpty()) rememberArt(albumId, trackId, large) else rememberMosaic(mosaic, large)
     // Capa que chega depois aparece com fade; a que já estava em cache entra direto.
     val shown by animateFloatAsState(if (art != null) 1f else 0f, tween(380), label = "coverIn")
     val bg = if (fit && art != null) Modifier else Modifier.background(rememberPlaceholder(albumId))
@@ -208,7 +255,7 @@ fun Cover(albumId: Long, modifier: Modifier, shape: Shape, trackId: Long = 0L, l
     }
 }
 
-/** O cache compartilha a capa do álbum; sem imagem em cache preservamos a busca pela faixa. */
+/** Cada faixa tem a sua capa, então a troca de música sempre faz o crossfade. */
 @OptIn(androidx.compose.animation.ExperimentalAnimationApi::class)
 @Composable
 internal fun ArtworkCrossfade(
@@ -220,13 +267,7 @@ internal fun ArtworkCrossfade(
     content: @Composable (Pair<Long, Long>) -> Unit,
 ) {
     val transition = updateTransition(albumId to trackId, label)
-    transition.Crossfade(
-        animationSpec = tween(duration),
-        contentKey = { (album, track) ->
-            album to if (album > 0 && ArtCache.peek(album, large, track) != null) 0L else track
-        },
-        content = content,
-    )
+    transition.Crossfade(animationSpec = tween(duration), content = content)
 }
 
 /** Fundo feito da própria capa, bem desfocado. */
@@ -266,8 +307,8 @@ fun BlurredBackdrop(albumId: Long, trackId: Long, modifier: Modifier = Modifier,
 /** A capa ocupando a largura toda e se dissolvendo para baixo — usada no álbum e no player. */
 @Composable
 /** [fadeFrom]: até onde a capa fica inteira antes de começar a se dissolver no fundo. */
-fun FadingCover(albumId: Long, trackId: Long, modifier: Modifier, fadeFrom: Float = 0.55f) {
-    val art = rememberArt(albumId, trackId, large = true)
+fun FadingCover(albumId: Long, trackId: Long, modifier: Modifier, fadeFrom: Float = 0.55f, mosaic: List<Long> = emptyList()) {
+    val art = if (mosaic.isEmpty()) rememberArt(albumId, trackId, large = true) else rememberMosaic(mosaic, large = true)
     val shown by animateFloatAsState(if (art != null) 1f else 0f, tween(520), label = "heroIn")
     Box(
         modifier

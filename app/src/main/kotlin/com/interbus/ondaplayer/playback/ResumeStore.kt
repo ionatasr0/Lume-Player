@@ -6,7 +6,6 @@ import android.os.Bundle
 import android.provider.MediaStore
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
-import com.interbus.ondaplayer.data.albumArtUri
 
 /** A fila inteira (com a origem: pasta, álbum…), guardada para voltar igual ao reabrir o app. */
 object ResumeStore {
@@ -66,7 +65,7 @@ object ResumeStore {
                                     .setTitle(c.getString(1))
                                     .setArtist(c.getString(2)?.takeIf { it != "<unknown>" } ?: "Artista desconhecido")
                                     .setAlbumTitle(c.getString(3))
-                                    .setArtworkUri(albumArtUri(albumId))
+                                    .setArtworkUri(ContentUris.withAppendedId(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, id))
                                     .setExtras(Bundle().apply { putLong(Playback.EXTRA_ALBUM, albumId) })
                                     .build(),
                             )

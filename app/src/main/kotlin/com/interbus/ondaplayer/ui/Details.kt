@@ -51,7 +51,7 @@ fun ArtistDetail(lib: Library, name: String) {
         onLink = null,
         meta = "${plural(artist.albums.size, "álbum", "álbuns")} · ${plural(artist.tracks.size, "música", "músicas")}",
         albumId = cover?.id ?: 0L,
-        trackId = artist.tracks.firstOrNull()?.id ?: 0L,
+        trackId = cover?.firstTrackId ?: 0L,
         tracks = artist.tracks,
         leading = TrackLeading.Cover,
         albums = artist.albums,
@@ -75,6 +75,7 @@ fun FolderDetail(lib: Library, user: UserData, path: String) {
         albumId = first?.albumId ?: 0L,
         trackId = first?.id ?: 0L,
         tracks = sorted,
+        mosaic = sorted.map { it.id },
         leading = TrackLeading.Cover,
         menu = listOf(
             "Detalhes da pasta" to { details = true },

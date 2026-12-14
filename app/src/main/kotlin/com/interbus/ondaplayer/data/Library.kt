@@ -36,7 +36,6 @@ data class Track(
     val sizeBytes: Long = 0L,
 ) {
     val uri: Uri get() = ContentUris.withAppendedId(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, id)
-    val artUri: Uri get() = albumArtUri(albumId)
     val format: String
         get() = when {
             mimeType.contains("flac") -> "FLAC"
@@ -113,9 +112,6 @@ class Library(val tracks: List<Track>, aliases: Map<Long, Long> = emptyMap()) {
         const val UNKNOWN_ARTIST = "Artista desconhecido"
     }
 }
-
-fun albumArtUri(albumId: Long): Uri =
-    ContentUris.withAppendedId(Uri.parse("content://media/external/audio/albumart"), albumId)
 
 sealed interface LibraryState {
     data object Loading : LibraryState

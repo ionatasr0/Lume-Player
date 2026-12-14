@@ -32,7 +32,6 @@ import com.interbus.ondaplayer.MainActivity
 import com.interbus.ondaplayer.data.LabsConfig
 import com.interbus.ondaplayer.data.OndaSettings
 import com.interbus.ondaplayer.data.UserStore
-import com.interbus.ondaplayer.data.albumArtUri
 import com.interbus.ondaplayer.engine.OndaEngine
 import com.interbus.ondaplayer.engine.OndaFlacException
 import com.interbus.ondaplayer.engine.OndaFx
@@ -214,6 +213,7 @@ class PlaybackService : MediaSessionService() {
         session = MediaSession.Builder(this, player)
             .setSessionActivity(open)
             .setCallback(SessionCallback())
+            .setBitmapLoader(OndaBitmapLoader(this))
             .setMediaButtonPreferences(buttons())
             .build()
 
