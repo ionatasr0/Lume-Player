@@ -73,6 +73,7 @@ private val searchIndex: List<SettingsEntry> = listOf(
     SettingsEntry("Tema", "Aparência", page(SettingsPageId.Appearance), "cor preto amoled verde lodo grafite escuro"),
     SettingsEntry("Blur da capa", "Aparência", page(SettingsPageId.Appearance), "desfoque fundo"),
     SettingsEntry("Animação de entrada", "Aparência", page(SettingsPageId.Appearance), "cascata movimento"),
+    SettingsEntry("Início simples", "Aparência", page(SettingsPageId.Appearance), "favoritos favorita tela inicial"),
     SettingsEntry("Boas-vindas com nome", "Aparência", page(SettingsPageId.Appearance), "saudação nome bom dia"),
     SettingsEntry("Barra de navegação", "Aparência", Route.NavSettings, "abas hotbar ordem esconder"),
     SettingsEntry("Sem pausa entre músicas", "Reprodução", page(SettingsPageId.Playback), "gapless"),

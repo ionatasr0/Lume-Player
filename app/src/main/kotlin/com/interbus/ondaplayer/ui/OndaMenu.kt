@@ -214,7 +214,7 @@ fun OndaMenuChoices(options: List<String>, selected: Int, onPick: (Int) -> Unit)
 
 /** Botões de grade com o desenho de quantos por linha (1×1 vira lista). */
 @Composable
-fun OndaMenuGrids(options: List<Int>, selected: Int, onPick: (Int) -> Unit) {
+fun OndaMenuGrids(options: List<Int>, selected: Int, label: (Int) -> String = { "$it×$it" }, onPick: (Int) -> Unit) {
     val l = LocalMenuLook.current
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         options.forEach { n ->
@@ -228,7 +228,7 @@ fun OndaMenuGrids(options: List<Int>, selected: Int, onPick: (Int) -> Unit) {
                 verticalArrangement = Arrangement.Center,
             ) {
                 GridGlyph(n, if (on) l.accent else l.muted)
-                Text("$n×$n", style = l.small.copy(fontSize = 11.sp, color = l.text), modifier = Modifier.padding(top = 6.dp))
+                Text(label(n), style = l.small.copy(fontSize = 11.sp, color = l.text), modifier = Modifier.padding(top = 6.dp))
             }
         }
     }
@@ -257,7 +257,7 @@ private fun GridGlyph(n: Int, color: Color) {
 fun menuIconFor(label: String): ImageVector? = when {
     label.startsWith("Pesquisar") -> OndaIcons.Search
     label.startsWith("Detalhes") || label.startsWith("Informações") -> OndaIcons.Info
-    label == "Favoritar pasta" -> OndaIcons.Star
+    label == "Favoritar pasta" || label == "Favoritar playlist" -> OndaIcons.Star
     label == "Tirar dos favoritos" -> OndaIcons.StarFilled
     label == "Favoritar" -> OndaIcons.Heart
     label == "Remover das favoritas" -> OndaIcons.HeartFilled

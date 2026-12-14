@@ -108,6 +108,7 @@ fun PlaylistDetail(lib: Library, user: UserData, key: String) {
             tracks = tracks,
             leading = TrackLeading.Cover,
             menu = listOf(
+                (if (p.id in user.favoritePlaylists) "Tirar dos favoritos" else "Favoritar playlist") to { UserStore.toggleFavoritePlaylist(p.id) },
                 "Editar playlist" to { nav.open(Route.PlaylistEdit(p.id)) },
                 "Renomear" to { renaming = true },
                 "Apagar playlist" to {

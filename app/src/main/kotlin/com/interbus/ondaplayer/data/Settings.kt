@@ -229,6 +229,8 @@ object OndaSettings {
             albumCols = prefs.getInt("look_cols_albums", 2).coerceIn(2, 4),
             trackCols = prefs.getInt("look_cols_tracks", 1).coerceIn(1, 4),
             artistCols = prefs.getInt("look_cols_artists", 3).coerceIn(2, 4),
+            homeSort = HomeSort.fromKey(prefs.getString("look_home_sort", null)),
+            simpleHome = prefs.getBoolean("look_home_simple", false),
         )
         _playback.value = PlaybackConfig(
             resume = prefs.getBoolean("play_resume", true),
@@ -326,6 +328,8 @@ object OndaSettings {
             .putInt("look_cols_albums", next.albumCols)
             .putInt("look_cols_tracks", next.trackCols)
             .putInt("look_cols_artists", next.artistCols)
+            .putString("look_home_sort", next.homeSort.key)
+            .putBoolean("look_home_simple", next.simpleHome)
             .apply()
     }
 

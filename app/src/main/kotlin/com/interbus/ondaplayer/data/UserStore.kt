@@ -15,6 +15,7 @@ data class UserData(
     val playCounts: Map<Long, Int> = emptyMap(),
     val recent: List<Long> = emptyList(),
     val playlists: List<Playlist> = emptyList(),
+    val favoritePlaylists: Set<Long> = emptySet(),
 )
 
 /** O que é do usuário: favoritas, pastas favoritadas, contagem de plays, recentes e playlists. */
@@ -62,7 +63,8 @@ object UserStore {
                 Playlist(o.getLong("id"), o.getString("name"), List(t.length()) { t.getLong(it) })
             }
         }.getOrDefault(emptyList())
-        return UserData(favs, folders, counts, recent, playlists)
+        val favLists = prefs.getStringSet("favorite_playlists", emptySet()).orEmpty().mapNotNull { it.toLongOrNull() }.toSet()
+        return UserData(favs, folders, counts, recent, playlists, favLists)
     }
 
     @Synchronized
@@ -83,6 +85,7 @@ object UserStore {
             .putString("play_counts", counts.toString())
             .putString("recent", recent.toString())
             .putString("playlists", playlists.toString())
+            .putStringSet("favorite_playlists", next.favoritePlaylists.map { it.toString() }.toSet())
             .apply()
     }
 
@@ -92,6 +95,10 @@ object UserStore {
 
     fun toggleFolder(path: String) = update { d ->
         d.copy(favoriteFolders = if (path in d.favoriteFolders) d.favoriteFolders - path else d.favoriteFolders + path)
+    }
+
+    fun toggleFavoritePlaylist(id: Long) = update { d ->
+        d.copy(favoritePlaylists = if (id in d.favoritePlaylists) d.favoritePlaylists - id else d.favoritePlaylists + id)
     }
 
     fun markPlayed(id: Long) = update { d ->
@@ -133,5 +140,7 @@ object UserStore {
     /** Ajustes › Rede e privacidade: apaga o que alimenta o "Tocadas recentemente" e as mais tocadas. */
     fun clearHistory() = update { d -> d.copy(playCounts = emptyMap(), recent = emptyList()) }
 
-    fun deletePlaylist(playlistId: Long) = update { d -> d.copy(playlists = d.playlists.filterNot { it.id == playlistId }) }
+    fun deletePlaylist(playlistId: Long) = update { d ->
+        d.copy(playlists = d.playlists.filterNot { it.id == playlistId }, favoritePlaylists = d.favoritePlaylists - playlistId)
+    }
 }

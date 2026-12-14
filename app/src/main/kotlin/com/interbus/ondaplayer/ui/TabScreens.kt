@@ -61,6 +61,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.interbus.ondaplayer.data.HomeSort
 import com.interbus.ondaplayer.data.Library
 import com.interbus.ondaplayer.data.OndaSettings
 import com.interbus.ondaplayer.data.OndaTab
@@ -99,26 +100,44 @@ fun HomeScreen(lib: Library, user: UserData) {
     }
     var filterPath by rememberSaveable { mutableStateOf<String?>(null) }
     val filters = listOf(HomeFilter(null, "Tudo")) + folders.map { HomeFilter(it.path, it.name) }
-    val current = filters.firstOrNull { it.path == filterPath } ?: filters.first()
+    // No Início simples não há filtros: sempre tudo.
+    val current = if (look.simpleHome) filters.first() else filters.firstOrNull { it.path == filterPath } ?: filters.first()
+    val favPlaylist = user.playlists.firstOrNull { it.id in user.favoritePlaylists }
+    val favFolder = lib.folders.firstOrNull { it.path in user.favoriteFolders }
     val tracks = remember(lib, current.path) {
         if (current.path == null) lib.tracks else lib.tracks.filter { it.folderPath == current.path }
     }
-    val albums = remember(lib, current.path) {
+    val view = look.homeView
+    val sort = look.homeSort
+    val albums = remember(lib, current.path, sort) {
         val ids = tracks.mapTo(HashSet()) { it.albumId }
-        lib.albums.filter { it.id in ids }.sortedByDescending { it.dateAdded }
+        val list = lib.albums.filter { it.id in ids }
+        when (sort) {
+            HomeSort.Nome -> list.sortedBy { sortName(it.title) }
+            HomeSort.Recentes -> list.sortedByDescending { it.dateAdded }
+            HomeSort.Ano -> list.sortedByDescending { it.year }
+        }
     }
     val playingAlbum by remember { derivedStateOf { Playback.now?.albumId } }
     val land = isLandscape
-    val view = look.homeView
-    // Faixas: as mais recentes primeiro, como a parede de álbuns.
-    val trackList = remember(tracks, view) {
-        if (view == com.interbus.ondaplayer.data.HomeView.Faixas) tracks.sortedByDescending { it.dateAdded } else emptyList()
+    val trackList = remember(tracks, view, sort) {
+        if (view != com.interbus.ondaplayer.data.HomeView.Faixas) emptyList()
+        else when (sort) {
+            HomeSort.Nome -> tracks.sortedBy { sortName(it.title) }
+            HomeSort.Recentes -> tracks.sortedByDescending { it.dateAdded }
+            HomeSort.Ano -> tracks.sortedByDescending { it.year }
+        }
     }
-    val artists = remember(lib, tracks, view) {
+    val artists = remember(lib, tracks, view, sort) {
         if (view != com.interbus.ondaplayer.data.HomeView.Artistas) emptyList()
         else {
             val names = tracks.mapTo(HashSet()) { it.artist }
-            lib.artists.filter { it.name in names }
+            val list = lib.artists.filter { it.name in names }
+            when (sort) {
+                HomeSort.Nome -> list.sortedBy { sortName(it.name) }
+                HomeSort.Recentes -> list.sortedByDescending { a -> a.tracks.maxOfOrNull { it.dateAdded } ?: 0L }
+                HomeSort.Ano -> list.sortedByDescending { a -> a.tracks.maxOfOrNull { it.year } ?: 0 }
+            }
         }
     }
     val setView: (com.interbus.ondaplayer.data.HomeView) -> Unit = { v -> OndaSettings.updateAppearance { it.copy(homeView = v) } }
@@ -162,7 +181,13 @@ fun HomeScreen(lib: Library, user: UserData) {
             item(span = { GridItemSpan(maxLineSpan) }, key = "empty") { EmptyLibrary() }
             return@LazyVerticalGrid
         }
-        if (land) item(span = { GridItemSpan(maxLineSpan) }, key = "filtersLand") {
+        if (look.simpleHome && (favPlaylist != null || favFolder != null)) item(span = { GridItemSpan(maxLineSpan) }, key = "favorites") {
+            Column(Modifier.enter(1).padding(top = 14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                favPlaylist?.let { p -> FavoritePlaylistCard(p, p.trackIds.mapNotNull { lib.byId[it] }) }
+                favFolder?.let { f -> FavoriteFolderCard(f.name, f.path, f.tracks.size) }
+            }
+        }
+        if (land && !look.simpleHome) item(span = { GridItemSpan(maxLineSpan) }, key = "filtersLand") {
             // Deitado: filtros e "Tocar aleatório" na mesma linha, para sobrar altura para as capas.
             Row(Modifier.enter(1).padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 LazyRow(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -171,14 +196,12 @@ fun HomeScreen(lib: Library, user: UserData) {
                     }
                 }
                 Spacer(Modifier.width(10.dp))
-                OrganizeButton(look, setView)
-                Spacer(Modifier.width(10.dp))
                 PillButton("Tocar aleatório · ${tracks.size}", OndaIcons.Shuffle, {
                     Playback.play(tracks, shuffle = true, from = if (current.path == null) "Todas as músicas" else current.label)
                 }, background = OndaColors.Accent, content = OndaColors.AccentInk, height = 44.dp)
             }
         }
-        if (!land) item(span = { GridItemSpan(maxLineSpan) }, key = "filters") {
+        if (!land && !look.simpleHome) item(span = { GridItemSpan(maxLineSpan) }, key = "filters") {
             Column(Modifier.enter(1)) {
                 Row(Modifier.fillMaxWidth().padding(top = 14.dp), verticalAlignment = Alignment.CenterVertically) {
                     if (filters.size > 2) {
@@ -197,11 +220,20 @@ fun HomeScreen(lib: Library, user: UserData) {
                             }
                         }
                     } else Spacer(Modifier.weight(1f))
-                    OrganizeButton(look, setView)
                 }
                 ShuffleAllButton(tracks.size, Modifier.padding(top = 14.dp)) {
                     Playback.play(tracks, shuffle = true, from = if (current.path == null) "Todas as músicas" else current.label)
                 }
+            }
+        }
+        item(span = { GridItemSpan(maxLineSpan) }, key = "title") {
+            Row(Modifier.enter(1).fillMaxWidth().padding(top = if (land) 6.dp else 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(view.label, style = OndaType.Title, maxLines = 1, modifier = Modifier.weight(1f))
+                if (look.simpleHome) {
+                    CircleButton(OndaIcons.Shuffle, "Tocar aleatório", { Playback.play(tracks, shuffle = true, from = "Todas as músicas") }, size = 36.dp, iconSize = 17.dp)
+                    Spacer(Modifier.width(8.dp))
+                }
+                OrganizeButton(look, setView)
             }
         }
         when (view) {
@@ -265,9 +297,14 @@ private fun OrganizeButton(
             val views = com.interbus.ondaplayer.data.HomeView.entries
             OndaMenuLabel("Mostrar")
             OndaMenuSegments(views.map { it.label }, views.indexOf(view)) { onView(views[it]) }
-            OndaMenuLabel("Tamanho da grade")
-            val options = if (view == com.interbus.ondaplayer.data.HomeView.Faixas) listOf(1, 2, 3, 4) else listOf(2, 3, 4)
-            OndaMenuGrids(options, look.colsFor(view)) { n ->
+            OndaMenuLabel("Ordenar por")
+            OndaMenuSegments(HomeSort.entries.map { it.label }, look.homeSort.ordinal) { i ->
+                OndaSettings.updateAppearance { it.copy(homeSort = HomeSort.entries[i]) }
+            }
+            OndaMenuLabel("Visual")
+            val faixas = view == com.interbus.ondaplayer.data.HomeView.Faixas
+            val options = if (faixas) listOf(1, 2, 3, 4) else listOf(2, 3, 4)
+            OndaMenuGrids(options, look.colsFor(view), label = { n -> when (n) { 1 -> "Lista"; 2 -> "Grande"; 3 -> "Média"; else -> "Pequena" } }) { n ->
                 OndaSettings.updateAppearance {
                     when (view) {
                         com.interbus.ondaplayer.data.HomeView.Albuns -> it.copy(albumCols = n)
@@ -276,10 +313,59 @@ private fun OrganizeButton(
                     }
                 }
             }
-            if (view == com.interbus.ondaplayer.data.HomeView.Faixas) {
-                Text("1×1 é a lista; 2×2 ou mais mostra as faixas com capa.", style = OndaType.Tiny, modifier = Modifier.padding(start = 10.dp, end = 10.dp, top = 8.dp, bottom = 4.dp))
-            } else Spacer(Modifier.height(4.dp))
+            OndaMenuDivider()
+            Row(Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f).padding(end = 10.dp)) {
+                    Text("Início simples", style = OndaType.Body.copy(fontSize = 13.5.sp))
+                    Text("Favoritos no topo, sem filtros", style = OndaType.Tiny)
+                }
+                OndaSwitch(look.simpleHome, { v ->
+                    OndaSettings.updateAppearance { if (v) it.copy(simpleHome = true, homeView = com.interbus.ondaplayer.data.HomeView.Faixas) else it.copy(simpleHome = false) }
+                })
+            }
         }
+    }
+}
+
+/** Nome para ordenar de A a Z, ignorando símbolos no começo. */
+private fun sortName(s: String) = s.lowercase().trimStart('-', ' ', '"', '\'', '(')
+
+/** Início simples: a playlist favorita, em destaque. */
+@Composable
+private fun FavoritePlaylistCard(p: com.interbus.ondaplayer.data.Playlist, tracks: List<Track>) {
+    val nav = LocalNav.current
+    Row(
+        Modifier.fillMaxWidth().height(76.dp).clip(RoundedCornerShape(20.dp)).background(OndaColors.Accent)
+            .clickable(role = Role.Button, onClickLabel = "Abrir a playlist") { nav.open(Route.PlaylistR("u:${p.id}")) }
+            .padding(start = 12.dp, end = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Mosaic(tracks, Modifier.size(52.dp))
+        Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
+            Text(p.name, style = OndaType.Body.copy(color = OndaColors.AccentInk), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text("Playlist favorita · ${plural(tracks.size, "música", "músicas")}", style = OndaType.Tiny.copy(color = OndaColors.AccentInk), maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+        CircleButton(OndaIcons.Play, "Tocar playlist favorita", { if (tracks.isNotEmpty()) Playback.play(tracks, 0, from = p.name) }, background = OndaColors.AccentInk, tint = OndaColors.Accent, border = false, iconSize = 18.dp)
+    }
+}
+
+/** Início simples: a pasta favorita. */
+@Composable
+private fun FavoriteFolderCard(name: String, path: String, count: Int) {
+    val nav = LocalNav.current
+    Row(
+        Modifier.fillMaxWidth().height(76.dp).clip(RoundedCornerShape(20.dp)).background(OndaColors.Surface)
+            .border(1.dp, OndaColors.Line, RoundedCornerShape(20.dp))
+            .clickable(role = Role.Button, onClickLabel = "Abrir a pasta") { nav.open(Route.FolderR(path)) }
+            .padding(horizontal = 14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(OndaIcons.Folder, null, Modifier.size(24.dp), tint = OndaColors.AccentOnBg)
+        Column(Modifier.weight(1f).padding(horizontal = 14.dp)) {
+            Text(name, style = OndaType.Body, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text("Pasta favorita · ${plural(count, "música", "músicas")}", style = OndaType.Tiny, maxLines = 1)
+        }
+        Icon(OndaIcons.StarFilled, null, Modifier.size(18.dp), tint = OndaColors.AccentOnBg)
     }
 }
 
@@ -615,6 +701,7 @@ fun PlaylistsScreen(lib: Library, user: UserData) {
                     Text(p.name, style = OndaType.Body, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     Text("${plural(tracks.size, "música", "músicas")} · ${formatLong(tracks.sumOf { it.durationMs })}", style = OndaType.Tiny)
                 }
+                if (p.id in user.favoritePlaylists) Icon(OndaIcons.StarFilled, "Favoritada", Modifier.padding(end = 10.dp).size(18.dp), tint = OndaColors.AccentOnBg)
                 Icon(OndaIcons.ChevronRight, null, Modifier.size(18.dp), tint = OndaColors.Faint)
             }
         }

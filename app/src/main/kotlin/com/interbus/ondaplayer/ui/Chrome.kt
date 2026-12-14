@@ -1,6 +1,7 @@
 @file:OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 package com.interbus.ondaplayer.ui
 
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.foundation.basicMarquee
 import androidx.compose.animation.AnimatedVisibility
@@ -265,8 +266,18 @@ fun MiniPlayer(modifier: Modifier = Modifier, subtitle: String? = null) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Cover(n.albumId, Modifier.size(44.dp), RoundedCornerShape(12.dp), n.id ?: 0L)
                     Spacer(Modifier.width(12.dp))
-                    Column(Modifier.weight(1f)) {
-                        Text(n.title, style = OndaType.Body, maxLines = 1, overflow = TextOverflow.Clip, modifier = Modifier.basicMarquee(iterations = Int.MAX_VALUE, initialDelayMillis = 1500, repeatDelayMillis = 1500, velocity = 40.dp))
+                    Column(Modifier.weight(1f).padding(end = 8.dp)) {
+                        // Janelinha do nome rolante: respiro antes do botão e esfumado na borda direita.
+                        Box(
+                            Modifier.fillMaxWidth()
+                                .graphicsLayer { compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen }
+                                .drawWithContent {
+                                    drawContent()
+                                    drawRect(Brush.horizontalGradient(0.9f to Color.Black, 1f to Color.Transparent), blendMode = androidx.compose.ui.graphics.BlendMode.DstIn)
+                                },
+                        ) {
+                            Text(n.title, style = OndaType.Body, maxLines = 1, overflow = TextOverflow.Clip, modifier = Modifier.basicMarquee(iterations = Int.MAX_VALUE, initialDelayMillis = 2000, repeatDelayMillis = 2000, velocity = 40.dp))
+                        }
                         Text(subtitle ?: n.artist, style = OndaType.Small, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                 }

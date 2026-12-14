@@ -304,6 +304,13 @@ private fun AppearancePage() {
             }
         }
 
+        GroupLabel("Início")
+        SettingsGroup {
+            SwitchRow("Início simples", "Playlist e pasta favoritas no topo, depois as músicas", cfg.simpleHome) { v ->
+                OndaSettings.updateAppearance { if (v) it.copy(simpleHome = true, homeView = com.interbus.ondaplayer.data.HomeView.Faixas) else it.copy(simpleHome = false) }
+            }
+        }
+
         GroupLabel("Movimento e boas-vindas")
         SettingsGroup {
             SwitchRow("Animação de entrada", "Itens entrando em cascata ao abrir as telas", cfg.animations) { v ->

@@ -53,6 +53,17 @@ enum class HomeView(val key: String, val label: String) {
     }
 }
 
+/** Ordem do Início (botão "Organizar"). */
+enum class HomeSort(val key: String, val label: String) {
+    Nome("az", "A–Z"),
+    Recentes("recentes", "Recentes"),
+    Ano("ano", "Ano");
+
+    companion object {
+        fun fromKey(k: String?): HomeSort = entries.firstOrNull { it.key == k } ?: Recentes
+    }
+}
+
 /** Ajustes › Aparência. */
 data class AppearanceConfig(
     val theme: ThemeChoice = ThemeChoice.Grafite,
@@ -72,6 +83,9 @@ data class AppearanceConfig(
     val albumCols: Int = 2,
     val trackCols: Int = 1,
     val artistCols: Int = 3,
+    val homeSort: HomeSort = HomeSort.Recentes,
+    /** Início simples: playlist e pasta favoritas no topo, sem filtros. Opcional. */
+    val simpleHome: Boolean = false,
 ) {
     fun colsFor(v: HomeView): Int = when (v) {
         HomeView.Albuns -> albumCols
