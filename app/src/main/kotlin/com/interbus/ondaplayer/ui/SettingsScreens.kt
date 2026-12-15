@@ -170,7 +170,7 @@ fun SettingsHomeScreen() {
             RowDivider()
             LinkRow(OndaIcons.Upload, "Backup", "Exportar e importar .json") { nav.open(page(SettingsPageId.Backup)) }
             RowDivider()
-            LinkRow(OndaIcons.Wave, "Ver o tutorial", "As boas-vindas do Onda de novo") { OndaSettings.setOnboarded(false) }
+            LinkRow(OndaIcons.Wave, "Ver o tutorial", "As boas-vindas do Onda Player de novo") { OndaSettings.setOnboarded(false) }
             RowDivider()
             LinkRow(OndaIcons.Info, "Sobre", "Versão $version · JoojDevs") { nav.open(page(SettingsPageId.About)) }
         }
@@ -395,7 +395,7 @@ private fun LyricsPreview(cfg: LyricsConfig, modifier: Modifier = Modifier) {
         Text(
             when {
                 !cfg.synced -> "A letra aparece inteira, sem acompanhar a música."
-                karaoke -> "Quando a letra não tiver tempo por palavra, o Onda usa linha por linha."
+                karaoke -> "Quando a letra não tiver tempo por palavra, o Onda Player usa linha por linha."
                 else -> "A linha inteira acende quando começa a ser cantada."
             },
             style = OndaType.Tiny,

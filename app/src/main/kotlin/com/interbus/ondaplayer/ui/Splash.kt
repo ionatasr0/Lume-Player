@@ -64,7 +64,7 @@ fun OndaSplash(onDone: () -> Unit) {
             .graphicsLayer { alpha = fade.value }
             .background(OndaColors.Bg)
             .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { onDone() }
-            .semantics { contentDescription = "Onda" },
+            .semantics { contentDescription = "Onda Player" },
         contentAlignment = Alignment.Center,
     ) {
         Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(22.dp)) {

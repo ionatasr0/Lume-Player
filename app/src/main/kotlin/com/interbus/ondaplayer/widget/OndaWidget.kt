@@ -465,7 +465,7 @@ private fun TimeBar(now: WidgetNow, c: WidgetColors) {
 }
 
 private fun title(now: WidgetNow) = if (now.has) now.title.ifBlank { "Sem título" } else "Nada tocando"
-private fun artist(now: WidgetNow) = if (now.has) now.artist else "Toque para abrir o Onda"
+private fun artist(now: WidgetNow) = if (now.has) now.artist else "Toque para abrir o Onda Player"
 private fun font(c: WidgetColors) = if (c.retro) FontFamily.Monospace else FontFamily.SansSerif
 private fun display(c: WidgetColors) = if (c.retro) FontFamily.Serif else FontFamily.SansSerif
 
@@ -539,7 +539,7 @@ class OndaPlayerWidget : OndaBaseWidget() {
                 CoverImage(d.cover, c, 64.dp, 16.dp)
                 Spacer(GlanceModifier.width(12.dp))
                 Column(GlanceModifier.defaultWeight()) {
-                    Txt(if (d.now.playing) "TOCANDO" else "ONDA", c.accent, 10, bold = true, family = font(c))
+                    Txt(if (d.now.playing) "TOCANDO" else "ONDA PLAYER", c.accent, 10, bold = true, family = font(c))
                     Txt(title(d.now), c.text, 16, bold = true, family = display(c))
                     Txt(artist(d.now), c.muted, 12, family = font(c))
                 }

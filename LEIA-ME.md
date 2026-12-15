@@ -1,6 +1,6 @@
-# Onda — recomeço (branch `novo-onda`)
+# Onda Player — recomeço (branch `novo-onda`)
 
-O Onda recomeçou do zero: **100% Kotlin**, interface em **Jetpack Compose** e reprodução com **Media3**.
+O Onda Player recomeçou do zero: **100% Kotlin**, interface em **Jetpack Compose** e reprodução com **Media3**.
 Nada de JavaScript, WebView ou Java. O CI recusa qualquer arquivo `.java`, `.js`, `.html` ou `.css`.
 
 ## Visual novo (branch `newonda`)
@@ -57,3 +57,6 @@ Localmente: `./gradlew :app:assembleDebug` (precisa do Android SDK 36).
 - **Menu ⋮ das músicas:** *Editar informações* (nome do arquivo, título, artista, álbum e capa), *Ocultar* (com Desfazer; a lista fica em *Ajustes › Pastas e biblioteca*) e *Excluir do aparelho* (com confirmação). Editar grava nas etiquetas de MP3, FLAC, M4A e OGG e confere que o áudio ficou idêntico antes de salvar; nos outros formatos só o nome muda. Excluir e editar pedem a confirmação do Android 11+.
 - **Onda Labs:** quatro partes (Equalizador, Efeitos, Fone e palco, Reprodução) e o cartão *Ligado agora*, com *Desligar efeitos*.
 - **Instalar por cima:** mesmo `applicationId` (`com.interbus.ondaplayer`), mesma assinatura (`signing/onda-test.keystore`) e o mesmo `versionCode` da main.
+- **Equalizações salvas:** *Salvar esta EQ* no equalizador de 10 bandas e no Modo Pro, com *Renomear* e *Apagar*.
+- **Perfil do fone:** o neutro do app é a curva **JM-1** (antes, Harman).
+- **Nome oficial:** **Onda Player** (ícone, widgets, textos do app).

@@ -115,7 +115,7 @@ fun LyricsPanel(track: Track?, isPlaying: Boolean, modifier: Modifier = Modifier
             title = { Text("Letras animadas online?", style = PlayerType.CardTitle) },
             text = {
                 Text(
-                    "O Onda pode buscar letras animadas na internet (Better Lyrics e LRCLIB) sempre que possível, enviando o nome da música, artista, álbum e duração. Dá para mudar em Ajustes › Rede e privacidade.",
+                    "O Onda Player pode buscar letras animadas na internet (Better Lyrics e LRCLIB) sempre que possível, enviando o nome da música, artista, álbum e duração. Dá para mudar em Ajustes › Rede e privacidade.",
                     style = PlayerType.Small.copy(color = PlayerInk.on(0.8f)),
                 )
             },
@@ -255,9 +255,9 @@ private fun NoLyrics(
         Text("Sem letra para esta música", style = PlayerType.CardTitle, textAlign = TextAlign.Center)
         Text(
             when {
-                askOnline -> "O Onda pode buscar a letra online (Better Lyrics e LRCLIB). Para isso, permita o acesso à rede — só as letras usam a internet."
+                askOnline -> "O Onda Player pode buscar a letra online (Better Lyrics e LRCLIB). Para isso, permita o acesso à rede — só as letras usam a internet."
                 cfg.useOnline -> "Não achamos a letra no aparelho nem online. Coloque um .lrc com o mesmo nome ao lado da música, ou escolha o arquivo."
-                canAuthorize -> "O Onda procura um .lrc com o mesmo nome ao lado da música e a letra embutida no arquivo. " +
+                canAuthorize -> "O Onda Player procura um .lrc com o mesmo nome ao lado da música e a letra embutida no arquivo. " +
                     "Para ler os .lrc, autorize a pasta das suas músicas uma vez."
                 else -> "Coloque um .lrc com o mesmo nome ao lado da música, ou escolha o arquivo."
             },

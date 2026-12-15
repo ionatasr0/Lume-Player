@@ -39,7 +39,7 @@ object TrackFiles {
     /** Excluir e editar pelo Onda precisam do aviso de permissão do Android 11 ou mais novo. */
     val supported: Boolean get() = Build.VERSION.SDK_INT >= Build.VERSION_CODES.R
 
-    const val NEEDS_ANDROID_11 = "Isso precisa do Android 11 ou mais novo: nas versões antigas o Onda não tem permissão para mudar arquivos."
+    const val NEEDS_ANDROID_11 = "Isso precisa do Android 11 ou mais novo: nas versões antigas o Onda Player não tem permissão para mudar arquivos."
 
     fun writeRequest(context: Context, track: Track): IntentSender? =
         if (!supported) null
@@ -118,7 +118,7 @@ object TrackFiles {
                 val back = runCatching { TagEditor.read(edited) }.getOrNull()
                 if (back != fields) return@withContext Outcome.Failed("As etiquetas não ficaram como pedido. Nada foi mudado.")
                 val sameAudio = runCatching { audioDigest(original) == audioDigest(edited) }.getOrDefault(false)
-                if (!sameAudio) return@withContext Outcome.Failed("Gravar mudaria o áudio deste arquivo, então o Onda não salvou. Nada foi mudado.")
+                if (!sameAudio) return@withContext Outcome.Failed("Gravar mudaria o áudio deste arquivo, então o Onda Player não salvou. Nada foi mudado.")
 
                 // De volta ao arquivo de verdade, conferindo byte a byte. Falhou: restaura o original.
                 val wanted = digest(edited.inputStream())

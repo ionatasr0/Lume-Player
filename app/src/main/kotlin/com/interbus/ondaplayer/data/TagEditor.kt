@@ -54,12 +54,12 @@ object TagEditor {
      */
     fun unsupportedReason(name: String): String? = when (extension(name)) {
         in writable -> null
-        "wma" -> "WMA: o Onda ainda não grava etiquetas nesse formato sem risco de estragar o arquivo."
-        "ape" -> "APE: esse formato não tem um jeito seguro de gravar etiquetas pelo Onda."
-        "wav" -> "WAV: as etiquetas nesse formato quase não são lidas pelos players, então o Onda não mexe."
-        "opus" -> "Opus: o Onda ainda não grava etiquetas nesse formato."
+        "wma" -> "WMA: o Onda Player ainda não grava etiquetas nesse formato sem risco de estragar o arquivo."
+        "ape" -> "APE: esse formato não tem um jeito seguro de gravar etiquetas pelo Onda Player."
+        "wav" -> "WAV: as etiquetas nesse formato quase não são lidas pelos players, então o Onda Player não mexe."
+        "opus" -> "Opus: o Onda Player ainda não grava etiquetas nesse formato."
         "aac" -> "AAC solto (.aac) não guarda etiquetas. Em .m4a dá."
-        else -> "Esse formato não permite editar as etiquetas pelo Onda."
+        else -> "Esse formato não permite editar as etiquetas pelo Onda Player."
     }
 
     fun read(file: File): Fields {
