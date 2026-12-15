@@ -268,7 +268,6 @@ fun OndaApp(onRequestPermission: () -> Unit) {
                                 Route.LyricsSettings -> LyricsSettingsScreen()
                                 is Route.SettingsPage -> SettingsPageScreen(key.page)
                                 Route.Search -> SearchScreen(lib)
-                                else -> Unit
                             }
                         }
                     }

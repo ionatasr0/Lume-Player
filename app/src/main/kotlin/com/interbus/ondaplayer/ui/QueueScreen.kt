@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -86,7 +87,7 @@ fun QueueScreen(lib: Library?, onClose: () -> Unit) {
             )
             val cardScale by androidx.compose.animation.core.animateFloatAsState(if (dropHot) 1.02f else 1f, label = "nowScale")
             Row(
-                Modifier.fillMaxWidth().height(88.dp)
+                Modifier.fillMaxWidth().heightIn(min = 88.dp)
                     .graphicsLayer { scaleX = cardScale; scaleY = cardScale }
                     .clip(RoundedCornerShape(24.dp)).background(cardBg)
                     .border(1.dp, cardLine, RoundedCornerShape(24.dp))
@@ -96,8 +97,9 @@ fun QueueScreen(lib: Library?, onClose: () -> Unit) {
                 Cover(now.albumId, Modifier.size(62.dp), RoundedCornerShape(16.dp), now.id ?: 0L)
                 Column(Modifier.weight(1f).padding(start = 14.dp)) {
                     Text(
-                        when { dropHot -> "SOLTE PRA TOCAR AGORA"; dragging -> "ARRASTE PRA CÁ PRA TOCAR"; else -> "TOCANDO AGORA" },
+                        when { dropHot -> "SOLTE PARA TOCAR AGORA"; dragging -> "ARRASTE ATÉ AQUI"; else -> "TOCANDO AGORA" },
                         style = PlayerType.Label.copy(fontSize = PlayerType.Tiny.fontSize * 0.92f, color = if (dropHot || !dragging) DarkColors.Accent else PlayerInk.on(0.78f)),
+                        maxLines = 1, overflow = TextOverflow.Ellipsis,
                     )
                     Text(now.title, style = PlayerType.CardTitle, maxLines = 2, overflow = TextOverflow.Ellipsis)
                     Text(now.artist, style = PlayerType.Small.copy(color = PlayerInk.on(0.78f)), maxLines = 1, overflow = TextOverflow.Ellipsis)

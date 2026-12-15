@@ -683,7 +683,7 @@ class OndaShuffleWidget : OndaBaseWidget() {
             Spacer(GlanceModifier.defaultWeight())
             Txt("Tocar", c.ink, 13, family = font(c))
             Txt("aleatório", c.ink, 18, bold = true, family = display(c))
-            if (d.stats.library > 0) Txt("${d.stats.library} músicas", c.ink, 11, family = font(c))
+            if (d.stats.library > 0) Txt(com.interbus.ondaplayer.ui.plural(d.stats.library, "música", "músicas"), c.ink, 11, family = font(c))
         }
     }
 }

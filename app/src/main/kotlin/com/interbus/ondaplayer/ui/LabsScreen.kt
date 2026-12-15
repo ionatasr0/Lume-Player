@@ -431,7 +431,8 @@ private fun PlaybackSection(cfg: LabsConfig) {
         }
         if (cfg.fadeOut) {
             ChipFlow(Modifier.padding(bottom = 12.dp)) {
-                listOf(3, 6, 10).forEach { s ->
+                // As mesmas durações de Ajustes › Reprodução.
+                listOf(3, 6, 10, 12).forEach { s ->
                     Chip("$s s", cfg.fadeSeconds == s) { OndaSettings.updateLabs { it.copy(fadeSeconds = s) } }
                 }
             }

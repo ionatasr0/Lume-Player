@@ -202,7 +202,7 @@ private fun LabSwitch(checked: Boolean, onChange: (Boolean) -> Unit) {
             .clickable(role = Role.Switch) { onChange(!checked) },
     ) {
         Box(
-            Modifier.padding(top = 4.dp).offset(x = knob).size(24.dp).clip(CircleShape)
+            Modifier.padding(top = 4.dp).offset { androidx.compose.ui.unit.IntOffset(knob.roundToPx(), 0) }.size(24.dp).clip(CircleShape)
                 .background(if (checked) DarkColors.AccentInk else if (PlayerInk.retro) RetroInk.Cream else Color.White),
         )
     }

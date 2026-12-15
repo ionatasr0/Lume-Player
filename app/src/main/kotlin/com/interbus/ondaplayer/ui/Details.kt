@@ -96,6 +96,7 @@ fun FolderDetail(lib: Library, user: UserData, path: String) {
 fun PlaylistDetail(lib: Library, user: UserData, key: String) {
     val nav = LocalNav.current
     var renaming by remember { mutableStateOf(false) }
+    var confirmDelete by remember { mutableStateOf(false) }
     if (key.startsWith("u:")) {
         val id = key.removePrefix("u:").toLongOrNull()
         val p = user.playlists.firstOrNull { it.id == id } ?: return MissingScreen()
@@ -114,10 +115,8 @@ fun PlaylistDetail(lib: Library, user: UserData, key: String) {
                 (if (p.id in user.favoritePlaylists) "Tirar dos favoritos" else "Favoritar playlist") to { UserStore.toggleFavoritePlaylist(p.id) },
                 "Editar playlist" to { nav.open(Route.PlaylistEdit(p.id)) },
                 "Renomear" to { renaming = true },
-                "Apagar playlist" to {
-                    UserStore.deletePlaylist(p.id)
-                    nav.back()
-                },
+                // Antes apagava num toque, sem volta.
+                "Apagar playlist" to { confirmDelete = true },
             ),
             trackExtraMenu = { t -> listOf("Remover da playlist" to { UserStore.removeFromPlaylist(p.id, t.id) }) },
             emptyText = "Playlist vazia. Use o menu ⋮ de qualquer música para adicionar.",
@@ -126,6 +125,22 @@ fun PlaylistDetail(lib: Library, user: UserData, key: String) {
             UserStore.renamePlaylist(p.id, it)
             renaming = false
         }
+        if (confirmDelete) androidx.compose.material3.AlertDialog(
+            onDismissRequest = { confirmDelete = false },
+            containerColor = OndaColors.Surface2,
+            title = { Text("Apagar \"${p.name}\"?", style = OndaType.CardTitle, maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) },
+            text = { Text("Só a playlist some. As músicas continuam no aparelho e no Onda.", style = OndaType.Small) },
+            confirmButton = {
+                androidx.compose.material3.TextButton(onClick = {
+                    confirmDelete = false
+                    UserStore.deletePlaylist(p.id)
+                    nav.back()
+                }) { Text("Apagar", style = OndaType.Button.copy(color = DangerRed)) }
+            },
+            dismissButton = {
+                androidx.compose.material3.TextButton(onClick = { confirmDelete = false }) { Text("Cancelar", style = OndaType.Button) }
+            },
+        )
     } else {
         val s = remember(lib, user, key) { smartLists(lib, user).firstOrNull { it.key == key } } ?: return MissingScreen()
         val first = s.tracks.firstOrNull()

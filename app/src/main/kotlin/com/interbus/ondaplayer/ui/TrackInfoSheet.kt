@@ -247,7 +247,7 @@ fun TrackInfoSheet(track: Track, onDismiss: () -> Unit) {
                     DetailRow("Tipo", track.mimeType)
                     DetailRow("Caminho", track.dataPath)
                     if (track.dateAdded > 0) DetailRow("Adicionada em", DateFormat.getDateInstance().format(Date(track.dateAdded * 1000)))
-                    DetailRow("Tocou", "${com.interbus.ondaplayer.data.UserStore.data.value.playCounts[track.id] ?: 0} vezes")
+                    DetailRow("Tocou", plural(com.interbus.ondaplayer.data.UserStore.data.value.playCounts[track.id] ?: 0, "vez", "vezes"))
                 }
             }
 
@@ -276,7 +276,7 @@ private fun InfoTile(label: String, value: String, modifier: Modifier, bg: Color
         verticalArrangement = Arrangement.SpaceBetween,
     ) {
         Text(label, style = OndaType.Small.copy(color = soft))
-        Text(value, style = OndaType.CardTitle.copy(fontSize = 18.sp, color = text), maxLines = 1)
+        Text(value, style = OndaType.CardTitle.copy(fontSize = 17.sp, color = text), maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 

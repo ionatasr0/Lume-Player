@@ -179,6 +179,25 @@ object Playback {
         c.addMediaItem(c.currentMediaItemIndex + 1, track.toMediaItem())
     }
 
+    /**
+     * Várias músicas logo depois da atual, na ordem da lista, num pedido só. Com a fila vazia,
+     * toca a lista do começo (antes a última música tocava primeiro e o resto vinha depois).
+     */
+    fun playNextAll(tracks: List<Track>) {
+        val c = controller ?: return
+        if (tracks.isEmpty()) return
+        if (c.mediaItemCount == 0) return play(tracks)
+        c.addMediaItems(c.currentMediaItemIndex + 1, tracks.map { it.toMediaItem() })
+    }
+
+    /** Várias músicas no fim da fila, num pedido só. */
+    fun addAllToQueue(tracks: List<Track>) {
+        val c = controller ?: return
+        if (tracks.isEmpty()) return
+        if (c.mediaItemCount == 0) return play(tracks)
+        c.addMediaItems(tracks.map { it.toMediaItem() })
+    }
+
     fun addToQueue(track: Track) {
         val c = controller ?: return
         if (c.mediaItemCount == 0) return play(listOf(track))

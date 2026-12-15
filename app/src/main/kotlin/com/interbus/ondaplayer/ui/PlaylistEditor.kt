@@ -93,16 +93,29 @@ fun PlaylistEditorScreen(lib: Library, user: UserData, id: Long) {
     var dragDy by remember { mutableFloatStateOf(0f) }
 
     val land = isLandscape
+    var confirmDelete by remember { mutableStateOf(false) }
+    if (confirmDelete && existing != null) androidx.compose.material3.AlertDialog(
+        onDismissRequest = { confirmDelete = false },
+        containerColor = OndaColors.Surface2,
+        title = { Text("Apagar \"${existing.name}\"?", style = OndaType.CardTitle, maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) },
+        text = { Text("Só a playlist some. As músicas continuam no aparelho e no Onda.", style = OndaType.Small) },
+        confirmButton = {
+            androidx.compose.material3.TextButton(onClick = {
+                confirmDelete = false
+                UserStore.deletePlaylist(existing.id)
+                nav.back(); nav.back()
+            }) { Text("Apagar", style = OndaType.Button.copy(color = DangerRed)) }
+        },
+        dismissButton = { androidx.compose.material3.TextButton(onClick = { confirmDelete = false }) { Text("Cancelar", style = OndaType.Button) } },
+    )
     val editorHead: @Composable () -> Unit = {
                 BackHeader(if (existing == null) "Nova playlist" else "Editar playlist", nav.back) {
                     if (existing != null) {
                         Text(
                             "Apagar",
-                            style = OndaType.Button.copy(color = OndaColors.AccentOnBg),
-                            modifier = Modifier.clip(RoundedCornerShape(12.dp)).clickable {
-                                UserStore.deletePlaylist(existing.id)
-                                nav.back(); nav.back()
-                            }.padding(horizontal = 10.dp, vertical = 8.dp),
+                            style = OndaType.Button.copy(color = DangerRed),
+                            modifier = Modifier.clip(RoundedCornerShape(12.dp)).clickable { confirmDelete = true }
+                                .padding(horizontal = 10.dp, vertical = 8.dp),
                         )
                     }
                 }

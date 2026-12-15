@@ -50,6 +50,7 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.interbus.ondaplayer.data.Backup
 import com.interbus.ondaplayer.data.BlurLevel
@@ -129,8 +130,13 @@ private fun InfoRow(title: String, value: String) {
         Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(horizontal = 16.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(title, style = OndaType.Body, modifier = Modifier.weight(1f).padding(end = 12.dp))
-        Text(value, style = OndaType.Small.copy(color = OndaColors.Soft))
+        // O valor fica com no máximo 60% da linha e quebra em até duas linhas: um valor comprido
+        // ("Motor Onda · FLAC · 24 bits · 44,1 kHz") não espreme mais o título letra por letra.
+        Text(title, style = OndaType.Body, modifier = Modifier.weight(0.4f).padding(end = 12.dp))
+        Text(
+            value, style = OndaType.Small.copy(color = OndaColors.Soft), maxLines = 2, overflow = TextOverflow.Ellipsis,
+            textAlign = androidx.compose.ui.text.style.TextAlign.End, modifier = Modifier.weight(0.6f, fill = false),
+        )
     }
 }
 
@@ -141,7 +147,8 @@ private fun ActionRow(title: String, subtitle: String?, accent: Boolean = false,
             .padding(horizontal = 16.dp, vertical = 12.dp),
     ) {
         val alpha = if (enabled) 1f else 0.45f
-        Text(title, style = OndaType.Body.copy(color = (if (accent) OndaColors.Accent else OndaColors.Text).copy(alpha = alpha)))
+        // AccentOnBg: no tema Claro o verde de preenchimento sumia no cartão branco.
+        Text(title, style = OndaType.Body.copy(color = (if (accent) OndaColors.AccentOnBg else OndaColors.Text).copy(alpha = alpha)))
         if (subtitle != null) Text(subtitle, style = OndaType.Tiny.copy(color = OndaColors.Muted.copy(alpha = alpha)))
     }
 }
@@ -443,9 +450,9 @@ private fun AudioLabPage() {
         )
         GroupLabel("Agora")
         SettingsGroup {
-            InfoRow("Equalizador", if (labs.eqEnabled) labs.preset else "Desligado")
+            InfoRow("Equalizador", if (labs.proEq) "Modo Pro (32 bandas)" else if (labs.eqEnabled) labs.preset else "Desligado")
             RowDivider()
-            InfoRow("Graves", if (labs.bass > 0) "+${labs.bass / 100}" else "Sem reforço")
+            InfoRow("Graves", if (labs.bass > 0) "${labs.bass / 10}%" else "Sem reforço")
         }
         GroupLabel("Ao abrir o app")
         ChoiceChips(listOf(false, true), cfg.labsStartFlat, { if (it) "Sempre Plano" else "Último preset" }) { flat ->
@@ -773,7 +780,7 @@ private val faq = listOf(
     "O Onda usa internet?" to "Só se você ligar \"Permitir acesso à rede\" em Rede e privacidade, e só para buscar letras. Sem rede, tudo funciona, menos as letras online.",
     "Por que uma música não aparece?" to "Veja Pastas e biblioteca: áudios com menos de 30 segundos, áudios do WhatsApp, pastas ignoradas, faixas ocultas e pastas do Vault trancado ficam escondidos.",
     "Editar a música mexe no som?" to "Não. Título, artista, álbum e capa são gravados nas etiquetas do arquivo, e o Onda confere que o áudio ficou idêntico antes de salvar. Dá para editar MP3, FLAC, M4A e OGG; nos outros formatos só o nome do arquivo muda.",
-    "O FLAC toca em alta resolução?" to "Com \"Alta resolução para FLAC\" ligado em Qualidade de áudio, o motor do Onda entrega 24 bits ao Android. O Android ainda pode converter a taxa para a do aparelho.",
+    "O FLAC toca em alta resolução?" to "Com \"Usar o motor do Onda\" ligado em Qualidade de áudio, o FLAC de 24 bits chega ao Android em float de 32 bits, sem perder resolução. O Android ainda pode converter a taxa para a do aparelho.",
     "Por que a letra não vai palavra por palavra?" to "O Onda procura primeiro a letra cantada, com o tempo de cada palavra (Better Lyrics). Quando a música não tem essa versão, a letra vai linha por linha. Também vale palavra por palavra quando o arquivo .lrc ou .ttml tem o tempo de cada palavra.",
 )
 
@@ -855,7 +862,11 @@ private fun AboutPage() {
 
         GroupLabel("Licenças")
         SettingsGroup {
-            InfoRow("Inter e Inter Tight", "SIL Open Font License 1.1")
+            InfoRow("Bricolage Grotesque, Sora, Inter, Shrikhand e Space Mono", "SIL Open Font License 1.1")
+            RowDivider()
+            InfoRow("FFmpeg (WMA e APE)", "LGPL 2.1 ou mais nova")
+            RowDivider()
+            InfoRow("Medições de fones (AutoEq)", "MIT")
             RowDivider()
             InfoRow("AndroidX e Media3", "Apache 2.0")
             RowDivider()

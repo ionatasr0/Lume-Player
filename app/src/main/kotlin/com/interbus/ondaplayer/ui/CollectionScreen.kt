@@ -250,11 +250,11 @@ private fun QueueAllMenu(tracks: List<Track>) {
         OndaMenu(open, { open = false }) {
             OndaMenuItem("Tocar tudo a seguir", OndaIcons.PlayNext, {
                 open = false
-                tracks.asReversed().forEach { Playback.playNext(it) }
+                Playback.playNextAll(tracks)
             })
             OndaMenuItem("Adicionar tudo à fila", OndaIcons.AddQueue, {
                 open = false
-                tracks.forEach { Playback.addToQueue(it) }
+                Playback.addAllToQueue(tracks)
             })
         }
     }
