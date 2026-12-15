@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -65,8 +66,8 @@ fun HeadphoneCard(cfg: LabsConfig) {
 
     Card(Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 14.dp)) {
         Column {
-            Text("Perfil do fone", style = OndaType.Body.copy(fontSize = OndaType.CardTitle.fontSize))
-            Text("Corrige o seu fone para o som neutro ou faz ele soar como outro. Mais de 6 mil modelos.", style = OndaType.Tiny)
+            Text("Perfil do fone", style = OndaType.CardTitle)
+            Text("Corrige o seu fone para o som neutro ou faz ele soar como outro. Mais de 6 mil modelos.", style = OndaType.Tiny, modifier = Modifier.padding(top = 2.dp))
             PickRow("Meu fone", mine?.let { "${it.label} · ${HeadphoneDb.typeLabel(it.type)}" } ?: "Escolher") { picking = "mine" }
             if (mine?.typical == true) {
                 Text("O seu modelo não foi medido: usando a média dos ${HeadphoneDb.typeLabel(mine.type).lowercase()} medidos. O resultado é aproximado.", style = OndaType.Tiny, modifier = Modifier.padding(top = 4.dp))
@@ -85,7 +86,7 @@ fun HeadphoneCard(cfg: LabsConfig) {
                         OndaSettings.updateLabs { it.copy(hpMine = "", hpTarget = "", proEq = false, proGains = List(32) { 0f }) }
                     }
                 }
-                Text("A curva vai para o Modo Pro, logo abaixo. Dá para retocar à mão.", style = OndaType.Tiny, modifier = Modifier.padding(top = 8.dp))
+                Text("A curva vai para o Modo Pro, na parte Equalizador, onde dá para retocar à mão.", style = OndaType.Tiny, modifier = Modifier.padding(top = 8.dp))
             }
             Text("Medições: projeto AutoEq (licença MIT).", style = OndaType.Tiny, modifier = Modifier.padding(top = 8.dp))
         }
@@ -111,11 +112,19 @@ private fun PickRow(title: String, value: String, enabled: Boolean = true, onCli
             .clickable(enabled = enabled, role = Role.Button, onClick = onClick).padding(horizontal = 14.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Column(Modifier.weight(1f)) {
+        Column(Modifier.weight(1f).padding(end = 10.dp)) {
             Text(title, style = OndaType.Tiny)
-            Text(value, style = OndaType.Body.copy(color = if (enabled) OndaColors.Text else OndaColors.Muted), maxLines = 1)
+            Text(
+                value, style = OndaType.Body.copy(color = if (enabled) OndaColors.Text else OndaColors.Muted),
+                maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+            )
         }
-        Text(if (enabled) "Trocar" else "Escolha o seu antes", style = OndaType.Tiny.copy(color = if (enabled) OndaColors.AccentOnBg else OndaColors.Muted))
+        Text(
+            if (enabled) "Trocar" else "Escolha o seu antes",
+            style = OndaType.Tiny.copy(color = if (enabled) OndaColors.AccentOnBg else OndaColors.Muted),
+            textAlign = androidx.compose.ui.text.style.TextAlign.End,
+            modifier = Modifier.widthIn(max = 96.dp),
+        )
     }
 }
 
