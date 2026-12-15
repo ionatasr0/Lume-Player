@@ -8,7 +8,8 @@ import kotlinx.coroutines.withContext
 /**
  * Banco de fones do Onda, montado a partir do projeto AutoEq de Jaakko Pasanen (licença MIT,
  * texto em assets/AUTOEQ_LICENSE.txt), guardado em assets/fones.bin (gzip). Cada linha: nome|tipo|fonte da medição|48 valores em
- * décimos de dB da correção até o som neutro (curva Harman). Fica dentro do app: funciona sem internet.
+ * décimos de dB da correção até a curva Harman (o neutro do app, a JM-1, sai disso em HeadphoneFit).
+ * Fica dentro do app: funciona sem internet.
  */
 object HeadphoneDb {
     class Entry(val name: String, val type: String, val source: String, val curve: FloatArray) {

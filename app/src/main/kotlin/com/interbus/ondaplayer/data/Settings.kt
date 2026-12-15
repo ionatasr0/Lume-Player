@@ -97,7 +97,13 @@ data class LabsConfig(
     val hpMine: String = "",
     val hpTarget: String = "",
     val hpAmount: Int = 100,
+    /** Neutro usado na última vez que a curva do fone foi calculada: "jm1" (atual) ou "harman" (antigo). */
+    val hpNeutral: String = HP_NEUTRAL_JM1,
 ) {
+    companion object {
+        const val HP_NEUTRAL_JM1 = "jm1"
+    }
+
     /** Ganho em dB numa frequência qualquer, interpolado em escala logarítmica. */
     fun gainAt(hz: Float): Float {
         val refs = EqPresets.frequencies
@@ -307,6 +313,9 @@ object OndaSettings {
             hpMine = prefs.getString("hp_mine", "") ?: "",
             hpTarget = prefs.getString("hp_target", "") ?: "",
             hpAmount = prefs.getInt("hp_amount", 100),
+            // Perfis feitos antes da JM-1 não têm a chave: continuam como estavam até a pessoa atualizar.
+            hpNeutral = prefs.getString("hp_neutral", null)
+                ?: if (prefs.getString("hp_mine", "").isNullOrBlank()) LabsConfig.HP_NEUTRAL_JM1 else "harman",
         )
         // Ordem salva (abas que não existem mais são ignoradas) + as abas novas no fim.
         val saved = prefs.getString("tabs_order", null)?.split(',')?.mapNotNull { OndaTab.fromKey(it) }?.distinct().orEmpty()
@@ -479,6 +488,7 @@ object OndaSettings {
             .putString("hp_mine", next.hpMine)
             .putString("hp_target", next.hpTarget)
             .putInt("hp_amount", next.hpAmount)
+            .putString("hp_neutral", next.hpNeutral)
             .apply()
     }
 

@@ -11,9 +11,9 @@ import kotlin.math.sqrt
 /**
  * As contas dos perfis de fone, sem nada de Android (dá para testar fora do app).
  *
- * Cada fone do banco traz a correção do AutoEq até o som neutro (curva Harman), em 48 pontos de
- * 20 Hz a 20 kHz. Daí:
- * - "Meu fone" sozinho: aplica a correção dele (o fone fica neutro).
+ * Cada fone do banco traz a correção do AutoEq até a curva Harman, em 48 pontos de 20 Hz a 20 kHz.
+ * O neutro do Onda Player é a curva JM-1: [JM1_FROM_HARMAN] leva da Harman até ela. Daí:
+ * - "Meu fone" sozinho: aplica a correção dele mais a diferença Harman → JM-1 (o fone fica neutro).
  * - "Soar como B": aplica correção(meu) − correção(B). O meu fone perde o jeito dele e ganha o do B.
  *   Isso vale até entre tipos diferentes (in-ear e over-ear), porque cada correção já é relativa ao
  *   neutro do próprio tipo.
@@ -29,9 +29,32 @@ object HeadphoneFit {
     private const val Q = 4.3
     private const val RATE = 48000.0
 
-    /** Curva a aplicar, em dB nos 48 pontos, já com a intensidade (0 a 1) e centrada em 0 dB nos médios. */
+    /**
+     * JM-1 menos Harman, em dB nos 48 pontos, centrado em 0 dB entre 300 Hz e 3 kHz.
+     *
+     * Feito com os alvos do AutoEq como o próprio AutoEq usa: "JM-1 with Harman treble filter" com
+     * reforço de grave de 6,5 dB (prateleira em 105 Hz, Q 0,7) e "Harman in-ear 2019 without bass"
+     * com 9,5 dB na mesma prateleira. Na prática: uns 5 dB a menos de grave profundo, médios quase
+     * iguais, um pouco menos entre 4 e 6 kHz e mais agudo de 8 kHz para cima (limitado a +6 dB, onde
+     * as medições já são pouco confiáveis).
+     *
+     * A JM-1 foi feita para in-ear; nos over-ears e earbuds vale a mesma diferença em relação à
+     * Harman de cada tipo.
+     */
+    val JM1_FROM_HARMAN = floatArrayOf(
+        -5.0f, -5.0f, -5.1f, -5.1f, -5.0f, -4.8f, -4.4f, -3.9f, -3.5f, -3.1f, -2.8f, -2.5f,
+        -2.3f, -2.0f, -1.7f, -1.3f, -0.8f, -0.5f, -0.3f, -0.1f, 0.0f, 0.1f, 0.3f, 0.5f,
+        0.6f, 0.6f, 0.4f, 0.4f, 0.3f, 0.0f, -0.2f, -0.6f, -0.7f, -0.8f, -0.8f, -0.9f,
+        -1.6f, -2.3f, -2.5f, -2.2f, -0.8f, 0.9f, 1.9f, 2.7f, 3.8f, 5.2f, 6.0f, 6.0f,
+    )
+
+    /**
+     * Curva a aplicar, em dB nos 48 pontos, já com a intensidade (0 a 1) e centrada em 0 dB nos médios.
+     * Sem [target] o alvo é o neutro (JM-1). Com [target] ("soar como"), a diferença entre os dois
+     * fones é a mesma em qualquer alvo, então o neutro nem entra na conta.
+     */
     fun curve(mine: FloatArray, target: FloatArray?, amount: Float): FloatArray {
-        val c = FloatArray(POINTS) { mine[it] - (target?.get(it) ?: 0f) }
+        val c = FloatArray(POINTS) { mine[it] - (target?.get(it) ?: -JM1_FROM_HARMAN[it]) }
         // Só a forma importa: zera a média entre 300 Hz e 3 kHz, para o volume não pular.
         var sum = 0f; var n = 0
         for (i in 0 until POINTS) if (pointHz[i] in 300.0..3000.0) { sum += c[i]; n++ }

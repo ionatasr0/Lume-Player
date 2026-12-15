@@ -60,7 +60,12 @@ fun HeadphoneCard(cfg: LabsConfig) {
         val t = HeadphoneDb.find(all, targetKey)
         scope.launch {
             val g = HeadphoneDb.gains(m, t, amountPct)
-            OndaSettings.updateLabs { it.copy(hpMine = mineKey, hpTarget = targetKey, hpAmount = amountPct, proEq = true, proGains = g) }
+            OndaSettings.updateLabs {
+                it.copy(
+                    hpMine = mineKey, hpTarget = targetKey, hpAmount = amountPct, proEq = true, proGains = g,
+                    hpNeutral = LabsConfig.HP_NEUTRAL_JM1,
+                )
+            }
         }
     }
 
@@ -72,7 +77,18 @@ fun HeadphoneCard(cfg: LabsConfig) {
             if (mine?.typical == true) {
                 Text("O seu modelo não foi medido: usando a média dos ${HeadphoneDb.typeLabel(mine.type).lowercase()} medidos. O resultado é aproximado.", style = OndaType.Tiny, modifier = Modifier.padding(top = 4.dp))
             }
-            PickRow("Soar como", target?.let { "${it.label} · ${HeadphoneDb.typeLabel(it.type)}" } ?: "Neutro (curva Harman)", enabled = mine != null) { picking = "target" }
+            if (mine != null && target == null && cfg.hpNeutral != LabsConfig.HP_NEUTRAL_JM1) {
+                // Curva calculada com o neutro antigo: não troca sozinha (pode ter retoques à mão no Modo Pro).
+                Column(
+                    Modifier.fillMaxWidth().padding(top = 10.dp).clip(RoundedCornerShape(14.dp)).background(OndaColors.Surface2).padding(12.dp),
+                ) {
+                    Text("O neutro do Onda Player agora é a curva JM-1. A curva do seu fone ainda está na Harman.", style = OndaType.Small.copy(color = OndaColors.Text))
+                    Row(Modifier.padding(top = 8.dp)) {
+                        Chip("Atualizar para JM-1", true) { apply(cfg.hpMine, "", cfg.hpAmount) }
+                    }
+                }
+            }
+            PickRow("Soar como", target?.let { "${it.label} · ${HeadphoneDb.typeLabel(it.type)}" } ?: "Neutro (curva JM-1)", enabled = mine != null) { picking = "target" }
             if (mine != null) {
                 Text("Intensidade · ${(amount * 100).roundToInt()}%", style = OndaType.Body, modifier = Modifier.padding(top = 12.dp))
                 Slider(
@@ -142,7 +158,7 @@ private fun HeadphonePicker(all: List<HeadphoneDb.Entry>, forMine: Boolean, onPi
                 LazyColumn(Modifier.heightIn(max = 420.dp).padding(top = 8.dp)) {
                     if (query.isBlank()) {
                         val extras = if (forMine) all.filter { it.typical } else emptyList()
-                        if (!forMine) item { PickerItem("Neutro (curva Harman)", "O som de referência, sem a cara de nenhum fone") { onPick("") } }
+                        if (!forMine) item { PickerItem("Neutro (curva JM-1)", "O som de referência do Onda Player, sem a cara de nenhum fone") { onPick("") } }
                         items(extras) { e -> PickerItem("Não achei o meu: ${e.label.lowercase()}", "Média de ${e.source} medidos. Resultado aproximado.") { onPick(e.key) } }
                         item { Box(Modifier.fillMaxWidth().padding(vertical = 6.dp).height(1.dp).background(OndaColors.Line)) }
                     }
