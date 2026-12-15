@@ -1,14 +1,14 @@
-# Compila o APK do Onda Player a cada envio (push) e quando você aperta "Run workflow".
-# O APK sai assinado com a mesma chave de teste (signing/onda-test.keystore), então instala por cima.
-# Para baixar: aba Actions > execução mais recente > Artifacts > Onda-Player-APK.
+# Compila o APK do Onda (100% Kotlin) a cada envio e quando você aperta "Run workflow".
+# Para baixar: aba Releases > rascunho "Onda Player · <branch> · <commit>".
 name: Compilar APK
 
 on:
   push:
+    branches-ignore: [codex/fluidez-total-padrao]
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 concurrency:
   group: apk-${{ github.ref }}
@@ -21,42 +21,90 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: '17'
 
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '22'
+      - uses: gradle/actions/setup-gradle@v4
 
-      # SDK Android baixado pelo build.py (dl.google.com) fica em cache entre execuções.
-      - uses: actions/cache@v4
-        with:
-          path: .toolchain
-          key: onda-android-sdk-36-${{ runner.os }}
-
-      - name: Testes (JavaScript e regras nativas)
+      - name: Garantir 100% Kotlin
         run: |
-          npm install --no-audit --no-fund
-          npm test
-          npm run test:integration
-        # Um teste antigo (music-discovery, nº 77) falha só por diferença File/Blob do Node 22.
-        # Os resultados ficam no log; o APK é gerado mesmo assim.
-        continue-on-error: true
+          bad=$(git ls-files | grep -E '\.(java|js|mjs|cjs|ts|html|css)$' || true)
+          if [ -n "$bad" ]; then echo "::error title=Arquivos fora do Kotlin::$(echo $bad | tr '\n' ' ')"; exit 1; fi
 
-      - name: Validar regras do player (0.14.1)
-        run: node --test tests/onda014.test.js
+      # Bricolage Grotesque, Sora, Shrikhand e Space Mono (licença SIL OFL 1.1), direto do repositório do Google Fonts.
+      # Se os arquivos já estiverem em app/src/main/res/font, nada é baixado.
+      - name: Fontes do Onda (Bricolage, Sora, Shrikhand e Space Mono)
+        shell: bash
+        run: |
+          set -euo pipefail
+          dir=app/src/main/res/font
+          lic=app/src/main/assets/licencas
+          mkdir -p "$dir" "$lic"
+          base=https://raw.githubusercontent.com/google/fonts/main/ofl
+          get() { [ -s "$2" ] || curl -fsSL --retry 3 -o "$2" "$1"; }
+          get "$base/bricolagegrotesque/BricolageGrotesque%5Bopsz%2Cwdth%2Cwght%5D.ttf" "$dir/bricolage_grotesque.ttf"
+          get "$base/sora/Sora%5Bwght%5D.ttf" "$dir/sora.ttf"
+          # Tema Retrô: Shrikhand nos títulos e Space Mono (normal e negrito) no resto.
+          get "$base/shrikhand/Shrikhand-Regular.ttf" "$dir/shrikhand.ttf"
+          get "$base/spacemono/SpaceMono-Regular.ttf" "$dir/space_mono_regular.ttf"
+          get "$base/spacemono/SpaceMono-Bold.ttf" "$dir/space_mono_bold.ttf"
+          get "$base/bricolagegrotesque/OFL.txt" "$lic/OFL-BricolageGrotesque.txt"
+          get "$base/sora/OFL.txt" "$lic/OFL-Sora.txt"
+          get "$base/shrikhand/OFL.txt" "$lic/OFL-Shrikhand.txt"
+          get "$base/spacemono/OFL.txt" "$lic/OFL-SpaceMono.txt"
+          for f in "$dir/bricolage_grotesque.ttf" "$dir/sora.ttf" "$dir/shrikhand.ttf" "$dir/space_mono_regular.ttf" "$dir/space_mono_bold.ttf"; do
+            head -c 4 "$f" | od -An -tx1 | grep -q "00 01 00 00" || { echo "::error title=Fonte inválida::$f"; exit 1; }
+          done
+          ls -l "$dir"
 
-      - name: Compilar e assinar o APK
-        run: python3 build.py
+      # WMA: FFmpeg mínimo compilado do código-fonte com o NDK que já vem na máquina.
+      - name: FFmpeg para WMA
+        run: ANDROID_NDK_HOME="${ANDROID_NDK_LATEST_HOME:-$ANDROID_NDK_HOME}" tools/build-ffmpeg-wma.sh
 
-      - name: Publicar o APK
+      - name: Compilar
+        shell: bash
+        run: |
+          set -o pipefail
+          chmod +x gradlew
+          ./gradlew --no-daemon :app:assembleRelease 2>&1 | tee build.log || {
+            grep -E "^e: |error:|FAILED|What went wrong" -A2 build.log | head -60 | while IFS= read -r line; do echo "::error title=Gradle::${line//%/%25}"; done
+            exit 1; }
+          cp app/build/outputs/apk/release/app-release.apk "Onda-novo-${GITHUB_SHA::7}.apk"
+
+      # Cópia de segurança curta (7 dias, ~15 MB): se o GitHub falhar ao criar o release, o APK não se perde.
+      - name: Guardar o APK como artefato (7 dias)
         uses: actions/upload-artifact@v4
         with:
-          name: Onda-Player-APK
+          name: Onda-APK-${{ github.sha }}
           path: |
-            Onda-Player-*.apk
-            SHA256SUMS.txt
+            Onda-novo-*.apk
+          retention-days: 7
           if-no-files-found: error
-          retention-days: 30
+
+      # Rascunho privado de release em vez de artefato do Actions:
+      # artefatos gastam a cota de armazenamento da conta (500 MB/mês no plano grátis).
+      - name: Guardar o APK em rascunho privado de release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          sha="${GITHUB_SHA::7}"
+          tag="apk-onda-player-$sha"
+          apk="Onda-novo-$sha.apk"
+          sha256sum "$apk" > "$apk.sha256"
+          publish() {
+            if gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+              gh release upload "$tag" "$apk" "$apk.sha256" --repo "$GITHUB_REPOSITORY" --clobber
+            else
+              gh release create "$tag" "$apk" "$apk.sha256" \
+                --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --draft --prerelease \
+                --title "Onda Player · ${GITHUB_REF_NAME} · $sha" \
+                --notes "APK debug privado para teste (branch ${GITHUB_REF_NAME}). Rascunho: não é uma versão publicada."
+            fi
+          }
+          # O GitHub às vezes responde 500 ao criar release: tenta de novo.
+          for n in 1 2 3; do publish && exit 0; echo "tentativa $n falhou"; sleep $((n * 15)); done
+          echo "::warning title=Release::não consegui criar o rascunho; o APK está no artefato desta execução"
+          exit 0

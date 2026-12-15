@@ -6,3 +6,9 @@ local.properties
 *.apk
 *.apk.idsig
 node_modules/
+.kotlin/
+.cxx/
+
+app/src/labs/assets/onda-native-build.json
+__pycache__/
+app/src/main/jniLibs/

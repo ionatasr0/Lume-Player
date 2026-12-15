@@ -1,0 +1,388 @@
+package com.interbus.ondaplayer.ui
+
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.displayCutout
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.union
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import com.interbus.ondaplayer.data.LibraryRepository
+import com.interbus.ondaplayer.data.LibraryState
+import com.interbus.ondaplayer.data.OndaSettings
+import com.interbus.ondaplayer.data.OndaTab
+import com.interbus.ondaplayer.data.UserStore
+import com.interbus.ondaplayer.playback.Playback
+
+private data class ScreenEntry(val id: Int, val route: Route)
+
+@Composable
+fun OndaApp(onRequestPermission: () -> Unit) {
+    val libState by LibraryRepository.state.collectAsState()
+    val user by UserStore.data.collectAsState()
+    val tabsCfg by OndaSettings.tabs.collectAsState()
+    val appearance by OndaSettings.appearance.collectAsState()
+    val barTabs = remember(tabsCfg, appearance.simpleHome) { tabsCfg.visibleFor(appearance.simpleHome) }
+
+    var chosenTab by rememberSaveable { mutableStateOf(OndaTab.Inicio) }
+    val stack = remember { mutableStateListOf<ScreenEntry>() }
+    // Posição contínua do pager de abas (ex.: 1,4 = entre a 2ª e a 3ª), para a pílula da base acompanhar.
+    val tabPos = remember { androidx.compose.runtime.mutableFloatStateOf(0f) }
+    val screenState = rememberSaveableStateHolder()
+    var nextEntryId by rememberSaveable { mutableStateOf(0) }
+    fun newEntry(route: Route) = ScreenEntry(nextEntryId++, route)
+    fun release(entry: ScreenEntry) {
+        screenState.removeState(entry.id)
+    }
+    fun pop() {
+        if (stack.isNotEmpty()) release(stack.removeAt(stack.lastIndex))
+    }
+    fun clearStack() {
+        stack.forEach(::release)
+        stack.clear()
+    }
+    var playerOpen by rememberSaveable { mutableStateOf(false) }
+    var queueOpen by rememberSaveable { mutableStateOf(false) }
+    var infoTrack by remember { mutableStateOf<com.interbus.ondaplayer.data.Track?>(null) }
+
+    // Se a aba atual for escondida nos ajustes, mostra o Início.
+    val tab = if (chosenTab in barTabs) chosenTab else OndaTab.Inicio
+
+    val nav = remember {
+        OndaNav(
+            open = { r ->
+                playerOpen = false
+                queueOpen = false
+                if (stack.lastOrNull()?.route != r) stack.add(newEntry(r))
+            },
+            back = ::pop,
+            openPlayer = { playerOpen = true },
+            openTab = { t ->
+                clearStack()
+                chosenTab = t
+            },
+            openQueue = { queueOpen = true },
+            showInfo = { t -> infoTrack = t },
+        )
+    }
+
+    BackHandler(enabled = queueOpen || playerOpen || stack.isNotEmpty() || tab != OndaTab.Inicio) {
+        when {
+            queueOpen -> queueOpen = false
+            playerOpen -> playerOpen = false
+            stack.isNotEmpty() -> pop()
+            else -> chosenTab = OndaTab.Inicio
+        }
+    }
+
+    // "Tocar música" pelo sistema: busca o pedido ou toca tudo no aleatório.
+    val pending = Playback.pendingSearch
+    val readyLib = (libState as? LibraryState.Ready)?.library
+    androidx.compose.runtime.LaunchedEffect(pending, readyLib, Playback.controller) {
+        val q = pending ?: return@LaunchedEffect
+        val lib = readyLib ?: return@LaunchedEffect
+        if (Playback.controller == null || lib.tracks.isEmpty()) return@LaunchedEffect
+        Playback.pendingSearch = null
+        val needle = q.trim().lowercase()
+        val hits = if (needle.isEmpty()) emptyList() else lib.tracks.filter {
+            "${it.title} ${it.artist} ${it.album}".lowercase().contains(needle)
+        }
+        if (hits.isNotEmpty()) Playback.play(hits, 0, from = "Busca")
+        else Playback.play(lib.tracks, shuffle = true, from = "Todas as músicas")
+        playerOpen = true
+    }
+
+    // Atalhos dos widgets.
+    val shortcut = Playback.pendingShortcut
+    androidx.compose.runtime.LaunchedEffect(shortcut, readyLib, Playback.controller) {
+        val sc = shortcut ?: return@LaunchedEffect
+        when (sc) {
+            "playlists" -> { Playback.pendingShortcut = null; clearStack(); chosenTab = OndaTab.Playlists }
+            "search" -> { Playback.pendingShortcut = null; nav.open(Route.Search) }
+            "shuffle", "favorites" -> {
+                val lib = readyLib ?: return@LaunchedEffect
+                if (Playback.controller == null || lib.tracks.isEmpty()) return@LaunchedEffect
+                Playback.pendingShortcut = null
+                val favs = lib.tracks.filter { it.id in user.favorites }
+                if (sc == "favorites" && favs.isNotEmpty()) Playback.play(favs, shuffle = true, from = "Favoritas")
+                else Playback.play(lib.tracks, shuffle = true, from = "Todas as músicas")
+                playerOpen = true
+            }
+            else -> Playback.pendingShortcut = null
+        }
+    }
+
+    // Resumo para os widgets "Sua Onda" e "Aleatório".
+    val appContext = androidx.compose.ui.platform.LocalContext.current.applicationContext
+    androidx.compose.runtime.LaunchedEffect(user.playCounts, user.favorites, readyLib) {
+        val lib = readyLib ?: return@LaunchedEffect
+        val top = user.playCounts.entries.filter { it.key in lib.byId }.maxByOrNull { it.value }
+        val t = top?.let { lib.byId[it.key] }
+        com.interbus.ondaplayer.widget.OndaWidgetBridge.saveStats(
+            appContext, user.playCounts.values.sum(), t?.title.orEmpty(), t?.artist.orEmpty(), top?.value ?: 0,
+            user.favorites.size, lib.tracks.size,
+        )
+    }
+
+    val hasMusic = Playback.now != null
+    // Tema claro: ícones escuros na barra de status, menos com o player/fila (sempre escuros) por cima.
+    val view = androidx.compose.ui.platform.LocalView.current
+    // No Retrô o player e a fila também são claros (papel café).
+    val lightBars = OndaColors.isLight && (OndaColors.isRetro || (!playerOpen && !queueOpen))
+    androidx.compose.runtime.SideEffect {
+        (view.context as? android.app.Activity)?.window?.let { w ->
+            androidx.core.view.WindowCompat.getInsetsController(w, view).apply {
+                isAppearanceLightStatusBars = lightBars
+                isAppearanceLightNavigationBars = lightBars
+            }
+        }
+    }
+    val topEntry = stack.lastOrNull()
+    val top = topEntry?.route
+    val showNav = top !is Route.Labs && top !is Route.NavSettings && top !is Route.Search &&
+        top !is Route.Settings && top !is Route.LyricsSettings && top !is Route.SettingsPage && top !is Route.PlaylistEdit
+    // Deitado, as abas vão para a barra lateral: embaixo fica só o miniplayer.
+    val landscape = isLandscape
+    val rail = landscape && showNav
+    val railPad = if (rail) Modifier.padding(start = RailWidth) else Modifier
+    val bottomSpace = when {
+        landscape && hasMusic -> 96.dp
+        landscape -> 32.dp
+        showNav && hasMusic -> 156.dp
+        showNav -> 100.dp
+        hasMusic -> 96.dp
+        else -> 32.dp
+    }
+
+    val onboarded by OndaSettings.onboarded.collectAsState()
+    CompositionLocalProvider(LocalNav provides nav, LocalBottomSpace provides bottomSpace) {
+      if (!onboarded) {
+        OnboardingScreen(onRequestPermission, onDone = { OndaSettings.setOnboarded(true) })
+      } else {
+        Box(Modifier.fillMaxSize().background(OndaColors.Bg)) {
+            when (val s = libState) {
+                LibraryState.Loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    CircularProgressIndicator(color = OndaColors.AccentOnBg)
+                }
+                LibraryState.NoPermission -> PermissionScreen(onRequestPermission)
+                is LibraryState.Ready -> {
+                    val lib = s.library
+                    // As abas vivem num pager (arrasta para o lado); telas abertas por cima continuam animadas.
+                    val screenKey: Any = topEntry ?: TabsKey
+                    AnimatedContent(
+                        targetState = screenKey,
+                        transitionSpec = {
+                            val from = initialState
+                            val to = targetState
+                            when {
+                                // Abrindo álbum, pasta, Labs…: a tela vem de leve, crescendo e aparecendo.
+                                to is ScreenEntry -> (fadeIn(tween(260)) + scaleIn(OndaMotion.soft(), initialScale = 0.94f) +
+                                    slideInVertically(OndaMotion.soft()) { it / 14 }) togetherWith
+                                    (fadeOut(tween(180)) + scaleOut(tween(220), targetScale = 0.97f))
+                                // Voltando: a tela atual encolhe e some, a de baixo reaparece.
+                                from is ScreenEntry -> (fadeIn(tween(240)) + scaleIn(OndaMotion.soft(), initialScale = 0.97f)) togetherWith
+                                    (fadeOut(tween(200)) + scaleOut(tween(240), targetScale = 0.94f) + slideOutVertically(tween(240)) { it / 14 })
+                                // Entre abas: rápido, com um leve deslize.
+                                else -> (fadeIn(tween(200)) + slideInVertically(OndaMotion.snappy()) { it / 30 }) togetherWith fadeOut(tween(90))
+                            }.apply { targetContentZIndex = if (to is ScreenEntry) 1f else 0f }
+                        },
+                        label = "screen",
+                        modifier = Modifier.fillMaxSize().then(railPad).then(SideInsets),
+                    ) { entry ->
+                        val route = entry as? ScreenEntry
+                        if (route == null) {
+                            TabsPager(barTabs, tab, onTab = { t -> chosenTab = t }, onPosition = { tabPos.floatValue = it }) { t ->
+                                screenState.SaveableStateProvider(t.name) {
+                                    when (t) {
+                                        OndaTab.Inicio -> HomeScreen(lib, user)
+                                        OndaTab.Pastas -> FoldersScreen(lib, user)
+                                        OndaTab.Playlists -> PlaylistsScreen(lib, user)
+                                        OndaTab.Labs -> LabsScreen(asTab = true)
+                                        OndaTab.Albuns -> LibraryGridScreen(lib, com.interbus.ondaplayer.data.HomeView.Albuns)
+                                        OndaTab.Artistas -> LibraryGridScreen(lib, com.interbus.ondaplayer.data.HomeView.Artistas)
+                                    }
+                                }
+                            }
+                        } else screenState.SaveableStateProvider(route.id) {
+                            when (val key = route.route) {
+                                is Route.AlbumR -> AlbumDetail(lib, key.id)
+                                is Route.ArtistR -> ArtistDetail(lib, key.name)
+                                is Route.FolderR -> FolderDetail(lib, user, key.path)
+                                is Route.PlaylistR -> PlaylistDetail(lib, user, key.key)
+                                is Route.PlaylistEdit -> PlaylistEditorScreen(lib, user, key.id)
+                                Route.Labs -> LabsScreen()
+                                Route.NavSettings -> NavSettingsScreen()
+                                Route.Settings -> SettingsHomeScreen()
+                                Route.LyricsSettings -> LyricsSettingsScreen()
+                                is Route.SettingsPage -> SettingsPageScreen(key.page)
+                                Route.Search -> SearchScreen(lib)
+                                else -> Unit
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Base fixa: miniplayer + abas, colada embaixo e da largura da tela.
+            // Um degradê curto em cima dela para a lista sumir suave ao passar por trás.
+            if (rail && libState is LibraryState.Ready) {
+                OndaRail(
+                    tabs = barTabs,
+                    selected = if (top == null) tab else null,
+                    onSelect = { t ->
+                        clearStack()
+                        chosenTab = t
+                    },
+                    modifier = Modifier.align(Alignment.CenterStart),
+                )
+            }
+            // Deitado, o miniplayer é um cartão compacto no canto direito (como no Onda Max).
+            val dockPlace = if (landscape) Modifier.align(Alignment.BottomEnd).fillMaxWidth(0.46f)
+                else Modifier.align(Alignment.BottomCenter).fillMaxWidth().then(railPad)
+            Column(dockPlace) {
+                if ((showNav && !landscape) || hasMusic) {
+                    OndaDock(
+                    tabs = barTabs,
+                    selected = if (top == null) tab else null,
+                    showTabs = showNav && !landscape,
+                    showMini = hasMusic && !playerOpen,
+                    onSelect = { t ->
+                        clearStack()
+                        chosenTab = t
+                    },
+                    position = if (top == null) tabPos else null,
+                    compact = landscape,
+                    )
+                }
+            }
+
+            AnimatedVisibility(
+                visible = playerOpen && hasMusic,
+                enter = slideInVertically(spring(dampingRatio = 0.88f, stiffness = 260f)) { it } + fadeIn(tween(260)) +
+                    scaleIn(spring(dampingRatio = 0.88f, stiffness = 260f), initialScale = 0.96f),
+                exit = slideOutVertically(spring(dampingRatio = 1f, stiffness = 380f)) { it } + fadeOut(tween(260)),
+            ) {
+                // "open" diz se o player está entrando ou saindo: se ele for reaberto no meio da
+                // saída (toque no miniplayer), a tela volta para o lugar em vez de ficar fora dela.
+                PlayerScreen(
+                    (libState as? LibraryState.Ready)?.library,
+                    open = transition.targetState == androidx.compose.animation.EnterExitState.Visible,
+                    onClose = { playerOpen = false }, onOpenQueue = { queueOpen = true },
+                )
+            }
+
+            AnimatedVisibility(
+                visible = queueOpen && hasMusic,
+                enter = slideInVertically(spring(dampingRatio = 0.88f, stiffness = 300f)) { it } + fadeIn(tween(220)),
+                exit = slideOutVertically(spring(dampingRatio = 1f, stiffness = 400f)) { it } + fadeOut(tween(220)),
+            ) {
+                Box(Modifier.fillMaxSize().background(OndaColors.Bg).then(SideInsets)) {
+                    QueueScreen((libState as? LibraryState.Ready)?.library) { queueOpen = false }
+                }
+            }
+
+            infoTrack?.let { t -> TrackInfoSheet(t) { infoTrack = null } }
+        }
+      }
+    }
+}
+
+@Composable
+private fun PermissionScreen(onRequest: () -> Unit) {
+    Column(
+        Modifier.fillMaxSize().padding(32.dp),
+        verticalArrangement = androidx.compose.foundation.layout.Arrangement.Center,
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Icon(OndaIcons.Logo, null, Modifier.size(72.dp), tint = OndaColors.AccentOnBg)
+        Text("Bem-vindo ao Onda.", style = OndaType.Display, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 20.dp))
+        Text(
+            "Para tocar suas músicas, o Onda precisa ler os arquivos de áudio do aparelho. Nada sai do seu celular.",
+            style = OndaType.Small.copy(fontSize = OndaType.Body.fontSize * 0.95f),
+            textAlign = TextAlign.Center,
+            modifier = Modifier.padding(top = 12.dp),
+        )
+        PillButton("Permitir acesso às músicas", null, onRequest, Modifier.padding(top = 28.dp), background = OndaColors.Accent, content = OndaColors.AccentInk)
+    }
+}
+
+/** Na horizontal, os botões do sistema e o recorte da câmera ficam do lado: o conteúdo desvia deles. */
+val SideInsets: Modifier
+    @Composable get() = Modifier.windowInsetsPadding(androidx.compose.foundation.layout.WindowInsets.displayCutout.union(androidx.compose.foundation.layout.WindowInsets.navigationBars).only(androidx.compose.foundation.layout.WindowInsetsSides.Horizontal))
+
+/** Chave da camada de abas no AnimatedContent (as abas em si ficam no pager). */
+private object TabsKey
+
+/** As abas lado a lado: arrastar troca de aba, e tocar numa aba desliza até ela. */
+@Composable
+private fun TabsPager(
+    tabs: List<OndaTab>,
+    current: OndaTab,
+    onTab: (OndaTab) -> Unit,
+    onPosition: (Float) -> Unit = {},
+    page: @Composable (OndaTab) -> Unit,
+) {
+    val index = tabs.indexOf(current).coerceAtLeast(0)
+    val pager = androidx.compose.foundation.pager.rememberPagerState(initialPage = index) { tabs.size }
+    val cur by androidx.compose.runtime.rememberUpdatedState(current)
+    val pick by androidx.compose.runtime.rememberUpdatedState(onTab)
+    // Toque numa aba (ou voltar): o pager desliza até ela.
+    androidx.compose.runtime.LaunchedEffect(index) {
+        if (pager.currentPage != index) pager.animateScrollToPage(index)
+    }
+    // Arrastou e assentou numa página: essa vira a aba atual.
+    androidx.compose.runtime.LaunchedEffect(pager, tabs) {
+        androidx.compose.runtime.snapshotFlow { pager.settledPage }.collect { p ->
+            tabs.getOrNull(p)?.let { if (it != cur) pick(it) }
+        }
+    }
+    val report by androidx.compose.runtime.rememberUpdatedState(onPosition)
+    androidx.compose.runtime.LaunchedEffect(pager) {
+        androidx.compose.runtime.snapshotFlow { pager.currentPage + pager.currentPageOffsetFraction }.collect { report(it) }
+    }
+    androidx.compose.foundation.pager.HorizontalPager(
+        state = pager,
+        modifier = Modifier.fillMaxSize(),
+        key = { tabs[it].name },
+        beyondViewportPageCount = 1,
+    ) { p -> page(tabs[p]) }
+}
