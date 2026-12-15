@@ -64,7 +64,7 @@ fun OnboardingScreen(onRequestPermission: () -> Unit, onDone: () -> Unit) {
     val libState by LibraryRepository.state.collectAsState()
     val look by OndaSettings.appearance.collectAsState()
     val granted = libState !is LibraryState.NoPermission
-    val last = 5
+    val last = 4
 
     BackHandler(enabled = step > 0) { step-- }
     fun next() { if (step >= last) onDone() else step++ }
@@ -72,7 +72,7 @@ fun OnboardingScreen(onRequestPermission: () -> Unit, onDone: () -> Unit) {
     Column(Modifier.fillMaxSize().ondaBackground().statusBarsPadding().navigationBarsPadding().imePadding().padding(horizontal = 28.dp)) {
         // Topo: pular (só nas telas 1, 3 e 4; a de permissão não tem).
         Row(Modifier.fillMaxWidth().height(56.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.End) {
-            if (step == 0 || step in 2..4) {
+            if (step == 0 || step in 2..3) {
                 Text(
                     "Pular", style = OndaType.Body.copy(color = OndaColors.Muted),
                     modifier = Modifier.clip(RoundedCornerShape(50)).clickable(role = Role.Button) { onDone() }.padding(horizontal = 14.dp, vertical = 10.dp),
@@ -130,14 +130,7 @@ fun OnboardingScreen(onRequestPermission: () -> Unit, onDone: () -> Unit) {
                             }
                         }
                     }
-                    4 -> Page(
-                        OndaIcons.Grid, "Organize do seu jeito",
-                        "No botão Organizar, da tela Início, você escolhe mostrar álbuns, faixas ou artistas e quantos por linha: de 2×2 até 4×4.",
-                    )
-                    else -> Page(
-                        OndaIcons.Lyrics, "Player, Letras e Labs",
-                        "No player, deslize entre capa, letras sem desfoque e o Labs, com os recursos extras do Onda Player.",
-                    )
+                    else -> OrganizePage()
                 }
             }
         }
@@ -368,5 +361,82 @@ private fun PlayerPreview(cover: com.interbus.ondaplayer.data.PlayerCoverStyle, 
                 Box(Modifier.size(10.dp).clip(CircleShape).background(ink.copy(alpha = 0.6f)))
             }
         }
+    }
+}
+
+
+// ───────────────────────── Organize do seu jeito ─────────────────────────
+
+/** Início (álbuns e artistas na barra ou dentro do Início, modo, ordem e grade) e de onde vêm as letras. */
+@Composable
+private fun OrganizePage() {
+    val look by OndaSettings.appearance.collectAsState()
+    val lyr by OndaSettings.lyrics.collectAsState()
+    Text("Organize do seu jeito", style = OndaType.Display.copy(fontSize = OndaType.Display.fontSize * 0.8f), textAlign = TextAlign.Center)
+    Text("Como o Início mostra suas músicas e de onde vêm as letras. Tudo fica em Ajustes depois.", style = OndaType.Small.copy(fontSize = OndaType.Body.fontSize), textAlign = TextAlign.Center, modifier = Modifier.padding(top = 8.dp))
+
+    Label("Álbuns e artistas")
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        OptionCard("No Início", "Troca no botão Organizar", !look.simpleHome, Modifier.weight(1f)) {
+            OndaSettings.updateAppearance { it.copy(simpleHome = false) }
+        }
+        OptionCard("Na barra", "Abas próprias; Início com favoritos", look.simpleHome, Modifier.weight(1f)) {
+            OndaSettings.updateAppearance { it.copy(simpleHome = true) }
+        }
+    }
+    if (!look.simpleHome) {
+        Label("O Início mostra")
+        Chips(com.interbus.ondaplayer.data.HomeView.entries, look.homeView, { it.label }) { v -> OndaSettings.updateAppearance { it.copy(homeView = v) } }
+    }
+    Label("Ordenar por")
+    Chips(com.interbus.ondaplayer.data.HomeSort.entries, look.homeSort, { it.label }) { o -> OndaSettings.updateAppearance { it.copy(homeSort = o) } }
+    if (!look.simpleHome) {
+        val v = look.homeView
+        val opts = if (v == com.interbus.ondaplayer.data.HomeView.Faixas) listOf(1, 2, 3, 4) else listOf(2, 3, 4)
+        fun name(n: Int) = when (n) { 1 -> "Lista"; 2 -> "Grande"; 3 -> "Média"; else -> "Pequena" }
+        Label("Visual")
+        Chips(opts, look.colsFor(v), { name(it) }) { n ->
+            OndaSettings.updateAppearance {
+                when (v) {
+                    com.interbus.ondaplayer.data.HomeView.Faixas -> it.copy(trackCols = n)
+                    com.interbus.ondaplayer.data.HomeView.Albuns -> it.copy(albumCols = n)
+                    com.interbus.ondaplayer.data.HomeView.Artistas -> it.copy(artistCols = n)
+                }
+            }
+        }
+    }
+
+    Label("Letras")
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        OptionCard("Só do aparelho", "Arquivos .lrc e letras nas tags", !lyr.useOnline, Modifier.weight(1f)) {
+            OndaSettings.updateLyrics { it.copy(useOnline = false) }
+        }
+        OptionCard("Buscar online", "Quando não tiver no aparelho", lyr.useOnline, Modifier.weight(1f)) {
+            OndaSettings.updateLyrics { it.copy(useOnline = true) }
+            // Escolher a busca online é a permissão: só as letras usam a internet.
+            OndaSettings.setNetworkAllowed(true)
+        }
+    }
+    Row(Modifier.fillMaxWidth().padding(top = 14.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f).padding(end = 12.dp)) {
+            Text("Palavra por palavra", style = OndaType.Body)
+            Text("Quando a letra tiver o tempo de cada palavra", style = OndaType.Tiny)
+        }
+        OndaSwitch(lyr.wordByWord, { on -> OndaSettings.updateLyrics { it.copy(wordByWord = on) } })
+    }
+}
+
+@Composable
+private fun OptionCard(title: String, desc: String, selected: Boolean, modifier: Modifier, onClick: () -> Unit) {
+    val shape = RoundedCornerShape(18.dp)
+    Column(
+        modifier.clip(shape).background(if (selected) OndaColors.Accent.copy(alpha = 0.16f) else OndaColors.Surface3)
+            .border(2.dp, if (selected) OndaColors.Accent else androidx.compose.ui.graphics.Color.Transparent, shape)
+            .glassRim(shape)
+            .clickable(role = Role.RadioButton, onClick = onClick)
+            .padding(14.dp),
+    ) {
+        Text(title, style = OndaType.Body)
+        Text(desc, style = OndaType.Tiny, modifier = Modifier.padding(top = 3.dp))
     }
 }

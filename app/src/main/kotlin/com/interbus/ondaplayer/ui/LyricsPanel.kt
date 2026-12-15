@@ -211,7 +211,17 @@ private fun SyncedLyrics(l: Lyrics, isPlaying: Boolean, cfg: LyricsConfig, modif
                     // Linha atual brilha de leve mesmo sem tempo por palavra.
                     shadow = if (isActive && cfg.glow && !karaoke && !PlayerInk.retro) Shadow(DarkColors.Text.copy(alpha = 0.35f), Offset.Zero, 18f) else null,
                 )
+                // O verso que está tocando cresce; os outros ficam um pouco menores (a partir da esquerda).
+                val scale by androidx.compose.animation.core.animateFloatAsState(
+                    if (isActive || active < 0) 1f else 0.88f,
+                    androidx.compose.animation.core.spring(dampingRatio = 0.8f, stiffness = 380f),
+                    label = "lineScale",
+                )
                 val lineModifier = Modifier
+                    .graphicsLayer {
+                        scaleX = scale; scaleY = scale
+                        transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0f, 0.5f)
+                    }
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(12.dp))
                     .clickable {

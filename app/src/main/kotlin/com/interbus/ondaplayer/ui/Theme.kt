@@ -227,8 +227,9 @@ fun androidx.compose.ui.Modifier.lagrima(
         )
         val stroke = androidx.compose.ui.graphics.drawscope.Stroke(1.5.dp.toPx())
         onDrawWithContent {
-            drawContent()
+            // O brilho fica por baixo do conteúdo: capa, ícones e texto por cima não ficam "lavados".
             clipPath(path) { drawRect(hi) }
+            drawContent()
             drawPath(path, rim, style = stroke)
         }
     }
