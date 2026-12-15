@@ -30,6 +30,7 @@ import androidx.compose.foundation.background
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.graphics.addOutline
 import com.interbus.ondaplayer.R
 import com.interbus.ondaplayer.data.AppearanceConfig
 import com.interbus.ondaplayer.data.BlurLevel
