@@ -11,6 +11,8 @@ import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.border
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -54,7 +56,7 @@ import com.interbus.ondaplayer.data.OndaSettings
 
 /**
  * Boas-vindas: cinco telas na primeira abertura (e em Ajustes › Ver o tutorial).
- * A permissão de música é pedida na tela 2; o nome e a saudação, na 3 (desligada por padrão).
+ * A permissão de música é pedida na tela 2. O nome e a saudação ficam só em Ajustes › Aparência.
  */
 @Composable
 fun OnboardingScreen(onRequestPermission: () -> Unit, onDone: () -> Unit) {
@@ -62,15 +64,15 @@ fun OnboardingScreen(onRequestPermission: () -> Unit, onDone: () -> Unit) {
     val libState by LibraryRepository.state.collectAsState()
     val look by OndaSettings.appearance.collectAsState()
     val granted = libState !is LibraryState.NoPermission
-    val last = 6
+    val last = 5
 
     BackHandler(enabled = step > 0) { step-- }
     fun next() { if (step >= last) onDone() else step++ }
 
-    Column(Modifier.fillMaxSize().background(OndaColors.Bg).statusBarsPadding().navigationBarsPadding().imePadding().padding(horizontal = 28.dp)) {
+    Column(Modifier.fillMaxSize().ondaBackground().statusBarsPadding().navigationBarsPadding().imePadding().padding(horizontal = 28.dp)) {
         // Topo: pular (só nas telas 1, 3 e 4; a de permissão não tem).
         Row(Modifier.fillMaxWidth().height(56.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.End) {
-            if (step == 0 || step in 2..5) {
+            if (step == 0 || step in 2..4) {
                 Text(
                     "Pular", style = OndaType.Body.copy(color = OndaColors.Muted),
                     modifier = Modifier.clip(RoundedCornerShape(50)).clickable(role = Role.Button) { onDone() }.padding(horizontal = 14.dp, vertical = 10.dp),
@@ -96,20 +98,22 @@ fun OnboardingScreen(onRequestPermission: () -> Unit, onDone: () -> Unit) {
                     ) {
                         if (granted) Text("Acesso liberado ✓", style = OndaType.Body.copy(color = OndaColors.AccentOnBg), modifier = Modifier.padding(top = 20.dp))
                     }
-                    2 -> Page(OndaIcons.Heart, "Como posso te chamar?", "Opcional. Se quiser, o Onda Player te cumprimenta no topo do Início.") {
-                        NameField(look.name) { v -> OndaSettings.updateAppearance { it.copy(name = v.take(24)) } }
-                        Row(Modifier.fillMaxWidth().padding(top = 18.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Text("Mostrar saudação no Início", style = OndaType.Body, modifier = Modifier.weight(1f).padding(end = 12.dp))
-                            OndaSwitch(look.welcome, { v -> OndaSettings.updateAppearance { it.copy(welcome = v) } })
+                    2 -> {
+                        // Sem o ícone grande: o espaço vai para as prévias, que mudam na hora a cada escolha.
+                        Text("Deixe com a sua cara", style = OndaType.Display.copy(fontSize = OndaType.Display.fontSize * 0.8f), textAlign = TextAlign.Center)
+                        Text("Veja como fica antes de escolher. Dá pra mudar depois em Ajustes.", style = OndaType.Small.copy(fontSize = OndaType.Body.fontSize), textAlign = TextAlign.Center, modifier = Modifier.padding(top = 8.dp))
+                        Row(Modifier.fillMaxWidth().padding(top = 18.dp), horizontalArrangement = Arrangement.spacedBy(14.dp, Alignment.CenterHorizontally)) {
+                            PreviewFrame("Início") { HomePreview() }
+                            PreviewFrame("Player") { PlayerPreview(look.playerCover, look.seekStyle) }
                         }
-                    }
-                    3 -> Page(OndaIcons.Wave, "Deixe com a sua cara", "Escolha o tema e como a capa aparece no player. Dá pra mudar depois em Ajustes.") {
                         Label("Tema")
                         Chips(com.interbus.ondaplayer.data.ThemeChoice.entries, look.theme, { it.label }) { t -> OndaSettings.updateAppearance { it.copy(theme = t) } }
                         Label("Capa no player")
                         Chips(com.interbus.ondaplayer.data.PlayerCoverStyle.entries, look.playerCover, { it.label }) { c -> OndaSettings.updateAppearance { it.copy(playerCover = c) } }
+                        Label("Barra de tempo")
+                        Chips(com.interbus.ondaplayer.data.SeekStyle.entries, look.seekStyle, { it.label }) { st -> OndaSettings.updateAppearance { it.copy(seekStyle = st) } }
                     }
-                    4 -> {
+                    3 -> {
                         val play by OndaSettings.playback.collectAsState()
                         Page(OndaIcons.Note, "Blur e volume", "O fundo desfocado da capa e o volume parelho entre as músicas. Os dois podem ser desligados.") {
                             BlurExample(look.blur)
@@ -126,7 +130,7 @@ fun OnboardingScreen(onRequestPermission: () -> Unit, onDone: () -> Unit) {
                             }
                         }
                     }
-                    5 -> Page(
+                    4 -> Page(
                         OndaIcons.Grid, "Organize do seu jeito",
                         "No botão Organizar, da tela Início, você escolhe mostrar álbuns, faixas ou artistas e quantos por linha: de 2×2 até 4×4.",
                     )
@@ -230,5 +234,139 @@ private fun SampleArt(modifier: Modifier) {
         drawCircle(androidx.compose.ui.graphics.Color(0xFFF4F3EE), radius = size.minDimension * 0.22f, center = androidx.compose.ui.geometry.Offset(size.width * 0.35f, size.height * 0.4f))
         drawCircle(androidx.compose.ui.graphics.Color(0xFF1B1D1C), radius = size.minDimension * 0.14f, center = androidx.compose.ui.geometry.Offset(size.width * 0.68f, size.height * 0.62f))
         drawRect(androidx.compose.ui.graphics.Color(0xFFE8744A), topLeft = androidx.compose.ui.geometry.Offset(size.width * 0.1f, size.height * 0.78f), size = androidx.compose.ui.geometry.Size(size.width * 0.8f, size.height * 0.08f))
+    }
+}
+
+
+// ───────────────────────── Prévias do "Deixe com a sua cara" ─────────────────────────
+
+/** Um celularzinho de exemplo, com o nome embaixo. */
+@Composable
+private fun PreviewFrame(label: String, content: @Composable () -> Unit) {
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        Box(
+            Modifier.width(140.dp).height(250.dp).clip(RoundedCornerShape(22.dp))
+                .border(1.5.dp, OndaColors.Line, RoundedCornerShape(22.dp)),
+        ) { content() }
+        Text(label, style = OndaType.Tiny, modifier = Modifier.padding(top = 6.dp))
+    }
+}
+
+private val sampleTints = listOf(
+    androidx.compose.ui.graphics.Color(0xFF2F5D50) to androidx.compose.ui.graphics.Color(0xFFCDEB7A),
+    androidx.compose.ui.graphics.Color(0xFF6B2D5C) to androidx.compose.ui.graphics.Color(0xFFF2A65A),
+    androidx.compose.ui.graphics.Color(0xFF1F3F6E) to androidx.compose.ui.graphics.Color(0xFF7FD1E8),
+    androidx.compose.ui.graphics.Color(0xFF5C3A1E) to androidx.compose.ui.graphics.Color(0xFFE8C872),
+)
+
+@Composable
+private fun TinyArt(i: Int, modifier: Modifier) {
+    val (a, b) = sampleTints[i % sampleTints.size]
+    androidx.compose.foundation.Canvas(modifier) {
+        drawRect(androidx.compose.ui.graphics.Brush.linearGradient(listOf(a, b)))
+        drawCircle(androidx.compose.ui.graphics.Color(0x66FFFFFF), radius = size.minDimension * 0.22f, center = androidx.compose.ui.geometry.Offset(size.width * 0.35f, size.height * 0.4f))
+    }
+}
+
+/** O Início no tema escolhido: fundo, cartões, miniplayer e a barra de abas (com o vidro, no Glass). */
+@Composable
+private fun HomePreview() {
+    Box(Modifier.fillMaxSize().ondaBackground()) {
+        Column(Modifier.padding(10.dp)) {
+            Text("onda.", style = OndaType.Body.copy(fontWeight = FontWeight.ExtraBold, color = OndaColors.Text))
+            Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Box(Modifier.height(12.dp).width(36.dp).clip(RoundedCornerShape(50)).background(OndaColors.Accent))
+                Box(Modifier.height(12.dp).width(30.dp).clip(RoundedCornerShape(50)).background(OndaColors.Surface2).glassRim(RoundedCornerShape(50)))
+            }
+            Column(Modifier.padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                repeat(2) { r ->
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        repeat(2) { c -> TinyArt(r * 2 + c, Modifier.size(54.dp).clip(RoundedCornerShape(10.dp))) }
+                    }
+                }
+            }
+        }
+        Column(Modifier.align(Alignment.BottomCenter).padding(6.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+            val mini = RoundedCornerShape(12.dp)
+            Row(
+                Modifier.fillMaxWidth().height(30.dp).clip(mini).background(OndaColors.Float)
+                    .border(1.dp, OndaColors.Line, mini).lagrima(mini).padding(horizontal = 5.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                TinyArt(0, Modifier.size(20.dp).clip(RoundedCornerShape(6.dp)))
+                Box(Modifier.padding(start = 6.dp).weight(1f).height(6.dp).clip(RoundedCornerShape(50)).background(OndaColors.Text.copy(alpha = 0.7f)))
+                Box(Modifier.padding(start = 6.dp).size(18.dp).clip(CircleShape).background(OndaColors.Text))
+            }
+            val cap = RoundedCornerShape(50)
+            Row(
+                Modifier.fillMaxWidth().height(30.dp).clip(cap).background(OndaColors.Float)
+                    .border(1.dp, OndaColors.Line, cap).glassRim(cap).padding(3.dp),
+            ) {
+                repeat(4) { i ->
+                    Box(
+                        Modifier.weight(1f).fillMaxSize().clip(cap)
+                            .then(if (i == 0) Modifier.background(OndaColors.On).lagrima(cap) else Modifier),
+                        contentAlignment = Alignment.Center,
+                    ) { Box(Modifier.size(7.dp).clip(CircleShape).background(if (i == 0) OndaColors.AccentOnBg else OndaColors.Muted)) }
+                }
+            }
+        }
+    }
+}
+
+/** O player com a capa e a barra de tempo escolhidas. */
+@Composable
+private fun PlayerPreview(cover: com.interbus.ondaplayer.data.PlayerCoverStyle, seek: com.interbus.ondaplayer.data.SeekStyle) {
+    val base = PlayerTint.base
+    val ink = androidx.compose.ui.graphics.Color(0xFFF4F3EE)
+    Column(Modifier.fillMaxSize().background(base)) {
+        if (cover == com.interbus.ondaplayer.data.PlayerCoverStyle.Classica) {
+            // Clássica: capa quadrada inteira, com o fundo borrado (aqui, a capa bem apagada) atrás.
+            Box(Modifier.fillMaxWidth().height(132.dp)) {
+                TinyArt(0, Modifier.fillMaxSize().graphicsLayer { alpha = 0.35f })
+                Box(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Brush.verticalGradient(0f to androidx.compose.ui.graphics.Color.Transparent, 1f to base)))
+                TinyArt(0, Modifier.align(Alignment.Center).padding(top = 14.dp).size(96.dp).clip(RoundedCornerShape(12.dp)))
+            }
+        } else {
+            // Mini imersiva: de ponta a ponta, só até um pouco mais da metade, dissolvendo no fundo.
+            Box(Modifier.fillMaxWidth().height(132.dp)) {
+                TinyArt(0, Modifier.fillMaxSize())
+                Box(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Brush.verticalGradient(0.55f to androidx.compose.ui.graphics.Color.Transparent, 1f to base)))
+            }
+        }
+        Column(Modifier.padding(horizontal = 10.dp)) {
+            Box(Modifier.padding(top = 8.dp).height(9.dp).width(84.dp).clip(RoundedCornerShape(50)).background(ink))
+            Box(Modifier.padding(top = 5.dp).height(7.dp).width(52.dp).clip(RoundedCornerShape(50)).background(ink.copy(alpha = 0.5f)))
+            val accent = DarkColors.Accent
+            androidx.compose.foundation.Canvas(Modifier.padding(top = 10.dp).fillMaxWidth().height(22.dp)) {
+                val p = 0.45f
+                if (seek == com.interbus.ondaplayer.data.SeekStyle.Ondinha) {
+                    val n = 26
+                    val gap = 1.5.dp.toPx()
+                    val w = (size.width - gap * (n - 1)) / n
+                    for (i in 0 until n) {
+                        val h = size.height * (0.25f + 0.75f * kotlin.math.abs(kotlin.math.sin(i * 0.55f) * kotlin.math.cos(i * 0.17f)))
+                        val x = i * (w + gap)
+                        drawRoundRect(
+                            if ((i + 0.5f) / n <= p) accent else ink.copy(alpha = 0.25f),
+                            androidx.compose.ui.geometry.Offset(x, (size.height - h) / 2f), androidx.compose.ui.geometry.Size(w, h),
+                            androidx.compose.ui.geometry.CornerRadius(w / 2f),
+                        )
+                    }
+                    drawRect(ink, androidx.compose.ui.geometry.Offset(size.width * p - 1f, 0f), androidx.compose.ui.geometry.Size(2f, size.height))
+                } else {
+                    val y = size.height / 2f
+                    val h = 3.dp.toPx()
+                    drawRoundRect(ink.copy(alpha = 0.25f), androidx.compose.ui.geometry.Offset(0f, y - h / 2), androidx.compose.ui.geometry.Size(size.width, h), androidx.compose.ui.geometry.CornerRadius(h / 2))
+                    drawRoundRect(accent, androidx.compose.ui.geometry.Offset(0f, y - h / 2), androidx.compose.ui.geometry.Size(size.width * p, h), androidx.compose.ui.geometry.CornerRadius(h / 2))
+                    drawCircle(ink, 5.dp.toPx(), androidx.compose.ui.geometry.Offset(size.width * p, y))
+                }
+            }
+            Row(Modifier.fillMaxWidth().padding(top = 10.dp), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.size(10.dp).clip(CircleShape).background(ink.copy(alpha = 0.6f)))
+                Box(Modifier.size(34.dp).clip(CircleShape).background(ink).lagrima(CircleShape, light = false))
+                Box(Modifier.size(10.dp).clip(CircleShape).background(ink.copy(alpha = 0.6f)))
+            }
+        }
     }
 }

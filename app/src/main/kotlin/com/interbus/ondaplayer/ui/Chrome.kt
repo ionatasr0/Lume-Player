@@ -133,7 +133,7 @@ fun OndaDock(
                 Spacer(Modifier.width(10.dp))
                 Box(
                     Modifier.size(56.dp).shadow(14.dp, CircleShape, ambientColor = Color.Black, spotColor = Color.Black)
-                        .clip(CircleShape).background(OndaColors.Float).border(1.dp, OndaColors.Line, CircleShape)
+                        .clip(CircleShape).background(OndaColors.Float).border(1.dp, OndaColors.Line, CircleShape).glassRim(CircleShape)
                         .clickable(onClickLabel = "Buscar", role = Role.Button) { nav.open(Route.Search) },
                     contentAlignment = Alignment.Center,
                 ) { Icon(OndaIcons.Search, "Buscar", Modifier.size(24.dp), tint = OndaColors.Text) }
@@ -167,7 +167,7 @@ fun DockTabs(
     androidx.compose.foundation.layout.BoxWithConstraints(
         modifier.height(56.dp)
             .shadow(14.dp, shape, ambientColor = Color.Black, spotColor = Color.Black)
-            .clip(shape).background(OndaColors.Float).border(1.dp, OndaColors.Line, shape)
+            .clip(shape).background(OndaColors.Float).border(1.dp, OndaColors.Line, shape).glassRim(shape)
             .padding(5.dp)
             .pointerInput(tabs) {
                 val slot = size.width.toFloat() / n
@@ -341,6 +341,7 @@ fun GlassCircle(
             .clip(CircleShape)
             .background(background)
             .border(1.dp, line, CircleShape)
+            .glassRim(CircleShape, light = false)
             .clickable(onClickLabel = label, role = Role.Button, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) { Icon(icon, label, Modifier.size(20.dp), tint = tint) }
@@ -397,7 +398,7 @@ fun OndaRail(
         Column(
             Modifier.width(RailCapsule).shadow(14.dp, RoundedCornerShape(RailCapsule / 2), ambientColor = Color.Black, spotColor = Color.Black)
                 .clip(RoundedCornerShape(RailCapsule / 2)).background(OndaColors.Float)
-                .border(edgeW, edge, RoundedCornerShape(RailCapsule / 2)).padding(vertical = 8.dp),
+                .border(edgeW, edge, RoundedCornerShape(RailCapsule / 2)).glassRim(RoundedCornerShape(RailCapsule / 2)).padding(vertical = 8.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
@@ -416,7 +417,7 @@ fun OndaRail(
         }
         Box(
             Modifier.size(RailCapsule - 4.dp).shadow(14.dp, CircleShape, ambientColor = Color.Black, spotColor = Color.Black)
-                .clip(CircleShape).background(OndaColors.Float).border(edgeW, edge, CircleShape)
+                .clip(CircleShape).background(OndaColors.Float).border(edgeW, edge, CircleShape).glassRim(CircleShape)
                 .clickable(onClickLabel = "Buscar", role = Role.Button) { nav.open(Route.Search) },
             contentAlignment = Alignment.Center,
         ) { Icon(OndaIcons.Search, "Buscar", Modifier.size(22.dp), tint = OndaColors.Text) }

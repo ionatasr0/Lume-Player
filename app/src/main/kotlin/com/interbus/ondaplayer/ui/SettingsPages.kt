@@ -294,7 +294,6 @@ private fun AppearancePage() {
         }
         Note(
             if (cfg.playerCover == com.interbus.ondaplayer.data.PlayerCoverStyle.Mini) "Mini imersiva: a capa vai de ponta a ponta, só até um pouco mais da metade da tela, e se dissolve no fundo."
-            else if (cfg.playerCover == com.interbus.ondaplayer.data.PlayerCoverStyle.Imersiva) "Imersiva: a capa ocupa a largura toda e toda a altura que sobra, e se dissolve no fundo."
             else "Clássica: a capa inteira, quadrada e sem cortes, com o fundo borrado atrás. No Retrô o encarte continua igual.",
         )
 

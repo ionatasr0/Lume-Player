@@ -415,7 +415,8 @@ internal fun GroupLabel(text: String) {
 internal fun SettingsGroup(content: @Composable ColumnScope.() -> Unit) {
     Column(
         Modifier.fillMaxWidth().padding(horizontal = 20.dp).clip(RoundedCornerShape(24.dp))
-            .background(OndaColors.Surface).border(1.dp, OndaColors.Line, RoundedCornerShape(24.dp)),
+            .background(OndaColors.Surface).border(1.dp, OndaColors.Line, RoundedCornerShape(24.dp))
+            .glassRim(RoundedCornerShape(24.dp)),
         content = content,
     )
 }

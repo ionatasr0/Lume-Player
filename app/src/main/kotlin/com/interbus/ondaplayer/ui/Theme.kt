@@ -172,6 +172,36 @@ fun androidx.compose.ui.Modifier.ondaBackground(): androidx.compose.ui.Modifier 
 }
 
 /**
+ * Aro de vidro do Glass: uma borda de luz forte no alto que some para baixo e um brilho bem leve
+ * no topo. Vai em todo cartão, botão, chip e barra do Glass; fora do Glass não faz nada.
+ */
+fun androidx.compose.ui.Modifier.glassRim(
+    shape: androidx.compose.ui.graphics.Shape,
+    on: Boolean = OndaColors.isGlass,
+    light: Boolean = OndaColors.isLight,
+): androidx.compose.ui.Modifier {
+    if (!on) return this
+    return this.drawWithCache {
+        val path = androidx.compose.ui.graphics.Path().apply { addOutline(shape.createOutline(size, layoutDirection, this@drawWithCache)) }
+        val rim = androidx.compose.ui.graphics.Brush.verticalGradient(
+            0f to Color.White.copy(alpha = if (light) 0.95f else 0.32f),
+            0.45f to Color.White.copy(alpha = if (light) 0.35f else 0.06f),
+            1f to (if (light) Color.Black.copy(alpha = 0.06f) else Color.White.copy(alpha = 0.10f)),
+        )
+        val sheen = androidx.compose.ui.graphics.Brush.verticalGradient(
+            0f to Color.White.copy(alpha = if (light) 0.45f else 0.07f),
+            0.35f to Color.Transparent,
+        )
+        val stroke = androidx.compose.ui.graphics.drawscope.Stroke(1.dp.toPx())
+        onDrawWithContent {
+            drawContent()
+            clipPath(path) { drawRect(sheen) }
+            drawPath(path, rim, style = stroke)
+        }
+    }
+}
+
+/**
  * A "lágrima" do Glass: um brilho curvo no alto à esquerda e uma borda de luz por dentro, como
  * uma gota de vidro. Só vale no Glass (e só onde é chamada: aba ativa, miniplayer e botão play).
  */

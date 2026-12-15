@@ -63,7 +63,8 @@ class MenuLook(
     companion object {
         val app: MenuLook
             get() = MenuLook(
-                surface = OndaColors.Surface, tile = OndaColors.Surface2,
+                // No Glass, menu quase sólido: vidro fumê, mas o texto de trás não atrapalha a leitura.
+                surface = if (OndaColors.isGlass) OndaColors.Solid.copy(alpha = 0.95f) else OndaColors.Surface, tile = OndaColors.Surface2,
                 line = OndaColors.Text.copy(alpha = 0.10f), text = OndaColors.Text, muted = OndaColors.Muted,
                 icon = OndaColors.AccentOnBg, accent = OndaColors.Accent, accentInk = OndaColors.AccentInk,
                 body = OndaType.Body, small = OndaType.Tiny,

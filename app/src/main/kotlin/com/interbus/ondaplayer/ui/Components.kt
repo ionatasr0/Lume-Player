@@ -129,7 +129,7 @@ fun CircleButton(
             .size(size)
             .clip(CircleShape)
             .background(background)
-            .then(if (border) Modifier.border(1.dp, OndaColors.Line, CircleShape) else Modifier)
+            .then(if (border) Modifier.border(1.dp, OndaColors.Line, CircleShape).glassRim(CircleShape) else Modifier)
             .clickable(interactionSource = source, indication = ripple(), onClickLabel = label, role = Role.Button, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
@@ -150,6 +150,7 @@ fun PillButton(text: String, icon: ImageVector?, onClick: () -> Unit, modifier: 
             .height(height)
             .clip(RoundedCornerShape(50))
             .background(background)
+            .glassRim(RoundedCornerShape(50))
             .clickable(interactionSource = source, indication = ripple(), role = Role.Button, onClick = onClick)
             .padding(start = if (icon != null) 22.dp else 26.dp, end = 26.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -162,13 +163,14 @@ fun PillButton(text: String, icon: ImageVector?, onClick: () -> Unit, modifier: 
 
 @Composable
 fun Chip(text: String, selected: Boolean, onClick: () -> Unit) {
-    val bg by animateColorAsState(if (selected) OndaColors.Text else Color.Transparent, label = "chip")
+    val bg by animateColorAsState(if (selected) OndaColors.Text else if (OndaColors.isGlass) OndaColors.Surface2 else Color.Transparent, label = "chip")
     Box(
         Modifier
             .height(36.dp)
             .clip(RoundedCornerShape(50))
             .background(bg)
             .border(1.dp, if (selected) Color.Transparent else OndaColors.Line, RoundedCornerShape(50))
+            .glassRim(RoundedCornerShape(50), on = OndaColors.isGlass && !selected)
             .clickable(role = Role.Tab, onClick = onClick)
             .padding(horizontal = 16.dp),
         contentAlignment = Alignment.Center,
@@ -230,6 +232,7 @@ fun Card(modifier: Modifier = Modifier, padding: PaddingValues = PaddingValues(1
             .clip(RoundedCornerShape(22.dp))
             .background(OndaColors.Surface)
             .border(BorderStroke(1.dp, OndaColors.Line), RoundedCornerShape(22.dp))
+            .glassRim(RoundedCornerShape(22.dp))
             .then(if (onClick != null) Modifier.clickable(interactionSource = source, indication = ripple(), onClick = onClick) else Modifier)
             .padding(padding),
     ) { content() }

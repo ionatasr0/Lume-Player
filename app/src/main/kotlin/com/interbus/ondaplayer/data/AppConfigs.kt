@@ -36,9 +36,8 @@ enum class PlayerCoverStyle(val key: String, val label: String) {
     /** Capa de ponta a ponta, mais baixa que a Imersiva, dissolvendo no fundo (padrão). */
     Mini("mini", "Mini imersiva"),
     /** Capa quadrada inteira, sem cortes, por cima do fundo borrado. */
-    Classica("classica", "Clássica"),
-    /** Capa ocupando toda a altura que sobra, se dissolvendo no fundo. */
-    Imersiva("imersiva", "Imersiva");
+    Classica("classica", "Clássica");
+    // A "Imersiva" saiu do app: quem tinha ela salva cai na Mini imersiva (o fromKey abaixo).
 
     companion object {
         fun fromKey(k: String?): PlayerCoverStyle = entries.firstOrNull { it.key == k } ?: Mini

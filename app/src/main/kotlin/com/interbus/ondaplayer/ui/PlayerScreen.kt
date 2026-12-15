@@ -102,7 +102,8 @@ fun PlayerScreen(lib: Library?, open: Boolean = true, onClose: () -> Unit, onOpe
     val track = now.id?.let { lib?.byId?.get(it) }
     val look by OndaSettings.appearance.collectAsState()
     val classicCover = look.playerCover == com.interbus.ondaplayer.data.PlayerCoverStyle.Classica
-    val miniCover = look.playerCover == com.interbus.ondaplayer.data.PlayerCoverStyle.Mini
+    // Só sobraram duas capas: Clássica e Mini imersiva (padrão).
+    val miniCover = !classicCover
     // 0 = Player, 1 = Letras, 2 = Labs (chaves do Onda Labs dentro do próprio player).
     var pane by rememberSaveable { mutableStateOf(0) }
     val nav = LocalNav.current
@@ -420,6 +421,7 @@ private fun TopBar(now: NowPlaying, track: Track?, onClose: () -> Unit, onOpenQu
                 Modifier.height(44.dp).clip(RoundedCornerShape(50))
                     .background(PlayerInk.veil(0.25f))
                     .border(1.dp, PlayerInk.on(0.12f), RoundedCornerShape(50))
+                    .glassRim(RoundedCornerShape(50), light = false)
                     .clickable(onClickLabel = "Abrir a fila", role = Role.Button, onClick = onOpenQueue)
                     .padding(start = 6.dp, end = 14.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -546,6 +548,7 @@ private fun FormatChip(track: Track?, modifier: Modifier = Modifier.padding(star
         // Fundo e borda próprios: dá para ler por cima de qualquer capa, clara ou escura.
         modifier.height(28.dp).widthIn(max = 320.dp).clip(RoundedCornerShape(50)).background(PlayerInk.veil(0.42f))
             .border(1.dp, if (intro > 0) DarkColors.Accent else PlayerInk.on(0.14f), RoundedCornerShape(50))
+            .glassRim(RoundedCornerShape(50), light = false)
             .padding(horizontal = 12.dp)
             .animateContentSize(spring(dampingRatio = 0.62f, stiffness = 380f)),
         verticalAlignment = Alignment.CenterVertically,
@@ -706,7 +709,8 @@ private fun Transport(now: NowPlaying, compact: Boolean = false, showSeek: Boole
 private fun BottomActions(pane: Int, onPane: (Int) -> Unit, bottomPad: Dp = 14.dp) {
     Row(
         Modifier.fillMaxWidth().padding(bottom = bottomPad).clip(RoundedCornerShape(26.dp)).background(PlayerInk.veil(0.28f))
-            .border(if (PlayerInk.retro) 2.dp else 1.dp, PlayerInk.on(if (PlayerInk.retro) 0.85f else 0.14f), RoundedCornerShape(26.dp)).padding(4.dp),
+            .border(if (PlayerInk.retro) 2.dp else 1.dp, PlayerInk.on(if (PlayerInk.retro) 0.85f else 0.14f), RoundedCornerShape(26.dp))
+            .glassRim(RoundedCornerShape(26.dp), light = false).padding(4.dp),
         horizontalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         BottomAction("Player", OndaIcons.Disc, Modifier.weight(1f), selected = pane == 0) { onPane(0) }
@@ -717,16 +721,19 @@ private fun BottomActions(pane: Int, onPane: (Int) -> Unit, bottomPad: Dp = 14.d
 
 @Composable
 private fun BottomAction(label: String, icon: ImageVector, modifier: Modifier, selected: Boolean = false, onClick: () -> Unit) {
-    val bg by androidx.compose.animation.animateColorAsState(if (selected) DarkColors.Accent else Color.Transparent, tween(180), label = "segBg")
-    val fg by androidx.compose.animation.animateColorAsState(if (selected) DarkColors.AccentInk else PlayerInk.on(0.9f), tween(180), label = "segFg")
+    // No Glass a aba escolhida é uma gota de vidro (com a lágrima) e o texto fica verde, como na barra do app.
+    val glass = OndaColors.isGlass
+    val bg by androidx.compose.animation.animateColorAsState(if (selected) (if (glass) Color(0x2EFFFFFF) else DarkColors.Accent) else Color.Transparent, tween(180), label = "segBg")
+    val fg by androidx.compose.animation.animateColorAsState(if (selected) (if (glass) DarkColors.Accent else DarkColors.AccentInk) else PlayerInk.on(0.9f), tween(180), label = "segFg")
     Row(
         modifier.height(44.dp).clip(RoundedCornerShape(22.dp))
             .background(bg)
+            .lagrima(RoundedCornerShape(22.dp), on = glass && selected, light = false)
             .clickable(role = Role.Tab, onClick = onClick),
         horizontalArrangement = Arrangement.Center,
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(icon, null, Modifier.size(17.dp), tint = if (selected) DarkColors.AccentInk else if (label == "Labs") DarkColors.Accent else fg)
+        Icon(icon, null, Modifier.size(17.dp), tint = if (selected) fg else if (label == "Labs") DarkColors.Accent else fg)
         Text(label, style = PlayerType.Button.copy(fontSize = 13.5.sp, color = fg), modifier = Modifier.padding(start = 7.dp))
     }
 }
