@@ -12,8 +12,10 @@ android {
         applicationId = "com.interbus.ondaplayer"
         minSdk = 26
         targetSdk = 36
+        // versionCode igual ao da main: o APK desta branch instala por cima (mesmo applicationId e
+        // mesma assinatura de signing/onda-test.keystore) e a main continua instalando por cima dele.
         versionCode = 50
-        versionName = "2.0.0-novo"
+        versionName = "2.0.1-novo"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
