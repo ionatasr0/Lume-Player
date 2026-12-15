@@ -27,6 +27,7 @@ import com.interbus.ondaplayer.data.LibraryRepository
 import com.interbus.ondaplayer.data.OndaSettings
 import com.interbus.ondaplayer.data.UserStore
 import com.interbus.ondaplayer.playback.Playback
+import com.interbus.ondaplayer.ui.ArtCache
 import com.interbus.ondaplayer.ui.OndaApp
 import com.interbus.ondaplayer.ui.OndaLook
 import com.interbus.ondaplayer.ui.OndaSplash
@@ -40,6 +41,8 @@ class MainActivity : ComponentActivity() {
         else Manifest.permission.READ_EXTERNAL_STORAGE
 
     private val requestPermissions = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { result ->
+        // Liberou as fotos agora: esquece as capas que "não existiam".
+        if (result[Manifest.permission.READ_MEDIA_IMAGES] == true) ArtCache.clear()
         LibraryRepository.start(this, result[audioPermission] == true || hasAudioPermission())
     }
 
@@ -49,9 +52,23 @@ class MainActivity : ComponentActivity() {
     private fun askPermissions() {
         val wanted = buildList {
             add(audioPermission)
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) add(Manifest.permission.POST_NOTIFICATIONS)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                add(Manifest.permission.POST_NOTIFICATIONS)
+                add(Manifest.permission.READ_MEDIA_IMAGES)
+            }
         }
         requestPermissions.launch(wanted.toTypedArray())
+    }
+
+    /** Quem já usava o app é perguntado uma vez só sobre as fotos (para as capas das pastas). */
+    private fun askCoverPermissionOnce() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return
+        val prefs = getSharedPreferences("onda_permissions", MODE_PRIVATE)
+        val granted = ContextCompat.checkSelfPermission(this, Manifest.permission.READ_MEDIA_IMAGES) ==
+            PackageManager.PERMISSION_GRANTED
+        if (granted || prefs.getBoolean("asked_images", false)) return
+        prefs.edit().putBoolean("asked_images", true).apply()
+        requestPermissions.launch(arrayOf(Manifest.permission.READ_MEDIA_IMAGES))
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -66,7 +83,10 @@ class MainActivity : ComponentActivity() {
         UserStore.init(this)
         OndaLook.sync(OndaSettings.appearance.value, OndaSettings.lightMode.value)
 
-        if (hasAudioPermission()) LibraryRepository.start(this, true)
+        if (hasAudioPermission()) {
+            LibraryRepository.start(this, true)
+            if (savedInstanceState == null && OndaSettings.onboarded.value) askCoverPermissionOnce()
+        }
         // Na primeira abertura, a permissão é pedida dentro do tutorial de boas-vindas.
         else if (savedInstanceState == null && OndaSettings.onboarded.value) askPermissions()
         else LibraryRepository.start(this, false)

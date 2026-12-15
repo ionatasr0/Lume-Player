@@ -6,6 +6,8 @@
   <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
   <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
   <uses-permission android:name="android.permission.READ_MEDIA_AUDIO" />
+    <!-- Capa solta na pasta da música (cover.jpg, folder.jpg...). -->
+    <uses-permission android:name="android.permission.READ_MEDIA_IMAGES" />
   <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32" />
   <!-- Só para buscar letras online, e só com Ajustes › Rede e privacidade ligado. -->
   <uses-permission android:name="android.permission.INTERNET" />

@@ -1,5 +1,6 @@
 package com.interbus.ondaplayer.ui
 
+import android.content.ContentResolver
 import android.content.ContentUris
 import android.content.Context
 import android.graphics.Bitmap
@@ -7,12 +8,14 @@ import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.Rect
+import android.net.Uri
 import android.media.MediaMetadataRetriever
 import android.os.Build
 import android.os.SystemClock
 import android.provider.MediaStore
 import android.util.LruCache
 import android.util.Size
+import java.io.File
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -138,12 +141,33 @@ object ArtCache {
         } finally {
             runCatching { r.release() }
         }
-        // Sem capa dentro do arquivo: o sistema ainda pode achar uma imagem na pasta dele.
+        // Sem capa dentro do arquivo: procura a imagem na pasta da faixa.
+        folderCover(resolver, trackUri, px)?.let { return it }
+        // Por último, o sistema ainda pode achar alguma coisa.
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             return runCatching { resolver.loadThumbnail(trackUri, Size(px, px), null).software() }.getOrNull()
         }
         return null
     }
+
+    /**
+     * cover/folder/front/album em jpg ou png ao lado da música. Sem um desses nomes, vale a única
+     * imagem da pasta (menos em Download, Music e na raiz, onde ela pode ser qualquer coisa).
+     * No Android 13+ isso precisa da permissão de fotos.
+     */
+    private fun folderCover(resolver: ContentResolver, trackUri: Uri, px: Int): Bitmap? = runCatching {
+        val path = resolver.query(trackUri, arrayOf(MediaStore.Audio.Media.DATA), null, null, null)
+            ?.use { if (it.moveToFirst()) it.getString(0) else null } ?: return@runCatching null
+        val folder = File(path).parentFile ?: return@runCatching null
+        val images = folder.listFiles { f ->
+            f.isFile && f.extension.lowercase() in setOf("jpg", "jpeg", "png")
+        } ?: return@runCatching null
+        val generic = folder.name.lowercase() in setOf("0", "download", "downloads", "music")
+        val chosen = listOf("cover", "folder", "front", "album")
+            .firstNotNullOfOrNull { name -> images.find { it.nameWithoutExtension.equals(name, ignoreCase = true) } }
+            ?: images.singleOrNull()?.takeUnless { generic }
+        chosen?.takeIf { it.length() <= 20L * 1024 * 1024 }?.let { decodeSampled(it.readBytes(), px) }
+    }.getOrNull()
 
     /**
      * Mosaico 2×2 com as quatro primeiras capas diferentes entre [trackIds] (olha no máximo 24).
