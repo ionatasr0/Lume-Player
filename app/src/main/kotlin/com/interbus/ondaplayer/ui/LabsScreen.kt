@@ -205,6 +205,8 @@ private fun LabsConfig.withoutSoundEffects(): LabsConfig = copy(
 @Composable
 private fun EqualizerSection(cfg: LabsConfig) {
     val library by OndaSettings.eqLibrary.collectAsState()
+    var expanded by rememberSaveable { mutableStateOf(false) }
+    if (expanded) ProEqFullScreen { expanded = false }
     LabCard("Equalizador", "Arraste as bandas ou escolha um estilo. Toque duplo zera a banda.", trailing = {
         OndaSwitch(cfg.eqEnabled, { on -> OndaSettings.updateLabs { it.copy(eqEnabled = on) } })
     }) {
@@ -236,6 +238,7 @@ private fun EqualizerSection(cfg: LabsConfig) {
             onSelected = { name -> OndaSettings.updateLabs { it.copy(preset = name, eqEnabled = true) } },
             onCurrentGone = { OndaSettings.updateLabs { it.copy(preset = EqPresets.CUSTOM) } },
         )
+        ChipFlow(Modifier.padding(top = 0.dp)) { Chip("Expandir · Pro (32 bandas)", false) { expanded = true } }
     }
 
     LabCard("Graves reforçados", "Mais peso embaixo, sem mexer no resto.") {
@@ -257,6 +260,7 @@ private fun EqualizerSection(cfg: LabsConfig) {
                 }
             }
         }
+        ChipFlow(Modifier.padding(top = 0.dp)) { Chip("Expandir em tela cheia", false) { expanded = true } }
         if (cfg.proEq) {
             ProEqGraph(cfg.proGains) { g -> OndaSettings.updateLabs { it.copy(proGains = g, proPreset = "") } }
             ChipFlow(Modifier.padding(top = 12.dp)) {
@@ -504,7 +508,7 @@ private fun PlaybackSection(cfg: LabsConfig) {
  * salva, renomear e apagar. Vale para o EQ de 10 bandas ([pro] falso) e para o Modo Pro.
  */
 @Composable
-private fun SavedEqActions(
+internal fun SavedEqActions(
     pro: Boolean,
     library: EqLibrary,
     current: String?,
