@@ -192,9 +192,10 @@ object LibraryRepository {
     private fun visible(tracks: List<Track>): List<Track> {
         val cfg = OndaSettings.library.value
         val hideVault = OndaSettings.vaultLocked.value && cfg.vault.isNotEmpty()
-        if (!cfg.skipShort && cfg.whatsapp && cfg.ignored.isEmpty() && !hideVault) return tracks
+        if (!cfg.skipShort && cfg.whatsapp && cfg.ignored.isEmpty() && cfg.hiddenTracks.isEmpty() && !hideVault) return tracks
         return tracks.filter { t ->
-            (!cfg.skipShort || t.durationMs >= LibraryConfig.SHORT_MS) &&
+            t.id !in cfg.hiddenTracks &&
+                (!cfg.skipShort || t.durationMs >= LibraryConfig.SHORT_MS) &&
                 (cfg.whatsapp || !t.isWhatsApp()) &&
                 cfg.ignored.none { t.folderPath.isInFolder(it) } &&
                 (!hideVault || cfg.vault.none { t.folderPath.isInFolder(it) })
@@ -207,6 +208,13 @@ object LibraryRepository {
     fun allFolders(): List<Folder> = (raw ?: emptyList()).groupBy { it.folderPath }.map { (path, list) ->
         Folder(path, list.first().folderName, list)
     }.sortedBy { it.path.lowercase(Locale.ROOT) }
+
+    /** Faixas ocultas pelo menu ⋮ que ainda existem no aparelho, em ordem de título. */
+    fun hiddenTracks(): List<Track> {
+        val ids = OndaSettings.library.value.hiddenTracks
+        if (ids.isEmpty()) return emptyList()
+        return (raw ?: emptyList()).filter { it.id in ids }.sortedBy { it.title.sortKey() }
+    }
 
     /** Quantas músicas o aparelho tem e quantas aparecem no Onda. */
     fun counts(): Pair<Int, Int> {

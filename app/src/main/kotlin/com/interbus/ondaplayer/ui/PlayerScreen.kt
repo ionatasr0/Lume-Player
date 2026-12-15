@@ -677,6 +677,10 @@ private fun PlayerMoreMenu(track: Track?, artist: String, onClose: () -> Unit, m
                     open = false
                     nav.showInfo(track)
                 })
+                OndaMenuItem("Editar informações", OndaIcons.Pencil, {
+                    open = false
+                    TrackActions.edit(track)
+                })
                 OndaMenuItem("Ir para o álbum", OndaIcons.Disc, {
                     open = false
                     onClose()

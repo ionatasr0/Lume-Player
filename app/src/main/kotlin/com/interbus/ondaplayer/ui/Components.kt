@@ -303,13 +303,16 @@ fun TrackMenu(track: Track, extra: List<Pair<String, () -> Unit>> = emptyList(),
                 add("Ir para o álbum" to { nav.open(Route.AlbumR(track.albumId)) })
                 add("Ir para o artista" to { nav.open(Route.ArtistR(track.artist)) })
                 add("Informações" to { nav.showInfo(track) })
+                add("Editar informações" to { TrackActions.edit(track) })
                 addAll(extra)
+                add("Ocultar" to { TrackActions.hide(track) })
+                add("Excluir do aparelho" to { TrackActions.delete(track) })
             }
             items.forEach { (label, action) ->
                 OndaMenuItem(label, menuIconFor(label), {
                     open = false
                     action()
-                }, danger = label.startsWith("Remover da"))
+                }, danger = label.startsWith("Remover da") || label.startsWith("Excluir"))
             }
         }
     }

@@ -133,6 +133,8 @@ data class LibraryConfig(
     val vault: Set<String> = emptySet(),
     /** Esconde cópias repetidas da mesma música, deixando a de melhor qualidade. Nada é apagado. */
     val hideDuplicates: Boolean = false,
+    /** Faixas ocultas pelo menu ⋮ (id do MediaStore). Voltam em Ajustes › Pastas e biblioteca. */
+    val hiddenTracks: Set<Long> = emptySet(),
 ) {
     companion object {
         const val SHORT_MS = 30_000L

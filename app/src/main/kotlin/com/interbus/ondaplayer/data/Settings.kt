@@ -264,6 +264,7 @@ object OndaSettings {
             ignored = prefs.getStringSet("lib_ignored", emptySet()).orEmpty().toSet(),
             vault = prefs.getStringSet("lib_vault", emptySet()).orEmpty().toSet(),
             hideDuplicates = prefs.getBoolean("lib_hide_dupes", false),
+            hiddenTracks = prefs.getStringSet("lib_hidden_tracks", emptySet()).orEmpty().mapNotNull { it.toLongOrNull() }.toSet(),
         )
         _lightMode.value = LightMode.fromKey(prefs.getString("perf_light", null))
         val gains = prefs.getString("eq_gains", null)?.split(',')?.mapNotNull { it.toFloatOrNull() }
@@ -378,6 +379,7 @@ object OndaSettings {
             .putStringSet("lib_ignored", next.ignored)
             .putStringSet("lib_vault", next.vault)
             .putBoolean("lib_hide_dupes", next.hideDuplicates)
+            .putStringSet("lib_hidden_tracks", next.hiddenTracks.map { it.toString() }.toSet())
             .apply()
     }
 

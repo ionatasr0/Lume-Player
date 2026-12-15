@@ -264,7 +264,8 @@ fun menuIconFor(label: String): ImageVector? = when {
     label.startsWith("Ir para o artista") -> OndaIcons.Person
     label.startsWith("Ir para o álbum") -> OndaIcons.Disc
     label.startsWith("Editar") || label.startsWith("Renomear") -> OndaIcons.Pencil
-    label.startsWith("Apagar") -> OndaIcons.Trash
+    label.startsWith("Apagar") || label.startsWith("Excluir") -> OndaIcons.Trash
+    label.startsWith("Ocultar") -> OndaIcons.EyeOff
     label.startsWith("Remover") -> OndaIcons.Close
     label.contains("a seguir") -> OndaIcons.PlayNext
     label.contains("à fila") -> OndaIcons.AddQueue

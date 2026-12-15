@@ -500,6 +500,27 @@ private fun LibraryPage() {
             ActionRow("Ignorar uma pasta", "Ela e as subpastas somem da biblioteca", accent = true) { picking = true }
         }
 
+        // Ocultas pelo menu ⋮ de cada música: somem das listas, mas o arquivo fica no aparelho.
+        val hidden = remember(cfg.hiddenTracks, libState) { LibraryRepository.hiddenTracks() }
+        GroupLabel("Faixas ocultas")
+        SettingsGroup {
+            if (hidden.isEmpty()) {
+                Text(
+                    "Nenhuma. Use \"Ocultar\" no menu ⋮ de uma música para tirá-la das listas sem apagar o arquivo.",
+                    style = OndaType.Small,
+                    modifier = Modifier.padding(16.dp),
+                )
+            } else {
+                hidden.forEach { t ->
+                    HiddenTrackRow(t) { TrackActions.unhide(t.id) }
+                    RowDivider()
+                }
+                ActionRow("Mostrar todas", if (hidden.size == 1) "A faixa volta para a biblioteca" else "As ${hidden.size} faixas voltam para a biblioteca", accent = true) {
+                    OndaSettings.updateLibrary { it.copy(hiddenTracks = emptySet()) }
+                }
+            }
+        }
+
         GroupLabel("Atualizar")
         SettingsGroup {
             ActionRow("Procurar músicas de novo", "Relê a lista de músicas do Android") {
@@ -750,7 +771,8 @@ private val news = listOf(
 
 private val faq = listOf(
     "O Onda usa internet?" to "Só se você ligar \"Permitir acesso à rede\" em Rede e privacidade, e só para buscar letras. Sem rede, tudo funciona, menos as letras online.",
-    "Por que uma música não aparece?" to "Veja Pastas e biblioteca: áudios com menos de 30 segundos, áudios do WhatsApp, pastas ignoradas e pastas do Vault trancado ficam escondidos.",
+    "Por que uma música não aparece?" to "Veja Pastas e biblioteca: áudios com menos de 30 segundos, áudios do WhatsApp, pastas ignoradas, faixas ocultas e pastas do Vault trancado ficam escondidos.",
+    "Editar a música mexe no som?" to "Não. Título, artista, álbum e capa são gravados nas etiquetas do arquivo, e o Onda confere que o áudio ficou idêntico antes de salvar. Dá para editar MP3, FLAC, M4A e OGG; nos outros formatos só o nome do arquivo muda.",
     "O FLAC toca em alta resolução?" to "Com \"Alta resolução para FLAC\" ligado em Qualidade de áudio, o motor do Onda entrega 24 bits ao Android. O Android ainda pode converter a taxa para a do aparelho.",
     "Por que a letra não vai palavra por palavra?" to "O Onda procura primeiro a letra cantada, com o tempo de cada palavra (Better Lyrics). Quando a música não tem essa versão, a letra vai linha por linha. Também vale palavra por palavra quando o arquivo .lrc ou .ttml tem o tempo de cada palavra.",
 )
@@ -836,6 +858,8 @@ private fun AboutPage() {
             InfoRow("Inter e Inter Tight", "SIL Open Font License 1.1")
             RowDivider()
             InfoRow("AndroidX e Media3", "Apache 2.0")
+            RowDivider()
+            InfoRow("JAudioTagger (editar etiquetas)", "LGPL 2.1")
             RowDivider()
             InfoRow("Letras online", "Better Lyrics e LRCLIB")
         }

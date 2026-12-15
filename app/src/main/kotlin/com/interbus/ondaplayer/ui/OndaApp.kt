@@ -334,6 +334,10 @@ fun OndaApp(onRequestPermission: () -> Unit) {
             }
 
             infoTrack?.let { t -> TrackInfoSheet(t) { infoTrack = null } }
+
+            // Excluir e editar faixas (diálogos e permissões do Android) e o aviso com "Desfazer".
+            TrackActionsHost()
+            NoticeHost(Modifier.align(Alignment.BottomCenter).padding(bottom = if (playerOpen || queueOpen) 32.dp else bottomSpace - 16.dp).navigationBarsPadding())
         }
       }
     }

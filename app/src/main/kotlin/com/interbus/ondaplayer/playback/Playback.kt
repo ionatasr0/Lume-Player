@@ -244,6 +244,50 @@ object Playback {
         c.play()
     }
 
+    /** Música atual parada para o arquivo dela ser regravado (editar etiquetas). */
+    class FileEditHold(val index: Int, val positionMs: Long, val playWhenReady: Boolean)
+
+    /**
+     * Se [trackId] estiver tocando, para o player e solta o arquivo antes de ele ser regravado.
+     * Depois chame [releaseFileEdit] (mesmo se a gravação falhar).
+     */
+    fun holdForFileEdit(trackId: Long): FileEditHold? {
+        val c = controller ?: return null
+        if (c.currentMediaItem?.mediaId != trackId.toString()) return null
+        val hold = FileEditHold(c.currentMediaItemIndex, c.currentPosition, c.playWhenReady)
+        c.pause()
+        c.stop()
+        return hold
+    }
+
+    /** Atualiza nome/artista/álbum na fila e, se a música atual foi parada, volta de onde estava. */
+    fun releaseFileEdit(hold: FileEditHold?, updated: Track?) {
+        val c = controller ?: return
+        if (updated != null) {
+            for (i in 0 until c.mediaItemCount) {
+                val mi = c.getMediaItemAt(i)
+                if (mi.mediaId != updated.id.toString()) continue
+                val md = mi.mediaMetadata.buildUpon()
+                    .setTitle(updated.title).setArtist(updated.artist).setAlbumTitle(updated.album)
+                    .build()
+                c.replaceMediaItem(i, mi.buildUpon().setMediaMetadata(md).build())
+            }
+        }
+        if (hold != null && hold.index < c.mediaItemCount) {
+            c.prepare()
+            c.seekTo(hold.index, hold.positionMs)
+            if (hold.playWhenReady) c.play()
+        }
+        refresh()
+    }
+
+    /** Tira da fila todas as vezes em que [trackId] aparece (arquivo excluído do aparelho). */
+    fun removeEverywhere(trackId: Long) {
+        val c = controller ?: return
+        val id = trackId.toString()
+        for (i in c.mediaItemCount - 1 downTo 0) if (c.getMediaItemAt(i).mediaId == id) c.removeMediaItem(i)
+    }
+
     fun toggleShuffle() { controller?.let { it.shuffleModeEnabled = !it.shuffleModeEnabled } }
 
     fun cycleRepeat() {

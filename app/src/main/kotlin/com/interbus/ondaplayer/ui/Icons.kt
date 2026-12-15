@@ -92,4 +92,5 @@ object OndaIcons {
     val Pencil = icon("pencil", listOf("M4,20 h4 L19,9 a2.1,2.1 0 0 0 -4,-4 L4,16 Z", "M13.5,6.5 l4,4"))
     val Trash = icon("trash", listOf("M4,7 h16", "M9,7 V4.5 h6 V7", "M6,7 l1,13 h10 l1,-13", "M10,11 v5", "M14,11 v5"))
     val Check = icon("check", listOf("M5,12.5 l4.5,4.5 L19,7.5"), width = 2.2f)
+    val EyeOff = icon("eyeOff", listOf("M3,12 c2.4,-4.2 5.4,-6.3 9,-6.3 s6.6,2.1 9,6.3 c-2.4,4.2 -5.4,6.3 -9,6.3 S5.4,16.2 3,12 Z", circle(12f, 12f, 2.8f), "M4.5,4.5 l15,15"))
 }

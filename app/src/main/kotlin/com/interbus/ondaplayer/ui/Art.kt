@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -74,27 +75,40 @@ object ArtCache {
     fun peek(albumId: Long, large: Boolean, trackId: Long = 0L): ImageBitmap? =
         cache.get(key(albumId, trackId, large))
 
+    /**
+     * Muda quando capas são esquecidas (limpar cache, capa editada): as capas na tela leem de novo
+     * do cache, e a que mudou carrega a imagem nova em vez de ficar com a antiga.
+     */
+    var version by androidx.compose.runtime.mutableIntStateOf(0)
+        private set
+
     /** Ajustes › Bateria e desempenho › Limpar cache. */
-    fun clear() = synchronized(cacheLock) {
-        generation++
-        cache.evictAll()
-        missing.evictAll()
-        folderPicks.evictAll()
+    fun clear() {
+        synchronized(cacheLock) {
+            generation++
+            cache.evictAll()
+            missing.evictAll()
+            folderPicks.evictAll()
+        }
+        version++
     }
 
     /**
      * Esquece a capa de uma faixa (depois de editar a capa ou apagar o arquivo): miniatura, capa
      * grande, fundo desfocado e os mosaicos que a usavam.
      */
-    fun forget(trackId: Long) = synchronized(cacheLock) {
-        generation++
-        val id = trackId.toString()
-        cache.snapshot().keys.filter { k ->
-            k.startsWith("local:track:$id:") || k.startsWith("blur:$id:") ||
-                (k.startsWith("mosaic:") && k.removePrefix("mosaic:").substringBeforeLast(':').split(',').contains(id))
-        }.forEach { cache.remove(it) }
-        missing.snapshot().keys.filter { it.startsWith("local:track:$id:") }.forEach { missing.remove(it) }
-        folderPicks.evictAll()
+    fun forget(trackId: Long) {
+        synchronized(cacheLock) {
+            generation++
+            val id = trackId.toString()
+            cache.snapshot().keys.filter { k ->
+                k.startsWith("local:track:$id:") || k.startsWith("blur:$id:") ||
+                    (k.startsWith("mosaic:") && k.removePrefix("mosaic:").substringBeforeLast(':').split(',').contains(id))
+            }.forEach { cache.remove(it) }
+            missing.snapshot().keys.filter { it.startsWith("local:track:$id:") }.forEach { missing.remove(it) }
+            folderPicks.evictAll()
+        }
+        version++
     }
 
     /** Pasta → imagem escolhida como capa ("" = nenhuma). Evita listar a pasta inteira a cada faixa. */
@@ -331,7 +345,7 @@ object ArtCache {
 @Composable
 fun rememberArt(albumId: Long, trackId: Long = 0L, large: Boolean = false): ImageBitmap? {
     val context = LocalContext.current
-    return key(albumId, trackId, large) {
+    return key(albumId, trackId, large, ArtCache.version) {
         produceState(ArtCache.peek(albumId, large, trackId)) {
             if (value == null) value = ArtCache.load(context, albumId, trackId, large)
         }.value
@@ -341,7 +355,7 @@ fun rememberArt(albumId: Long, trackId: Long = 0L, large: Boolean = false): Imag
 @Composable
 private fun rememberMosaic(trackIds: List<Long>, large: Boolean): ImageBitmap? {
     val context = LocalContext.current
-    return key(trackIds, large) {
+    return key(trackIds, large, ArtCache.version) {
         produceState<ImageBitmap?>(null) {
             if (trackIds.isNotEmpty()) value = ArtCache.mosaic(context, trackIds, large)
         }.value
@@ -418,7 +432,7 @@ fun BlurredBackdrop(albumId: Long, trackId: Long, modifier: Modifier = Modifier,
     val context = LocalContext.current
     // Sem blur (Ajustes › Aparência) a capa aparece só ampliada; com blur, a versão já borrada.
     val art = if (light || sigma <= 0f) rememberArt(albumId, trackId, large = false)
-    else key(albumId, trackId, sigma) {
+    else key(albumId, trackId, sigma, ArtCache.version) {
         produceState(ArtCache.peekBlurred(albumId, trackId, sigma)) {
             if (value == null) value = ArtCache.blurred(context, albumId, trackId, sigma)
         }.value

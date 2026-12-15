@@ -75,4 +75,6 @@ dependencies {
     implementation("androidx.media3:media3-decoder:$media3")
     // Tags ReplayGain (Vorbis comment, ID3 TXXX, MP4) para a normalização de volume.
     implementation("androidx.media3:media3-extractor:$media3")
+    // Editar título, artista, álbum e capa dentro do arquivo (MP3, FLAC, M4A, OGG). LGPL.
+    implementation("net.jthink:jaudiotagger:3.0.1")
 }

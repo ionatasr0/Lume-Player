@@ -188,6 +188,7 @@ private fun LibraryConfig.summary(shown: Int?): String = buildList {
     if (skipShort) add("sem áudios curtos")
     if (hideDuplicates) add("sem repetidas")
     if (ignored.isNotEmpty()) add(plural(ignored.size, "pasta ignorada", "pastas ignoradas"))
+    if (hiddenTracks.isNotEmpty()) add(plural(hiddenTracks.size, "faixa oculta", "faixas ocultas"))
 }.joinToString(" · ").ifEmpty { "Todas as músicas do aparelho" }
 
 @Composable
