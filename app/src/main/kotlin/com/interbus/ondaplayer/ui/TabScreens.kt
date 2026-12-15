@@ -293,7 +293,7 @@ private fun OrganizeButton(
             OndaMenuLabel("Visual")
             val faixas = view == com.interbus.ondaplayer.data.HomeView.Faixas
             val options = if (faixas) listOf(1, 2, 3, 4) else listOf(2, 3, 4)
-            OndaMenuGrids(options, look.colsFor(view), label = { n -> when (n) { 1 -> "Lista"; 2 -> "Grande"; 3 -> "Média"; else -> "Pequena" } }) { n ->
+            OndaMenuGrids(options, look.colsFor(view), label = { n -> if (n == 1) "Lista" else "$n×$n" }) { n ->
                 OndaSettings.updateAppearance {
                     when (view) {
                         com.interbus.ondaplayer.data.HomeView.Albuns -> it.copy(albumCols = n)

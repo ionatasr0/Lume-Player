@@ -15,6 +15,7 @@ import androidx.compose.foundation.border
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -374,6 +375,10 @@ private fun OrganizePage() {
     val lyr by OndaSettings.lyrics.collectAsState()
     Text("Organize do seu jeito", style = OndaType.Display.copy(fontSize = OndaType.Display.fontSize * 0.8f), textAlign = TextAlign.Center)
     Text("Como o Início mostra suas músicas e de onde vêm as letras. Tudo fica em Ajustes depois.", style = OndaType.Small.copy(fontSize = OndaType.Body.fontSize), textAlign = TextAlign.Center, modifier = Modifier.padding(top = 8.dp))
+    // Prévia ao vivo do Início: muda a cada escolha logo abaixo.
+    Box(Modifier.padding(top = 16.dp)) {
+        PreviewFrame("Início") { OrganizePreview(look) }
+    }
 
     Label("Álbuns e artistas")
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -393,7 +398,7 @@ private fun OrganizePage() {
     if (!look.simpleHome) {
         val v = look.homeView
         val opts = if (v == com.interbus.ondaplayer.data.HomeView.Faixas) listOf(1, 2, 3, 4) else listOf(2, 3, 4)
-        fun name(n: Int) = when (n) { 1 -> "Lista"; 2 -> "Grande"; 3 -> "Média"; else -> "Pequena" }
+        fun name(n: Int) = if (n == 1) "Lista" else "$n×$n"
         Label("Visual")
         Chips(opts, look.colsFor(v), { name(it) }) { n ->
             OndaSettings.updateAppearance {
@@ -438,5 +443,72 @@ private fun OptionCard(title: String, desc: String, selected: Boolean, modifier:
     ) {
         Text(title, style = OndaType.Body)
         Text(desc, style = OndaType.Tiny, modifier = Modifier.padding(top = 3.dp))
+    }
+}
+
+
+/** Início de exemplo com o modo, a grade e a barra escolhidos (álbuns e artistas no Início ou na barra). */
+@Composable
+private fun OrganizePreview(look: com.interbus.ondaplayer.data.AppearanceConfig) {
+    val view = if (look.simpleHome) com.interbus.ondaplayer.data.HomeView.Faixas else look.homeView
+    val cols = if (look.simpleHome) 1 else look.colsFor(view)
+    val artist = view == com.interbus.ondaplayer.data.HomeView.Artistas
+    val line = OndaColors.Text.copy(alpha = 0.75f)
+    val dim = OndaColors.Text.copy(alpha = 0.35f)
+    Box(Modifier.fillMaxSize().ondaBackground()) {
+        Column(Modifier.padding(start = 10.dp, end = 10.dp, top = 10.dp)) {
+            Text("onda.", style = OndaType.Body.copy(fontWeight = FontWeight.ExtraBold, color = OndaColors.Text))
+            if (look.simpleHome) {
+                // Início simples: favoritos no topo.
+                Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    TinyArt(1, Modifier.weight(1f).height(34.dp).clip(RoundedCornerShape(8.dp)))
+                    TinyArt(2, Modifier.weight(1f).height(34.dp).clip(RoundedCornerShape(8.dp)))
+                }
+            }
+            Text(view.label, style = OndaType.Tiny.copy(color = OndaColors.Text, fontWeight = FontWeight.Bold), modifier = Modifier.padding(top = 8.dp, bottom = 6.dp))
+            if (cols == 1) {
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    repeat(if (look.simpleHome) 4 else 6) { i ->
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            TinyArt(i, Modifier.size(20.dp).clip(RoundedCornerShape(5.dp)))
+                            Column(Modifier.padding(start = 6.dp)) {
+                                Box(Modifier.height(5.dp).width(56.dp).clip(RoundedCornerShape(50)).background(line))
+                                Box(Modifier.padding(top = 3.dp).height(4.dp).width(36.dp).clip(RoundedCornerShape(50)).background(dim))
+                            }
+                        }
+                    }
+                }
+            } else {
+                val gap = if (cols == 4) 4.dp else 6.dp
+                Column(verticalArrangement = Arrangement.spacedBy(gap)) {
+                    repeat(if (cols == 2) 2 else cols) { r ->
+                        Row(horizontalArrangement = Arrangement.spacedBy(gap)) {
+                            repeat(cols) { c ->
+                                Column(Modifier.weight(1f)) {
+                                    TinyArt(
+                                        r * cols + c,
+                                        Modifier.fillMaxWidth().aspectRatio(1f).clip(if (artist) CircleShape else RoundedCornerShape(if (cols == 4) 4.dp else 7.dp)),
+                                    )
+                                    if (cols < 4) Box(Modifier.padding(top = 3.dp).height(4.dp).fillMaxWidth(0.8f).clip(RoundedCornerShape(50)).background(line))
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        // Barra de abas: 4 no padrão; no Início simples, Álbuns e Artistas ganham abas (6).
+        val cap = RoundedCornerShape(50)
+        Row(
+            Modifier.align(Alignment.BottomCenter).padding(6.dp).fillMaxWidth().height(26.dp).clip(cap).background(OndaColors.Float)
+                .border(1.dp, OndaColors.Line, cap).glassRim(cap).padding(3.dp),
+        ) {
+            repeat(if (look.simpleHome) 6 else 4) { i ->
+                Box(
+                    Modifier.weight(1f).fillMaxSize().clip(cap).then(if (i == 0) Modifier.background(OndaColors.On).lagrima(cap) else Modifier),
+                    contentAlignment = Alignment.Center,
+                ) { Box(Modifier.size(6.dp).clip(CircleShape).background(if (i == 0) OndaColors.AccentOnBg else OndaColors.Muted)) }
+            }
+        }
     }
 }
