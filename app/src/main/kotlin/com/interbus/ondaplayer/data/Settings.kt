@@ -273,6 +273,7 @@ object OndaSettings {
             homeSort = HomeSort.fromKey(prefs.getString("look_home_sort", null)),
             simpleHome = prefs.getBoolean("look_home_simple", false),
             homeSortDesc = prefs.getBoolean("look_home_desc", true),
+            seekStyle = SeekStyle.fromKey(prefs.getString("look_seek", null)),
         )
         _playback.value = PlaybackConfig(
             resume = prefs.getBoolean("play_resume", true),
@@ -384,6 +385,7 @@ object OndaSettings {
             .putString("look_home_sort", next.homeSort.key)
             .putBoolean("look_home_simple", next.simpleHome)
             .putBoolean("look_home_desc", next.homeSortDesc)
+            .putString("look_seek", next.seekStyle.key)
             .apply()
     }
 

@@ -120,7 +120,12 @@ fun OndaDock(
             // Cápsula flutuante só com ícones + um botão redondo de busca ao lado.
             val nav = LocalNav.current
             Row(
-                Modifier.fillMaxWidth().background(OndaColors.Bg.copy(alpha = 0.85f)).navigationBarsPadding().then(SideInsets)
+                Modifier.fillMaxWidth()
+                    .background(
+                        if (OndaColors.isGlass) Brush.verticalGradient(0f to OndaColors.Bg.copy(alpha = 0.55f), 1f to OndaColors.Bg.copy(alpha = 0.8f))
+                        else androidx.compose.ui.graphics.SolidColor(OndaColors.Bg.copy(alpha = 0.85f)),
+                    )
+                    .navigationBarsPadding().then(SideInsets)
                     .padding(start = 12.dp, end = 12.dp, top = 2.dp, bottom = 10.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -196,7 +201,8 @@ fun DockTabs(
                 .offset { androidx.compose.ui.unit.IntOffset((pillPosition() * slotPx).toInt(), 0) }
                 .width(slotDp).fillMaxHeight()
                 .graphicsLayer { alpha = shown; val k = if (dragX != null) 1.06f else 1f; scaleX = k; scaleY = k }
-                .clip(shape).background(OndaColors.Surface2).border(1.dp, OndaColors.Line, shape),
+                .clip(shape).background(OndaColors.On).border(1.dp, OndaColors.Line, shape)
+                .lagrima(shape),
         )
         Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
             tabs.forEachIndexed { i, tab ->
@@ -247,6 +253,7 @@ fun MiniPlayer(modifier: Modifier = Modifier, subtitle: String? = null) {
             .clip(shape)
             .background(OndaColors.Float)
             .border(1.dp, OndaColors.Line, shape)
+            .lagrima(shape)
             .clickable(onClickLabel = "Abrir o player") { nav.openPlayer() },
     ) {
         // Progresso: um fio na base do cartão.
@@ -396,10 +403,11 @@ fun OndaRail(
         ) {
             tabs.forEach { t ->
                 val on = t == selected
-                val bg by animateColorAsState(if (on) OndaColors.Surface3 else Color.Transparent, tween(180), label = "railBg")
+                val bg by animateColorAsState(if (on) (if (OndaColors.isGlass) OndaColors.On else OndaColors.Surface3) else Color.Transparent, tween(180), label = "railBg")
                 val fg by animateColorAsState(if (on) OndaColors.AccentOnBg else OndaColors.Soft, tween(180), label = "railFg")
                 Box(
                     Modifier.size(if (tabs.size > 4) 44.dp else RailCapsule - 12.dp).clip(CircleShape).background(bg)
+                        .lagrima(CircleShape, on = on && OndaColors.isGlass)
                         .clickable(onClickLabel = t.label, role = Role.Tab) { onSelect(t) }
                         .semantics { contentDescription = t.label },
                     contentAlignment = Alignment.Center,

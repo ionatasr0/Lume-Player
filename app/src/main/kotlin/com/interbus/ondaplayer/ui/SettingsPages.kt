@@ -282,7 +282,7 @@ private fun AppearancePage() {
                 }
             }
         }
-        Note("Muda o fundo, os cartões, o texto e, no Retrô, as fontes. No Retrô o player, as letras e a fila também ficam no papel café; nos outros, escuros por cima da capa.")
+        Note("Muda o fundo, os cartões, o texto e, no Retrô, as fontes. No Glass, cartões e barras viram vidro translúcido, com luzes no fundo. No Retrô o player, as letras e a fila também ficam no papel café; nos outros, escuros por cima da capa.")
 
         GroupLabel("Ícone do app")
         AppIconPicker()
@@ -296,6 +296,15 @@ private fun AppearancePage() {
             if (cfg.playerCover == com.interbus.ondaplayer.data.PlayerCoverStyle.Mini) "Mini imersiva: a capa vai de ponta a ponta, só até um pouco mais da metade da tela, e se dissolve no fundo."
             else if (cfg.playerCover == com.interbus.ondaplayer.data.PlayerCoverStyle.Imersiva) "Imersiva: a capa ocupa a largura toda e toda a altura que sobra, e se dissolve no fundo."
             else "Clássica: a capa inteira, quadrada e sem cortes, com o fundo borrado atrás. No Retrô o encarte continua igual.",
+        )
+
+        GroupLabel("Barra de tempo")
+        ChoiceChips(com.interbus.ondaplayer.data.SeekStyle.entries, cfg.seekStyle, { it.label }) { st ->
+            OndaSettings.updateAppearance { it.copy(seekStyle = st) }
+        }
+        Note(
+            if (cfg.seekStyle == com.interbus.ondaplayer.data.SeekStyle.Simples) "Simples: um fio fino com uma bolinha no ponto atual, como a barra antiga."
+            else "Ondinha: barrinhas com a forma da própria música, pintadas de verde conforme ela toca. Na primeira vez a música é lida em segundo plano; depois a forma fica guardada.",
         )
 
         GroupLabel("Blur da capa")

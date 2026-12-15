@@ -76,6 +76,9 @@ private fun hzText(hz: Double): String = when {
     else -> "${hz.roundToInt()}"
 }
 
+/** Folga embaixo para o cabo não sair do painel no −12 dB. */
+private fun knobPad(compact: Boolean) = if (compact) 20.dp else 25.dp
+
 private fun dbText(v: Float): String = (if (v > 0f) "+" else if (v < 0f) "−" else "") + "%.1f".format(kotlin.math.abs(v)).replace('.', ',')
 
 /**
@@ -90,40 +93,42 @@ internal fun ProEqFullScreen(onClose: () -> Unit) {
         onDismissRequest = onClose,
         properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
     ) {
-        Column(Modifier.fillMaxSize().background(OndaColors.Bg).statusBarsPadding().navigationBarsPadding()) {
+        val land = isLandscape
+        Column(Modifier.fillMaxSize().ondaBackground().statusBarsPadding().navigationBarsPadding().then(SideInsets)) {
+            val presets: @Composable (Modifier) -> Unit = { m ->
+                Row(m.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    EqPresets.all.keys.forEach { name ->
+                        Chip(name, cfg.proEq && cfg.proPreset == name) {
+                            proGainsFor(name)?.let { g -> OndaSettings.updateLabs { it.copy(proEq = true, proGains = g, proPreset = name) } }
+                        }
+                    }
+                    library.pro.forEach { e ->
+                        Chip(e.name, cfg.proEq && cfg.proPreset == e.name) {
+                            OndaSettings.updateLabs { it.copy(proEq = true, proGains = e.gains, proPreset = e.name) }
+                        }
+                    }
+                }
+            }
             Row(Modifier.fillMaxWidth().padding(start = 12.dp, end = 20.dp, top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 Box(
-                    Modifier.size(44.dp).clip(RoundedCornerShape(50)).background(OndaColors.Surface2).clickable(onClick = onClose),
+                    Modifier.size(44.dp).clip(RoundedCornerShape(50)).background(OndaColors.Surface2).clickable(onClickLabel = "Voltar", onClick = onClose),
                     contentAlignment = Alignment.Center,
-                ) { Text("‹", style = OndaType.Title) }
-                Text("Equalizador", style = OndaType.Title, modifier = Modifier.weight(1f).padding(start = 12.dp))
+                ) { androidx.compose.material3.Icon(OndaIcons.Back, "Voltar", Modifier.size(20.dp), tint = OndaColors.Text) }
+                Text("Equalizador", style = OndaType.Title, modifier = Modifier.padding(start = 12.dp, end = 12.dp))
+                // Deitado, os estilos sobem para a linha do título e a tela fica toda para as bandas.
+                if (land) presets(Modifier.weight(1f).padding(end = 12.dp)) else Box(Modifier.weight(1f))
                 Text(if (cfg.proEq) "Pro ligado" else "Pro desligado", style = OndaType.Tiny, modifier = Modifier.padding(end = 10.dp))
                 OndaSwitch(cfg.proEq, { on -> OndaSettings.updateLabs { it.copy(proEq = on) } })
             }
-
-            Row(
-                Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 12.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                EqPresets.all.keys.forEach { name ->
-                    Chip(name, cfg.proEq && cfg.proPreset == name) {
-                        proGainsFor(name)?.let { g -> OndaSettings.updateLabs { it.copy(proEq = true, proGains = g, proPreset = name) } }
-                    }
-                }
-                library.pro.forEach { e ->
-                    Chip(e.name, cfg.proEq && cfg.proPreset == e.name) {
-                        OndaSettings.updateLabs { it.copy(proEq = true, proGains = e.gains, proPreset = e.name) }
-                    }
-                }
-            }
+            if (!land) presets(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp))
 
             Box(
-                Modifier.weight(1f).fillMaxWidth().padding(horizontal = 12.dp)
+                Modifier.weight(1f).fillMaxWidth().padding(start = 12.dp, end = 12.dp, top = if (land) 8.dp else 0.dp)
                     .clip(RoundedCornerShape(24.dp)).background(OndaColors.Surface).border(1.dp, OndaColors.Line, RoundedCornerShape(24.dp)),
             ) {
-                Row(Modifier.fillMaxSize().horizontalScroll(rememberScrollState()).padding(horizontal = 8.dp, vertical = 12.dp)) {
+                Row(Modifier.fillMaxSize().horizontalScroll(rememberScrollState()).padding(horizontal = 8.dp, vertical = if (land) 8.dp else 12.dp)) {
                     cfg.proGains.forEachIndexed { i, g ->
-                        ProBandColumn(i, g, cfg.proEq) { db ->
+                        ProBandColumn(i, g, cfg.proEq, compact = land) { db ->
                             OndaSettings.updateLabs { c ->
                                 c.copy(proEq = true, proPreset = "", proGains = c.proGains.toMutableList().also { it[i] = db })
                             }
@@ -131,33 +136,37 @@ internal fun ProEqFullScreen(onClose: () -> Unit) {
                     }
                 }
             }
-            Text("← deslize para ver todas as bandas →", style = OndaType.Tiny, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(top = 6.dp))
+            if (!land) Text("← deslize para ver todas as bandas →", style = OndaType.Tiny, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(top = 6.dp))
 
-            SavedEqActions(
-                pro = true,
-                library = library,
-                current = cfg.proPreset.takeIf { it.isNotEmpty() && library.find(true, it) != null },
-                gains = cfg.proGains,
-                onSelected = { name -> OndaSettings.updateLabs { it.copy(proPreset = name) } },
-                onCurrentGone = { OndaSettings.updateLabs { it.copy(proPreset = "") } },
-            )
-            Row(Modifier.padding(start = 20.dp, bottom = 12.dp)) {
-                Chip("Zerar", false) { OndaSettings.updateLabs { it.copy(proGains = List(OndaFx.PRO_BANDS) { 0f }, proPreset = "") } }
+            Row(Modifier.fillMaxWidth().padding(end = 20.dp, bottom = if (land) 4.dp else 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.weight(1f)) {
+                    SavedEqActions(
+                        pro = true,
+                        library = library,
+                        current = cfg.proPreset.takeIf { it.isNotEmpty() && library.find(true, it) != null },
+                        gains = cfg.proGains,
+                        onSelected = { name -> OndaSettings.updateLabs { it.copy(proPreset = name) } },
+                        onCurrentGone = { OndaSettings.updateLabs { it.copy(proPreset = "") } },
+                    )
+                }
+                Box(Modifier.padding(top = 12.dp)) {
+                    Chip("Zerar", false) { OndaSettings.updateLabs { it.copy(proGains = List(OndaFx.PRO_BANDS) { 0f }, proPreset = "") } }
+                }
             }
         }
     }
 }
 
 @Composable
-private fun ProBandColumn(index: Int, gain: Float, enabled: Boolean, onChange: (Float) -> Unit) {
+private fun ProBandColumn(index: Int, gain: Float, enabled: Boolean, compact: Boolean = false, onChange: (Float) -> Unit) {
     val max = EqPresets.MAX_DB
     val accent = if (enabled) OndaColors.AccentOnBg else OndaColors.Faint
     Column(Modifier.width(56.dp).fillMaxHeight(), horizontalAlignment = Alignment.CenterHorizontally) {
         Text(hzText(OndaFx.proFreqs[index]), style = OndaType.Tiny)
         Text(dbText(gain), style = OndaType.Body.copy(fontSize = 13.sp))
-        BoxWithConstraints(Modifier.weight(1f).fillMaxWidth().padding(top = 8.dp)) {
+        BoxWithConstraints(Modifier.weight(1f).fillMaxWidth().padding(top = knobPad(compact) + 4.dp, bottom = knobPad(compact))) {
             val h = maxHeight
-            val knobH = 50.dp
+            val knobH = if (compact) 40.dp else 50.dp
             val frac = ((max - gain) / (2 * max)).coerceIn(0f, 1f)
             val knobY = h * frac
             Box(

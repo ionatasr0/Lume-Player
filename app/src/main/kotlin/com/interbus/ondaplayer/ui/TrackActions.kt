@@ -301,7 +301,7 @@ private fun EditTrackDialog(track: Track, onClose: () -> Unit) {
         )
 
     Dialog(onDismissRequest = { if (!saving) onClose() }, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
-        Box(Modifier.fillMaxSize().background(OndaColors.Bg)) {
+        Box(Modifier.fillMaxSize().ondaBackground()) {
             Column(
                 Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().imePadding()
                     .verticalScroll(rememberScrollState()),

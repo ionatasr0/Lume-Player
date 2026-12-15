@@ -211,7 +211,7 @@ fun OndaApp(onRequestPermission: () -> Unit) {
       if (!onboarded) {
         OnboardingScreen(onRequestPermission, onDone = { OndaSettings.setOnboarded(true) })
       } else {
-        Box(Modifier.fillMaxSize().background(OndaColors.Bg)) {
+        Box(Modifier.fillMaxSize().ondaBackground()) {
             when (val s = libState) {
                 LibraryState.Loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     CircularProgressIndicator(color = OndaColors.AccentOnBg)
@@ -327,7 +327,7 @@ fun OndaApp(onRequestPermission: () -> Unit) {
                 enter = slideInVertically(spring(dampingRatio = 0.88f, stiffness = 300f)) { it } + fadeIn(tween(220)),
                 exit = slideOutVertically(spring(dampingRatio = 1f, stiffness = 400f)) { it } + fadeOut(tween(220)),
             ) {
-                Box(Modifier.fillMaxSize().background(OndaColors.Bg).then(SideInsets)) {
+                Box(Modifier.fillMaxSize().ondaBackground().then(SideInsets)) {
                     QueueScreen((libState as? LibraryState.Ready)?.library) { queueOpen = false }
                 }
             }

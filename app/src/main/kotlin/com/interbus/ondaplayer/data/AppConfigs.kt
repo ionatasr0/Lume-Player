@@ -9,7 +9,10 @@ enum class ThemeChoice(val key: String, val label: String) {
     Amoled("amoled", "Preto AMOLED"),
     Lodo("lodo", "Verde lodo"),
     Claro("claro", "Claro"),
-    Retro("retro", "Retrô");
+    Retro("retro", "Retrô"),
+    /** Vidro: cartões e barras translúcidos sobre um fundo com luzes, borda fina de luz e a "lágrima" em 3 peças. */
+    Glass("glass", "Glass"),
+    GlassClaro("glass_claro", "Glass claro");
 
     companion object {
         fun fromKey(k: String?): ThemeChoice = entries.firstOrNull { it.key == k } ?: Grafite
@@ -39,6 +42,16 @@ enum class PlayerCoverStyle(val key: String, val label: String) {
 
     companion object {
         fun fromKey(k: String?): PlayerCoverStyle = entries.firstOrNull { it.key == k } ?: Mini
+    }
+}
+
+/** Barra de tempo do player: a simples (fio com bolinha) ou a ondinha (forma tirada do áudio). */
+enum class SeekStyle(val key: String, val label: String) {
+    Simples("simples", "Simples"),
+    Ondinha("ondinha", "Ondinha");
+
+    companion object {
+        fun fromKey(k: String?): SeekStyle = entries.firstOrNull { it.key == k } ?: Simples
     }
 }
 
@@ -88,6 +101,8 @@ data class AppearanceConfig(
     val homeSortDesc: Boolean = true,
     /** Início simples: playlist e pasta favoritas no topo, sem filtros. Opcional. */
     val simpleHome: Boolean = false,
+    /** Barra de tempo do player. A simples é o padrão (a antiga, que o pessoal preferia). */
+    val seekStyle: SeekStyle = SeekStyle.Simples,
 ) {
     fun colsFor(v: HomeView): Int = when (v) {
         HomeView.Albuns -> albumCols

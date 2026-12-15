@@ -25,6 +25,11 @@ import androidx.compose.ui.text.font.FontVariation
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.background
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.graphics.drawscope.clipPath
 import com.interbus.ondaplayer.R
 import com.interbus.ondaplayer.data.AppearanceConfig
 import com.interbus.ondaplayer.data.BlurLevel
@@ -51,6 +56,12 @@ internal class Palette(
     val accentInk: Color = Color(0xFF121A04),
     /** Tema Retrô: troca as fontes (Shrikhand nos títulos, Space Mono no resto). */
     val retro: Boolean = false,
+    /** Temas Glass: superfícies translúcidas, luzes no fundo e a lágrima nas peças em destaque. */
+    val glass: Boolean = false,
+    /** Cor sólida para diálogos e menus (no Glass a [surface] é translúcida). */
+    val solid: Color? = null,
+    /** Aba ativa, pílula das abas (no Glass ganha um vidro próprio). */
+    val on: Color? = null,
 )
 
 private val palettes = mapOf(
@@ -70,6 +81,21 @@ private val palettes = mapOf(
         text = Color(0xFF3A2A1F), soft = Color(0xFF5A4433), muted = Color(0xFF6B5645), faint = Color(0xFF8A7560),
         line = Color(0x333A2A1F), accentOnBg = Color(0xFFA8431F), float = Color(0xF2F6EEDD),
         accent = Color(0xFFA8431F), accentInk = Color(0xFFEFE4D0), retro = true,
+    ),
+    // Glass escuro: preto quase puro com luzes verdes e azuis no fundo; cartões e barras são vidro fumê.
+    ThemeChoice.Glass to Palette(
+        bg = Color(0xFF050606), surface = Color(0x8C1E2020), surface2 = Color(0x24FFFFFF), surface3 = Color(0x38FFFFFF),
+        text = Color(0xFFF4F2EC), soft = Color(0xFFC8CCC4), muted = Color(0xFFA9ADA5), faint = Color(0xFF767A72),
+        line = Color(0x26FFFFFF), float = Color(0x8C1A1C1C),
+        glass = true, solid = Color(0xFF171918), on = Color(0x26FFFFFF),
+    ),
+    // Glass claro: papel gelo com vidro branco leitoso; o verde vira um verde-escuro para dar leitura.
+    ThemeChoice.GlassClaro to Palette(
+        bg = Color(0xFFF3F3EC), surface = Color(0x8CFFFFFF), surface2 = Color(0x99FFFFFF), surface3 = Color(0x1F000000),
+        light = true,
+        text = Color(0xFF15171A), soft = Color(0xFF3F433C), muted = Color(0xFF5C6058), faint = Color(0xFF8E9288),
+        line = Color(0x17000000), accentOnBg = Color(0xFF3F6B0A), float = Color(0xA6FFFFFF),
+        glass = true, solid = Color(0xFFFBFBF7), on = Color(0x80C9F27A),
     ),
 )
 
@@ -111,6 +137,70 @@ object OndaColors {
     val Float: Color get() = p.float
     val isLight: Boolean get() = p.light
     val isRetro: Boolean get() = p.retro
+    val isGlass: Boolean get() = p.glass
+    /** Superfície opaca (diálogos e menus do Material). Igual à [Surface] fora do Glass. */
+    val Solid: Color get() = p.solid ?: p.surface
+    /** Fundo da aba ativa. */
+    val On: Color get() = p.on ?: p.surface2
+}
+
+/**
+ * Fundo das telas. No Glass, duas luzes suaves (verde e azul) por baixo do vidro: são só degradês
+ * radiais pintados uma vez, sem blur de verdade, para não pesar na bateria.
+ */
+fun androidx.compose.ui.Modifier.ondaBackground(): androidx.compose.ui.Modifier {
+    val bg = OndaColors.Bg
+    if (!OndaColors.isGlass) return this.then(androidx.compose.ui.Modifier.background(bg))
+    val light = OndaColors.isLight
+    val a = if (light) 0.30f else 0.50f
+    val green = Color(0xFF2D8A66).copy(alpha = a)
+    val blue = Color(0xFF1F6F8A).copy(alpha = a * 0.9f)
+    return this.drawBehind {
+        drawRect(bg)
+        val r1 = size.minDimension * 0.75f
+        drawCircle(
+            androidx.compose.ui.graphics.Brush.radialGradient(listOf(green, Color.Transparent), center = androidx.compose.ui.geometry.Offset(size.width * 1.02f, size.height * 0.34f), radius = r1),
+            radius = r1, center = androidx.compose.ui.geometry.Offset(size.width * 1.02f, size.height * 0.34f),
+        )
+        val r2 = size.minDimension * 0.85f
+        drawCircle(
+            androidx.compose.ui.graphics.Brush.radialGradient(listOf(blue, Color.Transparent), center = androidx.compose.ui.geometry.Offset(-size.width * 0.05f, size.height * 0.78f), radius = r2),
+            radius = r2, center = androidx.compose.ui.geometry.Offset(-size.width * 0.05f, size.height * 0.78f),
+        )
+    }
+}
+
+/**
+ * A "lágrima" do Glass: um brilho curvo no alto à esquerda e uma borda de luz por dentro, como
+ * uma gota de vidro. Só vale no Glass (e só onde é chamada: aba ativa, miniplayer e botão play).
+ */
+fun androidx.compose.ui.Modifier.lagrima(
+    shape: androidx.compose.ui.graphics.Shape,
+    on: Boolean = OndaColors.isGlass,
+    light: Boolean = OndaColors.isLight,
+): androidx.compose.ui.Modifier {
+    if (!on) return this
+    return this.drawWithCache {
+        val path = androidx.compose.ui.graphics.Path().apply { addOutline(shape.createOutline(size, layoutDirection, this@drawWithCache)) }
+        val spot = androidx.compose.ui.geometry.Offset(size.width * 0.28f, size.height * 0.10f)
+        val hi = androidx.compose.ui.graphics.Brush.radialGradient(
+            listOf(Color.White.copy(alpha = if (light) 0.75f else 0.30f), Color.Transparent),
+            center = spot, radius = size.maxDimension * 0.55f,
+        )
+        val rim = androidx.compose.ui.graphics.Brush.verticalGradient(
+            listOf(
+                Color.White.copy(alpha = if (light) 0.95f else 0.45f),
+                Color.White.copy(alpha = if (light) 0.25f else 0.06f),
+                (if (light) Color.Black.copy(alpha = 0.10f) else Color(0xFFC9F27A).copy(alpha = 0.22f)),
+            ),
+        )
+        val stroke = androidx.compose.ui.graphics.drawscope.Stroke(1.5.dp.toPx())
+        onDrawWithContent {
+            drawContent()
+            clipPath(path) { drawRect(hi) }
+            drawPath(path, rim, style = stroke)
+        }
+    }
 }
 
 /**
@@ -245,6 +335,8 @@ object PlayerTint {
         ThemeChoice.Claro -> Color(0xFF4A4A44)
         ThemeChoice.Retro -> Color(0xFFD9C49F)
         ThemeChoice.Grafite -> Color(0xFF34342F)
+        ThemeChoice.Glass -> Color(0xFF1F5E48)
+        ThemeChoice.GlassClaro -> Color(0xFF3A5A4C)
     }
     val base: Color get() = when (OndaLook.theme) {
         ThemeChoice.Lodo -> Color(0xFF0A120C)
@@ -252,6 +344,8 @@ object PlayerTint {
         ThemeChoice.Claro -> Color(0xFF121211)
         ThemeChoice.Retro -> Color(0xFFEFE4D0)
         ThemeChoice.Grafite -> Color(0xFF0B0B0A)
+        ThemeChoice.Glass -> Color(0xFF050606)
+        ThemeChoice.GlassClaro -> Color(0xFF0E1110)
     }
 }
 
@@ -283,13 +377,13 @@ fun OndaTheme(content: @Composable () -> Unit) {
             secondary = OndaColors.AccentOnBg,
             background = OndaColors.Bg,
             onBackground = OndaColors.Text,
-            surface = OndaColors.Surface,
+            surface = OndaColors.Solid,
             onSurface = OndaColors.Text,
             surfaceVariant = OndaColors.Surface2,
             onSurfaceVariant = OndaColors.Soft,
-            surfaceContainer = OndaColors.Surface,
-            surfaceContainerHigh = OndaColors.Surface2,
-            surfaceContainerLow = OndaColors.Surface,
+            surfaceContainer = OndaColors.Solid,
+            surfaceContainerHigh = OndaColors.Solid,
+            surfaceContainerLow = OndaColors.Solid,
             outline = OndaColors.Line,
         ) else darkColorScheme(
             primary = OndaColors.Accent,
@@ -297,13 +391,13 @@ fun OndaTheme(content: @Composable () -> Unit) {
             secondary = OndaColors.Accent,
             background = OndaColors.Bg,
             onBackground = OndaColors.Text,
-            surface = OndaColors.Surface,
+            surface = OndaColors.Solid,
             onSurface = OndaColors.Text,
             surfaceVariant = OndaColors.Surface2,
             onSurfaceVariant = OndaColors.Soft,
-            surfaceContainer = OndaColors.Surface,
-            surfaceContainerHigh = OndaColors.Surface2,
-            surfaceContainerLow = OndaColors.Surface,
+            surfaceContainer = OndaColors.Solid,
+            surfaceContainerHigh = OndaColors.Solid,
+            surfaceContainerLow = OndaColors.Solid,
             outline = OndaColors.Line,
         )
     MaterialTheme(

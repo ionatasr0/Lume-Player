@@ -106,7 +106,7 @@ fun CollectionScreen(
                 }
             }
     }
-    Box(Modifier.fillMaxSize().background(OndaColors.Bg)) {
+    Box(Modifier.fillMaxSize().ondaBackground()) {
         BlurredBackdrop(albumId, trackId, Modifier.fillMaxSize(), alpha = 0.85f)
         Box(
             Modifier.fillMaxSize().background(

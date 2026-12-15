@@ -624,22 +624,45 @@ private fun Transport(now: NowPlaying, compact: Boolean = false, showSeek: Boole
                 FormatChip(format, Modifier)
             }
         }
-        WaveSeekBar(
-            value = shown,
-            seed = now.id ?: now.title.hashCode().toLong(),
-            onChange = { seeking = it },
-            onCommit = {
-                seeking?.let {
-                    val ms = (it * duration).toLong()
-                    Playback.seekTo(ms)
-                    position = ms
-                }
-                seeking = null
-            },
-            dragging = seeking != null,
-            inactive = PlayerInk.on(0.22f),
-            modifier = Modifier.padding(top = if (format != null) 8.dp else if (compact) 6.dp else 12.dp),
-        )
+        val look by com.interbus.ondaplayer.data.OndaSettings.appearance.collectAsState()
+        val commitSeek: () -> Unit = {
+            seeking?.let {
+                val ms = (it * duration).toLong()
+                Playback.seekTo(ms)
+                position = ms
+            }
+            seeking = null
+        }
+        val seekTop = Modifier.padding(top = if (format != null) 8.dp else if (compact) 6.dp else 12.dp)
+        if (look.seekStyle == com.interbus.ondaplayer.data.SeekStyle.Ondinha) {
+            // Forma real da música: lida uma vez em segundo plano e guardada; até lá, o desenho de reserva.
+            val ctx = androidx.compose.ui.platform.LocalContext.current
+            val wave by androidx.compose.runtime.produceState(format?.let { com.interbus.ondaplayer.data.Waveforms.cached(it) }, format?.id, format?.sizeBytes) {
+                val t = format
+                value = if (t == null) null else com.interbus.ondaplayer.data.Waveforms.load(ctx.applicationContext, t)
+            }
+            WaveSeekBar(
+                value = shown,
+                seed = now.id ?: now.title.hashCode().toLong(),
+                heights = wave,
+                onChange = { seeking = it },
+                onCommit = commitSeek,
+                dragging = seeking != null,
+                inactive = PlayerInk.on(0.22f),
+                needle = DarkColors.Text,
+                modifier = seekTop,
+            )
+        } else {
+            SimpleSeekBar(
+                value = shown,
+                onChange = { seeking = it },
+                onCommit = commitSeek,
+                dragging = seeking != null,
+                inactive = PlayerInk.on(0.22f),
+                thumb = DarkColors.Text,
+                modifier = seekTop,
+            )
+        }
         Row(Modifier.padding(top = 4.dp)) {
             Text(formatDuration((shown * duration).toLong()), style = PlayerType.Numbers.copy(color = WarmSoft))
             Spacer(Modifier.weight(1f))
@@ -663,6 +686,7 @@ private fun Transport(now: NowPlaying, compact: Boolean = false, showSeek: Boole
                     if (now.isPlaying) OndaIcons.Pause else OndaIcons.Play,
                     if (now.isPlaying) "Pausar" else "Tocar",
                     { Playback.toggle() },
+                    modifier = Modifier.lagrima(androidx.compose.foundation.shape.CircleShape),
                     size = if (compact) 64.dp else 80.dp, iconSize = if (compact) 26.dp else 30.dp, background = DarkColors.Text, tint = Color(0xFF140D0A), border = false,
                 )
             }
