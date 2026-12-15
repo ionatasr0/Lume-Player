@@ -779,6 +779,7 @@ private val news = listOf(
 private val faq = listOf(
     "O Onda usa internet?" to "Só se você ligar \"Permitir acesso à rede\" em Rede e privacidade, e só para buscar letras. Sem rede, tudo funciona, menos as letras online.",
     "Por que uma música não aparece?" to "Veja Pastas e biblioteca: áudios com menos de 30 segundos, áudios do WhatsApp, pastas ignoradas, faixas ocultas e pastas do Vault trancado ficam escondidos.",
+    "Como salvo a minha equalização?" to "No Labs, parte Equalizador: ajuste as bandas e toque em \"Salvar esta EQ\". Vale para o equalizador de 10 bandas e para o Modo Pro. As salvas aparecem em \"Salvas por você\", onde dá para renomear e apagar, e entram no backup.",
     "Editar a música mexe no som?" to "Não. Título, artista, álbum e capa são gravados nas etiquetas do arquivo, e o Onda confere que o áudio ficou idêntico antes de salvar. Dá para editar MP3, FLAC, M4A e OGG; nos outros formatos só o nome do arquivo muda.",
     "O FLAC toca em alta resolução?" to "Com \"Usar o motor do Onda\" ligado em Qualidade de áudio, o FLAC de 24 bits chega ao Android em float de 32 bits, sem perder resolução. O Android ainda pode converter a taxa para a do aparelho.",
     "Por que a letra não vai palavra por palavra?" to "O Onda procura primeiro a letra cantada, com o tempo de cada palavra (Better Lyrics). Quando a música não tem essa versão, a letra vai linha por linha. Também vale palavra por palavra quando o arquivo .lrc ou .ttml tem o tempo de cada palavra.",

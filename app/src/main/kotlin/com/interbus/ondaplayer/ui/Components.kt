@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
@@ -172,7 +173,11 @@ fun Chip(text: String, selected: Boolean, onClick: () -> Unit) {
             .padding(horizontal = 16.dp),
         contentAlignment = Alignment.Center,
     ) {
-        Text(text, style = OndaType.Button.copy(fontSize = OndaType.Small.fontSize, color = if (selected) OndaColors.Bg else if (OndaColors.isLight) OndaColors.Soft else Color(0xFFD6D5CD)))
+        // Uma linha só: nomes compridos (ex.: uma equalização salva) ganham reticências em vez de cortar.
+        Text(
+            text, style = OndaType.Button.copy(fontSize = OndaType.Small.fontSize, color = if (selected) OndaColors.Bg else if (OndaColors.isLight) OndaColors.Soft else Color(0xFFD6D5CD)),
+            maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.widthIn(max = 240.dp),
+        )
     }
 }
 

@@ -63,6 +63,8 @@ data class LabsConfig(
     /** Modo Pro: equalizador de 32 bandas (dB, de -12 a +12). */
     val proEq: Boolean = false,
     val proGains: List<Float> = List(32) { 0f },
+    /** Equalização salva que está no Modo Pro agora ("" = curva solta, sem nome). */
+    val proPreset: String = "",
     /** Reverb: sala (0 quarto … 100 catedral), abafamento (0 … 100) e pré-delay em ms. */
     val reverbSize: Int = 60,
     val reverbDamp: Int = 40,
@@ -171,6 +173,10 @@ object OndaSettings {
     private var ready = false
     private val _labs = MutableStateFlow(LabsConfig())
     val labs: StateFlow<LabsConfig> = _labs
+
+    /** Equalizações salvas pela pessoa (EQ de 10 bandas e Modo Pro). Ficam fora do LabsConfig: salvar uma não mexe no som. */
+    private val _eqLibrary = MutableStateFlow(EqLibrary())
+    val eqLibrary: StateFlow<EqLibrary> = _eqLibrary
     private val labsHandler by lazy { Handler(Looper.getMainLooper()) }
     private var labsDirty = false
     private val saveLabs = Runnable { flushLabs() }
@@ -291,6 +297,7 @@ object OndaSettings {
             funMode = prefs.getInt("fx_fun", 0),
             proEq = prefs.getBoolean("pro_eq", false),
             proGains = prefs.getString("pro_gains", null)?.split(',')?.mapNotNull { it.toFloatOrNull() }?.takeIf { it.size == 32 } ?: List(32) { 0f },
+            proPreset = prefs.getString("pro_preset", "") ?: "",
             reverbSize = prefs.getInt("fx_rev_size", 60),
             reverbDamp = prefs.getInt("fx_rev_damp", 40),
             reverbPreDelay = prefs.getInt("fx_rev_pre", 20),
@@ -331,6 +338,10 @@ object OndaSettings {
             useEmbedded = prefs.getBoolean("lyrics_src_embedded", true),
             useOnline = prefs.getBoolean("lyrics_src_online", true),
             saveOffline = prefs.getBoolean("lyrics_save", true),
+        )
+        _eqLibrary.value = EqLibrary(
+            simple = EqLibrary.decode(prefs.getString("eq_saved", null), 10),
+            pro = EqLibrary.decode(prefs.getString("pro_saved", null), 32),
         )
         _network.value = prefs.getBoolean("network_allowed", false)
         _onlineAsked.value = prefs.getBoolean("lyrics_online_asked", false)
@@ -466,6 +477,7 @@ object OndaSettings {
             .putInt("fx_fun", next.funMode)
             .putBoolean("pro_eq", next.proEq)
             .putString("pro_gains", next.proGains.joinToString(","))
+            .putString("pro_preset", next.proPreset)
             .putInt("fx_rev_size", next.reverbSize)
             .putInt("fx_rev_damp", next.reverbDamp)
             .putInt("fx_rev_pre", next.reverbPreDelay)
@@ -489,6 +501,18 @@ object OndaSettings {
             .putString("hp_target", next.hpTarget)
             .putInt("hp_amount", next.hpAmount)
             .putString("hp_neutral", next.hpNeutral)
+            .apply()
+    }
+
+    @Synchronized
+    fun updateEqLibrary(block: (EqLibrary) -> EqLibrary) {
+        val next = block(_eqLibrary.value)
+        if (next == _eqLibrary.value) return
+        _eqLibrary.value = next
+        if (!ready) return
+        prefs.edit()
+            .putString("eq_saved", EqLibrary.encode(next.simple))
+            .putString("pro_saved", EqLibrary.encode(next.pro))
             .apply()
     }
 

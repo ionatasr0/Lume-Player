@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -44,6 +45,7 @@ import kotlin.math.roundToInt
 @Composable
 fun PlayerLabsPanel(onOpenFull: () -> Unit, modifier: Modifier = Modifier) {
     val cfg by OndaSettings.labs.collectAsState()
+    val saved by OndaSettings.eqLibrary.collectAsState()
     val inactive = PlayerInk.on(0.2f)
     val sliderColors = SliderDefaults.colors(
         thumbColor = DarkColors.Text,
@@ -69,6 +71,10 @@ fun PlayerLabsPanel(onOpenFull: () -> Unit, modifier: Modifier = Modifier) {
                 Row(Modifier.padding(top = 10.dp).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     EqPresets.all.forEach { (name, gains) ->
                         PillChip(name, cfg.preset == name) { OndaSettings.updateLabs { it.copy(preset = name, gains = gains, eqEnabled = true) } }
+                    }
+                    // Equalizações salvas pela pessoa (Labs › Equalizador › Salvar esta EQ).
+                    saved.simple.forEach { e ->
+                        PillChip(e.name, cfg.preset == e.name) { OndaSettings.updateLabs { it.copy(preset = e.name, gains = e.gains, eqEnabled = true) } }
                     }
                     if (cfg.preset == EqPresets.CUSTOM) PillChip(EqPresets.CUSTOM, true) {}
                 }
@@ -217,6 +223,9 @@ private fun PillChip(text: String, selected: Boolean, onClick: () -> Unit) {
             .clickable(role = Role.Tab, onClick = onClick).padding(horizontal = 14.dp),
         contentAlignment = Alignment.Center,
     ) {
-        Text(text, style = PlayerType.Button.copy(fontSize = PlayerType.Small.fontSize, color = if (selected) DarkColors.AccentInk else PlayerInk.on(0.9f)))
+        Text(
+            text, style = PlayerType.Button.copy(fontSize = PlayerType.Small.fontSize, color = if (selected) DarkColors.AccentInk else PlayerInk.on(0.9f)),
+            maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.widthIn(max = 200.dp),
+        )
     }
 }

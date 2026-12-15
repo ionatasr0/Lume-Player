@@ -1,6 +1,7 @@
 package com.interbus.ondaplayer.ui
 
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -11,6 +12,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
+import com.interbus.ondaplayer.data.EqLibrary
 import com.interbus.ondaplayer.data.LabsConfig
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.awaitEachGesture
@@ -202,6 +204,7 @@ private fun LabsConfig.withoutSoundEffects(): LabsConfig = copy(
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun EqualizerSection(cfg: LabsConfig) {
+    val library by OndaSettings.eqLibrary.collectAsState()
     LabCard("Equalizador", "Arraste as bandas ou escolha um estilo. Toque duplo zera a banda.", trailing = {
         OndaSwitch(cfg.eqEnabled, { on -> OndaSettings.updateLabs { it.copy(eqEnabled = on) } })
     }) {
@@ -211,12 +214,28 @@ private fun EqualizerSection(cfg: LabsConfig) {
             }
             if (cfg.preset == EqPresets.CUSTOM) Chip(EqPresets.CUSTOM, true) {}
         }
+        if (library.simple.isNotEmpty()) {
+            Hint("Salvas por você")
+            ChipFlow(Modifier.padding(top = 0.dp)) {
+                library.simple.forEach { e ->
+                    Chip(e.name, cfg.preset == e.name) { OndaSettings.updateLabs { it.copy(preset = e.name, gains = e.gains, eqEnabled = true) } }
+                }
+            }
+        }
         if (cfg.proEq) Hint("O Modo Pro está ligado e substitui este equalizador.")
         EqBands(cfg.gains, enabled = cfg.eqEnabled && !cfg.proEq, onChange = { index, db ->
             OndaSettings.updateLabs { c ->
                 c.copy(preset = EqPresets.CUSTOM, eqEnabled = true, gains = c.gains.toMutableList().also { it[index] = db })
             }
         })
+        SavedEqActions(
+            pro = false,
+            library = library,
+            current = cfg.preset.takeIf { library.find(false, it) != null },
+            gains = cfg.gains,
+            onSelected = { name -> OndaSettings.updateLabs { it.copy(preset = name, eqEnabled = true) } },
+            onCurrentGone = { OndaSettings.updateLabs { it.copy(preset = EqPresets.CUSTOM) } },
+        )
     }
 
     LabCard("Graves reforçados", "Mais peso embaixo, sem mexer no resto.") {
@@ -228,16 +247,37 @@ private fun EqualizerSection(cfg: LabsConfig) {
     LabCard("Modo Pro", "Equalizador de 32 bandas, de 20 Hz a 20 kHz. Substitui o de cima.", trailing = {
         OndaSwitch(cfg.proEq, { on -> OndaSettings.updateLabs { it.copy(proEq = on) } })
     }) {
-        if (cfg.proEq) {
-            ProEqGraph(cfg.proGains) { g -> OndaSettings.updateLabs { it.copy(proGains = g) } }
-            ChipFlow(Modifier.padding(top = 12.dp)) {
-                Chip("Zerar", false) { OndaSettings.updateLabs { it.copy(proGains = List(32) { 0f }) } }
-                Chip("Copiar do equalizador", false) {
-                    OndaSettings.updateLabs { c ->
-                        c.copy(proGains = com.interbus.ondaplayer.engine.OndaFx.proFreqs.map { hz -> c.gainAt(hz.toFloat()).coerceIn(-12f, 12f) })
+        if (library.pro.isNotEmpty()) {
+            Hint(if (cfg.proEq) "Salvas por você" else "Salvas por você · tocar numa liga o Modo Pro")
+            ChipFlow(Modifier.padding(top = 0.dp)) {
+                library.pro.forEach { e ->
+                    Chip(e.name, cfg.proEq && cfg.proPreset == e.name) {
+                        OndaSettings.updateLabs { it.copy(proEq = true, proGains = e.gains, proPreset = e.name) }
                     }
                 }
             }
+        }
+        if (cfg.proEq) {
+            ProEqGraph(cfg.proGains) { g -> OndaSettings.updateLabs { it.copy(proGains = g, proPreset = "") } }
+            ChipFlow(Modifier.padding(top = 12.dp)) {
+                Chip("Zerar", false) { OndaSettings.updateLabs { it.copy(proGains = List(32) { 0f }, proPreset = "") } }
+                Chip("Copiar do equalizador", false) {
+                    OndaSettings.updateLabs { c ->
+                        c.copy(
+                            proGains = com.interbus.ondaplayer.engine.OndaFx.proFreqs.map { hz -> c.gainAt(hz.toFloat()).coerceIn(-12f, 12f) },
+                            proPreset = "",
+                        )
+                    }
+                }
+            }
+            SavedEqActions(
+                pro = true,
+                library = library,
+                current = cfg.proPreset.takeIf { it.isNotEmpty() && library.find(true, it) != null },
+                gains = cfg.proGains,
+                onSelected = { name -> OndaSettings.updateLabs { it.copy(proPreset = name) } },
+                onCurrentGone = { OndaSettings.updateLabs { it.copy(proPreset = "") } },
+            )
         } else {
             Hint("O perfil do fone (em Fone e palco) também usa o Modo Pro.")
         }
@@ -455,6 +495,123 @@ private fun PlaybackSection(cfg: LabsConfig) {
             )
         }
     }
+}
+
+// ───────────────────────── Equalizações salvas ─────────────────────────
+
+/**
+ * Salvar a curva de agora com um nome (ou atualizar uma salva) e, quando a curva de agora é uma
+ * salva, renomear e apagar. Vale para o EQ de 10 bandas ([pro] falso) e para o Modo Pro.
+ */
+@Composable
+private fun SavedEqActions(
+    pro: Boolean,
+    library: EqLibrary,
+    current: String?,
+    gains: List<Float>,
+    onSelected: (String) -> Unit,
+    onCurrentGone: () -> Unit,
+) {
+    // Última salva escolhida: mexer numa banda vira "Personalizado", mas o nome dela continua
+    // sendo a sugestão para salvar por cima.
+    var lastPicked by rememberSaveable(pro) { mutableStateOf<String?>(null) }
+    androidx.compose.runtime.LaunchedEffect(current) { if (current != null) lastPicked = current }
+    var dialog by remember { mutableStateOf<String?>(null) } // "salvar" ou "renomear"
+
+    ChipFlow(Modifier.padding(top = 12.dp)) {
+        Chip("Salvar esta EQ", false) { dialog = "salvar" }
+        if (current != null) {
+            Chip("Renomear", false) { dialog = "renomear" }
+            Chip("Apagar", false) {
+                val before = library
+                OndaSettings.updateEqLibrary { it.removed(pro, current) }
+                onCurrentGone()
+                Notice.show("“$current” foi apagada. O som continua igual.", "Desfazer") {
+                    OndaSettings.updateEqLibrary { before }
+                    onSelected(current)
+                }
+            }
+        }
+    }
+
+    when (dialog) {
+        "salvar" -> EqNameDialog(
+            title = if (pro) "Salvar a EQ Pro" else "Salvar a equalização",
+            // Mexeu numa salva: sugere o nome dela (salvar por cima). Senão, um nome novo.
+            initial = (if (current == null) lastPicked?.takeIf { library.find(pro, it) != null } else null)
+                ?: EqLibrary.suggestName(library, pro),
+            confirm = "Salvar",
+            problem = { EqLibrary.nameProblem(library, pro, it) },
+            note = { name -> if (library.find(pro, name) != null) "Já existe com esse nome: a curva salva será trocada pela de agora." else null },
+            onDismiss = { dialog = null },
+        ) { name ->
+            dialog = null
+            val clean = EqLibrary.cleanName(name)
+            val existed = library.find(pro, clean)
+            OndaSettings.updateEqLibrary { it.saved(pro, clean, gains) }
+            onSelected(existed?.name ?: clean)
+            Notice.show(if (existed != null) "“${existed.name}” atualizada." else "“$clean” salva.")
+        }
+        "renomear" -> if (current != null) EqNameDialog(
+            title = "Renomear",
+            initial = current,
+            confirm = "Renomear",
+            problem = { EqLibrary.nameProblem(library, pro, it, renaming = current) },
+            note = { null },
+            onDismiss = { dialog = null },
+        ) { name ->
+            dialog = null
+            val clean = EqLibrary.cleanName(name)
+            OndaSettings.updateEqLibrary { it.renamed(pro, current, clean) }
+            onSelected(clean)
+        }
+    }
+}
+
+@Composable
+private fun EqNameDialog(
+    title: String,
+    initial: String,
+    confirm: String,
+    problem: (String) -> String?,
+    note: (String) -> String?,
+    onDismiss: () -> Unit,
+    onConfirm: (String) -> Unit,
+) {
+    var name by remember { mutableStateOf(initial) }
+    val error = problem(name)
+    androidx.compose.material3.AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = OndaColors.Surface2,
+        title = { Text(title, style = OndaType.CardTitle) },
+        text = {
+            Column {
+                androidx.compose.material3.OutlinedTextField(
+                    value = name,
+                    onValueChange = { if (it.length <= EqLibrary.MAX_NAME + 5) name = it },
+                    singleLine = true,
+                    label = { Text("Nome") },
+                    isError = error != null && name.isNotBlank(),
+                )
+                val msg = if (name.isBlank()) null else error ?: note(name)
+                if (msg != null) {
+                    Text(
+                        msg,
+                        style = OndaType.Tiny.copy(color = if (error != null) DangerRed else OndaColors.Muted),
+                        modifier = Modifier.padding(top = 8.dp),
+                    )
+                }
+            }
+        },
+        confirmButton = {
+            androidx.compose.material3.TextButton(onClick = { if (error == null) onConfirm(name) }, enabled = error == null) {
+                Text(confirm, color = if (error == null) OndaColors.AccentOnBg else OndaColors.Muted)
+            }
+        },
+        dismissButton = {
+            androidx.compose.material3.TextButton(onClick = onDismiss) { Text("Cancelar", color = OndaColors.Soft) }
+        },
+    )
 }
 
 // ───────────────────────── Peças ─────────────────────────
