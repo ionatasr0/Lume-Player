@@ -1,0 +1,416 @@
+@file:OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
+package com.interbus.ondaplayer.ui
+
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.foundation.basicMarquee
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
+import androidx.compose.animation.expandHorizontally
+import androidx.compose.animation.shrinkHorizontally
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.layout.displayCutout
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.union
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.sp
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
+import androidx.compose.foundation.Canvas
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.vector.rememberVectorPainter
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.Modifier
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.offset
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import com.interbus.ondaplayer.data.OndaTab
+import com.interbus.ondaplayer.playback.Playback
+import kotlinx.coroutines.delay
+
+fun OndaTab.icon(): ImageVector = when (this) {
+    OndaTab.Inicio -> OndaIcons.Home
+    OndaTab.Pastas -> OndaIcons.Folder
+    OndaTab.Playlists -> OndaIcons.Playlist
+    OndaTab.Labs -> OndaIcons.Flask
+    OndaTab.Albuns -> OndaIcons.Disc
+    OndaTab.Artistas -> OndaIcons.Person
+}
+
+/**
+ * Base fixa do app: ocupa a largura toda e fica colada embaixo. Leva o miniplayer (quando há
+ * música) e as abas, cada uma com ícone e nome. A aba ativa fica no verde do Onda.
+ */
+@Composable
+fun OndaDock(
+    tabs: List<OndaTab>,
+    selected: OndaTab?,
+    showTabs: Boolean,
+    showMini: Boolean,
+    onSelect: (OndaTab) -> Unit,
+    modifier: Modifier = Modifier,
+    position: androidx.compose.runtime.State<Float>? = null,
+    compact: Boolean = false,
+) {
+    Column(modifier.fillMaxWidth()) {
+        // Sem miniplayer, só um degradê curto para a lista sumir suave atrás das abas.
+        if (!showMini && showTabs) {
+            Box(Modifier.fillMaxWidth().height(28.dp).background(Brush.verticalGradient(0f to Color.Transparent, 1f to OndaColors.Bg.copy(alpha = 0.85f))))
+        }
+        AnimatedVisibility(
+            visible = showMini,
+            enter = androidx.compose.animation.expandVertically(OndaMotion.soft()) + fadeIn(tween(220)),
+            exit = androidx.compose.animation.shrinkVertically(tween(200)) + fadeOut(tween(140)),
+        ) {
+            // O miniplayer flutua: um cartão solto, com margem e sombra, sobre um degradê.
+            Box(
+                Modifier
+                    .fillMaxWidth()
+                    .then(if (compact) Modifier else Modifier.background(Brush.verticalGradient(0f to Color.Transparent, 1f to OndaColors.Bg.copy(alpha = 0.85f))))
+                    .then(if (showTabs) Modifier else Modifier.navigationBarsPadding())
+                    .then(SideInsets)
+                    .padding(start = 12.dp, end = 12.dp, top = 6.dp, bottom = 6.dp),
+            ) { MiniPlayer() }
+        }
+        if (showTabs) {
+            // Cápsula flutuante só com ícones + um botão redondo de busca ao lado.
+            val nav = LocalNav.current
+            Row(
+                Modifier.fillMaxWidth().background(OndaColors.Bg.copy(alpha = 0.85f)).navigationBarsPadding().then(SideInsets)
+                    .padding(start = 12.dp, end = 12.dp, top = 2.dp, bottom = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                DockTabs(tabs, selected, onSelect, Modifier.weight(1f), position)
+                Spacer(Modifier.width(10.dp))
+                Box(
+                    Modifier.size(56.dp).shadow(14.dp, CircleShape, ambientColor = Color.Black, spotColor = Color.Black)
+                        .clip(CircleShape).background(OndaColors.Float).border(1.dp, OndaColors.Line, CircleShape)
+                        .clickable(onClickLabel = "Buscar", role = Role.Button) { nav.open(Route.Search) },
+                    contentAlignment = Alignment.Center,
+                ) { Icon(OndaIcons.Search, "Buscar", Modifier.size(24.dp), tint = OndaColors.Text) }
+            }
+        }
+    }
+}
+
+/**
+ * Abas numa cápsula, só ícones. A aba ativa ganha uma pílula por dentro que desliza: segue o
+ * arrastar das páginas e, arrastando o dedo pela própria cápsula, vai trocando de aba.
+ */
+@Composable
+fun DockTabs(
+    tabs: List<OndaTab>,
+    selected: OndaTab?,
+    onSelect: (OndaTab) -> Unit,
+    modifier: Modifier = Modifier,
+    position: androidx.compose.runtime.State<Float>? = null,
+) {
+    val n = tabs.size.coerceAtLeast(1)
+    val shape = RoundedCornerShape(50)
+    val selIndex = tabs.indexOf(selected)
+    val sel by androidx.compose.runtime.rememberUpdatedState(selected)
+    val pick by androidx.compose.runtime.rememberUpdatedState(onSelect)
+    var dragX by remember { androidx.compose.runtime.mutableStateOf<Float?>(null) }
+    val fallback by animateFloatAsState(selIndex.coerceAtLeast(0).toFloat(), spring(dampingRatio = 0.8f, stiffness = 500f), label = "tabPill")
+    val shown by animateFloatAsState(if (selIndex >= 0 || dragX != null) 1f else 0f, tween(180), label = "tabPillIn")
+    val haptics = androidx.compose.ui.platform.LocalHapticFeedback.current
+
+    androidx.compose.foundation.layout.BoxWithConstraints(
+        modifier.height(56.dp)
+            .shadow(14.dp, shape, ambientColor = Color.Black, spotColor = Color.Black)
+            .clip(shape).background(OndaColors.Float).border(1.dp, OndaColors.Line, shape)
+            .padding(5.dp)
+            .pointerInput(tabs) {
+                val slot = size.width.toFloat() / n
+                fun idx(x: Float) = (x / slot).toInt().coerceIn(0, n - 1)
+                fun go(x: Float) {
+                    val t = tabs[idx(x)]
+                    if (t != sel) {
+                        haptics.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.TextHandleMove)
+                        pick(t)
+                    }
+                }
+                detectHorizontalDragGestures(
+                    onDragStart = { o -> dragX = o.x; go(o.x) },
+                    onDragEnd = { dragX = null },
+                    onDragCancel = { dragX = null },
+                ) { change, _ ->
+                    change.consume()
+                    dragX = change.position.x
+                    go(change.position.x)
+                }
+            },
+    ) {
+        val slotDp = maxWidth / n
+        val slotPx = constraints.maxWidth.toFloat() / n
+        fun pillPosition(): Float =
+            dragX?.let { (it / slotPx - 0.5f).coerceIn(0f, (n - 1).toFloat()) }
+                ?: position?.value?.coerceIn(0f, (n - 1).toFloat())
+                ?: fallback
+        Box(
+            Modifier
+                .offset { androidx.compose.ui.unit.IntOffset((pillPosition() * slotPx).toInt(), 0) }
+                .width(slotDp).fillMaxHeight()
+                .graphicsLayer { alpha = shown; val k = if (dragX != null) 1.06f else 1f; scaleX = k; scaleY = k }
+                .clip(shape).background(OndaColors.Surface2).border(1.dp, OndaColors.Line, shape),
+        )
+        Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
+            tabs.forEachIndexed { i, tab ->
+                fun proximity(): Float =
+                    if (selIndex < 0 && dragX == null) 0f
+                    else (1f - kotlin.math.abs(pillPosition() - i)).coerceIn(0f, 1f)
+                val muted = OndaColors.Muted
+                val accent = OndaColors.AccentOnBg
+                val painter = rememberVectorPainter(tab.icon())
+                Box(
+                    Modifier.weight(1f).fillMaxHeight().clip(shape)
+                        .clickable(onClickLabel = tab.label, role = Role.Tab) { onSelect(tab) },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Canvas(Modifier.size(24.dp).graphicsLayer {
+                        val scale = 1f + 0.1f * proximity()
+                        scaleX = scale
+                        scaleY = scale
+                    }.semantics { contentDescription = tab.label }) {
+                        val tint = androidx.compose.ui.graphics.lerp(muted, accent, proximity())
+                        with(painter) { draw(size, colorFilter = ColorFilter.tint(tint)) }
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** Miniplayer em faixa: a linha verde no topo é o progresso da música. */
+@Composable
+fun MiniPlayer(modifier: Modifier = Modifier, subtitle: String? = null) {
+    val now = Playback.now ?: return
+    val nav = LocalNav.current
+    var progress by remember { mutableFloatStateOf(0f) }
+    LaunchedWhileStarted(now.id, now.isPlaying, now.durationMs, Playback.positionRevision) {
+        while (true) {
+            progress = if (now.durationMs > 0) Playback.position().toFloat() / now.durationMs else 0f
+            if (!now.isPlaying) break
+            delay(500)
+        }
+    }
+    val shape = RoundedCornerShape(22.dp)
+    Box(
+        modifier
+            .fillMaxWidth()
+            .height(58.dp)
+            .shadow(18.dp, shape, ambientColor = Color.Black, spotColor = Color.Black)
+            .clip(shape)
+            .background(OndaColors.Float)
+            .border(1.dp, OndaColors.Line, shape)
+            .clickable(onClickLabel = "Abrir o player") { nav.openPlayer() },
+    ) {
+        // Progresso: um fio na base do cartão.
+        val progressColor = OndaColors.AccentOnBg
+        Canvas(Modifier.align(Alignment.BottomStart).padding(horizontal = 18.dp).fillMaxWidth().height(2.dp)
+            .clip(RoundedCornerShape(1.dp)).background(OndaColors.Line)) {
+            drawRect(progressColor, size = size.copy(width = size.width * progress.coerceIn(0f, 1f)))
+        }
+        Row(Modifier.fillMaxHeight().padding(start = 10.dp, end = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+            androidx.compose.animation.AnimatedContent(
+                targetState = now,
+                contentKey = { it.id },
+                transitionSpec = {
+                    (fadeIn(tween(280)) + androidx.compose.animation.slideInHorizontally(tween(280)) { it / 10 }) togetherWith fadeOut(tween(140))
+                },
+                label = "mini",
+                modifier = Modifier.weight(1f),
+            ) { n ->
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Cover(n.albumId, Modifier.size(44.dp), RoundedCornerShape(12.dp), n.id ?: 0L)
+                    Spacer(Modifier.width(12.dp))
+                    Column(Modifier.weight(1f).padding(end = 8.dp)) {
+                        // Janelinha do nome rolante: respiro antes do botão e esfumado na borda direita.
+                        Box(
+                            Modifier.fillMaxWidth()
+                                .graphicsLayer { compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen }
+                                .drawWithContent {
+                                    drawContent()
+                                    drawRect(Brush.horizontalGradient(0.9f to Color.Black, 1f to Color.Transparent), blendMode = androidx.compose.ui.graphics.BlendMode.DstIn)
+                                },
+                        ) {
+                            Text(n.title, style = OndaType.Body, maxLines = 1, overflow = TextOverflow.Clip, modifier = Modifier.basicMarquee(iterations = Int.MAX_VALUE, initialDelayMillis = 2000, repeatDelayMillis = 2000, velocity = 40.dp))
+                        }
+                        Text(subtitle ?: n.artist, style = OndaType.Small, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                }
+            }
+            CircleButton(
+                if (now.isPlaying) OndaIcons.Pause else OndaIcons.Play,
+                if (now.isPlaying) "Pausar" else "Tocar",
+                { Playback.toggle() },
+                background = OndaColors.Text, tint = OndaColors.Bg, border = false, iconSize = 18.dp,
+            )
+            CircleButton(OndaIcons.Next, "Próxima", { Playback.next() }, background = Color.Transparent, border = false)
+        }
+    }
+}
+
+@Composable
+fun LogoMark(modifier: Modifier = Modifier) {
+    Row(modifier, verticalAlignment = Alignment.CenterVertically) {
+        if (OndaColors.isRetro) RetroRadioIcon(Modifier.size(34.dp))
+        else Icon(OndaIcons.Logo, null, Modifier.size(32.dp), tint = OndaColors.AccentOnBg)
+        Spacer(Modifier.width(8.dp))
+        Text("onda.", style = OndaType.Display.copy(fontSize = OndaType.Title.fontSize * 1.22f))
+    }
+}
+
+@Composable
+fun BackHeader(label: String?, onBack: () -> Unit, modifier: Modifier = Modifier, trailing: @Composable () -> Unit = {}) {
+    Row(modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+        CircleButton(OndaIcons.Back, "Voltar", onBack)
+        if (label != null) {
+            Spacer(Modifier.width(12.dp))
+            SectionLabel(label)
+        }
+        Spacer(Modifier.weight(1f))
+        trailing()
+    }
+}
+
+@Composable
+fun GlassCircle(
+    icon: ImageVector,
+    label: String,
+    onClick: () -> Unit,
+    size: androidx.compose.ui.unit.Dp = 44.dp,
+    background: Color = Color(0x40000000),
+    line: Color = Color(0x1FFFFFFF),
+    tint: Color = Color(0xFFF4F3EE),
+) {
+    Box(
+        Modifier
+            .size(size)
+            .clip(CircleShape)
+            .background(background)
+            .border(1.dp, line, CircleShape)
+            .clickable(onClickLabel = label, role = Role.Button, onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) { Icon(icon, label, Modifier.size(20.dp), tint = tint) }
+}
+
+/** Largura da barra lateral do modo deitado (sem contar o recorte da câmera). */
+/** Largura da cápsula lateral; [RailWidth] é o espaço que o conteúdo deixa para ela. */
+val RailCapsule = 68.dp
+val RailWidth = 100.dp
+
+/** O celular está deitado? */
+val isLandscape: Boolean
+    @Composable get() = androidx.compose.ui.platform.LocalConfiguration.current.orientation ==
+        android.content.res.Configuration.ORIENTATION_LANDSCAPE
+
+/**
+ * Só o lado esquerdo (câmera / botões do sistema se estiverem à esquerda). A barra lateral NÃO pode
+ * usar o SideInsets, que também desvia do lado direito: era isso que deixava a barra larga demais
+ * e cortava o começo de todas as telas.
+ */
+val StartInsets: Modifier
+    @Composable get() = Modifier.windowInsetsPadding(
+        androidx.compose.foundation.layout.WindowInsets.displayCutout
+            .union(androidx.compose.foundation.layout.WindowInsets.navigationBars)
+            .only(androidx.compose.foundation.layout.WindowInsetsSides.Start),
+    )
+
+/**
+ * Deitado, as abas saem de baixo e viram uma cápsula flutuante na lateral esquerda (como no
+ * Onda Max): só ícones, a aba escolhida num círculo em destaque, e a busca num botão redondo
+ * logo abaixo, igual ao par cápsula + busca da base em pé.
+ */
+@Composable
+fun OndaRail(
+    tabs: List<OndaTab>,
+    selected: OndaTab?,
+    onSelect: (OndaTab) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val nav = LocalNav.current
+    val retro = OndaColors.isRetro
+    val edge = if (retro) OndaColors.Text else OndaColors.Line
+    val edgeW = if (retro) 2.dp else 1.dp
+    Column(
+        modifier.fillMaxHeight().then(StartInsets)
+            .windowInsetsPadding(
+                androidx.compose.foundation.layout.WindowInsets.statusBars
+                    .union(androidx.compose.foundation.layout.WindowInsets.navigationBars)
+                    .only(androidx.compose.foundation.layout.WindowInsetsSides.Vertical),
+            ).padding(start = 16.dp, top = 8.dp, bottom = 8.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterVertically),
+    ) {
+        Column(
+            Modifier.width(RailCapsule).shadow(14.dp, RoundedCornerShape(RailCapsule / 2), ambientColor = Color.Black, spotColor = Color.Black)
+                .clip(RoundedCornerShape(RailCapsule / 2)).background(OndaColors.Float)
+                .border(edgeW, edge, RoundedCornerShape(RailCapsule / 2)).padding(vertical = 8.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            tabs.forEach { t ->
+                val on = t == selected
+                val bg by animateColorAsState(if (on) OndaColors.Surface3 else Color.Transparent, tween(180), label = "railBg")
+                val fg by animateColorAsState(if (on) OndaColors.AccentOnBg else OndaColors.Soft, tween(180), label = "railFg")
+                Box(
+                    Modifier.size(if (tabs.size > 4) 44.dp else RailCapsule - 12.dp).clip(CircleShape).background(bg)
+                        .clickable(onClickLabel = t.label, role = Role.Tab) { onSelect(t) }
+                        .semantics { contentDescription = t.label },
+                    contentAlignment = Alignment.Center,
+                ) { Icon(t.icon(), null, Modifier.size(24.dp), tint = fg) }
+            }
+        }
+        Box(
+            Modifier.size(RailCapsule - 4.dp).shadow(14.dp, CircleShape, ambientColor = Color.Black, spotColor = Color.Black)
+                .clip(CircleShape).background(OndaColors.Float).border(edgeW, edge, CircleShape)
+                .clickable(onClickLabel = "Buscar", role = Role.Button) { nav.open(Route.Search) },
+            contentAlignment = Alignment.Center,
+        ) { Icon(OndaIcons.Search, "Buscar", Modifier.size(22.dp), tint = OndaColors.Text) }
+    }
+}

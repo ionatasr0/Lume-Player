@@ -1,0 +1,290 @@
+package com.interbus.ondaplayer.ui
+
+
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.AlertDialog
+import androidx.compose.ui.unit.em
+import androidx.compose.foundation.gestures.animateScrollBy
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.FastOutSlowInEasing
+import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.collectIsDraggedAsState
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.Shadow
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.interbus.ondaplayer.data.LyricsConfig
+import com.interbus.ondaplayer.data.OndaSettings
+import com.interbus.ondaplayer.data.Track
+import com.interbus.ondaplayer.lyrics.Lyrics
+import com.interbus.ondaplayer.lyrics.LyricsRepository
+import com.interbus.ondaplayer.playback.Playback
+import kotlinx.coroutines.delay
+
+/**
+ * Letras no player. Sincronizadas acompanham a música (palavra por palavra quando a letra
+ * tiver esse tempo e o ajuste estiver ligado); tocar numa linha pula para ela.
+ * Tudo segue Ajustes › Letras.
+ */
+@Composable
+fun LyricsPanel(track: Track?, isPlaying: Boolean, modifier: Modifier = Modifier) {
+    val context = LocalContext.current
+    val cfg by OndaSettings.lyrics.collectAsState()
+    val network by OndaSettings.network.collectAsState()
+    var reload by remember { mutableIntStateOf(0) }
+    // Mudou a música, de onde buscar ou a rede: busca de novo.
+    val loadKey = Triple(track?.id, cfg.sourcesKey, network)
+    var loading by remember(loadKey) { mutableStateOf(true) }
+    var lyrics by remember(loadKey) { mutableStateOf<Lyrics?>(track?.let { LyricsRepository.peek(it.id) }) }
+    LaunchedEffect(loadKey, reload) {
+        if (track == null) { loading = false; return@LaunchedEffect }
+        loading = true
+        lyrics = LyricsRepository.load(context, track, force = reload > 0)
+        loading = false
+    }
+
+    val pickFile = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null && track != null) {
+            LyricsRepository.setManual(context, track.id, uri)
+            reload++
+        }
+    }
+    val pickFolder = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
+        if (uri != null) {
+            LyricsRepository.grantFolder(context, uri)
+            reload++
+        }
+    }
+
+    val l = lyrics
+    // Pergunta uma vez, só quando buscar online pode melhorar o que está na tela.
+    val asked by OndaSettings.onlineAsked.collectAsState()
+    var later by rememberSaveable { mutableStateOf(false) }
+    val couldImprove = l == null || LyricsRepository.rank(l, cfg) < LyricsRepository.bestRank(cfg)
+    if (track != null && !loading && cfg.useOnline && !network && !asked && !later && couldImprove) {
+        AlertDialog(
+            onDismissRequest = { later = true },
+            containerColor = DarkColors.Surface2,
+            title = { Text("Letras animadas online?", style = PlayerType.CardTitle) },
+            text = {
+                Text(
+                    "O Onda pode buscar letras animadas na internet (Better Lyrics e LRCLIB) sempre que possível, enviando o nome da música, artista, álbum e duração. Dá para mudar em Ajustes › Rede e privacidade.",
+                    style = PlayerType.Small.copy(color = PlayerInk.on(0.8f)),
+                )
+            },
+            confirmButton = { TextButton(onClick = { OndaSettings.answerOnlineLyrics(true) }) { Text("Sempre permitir", color = DarkColors.Accent) } },
+            dismissButton = { TextButton(onClick = { OndaSettings.answerOnlineLyrics(false) }) { Text("Não, só as locais", color = DarkColors.Text) } },
+        )
+    }
+    Box(modifier, contentAlignment = Alignment.Center) {
+        when {
+            l == null && loading -> CircularProgressIndicator(color = DarkColors.Text.copy(alpha = 0.6f), strokeWidth = 2.dp)
+            l == null -> NoLyrics(
+                cfg = cfg,
+                network = network,
+                canAuthorize = Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q,
+                onAllowOnline = { OndaSettings.setNetworkAllowed(true) },
+                onPickFile = { pickFile.launch(arrayOf("*/*")) },
+                onPickFolder = { pickFolder.launch(null) },
+            )
+            l.isSynced && cfg.synced -> SyncedLyrics(l, isPlaying, cfg, Modifier.fillMaxSize())
+            else -> Column(Modifier.fillMaxSize().fadeEdges().verticalScroll(rememberScrollState()).padding(vertical = 40.dp)) {
+                Text(
+                    l.plain,
+                    style = PlayerType.Title.copy(
+                        fontSize = (cfg.textSize.sp - 2f).sp,
+                        lineHeight = ((cfg.textSize.sp - 2f) * 1.45f).sp,
+                        color = DarkColors.Text.copy(alpha = 0.92f),
+                    ),
+                )
+                Text(l.source, style = PlayerType.Tiny.copy(color = PlayerInk.on(0.6f)), modifier = Modifier.padding(top = 20.dp))
+            }
+        }
+    }
+}
+
+@Composable
+private fun SyncedLyrics(l: Lyrics, isPlaying: Boolean, cfg: LyricsConfig, modifier: Modifier) {
+    val wordMode = cfg.wordByWord && l.hasWordTiming
+    // Palavra por palavra: relógio a cada quadro (preenchimento liso). Linha por linha: a cada 120 ms.
+    val position = rememberLyricsClock(isPlaying, perFrame = wordMode)
+    // Linhas vazias (pausas instrumentais) não aparecem: a linha anterior fica acesa até a próxima entrar.
+    val lines = remember(l) { l.synced.filter { it.text.isNotBlank() } }
+    // A posição só é lida dentro do derivedStateOf: a tela só recompõe quando a linha ou a palavra muda.
+    val active by remember(lines) {
+        derivedStateOf { lastAtOrBefore(lines.size, position.value + 150) { lines[it].timeMs } }
+    }
+    val state = rememberLazyListState()
+    val userDragging by state.interactionSource.collectIsDraggedAsState()
+    var lastTouch by remember { mutableLongStateOf(0L) }
+    LaunchedEffect(userDragging) { if (userDragging) lastTouch = System.currentTimeMillis() }
+
+    val fontSp = cfg.textSize.sp
+    BoxWithConstraints(modifier) {
+        // Só rola sozinho quando a linha muda e a pessoa não está mexendo — nada de "letra voltando".
+        // Com o espaço no topo, o item "primeiro" fica a ~38% da altura.
+        LaunchedEffect(active) {
+            if (active < 0 || userDragging || System.currentTimeMillis() - lastTouch < 3000) return@LaunchedEffect
+            // Subida macia: desliza só a distância até a linha nova, com aceleração e freio suaves.
+            val item = state.layoutInfo.visibleItemsInfo.firstOrNull { it.index == active }
+            if (item != null) {
+                state.animateScrollBy(item.offset.toFloat(), tween(durationMillis = 620, easing = FastOutSlowInEasing))
+            } else {
+                state.scrollToItem(active)
+            }
+        }
+        LazyColumn(
+            state = state,
+            modifier = Modifier.fillMaxSize().fadeEdges(),
+            contentPadding = PaddingValues(top = maxHeight * 0.38f, bottom = maxHeight * 0.5f),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            itemsIndexed(lines) { i, line ->
+                val isActive = i == active
+                // Sem blur: a hierarquia vem só da transparência, que cai com a distância da linha atual.
+                // Mais leve para a bateria e igual em todos os aparelhos.
+                val dist = if (active < 0) 0 else kotlin.math.abs(i - active)
+                val alpha = when {
+                    isActive -> 1f
+                    else -> (0.62f - 0.09f * (dist - 1)).coerceAtLeast(0.22f) * (if (i < active) 0.85f else 1f)
+                }
+                val color by animateColorAsState(
+                    DarkColors.Text.copy(alpha = alpha),
+                    animationSpec = androidx.compose.animation.core.tween(260),
+                    label = "c",
+                )
+                // Só a linha atual lê a palavra atual: as outras não recompõem a cada palavra.
+                val karaoke = isActive && wordMode && line.words.isNotEmpty()
+                val lineStyle = PlayerType.Title.copy(
+                    fontSize = fontSp.sp,
+                    lineHeight = (fontSp * 1.34f).sp,
+                    letterSpacing = (-0.01).em,
+                    color = color,
+                    fontWeight = FontWeight.Bold,
+                    // Linha atual brilha de leve mesmo sem tempo por palavra.
+                    shadow = if (isActive && cfg.glow && !karaoke && !PlayerInk.retro) Shadow(DarkColors.Text.copy(alpha = 0.35f), Offset.Zero, 18f) else null,
+                )
+                val lineModifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(12.dp))
+                    .clickable {
+                        Playback.seekTo(line.timeMs)
+                        lastTouch = 0L
+                    }
+                    .padding(vertical = 6.dp)
+                if (karaoke) {
+                    KaraokeLine(line, lines.getOrNull(i + 1)?.timeMs ?: (line.timeMs + 5_000L), position, lineStyle, cfg.glow, lineModifier)
+                } else {
+                    Text(line.text, style = lineStyle, modifier = lineModifier)
+                }
+            }
+        }
+    }
+}
+
+/** Busca binária: último índice com tempo ≤ t (as linhas e palavras já vêm em ordem). */
+private inline fun lastAtOrBefore(size: Int, t: Long, time: (Int) -> Long): Int {
+    var lo = 0
+    var hi = size - 1
+    var ans = -1
+    while (lo <= hi) {
+        val mid = (lo + hi) ushr 1
+        if (time(mid) <= t) { ans = mid; lo = mid + 1 } else hi = mid - 1
+    }
+    return ans
+}
+
+@Composable
+private fun NoLyrics(
+    cfg: LyricsConfig,
+    network: Boolean,
+    canAuthorize: Boolean,
+    onAllowOnline: () -> Unit,
+    onPickFile: () -> Unit,
+    onPickFolder: () -> Unit,
+) {
+    val askOnline = cfg.useOnline && !network
+    Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.padding(horizontal = 12.dp)) {
+        Text("Sem letra para esta música", style = PlayerType.CardTitle, textAlign = TextAlign.Center)
+        Text(
+            when {
+                askOnline -> "O Onda pode buscar a letra online (Better Lyrics e LRCLIB). Para isso, permita o acesso à rede — só as letras usam a internet."
+                cfg.useOnline -> "Não achamos a letra no aparelho nem online. Coloque um .lrc com o mesmo nome ao lado da música, ou escolha o arquivo."
+                canAuthorize -> "O Onda procura um .lrc com o mesmo nome ao lado da música e a letra embutida no arquivo. " +
+                    "Para ler os .lrc, autorize a pasta das suas músicas uma vez."
+                else -> "Coloque um .lrc com o mesmo nome ao lado da música, ou escolha o arquivo."
+            },
+            style = PlayerType.Small.copy(color = PlayerInk.on(0.8f)),
+            textAlign = TextAlign.Center,
+            modifier = Modifier.padding(top = 8.dp),
+        )
+        Column(Modifier.padding(top = 18.dp), verticalArrangement = Arrangement.spacedBy(10.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            if (askOnline) PillButton("Permitir busca online", null, onAllowOnline, background = DarkColors.Accent, content = DarkColors.AccentInk, height = 46.dp)
+            if (canAuthorize) PillButton(
+                "Autorizar pasta de músicas", null, onPickFolder,
+                background = if (askOnline) PlayerInk.on(0.15f) else DarkColors.Text,
+                content = if (askOnline) DarkColors.Text else DarkColors.Bg,
+                height = 46.dp,
+            )
+            PillButton("Escolher arquivo .lrc", null, onPickFile, background = PlayerInk.on(0.15f), content = DarkColors.Text, height = 46.dp)
+        }
+    }
+}
+
+/** Some suavemente nas bordas de cima e de baixo. */
+fun Modifier.fadeEdges(): Modifier = this
+    .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
+    .drawWithContent {
+        drawContent()
+        drawRect(
+            Brush.verticalGradient(0f to Color.Transparent, 0.12f to Color.Black, 0.85f to Color.Black, 1f to Color.Transparent),
+            blendMode = BlendMode.DstIn,
+        )
+    }

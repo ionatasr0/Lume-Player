@@ -1,0 +1,280 @@
+package com.interbus.ondaplayer.playback
+
+import android.content.ComponentName
+import android.content.Context
+import android.os.Bundle
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.core.content.ContextCompat
+import androidx.media3.common.C
+import androidx.media3.common.MediaItem
+import androidx.media3.common.MediaMetadata
+import androidx.media3.common.Player
+import androidx.media3.session.MediaController
+import androidx.media3.session.SessionToken
+import com.google.common.util.concurrent.ListenableFuture
+import com.interbus.ondaplayer.data.OndaSettings
+import com.interbus.ondaplayer.data.Track
+
+data class NowPlaying(
+    val id: Long?,
+    val title: String,
+    val artist: String,
+    val albumId: Long,
+    val isPlaying: Boolean,
+    val durationMs: Long,
+    val shuffle: Boolean,
+    val repeatMode: Int,
+    val queue: List<QueueEntry>,
+    val index: Int,
+    /** Índices da fila na ordem em que vão tocar depois da atual (respeita o aleatório). */
+    val upcoming: List<Int>,
+)
+
+data class QueueEntry(val id: Long?, val title: String, val artist: String, val albumId: Long, val key: String = "track:$id")
+
+/** Ponte entre a interface e o PlaybackService (via MediaController). */
+object Playback {
+    var controller: MediaController? by mutableStateOf(null)
+        private set
+    var now: NowPlaying? by mutableStateOf(null)
+        private set
+
+    var positionRevision by mutableStateOf(0)
+        private set
+
+    private var pendingController: ListenableFuture<MediaController>? = null
+    private var appContext: Context? = null
+
+    /** De onde veio a fila (álbum, pasta, playlist…). */
+    var origin: String by mutableStateOf("")
+        private set
+
+    fun connect(context: Context) {
+        if (controller != null || pendingController != null) return
+        val app = context.applicationContext
+        appContext = app
+        val token = SessionToken(app, ComponentName(app, PlaybackService::class.java))
+        val future = MediaController.Builder(app, token).buildAsync()
+        pendingController = future
+        future.addListener({
+            if (pendingController !== future) return@addListener
+            pendingController = null
+            val c = runCatching { future.get() }.getOrNull() ?: return@addListener
+            controller = c
+            c.addListener(object : Player.Listener {
+                override fun onEvents(player: Player, events: Player.Events) {
+                    if (events.containsAny(Player.EVENT_POSITION_DISCONTINUITY, Player.EVENT_PLAYBACK_PARAMETERS_CHANGED)) {
+                        positionRevision++
+                    }
+                    if (events.containsAny(
+                            Player.EVENT_TIMELINE_CHANGED, Player.EVENT_MEDIA_ITEM_TRANSITION,
+                            Player.EVENT_POSITION_DISCONTINUITY, Player.EVENT_PLAYBACK_STATE_CHANGED,
+                            Player.EVENT_IS_PLAYING_CHANGED, Player.EVENT_PLAY_WHEN_READY_CHANGED,
+                            Player.EVENT_SHUFFLE_MODE_ENABLED_CHANGED, Player.EVENT_REPEAT_MODE_CHANGED,
+                        )
+                    ) refresh(timelineChanged = events.contains(Player.EVENT_TIMELINE_CHANGED))
+                }
+            })
+            if (origin.isEmpty()) origin = ResumeStore.origin(app)
+            refresh()
+            // Reabriu o app com o serviço parado: devolve a fila inteira, parada na mesma música.
+            // Ajustes › Reprodução › Retomar ao abrir.
+            if (c.mediaItemCount == 0 && OndaSettings.playback.value.resume) restore(app, c)
+        }, ContextCompat.getMainExecutor(app))
+    }
+
+    private fun restore(app: Context, c: MediaController) {
+        Thread {
+            val saved = runCatching { ResumeStore.load(app) }.getOrNull() ?: return@Thread
+            ContextCompat.getMainExecutor(app).execute {
+                if (controller !== c || c.mediaItemCount > 0) return@execute
+                origin = saved.origin
+                c.shuffleModeEnabled = saved.shuffle
+                c.setMediaItems(QueueIdentity.unique(saved.items), saved.index, saved.positionMs)
+                c.prepare()
+            }
+        }.start()
+    }
+
+    fun release() {
+        val pending = pendingController
+        pendingController = null
+        pending?.let { MediaController.releaseFuture(it) }
+        controller?.release()
+        controller = null
+        now = null
+    }
+
+    private fun refresh(timelineChanged: Boolean = true) {
+        val c = controller ?: return
+        if (c.mediaItemCount == 0) {
+            now = null
+            return
+        }
+        val item = c.currentMediaItem
+        val md = item?.mediaMetadata
+        val previous = now?.takeUnless { timelineChanged || it.queue.size != c.mediaItemCount }
+        val queue = previous?.queue ?: List(c.mediaItemCount) { i ->
+            val mi = c.getMediaItemAt(i)
+            QueueEntry(
+                key = QueueIdentity.key(mi) ?: "legacy:$i:${mi.mediaId}",
+                id = mi.mediaId.toLongOrNull(),
+                title = mi.mediaMetadata.title?.toString().orEmpty(),
+                artist = mi.mediaMetadata.artist?.toString().orEmpty(),
+                albumId = mi.mediaMetadata.extras?.getLong(EXTRA_ALBUM) ?: 0L,
+            )
+        }
+        val upcoming = if (previous != null &&
+            previous.index == c.currentMediaItemIndex && previous.shuffle == c.shuffleModeEnabled
+        ) previous.upcoming else buildList {
+            val timeline = c.currentTimeline
+            if (!timeline.isEmpty) {
+                var i = c.currentMediaItemIndex
+                while (size < c.mediaItemCount) {
+                    i = timeline.getNextWindowIndex(i, Player.REPEAT_MODE_OFF, c.shuffleModeEnabled)
+                    if (i == C.INDEX_UNSET) break
+                    add(i)
+                }
+            }
+        }
+        now = NowPlaying(
+            id = item?.mediaId?.toLongOrNull(),
+            title = md?.title?.toString().orEmpty(),
+            artist = md?.artist?.toString().orEmpty(),
+            albumId = md?.extras?.getLong(EXTRA_ALBUM) ?: 0L,
+            isPlaying = c.isPlaying || (c.playWhenReady && c.playbackState == Player.STATE_BUFFERING),
+            durationMs = c.duration.coerceAtLeast(0L),
+            shuffle = c.shuffleModeEnabled,
+            repeatMode = c.repeatMode,
+            queue = queue,
+            index = c.currentMediaItemIndex,
+            upcoming = upcoming,
+        )
+    }
+
+    fun position(): Long = controller?.currentPosition ?: 0L
+
+    fun play(tracks: List<Track>, start: Int = 0, shuffle: Boolean = false, from: String? = null) {
+        val c = controller ?: return
+        if (tracks.isEmpty()) return
+        if (from != null) {
+            origin = from
+            appContext?.let { ResumeStore.saveOrigin(it, from) }
+        }
+        val first = if (shuffle) tracks.indices.random() else start.coerceIn(0, tracks.lastIndex)
+        // Monta a fila com o aleatório desligado e só depois liga: o serviço então sorteia a ordem
+        // começando pela primeira música, com todas as outras depois dela.
+        c.shuffleModeEnabled = false
+        c.setMediaItems(tracks.map { it.toMediaItem() }, first, 0L)
+        c.prepare()
+        c.play()
+        if (shuffle) c.shuffleModeEnabled = true
+    }
+
+    fun playNext(track: Track) {
+        val c = controller ?: return
+        if (c.mediaItemCount == 0) return play(listOf(track))
+        c.addMediaItem(c.currentMediaItemIndex + 1, track.toMediaItem())
+    }
+
+    fun addToQueue(track: Track) {
+        val c = controller ?: return
+        if (c.mediaItemCount == 0) return play(listOf(track))
+        c.addMediaItem(track.toMediaItem())
+    }
+
+    fun toggle() {
+        val c = controller ?: return
+        if (c.isPlaying) c.pause() else {
+            if (c.playbackState == Player.STATE_IDLE) c.prepare()
+            if (c.playbackState == Player.STATE_ENDED) c.seekToDefaultPosition(0)
+            c.play()
+        }
+    }
+
+    fun next() { controller?.seekToNext() }
+    fun previous() { controller?.seekToPrevious() }
+    fun seekTo(ms: Long) { controller?.seekTo(ms) }
+    fun jumpTo(index: Int) { controller?.let { it.seekToDefaultPosition(index); it.play() } }
+    fun removeAt(index: Int) { controller?.removeMediaItem(index) }
+
+    /** Tira da fila tudo o que viria depois da atual. */
+    fun clearUpcoming() {
+        val c = controller ?: return
+        val list = now?.upcoming ?: return
+        list.sortedDescending().forEach { if (it < c.mediaItemCount) c.removeMediaItem(it) }
+    }
+
+    /**
+     * Muda a ordem do que vem a seguir. Com o aleatório desligado, move na fila;
+     * ligado, regrava a ordem sorteada — o aleatório continua ligado.
+     */
+    fun reorderUpcoming(from: Int, to: Int, expectedKeys: List<String>? = null) {
+        val c = controller ?: return
+        val snapshot = now ?: return
+        val list = snapshot.upcoming
+        if (expectedKeys != null && list.map { snapshot.queue[it].key } != expectedKeys) return
+        if (from !in list.indices || to !in list.indices || from == to) return
+        if (c.shuffleModeEnabled) {
+            val next = list.toMutableList().apply { add(to, removeAt(from)) }
+            PlaybackService.setUpcomingShuffleOrder(next)
+        } else {
+            c.moveMediaItem(list[from], list[to])
+        }
+    }
+
+    /**
+     * Toca agora a música que está na posição [pos] de "A seguir" (arrastada até "Tocando agora").
+     * O resto da fila fica como estava. Com o aleatório desligado, ela vira a próxima e pula para
+     * ela; ligado, salta direto para ela.
+     */
+    fun playUpcomingNow(pos: Int) {
+        val c = controller ?: return
+        val list = now?.upcoming ?: return
+        val target = list.getOrNull(pos) ?: return
+        if (c.shuffleModeEnabled || pos == 0) {
+            c.seekToDefaultPosition(target)
+        } else {
+            val next = list.first()
+            c.moveMediaItem(target, next)
+            c.seekToDefaultPosition(next)
+        }
+        c.play()
+    }
+
+    fun toggleShuffle() { controller?.let { it.shuffleModeEnabled = !it.shuffleModeEnabled } }
+
+    fun cycleRepeat() {
+        controller?.let {
+            it.repeatMode = when (it.repeatMode) {
+                Player.REPEAT_MODE_OFF -> Player.REPEAT_MODE_ALL
+                Player.REPEAT_MODE_ALL -> Player.REPEAT_MODE_ONE
+                else -> Player.REPEAT_MODE_OFF
+            }
+        }
+    }
+
+    const val EXTRA_ALBUM = "onda.albumId"
+
+    /** Pedido vindo do sistema ("tocar música", assistente): "" toca tudo no aleatório. */
+    var pendingSearch: String? by mutableStateOf(null)
+
+    /** Atalho vindo de um widget: "shuffle", "favorites", "playlists" ou "search". */
+    var pendingShortcut: String? by mutableStateOf(null)
+}
+
+fun Track.toMediaItem(): MediaItem = QueueIdentity.withKey(MediaItem.Builder()
+    .setMediaId(id.toString())
+    .setUri(uri)
+    .setMediaMetadata(
+        MediaMetadata.Builder()
+            .setTitle(title)
+            .setArtist(artist)
+            .setAlbumTitle(album)
+            .setArtworkUri(uri) // a capa sai do próprio arquivo (ver OndaBitmapLoader)
+            .setExtras(Bundle().apply { putLong(Playback.EXTRA_ALBUM, albumId) })
+            .build(),
+    )
+    .build())
