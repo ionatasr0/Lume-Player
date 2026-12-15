@@ -454,6 +454,16 @@ private fun AudioLabPage() {
             RowDivider()
             InfoRow("Graves", if (labs.bass > 0) "${labs.bass / 10}%" else "Sem reforço")
         }
+        GroupLabel("Bit perfect")
+        SettingsGroup {
+            SwitchRow("Modo bit perfect", "Com DAC ou fone USB, o som sai sem EQ, efeitos nem normalização", cfg.bitPerfect) { v ->
+                OndaSettings.updatePlayback { it.copy(bitPerfect = v) }
+            }
+        }
+        Note(
+            "Precisa de Android 14 ou mais e de um DAC/fone USB. Pelo Bluetooth o som é sempre recodificado, então não há bit perfect. " +
+                "Para valer, a faixa precisa ser FLAC pelo Motor Onda e o DAC precisa aceitar a mesma taxa; o selo no player mostra BIT PERFECT quando o Android confirma.",
+        )
         GroupLabel("Ao abrir o app")
         ChoiceChips(listOf(false, true), cfg.labsStartFlat, { if (it) "Sempre Plano" else "Último preset" }) { flat ->
             OndaSettings.updatePlayback { it.copy(labsStartFlat = flat) }

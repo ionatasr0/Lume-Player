@@ -7,6 +7,7 @@ import android.os.Looper
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlin.math.ln
+import kotlin.math.roundToInt
 
 /**
  * As abas da barra. O Início não pode ser desligado. Álbuns e Artistas saíram da barra: agora
@@ -131,9 +132,20 @@ object EqPresets {
     val all: Map<String, List<Float>> = linkedMapOf(
         "Plano" to flat,
         "Quente" to listOf(3f, 3f, 2f, 1f, 0f, -1f, -1f, 0f, 1f, 1f),
-        "Graves" to listOf(6f, 5f, 4f, 2f, 0f, 0f, 0f, 0f, 0f, 0f),
+        "Mais graves" to listOf(6f, 5f, 4f, 2f, 0f, 0f, 0f, 0f, 0f, 0f),
+        "Mais médios" to listOf(-2f, -1f, 0f, 2f, 4f, 4f, 4f, 2f, 0f, -1f),
+        "Mais agudos" to listOf(0f, 0f, 0f, 0f, 0f, 1f, 2f, 3f, 4f, 5f),
         "Vocal" to listOf(-2f, -1f, 0f, 2f, 4f, 4f, 3f, 1f, 0f, -1f),
-        "Brilho" to listOf(0f, 0f, 0f, 0f, 0f, 1f, 2f, 3f, 4f, 5f),
+        // Formas clássicas de equalizador, vistas de lado: V (graves e agudos em cima, médios embaixo),
+        // U (a mesma ideia, mais larga e suave), M (dois picos, nos médios-graves e médios-agudos) e W.
+        "V" to listOf(6f, 5f, 3f, 0f, -3f, -3f, 0f, 3f, 5f, 6f),
+        "U" to listOf(4f, 4f, 3f, 1f, -1f, -1f, 0f, 2f, 3f, 4f),
+        "M" to listOf(-3f, -1f, 3f, 4f, 1f, -1f, 1f, 4f, 3f, -2f),
+        "W" to listOf(4f, 2f, -2f, -3f, 0f, 3f, 0f, -3f, 2f, 4f),
+        // A curva JM-1 (o neutro do app) vista como EQ: a diferença Harman → JM-1 lida nas 10 bandas.
+        "JM-1" to HeadphoneFit.let { fit ->
+            frequencies.map { hz -> (fit.at(fit.JM1_FROM_HARMAN, hz.toDouble()) * 10f).roundToInt() / 10f }
+        },
     )
     const val MAX_DB = 12f
 }
@@ -269,6 +281,7 @@ object OndaSettings {
             normalize = NormalizeMode.fromKey(prefs.getString("play_normalize", null)),
             defaultTimer = prefs.getInt("play_timer", 30),
             labsStartFlat = prefs.getBoolean("labs_start_flat", false),
+            bitPerfect = prefs.getBoolean("play_bit_perfect", false),
         )
         _library.value = LibraryConfig(
             skipShort = prefs.getBoolean("lib_skip_short", true),
@@ -385,6 +398,7 @@ object OndaSettings {
             .putString("play_normalize", next.normalize.key)
             .putInt("play_timer", next.defaultTimer)
             .putBoolean("labs_start_flat", next.labsStartFlat)
+            .putBoolean("play_bit_perfect", next.bitPerfect)
             .apply()
     }
 

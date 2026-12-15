@@ -45,6 +45,7 @@ import kotlin.math.roundToInt
 @Composable
 fun PlayerLabsPanel(onOpenFull: () -> Unit, modifier: Modifier = Modifier) {
     val cfg by OndaSettings.labs.collectAsState()
+    val play by OndaSettings.playback.collectAsState()
     val saved by OndaSettings.eqLibrary.collectAsState()
     val inactive = PlayerInk.on(0.2f)
     val sliderColors = SliderDefaults.colors(
@@ -164,6 +165,12 @@ fun PlayerLabsPanel(onOpenFull: () -> Unit, modifier: Modifier = Modifier) {
         }
 
         LabBlock(5) {
+            SwitchRow(
+                "Bit perfect",
+                if (play.bitPerfect) "DAC USB: sem EQ, efeitos nem normalização enquanto estiver ativo" else "Com DAC USB, entrega o som sem mexer nele",
+                play.bitPerfect,
+            ) { on -> OndaSettings.updatePlayback { it.copy(bitPerfect = on) } }
+            Spacer(Modifier.height(8.dp))
             SwitchRow("Fade de saída", "Termina cada faixa suavemente · ${cfg.fadeSeconds} s", cfg.fadeOut) { on ->
                 OndaSettings.updateLabs { it.copy(fadeOut = on) }
             }

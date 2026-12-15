@@ -119,6 +119,7 @@ class PlaybackService : MediaSessionService() {
         super.onCreate()
         OndaSettings.init(this)
         UserStore.init(this)
+        OutputRoute.init(this)
 
         val attributes = AudioAttributes.Builder()
             .setUsage(C.USAGE_MEDIA)
@@ -220,6 +221,19 @@ class PlaybackService : MediaSessionService() {
             .build()
 
         scope.launch { OndaSettings.labs.collect { apply(it) } }
+        // Bit perfect: pede ao Android o mixer sem alteração e, enquanto valer, tira EQ, efeitos e normalização.
+        scope.launch {
+            combine(OndaSettings.playback, OutputRoute.route, OndaEngine.status) { cfg, route, engine ->
+                Triple(cfg.bitPerfect && route.kind == OutputRoute.Kind.Usb, engine.sampleRate, engine.floatOutput)
+            }.distinctUntilChanged().collect { (wanted, rate, float) ->
+                val was = OutputRoute.bitPerfectActive.value
+                val now = OutputRoute.applyBitPerfect(this@PlaybackService, wanted, rate, float)
+                if (now != was) {
+                    apply(OndaSettings.labs.value)
+                    applyVolume()
+                }
+            }
+        }
         scope.launch {
             OndaSettings.playback.collect { cfg ->
                 player.setHandleAudioBecomingNoisy(cfg.pauseOnDisconnect)
@@ -388,7 +402,12 @@ class PlaybackService : MediaSessionService() {
         }
     }
 
-    private fun apply(cfg: LabsConfig) {
+    /** Com o bit perfect ativo nada mexe no sinal: EQ, graves, efeitos, slowed e fade ficam de fora. */
+    private fun effectiveLabs(cfg: LabsConfig): LabsConfig =
+        if (OutputRoute.bitPerfectActive.value) LabsConfig(engine = cfg.engine, eqEnabled = false) else cfg
+
+    private fun apply(raw: LabsConfig) {
+        val cfg = effectiveLabs(raw)
         OndaEngine.enabled = cfg.engine
         player.skipSilenceEnabled = cfg.skipSilence
         applyFx(cfg)
@@ -402,7 +421,7 @@ class PlaybackService : MediaSessionService() {
         if (systemEffectsUpdate?.isActive == true) return
         systemEffectsUpdate = scope.launch {
             delay(40)
-            applySystemEffects(OndaSettings.labs.value)
+            applySystemEffects(effectiveLabs(OndaSettings.labs.value))
         }
     }
 
@@ -434,7 +453,7 @@ class PlaybackService : MediaSessionService() {
     }
 
     private fun applyVolume() {
-        val v = (gainFactor * fadeFactor).coerceIn(0f, 1f)
+        val v = if (OutputRoute.bitPerfectActive.value) 1f else (gainFactor * fadeFactor).coerceIn(0f, 1f)
         if (kotlin.math.abs(player.volume - v) > 0.001f) player.volume = v
     }
 

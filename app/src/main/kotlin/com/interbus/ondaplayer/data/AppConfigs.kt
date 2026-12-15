@@ -120,6 +120,8 @@ data class PlaybackConfig(
     val defaultTimer: Int = 30,
     /** Audio Lab: ao abrir o app, volta para o preset Plano em vez do último usado. */
     val labsStartFlat: Boolean = false,
+    /** Bit perfect: com um DAC USB, o som sai do jeito que está no arquivo (sem EQ, efeitos nem normalização). */
+    val bitPerfect: Boolean = false,
 )
 
 /** Ajustes › Pastas e biblioteca. Caminhos no formato de [Track.folderPath]. */

@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.basicMarquee
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.ui.draw.clipToBounds
@@ -38,6 +39,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -51,6 +53,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -78,6 +81,7 @@ import com.interbus.ondaplayer.data.UserStore
 import com.interbus.ondaplayer.engine.EngineStatus
 import com.interbus.ondaplayer.engine.OndaEngine
 import com.interbus.ondaplayer.playback.NowPlaying
+import com.interbus.ondaplayer.playback.OutputRoute
 import com.interbus.ondaplayer.playback.Playback
 import kotlinx.coroutines.delay
 
@@ -488,22 +492,94 @@ private fun EngineStatus.formatLabel(track: Track, compact: Boolean): String {
     return if (compact) "FLAC ${bitsPerSample}/$khz" else "FLAC · ${bitsPerSample}-bit · $khz kHz"
 }
 
+private fun EngineStatus.khzText(): String =
+    if (sampleRate % 1000 == 0) (sampleRate / 1000).toString() else "%.1f".format(sampleRate / 1000f).replace('.', ',')
+
+/**
+ * Selo em cima da barra de tempo. Alterna, a cada poucos segundos, entre "Tocando em <fone>" e a
+ * qualidade do arquivo. Quando o bit perfect é confirmado, o selo se abre mostrando
+ * BIT PERFECT, os bits e os kHz, e depois volta ao ciclo.
+ */
 @Composable
 private fun FormatChip(track: Track?, modifier: Modifier = Modifier.padding(start = 8.dp)) {
     track ?: return
     val engine by OndaEngine.status.collectAsState()
-    val label = engine.formatLabel(track, compact = false)
+    val route by OutputRoute.route.collectAsState()
+    val bitPerfect by OutputRoute.bitPerfectActive.collectAsState()
+    val play by OndaSettings.playback.collectAsState()
+    val flac = engine.hasFlacDetails(track)
+    val quality = engine.formatLabel(track, compact = false)
+    val device = if (route.kind == OutputRoute.Kind.Speaker) "Tocando no alto-falante" else "Tocando em ${route.name}"
+    val slides = buildList {
+        add(device)
+        add(if (bitPerfect) "BIT PERFECT · $quality" else quality)
+        if (play.bitPerfect && !bitPerfect) {
+            add(if (route.kind == OutputRoute.Kind.Usb) "Bit perfect não confirmado" else "Bit perfect: conecte um DAC USB")
+        }
+    }
+
+    var step by remember { mutableIntStateOf(0) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            delay(3200)
+            step++
+        }
+    }
+
+    // Abertura do bit perfect: 0 = fechado, 1 = BIT PERFECT, 2 = bits, 3 = kHz.
+    var intro by remember { mutableIntStateOf(0) }
+    LaunchedEffect(bitPerfect) {
+        if (!bitPerfect) {
+            intro = 0
+            return@LaunchedEffect
+        }
+        for (k in 1..3) {
+            intro = k
+            delay(if (k == 1) 420L else 300L)
+        }
+        delay(1700)
+        intro = 0
+        step = 1
+    }
+
     Row(
         // Fundo e borda próprios: dá para ler por cima de qualquer capa, clara ou escura.
-        modifier.height(28.dp).clip(RoundedCornerShape(50)).background(PlayerInk.veil(0.42f))
-            .border(1.dp, PlayerInk.on(0.14f), RoundedCornerShape(50)).padding(horizontal = 12.dp),
+        modifier.height(28.dp).widthIn(max = 320.dp).clip(RoundedCornerShape(50)).background(PlayerInk.veil(0.42f))
+            .border(1.dp, if (intro > 0) DarkColors.Accent else PlayerInk.on(0.14f), RoundedCornerShape(50))
+            .padding(horizontal = 12.dp)
+            .animateContentSize(spring(dampingRatio = 0.62f, stiffness = 380f)),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        if (engine.hasFlacDetails(track)) {
+        if (intro > 0) {
             Box(Modifier.size(6.dp).clip(RoundedCornerShape(50)).background(DarkColors.Accent))
-            Spacer(Modifier.size(6.dp))
+            Spacer(Modifier.size(8.dp))
+            val tiny = PlayerType.Tiny.copy(color = DarkColors.Text, fontWeight = FontWeight.SemiBold)
+            Text("BIT PERFECT", style = tiny.copy(color = DarkColors.Accent), maxLines = 1, softWrap = false)
+            androidx.compose.animation.AnimatedVisibility(visible = intro >= 2, enter = fadeIn(tween(200)) + androidx.compose.animation.expandHorizontally()) {
+                Text("  ·  ${engine.bitsPerSample} bits", style = tiny, maxLines = 1, softWrap = false)
+            }
+            androidx.compose.animation.AnimatedVisibility(visible = intro >= 3, enter = fadeIn(tween(200)) + androidx.compose.animation.expandHorizontally()) {
+                Text("  ·  ${engine.khzText()} kHz", style = tiny, maxLines = 1, softWrap = false)
+            }
+        } else {
+            AnimatedContent(
+                targetState = step % slides.size.coerceAtLeast(1),
+                transitionSpec = { fadeIn(tween(240, delayMillis = 100)) togetherWith fadeOut(tween(140)) },
+                label = "chipText",
+            ) { idx ->
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    if (bitPerfect || (flac && idx == 1)) {
+                        Box(Modifier.size(6.dp).clip(RoundedCornerShape(50)).background(DarkColors.Accent))
+                        Spacer(Modifier.size(6.dp))
+                    }
+                    Text(
+                        slides.getOrElse(idx) { slides.first() },
+                        style = PlayerType.Tiny.copy(color = DarkColors.Text, fontWeight = FontWeight.SemiBold),
+                        maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
         }
-        Text(label, style = PlayerType.Tiny.copy(color = DarkColors.Text, fontWeight = FontWeight.SemiBold), maxLines = 1, softWrap = false)
     }
 }
 
