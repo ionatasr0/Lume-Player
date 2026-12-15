@@ -43,6 +43,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.interbus.ondaplayer.data.Track
+import com.interbus.ondaplayer.data.lossless
+import com.interbus.ondaplayer.engine.WmaNative
 import com.interbus.ondaplayer.engine.FlacStreamInfo
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -82,6 +84,22 @@ private suspend fun readDetails(context: Context, track: Track): FileDetails = w
                 if (at >= 0 && at + 42 <= n) {
                     val info = FlacStreamInfo.parse(head.copyOfRange(at, at + 42))
                     rate = info.sampleRate; bits = info.bitsPerSample; channels = info.channels
+                }
+            }
+        }
+    }
+    // APE: o Android não abre, quem sabe a taxa é o FFmpeg.
+    if (track.format == "APE" && WmaNative.available) {
+        runCatching {
+            context.contentResolver.openFileDescriptor(track.uri, "r")?.use { file ->
+                val handle = WmaNative.open(file.fd)
+                if (handle != 0L) {
+                    try {
+                        val info = WmaNative.info(handle)
+                        rate = info[0].toInt(); channels = info[1].toInt()
+                    } finally {
+                        WmaNative.close(handle)
+                    }
                 }
             }
         }
@@ -146,7 +164,7 @@ fun TrackInfoSheet(track: Track, onDismiss: () -> Unit) {
     val sheet = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val details by produceState<FileDetails?>(null, track.id) { value = readDetails(context, track) }
     var more by remember { mutableStateOf(false) }
-    val lossless = track.format in setOf("FLAC", "WAV", "ALAC", "AIFF")
+    val lossless = track.lossless
     // A folha usa a cor do tema (no Retrô, papel café). Antes ela era sempre preta e o texto do
     // Retrô (marrom-escuro) sumia nela. O cartão do formato continua escuro, com texto claro.
     val retro = OndaColors.isRetro

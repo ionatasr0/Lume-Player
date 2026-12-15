@@ -64,7 +64,10 @@ static int open_stream(OndaWma *w) {
     w->fmt = avformat_alloc_context();
     if (!w->fmt) return -1;
     w->fmt->pb = w->io;
-    if (avformat_open_input(&w->fmt, NULL, av_find_input_format("asf"), NULL) < 0) return -1;
+    /* Só dois contêineres entram aqui: APE ("MAC ") e ASF (WMA). */
+    uint8_t magic[3];
+    const char *name = pread(w->fd, magic, 3, 0) == 3 && memcmp(magic, "MAC", 3) == 0 ? "ape" : "asf";
+    if (avformat_open_input(&w->fmt, NULL, av_find_input_format(name), NULL) < 0) return -1;
     if (avformat_find_stream_info(w->fmt, NULL) < 0) return -1;
 
     w->stream = av_find_best_stream(w->fmt, AVMEDIA_TYPE_AUDIO, -1, -1, NULL, 0);

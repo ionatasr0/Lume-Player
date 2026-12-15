@@ -36,10 +36,13 @@ data class Track(
     val dataPath: String = "",
     /** Tamanho do arquivo em bytes (para escolher a melhor cópia entre faixas repetidas). */
     val sizeBytes: Long = 0L,
+    /** WMA Lossless (só o cabeçalho do arquivo diz). */
+    val losslessWma: Boolean = false,
 ) {
     val uri: Uri get() = ContentUris.withAppendedId(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, id)
     val format: String
         get() = when {
+            dataPath.endsWith(".ape", ignoreCase = true) -> "APE"
             mimeType.contains("flac") -> "FLAC"
             mimeType.contains("wma") -> "WMA"
             mimeType.contains("mpeg") || mimeType.contains("mp3") -> "MP3"
@@ -49,6 +52,9 @@ data class Track(
             else -> mimeType.substringAfter('/').uppercase(Locale.ROOT).take(5)
         }
 }
+
+val Track.lossless: Boolean
+    get() = losslessWma || format in setOf("FLAC", "WAV", "ALAC", "AIFF", "APE")
 
 data class Album(
     val id: Long,
@@ -226,7 +232,7 @@ object LibraryRepository {
             MediaStore.Audio.Media.SIZE,
         )
         // Os WMA podem vir sem duração do Android; quem mede é o FFmpeg, logo abaixo.
-        val selection = "(${MediaStore.Audio.Media.DURATION} >= 5000 OR ${MediaStore.Audio.Media.DATA} LIKE '%.wma')"
+        val selection = "(${MediaStore.Audio.Media.DURATION} >= 5000 OR ${MediaStore.Audio.Media.DATA} LIKE '%.wma' OR ${MediaStore.Audio.Media.DATA} LIKE '%.ape')"
         val out = ArrayList<Track>()
         val root = "/storage/emulated/0"
         context.contentResolver.query(
@@ -250,7 +256,7 @@ object LibraryRepository {
                 val display = parent.removePrefix(root).ifEmpty { "/" }
                 val size = if (iSize >= 0) c.getLong(iSize) else 0L
                 var wma: WmaMeta? = null
-                if (data.endsWith(".wma", ignoreCase = true)) {
+                if (data.endsWith(".wma", ignoreCase = true) || data.endsWith(".ape", ignoreCase = true)) {
                     val uri = ContentUris.withAppendedId(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, c.getLong(iId))
                     wma = WmaNative.meta(context.contentResolver, uri, size) ?: continue
                     if (wma.durationMs < 5000) continue
@@ -272,6 +278,7 @@ object LibraryRepository {
                     dateAdded = c.getLong(iAdded),
                     dataPath = data,
                     sizeBytes = size,
+                    losslessWma = data.endsWith(".wma", ignoreCase = true) && wma?.lossless == true,
                 )
             }
         }

@@ -17,7 +17,7 @@ import java.nio.ByteBuffer
 import java.nio.ByteOrder
 
 /**
- * Entrega os arquivos como estão, menos os WMA: esses são decodificados na hora pelo FFmpeg e
+ * Entrega os arquivos como estão, menos WMA e APE: esses são decodificados na hora pelo FFmpeg e
  * chegam ao Media3 como um WAV. Assim fila, efeitos, salto e notificação continuam iguais.
  */
 @OptIn(UnstableApi::class)
@@ -49,13 +49,13 @@ class OndaDataSource private constructor(
         val source = asfFile(dataSpec.uri) ?: return regular.open(dataSpec)
         file = source
         uri = dataSpec.uri
-        if (!WmaNative.available) throw IOException("Este aparelho não toca WMA")
+        if (!WmaNative.available) throw IOException("Este aparelho não toca WMA/APE")
         handle = WmaNative.open(source.fd)
-        if (handle == 0L) throw IOException("WMA não reconhecido")
+        if (handle == 0L) throw IOException("WMA/APE não reconhecido")
         val (rate, channels, float, durationUs) = WmaNative.info(handle)
         val block = (channels * if (float == 1L) 4 else 2).toInt()
         val frames = durationUs * rate / 1_000_000
-        if (frames <= 0) throw IOException("WMA sem duração")
+        if (frames <= 0) throw IOException("WMA/APE sem duração")
         val dataSize = (frames * block).coerceAtMost(0xFFFF_0000L / block * block)
         header = wavHeader(rate.toInt(), channels.toInt(), float == 1L, block, dataSize)
         position = dataSpec.position
@@ -67,17 +67,19 @@ class OndaDataSource private constructor(
         chunkEnd = 0
         val offset = (position - header.size).coerceAtLeast(0)
         skip = (offset % block).toInt()
-        if (offset >= block && WmaNative.seek(handle, offset / block) < 0) throw IOException("Não consegui saltar no WMA")
+        if (offset >= block && WmaNative.seek(handle, offset / block) < 0) throw IOException("Não consegui saltar no WMA/APE")
         return remaining
     }
 
-    /** O arquivo, se for ASF (o contêiner do WMA); null para todo o resto. */
+    /** O arquivo, se for ASF (WMA) ou APE; null para todo o resto. */
     private fun asfFile(target: Uri): ParcelFileDescriptor? {
         if (target.scheme != "content" && target.scheme != "file") return null
         val source = runCatching { context.contentResolver.openFileDescriptor(target, "r") }.getOrNull() ?: return null
         val start = ByteArray(ASF_ID.size)
         val read = runCatching { Os.pread(source.fileDescriptor, start, 0, start.size, 0L) }.getOrDefault(0)
         if (read == start.size && start.contentEquals(ASF_ID)) return source
+        // Monkey's Audio (.ape) começa com "MAC " ou "MACF".
+        if (read >= 4 && String(start, 0, 4, Charsets.US_ASCII).let { it == "MAC " || it == "MACF" }) return source
         source.close()
         return null
     }

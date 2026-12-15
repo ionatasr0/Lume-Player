@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Compila um FFmpeg mínimo (WMA, MP3, AAC e Opus) e as pontes JNI do Onda para arm64.
+# Compila um FFmpeg mínimo (WMA, APE, MP3, AAC e Opus) e as pontes JNI do Onda para arm64.
 # Uso: ANDROID_NDK_HOME=/caminho/do/ndk tools/build-ffmpeg-wma.sh
 # As bibliotecas vão para app/src/main/jniLibs (fora do git). FFmpeg é LGPL 2.1+.
 set -euo pipefail
@@ -22,7 +22,7 @@ cd "$work/build"
   --enable-shared --disable-static --enable-pic --enable-small \
   --disable-everything --disable-autodetect --disable-programs --disable-doc \
   --disable-avdevice --disable-avfilter --disable-swscale --disable-network \
-  --enable-demuxer=asf --enable-decoder=wmav1,wmav2,wmapro,wmalossless,mp3float,aac,opus \
+  --enable-demuxer=asf,ape --enable-decoder=wmav1,wmav2,wmapro,wmalossless,ape,mp3float,aac,opus \
   --extra-ldflags="-Wl,-z,max-page-size=16384"
 make -j"$(nproc)"
 make install

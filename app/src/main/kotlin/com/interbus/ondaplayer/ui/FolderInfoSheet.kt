@@ -42,6 +42,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.interbus.ondaplayer.data.lossless
 import com.interbus.ondaplayer.data.Folder
 import com.interbus.ondaplayer.data.LibraryRepository
 import com.interbus.ondaplayer.data.UserStore
@@ -105,7 +106,7 @@ fun FolderInfoSheet(folder: Folder, onDismiss: () -> Unit) {
     val tracks = folder.tracks
     val duration = tracks.sumOf { it.durationMs }
     val formats = tracks.groupingBy { it.format }.eachCount().entries.sortedByDescending { it.value }
-    val lossless = tracks.count { it.format in setOf("FLAC", "WAV", "ALAC", "AIFF") }
+    val lossless = tracks.count { it.lossless }
     val artists = tracks.map { it.artist }.distinct().size
     val albums = tracks.map { it.albumId }.distinct().size
     val plays = tracks.sumOf { user.playCounts[it.id] ?: 0 }
