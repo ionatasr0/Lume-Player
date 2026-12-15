@@ -145,8 +145,13 @@ fun NavSettingsScreen() {
 
 // ───────────────────────── Busca ─────────────────────────
 
+private val accents = Regex("\\p{M}+")
+
 private fun String.fold(): String =
-    Normalizer.normalize(lowercase(Locale.ROOT), Normalizer.Form.NFD).replace(Regex("\\p{M}+"), "")
+    Normalizer.normalize(lowercase(Locale.ROOT), Normalizer.Form.NFD).replace(accents, "")
+
+/** Textos da biblioteca já sem acento e em minúsculas, montados uma vez fora da tela. */
+private class SearchIndex(val tracks: List<String>, val albums: List<String>, val artists: List<String>)
 
 @Composable
 fun SearchScreen(lib: Library) {
@@ -156,9 +161,25 @@ fun SearchScreen(lib: Library) {
     LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
 
     val q = query.trim().fold()
-    val tracks = if (q.isEmpty()) emptyList() else lib.tracks.filter { "${it.title} ${it.artist} ${it.album}".fold().contains(q) }.take(60)
-    val albums = if (q.isEmpty()) emptyList() else lib.albums.filter { "${it.title} ${it.artist}".fold().contains(q) }.take(20)
-    val artists = if (q.isEmpty()) emptyList() else lib.artists.filter { it.name.fold().contains(q) }.take(20)
+    // Antes, cada letra digitada tirava o acento de todas as músicas de novo, na thread da tela.
+    val index by androidx.compose.runtime.produceState<SearchIndex?>(null, lib) {
+        value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+            SearchIndex(
+                lib.tracks.map { "${it.title} ${it.artist} ${it.album}".fold() },
+                lib.albums.map { "${it.title} ${it.artist}".fold() },
+                lib.artists.map { it.name.fold() },
+            )
+        }
+    }
+    fun <T> pick(all: List<T>, keys: List<String>?, max: Int): List<T> {
+        if (q.isEmpty() || keys == null) return emptyList()
+        val out = ArrayList<T>()
+        for (i in keys.indices) if (keys[i].contains(q)) { out += all[i]; if (out.size == max) break }
+        return out
+    }
+    val tracks = remember(q, index) { pick(lib.tracks, index?.tracks, 60) }
+    val albums = remember(q, index) { pick(lib.albums, index?.albums, 20) }
+    val artists = remember(q, index) { pick(lib.artists, index?.artists, 20) }
 
     Column(Modifier.fillMaxSize().statusBarsPadding().imePadding()) {
         Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 12.dp), verticalAlignment = Alignment.CenterVertically) {

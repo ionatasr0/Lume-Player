@@ -155,12 +155,25 @@ fun OndaApp(onRequestPermission: () -> Unit) {
     val appContext = androidx.compose.ui.platform.LocalContext.current.applicationContext
     androidx.compose.runtime.LaunchedEffect(user.playCounts, user.favorites, readyLib) {
         val lib = readyLib ?: return@LaunchedEffect
-        val top = user.playCounts.entries.filter { it.key in lib.byId }.maxByOrNull { it.value }
-        val t = top?.let { lib.byId[it.key] }
-        com.interbus.ondaplayer.widget.OndaWidgetBridge.saveStats(
-            appContext, user.playCounts.values.sum(), t?.title.orEmpty(), t?.artist.orEmpty(), top?.value ?: 0,
-            user.favorites.size, lib.tracks.size,
-        )
+        val counts = user.playCounts
+        val favCount = user.favorites.size
+        // Fora da thread da tela: roda a cada música que começa.
+        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+            val top = counts.entries.filter { it.key in lib.byId }.maxByOrNull { it.value }
+            val t = top?.let { lib.byId[it.key] }
+            com.interbus.ondaplayer.widget.OndaWidgetBridge.saveStats(
+                appContext, counts.values.sum(), t?.title.orEmpty(), t?.artist.orEmpty(), top?.value ?: 0,
+                favCount, lib.tracks.size,
+            )
+        }
+    }
+
+    // Capa grande e fundo desfocado da música atual já prontos: o player abre com tudo no lugar.
+    val nowArt = Playback.now?.let { it.albumId to (it.id ?: 0L) }
+    androidx.compose.runtime.LaunchedEffect(nowArt, OndaLook.blur) {
+        val (albumId, trackId) = nowArt ?: return@LaunchedEffect
+        ArtCache.load(appContext, albumId, trackId, large = true)
+        if (!OndaLook.light) ArtCache.blurred(appContext, albumId, trackId, backdropSigma(100.dp))
     }
 
     val hasMusic = Playback.now != null
@@ -366,12 +379,25 @@ private fun TabsPager(
     val cur by androidx.compose.runtime.rememberUpdatedState(current)
     val pick by androidx.compose.runtime.rememberUpdatedState(onTab)
     // Toque numa aba (ou voltar): o pager desliza até ela.
+    // Enquanto o app leva o pager até a aba tocada, a página "de passagem" não vira a aba atual.
+    val jumping = remember { booleanArrayOf(false) }
     androidx.compose.runtime.LaunchedEffect(index) {
-        if (pager.currentPage != index) pager.animateScrollToPage(index)
+        if (pager.currentPage == index) return@LaunchedEffect
+        jumping[0] = true
+        try {
+            // Aba longe (Início → Labs): pula direto para a vizinha e só desliza o último passo.
+            // Assim as abas do meio não são montadas e desenhadas no caminho.
+            val gap = index - pager.currentPage
+            if (kotlin.math.abs(gap) > 1) pager.scrollToPage(index - gap.coerceIn(-1, 1))
+            pager.animateScrollToPage(index)
+        } finally {
+            jumping[0] = false
+        }
     }
     // Arrastou e assentou numa página: essa vira a aba atual.
     androidx.compose.runtime.LaunchedEffect(pager, tabs) {
         androidx.compose.runtime.snapshotFlow { pager.settledPage }.collect { p ->
+            if (jumping[0]) return@collect
             tabs.getOrNull(p)?.let { if (it != cur) pick(it) }
         }
     }

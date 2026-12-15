@@ -31,8 +31,16 @@ object UserStore {
     /** Relê do disco (depois de importar um backup). */
     @Synchronized
     fun reload(context: Context) {
+        // Uma gravação ainda na fila não pode passar por cima do que acabou de ser importado.
+        pending.set(null)
+        flush()
         ready = false
         init(context)
+    }
+
+    /** Espera a última gravação chegar às preferências (backup). Não chamar na thread principal. */
+    fun flush() {
+        runCatching { writer.submit {}.get(2, java.util.concurrent.TimeUnit.SECONDS) }
     }
 
     @Synchronized
@@ -67,11 +75,21 @@ object UserStore {
         return UserData(favs, folders, counts, recent, playlists, favLists)
     }
 
+    /** Grava num fio próprio: montar o JSON das contagens a cada música não trava a tela. */
+    private val writer = java.util.concurrent.Executors.newSingleThreadExecutor { r -> Thread(r, "onda-user-store").apply { isDaemon = true } }
+    private val pending = java.util.concurrent.atomic.AtomicReference<UserData?>(null)
+
     @Synchronized
     private fun update(block: (UserData) -> UserData) {
         if (!ready) return
         val next = block(_data.value)
+        if (next == _data.value) return
         _data.value = next
+        // Vários toques seguidos viram uma gravação só, sempre com o estado mais novo.
+        if (pending.getAndSet(next) == null) writer.execute { pending.getAndSet(null)?.let(::persist) }
+    }
+
+    private fun persist(next: UserData) {
         val counts = JSONObject().apply { next.playCounts.forEach { (k, v) -> put(k.toString(), v) } }
         val recent = JSONArray().apply { next.recent.forEach { put(it) } }
         val playlists = JSONArray().apply {

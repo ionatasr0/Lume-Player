@@ -21,7 +21,7 @@ import com.interbus.ondaplayer.data.UserStore
 fun AlbumDetail(lib: Library, id: Long) {
     val nav = LocalNav.current
     val album = lib.albumById[id] ?: return MissingScreen()
-    val formats = album.tracks.map { it.format }.distinct().joinToString("/")
+    val formats = remember(album) { album.tracks.map { it.format }.distinct().joinToString("/") }
     val meta = listOfNotNull(
         album.year.takeIf { it > 0 }?.toString(),
         plural(album.tracks.size, "música", "músicas"),
@@ -76,7 +76,7 @@ fun FolderDetail(lib: Library, user: UserData, path: String) {
         albumId = first?.albumId ?: 0L,
         trackId = first?.id ?: 0L,
         tracks = sorted,
-        mosaic = sorted.map { it.id },
+        mosaic = remember(sorted) { sorted.take(24).map { it.id } },
         leading = TrackLeading.Cover,
         menu = listOf(
             "Detalhes da pasta" to { details = true },
@@ -99,7 +99,7 @@ fun PlaylistDetail(lib: Library, user: UserData, key: String) {
     if (key.startsWith("u:")) {
         val id = key.removePrefix("u:").toLongOrNull()
         val p = user.playlists.firstOrNull { it.id == id } ?: return MissingScreen()
-        val tracks = p.trackIds.mapNotNull { lib.byId[it] }
+        val tracks = remember(p.trackIds, lib) { p.trackIds.mapNotNull { lib.byId[it] } }
         val first = tracks.firstOrNull()
         CollectionScreen(
             title = p.name,
@@ -127,7 +127,7 @@ fun PlaylistDetail(lib: Library, user: UserData, key: String) {
             renaming = false
         }
     } else {
-        val s = smartLists(lib, user).firstOrNull { it.key == key } ?: return MissingScreen()
+        val s = remember(lib, user, key) { smartLists(lib, user).firstOrNull { it.key == key } } ?: return MissingScreen()
         val first = s.tracks.firstOrNull()
         CollectionScreen(
             title = s.name,

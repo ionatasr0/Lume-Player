@@ -99,7 +99,7 @@ fun HomeScreen(lib: Library, user: UserData) {
         (favs + lib.folders.sortedByDescending { it.tracks.size }).distinctBy { it.path }.take(6)
     }
     var filterPath by rememberSaveable { mutableStateOf<String?>(null) }
-    val filters = listOf(HomeFilter(null, "Tudo")) + folders.map { HomeFilter(it.path, it.name) }
+    val filters = remember(folders) { listOf(HomeFilter(null, "Tudo")) + folders.map { HomeFilter(it.path, it.name) } }
     // No Início simples não há filtros: sempre tudo.
     val current = if (look.simpleHome) filters.first() else filters.firstOrNull { it.path == filterPath } ?: filters.first()
     val favPlaylist = user.playlists.firstOrNull { it.id in user.favoritePlaylists }
@@ -216,12 +216,12 @@ fun HomeScreen(lib: Library, user: UserData) {
             }
         }
         when (view) {
-            com.interbus.ondaplayer.data.HomeView.Albuns -> itemsIndexed(albums, key = { _, a -> "a${a.id}" }) { i, a ->
+            com.interbus.ondaplayer.data.HomeView.Albuns -> itemsIndexed(albums, key = { _, a -> "a${a.id}" }, contentType = { _, _ -> "album" }) { i, a ->
                 Box(if (i < 8) Modifier.enter(2 + i / 2) else Modifier) {
                     WallTile(a, playing = a.id == playingAlbum) { nav.open(Route.AlbumR(a.id)) }
                 }
             }
-            com.interbus.ondaplayer.data.HomeView.Faixas -> itemsIndexed(trackList, key = { _, t -> "t${t.id}" }) { i, t ->
+            com.interbus.ondaplayer.data.HomeView.Faixas -> itemsIndexed(trackList, key = { _, t -> "t${t.id}" }, contentType = { _, _ -> if (trackRows) "trackRow" else "trackTile" }) { i, t ->
                 val origin = if (current.path == null) "Todas as músicas" else current.label
                 if (trackRows) {
                     // Lista (1 por linha): encosta nas bordas como nas outras telas (a TrackRow já tem margem).
@@ -236,7 +236,7 @@ fun HomeScreen(lib: Library, user: UserData) {
                     Box(if (i < 8) Modifier.enter(2 + i / 2) else Modifier) { TrackTile(t, trackList, i, origin, small = gridCols >= 4) }
                 }
             }
-            com.interbus.ondaplayer.data.HomeView.Artistas -> itemsIndexed(artists, key = { _, a -> "r${a.name}" }) { i, a ->
+            com.interbus.ondaplayer.data.HomeView.Artistas -> itemsIndexed(artists, key = { _, a -> "r${a.name}" }, contentType = { _, _ -> "artist" }) { i, a ->
                 Box(if (i < 12) Modifier.enter(2 + i / 3) else Modifier) { ArtistTile(a) }
             }
         }
@@ -360,9 +360,9 @@ fun LibraryGridScreen(lib: Library, view: com.interbus.ondaplayer.data.HomeView)
                 OrganizeButton(look, view, null, showSimpleSwitch = false)
             }
         }
-        if (isAlbums) items(albums, key = { it.id }) { a ->
+        if (isAlbums) items(albums, key = { it.id }, contentType = { "album" }) { a ->
             WallTile(a, playing = a.id == playingAlbum) { nav.open(Route.AlbumR(a.id)) }
-        } else items(artists, key = { it.name }) { a -> ArtistTile(a) }
+        } else items(artists, key = { it.name }, contentType = { "artist" }) { a -> ArtistTile(a) }
     }
 }
 
@@ -520,7 +520,7 @@ fun EmptyLibrary() {
 @Composable
 fun FoldersScreen(lib: Library, user: UserData) {
     val nav = LocalNav.current
-    val favs = lib.folders.filter { it.path in user.favoriteFolders }
+    val favs = remember(lib, user.favoriteFolders) { lib.folders.filter { it.path in user.favoriteFolders } }
     var infoFor by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf<String?>(null) }
     val land = isLandscape
     infoFor?.let { p -> lib.folderByPath[p]?.let { f -> FolderInfoSheet(f) { infoFor = null } } }
@@ -557,21 +557,20 @@ fun FoldersScreen(lib: Library, user: UserData) {
         }
         enterItem(2) { SectionLabel("Todas as pastas", Modifier.padding(start = 20.dp, top = 26.dp, bottom = 4.dp)) }
         // Deitado: duas pastas por linha, como no artefato.
-        if (land) items(lib.folders.chunked(2), key = { it.first().path }) { pair ->
+        if (land) items(lib.folders.chunked(2), key = { it.first().path }, contentType = { "folderPair" }) { pair ->
             Row(Modifier.fillMaxWidth()) {
-                pair.forEach { f -> Box(Modifier.weight(1f)) { FolderLine(f, user) { infoFor = f.path } } }
+                pair.forEach { f -> Box(Modifier.weight(1f)) { FolderLine(f, f.path in user.favoriteFolders) { infoFor = f.path } } }
                 if (pair.size == 1) Spacer(Modifier.weight(1f))
             }
-        } else items(lib.folders, key = { it.path }) { f -> FolderLine(f, user) { infoFor = f.path } }
+        } else items(lib.folders, key = { it.path }, contentType = { "folder" }) { f -> FolderLine(f, f.path in user.favoriteFolders) { infoFor = f.path } }
         item { Spacer(Modifier.height(LocalBottomSpace.current)) }
     }
 }
 
 /** Uma pasta na lista: ícone, nome, onde está, detalhes e favoritar. */
 @Composable
-private fun FolderLine(f: com.interbus.ondaplayer.data.Folder, user: UserData, onInfo: () -> Unit) {
+private fun FolderLine(f: com.interbus.ondaplayer.data.Folder, starred: Boolean, onInfo: () -> Unit) {
     val nav = LocalNav.current
-            val starred = f.path in user.favoriteFolders
     Row(
         Modifier.fillMaxWidth().clickable { nav.open(Route.FolderR(f.path)) }.padding(horizontal = 20.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -708,8 +707,8 @@ fun PlaylistsScreen(lib: Library, user: UserData) {
                 }
             }
         }
-        items(user.playlists, key = { it.id }) { p ->
-            val tracks = p.trackIds.mapNotNull { lib.byId[it] }
+        items(user.playlists, key = { it.id }, contentType = { "playlist" }) { p ->
+            val tracks = remember(p.trackIds, lib) { p.trackIds.mapNotNull { lib.byId[it] } }
             Row(
                 Modifier.fillMaxWidth().clickable { nav.open(Route.PlaylistR("u:${p.id}")) }.padding(horizontal = 20.dp, vertical = 9.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -732,7 +731,8 @@ fun Mosaic(tracks: List<Track>, modifier: Modifier) {
     Box(modifier.clip(RoundedCornerShape(14.dp)).background(OndaColors.Surface2), contentAlignment = Alignment.Center) {
         if (tracks.isNotEmpty()) {
             val first = tracks.first()
-            Cover(first.albumId, Modifier.fillMaxSize(), RoundedCornerShape(0.dp), first.id, mosaic = tracks.map { it.id })
+            val ids = remember(tracks) { tracks.take(24).map { it.id } }
+            Cover(first.albumId, Modifier.fillMaxSize(), RoundedCornerShape(0.dp), first.id, mosaic = ids)
         } else {
             Icon(OndaIcons.Playlist, null, Modifier.size(22.dp), tint = OndaColors.Muted)
         }

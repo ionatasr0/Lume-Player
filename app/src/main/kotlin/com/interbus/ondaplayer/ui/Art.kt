@@ -15,6 +15,7 @@ import android.os.SystemClock
 import android.provider.MediaStore
 import android.util.LruCache
 import android.util.Size
+import androidx.core.graphics.scale
 import java.io.File
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -27,8 +28,6 @@ import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.BlurredEdgeTreatment
-import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawWithCache
@@ -80,7 +79,26 @@ object ArtCache {
         generation++
         cache.evictAll()
         missing.evictAll()
+        folderPicks.evictAll()
     }
+
+    /**
+     * Esquece a capa de uma faixa (depois de editar a capa ou apagar o arquivo): miniatura, capa
+     * grande, fundo desfocado e os mosaicos que a usavam.
+     */
+    fun forget(trackId: Long) = synchronized(cacheLock) {
+        generation++
+        val id = trackId.toString()
+        cache.snapshot().keys.filter { k ->
+            k.startsWith("local:track:$id:") || k.startsWith("blur:$id:") ||
+                (k.startsWith("mosaic:") && k.removePrefix("mosaic:").substringBeforeLast(':').split(',').contains(id))
+        }.forEach { cache.remove(it) }
+        missing.snapshot().keys.filter { it.startsWith("local:track:$id:") }.forEach { missing.remove(it) }
+        folderPicks.evictAll()
+    }
+
+    /** Pasta → imagem escolhida como capa ("" = nenhuma). Evita listar a pasta inteira a cada faixa. */
+    private val folderPicks = LruCache<String, String>(256)
 
     /** Memória usada pelas capas, em bytes. */
     fun sizeBytes(): Int = cache.size()
@@ -159,15 +177,23 @@ object ArtCache {
         val path = resolver.query(trackUri, arrayOf(MediaStore.Audio.Media.DATA), null, null, null)
             ?.use { if (it.moveToFirst()) it.getString(0) else null } ?: return@runCatching null
         val folder = File(path).parentFile ?: return@runCatching null
+        val picked = folderPicks.get(folder.path) ?: pickFolderImage(folder).also { folderPicks.put(folder.path, it) }
+        if (picked.isEmpty()) return@runCatching null
+        val chosen = File(picked)
+        chosen.takeIf { it.length() <= 20L * 1024 * 1024 }?.let { decodeSampled(it.readBytes(), px) }
+    }.getOrNull()
+
+    /** Caminho da imagem que vale como capa da pasta, ou "" se não houver. */
+    private fun pickFolderImage(folder: File): String {
         val images = folder.listFiles { f ->
             f.isFile && f.extension.lowercase() in setOf("jpg", "jpeg", "png")
-        } ?: return@runCatching null
+        } ?: return ""
         val generic = folder.name.lowercase() in setOf("0", "download", "downloads", "music")
         val chosen = listOf("cover", "folder", "front", "album")
             .firstNotNullOfOrNull { name -> images.find { it.nameWithoutExtension.equals(name, ignoreCase = true) } }
             ?: images.singleOrNull()?.takeUnless { generic }
-        chosen?.takeIf { it.length() <= 20L * 1024 * 1024 }?.let { decodeSampled(it.readBytes(), px) }
-    }.getOrNull()
+        return chosen?.path.orEmpty()
+    }
 
     /**
      * Mosaico 2×2 com as quatro primeiras capas diferentes entre [trackIds] (olha no máximo 24).
@@ -206,12 +232,96 @@ object ArtCache {
         }
     }
 
+    /**
+     * Decodifica já perto do tamanho pedido e encolhe o resto: uma capa de 3000 px vira 1024
+     * (ou 320 nas listas) em vez de 1500 — menos memória, menos tempo de envio para a GPU.
+     */
     private fun decodeSampled(bytes: ByteArray, px: Int): Bitmap? {
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
         var sample = 1
         while (bounds.outWidth / (sample * 2) >= px && bounds.outHeight / (sample * 2) >= px) sample *= 2
-        return BitmapFactory.decodeByteArray(bytes, 0, bytes.size, BitmapFactory.Options().apply { inSampleSize = sample })
+        val decoded = BitmapFactory.decodeByteArray(bytes, 0, bytes.size, BitmapFactory.Options().apply { inSampleSize = sample })
+            ?: return null
+        return decoded.fitInside(px).also { it.prepareToDraw() }
+    }
+
+    /** Encolhe para o lado menor ficar em [px] (só quando passa bem disso). */
+    private fun Bitmap.fitInside(px: Int): Bitmap {
+        val side = minOf(width, height)
+        if (side <= px * 5 / 4) return this
+        val k = px.toFloat() / side
+        val scaled = scale((width * k).toInt().coerceAtLeast(1), (height * k).toInt().coerceAtLeast(1), filter = true)
+        if (scaled !== this) recycle()
+        return scaled
+    }
+
+    /**
+     * Fundo desfocado pronto: a capa pequena encolhida para ~96 px e borrada na CPU (três passadas
+     * de caixa ≈ gaussiano). Desenhar isso esticado custa quase nada, ao contrário do blur da GPU,
+     * que refaz o desfoque da tela inteira a cada quadro (ao abrir o player, arrastar, rolar).
+     * [sigma] é a força do desfoque em fração da largura da imagem.
+     */
+    suspend fun blurred(context: Context, albumId: Long, trackId: Long, sigma: Float): ImageBitmap? {
+        if (albumId <= 0 && trackId <= 0) return null
+        val level = (sigma * 1000).toInt()
+        val cacheKey = "blur:${if (trackId > 0) trackId else "a$albumId"}:$level"
+        cache.get(cacheKey)?.let { return it }
+        val base = load(context, albumId, trackId, large = false) ?: return null
+        val started = synchronized(cacheLock) { generation }
+        return withContext(imageIo) {
+            val image = boxBlur(base.asAndroidBitmap(), sigma).asImageBitmap()
+            synchronized(cacheLock) { if (started == generation) cache.put(cacheKey, image) }
+            image
+        }
+    }
+
+    fun peekBlurred(albumId: Long, trackId: Long, sigma: Float): ImageBitmap? =
+        cache.get("blur:${if (trackId > 0) trackId else "a$albumId"}:${(sigma * 1000).toInt()}")
+
+    private fun boxBlur(src: Bitmap, sigma: Float): Bitmap {
+        val target = 96
+        val k = target.toFloat() / maxOf(src.width, src.height)
+        val w = (src.width * k).toInt().coerceAtLeast(8)
+        val h = (src.height * k).toInt().coerceAtLeast(8)
+        val small = src.software().scale(w, h, filter = true)
+        val px = IntArray(w * h)
+        small.getPixels(px, 0, w, 0, 0, w, h)
+        if (small !== src) small.recycle()
+        // Três caixas seguidas com desvio σ/√3 cada dão um desfoque quase gaussiano de desvio σ.
+        val s = sigma * maxOf(w, h) / kotlin.math.sqrt(3f)
+        val r = ((kotlin.math.sqrt(12f * s * s + 1f) - 1f) / 2f).toInt().coerceIn(1, 24)
+        val tmp = IntArray(w * h)
+        repeat(3) {
+            boxPass(px, tmp, w, h, r, horizontal = true)
+            boxPass(tmp, px, w, h, r, horizontal = false)
+        }
+        return Bitmap.createBitmap(px, w, h, Bitmap.Config.ARGB_8888).also { it.prepareToDraw() }
+    }
+
+    /** Média móvel de largura 2r+1 numa direção, com a borda repetida. */
+    private fun boxPass(src: IntArray, dst: IntArray, w: Int, h: Int, r: Int, horizontal: Boolean) {
+        val lines = if (horizontal) h else w
+        val len = if (horizontal) w else h
+        val step = if (horizontal) 1 else w
+        val div = 2 * r + 1
+        for (line in 0 until lines) {
+            val start = if (horizontal) line * w else line
+            var a = 0; var rr = 0; var g = 0; var b = 0
+            for (i in -r..r) {
+                val c = src[start + i.coerceIn(0, len - 1) * step]
+                a += c ushr 24; rr += (c shr 16) and 0xFF; g += (c shr 8) and 0xFF; b += c and 0xFF
+            }
+            for (i in 0 until len) {
+                dst[start + i * step] = ((a / div) shl 24) or ((rr / div) shl 16) or ((g / div) shl 8) or (b / div)
+                val out = src[start + (i - r).coerceIn(0, len - 1) * step]
+                val inn = src[start + (i + r + 1).coerceIn(0, len - 1) * step]
+                a += (inn ushr 24) - (out ushr 24)
+                rr += ((inn shr 16) and 0xFF) - ((out shr 16) and 0xFF)
+                g += ((inn shr 8) and 0xFF) - ((out shr 8) and 0xFF)
+                b += (inn and 0xFF) - (out and 0xFF)
+            }
+        }
     }
 
     private fun Bitmap.software(): Bitmap =
@@ -294,26 +404,37 @@ internal fun ArtworkCrossfade(
     transition.Crossfade(animationSpec = tween(duration), content = content)
 }
 
+/**
+ * Força do desfoque em fração da largura da capa, equivalente ao blur de [radius] da GPU numa
+ * tela em pé (a capa cobre a altura e ainda cresce 35%).
+ */
+internal fun backdropSigma(radius: Dp): Float = 0.057f * (radius.value / 90f) * OndaLook.blur.factor
+
 /** Fundo feito da própria capa, bem desfocado. */
 @Composable
 fun BlurredBackdrop(albumId: Long, trackId: Long, modifier: Modifier = Modifier, radius: Dp = 90.dp, alpha: Float = 0.9f) {
-    val art = rememberArt(albumId, trackId, large = false)
+    val light = OndaLook.light
+    val sigma = backdropSigma(radius)
+    val context = LocalContext.current
+    // Sem blur (Ajustes › Aparência) a capa aparece só ampliada; com blur, a versão já borrada.
+    val art = if (light || sigma <= 0f) rememberArt(albumId, trackId, large = false)
+    else key(albumId, trackId, sigma) {
+        produceState(ArtCache.peekBlurred(albumId, trackId, sigma)) {
+            if (value == null) value = ArtCache.blurred(context, albumId, trackId, sigma)
+        }.value
+    }
     val shown by animateFloatAsState(if (art != null) 1f else 0f, tween(700), label = "backdropIn")
     Box(modifier.clipToBounds().background(rememberPlaceholder(albumId))) {
         if (art != null) {
-            // Modo leve: a capa reduzida a 10×10 e esticada dá o mesmo efeito sem o custo do desfoque.
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && !OndaLook.light) {
+            if (!light) {
                 Image(
                     art, null,
-                    Modifier.fillMaxSize()
-                        .graphicsLayer { scaleX = 1.35f; scaleY = 1.35f; this.alpha = alpha * shown }
-                        .then(
-                            if (OndaLook.blur.factor > 0f) Modifier.blur(radius * OndaLook.blur.factor, BlurredEdgeTreatment.Rectangle)
-                            else Modifier,
-                        ),
+                    Modifier.fillMaxSize().graphicsLayer { scaleX = 1.35f; scaleY = 1.35f; this.alpha = alpha * shown },
                     contentScale = ContentScale.Crop,
+                    filterQuality = FilterQuality.Low,
                 )
             } else {
+                // Modo leve: a capa reduzida a 10×10 e esticada.
                 val tiny = remember(art) {
                     Bitmap.createScaledBitmap(art.asAndroidBitmap(), 10, 10, true).asImageBitmap()
                 }

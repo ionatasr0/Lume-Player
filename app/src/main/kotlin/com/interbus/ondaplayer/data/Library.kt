@@ -215,6 +215,9 @@ object LibraryRepository {
         return all to shown
     }
 
+    /** Metadados de WMA/APE lidos pelo FFmpeg: id → (tamanho:data, metadados). */
+    private val nativeMeta = java.util.concurrent.ConcurrentHashMap<Long, Pair<String, WmaMeta>>()
+
     @Suppress("DEPRECATION")
     private fun query(context: Context): List<Track> {
         val projection = arrayOf(
@@ -230,6 +233,7 @@ object LibraryRepository {
             MediaStore.Audio.Media.DATE_ADDED,
             MediaStore.Audio.Media.DATA,
             MediaStore.Audio.Media.SIZE,
+            MediaStore.Audio.Media.DATE_MODIFIED,
         )
         // Os WMA podem vir sem duração do Android; quem mede é o FFmpeg, logo abaixo.
         val selection = "(${MediaStore.Audio.Media.DURATION} >= 5000 OR ${MediaStore.Audio.Media.DATA} LIKE '%.wma' OR ${MediaStore.Audio.Media.DATA} LIKE '%.ape')"
@@ -250,6 +254,7 @@ object LibraryRepository {
             val iAdded = c.getColumnIndexOrThrow(MediaStore.Audio.Media.DATE_ADDED)
             val iData = c.getColumnIndexOrThrow(MediaStore.Audio.Media.DATA)
             val iSize = c.getColumnIndex(MediaStore.Audio.Media.SIZE)
+            val iModified = c.getColumnIndex(MediaStore.Audio.Media.DATE_MODIFIED)
             while (c.moveToNext()) {
                 val data = c.getString(iData).orEmpty()
                 val parent = File(data).parent ?: "/"
@@ -257,8 +262,13 @@ object LibraryRepository {
                 val size = if (iSize >= 0) c.getLong(iSize) else 0L
                 var wma: WmaMeta? = null
                 if (data.endsWith(".wma", ignoreCase = true) || data.endsWith(".ape", ignoreCase = true)) {
-                    val uri = ContentUris.withAppendedId(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, c.getLong(iId))
-                    wma = WmaNative.meta(context.contentResolver, uri, size) ?: continue
+                    // Abrir com o FFmpeg é lento: cada arquivo é lido uma vez e lembrado pelo tamanho e pela data.
+                    val id = c.getLong(iId)
+                    val stamp = "$size:${if (iModified >= 0) c.getLong(iModified) else 0L}"
+                    wma = nativeMeta[id]?.takeIf { it.first == stamp }?.second ?: run {
+                        val uri = ContentUris.withAppendedId(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, id)
+                        WmaNative.meta(context.contentResolver, uri, size)?.also { nativeMeta[id] = stamp to it }
+                    } ?: continue
                     if (wma.durationMs < 5000) continue
                 }
                 val artist = wma?.artist ?: c.getString(iArtist).cleanTag() ?: Library.UNKNOWN_ARTIST

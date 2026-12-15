@@ -280,7 +280,6 @@ enum class TrackLeading { Cover, Number }
 @Composable
 fun TrackMenu(track: Track, extra: List<Pair<String, () -> Unit>> = emptyList(), icon: ImageVector = OndaIcons.MoreVert, tint: Color = OndaColors.Muted) {
     val nav = LocalNav.current
-    val user by UserStore.data.collectAsState()
     var open by remember { mutableStateOf(false) }
     var pickPlaylist by remember { mutableStateOf(false) }
     Box {
@@ -289,6 +288,8 @@ fun TrackMenu(track: Track, extra: List<Pair<String, () -> Unit>> = emptyList(),
             contentAlignment = Alignment.Center,
         ) { Icon(icon, "Opções da faixa", Modifier.size(18.dp), tint = tint) }
         OndaMenu(open, { open = false }) {
+            // Só o menu aberto acompanha as favoritas: as linhas da lista não recompõem a cada play.
+            val user by UserStore.data.collectAsState()
             val fav = track.id in user.favorites
             OndaMenuTiles(
                 listOf(
