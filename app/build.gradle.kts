@@ -15,7 +15,7 @@ android {
         // versionCode igual ao da main: o APK desta branch instala por cima (mesmo applicationId e
         // mesma assinatura de signing/onda-test.keystore) e a main continua instalando por cima dele.
         versionCode = 50
-        versionName = "2.0.1-novo"
+        versionName = "2.0.2-novo"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 

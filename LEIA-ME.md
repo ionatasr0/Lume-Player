@@ -52,7 +52,7 @@ Localmente: `./gradlew :app:assembleDebug` (precisa do Android SDK 36).
 - **Editor de playlist:** tela cheia com capa em mosaico, nome, reordenar pela alça e adicionar por música, álbum, pasta ou artista.
 - **Widgets:** 2×2, 4×1 e 4×2, com capa e controles, nas cores do tema Retrô ou do Onda normal.
 
-## 2.0.1 (branch `claude/fluidez-faixas-labs`)
+## 2.0.1 e 2.0.2 (branch `claude/fluidez-faixas-labs`)
 - **Fluidez:** capas decodificadas no tamanho certo, fundo desfocado pronto (sem blur da GPU a cada quadro), player abrindo com a capa já carregada, abas distantes sem passar pelas do meio, busca e gravação de favoritas fora da thread da tela.
 - **Menu ⋮ das músicas:** *Editar informações* (nome do arquivo, título, artista, álbum e capa), *Ocultar* (com Desfazer; a lista fica em *Ajustes › Pastas e biblioteca*) e *Excluir do aparelho* (com confirmação). Editar grava nas etiquetas de MP3, FLAC, M4A e OGG e confere que o áudio ficou idêntico antes de salvar; nos outros formatos só o nome muda. Excluir e editar pedem a confirmação do Android 11+.
 - **Onda Labs:** quatro partes (Equalizador, Efeitos, Fone e palco, Reprodução) e o cartão *Ligado agora*, com *Desligar efeitos*.
