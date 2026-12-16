@@ -12,7 +12,16 @@ import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.size
+import androidx.compose.runtime.State
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import com.interbus.ondaplayer.lyrics.LyricLine
+import com.interbus.ondaplayer.lyrics.LyricRow
+import com.interbus.ondaplayer.lyrics.LyricRows
 import androidx.compose.foundation.interaction.collectIsDraggedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -153,14 +162,16 @@ fun LyricsPanel(track: Track?, isPlaying: Boolean, modifier: Modifier = Modifier
 @Composable
 private fun SyncedLyrics(l: Lyrics, isPlaying: Boolean, cfg: LyricsConfig, modifier: Modifier) {
     val wordMode = cfg.wordByWord && l.hasWordTiming
-    // Palavra por palavra: relógio a cada quadro (preenchimento liso). Linha por linha: a cada 120 ms.
-    val position = rememberLyricsClock(isPlaying, perFrame = wordMode)
-    // Linhas vazias (pausas instrumentais) não aparecem: a linha anterior fica acesa até a próxima entrar.
-    val lines = remember(l) { l.synced.filter { it.text.isNotBlank() } }
+    // Palavra por palavra ou numa pausa: relógio a cada quadro (preenchimento liso). Senão, a cada 120 ms.
+    var inPause by remember(l) { mutableStateOf(false) }
+    val position = rememberLyricsClock(isPlaying, perFrame = wordMode || inPause)
+    // Versos e pausas: quando a voz para, o verso apaga e a bolinha conta o tempo até o próximo.
+    val rows = remember(l) { LyricRows.build(l.synced) }
     // A posição só é lida dentro do derivedStateOf: a tela só recompõe quando a linha ou a palavra muda.
-    val active by remember(lines) {
-        derivedStateOf { lastAtOrBefore(lines.size, position.value + 150) { lines[it].timeMs } }
+    val active by remember(rows) {
+        derivedStateOf { lastAtOrBefore(rows.size, position.value + 150) { rows[it].timeMs } }
     }
+    LaunchedEffect(active, rows) { inPause = rows.getOrNull(active) is LyricRow.Pause }
     val state = rememberLazyListState()
     val userDragging by state.interactionSource.collectIsDraggedAsState()
     var lastTouch by remember { mutableLongStateOf(0L) }
@@ -186,7 +197,7 @@ private fun SyncedLyrics(l: Lyrics, isPlaying: Boolean, cfg: LyricsConfig, modif
             contentPadding = PaddingValues(top = maxHeight * 0.38f, bottom = maxHeight * 0.5f),
             verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
-            itemsIndexed(lines) { i, line ->
+            itemsIndexed(rows) { i, row ->
                 val isActive = i == active
                 // Sem blur: a hierarquia vem só da transparência, que cai com a distância da linha atual.
                 // Mais leve para a bateria e igual em todos os aparelhos.
@@ -195,6 +206,18 @@ private fun SyncedLyrics(l: Lyrics, isPlaying: Boolean, cfg: LyricsConfig, modif
                     isActive -> 1f
                     else -> (0.62f - 0.09f * (dist - 1)).coerceAtLeast(0.22f) * (if (i < active) 0.85f else 1f)
                 }
+                val seek = Modifier
+                    .clip(RoundedCornerShape(12.dp))
+                    .clickable {
+                        Playback.seekTo(row.timeMs)
+                        lastTouch = 0L
+                    }
+                if (row is LyricRow.Pause) {
+                    PauseDot(row, isActive, position, seek.fillMaxWidth().padding(vertical = 10.dp))
+                    return@itemsIndexed
+                }
+                val verse = row as LyricRow.Verse
+                val line = verse.line
                 val color by animateColorAsState(
                     DarkColors.Text.copy(alpha = alpha),
                     animationSpec = androidx.compose.animation.core.tween(260),
@@ -217,24 +240,58 @@ private fun SyncedLyrics(l: Lyrics, isPlaying: Boolean, cfg: LyricsConfig, modif
                     androidx.compose.animation.core.spring(dampingRatio = 0.8f, stiffness = 380f),
                     label = "lineScale",
                 )
-                val lineModifier = Modifier
-                    .graphicsLayer {
-                        scaleX = scale; scaleY = scale
-                        transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0f, 0.5f)
+                val lineModifier = Modifier.fillMaxWidth()
+                // Voz de fundo: menor e mais apagada, logo abaixo do verso.
+                val bgStyle = lineStyle.copy(
+                    fontSize = (fontSp * 0.68f).sp,
+                    lineHeight = (fontSp * 0.92f).sp,
+                    color = color.copy(alpha = color.alpha * 0.75f),
+                    shadow = null,
+                )
+                val grow = Modifier.graphicsLayer {
+                    scaleX = scale; scaleY = scale
+                    transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0f, 0.5f)
+                }
+                Column(grow.then(seek).fillMaxWidth().padding(vertical = 6.dp)) {
+                    if (karaoke) {
+                        val until = verse.endMs.takeIf { it >= 0 }
+                            ?: (rows.getOrNull(i + 1)?.timeMs ?: (line.timeMs + 5_000L))
+                        KaraokeLine(line, until, position, lineStyle, cfg.glow, lineModifier)
+                    } else {
+                        Text(line.text, style = lineStyle, modifier = lineModifier)
                     }
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(12.dp))
-                    .clickable {
-                        Playback.seekTo(line.timeMs)
-                        lastTouch = 0L
+                    if (line.background.isNotEmpty()) {
+                        val bgModifier = lineModifier.padding(top = 4.dp)
+                        if (isActive && wordMode) {
+                            val bg = remember(line) { LyricLine(line.background.first().timeMs, line.backgroundText, line.background) }
+                            val until = line.background.last().endMs.takeIf { it >= 0 } ?: verse.endMs
+                            KaraokeLine(bg, until, position, bgStyle, false, bgModifier)
+                        } else {
+                            Text(line.backgroundText, style = bgStyle, modifier = bgModifier)
+                        }
                     }
-                    .padding(vertical = 6.dp)
-                if (karaoke) {
-                    KaraokeLine(line, lines.getOrNull(i + 1)?.timeMs ?: (line.timeMs + 5_000L), position, lineStyle, cfg.glow, lineModifier)
-                } else {
-                    Text(line.text, style = lineStyle, modifier = lineModifier)
                 }
             }
+        }
+    }
+}
+
+/** Bolinha da pausa: o anel se completa exatamente até a voz voltar. */
+@Composable
+private fun PauseDot(pause: LyricRow.Pause, isActive: Boolean, clock: State<Long>, modifier: Modifier) {
+    val accent = DarkColors.Accent
+    val faint = DarkColors.Text.copy(alpha = if (isActive) 0.22f else 0.14f)
+    Box(modifier) {
+        Canvas(Modifier.size(28.dp)) {
+            val stroke = 3.dp.toPx()
+            val radius = (size.minDimension - stroke) / 2f
+            drawCircle(faint, radius, style = Stroke(stroke))
+            if (!isActive) return@Canvas
+            // Lido só no desenho: a lista não recompõe a cada quadro.
+            val p = ((clock.value - pause.timeMs).toFloat() / (pause.endMs - pause.timeMs).coerceAtLeast(1L)).coerceIn(0f, 1f)
+            drawArc(accent, -90f, 360f * p, useCenter = false, topLeft = Offset(stroke / 2f, stroke / 2f),
+                size = Size(radius * 2f, radius * 2f), style = Stroke(stroke, cap = StrokeCap.Round))
+            drawCircle(accent, radius * 0.42f)
         }
     }
 }

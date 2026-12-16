@@ -13,7 +13,7 @@ import java.io.StringReader
  *
  * - <p> com <span begin> = palavra por palavra (spans colados = sílabas).
  * - <p> sem span = linha por linha.
- * - Spans com ttm:role (vocal de fundo, tradução, romanização) ficam de fora por enquanto.
+ * - <span ttm:role="x-bg"> = voz de fundo; tradução e romanização ficam de fora por enquanto.
  */
 object TtmlParser {
 
@@ -29,17 +29,26 @@ object TtmlParser {
             setFeature(XmlPullParser.FEATURE_PROCESS_NAMESPACES, false)
             setInput(StringReader(text.removePrefix("\uFEFF")))
         }
+        return read(p, source)
+    }
+
+    /** Um <span> aberto. `skip` = tradução/romanização; `background` = dentro da voz de fundo. */
+    private class Span(val begin: Long?, val end: Long?, val background: Boolean, val skip: Boolean) {
+        val text = StringBuilder()
+        var hasChild = false
+    }
+
+    /** Separado do [parse] para os testes usarem outro leitor de XML. */
+    internal fun read(p: XmlPullParser, source: String): Lyrics? {
         val lines = ArrayList<LyricLine>()
 
         var inLine = false
         var lineStart = 0L
+        var lineEnd = -1L
         val lineText = StringBuilder()
         val words = ArrayList<LyricWord>()
-
-        var inSpan = false
-        var spanStart = 0L
-        val spanText = StringBuilder()
-        var skipDepth = 0
+        val background = ArrayList<LyricWord>()
+        val spans = ArrayList<Span>()
 
         var event = p.eventType
         while (event != XmlPullParser.END_DOCUMENT) {
@@ -49,50 +58,56 @@ object TtmlParser {
                         // Algumas exportações não põem tempo no <p>: aí vale o da primeira palavra.
                         inLine = true
                         lineStart = time(attr(p, "begin")) ?: -1L
+                        lineEnd = time(attr(p, "end")) ?: -1L
                         lineText.clear()
                         words.clear()
+                        background.clear()
+                        spans.clear()
                     }
                     "span" -> if (inLine) {
-                        if (skipDepth > 0 || attr(p, "role") != null) {
-                            skipDepth++
-                        } else {
-                            val b = time(attr(p, "begin"))
-                            if (b != null) {
-                                inSpan = true
-                                spanStart = b
-                                spanText.clear()
-                                if (lineStart < 0) lineStart = b
-                            }
-                        }
+                        val parent = spans.lastOrNull()
+                        parent?.hasChild = true
+                        val role = attr(p, "role")
+                        val b = time(attr(p, "begin"))
+                        spans += Span(
+                            begin = b,
+                            end = time(attr(p, "end")),
+                            background = role == "x-bg" || parent?.background == true,
+                            skip = (role != null && role != "x-bg") || parent?.skip == true,
+                        )
+                        if (b != null && lineStart < 0) lineStart = b
                     }
                 }
 
-                XmlPullParser.TEXT -> if (inLine && skipDepth == 0) {
+                XmlPullParser.TEXT -> if (inLine) {
                     val t = p.text.orEmpty()
+                    val span = spans.lastOrNull()
+                    val timed = span?.begin != null && !span.hasChild
                     when {
-                        inSpan -> spanText.append(t)
+                        span?.skip == true -> Unit
+                        timed -> span!!.text.append(t)
                         // Espaço entre spans = fim de palavra.
-                        t.isBlank() && t.isNotEmpty() && words.isNotEmpty() -> {
-                            val last = words.removeAt(words.lastIndex)
-                            words += if (last.text.endsWith(" ")) last else last.copy(text = last.text + " ")
-                        }
-                        else -> lineText.append(t)
+                        t.isBlank() -> if (t.isNotEmpty()) endWord(if (span?.background == true) background else words)
+                        span?.background != true -> lineText.append(t)
                     }
                 }
 
                 XmlPullParser.END_TAG -> when (p.name) {
-                    "span" -> when {
-                        skipDepth > 0 -> skipDepth--
-                        inSpan -> {
-                            if (spanText.isNotEmpty()) words += LyricWord(spanText.toString(), spanStart)
-                            inSpan = false
+                    "span" -> spans.removeLastOrNull()?.let { s ->
+                        if (!s.skip && !s.hasChild && s.begin != null && s.text.isNotEmpty()) {
+                            val list = if (s.background) background else words
+                            list += LyricWord(s.text.toString(), s.begin, s.end ?: -1L)
                         }
                     }
                     "p" -> if (inLine) {
-                        val raw = if (words.isNotEmpty()) words.joinToString("") { it.text } else lineText.toString()
-                        val clean = raw.replace(Regex("""\s+"""), " ").trim()
-                        if (clean.isNotEmpty() && lineStart >= 0) lines += LyricLine(lineStart, clean, words.toList())
                         inLine = false
+                        // Linha só com voz de fundo: ela vira a linha principal.
+                        val main = if (words.isEmpty() && lineText.isBlank()) background.toList() else words.toList()
+                        val bg = if (words.isEmpty() && lineText.isBlank()) emptyList() else background.toList()
+                        val raw = if (main.isNotEmpty()) main.joinToString("") { it.text } else lineText.toString()
+                        val clean = raw.replace(Regex("""\s+"""), " ").trim()
+                        val end = maxOf(lineEnd, (main + bg).maxOfOrNull { it.endMs } ?: -1L)
+                        if (clean.isNotEmpty() && lineStart >= 0) lines += LyricLine(lineStart, clean, main, end, bg)
                     }
                 }
             }
@@ -102,6 +117,11 @@ object TtmlParser {
         if (lines.isEmpty()) return null
         lines.sortBy { it.timeMs }
         return Lyrics(lines, lines.joinToString("\n") { it.text }, source)
+    }
+
+    private fun endWord(list: MutableList<LyricWord>) {
+        val last = list.lastOrNull() ?: return
+        if (!last.text.endsWith(" ")) list[list.lastIndex] = last.copy(text = last.text + " ")
     }
 
     /** Atributo pelo nome, com ou sem prefixo ("begin", "ttp:begin", "ttm:role"). */
