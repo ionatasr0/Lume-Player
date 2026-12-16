@@ -1,0 +1,44 @@
+# Novidades do Onda Player
+
+Este histórico descreve mudanças incorporadas ao código. Uma mudança só está disponível para download quando aparece nas notas do APK publicado correspondente.
+
+## Em preparação para o lançamento público
+
+Referência inicial desta documentação: revisão `c805d1d` da `main`, com versão interna `2.0.2-novo`. Esta seção não anuncia uma versão pública já lançada.
+
+### Reprodução e qualidade de áudio
+
+- Suporte a APE (Monkey’s Audio) e identificação correta de WMA Lossless.
+- Selo do player alternando entre as informações do arquivo e a saída de áudio utilizada.
+- Reconhecimento de alto-falante, fone P2, USB e Bluetooth, com o nome do dispositivo quando disponível.
+- Modo bit perfect com solicitação ao sistema em DAC USB compatível no Android 14 ou superior. A indicação depende da confirmação do sistema.
+- Suspensão dos processamentos do app enquanto o bit perfect estiver ativo.
+
+### Onda Labs
+
+- Organização em quatro partes: Equalizador, Efeitos, Fone e palco, Reprodução.
+- Cartão “Ligado agora”, com os processamentos ativos e uma ação para desligar efeitos.
+- Equalizações salvas no EQ de 10 bandas e no Modo Pro de 32 bandas, com renomeação, exclusão e inclusão no backup.
+- Novos estilos: V, U, M, W, Mais graves, Mais médios, Mais agudos e JM-1.
+- Referência neutra JM-1 para o perfil do fone. Perfis antigos recebem a opção de atualizar, preservando os ajustes existentes até a escolha da pessoa.
+
+### Biblioteca e músicas
+
+- Edição do nome do arquivo, título, artista, álbum e capa.
+- Edição de etiquetas em MP3, FLAC, M4A e OGG, com verificações do áudio antes de salvar. Nos demais formatos, a edição disponível pode se limitar ao nome do arquivo.
+- Opção de ocultar músicas com Desfazer e gerenciamento das faixas ocultas nos ajustes.
+- Exclusão do arquivo com confirmação e, quando necessário, autorização do Android.
+- Uso de cover/folder.jpg da pasta quando não existe capa embutida.
+
+### Fluidez e interface
+
+- Capas carregadas no tamanho adequado e fundos desfocados reutilizados.
+- Preparação da capa do player ao mudar de música.
+- Menos trabalho de busca e persistência na thread da interface.
+- Ajustes de navegação entre abas, textos longos, contraste e menus.
+- Correções na ordem de “Tocar tudo a seguir” e confirmação ao apagar playlists.
+- Nome oficial Onda Player nos ícones, widgets e textos do app.
+
+## Notas das próximas versões
+
+Cada lançamento público deve informar a versão, a data, as novidades incluídas, os problemas conhecidos e os requisitos do APK. O modelo fica em [docs/NOTAS-DE-VERSAO.md](docs/NOTAS-DE-VERSAO.md).
