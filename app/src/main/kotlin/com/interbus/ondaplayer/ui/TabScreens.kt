@@ -138,8 +138,7 @@ fun HomeScreen(lib: Library, user: UserData) {
                     // Toque longo no logo abre direto o Audio Lab.
                     LogoMark(Modifier.clip(RoundedCornerShape(12.dp)).combinedClickable(onClick = {}, onLongClick = { nav.open(Route.Labs) }, onLongClickLabel = "Abrir o Audio Lab"))
                     Spacer(Modifier.weight(1f))
-                    CircleButton(OndaIcons.Search, "Pesquisar", { nav.open(Route.Search) })
-                    Spacer(Modifier.width(8.dp))
+                    // A pesquisa fica só no botão de baixo, ao lado da barra (mais perto do dedão).
                     CircleButton(OndaIcons.Sliders, "Ajustes", { nav.open(Route.Settings) })
                 }
                 if (look.welcome && look.name.isNotBlank()) {
