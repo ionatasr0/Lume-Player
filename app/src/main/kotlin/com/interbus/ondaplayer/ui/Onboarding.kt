@@ -375,8 +375,8 @@ private fun StylePage() {
     val lyr by OndaSettings.lyrics.collectAsState()
     Text("Do seu jeito", style = OndaType.Display.copy(fontSize = OndaType.Display.fontSize * 0.8f), textAlign = TextAlign.Center)
     Text("Dá pra mudar depois nos Ajustes.", style = OndaType.Small.copy(fontSize = OndaType.Body.fontSize), textAlign = TextAlign.Center, modifier = Modifier.padding(top = 8.dp))
-    Label("Álbuns por linha")
-    Chips(listOf(2, 3, 4), look.albumCols, { "$it×$it" }) { n -> OndaSettings.updateAppearance { it.copy(albumCols = n) } }
+    Label("Faixas no Início")
+    Chips(listOf(1, 2, 3, 4), look.trackCols, { if (it == 1) "Lista" else "$it×$it" }) { n -> OndaSettings.updateAppearance { it.copy(trackCols = n) } }
 
     Label("Letras")
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {

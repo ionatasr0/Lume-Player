@@ -319,9 +319,9 @@ private fun AppearancePage() {
             }
         }
 
-        GroupLabel("Álbuns por linha")
-        ChoiceChips(listOf(2, 3, 4), cfg.albumCols, { "$it×$it" }) { n ->
-            OndaSettings.updateAppearance { it.copy(albumCols = n) }
+        GroupLabel("Faixas no Início")
+        ChoiceChips(listOf(1, 2, 3, 4), cfg.trackCols, { if (it == 1) "Lista" else "$it×$it" }) { n ->
+            OndaSettings.updateAppearance { it.copy(trackCols = n) }
         }
 
         GroupLabel("Movimento e boas-vindas")

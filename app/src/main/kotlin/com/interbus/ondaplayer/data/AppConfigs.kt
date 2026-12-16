@@ -76,7 +76,6 @@ enum class HomeSort(val key: String, val label: String) {
     }
 }
 
-/** Jeito do Início: o de sempre ou a coleção em estantes. */
 /** Ajustes › Aparência. */
 data class AppearanceConfig(
     val theme: ThemeChoice = ThemeChoice.Grafite,

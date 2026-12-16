@@ -88,8 +88,8 @@ private fun greeting(): String = when (java.util.Calendar.getInstance().get(java
 private data class HomeFilter(val path: String?, val label: String)
 
 /**
- * Início: parede de álbuns. Em cima, filtros por pasta e o botão "Tocar aleatório";
- * quantos álbuns por linha (2, 3 ou 4) o usuário escolhe no botão de grade.
+ * Início: as faixas. Em cima, filtros por pasta e o botão "Tocar aleatório"; em "Organizar",
+ * o usuário escolhe a ordem e o visual (lista, 2×2, 3×3 ou 4×4).
  */
 @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
@@ -101,25 +101,36 @@ fun HomeScreen(lib: Library, user: UserData) {
         (favs + lib.folders.sortedByDescending { it.tracks.size }).distinctBy { it.path }.take(6)
     }
     var filterPath by rememberSaveable { mutableStateOf<String?>(null) }
-    var gridMenu by remember { mutableStateOf(false) }
     val filters = remember(folders) { listOf(HomeFilter(null, "Tudo")) + folders.map { HomeFilter(it.path, it.name) } }
     val current = filters.firstOrNull { it.path == filterPath } ?: filters.first()
     val tracks = remember(lib, current.path) {
         if (current.path == null) lib.tracks else lib.tracks.filter { it.folderPath == current.path }
     }
-    val albums = remember(lib, current.path) {
-        val ids = tracks.mapTo(HashSet()) { it.albumId }
-        lib.albums.filter { it.id in ids }.sortedByDescending { it.dateAdded }
+    val sort = look.homeSort
+    val desc = look.homeSortDesc
+    val trackList = remember(tracks, sort, desc) {
+        ordered(
+            when (sort) {
+                HomeSort.Nome -> tracks.sortedBy { sortName(it.title) }
+                HomeSort.Recentes -> tracks.sortedBy { it.dateAdded }
+                HomeSort.Ano -> tracks.sortedBy { it.year }
+            },
+            desc,
+        )
     }
-    val playingAlbum by remember { derivedStateOf { Playback.now?.albumId } }
-    val cols = look.albumCols + if (isLandscape) 3 else 0
+    // Lista é 1 por linha (2 colunas deitado); a grade ganha 2 colunas deitado.
+    val perRow = look.trackCols
+    val asList = perRow == 1
+    val cols = if (asList) (if (isLandscape) 2 else 1) else perRow + if (isLandscape) 2 else 0
+    val origin = if (current.path == null) "Todas as músicas" else current.label
 
     LazyVerticalGrid(
         columns = GridCells.Fixed(cols),
         modifier = Modifier.fillMaxSize().statusBarsPadding(),
         contentPadding = PaddingValues(start = 20.dp, end = 20.dp, bottom = LocalBottomSpace.current),
         horizontalArrangement = Arrangement.spacedBy(14.dp),
-        verticalArrangement = Arrangement.spacedBy(18.dp),
+        // Na lista a própria linha já dá o respiro.
+        verticalArrangement = Arrangement.spacedBy(if (asList) 0.dp else 18.dp),
     ) {
         item(span = { GridItemSpan(maxLineSpan) }, key = "head") {
             Column(Modifier.enter(0)) {
@@ -127,14 +138,6 @@ fun HomeScreen(lib: Library, user: UserData) {
                     // Toque longo no logo abre direto o Audio Lab.
                     LogoMark(Modifier.clip(RoundedCornerShape(12.dp)).combinedClickable(onClick = {}, onLongClick = { nav.open(Route.Labs) }, onLongClickLabel = "Abrir o Audio Lab"))
                     Spacer(Modifier.weight(1f))
-                    Box {
-                        CircleButton(OndaIcons.Grid, "Álbuns por linha", { gridMenu = true })
-                        OndaMenu(gridMenu, { gridMenu = false }) {
-                            OndaMenuLabel("Visual")
-                            OndaMenuGrids(listOf(2, 3, 4), look.albumCols) { n -> OndaSettings.updateAppearance { it.copy(albumCols = n) } }
-                        }
-                    }
-                    Spacer(Modifier.width(8.dp))
                     CircleButton(OndaIcons.Search, "Pesquisar", { nav.open(Route.Search) })
                     Spacer(Modifier.width(8.dp))
                     CircleButton(OndaIcons.Sliders, "Ajustes", { nav.open(Route.Settings) })
@@ -167,13 +170,26 @@ fun HomeScreen(lib: Library, user: UserData) {
                     }
                 }
                 ShuffleAllButton(tracks.size, Modifier.padding(top = 14.dp)) {
-                    Playback.play(tracks, shuffle = true, from = if (current.path == null) "Todas as músicas" else current.label)
+                    Playback.play(trackList, shuffle = true, from = origin)
+                }
+                Row(Modifier.fillMaxWidth().padding(top = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text("Faixas", style = OndaType.Title, maxLines = 1, modifier = Modifier.weight(1f))
+                    OrganizeButton(look, com.interbus.ondaplayer.data.HomeView.Faixas)
                 }
             }
         }
-        itemsIndexed(albums, key = { _, a -> a.id }, contentType = { _, _ -> "album" }) { i, a ->
-            Box(if (i < 8) Modifier.enter(2 + i / 2) else Modifier) {
-                WallTile(a, playing = a.id == playingAlbum) { nav.open(Route.AlbumR(a.id)) }
+        itemsIndexed(trackList, key = { _, t -> "t${t.id}" }, contentType = { _, _ -> if (asList) "trackRow" else "trackTile" }) { i, t ->
+            if (asList) {
+                // A TrackRow já tem margem própria: em 1 coluna ela vai até a borda, sem margem dobrada.
+                Box(if (cols == 1) Modifier.layout { m, c ->
+                    val extra = 40.dp.roundToPx()
+                    val p = m.measure(c.copy(minWidth = c.minWidth + extra, maxWidth = c.maxWidth + extra))
+                    layout(c.maxWidth, p.height) { p.place(-extra / 2, 0) }
+                } else Modifier) {
+                    TrackRow(t, trackList, i, origin = origin, vertical = 6.dp)
+                }
+            } else {
+                Box(if (i < 8) Modifier.enter(2 + i / 2) else Modifier) { TrackTile(t, trackList, i, origin, small = perRow >= 4) }
             }
         }
     }
