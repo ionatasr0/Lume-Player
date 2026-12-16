@@ -77,15 +77,6 @@ enum class HomeSort(val key: String, val label: String) {
 }
 
 /** Jeito do Início: o de sempre ou a coleção em estantes. */
-enum class HomeStyle(val key: String, val label: String) {
-    Padrao("padrao", "Padrão"),
-    Estantes("estantes", "Estantes");
-
-    companion object {
-        fun fromKey(k: String?): HomeStyle = entries.firstOrNull { it.key == k } ?: Padrao
-    }
-}
-
 /** Ajustes › Aparência. */
 data class AppearanceConfig(
     val theme: ThemeChoice = ThemeChoice.Grafite,
@@ -99,8 +90,6 @@ data class AppearanceConfig(
     val playerCover: PlayerCoverStyle = PlayerCoverStyle.Mini,
     /** No Retrô: capa em encarte (com borda e sombra) ou do jeito padrão, de ponta a ponta. */
     val retroSleeve: Boolean = true,
-    /** Início: álbuns (grade), faixas (lista) ou artistas. */
-    val homeView: HomeView = HomeView.Faixas,
     /** Quantos por linha no Início (em pé), botão "Organizar". Álbuns e artistas: 2 a 4; faixas: 1 (lista) a 4. */
     val albumCols: Int = 2,
     val trackCols: Int = 1,
@@ -108,22 +97,11 @@ data class AppearanceConfig(
     val homeSort: HomeSort = HomeSort.Recentes,
     /** Ordem decrescente (Z→A, mais novo primeiro). */
     val homeSortDesc: Boolean = true,
-    val homeStyle: HomeStyle = HomeStyle.Padrao,
-    /** Seções da aba Álbuns das Estantes: o usuário liga e desliga. */
-    val shelfFavorites: Boolean = true,
-    val shelfRecent: Boolean = true,
-    val shelfForgotten: Boolean = true,
-    val shelfTop: Boolean = true,
-    /** Álbuns por linha nas Estantes (faixas e artistas usam os mesmos do resto do app). */
-    val shelfAlbumCols: Int = 3,
     /** Faixas por linha dentro de pastas e playlists: 1 (lista) a 4. */
     val collectionCols: Int = 1,
     /** Barra de tempo do player. A simples é o padrão (a antiga, que o pessoal preferia). */
     val seekStyle: SeekStyle = SeekStyle.Simples,
 ) {
-    /** No estilo Padrão, Álbuns e Artistas ganham abas próprias na barra. */
-    val barLibrary: Boolean get() = homeStyle == HomeStyle.Padrao
-
     fun colsFor(v: HomeView): Int = when (v) {
         HomeView.Albuns -> albumCols
         HomeView.Faixas -> trackCols

@@ -16,10 +16,6 @@ data class UserData(
     val recent: List<Long> = emptyList(),
     val playlists: List<Playlist> = emptyList(),
     val favoritePlaylists: Set<Long> = emptySet(),
-    /** Álbuns favoritos das Estantes, na ordem escolhida pelo usuário. */
-    val favoriteAlbums: List<Long> = emptyList(),
-    /** Artistas favoritos (pelo nome), na ordem escolhida. */
-    val favoriteArtists: List<String> = emptyList(),
 )
 
 /** O que é do usuário: favoritas, pastas favoritadas, contagem de plays, recentes e playlists. */
@@ -76,15 +72,7 @@ object UserStore {
             }
         }.getOrDefault(emptyList())
         val favLists = prefs.getStringSet("favorite_playlists", emptySet()).orEmpty().mapNotNull { it.toLongOrNull() }.toSet()
-        val albums = runCatching {
-            val a = JSONArray(prefs.getString("favorite_albums", "[]") ?: "[]")
-            List(a.length()) { a.getLong(it) }
-        }.getOrDefault(emptyList())
-        val artists = runCatching {
-            val a = JSONArray(prefs.getString("favorite_artists", "[]") ?: "[]")
-            List(a.length()) { a.getString(it) }
-        }.getOrDefault(emptyList())
-        return UserData(favs, folders, counts, recent, playlists, favLists, albums, artists)
+        return UserData(favs, folders, counts, recent, playlists, favLists)
     }
 
     /** Grava num fio próprio: montar o JSON das contagens a cada música não trava a tela. */
@@ -116,8 +104,6 @@ object UserStore {
             .putString("recent", recent.toString())
             .putString("playlists", playlists.toString())
             .putStringSet("favorite_playlists", next.favoritePlaylists.map { it.toString() }.toSet())
-            .putString("favorite_albums", JSONArray().apply { next.favoriteAlbums.forEach { put(it) } }.toString())
-            .putString("favorite_artists", JSONArray().apply { next.favoriteArtists.forEach { put(it) } }.toString())
             .apply()
     }
 
@@ -131,29 +117,6 @@ object UserStore {
 
     fun toggleFavoritePlaylist(id: Long) = update { d ->
         d.copy(favoritePlaylists = if (id in d.favoritePlaylists) d.favoritePlaylists - id else d.favoritePlaylists + id)
-    }
-
-    fun toggleFavoriteAlbum(id: Long) = update { d ->
-        d.copy(favoriteAlbums = if (id in d.favoriteAlbums) d.favoriteAlbums - id else d.favoriteAlbums + id)
-    }
-
-    fun toggleFavoriteArtist(name: String) = update { d ->
-        d.copy(favoriteArtists = if (name in d.favoriteArtists) d.favoriteArtists - name else d.favoriteArtists + name)
-    }
-
-    fun moveFavoriteArtist(name: String, step: Int) = update { d ->
-        val from = d.favoriteArtists.indexOf(name)
-        val to = from + step
-        if (from < 0 || to !in d.favoriteArtists.indices) d
-        else d.copy(favoriteArtists = d.favoriteArtists.toMutableList().apply { add(to, removeAt(from)) })
-    }
-
-    /** Move um álbum favorito uma posição para a esquerda (-1) ou direita (+1). */
-    fun moveFavoriteAlbum(id: Long, step: Int) = update { d ->
-        val from = d.favoriteAlbums.indexOf(id)
-        val to = from + step
-        if (from < 0 || to !in d.favoriteAlbums.indices) d
-        else d.copy(favoriteAlbums = d.favoriteAlbums.toMutableList().apply { add(to, removeAt(from)) })
     }
 
     fun markPlayed(id: Long) = update { d ->

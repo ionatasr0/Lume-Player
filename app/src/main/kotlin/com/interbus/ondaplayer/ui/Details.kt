@@ -1,6 +1,5 @@
 package com.interbus.ondaplayer.ui
 
-import androidx.compose.runtime.collectAsState
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -21,7 +20,6 @@ import com.interbus.ondaplayer.data.UserStore
 @Composable
 fun AlbumDetail(lib: Library, id: Long) {
     val nav = LocalNav.current
-    val user by UserStore.data.collectAsState()
     val album = lib.albumById[id] ?: return MissingScreen()
     val formats = remember(album) { album.tracks.map { it.format }.distinct().joinToString("/") }
     val meta = listOfNotNull(
@@ -40,14 +38,11 @@ fun AlbumDetail(lib: Library, id: Long) {
         tracks = album.tracks,
         leading = TrackLeading.Number,
         menu = listOf("Ir para o artista" to { nav.open(Route.ArtistR(album.artist)) }),
-        favorite = album.id in user.favoriteAlbums,
-        onFavorite = { UserStore.toggleFavoriteAlbum(album.id) },
     )
 }
 
 @Composable
 fun ArtistDetail(lib: Library, name: String) {
-    val user by UserStore.data.collectAsState()
     val artist = lib.artistByName[name] ?: return MissingScreen()
     val cover = artist.coverAlbum
     CollectionScreen(
@@ -60,8 +55,6 @@ fun ArtistDetail(lib: Library, name: String) {
         tracks = artist.tracks,
         leading = TrackLeading.Cover,
         albums = artist.albums,
-        favorite = artist.name in user.favoriteArtists,
-        onFavorite = { UserStore.toggleFavoriteArtist(artist.name) },
     )
 }
 

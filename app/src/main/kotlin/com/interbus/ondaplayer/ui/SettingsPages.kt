@@ -319,14 +319,10 @@ private fun AppearancePage() {
             }
         }
 
-        GroupLabel("Início")
-        ChoiceChips(com.interbus.ondaplayer.data.HomeStyle.entries, cfg.homeStyle, { it.label }) { st ->
-            OndaSettings.updateAppearance { it.copy(homeStyle = st) }
+        GroupLabel("Álbuns por linha")
+        ChoiceChips(listOf(2, 3, 4), cfg.albumCols, { "$it×$it" }) { n ->
+            OndaSettings.updateAppearance { it.copy(albumCols = n) }
         }
-        Note(
-            if (cfg.homeStyle == com.interbus.ondaplayer.data.HomeStyle.Padrao) "Faixas no Início, favoritos no topo; Álbuns e Artistas ficam na barra."
-            else "Sua música como coleção. O que aparece nas estantes você escolhe em Personalizar, no Início.",
-        )
 
         GroupLabel("Movimento e boas-vindas")
         SettingsGroup {

@@ -373,24 +373,10 @@ private fun PlayerPreview(cover: com.interbus.ondaplayer.data.PlayerCoverStyle, 
 private fun StylePage() {
     val look by OndaSettings.appearance.collectAsState()
     val lyr by OndaSettings.lyrics.collectAsState()
-    Text("Escolha seu estilo", style = OndaType.Display.copy(fontSize = OndaType.Display.fontSize * 0.8f), textAlign = TextAlign.Center)
+    Text("Do seu jeito", style = OndaType.Display.copy(fontSize = OndaType.Display.fontSize * 0.8f), textAlign = TextAlign.Center)
     Text("Dá pra mudar depois nos Ajustes.", style = OndaType.Small.copy(fontSize = OndaType.Body.fontSize), textAlign = TextAlign.Center, modifier = Modifier.padding(top = 8.dp))
-    Row(Modifier.fillMaxWidth().padding(top = 20.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        com.interbus.ondaplayer.data.HomeStyle.entries.forEach { style ->
-            val on = look.homeStyle == style
-            val shape = RoundedCornerShape(22.dp)
-            Column(
-                Modifier.weight(1f).clip(shape).background(if (on) OndaColors.Accent.copy(alpha = 0.16f) else OndaColors.Surface3)
-                    .border(2.dp, if (on) OndaColors.Accent else androidx.compose.ui.graphics.Color.Transparent, shape)
-                    .clickable(role = Role.RadioButton) { OndaSettings.updateAppearance { it.copy(homeStyle = style) } }
-                    .padding(10.dp),
-            ) {
-                StylePreview(style == com.interbus.ondaplayer.data.HomeStyle.Estantes)
-                Text(style.label, style = OndaType.Body, modifier = Modifier.padding(top = 10.dp))
-                Text(if (style == com.interbus.ondaplayer.data.HomeStyle.Padrao) "Simples e direto" else "Música como coleção", style = OndaType.Tiny)
-            }
-        }
-    }
+    Label("Álbuns por linha")
+    Chips(listOf(2, 3, 4), look.albumCols, { "$it×$it" }) { n -> OndaSettings.updateAppearance { it.copy(albumCols = n) } }
 
     Label("Letras")
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -407,27 +393,6 @@ private fun StylePage() {
         Row(Modifier.fillMaxWidth().padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
             Text("Palavra por palavra", style = OndaType.Body, modifier = Modifier.weight(1f).padding(end = 12.dp))
             OndaSwitch(lyr.wordByWord, { on -> OndaSettings.updateLyrics { it.copy(wordByWord = on) } })
-        }
-    }
-}
-
-@Composable
-private fun StylePreview(shelves: Boolean) {
-    val shape = RoundedCornerShape(14.dp)
-    Column(Modifier.fillMaxWidth().height(170.dp).clip(shape).ondaBackground().border(1.dp, OndaColors.Line, shape).padding(9.dp)) {
-        Text("onda.", style = OndaType.Tiny.copy(color = OndaColors.Text, fontWeight = FontWeight.ExtraBold))
-        repeat(if (shelves) 3 else 5) { r ->
-            if (shelves) {
-                Row(Modifier.fillMaxWidth().padding(top = 10.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
-                    repeat(2) { c -> VinylBox(Modifier.width(42.dp)) { m -> TinyArt(r * 2 + c, m.clip(RoundedCornerShape(5.dp))) } }
-                }
-                Box(Modifier.padding(top = 4.dp).fillMaxWidth().height(3.dp).clip(CircleShape).background(OndaColors.Line))
-            } else {
-                Row(Modifier.padding(top = 7.dp), verticalAlignment = Alignment.CenterVertically) {
-                    TinyArt(r, Modifier.size(19.dp).clip(RoundedCornerShape(5.dp)))
-                    Box(Modifier.padding(start = 6.dp).fillMaxWidth(0.8f).height(5.dp).clip(CircleShape).background(OndaColors.Text.copy(alpha = 0.6f)))
-                }
-            }
         }
     }
 }

@@ -85,65 +85,62 @@ private fun greeting(): String = when (java.util.Calendar.getInstance().get(java
 
 /** O que a parede do Início mostra: tudo ou só uma pasta. */
 
+private data class HomeFilter(val path: String?, val label: String)
+
 /**
- * Início: parede de álbuns. Em cima, filtros por pasta; o aleatório fica ao lado do "Organizar"
- * (que toca o que o filtro mostra). O álbum que está tocando ganha a etiqueta "Tocando".
+ * Início: parede de álbuns. Em cima, filtros por pasta e o botão "Tocar aleatório";
+ * quantos álbuns por linha (2, 3 ou 4) o usuário escolhe no botão de grade.
  */
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
 fun HomeScreen(lib: Library, user: UserData) {
     val nav = LocalNav.current
     val look by OndaSettings.appearance.collectAsState()
-    if (look.homeStyle == com.interbus.ondaplayer.data.HomeStyle.Estantes) {
-        ShelfHomeScreen(lib, user)
-        return
+    val folders = remember(lib, user.favoriteFolders) {
+        val favs = lib.folders.filter { it.path in user.favoriteFolders }
+        (favs + lib.folders.sortedByDescending { it.tracks.size }).distinctBy { it.path }.take(6)
     }
-    val favPlaylist = user.playlists.firstOrNull { it.id in user.favoritePlaylists }
-    val favFolder = lib.folders.firstOrNull { it.path in user.favoriteFolders }
-    val tracks = lib.tracks
-    // O Início padrão mostra só faixas: álbuns e artistas têm aba própria.
-    val view = com.interbus.ondaplayer.data.HomeView.Faixas
-    val sort = look.homeSort
-    val desc = look.homeSortDesc
-    val land = isLandscape
-    val trackList = remember(tracks, view, sort, desc) {
-        if (view != com.interbus.ondaplayer.data.HomeView.Faixas) emptyList()
-        else ordered(
-            when (sort) {
-                HomeSort.Nome -> tracks.sortedBy { sortName(it.title) }
-                HomeSort.Recentes -> tracks.sortedBy { it.dateAdded }
-                HomeSort.Ano -> tracks.sortedBy { it.year }
-            },
-            desc,
-        )
+    var filterPath by rememberSaveable { mutableStateOf<String?>(null) }
+    var gridMenu by remember { mutableStateOf(false) }
+    val filters = remember(folders) { listOf(HomeFilter(null, "Tudo")) + folders.map { HomeFilter(it.path, it.name) } }
+    val current = filters.firstOrNull { it.path == filterPath } ?: filters.first()
+    val tracks = remember(lib, current.path) {
+        if (current.path == null) lib.tracks else lib.tracks.filter { it.folderPath == current.path }
     }
-    // Quantos por linha vem do botão "Organizar". Deitado, a lista vira 2 colunas e a grade ganha 2.
-    val cols = look.colsFor(view)
-    val trackRows = cols == 1
-    val gridCols = if (trackRows) (if (land) 2 else 1) else if (land) cols + 2 else cols
+    val albums = remember(lib, current.path) {
+        val ids = tracks.mapTo(HashSet()) { it.albumId }
+        lib.albums.filter { it.id in ids }.sortedByDescending { it.dateAdded }
+    }
+    val playingAlbum by remember { derivedStateOf { Playback.now?.albumId } }
+    val cols = look.albumCols + if (isLandscape) 3 else 0
 
     LazyVerticalGrid(
-        columns = GridCells.Fixed(gridCols),
+        columns = GridCells.Fixed(cols),
         modifier = Modifier.fillMaxSize().statusBarsPadding(),
         contentPadding = PaddingValues(start = 20.dp, end = 20.dp, bottom = LocalBottomSpace.current),
         horizontalArrangement = Arrangement.spacedBy(14.dp),
-        // Na lista, a própria linha já dá o respiro: sem vão extra entre as músicas.
-        verticalArrangement = Arrangement.spacedBy(if (trackRows) 0.dp else 18.dp),
+        verticalArrangement = Arrangement.spacedBy(18.dp),
     ) {
         item(span = { GridItemSpan(maxLineSpan) }, key = "head") {
             Column(Modifier.enter(0)) {
-                Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                Row(Modifier.fillMaxWidth().padding(top = 16.dp), verticalAlignment = Alignment.CenterVertically) {
                     // Toque longo no logo abre direto o Audio Lab.
                     LogoMark(Modifier.clip(RoundedCornerShape(12.dp)).combinedClickable(onClick = {}, onLongClick = { nav.open(Route.Labs) }, onLongClickLabel = "Abrir o Audio Lab"))
                     Spacer(Modifier.weight(1f))
-                    // A pesquisa fica só no botão de baixo, ao lado da barra (mais perto do dedão).
+                    Box {
+                        CircleButton(OndaIcons.Grid, "Álbuns por linha", { gridMenu = true })
+                        OndaMenu(gridMenu, { gridMenu = false }) {
+                            OndaMenuLabel("Visual")
+                            OndaMenuGrids(listOf(2, 3, 4), look.albumCols) { n -> OndaSettings.updateAppearance { it.copy(albumCols = n) } }
+                        }
+                    }
+                    Spacer(Modifier.width(8.dp))
+                    CircleButton(OndaIcons.Search, "Pesquisar", { nav.open(Route.Search) })
+                    Spacer(Modifier.width(8.dp))
                     CircleButton(OndaIcons.Sliders, "Ajustes", { nav.open(Route.Settings) })
                 }
                 if (look.welcome && look.name.isNotBlank()) {
-                    Text(
-                        "${greeting()}, ${look.name.trim()}",
-                        style = if (land) OndaType.Small else OndaType.Title,
-                        modifier = Modifier.padding(top = if (land) 2.dp else 14.dp),
-                    )
+                    Text("${greeting()}, ${look.name.trim()}", style = OndaType.Title, modifier = Modifier.padding(top = 14.dp))
                 }
             }
         }
@@ -151,47 +148,60 @@ fun HomeScreen(lib: Library, user: UserData) {
             item(span = { GridItemSpan(maxLineSpan) }, key = "empty") { EmptyLibrary() }
             return@LazyVerticalGrid
         }
-        if (favPlaylist != null || favFolder != null) item(span = { GridItemSpan(maxLineSpan) }, key = "favorites") {
-            Column(Modifier.enter(1).padding(top = 14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                favPlaylist?.let { p -> FavoritePlaylistCard(p, p.trackIds.mapNotNull { lib.byId[it] }) }
-                favFolder?.let { f -> FavoriteFolderCard(f.name, f.path, f.tracks.size) }
+        item(span = { GridItemSpan(maxLineSpan) }, key = "filters") {
+            Column(Modifier.enter(1)) {
+                if (filters.size > 2) {
+                    LazyRow(
+                        Modifier.padding(top = 14.dp).fillMaxWidth().layout { m, c ->
+                            // A fileira de filtros vai de ponta a ponta da tela, além da margem da grade.
+                            val extra = 40.dp.roundToPx()
+                            val p = m.measure(c.copy(minWidth = c.minWidth + extra, maxWidth = c.maxWidth + extra))
+                            layout(c.maxWidth, p.height) { p.place(-extra / 2, 0) }
+                        },
+                        contentPadding = PaddingValues(horizontal = 20.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        items(filters, key = { it.path ?: "" }) { f ->
+                            AccentChip(f.label, f.path == current.path) { filterPath = f.path }
+                        }
+                    }
+                }
+                ShuffleAllButton(tracks.size, Modifier.padding(top = 14.dp)) {
+                    Playback.play(tracks, shuffle = true, from = if (current.path == null) "Todas as músicas" else current.label)
+                }
             }
         }
-        item(span = { GridItemSpan(maxLineSpan) }, key = "title") {
-            Row(Modifier.enter(1).fillMaxWidth().padding(top = if (land) 6.dp else 10.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text(view.label, style = OndaType.Title, maxLines = 1)
-                    Text(plural(tracks.size, "música", "músicas"), style = OndaType.Small, maxLines = 1)
-                }
-                OrganizeButton(look, view)
-                Spacer(Modifier.width(8.dp))
-                CircleButton(
-                    OndaIcons.Shuffle, "Tocar aleatório",
-                    { Playback.play(tracks, shuffle = true, from = "Todas as músicas") },
-                    background = OndaColors.Accent, tint = OndaColors.AccentInk, border = false,
-                )
-            }
-        }
-        itemsIndexed(trackList, key = { _, t -> "t${t.id}" }, contentType = { _, _ -> if (trackRows) "trackRow" else "trackTile" }) { i, t ->
-            if (trackRows) {
-                // Lista (1 por linha): encosta nas bordas como nas outras telas (a TrackRow já tem margem).
-                Box(if (gridCols == 1) Modifier.layout { m, c ->
-                    val extra = 16.dp.roundToPx()
-                    val p = m.measure(c.copy(minWidth = c.minWidth + extra, maxWidth = c.maxWidth + extra))
-                    layout(c.maxWidth, p.height) { p.place(-extra / 2, 0) }
-                } else Modifier) {
-                    TrackRow(t, trackList, i, origin = "Todas as músicas", vertical = 6.dp)
-                }
-            } else {
-                Box(if (i < 8) Modifier.enter(2 + i / 2) else Modifier) { TrackTile(t, trackList, i, "Todas as músicas", small = gridCols >= 4) }
+        itemsIndexed(albums, key = { _, a -> a.id }, contentType = { _, _ -> "album" }) { i, a ->
+            Box(if (i < 8) Modifier.enter(2 + i / 2) else Modifier) {
+                WallTile(a, playing = a.id == playingAlbum) { nav.open(Route.AlbumR(a.id)) }
             }
         }
     }
 }
 
+/** O botão verde de largura total: "Tocar aleatório" e quantas músicas entram. */
+@Composable
+private fun ShuffleAllButton(count: Int, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    val source = remember { MutableInteractionSource() }
+    Row(
+        modifier
+            .pressScale(source, 0.97f)
+            .fillMaxWidth()
+            .height(52.dp)
+            .clip(RoundedCornerShape(50))
+            .background(OndaColors.Accent)
+            .clickable(interactionSource = source, indication = null, role = Role.Button, onClickLabel = "Tocar aleatório", onClick = onClick)
+            .padding(horizontal = 22.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(OndaIcons.Shuffle, null, Modifier.size(20.dp), tint = OndaColors.AccentInk)
+        Text("Tocar aleatório", style = OndaType.Button.copy(fontSize = 15.sp, fontWeight = FontWeight.ExtraBold, color = OndaColors.AccentInk), modifier = Modifier.padding(start = 10.dp).weight(1f))
+        Text(plural(count, "música", "músicas"), style = OndaType.Small.copy(color = OndaColors.AccentInk.copy(alpha = 0.7f), fontWeight = FontWeight.SemiBold))
+    }
+}
+
 /**
- * Botão pequeno "Organizar" do Início: escolhe o que aparece (Álbuns, Faixas ou Artistas) e quantos
- * por linha. O menu fica aberto enquanto se escolhe, para combinar as duas coisas de uma vez.
+ * Botão pequeno "Organizar" das abas Álbuns e Artistas: ordem e quantos por linha. O menu fica aberto enquanto se escolhe, para combinar as duas coisas de uma vez.
  */
 @Composable
 private fun OrganizeButton(
@@ -297,45 +307,6 @@ fun LibraryGridScreen(lib: Library, view: com.interbus.ondaplayer.data.HomeView)
 /** Nome para ordenar de A a Z, ignorando símbolos no começo. */
 private fun sortName(s: String) = s.lowercase().trimStart('-', ' ', '"', '\'', '(')
 
-/** Início padrão: a playlist favorita, em destaque. */
-@Composable
-private fun FavoritePlaylistCard(p: com.interbus.ondaplayer.data.Playlist, tracks: List<Track>) {
-    val nav = LocalNav.current
-    Row(
-        Modifier.fillMaxWidth().height(76.dp).clip(RoundedCornerShape(20.dp)).background(OndaColors.Accent)
-            .clickable(role = Role.Button, onClickLabel = "Abrir a playlist") { nav.open(Route.PlaylistR("u:${p.id}")) }
-            .padding(start = 12.dp, end = 12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Mosaic(tracks, Modifier.size(52.dp))
-        Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
-            Text(p.name, style = OndaType.Body.copy(color = OndaColors.AccentInk), maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text("Playlist favorita · ${plural(tracks.size, "música", "músicas")}", style = OndaType.Tiny.copy(color = OndaColors.AccentInk), maxLines = 1, overflow = TextOverflow.Ellipsis)
-        }
-        CircleButton(OndaIcons.Play, "Tocar playlist favorita", { if (tracks.isNotEmpty()) Playback.play(tracks, 0, from = p.name) }, background = OndaColors.AccentInk, tint = OndaColors.Accent, border = false, iconSize = 18.dp)
-    }
-}
-
-/** Início padrão: a pasta favorita. */
-@Composable
-private fun FavoriteFolderCard(name: String, path: String, count: Int) {
-    val nav = LocalNav.current
-    Row(
-        Modifier.fillMaxWidth().height(76.dp).clip(RoundedCornerShape(20.dp)).background(OndaColors.Surface)
-            .border(1.dp, OndaColors.Line, RoundedCornerShape(20.dp))
-            .clickable(role = Role.Button, onClickLabel = "Abrir a pasta") { nav.open(Route.FolderR(path)) }
-            .padding(horizontal = 14.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Icon(OndaIcons.Folder, null, Modifier.size(24.dp), tint = OndaColors.AccentOnBg)
-        Column(Modifier.weight(1f).padding(horizontal = 14.dp)) {
-            Text(name, style = OndaType.Body, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text("Pasta favorita · ${plural(count, "música", "músicas")}", style = OndaType.Tiny, maxLines = 1)
-        }
-        Icon(OndaIcons.StarFilled, null, Modifier.size(18.dp), tint = OndaColors.AccentOnBg)
-    }
-}
-
 /** Faixa em grade (2×2 ou mais): capa, título e artista. Tocar toca a partir dela. */
 @Composable
 internal fun TrackTile(t: Track, queue: List<Track>, index: Int, origin: String, small: Boolean, onLongClick: (() -> Unit)? = null) {
@@ -354,11 +325,11 @@ internal fun TrackTile(t: Track, queue: List<Track>, index: Int, origin: String,
 
 /** Artista na parede do Início: foto redonda (capa de um álbum dele), nome e quantas músicas. */
 @Composable
-internal fun ArtistTile(a: com.interbus.ondaplayer.data.Artist, onLongClick: (() -> Unit)? = null) {
+private fun ArtistTile(a: com.interbus.ondaplayer.data.Artist) {
     val nav = LocalNav.current
     val source = remember { MutableInteractionSource() }
     Column(
-        Modifier.pressScale(source, 0.96f).combinedClickable(interactionSource = source, indication = null, onLongClick = onLongClick) { nav.open(Route.ArtistR(a.name)) },
+        Modifier.pressScale(source, 0.96f).clickable(interactionSource = source, indication = null) { nav.open(Route.ArtistR(a.name)) },
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Cover(a.coverAlbum?.id ?: 0L, Modifier.fillMaxWidth().aspectRatio(1f), CircleShape, a.coverAlbum?.firstTrackId ?: 0L)

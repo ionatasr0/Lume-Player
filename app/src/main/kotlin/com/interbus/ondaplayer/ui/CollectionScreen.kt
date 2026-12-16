@@ -71,9 +71,6 @@ fun CollectionScreen(
     albums: List<Album> = emptyList(),
     emptyText: String = "Nada aqui ainda.",
     mosaic: List<Long> = emptyList(),
-    /** Nulo: a tela não tem estrela. */
-    favorite: Boolean? = null,
-    onFavorite: () -> Unit = {},
     /** Pastas e playlists: deixa escolher Lista, 2×2, 3×3 ou 4×4. */
     gridChoice: Boolean = false,
 ) {
@@ -113,13 +110,6 @@ fun CollectionScreen(
                     Box(Modifier.width(52.dp), contentAlignment = Alignment.Center) {
                         QueueAllMenu(tracks)
                     }
-                }
-                if (favorite != null) {
-                    GlassCircle(
-                        if (favorite) OndaIcons.StarFilled else OndaIcons.Star,
-                        if (favorite) "Tirar dos favoritos" else "Favoritar",
-                        onFavorite, size = 52.dp,
-                    )
                 }
             }
     }
