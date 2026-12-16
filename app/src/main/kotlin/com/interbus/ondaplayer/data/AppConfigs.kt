@@ -76,6 +76,16 @@ enum class HomeSort(val key: String, val label: String) {
     }
 }
 
+/** Jeito do Início: o de sempre ou a coleção em estantes. */
+enum class HomeStyle(val key: String, val label: String) {
+    Padrao("padrao", "Padrão"),
+    Estantes("estantes", "Estantes");
+
+    companion object {
+        fun fromKey(k: String?): HomeStyle = entries.firstOrNull { it.key == k } ?: Padrao
+    }
+}
+
 /** Ajustes › Aparência. */
 data class AppearanceConfig(
     val theme: ThemeChoice = ThemeChoice.Grafite,
@@ -100,9 +110,17 @@ data class AppearanceConfig(
     val homeSortDesc: Boolean = true,
     /** Início simples: playlist e pasta favoritas no topo, sem filtros. Opcional. */
     val simpleHome: Boolean = false,
+    val homeStyle: HomeStyle = HomeStyle.Padrao,
+    /** Seções da aba Álbuns das Estantes: o usuário liga e desliga. */
+    val shelfFavorites: Boolean = true,
+    val shelfRecent: Boolean = true,
+    val shelfForgotten: Boolean = true,
     /** Barra de tempo do player. A simples é o padrão (a antiga, que o pessoal preferia). */
     val seekStyle: SeekStyle = SeekStyle.Simples,
 ) {
+    /** O Início simples (abas de Álbuns e Artistas) só vale no estilo Padrão. */
+    val barLibrary: Boolean get() = simpleHome && homeStyle == HomeStyle.Padrao
+
     fun colsFor(v: HomeView): Int = when (v) {
         HomeView.Albuns -> albumCols
         HomeView.Faixas -> trackCols

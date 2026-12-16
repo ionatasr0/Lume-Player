@@ -94,6 +94,10 @@ private data class HomeFilter(val path: String?, val label: String)
 fun HomeScreen(lib: Library, user: UserData) {
     val nav = LocalNav.current
     val look by OndaSettings.appearance.collectAsState()
+    if (look.homeStyle == com.interbus.ondaplayer.data.HomeStyle.Estantes) {
+        ShelfHomeScreen(lib, user)
+        return
+    }
     val folders = remember(lib, user.favoriteFolders) {
         val favs = lib.folders.filter { it.path in user.favoriteFolders }
         (favs + lib.folders.sortedByDescending { it.tracks.size }).distinctBy { it.path }.take(6)
@@ -426,7 +430,7 @@ private fun TrackTile(t: Track, queue: List<Track>, index: Int, origin: String, 
 
 /** Artista na parede do Início: foto redonda (capa de um álbum dele), nome e quantas músicas. */
 @Composable
-private fun ArtistTile(a: com.interbus.ondaplayer.data.Artist) {
+internal fun ArtistTile(a: com.interbus.ondaplayer.data.Artist) {
     val nav = LocalNav.current
     val source = remember { MutableInteractionSource() }
     Column(

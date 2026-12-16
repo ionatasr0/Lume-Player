@@ -320,11 +320,16 @@ private fun AppearancePage() {
         }
 
         GroupLabel("Início")
-        SettingsGroup {
-            SwitchRow("Início simples", "Favoritos no topo; Álbuns e Artistas vão para a barra", cfg.simpleHome) { v ->
-                OndaSettings.updateAppearance { it.copy(simpleHome = v) }
-            }
+        ChoiceChips(com.interbus.ondaplayer.data.HomeStyle.entries, cfg.homeStyle, { it.label }) { st ->
+            OndaSettings.updateAppearance { it.copy(homeStyle = st) }
         }
+        if (cfg.homeStyle == com.interbus.ondaplayer.data.HomeStyle.Padrao) {
+            SettingsGroup {
+                SwitchRow("Início simples", "Favoritos no topo; Álbuns e Artistas vão para a barra", cfg.simpleHome) { v ->
+                    OndaSettings.updateAppearance { it.copy(simpleHome = v) }
+                }
+            }
+        } else Note("Sua música como coleção. O que aparece nas estantes você escolhe em Personalizar, no Início.")
 
         GroupLabel("Movimento e boas-vindas")
         SettingsGroup {

@@ -274,6 +274,10 @@ object OndaSettings {
             simpleHome = prefs.getBoolean("look_home_simple", false),
             homeSortDesc = prefs.getBoolean("look_home_desc", true),
             seekStyle = SeekStyle.fromKey(prefs.getString("look_seek", null)),
+            homeStyle = HomeStyle.fromKey(prefs.getString("look_home_style", null)),
+            shelfFavorites = prefs.getBoolean("look_shelf_favorites", true),
+            shelfRecent = prefs.getBoolean("look_shelf_recent", true),
+            shelfForgotten = prefs.getBoolean("look_shelf_forgotten", true),
         )
         _playback.value = PlaybackConfig(
             resume = prefs.getBoolean("play_resume", true),
@@ -386,6 +390,10 @@ object OndaSettings {
             .putBoolean("look_home_simple", next.simpleHome)
             .putBoolean("look_home_desc", next.homeSortDesc)
             .putString("look_seek", next.seekStyle.key)
+            .putString("look_home_style", next.homeStyle.key)
+            .putBoolean("look_shelf_favorites", next.shelfFavorites)
+            .putBoolean("look_shelf_recent", next.shelfRecent)
+            .putBoolean("look_shelf_forgotten", next.shelfForgotten)
             .apply()
     }
 

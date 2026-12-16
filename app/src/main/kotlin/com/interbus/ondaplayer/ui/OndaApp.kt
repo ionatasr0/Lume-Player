@@ -61,7 +61,7 @@ fun OndaApp(onRequestPermission: () -> Unit) {
     val user by UserStore.data.collectAsState()
     val tabsCfg by OndaSettings.tabs.collectAsState()
     val appearance by OndaSettings.appearance.collectAsState()
-    val barTabs = remember(tabsCfg, appearance.simpleHome) { tabsCfg.visibleFor(appearance.simpleHome) }
+    val barTabs = remember(tabsCfg, appearance.barLibrary) { tabsCfg.visibleFor(appearance.barLibrary) }
 
     var chosenTab by rememberSaveable { mutableStateOf(OndaTab.Inicio) }
     val stack = remember { mutableStateListOf<ScreenEntry>() }
