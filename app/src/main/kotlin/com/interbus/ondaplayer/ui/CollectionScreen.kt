@@ -70,6 +70,9 @@ fun CollectionScreen(
     albums: List<Album> = emptyList(),
     emptyText: String = "Nada aqui ainda.",
     mosaic: List<Long> = emptyList(),
+    /** Nulo: a tela não tem estrela. */
+    favorite: Boolean? = null,
+    onFavorite: () -> Unit = {},
 ) {
     val nav = LocalNav.current
     val configuration = androidx.compose.ui.platform.LocalConfiguration.current
@@ -103,6 +106,13 @@ fun CollectionScreen(
                     Box(Modifier.width(52.dp), contentAlignment = Alignment.Center) {
                         QueueAllMenu(tracks)
                     }
+                }
+                if (favorite != null) {
+                    GlassCircle(
+                        if (favorite) OndaIcons.StarFilled else OndaIcons.Star,
+                        if (favorite) "Tirar dos favoritos" else "Favoritar",
+                        onFavorite, size = 52.dp,
+                    )
                 }
             }
     }

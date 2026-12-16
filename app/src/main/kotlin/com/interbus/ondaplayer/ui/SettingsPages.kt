@@ -323,13 +323,10 @@ private fun AppearancePage() {
         ChoiceChips(com.interbus.ondaplayer.data.HomeStyle.entries, cfg.homeStyle, { it.label }) { st ->
             OndaSettings.updateAppearance { it.copy(homeStyle = st) }
         }
-        if (cfg.homeStyle == com.interbus.ondaplayer.data.HomeStyle.Padrao) {
-            SettingsGroup {
-                SwitchRow("Início simples", "Favoritos no topo; Álbuns e Artistas vão para a barra", cfg.simpleHome) { v ->
-                    OndaSettings.updateAppearance { it.copy(simpleHome = v) }
-                }
-            }
-        } else Note("Sua música como coleção. O que aparece nas estantes você escolhe em Personalizar, no Início.")
+        Note(
+            if (cfg.homeStyle == com.interbus.ondaplayer.data.HomeStyle.Padrao) "Faixas no Início, favoritos no topo; Álbuns e Artistas ficam na barra."
+            else "Sua música como coleção. O que aparece nas estantes você escolhe em Personalizar, no Início.",
+        )
 
         GroupLabel("Movimento e boas-vindas")
         SettingsGroup {

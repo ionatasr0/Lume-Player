@@ -271,13 +271,14 @@ object OndaSettings {
             trackCols = prefs.getInt("look_cols_tracks", 1).coerceIn(1, 4),
             artistCols = prefs.getInt("look_cols_artists", 3).coerceIn(2, 4),
             homeSort = HomeSort.fromKey(prefs.getString("look_home_sort", null)),
-            simpleHome = prefs.getBoolean("look_home_simple", false),
             homeSortDesc = prefs.getBoolean("look_home_desc", true),
             seekStyle = SeekStyle.fromKey(prefs.getString("look_seek", null)),
             homeStyle = HomeStyle.fromKey(prefs.getString("look_home_style", null)),
             shelfFavorites = prefs.getBoolean("look_shelf_favorites", true),
             shelfRecent = prefs.getBoolean("look_shelf_recent", true),
             shelfForgotten = prefs.getBoolean("look_shelf_forgotten", true),
+            shelfTop = prefs.getBoolean("look_shelf_top", true),
+            shelfAlbumCols = prefs.getInt("look_cols_shelf_albums", 3).coerceIn(2, 4),
         )
         _playback.value = PlaybackConfig(
             resume = prefs.getBoolean("play_resume", true),
@@ -387,13 +388,14 @@ object OndaSettings {
             .putInt("look_cols_tracks", next.trackCols)
             .putInt("look_cols_artists", next.artistCols)
             .putString("look_home_sort", next.homeSort.key)
-            .putBoolean("look_home_simple", next.simpleHome)
             .putBoolean("look_home_desc", next.homeSortDesc)
             .putString("look_seek", next.seekStyle.key)
             .putString("look_home_style", next.homeStyle.key)
             .putBoolean("look_shelf_favorites", next.shelfFavorites)
             .putBoolean("look_shelf_recent", next.shelfRecent)
             .putBoolean("look_shelf_forgotten", next.shelfForgotten)
+            .putBoolean("look_shelf_top", next.shelfTop)
+            .putInt("look_cols_shelf_albums", next.shelfAlbumCols)
             .apply()
     }
 
