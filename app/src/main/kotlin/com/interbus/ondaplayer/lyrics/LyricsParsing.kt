@@ -5,10 +5,19 @@ import java.io.InputStream
 import java.nio.charset.Charset
 
 /** Uma palavra (ou sílaba) com o tempo em que começa a ser cantada. `text` guarda o espaço original. */
-data class LyricWord(val text: String, val timeMs: Long)
+data class LyricWord(val text: String, val timeMs: Long, val endMs: Long = -1L)
 
 /** Linha com tempo. `words` vazio = a letra só tem tempo por linha. */
-data class LyricLine(val timeMs: Long, val text: String, val words: List<LyricWord> = emptyList())
+/** `endMs` = quando a voz para (-1 = a letra não diz). `background` = voz de fundo, cantada junto. */
+data class LyricLine(
+    val timeMs: Long,
+    val text: String,
+    val words: List<LyricWord> = emptyList(),
+    val endMs: Long = -1L,
+    val background: List<LyricWord> = emptyList(),
+) {
+    val backgroundText: String get() = background.joinToString("") { it.text }.replace(Regex("""\s+"""), " ").trim()
+}
 
 /** Letra sincronizada (linhas com tempo) ou só texto. */
 data class Lyrics(val synced: List<LyricLine>, val plain: String, val source: String) {
@@ -70,7 +79,8 @@ object LrcParser {
                 }
                 continue
             }
-            out += LyricWord(segment, (m.toMs() - offset).coerceAtLeast(0))
+            val stop = tags.getOrNull(i + 1)?.let { (it.toMs() - offset).coerceAtLeast(0) } ?: -1L
+            out += LyricWord(segment, (m.toMs() - offset).coerceAtLeast(0), stop)
         }
         return out
     }

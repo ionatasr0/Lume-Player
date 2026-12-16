@@ -82,7 +82,7 @@ private class WordUnit(val text: String, val starts: LongArray, val ends: IntArr
 
 /** Junta as partes com tempo em palavras visuais (separadas por espaço). */
 private fun units(line: LyricLine, lineEnd: Long): List<WordUnit> {
-    data class Part(val text: String, val time: Long)
+    data class Part(val text: String, val time: Long, val stop: Long)
     val groups = mutableListOf<MutableList<Part>>()
     var current = mutableListOf<Part>()
     for (w in line.words) {
@@ -93,7 +93,7 @@ private fun units(line: LyricLine, lineEnd: Long): List<WordUnit> {
             current = mutableListOf()
         }
         val core = raw.trim()
-        if (core.isNotEmpty()) current += Part(core, w.timeMs)
+        if (core.isNotEmpty()) current += Part(core, w.timeMs, w.endMs)
         if (raw.last().isWhitespace() && current.isNotEmpty()) {
             groups += current
             current = mutableListOf()
@@ -103,7 +103,10 @@ private fun units(line: LyricLine, lineEnd: Long): List<WordUnit> {
     return groups.mapIndexed { i, g ->
         val next = groups.getOrNull(i + 1)?.first()?.time ?: lineEnd
         // Palavra segurada demais (pausa grande antes da próxima) não preenche devagar para sempre.
-        val end = minOf(next, g.first().time + 2_500L).coerceAtLeast(g.last().time + 120L)
+        // Com o fim marcado na letra, vale ele (nota longa preenche até o fim).
+        val marked = g.last().stop
+        val guess = if (marked >= 0) marked else minOf(next, g.first().time + 2_500L)
+        val end = guess.coerceAtLeast(g.last().time + 120L)
         var acc = 0
         val ends = IntArray(g.size) { j -> acc += g[j].text.length; acc }
         WordUnit(g.joinToString("") { it.text }, LongArray(g.size) { g[it].time }, ends, end)
