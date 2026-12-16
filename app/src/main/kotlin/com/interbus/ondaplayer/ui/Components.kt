@@ -286,12 +286,16 @@ fun TrackRow(
 enum class TrackLeading { Cover, Number }
 
 @Composable
-fun TrackMenu(track: Track, extra: List<Pair<String, () -> Unit>> = emptyList(), icon: ImageVector = OndaIcons.MoreVert, tint: Color = OndaColors.Muted) {
+fun TrackMenu(track: Track, extra: List<Pair<String, () -> Unit>> = emptyList(), icon: ImageVector = OndaIcons.MoreVert, tint: Color = OndaColors.Muted,
+    /** Preenchido nas grades: o menu abre por toque longo, sem o botão ⋮. */
+    external: androidx.compose.runtime.MutableState<Boolean>? = null,
+) {
     val nav = LocalNav.current
-    var open by remember { mutableStateOf(false) }
+    val own = remember { mutableStateOf(false) }
+    var open by external ?: own
     var pickPlaylist by remember { mutableStateOf(false) }
     Box {
-        Box(
+        if (external == null) Box(
             Modifier.size(44.dp).clip(CircleShape).clickable(onClickLabel = "Opções da faixa", role = Role.Button) { open = true },
             contentAlignment = Alignment.Center,
         ) { Icon(icon, "Opções da faixa", Modifier.size(18.dp), tint = tint) }

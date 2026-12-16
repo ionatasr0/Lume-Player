@@ -116,6 +116,8 @@ data class AppearanceConfig(
     val shelfTop: Boolean = true,
     /** Álbuns por linha nas Estantes (faixas e artistas usam os mesmos do resto do app). */
     val shelfAlbumCols: Int = 3,
+    /** Faixas por linha dentro de pastas e playlists: 1 (lista) a 4. */
+    val collectionCols: Int = 1,
     /** Barra de tempo do player. A simples é o padrão (a antiga, que o pessoal preferia). */
     val seekStyle: SeekStyle = SeekStyle.Simples,
 ) {

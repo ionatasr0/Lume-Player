@@ -85,6 +85,7 @@ fun FolderDetail(lib: Library, user: UserData, path: String) {
         tracks = sorted,
         mosaic = remember(sorted) { sorted.take(24).map { it.id } },
         leading = TrackLeading.Cover,
+            gridChoice = true,
         menu = listOf(
             "Detalhes da pasta" to { details = true },
             (if (starred) "Tirar dos favoritos" else "Favoritar pasta") to { UserStore.toggleFolder(path) },
@@ -118,6 +119,7 @@ fun PlaylistDetail(lib: Library, user: UserData, key: String) {
             trackId = first?.id ?: 0L,
             tracks = tracks,
             leading = TrackLeading.Cover,
+            gridChoice = true,
             menu = listOf(
                 (if (p.id in user.favoritePlaylists) "Tirar dos favoritos" else "Favoritar playlist") to { UserStore.toggleFavoritePlaylist(p.id) },
                 "Editar playlist" to { nav.open(Route.PlaylistEdit(p.id)) },
@@ -160,6 +162,7 @@ fun PlaylistDetail(lib: Library, user: UserData, key: String) {
             trackId = first?.id ?: 0L,
             tracks = s.tracks,
             leading = TrackLeading.Cover,
+            gridChoice = true,
             emptyText = when (key) {
                 "fav" -> "Toque no coração do player para guardar suas favoritas aqui."
                 "top", "recent" -> "Comece a ouvir e esta lista se monta sozinha."

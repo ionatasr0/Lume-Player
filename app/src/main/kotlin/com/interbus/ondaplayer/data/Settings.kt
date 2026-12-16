@@ -278,6 +278,7 @@ object OndaSettings {
             shelfRecent = prefs.getBoolean("look_shelf_recent", true),
             shelfForgotten = prefs.getBoolean("look_shelf_forgotten", true),
             shelfTop = prefs.getBoolean("look_shelf_top", true),
+            collectionCols = prefs.getInt("look_cols_collection", 1).coerceIn(1, 4),
             shelfAlbumCols = prefs.getInt("look_cols_shelf_albums", 3).coerceIn(2, 4),
         )
         _playback.value = PlaybackConfig(
@@ -395,6 +396,7 @@ object OndaSettings {
             .putBoolean("look_shelf_recent", next.shelfRecent)
             .putBoolean("look_shelf_forgotten", next.shelfForgotten)
             .putBoolean("look_shelf_top", next.shelfTop)
+            .putInt("look_cols_collection", next.collectionCols)
             .putInt("look_cols_shelf_albums", next.shelfAlbumCols)
             .apply()
     }

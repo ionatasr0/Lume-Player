@@ -32,6 +32,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -73,6 +74,8 @@ fun CollectionScreen(
     /** Nulo: a tela não tem estrela. */
     favorite: Boolean? = null,
     onFavorite: () -> Unit = {},
+    /** Pastas e playlists: deixa escolher Lista, 2×2, 3×3 ou 4×4. */
+    gridChoice: Boolean = false,
 ) {
     val nav = LocalNav.current
     val configuration = androidx.compose.ui.platform.LocalConfiguration.current
@@ -94,6 +97,10 @@ fun CollectionScreen(
     val heroShift by remember { derivedStateOf { if (listState.firstVisibleItemIndex == 0) listState.firstVisibleItemScrollOffset else 2000 } }
 
     val land = isLandscape
+    val look by com.interbus.ondaplayer.data.OndaSettings.appearance.collectAsState()
+    val cols = if (gridChoice) look.collectionCols else 1
+    val perRow = if (cols > 1 && land) cols + 1 else cols
+    val gridRows = remember(shown, perRow) { shown.chunked(perRow) }
     val actions: @Composable () -> Unit = {
                 Row(
                 Modifier.fillMaxWidth().padding(top = 22.dp, bottom = 18.dp),
@@ -202,9 +209,21 @@ fun CollectionScreen(
                 item(key = "nofind") { Text("Nada com \"${query.trim()}\" aqui.", style = OndaType.Small, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(32.dp)) }
             }
             // Tocar um resultado toca a coleção inteira a partir dele.
-            items(shown, key = { i -> trackKeys[i] }, contentType = { "track" }) { i ->
+            if (cols == 1) items(shown, key = { i -> trackKeys[i] }, contentType = { "track" }) { i ->
                 val t = tracks[i]
                 TrackRow(t, tracks, i, leading, trackExtraMenu(t), origin = title)
+            } else items(gridRows, key = { row -> "grid:" + trackKeys[row.first()] }, contentType = { "tiles" }) { row ->
+                Row(Modifier.padding(start = 20.dp, end = 20.dp, bottom = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    row.forEach { i ->
+                        val t = tracks[i]
+                        val menu = remember(t.id) { mutableStateOf(false) }
+                        Box(Modifier.weight(1f)) {
+                            TrackTile(t, tracks, i, title, small = cols >= 4, onLongClick = { menu.value = true })
+                            TrackMenu(t, trackExtraMenu(t), external = menu)
+                        }
+                    }
+                    repeat(perRow - row.size) { Spacer(Modifier.weight(1f)) }
+                }
             }
             item { Spacer(Modifier.height(LocalBottomSpace.current)) }
         }
@@ -247,7 +266,7 @@ fun CollectionScreen(
                 // Rola até os botões, para os resultados aparecerem logo abaixo.
                 scope.launch { listState.animateScrollToItem(1) }
             }) + menu else menu
-            if ((fullMenu.isNotEmpty() || sort != null) && !searching) CollectionMenu(fullMenu, sort)
+            if ((fullMenu.isNotEmpty() || sort != null || gridChoice) && !searching) CollectionMenu(fullMenu, sort, gridChoice)
         }
     }
 }
@@ -271,7 +290,7 @@ private fun QueueAllMenu(tracks: List<Track>) {
 }
 
 @Composable
-private fun CollectionMenu(items: List<Pair<String, () -> Unit>>, sort: MenuSort? = null) {
+private fun CollectionMenu(items: List<Pair<String, () -> Unit>>, sort: MenuSort? = null, gridChoice: Boolean = false) {
     var open by remember { mutableStateOf(false) }
     // "Ordenar" abre e fecha dentro do próprio menu, para não virar uma lista comprida.
     var sorting by remember { mutableStateOf(false) }
@@ -284,8 +303,16 @@ private fun CollectionMenu(items: List<Pair<String, () -> Unit>>, sort: MenuSort
                     action()
                 }, danger = label.startsWith("Apagar"))
             }
-            if (sort != null) {
+            if (gridChoice) {
+                val look by com.interbus.ondaplayer.data.OndaSettings.appearance.collectAsState()
                 if (items.isNotEmpty()) OndaMenuDivider()
+                OndaMenuLabel("Visual")
+                OndaMenuGrids(listOf(1, 2, 3, 4), look.collectionCols, label = { n -> if (n == 1) "Lista" else "$n×$n" }) { n ->
+                    com.interbus.ondaplayer.data.OndaSettings.updateAppearance { it.copy(collectionCols = n) }
+                }
+            }
+            if (sort != null) {
+                if (items.isNotEmpty() || gridChoice) OndaMenuDivider()
                 OndaMenuItem(
                     "Ordenar", OndaIcons.Rows, { sorting = !sorting },
                     trailing = sort.options.getOrNull(sort.selected).orEmpty() + (if (sort.descending) " ↓" else " ↑") + if (sorting) "  ▴" else "  ▾",
