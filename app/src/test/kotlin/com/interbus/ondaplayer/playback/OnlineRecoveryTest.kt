@@ -48,7 +48,11 @@ class OnlineRecoveryTest {
     }
 
     @Test fun loaderRetriesOnlyNetworkFailures() {
-        val load = com.interbus.ondaplayer.online::onlineLoadRetryDelayMs
+        val delay = { e: IOException, n: Int -> com.interbus.ondaplayer.online.onlineLoadRetryDelayMs(e, n) }
+        assertEquals(1000L, delay(IOException(), 1))
+        assertEquals(5000L, delay(IOException(), 8))
+        assertEquals(androidx.media3.common.C.TIME_UNSET, delay(IOException(), 9))
+        assertEquals(androidx.media3.common.C.TIME_UNSET, delay(error(403).cause!!.cause as IOException, 1))
     }
 
     @Test fun decoderAndRestrictionsNeverCauseNetworkRetry() {
