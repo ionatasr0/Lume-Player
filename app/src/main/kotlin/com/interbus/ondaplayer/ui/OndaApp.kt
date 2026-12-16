@@ -1,5 +1,7 @@
 package com.interbus.ondaplayer.ui
 
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.only
@@ -198,7 +200,8 @@ fun OndaApp(onRequestPermission: () -> Unit) {
     val landscape = isLandscape
     val rail = landscape && showNav
     val railPad = if (rail) Modifier.padding(start = RailWidth) else Modifier
-    val bottomSpace = when {
+    // Altura do que flutua embaixo (miniplayer e abas), sem contar os botões do sistema.
+    val dockSpace = when {
         landscape && hasMusic -> 96.dp
         landscape -> 32.dp
         showNav && hasMusic -> 156.dp
@@ -206,6 +209,8 @@ fun OndaApp(onRequestPermission: () -> Unit) {
         hasMusic -> 96.dp
         else -> 32.dp
     }
+    // Quem rola passa por trás dos botões do Android: o respiro do fim precisa somar a altura deles.
+    val bottomSpace = dockSpace + WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
 
     val onboarded by OndaSettings.onboarded.collectAsState()
     CompositionLocalProvider(LocalNav provides nav, LocalBottomSpace provides bottomSpace) {
@@ -337,7 +342,7 @@ fun OndaApp(onRequestPermission: () -> Unit) {
 
             // Excluir e editar faixas (diálogos e permissões do Android) e o aviso com "Desfazer".
             TrackActionsHost()
-            NoticeHost(Modifier.align(Alignment.BottomCenter).padding(bottom = if (playerOpen || queueOpen) 32.dp else bottomSpace - 16.dp).navigationBarsPadding())
+            NoticeHost(Modifier.align(Alignment.BottomCenter).padding(bottom = if (playerOpen || queueOpen) 32.dp else dockSpace - 16.dp).navigationBarsPadding())
         }
       }
     }

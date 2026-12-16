@@ -138,7 +138,7 @@ fun NavSettingsScreen() {
             }
             Text("Prévia", style = OndaType.Label, modifier = Modifier.padding(start = 20.dp, top = 26.dp, bottom = 12.dp))
             DockTabs(cfg.visible, OndaTab.Inicio, {}, Modifier.padding(horizontal = 16.dp))
-            Spacer(Modifier.height(140.dp))
+            Spacer(Modifier.height(LocalBottomSpace.current + 24.dp))
         }
     }
 }

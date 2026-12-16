@@ -1,5 +1,6 @@
 package com.interbus.ondaplayer.ui
 
+import com.interbus.ondaplayer.playback.Playback
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.animation.animateColorAsState
@@ -93,6 +94,8 @@ fun PlaylistEditorScreen(lib: Library, user: UserData, id: Long) {
     var dragDy by remember { mutableFloatStateOf(0f) }
 
     val land = isLandscape
+    // Com música, o miniplayer fica embaixo desta tela: o botão sobe o tamanho dele.
+    val miniSpace = if (Playback.now != null) MiniPlayerSpace else 0.dp
     var confirmDelete by remember { mutableStateOf(false) }
     if (confirmDelete && existing != null) androidx.compose.material3.AlertDialog(
         onDismissRequest = { confirmDelete = false },
@@ -284,7 +287,7 @@ fun PlaylistEditorScreen(lib: Library, user: UserData, id: Long) {
                     }
                 }
             }
-            item { Spacer(Modifier.height(130.dp)) }
+            item { Spacer(Modifier.height(LocalBottomSpace.current + 80.dp)) }
         }
         }
 
@@ -292,7 +295,7 @@ fun PlaylistEditorScreen(lib: Library, user: UserData, id: Long) {
         Box(
             Modifier.align(Alignment.BottomCenter).fillMaxWidth()
                 .background(Brush.verticalGradient(0f to Color.Transparent, 0.35f to OndaColors.Bg))
-                .navigationBarsPadding().padding(start = 20.dp, end = 20.dp, top = 28.dp, bottom = 14.dp),
+                .navigationBarsPadding().padding(start = 20.dp, end = 20.dp, top = 28.dp, bottom = 14.dp + miniSpace),
         ) {
             val label = (if (existing == null) "Criar playlist" else "Salvar") + " · " + plural(tracks.size, "música", "músicas")
             PillButton(

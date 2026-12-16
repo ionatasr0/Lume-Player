@@ -81,6 +81,9 @@ fun OndaTab.icon(): ImageVector = when (this) {
     OndaTab.Artistas -> OndaIcons.Person
 }
 
+/** Altura que o miniplayer ocupa: 58 do cartão mais 6 de margem em cima e embaixo. */
+val MiniPlayerSpace = 70.dp
+
 /**
  * Base fixa do app: ocupa a largura toda e fica colada embaixo. Leva o miniplayer (quando há
  * música) e as abas, cada uma com ícone e nome. A aba ativa fica no verde do Onda.

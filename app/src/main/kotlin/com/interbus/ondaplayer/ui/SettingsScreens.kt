@@ -138,7 +138,7 @@ fun SettingsHomeScreen() {
                     LinkRow(null, e.title, e.where) { nav.open(e.route) }
                 }
             }
-            Spacer(Modifier.height(140.dp))
+            Spacer(Modifier.height(LocalBottomSpace.current + 24.dp))
             return@Column
         }
 
@@ -174,7 +174,7 @@ fun SettingsHomeScreen() {
             RowDivider()
             LinkRow(OndaIcons.Info, "Sobre", "Versão $version · JoojDevs") { nav.open(page(SettingsPageId.About)) }
         }
-        Spacer(Modifier.height(140.dp))
+        Spacer(Modifier.height(LocalBottomSpace.current + 24.dp))
     }
 }
 
@@ -346,7 +346,7 @@ fun LyricsSettingsScreen() {
                 background = OndaColors.Surface3, content = OndaColors.Text, height = 46.dp,
             )
         }
-        Spacer(Modifier.height(140.dp))
+        Spacer(Modifier.height(LocalBottomSpace.current + 24.dp))
     }
     }
 }
