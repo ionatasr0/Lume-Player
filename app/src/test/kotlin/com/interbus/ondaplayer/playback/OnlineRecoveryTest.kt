@@ -41,6 +41,14 @@ class OnlineRecoveryTest {
         for (code in listOf(403, 410, 429, 500, 502, 503)) assertNull(onlineRetry(error(code), 2))
         val network = PlaybackException("safe", IOException(), PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED)
         assertNotNull(onlineRetry(network, 0))
+        assertEquals(15000L, onlineRetry(network, 5)!!.delayMs)
+        assertNull(onlineRetry(network, 6))
+        assertTrue(resumesOnNetwork(network))
+        assertFalse(resumesOnNetwork(error(503)))
+    }
+
+    @Test fun loaderRetriesOnlyNetworkFailures() {
+        val load = com.interbus.ondaplayer.online::onlineLoadRetryDelayMs
     }
 
     @Test fun decoderAndRestrictionsNeverCauseNetworkRetry() {

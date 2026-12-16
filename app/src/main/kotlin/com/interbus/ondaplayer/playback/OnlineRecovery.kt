@@ -15,9 +15,11 @@ internal data class OnlineRetry(val delayMs: Long, val renew: Boolean = false, v
 
 @OptIn(UnstableApi::class)
 internal fun onlineRetry(error: PlaybackException, attempts: Int, nowMs: Long = System.currentTimeMillis()): OnlineRetry? {
-    if (attempts >= 2 || error.errorCode in 3000..4999 || error.errorCode in 6000..6999) return null
+    if (attempts >= NETWORK_ATTEMPTS || error.errorCode in 3000..4999 || error.errorCode in 6000..6999) return null
     val causes = error.onlineCauses()
     val http = causes.filterIsInstance<HttpDataSource.InvalidResponseCodeException>().firstOrNull()
+    // Recusas do servidor desistem cedo; queda de rede merece mais paciência.
+    if (http != null && attempts >= 2) return null
     if (http != null) return when (http.responseCode) {
         403 -> OnlineRetry(500, renew = true, excludeClient = true)
         410 -> OnlineRetry(500, renew = true)
@@ -34,13 +36,22 @@ internal fun onlineRetry(error: PlaybackException, attempts: Int, nowMs: Long = 
     }
     val extraction = causes.filterIsInstance<OnlineStreamException>().firstOrNull()
     if (extraction != null) return when (extraction.category) {
-        "NETWORK" -> OnlineRetry(1_000L shl attempts)
-        "RATE_LIMITED" -> OnlineRetry(30_000)
-        "EXPIRED" -> OnlineRetry(500, renew = true)
-        "FORMAT_CHANGED" -> OnlineRetry(500)
+        "NETWORK" -> OnlineRetry(networkDelayMs(attempts))
+        "RATE_LIMITED" -> if (attempts < 2) OnlineRetry(30_000) else null
+        "EXPIRED" -> if (attempts < 2) OnlineRetry(500, renew = true) else null
+        "FORMAT_CHANGED" -> if (attempts < 2) OnlineRetry(500) else null
         else -> null
     }
     return if (error.errorCode == PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED ||
         error.errorCode == PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_TIMEOUT ||
-        causes.any { it is IOException }) OnlineRetry(1_000L shl attempts) else null
+        causes.any { it is IOException }) OnlineRetry(networkDelayMs(attempts)) else null
 }
+
+private const val NETWORK_ATTEMPTS = 6
+
+private fun networkDelayMs(attempts: Int): Long = minOf(1_000L shl attempts, 15_000L)
+
+/** Falha que vale retomar assim que a internet voltar: de rede, sem recusa do servidor. */
+@OptIn(UnstableApi::class)
+internal fun resumesOnNetwork(error: PlaybackException): Boolean =
+    error.onlineCauses().none { it is HttpDataSource.InvalidResponseCodeException } && onlineRetry(error, 0) != null

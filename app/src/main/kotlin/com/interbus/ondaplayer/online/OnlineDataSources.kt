@@ -28,8 +28,12 @@ internal object OnlineDataSources {
         val local = DefaultMediaSourceFactory(context).setDataSourceFactory(factory(context))
         val online = DefaultMediaSourceFactory(context).setDataSourceFactory(factory(context))
             .setLoadErrorHandlingPolicy(object : DefaultLoadErrorHandlingPolicy() {
-                // PlaybackService owns bounded retries and Retry-After for online media.
-                override fun getRetryDelayMsFor(loadErrorInfo: LoadErrorHandlingPolicy.LoadErrorInfo): Long = C.TIME_UNSET
+                // Queda de rede: o próprio carregamento tenta de novo do ponto onde parou, sem descartar o
+                // que já está em buffer. Recusas HTTP e de extração continuam com o PlaybackService.
+                override fun getRetryDelayMsFor(loadErrorInfo: LoadErrorHandlingPolicy.LoadErrorInfo): Long =
+                    onlineLoadRetryDelayMs(loadErrorInfo.exception, loadErrorInfo.errorCount)
+
+                override fun getMinimumLoadableRetryCount(dataType: Int): Int = ONLINE_LOAD_RETRIES
             })
         return object : MediaSource.Factory by local {
             override fun createMediaSource(mediaItem: MediaItem): MediaSource =
@@ -51,6 +55,17 @@ internal object OnlineDataSources {
         val id = uri?.let(OnlineIds::videoIdOf) ?: return
         resolver.invalidate(id, excludeClient)
     }
+}
+
+internal const val ONLINE_LOAD_RETRIES = 8
+
+internal fun onlineLoadRetryDelayMs(failure: IOException, errorCount: Int): Long {
+    val transient = when (failure) {
+        is HttpDataSource.InvalidResponseCodeException -> false
+        is OnlineStreamException -> failure.category == "NETWORK"
+        else -> true
+    }
+    return if (transient && errorCount <= ONLINE_LOAD_RETRIES) minOf(errorCount * 1_000L, 5_000L) else C.TIME_UNSET
 }
 
 /** Reopens bounded HTTP ranges without exposing chunk EOF as end of media to ExoPlayer. */

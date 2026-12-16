@@ -5,6 +5,8 @@ import android.content.ContentUris
 import android.content.Context
 import android.content.Intent
 import android.media.AudioManager
+import android.net.ConnectivityManager
+import android.net.Network
 import android.os.Bundle
 import android.provider.MediaStore
 import androidx.annotation.OptIn
@@ -81,6 +83,8 @@ class PlaybackService : MediaSessionService() {
     private var retryOnline: Job? = null
     private var retryItem: String? = null
     private var onlineAttempts = 0
+    private var failurePositionMs = 0L
+    private var networkCallback: ConnectivityManager.NetworkCallback? = null
 
     companion object {
         /** O player vive no mesmo processo da interface: usado para reordenar a fila no aleatório. */
@@ -188,6 +192,7 @@ class PlaybackService : MediaSessionService() {
                         http = http?.responseCode, attempt = onlineAttempts)
                     if (recovery == null) return
                     onlineAttempts++
+                    failurePositionMs = player.currentPosition
                     // HTTP rejection is invalidated atomically by the source that owns the rejected URL.
                     if (recovery.renew && http == null) OnlineDataSources.forget(current?.localConfiguration?.uri, recovery.excludeClient)
                     val index = player.currentMediaItemIndex
@@ -270,6 +275,8 @@ class PlaybackService : MediaSessionService() {
             .setMediaButtonPreferences(buttons())
             .build()
 
+        watchNetwork()
+
         scope.launch { OndaSettings.labs.collect { apply(it) } }
         scope.launch {
             OndaSettings.playback.collect { cfg ->
@@ -283,8 +290,30 @@ class PlaybackService : MediaSessionService() {
         scope.launch {
             while (isActive) {
                 tick()
+                // Tocou bem por um tempo depois da falha: a próxima queda ganha tentativas novas.
+                if (onlineAttempts > 0 && player.isPlaying && player.currentPosition - failurePositionMs > 10_000) onlineAttempts = 0
                 delay(150)
             }
+        }
+    }
+
+    /** A internet voltou (ou trocou de Wi-Fi para dados): retoma na hora a faixa que caiu. */
+    private fun watchNetwork() {
+        val callback = object : ConnectivityManager.NetworkCallback() {
+            override fun onAvailable(network: Network) {
+                scope.launch {
+                    val error = player.playerError ?: return@launch
+                    if (OnlineIds.videoId(player.currentMediaItem?.mediaId) == null || !player.playWhenReady ||
+                        !resumesOnNetwork(error)) return@launch
+                    retryOnline?.cancel()
+                    onlineAttempts = 0
+                    player.prepare()
+                }
+            }
+        }
+        runCatching {
+            getSystemService(ConnectivityManager::class.java).registerDefaultNetworkCallback(callback)
+            networkCallback = callback
         }
     }
 
@@ -299,6 +328,8 @@ class PlaybackService : MediaSessionService() {
     override fun onDestroy() {
         saveResume(force = true)
         exo = null
+        networkCallback?.let { runCatching { getSystemService(ConnectivityManager::class.java).unregisterNetworkCallback(it) } }
+        networkCallback = null
         onReferencesChanged=null
         scope.cancel()
         flow?.release()
