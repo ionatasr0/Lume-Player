@@ -2,7 +2,7 @@
 
 **Sua música, do seu jeito.**
 
-Player de música local para Android, com uma biblioteca organizada, letras sincronizadas e o Onda Labs para personalizar o som. Ouça os arquivos do seu aparelho, monte suas playlists e escolha a aparência que combina com você.
+Player de música local para Android, com **busca online de letras, letras sincronizadas por linha ou por palavra**, uma biblioteca organizada e o Onda Labs para personalizar o som. Ouça os arquivos do seu aparelho, monte suas playlists e escolha a aparência que combina com você.
 
 **Android 8.0 ou superior · Música local · Kotlin e Jetpack Compose**
 
@@ -16,7 +16,7 @@ Player de música local para Android, com uma biblioteca organizada, letras sinc
 | --- | --- |
 | Sua biblioteca | Músicas organizadas por álbuns, artistas, pastas e playlists, com busca e favoritas. |
 | Player | Capas em destaque, fila reordenável, reprodução em segundo plano e timer. |
-| Letras | Acompanhamento por linha e, quando a fonte oferece os tempos, palavra por palavra. |
+| Letras e busca online | Busca de letras no LRCLIB e Better Lyrics, sincronização por linha ou palavra, arquivos LRC/TTML e letras salvas para uso offline. |
 | Onda Labs | Equalizador de 10 bandas, Modo Pro de 32 bandas, curvas salvas e efeitos de áudio. |
 | Fone e palco | Perfil do fone, referência JM-1, crossfeed e largura estéreo. |
 | Aparência | Temas Grafite, Preto AMOLED, Verde lodo, Claro e Retrô, além de ícones alternativos e navegação personalizável. |
@@ -29,15 +29,42 @@ O Onda reúne a reprodução do Media3 com o Motor Onda e decodificadores própr
 
 A compatibilidade depende do codec dentro do arquivo, do aparelho e da compilação instalada. A extensão sozinha não garante que todo arquivo daquele tipo será reproduzido.
 
-### Personalize o som
+## Letras sincronizadas e busca online
 
-Use os estilos de equalização ou crie sua própria curva. O Onda Labs inclui recursos como reforço de graves, reverb, eco, chorus, slowed, efeitos retrô e ajustes de palco. As equalizações salvas podem ser renomeadas e incluídas no backup.
+Acompanhe a música **linha por linha** ou **palavra por palavra**, quando a letra incluir os tempos de cada palavra.
+
+- **Busca online:** com sua autorização, o Onda consulta **Better Lyrics** e **LRCLIB** usando as informações da música.
+- **Fontes locais:** arquivos **LRC e TTML** ao lado da faixa e letras incluídas nas informações do arquivo.
+- **Uso offline:** as letras encontradas podem ser guardadas no aparelho quando a opção de salvar offline está ligada.
+- **Você escolhe:** ative o acesso em **Ajustes › Rede e privacidade** e confira as fontes e a sincronização em **Ajustes › Letras**. A rede começa desligada.
+
+A disponibilidade da letra e a precisão dos tempos dependem da fonte. A busca de letras não oferece streaming de músicas: o áudio continua vindo da sua biblioteca local.
+
+[Saiba como usar as letras](docs/LETRAS.md) · [Dados usados na busca online](docs/PRIVACIDADE.md)
+
+## Onda Labs — seu jeito de ouvir
+
+Quatro áreas para ajustar o som: **Equalizador**, **Efeitos**, **Fone e palco** e **Reprodução**.
+
+| Equalizador de 10 bandas | Modo Pro de 32 bandas | Perfil do fone |
+| --- | --- | --- |
+| <img src="docs/imagens/labs/equalizador.webp" alt="Onda Labs com equalizador de 10 bandas e estilos de som" width="220"> | <img src="docs/imagens/labs/modo-pro.webp" alt="Modo Pro com curva desenhável e ajuste de 32 bandas" width="220"> | <img src="docs/imagens/labs/perfil-do-fone.webp" alt="Perfil do fone com referência JM-1 e controles de crossfeed" width="220"> |
+
+### Equalização do seu jeito
+
+Escolha um estilo ou ajuste as **10 bandas** manualmente. O **Modo Pro** oferece **32 bandas, de 20 Hz a 20 kHz**, desenho da curva e expansão em tela cheia. Salve suas equalizações para aplicar depois.
+
+### Efeitos e ambientes
+
+Experimente **Nightcore**, **Festa ao lado**, **Imersivo**, **slowed + reverb** e **surround 8D**. Ajuste eco, chorus, brilho, redução de sibilância (“Menos S”), graves e agudos. Os modos **Vinil**, **Fita cassete** e **Rádio AM** recriam características de sonoridades antigas; o volume noturno aproxima os trechos baixos e altos.
+
+### Fone, palco e reprodução
+
+Use o perfil do seu fone com referência **JM-1**, ajuste o crossfeed e a largura estéreo ou experimente o karaokê, que reduz a voz central em gravações compatíveis. Na área Reprodução ficam o fade de saída, pular silêncios e o Motor Onda.
 
 O **modo bit perfect** solicita uma saída compatível com DAC USB no Android 14 ou superior. Sua ativação depende do Android e do dispositivo de áudio; o selo do player indica quando o sistema confirma o modo. Nesse estado, os processamentos de áudio do app são suspensos para preservar o sinal.
 
-### Letras e conexão
-
-A reprodução da biblioteca local funciona sem internet. As letras podem vir de arquivos LRC/TTML, das informações da música ou, com sua autorização, de serviços online. O acesso à rede começa desligado. Veja [como a busca de letras usa os dados da música](docs/PRIVACIDADE.md).
+[Veja os nove prints e conheça os recursos do Onda Labs](docs/ONDA-LABS.md).
 
 ## Baixar e instalar
 

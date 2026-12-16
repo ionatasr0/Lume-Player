@@ -14,6 +14,14 @@ Referência inicial desta documentação: revisão `c805d1d` da `main`, com vers
 - Modo bit perfect com solicitação ao sistema em DAC USB compatível no Android 14 ou superior. A indicação depende da confirmação do sistema.
 - Suspensão dos processamentos do app enquanto o bit perfect estiver ativo.
 
+### Letras sincronizadas e busca online
+
+- Busca opcional no Better Lyrics e no LRCLIB com as informações da música.
+- Acompanhamento por linha e, quando a fonte oferece os tempos, palavra por palavra.
+- Fontes locais LRC/TTML e letras embutidas no arquivo de áudio.
+- Letras encontradas podem ser guardadas para uso offline.
+- Fontes e sincronização configuráveis, com acesso à rede controlado nos ajustes.
+
 ### Onda Labs
 
 - Organização em quatro partes: Equalizador, Efeitos, Fone e palco, Reprodução.
