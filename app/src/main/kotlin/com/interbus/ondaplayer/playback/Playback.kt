@@ -1,5 +1,7 @@
 package com.interbus.ondaplayer.playback
 
+import android.os.Looper
+import android.os.Handler
 import android.content.ComponentName
 import android.content.Context
 import android.os.Bundle
@@ -107,6 +109,40 @@ object Playback {
         now = null
     }
 
+    /**
+     * Logo depois de tirar algo da fila, o MediaController adivinha a nova fila SEM a ordem do
+     * aleatório: "A seguir" aparecia com poucas faixas e embaralhava de volta em seguida.
+     * Até o serviço responder, vale a ordem que já estava na tela, sem o que foi tirado.
+     */
+    private class Expected(val upcoming: List<String>, val current: String)
+
+    private var expected: Expected? = null
+    private val main = Handler(Looper.getMainLooper())
+    private val expire = Runnable { expected = null; refresh() }
+
+    private fun expectRemoval(removed: Set<Int>) {
+        val snapshot = now ?: return
+        if (!snapshot.shuffle || snapshot.index in removed) return
+        val current = snapshot.queue.getOrNull(snapshot.index)?.key ?: return
+        // Toques em sequência partem do que já se esperava, não de uma resposta pela metade.
+        val gone = removed.mapNotNullTo(HashSet()) { snapshot.queue.getOrNull(it)?.key }
+        val before = expected?.upcoming ?: snapshot.upcoming.map { snapshot.queue[it].key }
+        expected = Expected(before.filterNot { it in gone }, current)
+        main.removeCallbacks(expire)
+        main.postDelayed(expire, 1500)
+    }
+
+    private fun settledUpcoming(queue: List<QueueEntry>, index: Int, computed: List<Int>): List<Int> {
+        val wanted = expected ?: return computed
+        if (queue.getOrNull(index)?.key != wanted.current || computed.map { queue[it].key } == wanted.upcoming) {
+            expected = null
+            main.removeCallbacks(expire)
+            return computed
+        }
+        val byKey = queue.indices.associateBy { queue[it].key }
+        return wanted.upcoming.mapNotNull { byKey[it] }
+    }
+
     private fun refresh(timelineChanged: Boolean = true) {
         val c = controller ?: return
         if (c.mediaItemCount == 0) {
@@ -150,7 +186,7 @@ object Playback {
             repeatMode = c.repeatMode,
             queue = queue,
             index = c.currentMediaItemIndex,
-            upcoming = upcoming,
+            upcoming = settledUpcoming(queue, c.currentMediaItemIndex, upcoming),
         )
     }
 
@@ -217,12 +253,16 @@ object Playback {
     fun previous() { controller?.seekToPrevious() }
     fun seekTo(ms: Long) { controller?.seekTo(ms) }
     fun jumpTo(index: Int) { controller?.let { it.seekToDefaultPosition(index); it.play() } }
-    fun removeAt(index: Int) { controller?.removeMediaItem(index) }
+    fun removeAt(index: Int) {
+        expectRemoval(setOf(index))
+        controller?.removeMediaItem(index)
+    }
 
     /** Tira da fila tudo o que viria depois da atual. */
     fun clearUpcoming() {
         val c = controller ?: return
         val list = now?.upcoming ?: return
+        expectRemoval(list.toSet())
         list.sortedDescending().forEach { if (it < c.mediaItemCount) c.removeMediaItem(it) }
     }
 
@@ -304,6 +344,7 @@ object Playback {
     fun removeEverywhere(trackId: Long) {
         val c = controller ?: return
         val id = trackId.toString()
+        expectRemoval((0 until c.mediaItemCount).filterTo(HashSet()) { c.getMediaItemAt(it).mediaId == id })
         for (i in c.mediaItemCount - 1 downTo 0) if (c.getMediaItemAt(i).mediaId == id) c.removeMediaItem(i)
     }
 
