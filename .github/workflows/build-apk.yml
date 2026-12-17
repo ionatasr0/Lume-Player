@@ -8,7 +8,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
   group: apk-${{ github.ref }}
@@ -59,6 +59,9 @@ jobs:
           done
           ls -l "$dir"
 
+      - name: NDK e CMake do motor Lume
+        run: $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager 'ndk;27.0.12077973' 'cmake;3.22.1'
+
       # WMA: FFmpeg mínimo compilado do código-fonte com o NDK que já vem na máquina.
       - name: FFmpeg para WMA
         run: ANDROID_NDK_HOME="${ANDROID_NDK_LATEST_HOME:-$ANDROID_NDK_HOME}" tools/build-ffmpeg-wma.sh
@@ -82,32 +85,6 @@ jobs:
             Onda-novo-*.apk
           retention-days: 7
           if-no-files-found: error
-
-      # Rascunho privado de release em vez de artefato do Actions:
-      # artefatos gastam a cota de armazenamento da conta (500 MB/mês no plano grátis).
-      - name: Guardar o APK em rascunho privado de release
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          set -euo pipefail
-          sha="${GITHUB_SHA::7}"
-          tag="apk-onda-player-$sha"
-          apk="Onda-novo-$sha.apk"
-          sha256sum "$apk" > "$apk.sha256"
-          publish() {
-            if gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-              gh release upload "$tag" "$apk" "$apk.sha256" --repo "$GITHUB_REPOSITORY" --clobber
-            else
-              gh release create "$tag" "$apk" "$apk.sha256" \
-                --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --draft --prerelease \
-                --title "Onda Player · ${GITHUB_REF_NAME} · $sha" \
-                --notes "APK debug privado para teste (branch ${GITHUB_REF_NAME}). Rascunho: não é uma versão publicada."
-            fi
-          }
-          # O GitHub às vezes responde 500 ao criar release: tenta de novo.
-          for n in 1 2 3; do publish && exit 0; echo "tentativa $n falhou"; sleep $((n * 15)); done
-          echo "::warning title=Release::não consegui criar o rascunho; o APK está no artefato desta execução"
-          exit 0
 
   # Testes de unidade e lint, em paralelo com o APK. O resumo do lint sai no próprio log.
   verificar:

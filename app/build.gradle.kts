@@ -7,9 +7,18 @@ plugins {
 android {
     namespace = "com.interbus.ondaplayer"
     compileSdk = 36
+    ndkVersion = "27.0.12077973"
+    externalNativeBuild {
+        cmake {
+            path = file("src/main/cpp/lume/CMakeLists.txt")
+            version = "3.22.1"
+        }
+    }
 
     defaultConfig {
         applicationId = "com.interbus.ondaplayer"
+        ndk { abiFilters += listOf("arm64-v8a") }
+        externalNativeBuild { cmake { arguments += listOf("-DANDROID_STL=c++_static") } }
         minSdk = 26
         targetSdk = 36
         // versionCode igual ao da main: o APK desta branch instala por cima (mesmo applicationId e

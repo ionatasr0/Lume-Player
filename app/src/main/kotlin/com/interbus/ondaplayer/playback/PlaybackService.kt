@@ -20,6 +20,9 @@ import androidx.media3.common.Tracks
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
+import androidx.media3.extractor.DefaultExtractorsFactory
+import androidx.media3.extractor.ExtractorsFactory
+import androidx.media3.extractor.wav.WavExtractor
 import androidx.media3.exoplayer.source.ShuffleOrder
 import androidx.media3.session.CommandButton
 import androidx.media3.session.MediaSession
@@ -121,12 +124,15 @@ class PlaybackService : MediaSessionService() {
         UserStore.init(this)
         OutputRoute.init(this)
 
+        OndaEngine.enabled = OndaSettings.labs.value.engine
         val attributes = AudioAttributes.Builder()
             .setUsage(C.USAGE_MEDIA)
             .setContentType(C.AUDIO_CONTENT_TYPE_MUSIC)
             .build()
         player = ExoPlayer.Builder(this, OndaRenderersFactory(this))
-            .setMediaSourceFactory(DefaultMediaSourceFactory(OndaDataSource.Factory(this)))
+            .setMediaSourceFactory(DefaultMediaSourceFactory(LumeSource.Factory(this), ExtractorsFactory {
+                arrayOf(WavExtractor(), *DefaultExtractorsFactory().createExtractors().filterNot { it is WavExtractor }.toTypedArray())
+            }))
             .setAudioAttributes(attributes, true)
             .setHandleAudioBecomingNoisy(true)
             .setWakeMode(C.WAKE_MODE_LOCAL)
@@ -144,6 +150,15 @@ class PlaybackService : MediaSessionService() {
                 var cause: Throwable? = error
                 var fromEngine = false
                 while (cause != null) {
+                    if (cause is LumeReadFailure && !LumeRoutes.avoid(cause.sourceUri)) {
+                        LumeRoutes.reject(cause.sourceUri)
+                        val index = player.currentMediaItemIndex
+                        val position = player.currentPosition
+                        player.stop()
+                        if (index in 0 until player.mediaItemCount) player.seekTo(index, position)
+                        player.prepare()
+                        return
+                    }
                     if (cause is OndaFlacException) fromEngine = true
                     cause = cause.cause
                 }
@@ -157,6 +172,7 @@ class PlaybackService : MediaSessionService() {
             }
 
             override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
+                LumeRoutes.display(mediaItem?.localConfiguration?.uri)
                 gainFactor = 1f
                 applyVolume()
                 mediaItem?.mediaId?.toLongOrNull()?.let { UserStore.markPlayed(it) }
@@ -175,10 +191,14 @@ class PlaybackService : MediaSessionService() {
             }
 
             override fun onPlaybackStateChanged(playbackState: Int) {
-                if (playbackState == Player.STATE_READY) scheduleFxOutputChange()
+                if (playbackState == Player.STATE_READY) {
+                    LumeRoutes.display(player.currentMediaItem?.localConfiguration?.uri)
+                    scheduleFxOutputChange()
+                }
             }
 
             override fun onTracksChanged(tracks: Tracks) {
+                LumeRoutes.display(player.currentMediaItem?.localConfiguration?.uri)
                 gainFactor = ReplayGain.factor(tracks, OndaSettings.playback.value.normalize)
                 applyVolume()
             }
