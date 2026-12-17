@@ -1,54 +1,28 @@
-name: Publicar Onda 548
+name: Conferir Releases do Onda
 on:
   push:
     branches: [codex/release-onda-548]
 permissions:
-  actions: read
   contents: write
 concurrency: onda-release-548
 jobs:
-  release:
+  releases:
     runs-on: ubuntu-latest
-    timeout-minutes: 8
+    timeout-minutes: 10
     env:
       GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}
-      TARGET: 4c4717b15ec9c63ae7fa70559832b85fbb866fa4
-      TAG: onda-548-lume
-      APK: Onda-Player-548-Lume-arm64.apk
-      HASH: 3fa8905ab47cf992591f466506a66c533169a35569818b0574a8cbb8b29fb256
     steps:
-      - name: Verificar artefato da execução 548
+      - name: Conferir pré-lançamento e inventário
         run: |
           set -euo pipefail
-          gh api "repos/$GH_REPO/actions/runs/50136318430" | jq -e --arg sha "$TARGET" '.head_sha==$sha and .run_number==548 and .conclusion=="success"' >/dev/null
-          gh run download 50136318430 --name "Onda-APK-$TARGET" --dir artifact
-          cp artifact/Onda-novo-4c4717b.apk "$APK"
-          echo "$HASH  $APK" > "$APK.sha256"
-          sha256sum -c "$APK.sha256"
-      - name: Publicar somente o APK verificado como pré-lançamento
-        run: |
-          set -euo pipefail
+          test "$GH_REPO" = ionatasr0/Onda-Player
           api="repos/$GH_REPO/releases"
-          gh api --paginate "$api?per_page=100" | jq -s 'add // []' > releases.json
-          existing=$(jq -r --arg t "$TAG" --arg h "sha256:$HASH" --arg a "$APK" '[.[] | select(.tag_name==$t or any(.assets[]?; .digest==$h or .name==$a))] | .[0].id // empty' releases.json)
-          if [[ -n "$existing" ]]; then
-            echo "EXISTING=$existing"
-            gh api "$api/$existing" --jq '{tag_name,html_url,draft,prerelease,target_commitish,assets:[.assets[]|{name,digest}]}'
-            exit 0
-          fi
-          cat > notes.md <<'NOTES'
-          Versão de teste para Android 8 ou superior em aparelhos ARM64. Integra o núcleo Lume 0.3.1 ao Onda Player da build #542, mantendo a interface, a fila e os efeitos do Onda Labs.
-
-          - Decodificação local pelo Lume com o motor do Labs ativado. O caminho anterior continua disponível para arquivos incompatíveis.
-          - Suporte experimental a WMA Lossless estéreo de 16 bits em perfis específicos.
-          - O aplicativo mantém a assinatura de teste da #542. Esta versão ainda precisa de validação em aparelhos reais.
-
-          Baixe o APK em Assets. O arquivo .sha256 permite conferir a integridade do download.
-          NOTES
-          gh release create "$TAG" --target "$TARGET" --title "Onda Player 2.0.2 · Build 548 · Motor Lume" --notes-file notes.md --prerelease --draft "$APK" "$APK.sha256"
-          id=$(gh api "$api?per_page=100" | jq -er --arg t "$TAG" '.[]|select(.tag_name==$t and .draft and .prerelease)|.id')
-          gh api "$api/$id" | jq -e --arg h "sha256:$HASH" --arg a "$APK" --arg s "$TARGET" '.target_commitish==$s and (.assets|length)==2 and any(.assets[];.name==$a and .digest==$h and .state=="uploaded")' >/dev/null
-          gh api -X PATCH "$api/$id" -F draft=false -F prerelease=true -f make_latest=false --jq '{html_url,prerelease,draft}'
-          gh api "$api/tags/$TAG" | jq -e --arg h "sha256:$HASH" '.prerelease and (.draft|not) and any(.assets[];.digest==$h)'
-          gh api "repos/$GH_REPO/commits/$TAG" --jq .sha | grep -Fx "$TARGET"
+          keep=486911456
+          check() {
+            gh api "$api/$keep" | jq -e '.tag_name=="onda-548-lume" and .prerelease and (.draft|not) and any(.assets[]; .name=="Onda-Player-548-Lume-arm64.apk" and .state=="uploaded" and .digest=="sha256:3fa8905ab47cf992591f466506a66c533169a35569818b0574a8cbb8b29fb256")' >/dev/null
+          }
+          check
+          gh api "repos/$GH_REPO/commits/onda-548-lume" --jq .sha | grep -Fx 4c4717b15ec9c63ae7fa70559832b85fbb866fa4
+          gh api --paginate "$api?per_page=100" --jq '.[]|[.id,.draft,.prerelease,(.assets|length)]|@tsv' | tee ids
+          grep -q "^$keep[[:space:]]" ids
