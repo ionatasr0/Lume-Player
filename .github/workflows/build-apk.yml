@@ -1,4 +1,4 @@
-name: Conferir Releases do Onda
+name: Manter somente o pré-lançamento 548
 on:
   push:
     branches: [codex/release-onda-548]
@@ -26,3 +26,20 @@ jobs:
           gh api "repos/$GH_REPO/commits/onda-548-lume" --jq .sha | grep -Fx 4c4717b15ec9c63ae7fa70559832b85fbb866fa4
           gh api --paginate "$api?per_page=100" --jq '.[]|[.id,.draft,.prerelease,(.assets|length)]|@tsv' | tee ids
           grep -q "^$keep[[:space:]]" ids
+      - name: Remover apenas os 30 Releases identificados no inventário
+        if: github.event.before == '43c3c07488f36bec71d60b6961d3465ce6f33128'
+        run: |
+          set -euo pipefail
+          api="repos/$GH_REPO/releases"
+          keep=486911456
+          for id in 485765216 485790444 485777918 486728405 485133512 484240220 485127673 484253424 484266090 485441690 484633005 482653680 482584632 483547584 483395916 482662204 482657600 483389093 482628537 482668326 483690972 483680669 483574888 483184355 482673757 483629315 444284186 444624217 444600112 437539972; do
+            test "$id" != "$keep"
+            grep -q "^$id[[:space:]]" ids || continue
+            gh api -X DELETE "$api/$id" --silent
+            echo "REMOVED=$id"
+            sleep 1
+          done
+      - name: Verificar lista final
+        run: |
+          set -euo pipefail
+          gh api --paginate "repos/$GH_REPO/releases?per_page=100" | jq -se 'add | map({id,html_url,draft,prerelease,assets:(.assets|length)}) | . as $list | if (length==1 and .[0].id==486911456 and .[0].draft==false and .[0].prerelease and .[0].assets==2) then $list else error("Verificar inventário") end'
