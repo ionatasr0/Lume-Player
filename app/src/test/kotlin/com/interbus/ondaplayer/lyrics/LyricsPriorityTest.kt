@@ -98,4 +98,16 @@ class LyricsPriorityTest {
         assertNull(Deadline.run<Lyrics>(pool, 2_000, block = { error("sem rede") }))
         pool.shutdown()
     }
+
+    @Test fun lrcEscolhidoPassaEBinarioNao() {
+        assertTrue(LyricsPriority.looksLikeText("[ti:Na Sombra de uma Árvore]\n[ar:Hyldon]\n[00:22.86]Na sombra de uma árvore\n"))
+        assertTrue(LyricsPriority.looksLikeText("Na sombra de uma árvore\r\n\tsó texto"))
+        val png = String(byteArrayOf(0x89.toByte(), 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0, 0, 0, 0x0D), Charsets.ISO_8859_1)
+        assertFalse(LyricsPriority.looksLikeText(png))
+        assertFalse(LyricsPriority.looksLikeText("\uFFFD\uFFFD\uFFFDabc"))
+    }
+
+    @Test fun arquivoEscolhidoTemOrigemPropria() {
+        assertEquals("Arquivo escolhido", LyricsOrigin.Chosen.label)
+    }
 }

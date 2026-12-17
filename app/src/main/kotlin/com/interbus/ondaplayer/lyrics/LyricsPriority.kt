@@ -23,6 +23,13 @@ internal object LyricsPriority {
             else -> o
         }
     }
+
+    /** Imagem, áudio ou outro binário escolhido por engano não vira "letra". */
+    fun looksLikeText(text: String): Boolean {
+        if ('\u0000' in text) return false
+        val bad = text.count { it == '\uFFFD' || (it < ' ' && it != '\n' && it != '\r' && it != '\t') }
+        return bad * 50 <= text.length
+    }
 }
 
 /** Espera uma tarefa por um tempo; se passar, segue sem ela e recebe o resultado depois. */

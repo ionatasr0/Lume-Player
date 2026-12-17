@@ -34,7 +34,11 @@ Se a busca passar do prazo, a letra do arquivo aparece na hora e a online entra 
 
 Quem escolheu **só letras do aparelho** (fonte online desligada) continua sem nenhuma consulta à internet. O arquivo de áudio e os arquivos LRC/TTML nunca são alterados: o que vem da internet fica guardado à parte, dentro do app.
 
-A tela de letras mostra a origem da letra em exibição: **Online** ou **Arquivo**.
+A tela de letras mostra a origem da letra em exibição: **Online**, **Arquivo** ou **Arquivo escolhido**.
+
+## Escolher um arquivo .lrc para uma música
+
+Toque no selo de origem, no canto da tela de letras, e escolha **Escolher arquivo .lrc…**. Vale qualquer .lrc, .ttml ou texto do aparelho, em qualquer pasta. A partir daí essa música usa sempre esse arquivo, mesmo com internet. Para voltar à busca automática, toque no selo e escolha **Voltar à letra automática**. O arquivo escolhido só é lido, nunca alterado.
 
 Na busca online, o Onda prioriza a sincronização por palavra do Better Lyrics quando disponível e usa o LRCLIB como alternativa para letras por linha ou texto. Se nenhuma fonte oferecer tempos por palavra, uma letra por linha ainda pode ser usada.
 

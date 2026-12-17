@@ -112,11 +112,40 @@ object LyricsRepository {
         return dir.listFiles()?.count { it.extension == "lrc" || it.extension == "txt" || it.extension == "ttml" } ?: 0
     }
 
-    fun setManual(context: Context, trackId: Long, uri: Uri) {
+    /**
+     * Usa este arquivo (.lrc, .ttml ou texto) como a letra da música, acima da online e das outras.
+     * Só lê o arquivo, nunca altera. Devolve false (e não guarda nada) se não for uma letra.
+     */
+    suspend fun setManual(context: Context, trackId: Long, uri: Uri): Boolean = withContext(Dispatchers.IO) {
         init(context)
+        val ok = readText(context, uri)?.takeIf { LyricsPriority.looksLikeText(it) }?.let { parseAny(it, "Arquivo escolhido") }?.isEmpty == false
+        if (!ok) return@withContext false
         runCatching { context.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) }
+        val old = prefs.getString("manual_$trackId", null)
         prefs.edit().putString("manual_$trackId", uri.toString()).apply()
+        old?.takeIf { it != uri.toString() }?.let { releaseIfUnused(context, it) }
         forget(trackId)
+        true
+    }
+
+    fun hasManual(context: Context, trackId: Long): Boolean {
+        init(context)
+        return prefs.contains("manual_$trackId")
+    }
+
+    /** Volta à escolha automática (online, cópia salva, arquivo da música). */
+    fun clearManual(context: Context, trackId: Long) {
+        init(context)
+        val old = prefs.getString("manual_$trackId", null) ?: return
+        prefs.edit().remove("manual_$trackId").apply()
+        releaseIfUnused(context, old)
+        forget(trackId)
+    }
+
+    /** Devolve a permissão de leitura do arquivo se nenhuma outra música usa ele. */
+    private fun releaseIfUnused(context: Context, uri: String) {
+        if (prefs.all.any { (k, v) -> k.startsWith("manual_") && v == uri }) return
+        runCatching { context.contentResolver.releasePersistableUriPermission(Uri.parse(uri), Intent.FLAG_GRANT_READ_URI_PERMISSION) }
     }
 
     fun grantFolder(context: Context, tree: Uri) {
@@ -136,7 +165,9 @@ object LyricsRepository {
     private fun find(context: Context, track: Track, key: String, onRetryable: () -> Unit): Lyrics? {
         val cfg = OndaSettings.lyrics.value
         prefs.getString("manual_${track.id}", null)?.let { s ->
-            readText(context, Uri.parse(s))?.let { text -> parseAny(text, "Arquivo escolhido")?.let { return it } }
+            readText(context, Uri.parse(s))?.let { text ->
+                parseAny(text, "Arquivo escolhido")?.takeIf { !it.isEmpty }?.let { return it.copy(origin = LyricsOrigin.Chosen) }
+            }
         }
         val local by lazy { findLocal(context, track, cfg) }
         if (!cfg.useOnline) return local

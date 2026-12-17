@@ -81,6 +81,7 @@ import com.interbus.ondaplayer.lyrics.LyricsOrigin
 import com.interbus.ondaplayer.lyrics.LyricsRepository
 import com.interbus.ondaplayer.playback.Playback
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 /**
  * Letras no player. Sincronizadas acompanham a música (palavra por palavra quando a letra
@@ -113,10 +114,16 @@ fun LyricsPanel(track: Track?, isPlaying: Boolean, modifier: Modifier = Modifier
         }
     }
 
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    // Letra escolhida à mão para esta música (vale acima da online e do arquivo da música).
+    val hasManual = remember(track?.id, reload) { track != null && LyricsRepository.hasManual(context, track.id) }
     val pickFile = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        if (uri != null && track != null) {
-            LyricsRepository.setManual(context, track.id, uri)
-            reload++
+        if (uri != null && track != null) scope.launch {
+            if (LyricsRepository.setManual(context, track.id, uri)) {
+                reload++
+            } else {
+                android.widget.Toast.makeText(context, "Esse arquivo não parece uma letra (.lrc, .ttml ou texto)", android.widget.Toast.LENGTH_LONG).show()
+            }
         }
     }
     val pickFolder = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
@@ -170,22 +177,42 @@ fun LyricsPanel(track: Track?, isPlaying: Boolean, modifier: Modifier = Modifier
                 Text(l.source, style = PlayerType.Tiny.copy(color = PlayerInk.on(0.6f)), modifier = Modifier.padding(top = 20.dp))
             }
         }
-        if (l != null) OriginBadge(l.origin, Modifier.align(Alignment.TopEnd).padding(top = 4.dp, end = 4.dp))
+        if (l != null) OriginBadge(
+            origin = l.origin,
+            onPickFile = { pickFile.launch(arrayOf("*/*")) },
+            onClearFile = if (hasManual && track != null) {
+                { LyricsRepository.clearManual(context, track.id); reload++ }
+            } else null,
+            modifier = Modifier.align(Alignment.TopEnd).padding(top = 4.dp, end = 4.dp),
+        )
     }
 }
 
-/** "Online" ou "Arquivo": de onde veio a letra que está na tela. */
+/**
+ * "Online", "Arquivo" ou "Arquivo escolhido": de onde veio a letra que está na tela.
+ * Tocar abre o menu para escolher um .lrc para esta música (ou voltar ao automático).
+ */
 @Composable
-private fun OriginBadge(origin: LyricsOrigin, modifier: Modifier = Modifier) {
-    Text(
-        origin.label,
-        style = PlayerType.Tiny.copy(color = PlayerInk.on(0.75f)),
-        modifier = modifier
-            .clip(RoundedCornerShape(50))
-            .background(DarkColors.Text.copy(alpha = 0.10f))
-            .semantics { contentDescription = "Letra: ${origin.label}" }
-            .padding(horizontal = 10.dp, vertical = 4.dp),
-    )
+private fun OriginBadge(origin: LyricsOrigin, onPickFile: () -> Unit, onClearFile: (() -> Unit)?, modifier: Modifier = Modifier) {
+    var open by remember { mutableStateOf(false) }
+    Box(modifier) {
+        Text(
+            "${origin.label} ▾",
+            style = PlayerType.Tiny.copy(color = PlayerInk.on(0.75f)),
+            modifier = Modifier
+                .clip(RoundedCornerShape(50))
+                .background(DarkColors.Text.copy(alpha = 0.10f))
+                .clickable(onClickLabel = "Escolher a letra") { open = true }
+                .semantics { contentDescription = "Letra: ${origin.label}. Tocar para escolher um arquivo .lrc" }
+                .padding(horizontal = 10.dp, vertical = 4.dp),
+        )
+        OndaMenu(open, { open = false }, MenuLook.player) {
+            OndaMenuItem("Escolher arquivo .lrc…", null, { open = false; onPickFile() })
+            if (onClearFile != null) {
+                OndaMenuItem("Voltar à letra automática", null, { open = false; onClearFile() })
+            }
+        }
+    }
 }
 
 @Composable

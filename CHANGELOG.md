@@ -22,6 +22,7 @@ Referência inicial desta documentação: revisão `c805d1d` da `main`, com vers
 - Letras encontradas podem ser guardadas para uso offline.
 - Fontes e sincronização configuráveis, com acesso à rede controlado nos ajustes.
 - Com internet, a letra online tem prioridade sobre a do arquivo; sem internet, com erro, sem resultado ou após ~4 s, vale a cópia online salva e depois a do arquivo. A tela de letras indica a origem (Online ou Arquivo).
+- Escolha de um arquivo .lrc/.ttml para qualquer música direto da tela de letras (tocando no selo de origem), com opção de voltar à letra automática.
 
 ### Onda Labs
 
