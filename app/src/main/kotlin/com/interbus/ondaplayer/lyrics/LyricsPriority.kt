@@ -32,6 +32,36 @@ internal object LyricsPriority {
     }
 }
 
+/** Qual letra a pessoa quer para uma música (menu do selo, na tela de letras). */
+enum class LyricsChoice(val label: String) {
+    /** Online primeiro, depois a cópia salva, depois a da faixa. O padrão. */
+    Auto("Letra automática"),
+    /** A que já vem com a faixa: embutida ou .lrc/.ttml ao lado dela. */
+    Track("Da faixa"),
+    /** O arquivo que a pessoa escolheu. */
+    Chosen("Arquivo escolhido"),
+}
+
+/** Passo do ajuste de sincronia. */
+const val LYRICS_SHIFT_STEP_MS = 500L
+
+/**
+ * Desloca todos os tempos da letra. Negativo = a letra aparece antes (adiantar);
+ * positivo = depois (atrasar). Tempos "não informados" (-1) ficam como estão.
+ */
+fun Lyrics.shifted(ms: Long): Lyrics {
+    if (ms == 0L || synced.isEmpty()) return this
+    fun t(v: Long) = if (v < 0) v else (v + ms).coerceAtLeast(0)
+    fun w(list: List<LyricWord>) = list.map { it.copy(timeMs = t(it.timeMs), endMs = t(it.endMs)) }
+    return copy(synced = synced.map { it.copy(timeMs = t(it.timeMs), endMs = t(it.endMs), words = w(it.words), background = w(it.background)) })
+}
+
+/** "+0,5 s", "−1,0 s", "0 s". */
+fun shiftLabel(ms: Long): String = when {
+    ms == 0L -> "0 s"
+    else -> (if (ms > 0) "+" else "−") + "%d,%d s".format(kotlin.math.abs(ms) / 1000, kotlin.math.abs(ms) % 1000 / 100)
+}
+
 /** Espera uma tarefa por um tempo; se passar, segue sem ela e recebe o resultado depois. */
 internal object Deadline {
     /**

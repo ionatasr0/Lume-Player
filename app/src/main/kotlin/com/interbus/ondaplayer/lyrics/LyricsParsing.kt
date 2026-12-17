@@ -21,7 +21,7 @@ data class LyricLine(
 
 /** De onde veio a letra que está na tela (mostrado no painel de letras). */
 enum class LyricsOrigin(val label: String) {
-    Online("Online"),
+    Online("Letra automática"),
     File("Arquivo"),
     /** Arquivo .lrc/.ttml que a pessoa escolheu para esta música: vale acima de tudo. */
     Chosen("Arquivo escolhido"),

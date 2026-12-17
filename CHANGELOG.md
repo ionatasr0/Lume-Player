@@ -21,8 +21,9 @@ Referência inicial desta documentação: revisão `c805d1d` da `main`, com vers
 - Fontes locais LRC/TTML e letras embutidas no arquivo de áudio.
 - Letras encontradas podem ser guardadas para uso offline.
 - Fontes e sincronização configuráveis, com acesso à rede controlado nos ajustes.
-- Com internet, a letra online tem prioridade sobre a do arquivo; sem internet, com erro, sem resultado ou após ~4 s, vale a cópia online salva e depois a do arquivo. A tela de letras indica a origem (Online ou Arquivo).
-- Escolha de um arquivo .lrc/.ttml para qualquer música direto da tela de letras (tocando no selo de origem), com opção de voltar à letra automática.
+- Com internet, a letra online tem prioridade sobre a do arquivo; sem internet, com erro, sem resultado ou após ~4 s, vale a cópia online salva e depois a do arquivo. A tela de letras indica a origem.
+- Menu da tela de letras, por música: escolher entre Letra automática, Da faixa e Arquivo escolhido; escolher um .lrc/.ttml do aparelho; ajustar a sincronia em passos de 0,5 s.
+- A letra da internet aparece como “Letra automática”, com um selo pequeno no fim da letra.
 
 ### Onda Labs
 

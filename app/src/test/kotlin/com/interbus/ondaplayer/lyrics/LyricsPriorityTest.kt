@@ -22,7 +22,7 @@ class LyricsPriorityTest {
     @Test fun comInternetALetraOnlineGanhaDaEmbutida() {
         val l = LyricsPriority.choose(onlineSynced, { embeddedPlain }, rank)!!
         assertEquals(LyricsOrigin.Online, l.origin)
-        assertEquals("Online", l.origin.label)
+        assertEquals("Letra automática", l.origin.label)
         assertTrue(l.isSynced)
     }
 
@@ -109,5 +109,31 @@ class LyricsPriorityTest {
 
     @Test fun arquivoEscolhidoTemOrigemPropria() {
         assertEquals("Arquivo escolhido", LyricsOrigin.Chosen.label)
+    }
+
+    @Test fun sincroniaDeslocaLinhasPalavrasEVozDeFundo() {
+        val word = LrcParser.parse("[00:12.40]<00:12.40>Na <00:12.90>sombra", "x")
+        val cedo = word.shifted(-LYRICS_SHIFT_STEP_MS)
+        assertEquals(11_900L, cedo.synced.first().timeMs)
+        assertEquals(listOf(11_900L, 12_400L), cedo.synced.first().words.map { it.timeMs })
+        val tarde = word.shifted(1_000)
+        assertEquals(13_400L, tarde.synced.first().timeMs)
+        // Ida e volta dá no mesmo.
+        assertEquals(word.synced, word.shifted(-500).shifted(500).synced)
+        // Tempo "não informado" (-1) continua -1; nunca fica negativo.
+        assertEquals(-1L, cedo.synced.first().endMs)
+        assertEquals(0L, LrcParser.parse("[00:00.20]oi", "x").shifted(-500).synced.first().timeMs)
+        // Texto parado não muda.
+        assertEquals(embeddedPlain, embeddedPlain.shifted(500))
+    }
+
+    @Test fun rotuloDaSincronia() {
+        assertEquals("0 s", shiftLabel(0))
+        assertEquals("+0,5 s", shiftLabel(500))
+        assertEquals("−1,5 s", shiftLabel(-1_500))
+    }
+
+    @Test fun opcoesDoMenu() {
+        assertEquals(listOf("Letra automática", "Da faixa", "Arquivo escolhido"), LyricsChoice.entries.map { it.label })
     }
 }

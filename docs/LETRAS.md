@@ -34,21 +34,15 @@ Se a busca passar do prazo, a letra do arquivo aparece na hora e a online entra 
 
 Quem escolheu **só letras do aparelho** (fonte online desligada) continua sem nenhuma consulta à internet. O arquivo de áudio e os arquivos LRC/TTML nunca são alterados: o que vem da internet fica guardado à parte, dentro do app.
 
-A tela de letras mostra a origem da letra em exibição: **Online**, **Arquivo** ou **Arquivo escolhido**.
+A tela de letras mostra a origem da letra em exibição. Letra da faixa ou arquivo escolhido: selo no canto de cima (**Arquivo** ou **Arquivo escolhido**). Letra da internet: selo pequeno no fim da letra, **Letra automática** e a fonte.
 
-## Escolher um arquivo .lrc para uma música
+## Escolher qual letra usar
 
-Toque no selo de origem, no canto da tela de letras, e escolha **Escolher arquivo .lrc…**. Vale qualquer .lrc, .ttml ou texto do aparelho, em qualquer pasta. A partir daí essa música usa sempre esse arquivo, mesmo com internet. Para voltar à busca automática, toque no selo e escolha **Voltar à letra automática**. O arquivo escolhido só é lido, nunca alterado.
+Toque no selo do canto da tela de letras (ou no **⋯**, quando a letra é automática):
 
-Na busca online, o Onda prioriza a sincronização por palavra do Better Lyrics quando disponível e usa o LRCLIB como alternativa para letras por linha ou texto. Se nenhuma fonte oferecer tempos por palavra, uma letra por linha ainda pode ser usada.
-
-As consultas usam título, artista e, quando disponíveis, álbum e duração. O app não envia o arquivo de áudio para buscar letras. Veja [Privacidade](PRIVACIDADE.md).
-
-## Letras para ouvir offline
-
-Com a opção de salvar offline ligada, as letras encontradas podem ficar guardadas no aparelho. Assim, uma letra já salva pode continuar disponível mesmo depois de desligar o acesso à rede.
-
-Uma faixa ainda sem letra salva precisa de uma fonte local ou de uma consulta online para obter o texto.
+- **Qual letra:** **Letra automática** (a ordem acima, com a internet primeiro), **Da faixa** (a embutida ou o .lrc/.ttml ao lado da música) ou **Arquivo escolhido**. A escolha vale só para aquela música. Se a escolhida não existir mais, o Onda volta para a automática.
+- **Escolher arquivo .lrc…:** qualquer .lrc, .ttml ou texto do aparelho, em qualquer pasta. Ele passa a ser usado nessa música. **Remover arquivo escolhido** desfaz. O arquivo só é lido, nunca alterado.
+- **Sincronia:** se a letra estiver adiantada ou atrasada, toque em **Mais cedo** ou **Mais tarde** (0,5 s por toque) até acertar. **Zerar sincronia** volta ao original. O ajuste vale só para aquela música, também no widget.
 
 ## Se a letra não aparecer ou estiver fora do tempo
 

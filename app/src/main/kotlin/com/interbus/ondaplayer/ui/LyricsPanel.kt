@@ -77,7 +77,10 @@ import com.interbus.ondaplayer.data.Connectivity
 import com.interbus.ondaplayer.data.OndaSettings
 import com.interbus.ondaplayer.data.Track
 import com.interbus.ondaplayer.lyrics.Lyrics
+import com.interbus.ondaplayer.lyrics.LYRICS_SHIFT_STEP_MS
+import com.interbus.ondaplayer.lyrics.LyricsChoice
 import com.interbus.ondaplayer.lyrics.LyricsOrigin
+import com.interbus.ondaplayer.lyrics.shiftLabel
 import com.interbus.ondaplayer.lyrics.LyricsRepository
 import com.interbus.ondaplayer.playback.Playback
 import kotlinx.coroutines.delay
@@ -117,6 +120,8 @@ fun LyricsPanel(track: Track?, isPlaying: Boolean, modifier: Modifier = Modifier
     val scope = androidx.compose.runtime.rememberCoroutineScope()
     // Letra escolhida à mão para esta música (vale acima da online e do arquivo da música).
     val hasManual = remember(track?.id, reload) { track != null && LyricsRepository.hasManual(context, track.id) }
+    val choice = remember(track?.id, reload) { track?.let { LyricsRepository.choice(context, it.id) } ?: LyricsChoice.Auto }
+    val shift = remember(track?.id, reload) { track?.let { LyricsRepository.shift(it.id) } ?: 0L }
     val pickFile = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null && track != null) scope.launch {
             if (LyricsRepository.setManual(context, track.id, uri)) {
@@ -164,7 +169,10 @@ fun LyricsPanel(track: Track?, isPlaying: Boolean, modifier: Modifier = Modifier
                 onPickFile = { pickFile.launch(arrayOf("*/*")) },
                 onPickFolder = { pickFolder.launch(null) },
             )
-            l.isSynced && cfg.synced -> SyncedLyrics(l, isPlaying, cfg, Modifier.fillMaxSize())
+            l.isSynced && cfg.synced -> SyncedLyrics(l, isPlaying, cfg, Modifier.fillMaxSize()) {
+                // Letra automática: selinho miúdo no fim. As do arquivo já têm o selo no topo.
+                if (l.origin == LyricsOrigin.Online) SourceFooter(l, Modifier.padding(top = 24.dp))
+            }
             else -> Column(Modifier.fillMaxSize().fadeEdges().verticalScroll(rememberScrollState()).padding(vertical = 40.dp)) {
                 Text(
                     l.plain,
@@ -174,49 +182,101 @@ fun LyricsPanel(track: Track?, isPlaying: Boolean, modifier: Modifier = Modifier
                         color = DarkColors.Text.copy(alpha = 0.92f),
                     ),
                 )
-                Text(l.source, style = PlayerType.Tiny.copy(color = PlayerInk.on(0.6f)), modifier = Modifier.padding(top = 20.dp))
+                SourceFooter(l, Modifier.padding(top = 20.dp))
             }
         }
-        if (l != null) OriginBadge(
+        if (l != null && track != null) LyricsMenu(
             origin = l.origin,
+            canShift = l.isSynced && cfg.synced,
+            choice = choice,
+            hasManual = hasManual,
+            shift = shift,
+            hasTrackLyrics = { LyricsRepository.hasTrackLyrics(context, track) },
+            onChoice = { c -> LyricsRepository.setChoice(context, track.id, c); reload++ },
             onPickFile = { pickFile.launch(arrayOf("*/*")) },
-            onClearFile = if (hasManual && track != null) {
-                { LyricsRepository.clearManual(context, track.id); reload++ }
-            } else null,
+            onClearFile = { LyricsRepository.clearManual(context, track.id); reload++ },
+            onShift = { ms -> LyricsRepository.setShift(context, track.id, ms); reload++ },
             modifier = Modifier.align(Alignment.TopEnd).padding(top = 4.dp, end = 4.dp),
         )
     }
 }
 
+/** Crédito no fim da letra. Letra automática: bem pequeno, "Letra automática · LRCLIB (online)". */
+@Composable
+private fun SourceFooter(l: Lyrics, modifier: Modifier = Modifier) {
+    val online = l.origin == LyricsOrigin.Online
+    Text(
+        if (online) "${l.origin.label} · ${l.source}" else l.source,
+        style = PlayerType.Tiny.copy(
+            color = PlayerInk.on(if (online) 0.45f else 0.6f),
+            fontSize = PlayerType.Tiny.fontSize * (if (online) 0.85f else 1f),
+        ),
+        modifier = modifier,
+    )
+}
+
 /**
- * "Online", "Arquivo" ou "Arquivo escolhido": de onde veio a letra que está na tela.
- * Tocar abre o menu para escolher um .lrc para esta música (ou voltar ao automático).
+ * Canto da tela de letras. Da faixa / arquivo escolhido: selo com a origem. Letra automática:
+ * só um "⋯" discreto (o selo dela fica no fim da letra). Tocar abre o menu: qual letra usar,
+ * escolher um .lrc e ajustar a sincronia.
  */
 @Composable
-private fun OriginBadge(origin: LyricsOrigin, onPickFile: () -> Unit, onClearFile: (() -> Unit)?, modifier: Modifier = Modifier) {
+private fun LyricsMenu(
+    origin: LyricsOrigin,
+    canShift: Boolean,
+    choice: LyricsChoice,
+    hasManual: Boolean,
+    shift: Long,
+    hasTrackLyrics: suspend () -> Boolean,
+    onChoice: (LyricsChoice) -> Unit,
+    onPickFile: () -> Unit,
+    onClearFile: () -> Unit,
+    onShift: (Long) -> Unit,
+    modifier: Modifier = Modifier,
+) {
     var open by remember { mutableStateOf(false) }
+    var hasTrack by remember { mutableStateOf(choice == LyricsChoice.Track) }
+    LaunchedEffect(open) { if (open) hasTrack = hasTrackLyrics() }
+    val online = origin == LyricsOrigin.Online
     Box(modifier) {
         Text(
-            "${origin.label} ▾",
-            style = PlayerType.Tiny.copy(color = PlayerInk.on(0.75f)),
+            if (online) "⋯" else "${origin.label} ▾",
+            style = PlayerType.Tiny.copy(color = PlayerInk.on(if (online) 0.6f else 0.75f)),
             modifier = Modifier
                 .clip(RoundedCornerShape(50))
-                .background(DarkColors.Text.copy(alpha = 0.10f))
-                .clickable(onClickLabel = "Escolher a letra") { open = true }
-                .semantics { contentDescription = "Letra: ${origin.label}. Tocar para escolher um arquivo .lrc" }
+                .background(DarkColors.Text.copy(alpha = if (online) 0.06f else 0.10f))
+                .clickable(onClickLabel = "Opções da letra") { open = true }
+                .semantics { contentDescription = "Letra: ${origin.label}. Tocar para escolher a letra ou ajustar a sincronia" }
                 .padding(horizontal = 10.dp, vertical = 4.dp),
         )
         OndaMenu(open, { open = false }, MenuLook.player) {
+            OndaMenuLabel("Qual letra")
+            val options = buildList {
+                add(LyricsChoice.Auto)
+                if (hasTrack) add(LyricsChoice.Track)
+                if (hasManual) add(LyricsChoice.Chosen)
+            }
+            OndaMenuChoices(options.map { it.label }, options.indexOf(choice)) { i ->
+                open = false
+                if (options[i] != choice) onChoice(options[i])
+            }
             OndaMenuItem("Escolher arquivo .lrc…", null, { open = false; onPickFile() })
-            if (onClearFile != null) {
-                OndaMenuItem("Voltar à letra automática", null, { open = false; onClearFile() })
+            if (hasManual) OndaMenuItem("Remover arquivo escolhido", null, { open = false; onClearFile() }, danger = true)
+            if (canShift) {
+                OndaMenuDivider()
+                OndaMenuLabel("Sincronia · ${shiftLabel(shift)}")
+                // Fica aberto: dá para tocar várias vezes até acertar.
+                OndaMenuSegments(listOf("Mais cedo", "Mais tarde"), -1) { i ->
+                    onShift(shift + if (i == 0) -LYRICS_SHIFT_STEP_MS else LYRICS_SHIFT_STEP_MS)
+                }
+                if (shift != 0L) OndaMenuItem("Zerar sincronia", null, { onShift(0L) })
             }
         }
     }
 }
 
 @Composable
-private fun SyncedLyrics(l: Lyrics, isPlaying: Boolean, cfg: LyricsConfig, modifier: Modifier) {
+private fun SyncedLyrics(l: Lyrics, isPlaying: Boolean, cfg: LyricsConfig, modifier: Modifier, footer: @Composable () -> Unit = {}) {
     val wordMode = cfg.wordByWord && l.hasWordTiming
     // Palavra por palavra ou numa pausa: relógio a cada quadro (preenchimento liso). Senão, a cada 120 ms.
     var inPause by remember(l) { mutableStateOf(false) }
@@ -328,6 +388,7 @@ private fun SyncedLyrics(l: Lyrics, isPlaying: Boolean, cfg: LyricsConfig, modif
                     }
                 }
             }
+            item(key = "fim") { footer() }
         }
     }
 }

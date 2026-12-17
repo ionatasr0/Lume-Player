@@ -82,6 +82,7 @@ object LyricsRepository {
         }
         var retryable = false
         val found = runCatching { find(context, track, k) { retryable = true } }.getOrNull()?.takeIf { !it.isEmpty }
+            ?.shifted(shift(track.id))
         when {
             found != null -> if (!retryable) cache.put(k, found)
             // Sem internet agora: não marca como "sem letra", tenta de novo na próxima vez.
@@ -122,7 +123,7 @@ object LyricsRepository {
         if (!ok) return@withContext false
         runCatching { context.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) }
         val old = prefs.getString("manual_$trackId", null)
-        prefs.edit().putString("manual_$trackId", uri.toString()).apply()
+        prefs.edit().putString("manual_$trackId", uri.toString()).putString("choice_$trackId", LyricsChoice.Chosen.name).apply()
         old?.takeIf { it != uri.toString() }?.let { releaseIfUnused(context, it) }
         forget(trackId)
         true
@@ -133,12 +134,45 @@ object LyricsRepository {
         return prefs.contains("manual_$trackId")
     }
 
-    /** Volta à escolha automática (online, cópia salva, arquivo da música). */
+    /** Tira o arquivo escolhido desta música (e volta à letra automática se ele estava em uso). */
     fun clearManual(context: Context, trackId: Long) {
         init(context)
         val old = prefs.getString("manual_$trackId", null) ?: return
-        prefs.edit().remove("manual_$trackId").apply()
+        val edit = prefs.edit().remove("manual_$trackId")
+        if (prefs.getString("choice_$trackId", null) == LyricsChoice.Chosen.name) edit.remove("choice_$trackId")
+        edit.apply()
         releaseIfUnused(context, old)
+        forget(trackId)
+    }
+
+    /**
+     * Qual letra esta música usa. Sem escolha salva: a automática — ou o arquivo escolhido,
+     * para quem já tinha escolhido um antes deste menu existir.
+     */
+    fun choice(context: Context, trackId: Long): LyricsChoice {
+        init(context)
+        prefs.getString("choice_$trackId", null)?.let { n -> LyricsChoice.entries.firstOrNull { it.name == n }?.let { return it } }
+        return if (prefs.contains("manual_$trackId")) LyricsChoice.Chosen else LyricsChoice.Auto
+    }
+
+    fun setChoice(context: Context, trackId: Long, choice: LyricsChoice) {
+        init(context)
+        prefs.edit().putString("choice_$trackId", choice.name).apply()
+        forget(trackId)
+    }
+
+    /** A faixa tem letra própria (embutida ou .lrc/.ttml ao lado)? Para o menu "Da faixa". */
+    suspend fun hasTrackLyrics(context: Context, track: Track): Boolean = withContext(Dispatchers.IO) {
+        init(context)
+        runCatching { findLocal(context, track, OndaSettings.lyrics.value) != null }.getOrDefault(false)
+    }
+
+    /** Ajuste de sincronia desta música, em ms (negativo = letra adiantada). */
+    fun shift(trackId: Long): Long = if (::prefs.isInitialized) prefs.getLong("shift_$trackId", 0L) else 0L
+
+    fun setShift(context: Context, trackId: Long, ms: Long) {
+        init(context)
+        prefs.edit().apply { if (ms == 0L) remove("shift_$trackId") else putLong("shift_$trackId", ms) }.apply()
         forget(trackId)
     }
 
@@ -159,17 +193,22 @@ object LyricsRepository {
             .map { it.uri }
 
     /**
-     * Online primeiro (ver o topo do arquivo). Arquivo escolhido à mão ganha sempre.
-     * Entre as letras do arquivo, a mais animada: palavra por palavra, linha por linha, texto.
+     * Segue a escolha da música ([choice]): arquivo escolhido, da faixa ou automática (online
+     * primeiro, ver o topo do arquivo). Se a escolhida não existir, cai na automática.
+     * Entre as letras da faixa, a mais animada: palavra por palavra, linha por linha, texto.
      */
     private fun find(context: Context, track: Track, key: String, onRetryable: () -> Unit): Lyrics? {
         val cfg = OndaSettings.lyrics.value
-        prefs.getString("manual_${track.id}", null)?.let { s ->
-            readText(context, Uri.parse(s))?.let { text ->
-                parseAny(text, "Arquivo escolhido")?.takeIf { !it.isEmpty }?.let { return it.copy(origin = LyricsOrigin.Chosen) }
+        val choice = choice(context, track.id)
+        if (choice == LyricsChoice.Chosen) {
+            prefs.getString("manual_${track.id}", null)?.let { s ->
+                readText(context, Uri.parse(s))?.let { text ->
+                    parseAny(text, "Arquivo escolhido")?.takeIf { !it.isEmpty }?.let { return it.copy(origin = LyricsOrigin.Chosen) }
+                }
             }
         }
         val local by lazy { findLocal(context, track, cfg) }
+        if (choice == LyricsChoice.Track) local?.let { return it }
         if (!cfg.useOnline) return local
         val canFetch = OndaSettings.network.value && Connectivity.isOnline(context)
         // Sem internet (ou rede não liberada): direto para a cópia guardada; a chave já separa
@@ -195,7 +234,7 @@ object LyricsRepository {
             late = { late ->
                 val chosen = LyricsPriority.choose(late, local) { rank(it, cfg) }
                 if (chosen?.origin == LyricsOrigin.Online) {
-                    cache.put(key, chosen)
+                    cache.put(key, chosen.shifted(shift(track.id)))
                     _arrived.tryEmit(track.id)
                 }
             },
