@@ -1,5 +1,9 @@
 package com.interbus.ondaplayer.ui
 
+import kotlinx.coroutines.delay
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.Crossfade
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloat
 import androidx.lifecycle.compose.currentStateAsState
@@ -92,6 +96,9 @@ private data class HomeFilter(val path: String?, val label: String)
  * o usuário escolhe a ordem e o visual (lista, 2×2, 3×3 ou 4×4).
  */
 @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
+/** A abertura com a marca só acontece uma vez por execução do app. */
+private var homeIntroShown = false
+
 @Composable
 fun HomeScreen(lib: Library, user: UserData) {
     val nav = LocalNav.current
@@ -135,9 +142,30 @@ fun HomeScreen(lib: Library, user: UserData) {
         item(span = { GridItemSpan(maxLineSpan) }, key = "head") {
             Column(Modifier.enter(0)) {
                 Row(Modifier.fillMaxWidth().padding(top = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-                    // Toque longo no logo abre direto o Audio Lab.
-                    LogoMark(Modifier.clip(RoundedCornerShape(12.dp)).combinedClickable(onClick = {}, onLongClick = { nav.open(Route.Labs) }, onLongClickLabel = "Abrir o Audio Lab"))
-                    Spacer(Modifier.weight(1f))
+                    // Ao abrir o app aparecem o logo e o nome; depois o topo fica só "Faixas".
+                    var brand by remember { mutableStateOf(!homeIntroShown) }
+                    LaunchedEffect(Unit) {
+                        if (brand) {
+                            delay(1800)
+                            homeIntroShown = true
+                            brand = false
+                        }
+                    }
+                    // Toque longo no título abre direto o Audio Lab.
+                    Crossfade(
+                        brand,
+                        Modifier.weight(1f).clip(RoundedCornerShape(12.dp)).combinedClickable(onClick = {}, onLongClick = { nav.open(Route.Labs) }, onLongClickLabel = "Abrir o Audio Lab"),
+                        animationSpec = tween(450),
+                        label = "topo",
+                    ) { showBrand ->
+                        Box(Modifier.height(44.dp), contentAlignment = Alignment.CenterStart) {
+                            if (showBrand) LogoMark() else Text("Faixas", style = OndaType.Title, maxLines = 1)
+                        }
+                    }
+                    if (lib.tracks.isNotEmpty()) {
+                        OrganizeButton(look, com.interbus.ondaplayer.data.HomeView.Faixas)
+                        Spacer(Modifier.width(8.dp))
+                    }
                     // A pesquisa fica só no botão de baixo, ao lado da barra (mais perto do dedão).
                     CircleButton(OndaIcons.Sliders, "Ajustes", { nav.open(Route.Settings) })
                 }
@@ -170,10 +198,6 @@ fun HomeScreen(lib: Library, user: UserData) {
                 }
                 ShuffleAllButton(tracks.size, Modifier.padding(top = 14.dp)) {
                     Playback.play(trackList, shuffle = true, from = origin)
-                }
-                Row(Modifier.fillMaxWidth().padding(top = 14.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text("Faixas", style = OndaType.Title, maxLines = 1, modifier = Modifier.weight(1f))
-                    OrganizeButton(look, com.interbus.ondaplayer.data.HomeView.Faixas)
                 }
             }
         }

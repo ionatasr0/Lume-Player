@@ -7,6 +7,7 @@ Este histórico descreve mudanças incorporadas ao código. Uma mudança só est
 - O Onda Player agora se chama Lume Player (Motor Lume, Lume Labs, Lume Vault, Seu Lume).
 - Novo ID `com.interbus.lumeplayer`: instala ao lado do app antigo. Para levar os dados, faça o backup no Onda Player e restaure no Lume.
 - A logo continua a mesma por enquanto.
+- Início mais limpa: a logo e o "lume." aparecem ao abrir e depois o topo fica só "Faixas", com Organizar ao lado de Ajustes.
 
 ## Em preparação para o lançamento público
 
