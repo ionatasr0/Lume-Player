@@ -52,6 +52,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.background
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.BlendMode
@@ -70,9 +73,11 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.interbus.ondaplayer.data.LyricsConfig
+import com.interbus.ondaplayer.data.Connectivity
 import com.interbus.ondaplayer.data.OndaSettings
 import com.interbus.ondaplayer.data.Track
 import com.interbus.ondaplayer.lyrics.Lyrics
+import com.interbus.ondaplayer.lyrics.LyricsOrigin
 import com.interbus.ondaplayer.lyrics.LyricsRepository
 import com.interbus.ondaplayer.playback.Playback
 import kotlinx.coroutines.delay
@@ -87,9 +92,11 @@ fun LyricsPanel(track: Track?, isPlaying: Boolean, modifier: Modifier = Modifier
     val context = LocalContext.current
     val cfg by OndaSettings.lyrics.collectAsState()
     val network by OndaSettings.network.collectAsState()
+    // Modo avião ligou/desligou, Wi-Fi caiu ou voltou: online ↔ arquivo.
+    val hasInternet by Connectivity.online.collectAsState()
     var reload by remember { mutableIntStateOf(0) }
-    // Mudou a música, de onde buscar ou a rede: busca de novo.
-    val loadKey = Triple(track?.id, cfg.sourcesKey, network)
+    // Mudou a música, de onde buscar, a permissão de rede ou a internet: busca de novo.
+    val loadKey = listOf(track?.id, cfg.sourcesKey, network, hasInternet)
     var loading by remember(loadKey) { mutableStateOf(true) }
     var lyrics by remember(loadKey) { mutableStateOf<Lyrics?>(track?.let { LyricsRepository.peek(it.id) }) }
     LaunchedEffect(loadKey, reload) {
@@ -97,6 +104,13 @@ fun LyricsPanel(track: Track?, isPlaying: Boolean, modifier: Modifier = Modifier
         loading = true
         lyrics = LyricsRepository.load(context, track, force = reload > 0)
         loading = false
+    }
+    // A busca online passou de ~4 s e a tela ficou com a do arquivo: quando a online chega, troca.
+    LaunchedEffect(track?.id) {
+        val id = track?.id ?: return@LaunchedEffect
+        LyricsRepository.arrived.collect { arrivedId ->
+            if (arrivedId == id) LyricsRepository.peek(id)?.let { lyrics = it }
+        }
     }
 
     val pickFile = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
@@ -156,7 +170,22 @@ fun LyricsPanel(track: Track?, isPlaying: Boolean, modifier: Modifier = Modifier
                 Text(l.source, style = PlayerType.Tiny.copy(color = PlayerInk.on(0.6f)), modifier = Modifier.padding(top = 20.dp))
             }
         }
+        if (l != null) OriginBadge(l.origin, Modifier.align(Alignment.TopEnd).padding(top = 4.dp, end = 4.dp))
     }
+}
+
+/** "Online" ou "Arquivo": de onde veio a letra que está na tela. */
+@Composable
+private fun OriginBadge(origin: LyricsOrigin, modifier: Modifier = Modifier) {
+    Text(
+        origin.label,
+        style = PlayerType.Tiny.copy(color = PlayerInk.on(0.75f)),
+        modifier = modifier
+            .clip(RoundedCornerShape(50))
+            .background(DarkColors.Text.copy(alpha = 0.10f))
+            .semantics { contentDescription = "Letra: ${origin.label}" }
+            .padding(horizontal = 10.dp, vertical = 4.dp),
+    )
 }
 
 @Composable

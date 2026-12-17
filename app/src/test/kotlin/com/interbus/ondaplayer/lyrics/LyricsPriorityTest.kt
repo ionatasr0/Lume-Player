@@ -1,0 +1,101 @@
+package com.interbus.ondaplayer.lyrics
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicReference
+
+/** Caso de teste: "Na Sombra de uma Árvore" (Hyldon). Só um verso curto, de exemplo. */
+class LyricsPriorityTest {
+    private val rank: (Lyrics) -> Int = { if (it.isSynced) 1 else 0 }
+
+    private val onlineSynced = LrcParser.parse("[00:12.40]Na sombra de uma árvore", "LRCLIB (online)")
+    private val onlinePlain = LrcParser.parse("Na sombra de uma árvore", "LRCLIB (online)")
+    private val embeddedPlain = LrcParser.parse("Na sombra de uma árvore", "Letra no arquivo")
+    private val lrcSynced = LrcParser.parse("[00:12.00]Na sombra de uma árvore", "Arquivo .lrc da pasta")
+
+    @Test fun comInternetALetraOnlineGanhaDaEmbutida() {
+        val l = LyricsPriority.choose(onlineSynced, { embeddedPlain }, rank)!!
+        assertEquals(LyricsOrigin.Online, l.origin)
+        assertEquals("Online", l.origin.label)
+        assertTrue(l.isSynced)
+    }
+
+    @Test fun comInternetALetraOnlineGanhaAtéDoLrcSincronizado() {
+        val l = LyricsPriority.choose(onlineSynced, { lrcSynced }, rank)!!
+        assertEquals(LyricsOrigin.Online, l.origin)
+        assertEquals(12_400L, l.synced.first().timeMs)
+    }
+
+    @Test fun onlineSincronizadaNemLêOArquivo() {
+        var read = false
+        LyricsPriority.choose(onlineSynced, { read = true; embeddedPlain }, rank)
+        assertFalse(read)
+    }
+
+    @Test fun modoAviaoSemCopiaSalvaUsaOArquivo() {
+        val l = LyricsPriority.choose(null, { embeddedPlain }, rank)!!
+        assertEquals(LyricsOrigin.File, l.origin)
+        assertEquals("Arquivo", l.origin.label)
+    }
+
+    @Test fun modoAviaoComCopiaSalvaUsaAOnlineAntesDoArquivo() {
+        // No modo avião, "online" aqui é a cópia guardada no aparelho.
+        val l = LyricsPriority.choose(onlineSynced, { lrcSynced }, rank)!!
+        assertEquals(LyricsOrigin.Online, l.origin)
+    }
+
+    @Test fun onlineSoEmTextoNaoTrocaLetraSincronizadaDoArquivo() {
+        val l = LyricsPriority.choose(onlinePlain, { lrcSynced }, rank)!!
+        assertEquals(LyricsOrigin.File, l.origin)
+        assertTrue(l.isSynced)
+    }
+
+    @Test fun onlineSoEmTextoGanhaDeTextoDoArquivo() {
+        assertEquals(LyricsOrigin.Online, LyricsPriority.choose(onlinePlain, { embeddedPlain }, rank)!!.origin)
+        assertEquals(LyricsOrigin.Online, LyricsPriority.choose(onlinePlain, { null }, rank)!!.origin)
+    }
+
+    @Test fun semNadaNaoHaLetra() {
+        assertNull(LyricsPriority.choose(null, { null }, rank))
+        assertNull(LyricsPriority.choose(LrcParser.parse("", "x"), { null }, rank))
+    }
+
+    @Test fun demoraPassaDoPrazoEAOnlineChegaDepois() {
+        val pool = Executors.newCachedThreadPool()
+        val arrived = AtomicReference<Lyrics?>()
+        val done = CountDownLatch(1)
+        var timedOut = false
+        val start = System.nanoTime()
+        val now = Deadline.run(
+            pool, 200,
+            block = { Thread.sleep(600); onlineSynced },
+            onTimeout = { timedOut = true },
+            late = { arrived.set(it); done.countDown() },
+        )
+        val waitedMs = (System.nanoTime() - start) / 1_000_000
+        assertNull(now) // a tela fica com o arquivo…
+        assertTrue(timedOut)
+        assertTrue("esperou $waitedMs ms", waitedMs < 500)
+        assertTrue(done.await(2, TimeUnit.SECONDS)) // …e a online entra quando chega
+        assertEquals(onlineSynced, arrived.get())
+        pool.shutdown()
+    }
+
+    @Test fun respostaRapidaVemNaHora() {
+        val pool = Executors.newCachedThreadPool()
+        assertEquals(onlineSynced, Deadline.run(pool, 2_000, block = { onlineSynced }))
+        pool.shutdown()
+    }
+
+    @Test fun erroNaBuscaViraNull() {
+        val pool = Executors.newCachedThreadPool()
+        assertNull(Deadline.run<Lyrics>(pool, 2_000, block = { error("sem rede") }))
+        pool.shutdown()
+    }
+}

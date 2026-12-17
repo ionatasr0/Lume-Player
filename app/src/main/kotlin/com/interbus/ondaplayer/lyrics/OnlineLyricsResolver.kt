@@ -129,10 +129,16 @@ internal object OnlineLyricsResolver {
     private fun readLrc(f: File): Lyrics? =
         runCatching { LrcParser.parse(f.readText(), LyricsRepository.SOURCE_ONLINE) }.getOrNull()?.takeIf { !it.isEmpty }
 
+    /** Grava inteiro ou nada: quem lê ao mesmo tempo nunca pega meio arquivo. */
     private fun save(f: File, text: String) {
         runCatching {
             f.parentFile?.mkdirs()
-            f.writeText(text)
+            val tmp = File(f.parentFile, "${f.name}.${Thread.currentThread().id}.tmp")
+            tmp.writeText(text)
+            if (!tmp.renameTo(f)) {
+                f.writeText(text)
+                tmp.delete()
+            }
         }
     }
 

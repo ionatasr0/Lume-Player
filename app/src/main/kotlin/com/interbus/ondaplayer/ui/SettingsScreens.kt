@@ -286,16 +286,20 @@ fun LyricsSettingsScreen() {
 
         GroupLabel("Onde buscar · nesta ordem")
         SettingsGroup {
-            SwitchRow("1. Arquivo .lrc ou .ttml", "Com o mesmo nome, na pasta da música", cfg.useFiles) { v ->
+            SwitchRow(
+                "1. Buscar online",
+                "Com internet, vem primeiro (Better Lyrics, depois LRCLIB). Sem internet, usa a cópia salva e depois o arquivo",
+                cfg.useOnline,
+            ) { v ->
+                update { it.copy(useOnline = v) }
+            }
+            RowDivider()
+            SwitchRow("2. Arquivo .lrc ou .ttml", "Com o mesmo nome, na pasta da música", cfg.useFiles) { v ->
                 update { it.copy(useFiles = v) }
             }
             RowDivider()
-            SwitchRow("2. Letra dentro do arquivo", "Tags do MP3, FLAC e M4A", cfg.useEmbedded) { v ->
+            SwitchRow("3. Letra dentro do arquivo", "Tags do MP3, FLAC e M4A. O arquivo nunca é alterado", cfg.useEmbedded) { v ->
                 update { it.copy(useEmbedded = v) }
-            }
-            RowDivider()
-            SwitchRow("3. Buscar online", "Primeiro a letra cantada (Better Lyrics), depois o LRCLIB", cfg.useOnline) { v ->
-                update { it.copy(useOnline = v) }
             }
         }
         WordLyricsClient.lastStatus?.let { st ->

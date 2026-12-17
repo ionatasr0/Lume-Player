@@ -19,8 +19,16 @@ data class LyricLine(
     val backgroundText: String get() = background.joinToString("") { it.text }.replace(Regex("""\s+"""), " ").trim()
 }
 
+/** De onde veio a letra que está na tela (mostrado no painel de letras). */
+enum class LyricsOrigin(val label: String) { Online("Online"), File("Arquivo") }
+
 /** Letra sincronizada (linhas com tempo) ou só texto. */
-data class Lyrics(val synced: List<LyricLine>, val plain: String, val source: String) {
+data class Lyrics(
+    val synced: List<LyricLine>,
+    val plain: String,
+    val source: String,
+    val origin: LyricsOrigin = LyricsOrigin.File,
+) {
     val isSynced: Boolean get() = synced.isNotEmpty()
     val isEmpty: Boolean get() = synced.isEmpty() && plain.isBlank()
     /** Tem tempo por palavra (Enhanced LRC ou TTML): dá para acender palavra por palavra. */

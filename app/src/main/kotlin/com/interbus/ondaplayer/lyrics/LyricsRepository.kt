@@ -5,22 +5,32 @@ import android.content.Intent
 import android.content.SharedPreferences
 import android.net.Uri
 import android.provider.DocumentsContract
+import com.interbus.ondaplayer.data.Connectivity
 import com.interbus.ondaplayer.data.LyricsConfig
 import com.interbus.ondaplayer.data.OndaSettings
 import com.interbus.ondaplayer.data.Track
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.InputStream
 import java.security.MessageDigest
+import java.util.concurrent.Executors
 
 /**
- * Encontra a letra de uma música, nesta ordem (Ajustes › Letras › Onde buscar):
+ * Encontra a letra de uma música:
  * 1. arquivo escolhido à mão para ela (sempre vale);
- * 2. .ttml ou .lrc com o mesmo nome ao lado da música (acesso direto ou por pasta autorizada);
- * 3. letra embutida no arquivo (FLAC, MP3, M4A);
- * 4. online: primeiro a cópia já salva no aparelho, depois o LRCLIB — só com a rede ligada
- *    em Ajustes › Rede e privacidade.
+ * 2. online (Better Lyrics, depois LRCLIB), sincronizada quando houver — só com "Buscar online"
+ *    ligado, a rede liberada em Ajustes › Rede e privacidade e o aparelho com internet;
+ * 3. sem internet, com erro, demora (mais de [ONLINE_DEADLINE_MS]) ou sem resultado: a cópia
+ *    online guardada no aparelho, se houver;
+ * 4. senão, a do arquivo da música: .ttml/.lrc ao lado dela ou a letra embutida.
+ * Exceção: online só em texto parado não troca uma letra sincronizada do arquivo
+ * (ver [LyricsPriority]).
+ *
+ * O arquivo da música nunca é alterado: o que vem da internet fica em `files/lyrics` do app.
+ * Quem desliga "Buscar online" fica só com as letras do aparelho, sem rede nem cópias online.
  *
  * Para poupar rede e bateria: "não encontrada" online fica marcada por 7 dias, e letra só em
  * texto espera 7 dias antes de procurar de novo uma versão sincronizada.
@@ -28,6 +38,15 @@ import java.security.MessageDigest
 object LyricsRepository {
     private const val MAX_LRC = 512 * 1024
     const val SOURCE_ONLINE = "LRCLIB (online)"
+    /** Depois disso, mostra a letra do arquivo; a busca segue e entra quando chegar. */
+    const val ONLINE_DEADLINE_MS = 4_000L
+
+    /** A busca online não trava a tela: roda à parte e pode terminar depois do prazo. */
+    private val fetcher = Executors.newCachedThreadPool { r -> Thread(r, "onda-letras-online").apply { isDaemon = true } }
+
+    /** Uma busca que passou do prazo terminou com letra: id da música, para o painel trocar. */
+    private val _arrived = MutableSharedFlow<Long>(extraBufferCapacity = 8)
+    val arrived: SharedFlow<Long> = _arrived
 
     private lateinit var prefs: SharedPreferences
     private lateinit var dir: File
@@ -41,11 +60,13 @@ object LyricsRepository {
         val app = context.applicationContext
         prefs = app.getSharedPreferences("onda_lyrics", Context.MODE_PRIVATE)
         dir = File(app.filesDir, "lyrics")
+        Connectivity.init(app)
     }
 
+    /** Com e sem internet são buscas diferentes: voltar a rede busca a online de novo. */
     private fun key(trackId: Long): String {
         val cfg = OndaSettings.lyrics.value
-        val online = cfg.useOnline && OndaSettings.network.value
+        val online = cfg.useOnline && OndaSettings.network.value && Connectivity.online.value
         return "$trackId|${cfg.sourcesKey}|$online"
     }
 
@@ -53,13 +74,14 @@ object LyricsRepository {
 
     suspend fun load(context: Context, track: Track, force: Boolean = false): Lyrics? = withContext(Dispatchers.IO) {
         init(context)
+        Connectivity.isOnline(context) // estado da rede na hora, para a chave abaixo
         val k = key(track.id)
         if (!force) {
             cache.get(k)?.let { return@withContext it }
             synchronized(missing) { if (k in missing) return@withContext null }
         }
         var retryable = false
-        val found = runCatching { find(context, track) { retryable = true } }.getOrNull()?.takeIf { !it.isEmpty }
+        val found = runCatching { find(context, track, k) { retryable = true } }.getOrNull()?.takeIf { !it.isEmpty }
         when {
             found != null -> if (!retryable) cache.put(k, found)
             // Sem internet agora: não marca como "sem letra", tenta de novo na próxima vez.
@@ -108,15 +130,55 @@ object LyricsRepository {
             .map { it.uri }
 
     /**
-     * A letra animada tem prioridade: palavra por palavra, depois linha por linha, depois texto
-     * parado. Com a rede liberada, busca online quando o que há no aparelho não é o melhor que dá;
-     * no empate, fica o arquivo da pessoa. Arquivo escolhido à mão ganha sempre.
+     * Online primeiro (ver o topo do arquivo). Arquivo escolhido à mão ganha sempre.
+     * Entre as letras do arquivo, a mais animada: palavra por palavra, linha por linha, texto.
      */
-    private fun find(context: Context, track: Track, onRetryable: () -> Unit): Lyrics? {
+    private fun find(context: Context, track: Track, key: String, onRetryable: () -> Unit): Lyrics? {
         val cfg = OndaSettings.lyrics.value
         prefs.getString("manual_${track.id}", null)?.let { s ->
             readText(context, Uri.parse(s))?.let { text -> parseAny(text, "Arquivo escolhido")?.let { return it } }
         }
+        val local by lazy { findLocal(context, track, cfg) }
+        if (!cfg.useOnline) return local
+        val canFetch = OndaSettings.network.value && Connectivity.isOnline(context)
+        // Sem internet (ou rede não liberada): direto para a cópia guardada; a chave já separa
+        // esse caso, então quando a internet voltar a online é buscada de novo.
+        val online = (if (canFetch) fetchWithDeadline(track, cfg, key, onRetryable) { local } else null)
+            ?: saved(track, cfg)
+        return LyricsPriority.choose(online, { local }) { rank(it, cfg) }
+    }
+
+    /** Busca online com prazo. Passou do prazo: null agora, e a letra entra pelo [arrived] quando vier. */
+    private fun fetchWithDeadline(
+        track: Track,
+        cfg: LyricsConfig,
+        key: String,
+        onRetryable: () -> Unit,
+        local: () -> Lyrics?,
+    ): Lyrics? {
+        var failed = false
+        val got = Deadline.run(
+            fetcher, ONLINE_DEADLINE_MS,
+            block = { online(track, cfg, network = true) { failed = true } },
+            onTimeout = onRetryable,
+            late = { late ->
+                val chosen = LyricsPriority.choose(late, local) { rank(it, cfg) }
+                if (chosen?.origin == LyricsOrigin.Online) {
+                    cache.put(key, chosen)
+                    _arrived.tryEmit(track.id)
+                }
+            },
+        )
+        if (failed) onRetryable()
+        return got
+    }
+
+    /** Só a cópia online já guardada no aparelho, sem rede. */
+    private fun saved(track: Track, cfg: LyricsConfig): Lyrics? =
+        runCatching { online(track, cfg, network = false) {} }.getOrNull()
+
+    /** .ttml / .lrc ao lado da música e letra embutida, conforme os ajustes. */
+    private fun findLocal(context: Context, track: Track, cfg: LyricsConfig): Lyrics? {
         val best = bestRank(cfg)
         var local: Lyrics? = null
         fun keep(l: Lyrics?): Boolean {
@@ -136,11 +198,6 @@ object LyricsRepository {
             }.getOrNull()
             if (!embedded.isNullOrBlank() && keep(parseAny(embedded, "Letra no arquivo"))) return local
         }
-        if (!cfg.useOnline) return local
-        // Sem rede liberada, o online só completa quem não tem nada (cópias já salvas).
-        if (local != null && !OndaSettings.network.value) return local
-        val remote = runCatching { online(track, cfg, onRetryable) }.getOrNull()
-        keep(remote)
         return local
     }
 
@@ -164,10 +221,10 @@ object LyricsRepository {
 
     // ── Online ──
 
-    private fun online(track: Track, cfg: LyricsConfig, onRetryable: () -> Unit): Lyrics? =
+    private fun online(track: Track, cfg: LyricsConfig, network: Boolean, onRetryable: () -> Unit): Lyrics? =
         OnlineLyricsResolver.resolve(
             dir, onlineKey(track), track.title, track.artist, track.album, track.durationMs,
-            cfg, OndaSettings.network.value, onRetryable,
+            cfg, network, onRetryable,
         )
 
 

@@ -23,9 +23,18 @@ O acesso à rede começa desligado. A reprodução da biblioteca local continua 
 
 ## Onde o Onda encontra as letras
 
-- **Arquivos locais:** LRC e TTML ao lado da música.
-- **Letras embutidas:** texto e sincronização presentes nas informações do arquivo de áudio.
-- **Busca online:** Better Lyrics e LRCLIB, quando o acesso estiver autorizado e a fonte online estiver habilitada.
+Com a busca online habilitada, a ordem é:
+
+1. **Arquivo escolhido à mão** para aquela música (sempre vale).
+2. **Online:** Better Lyrics e LRCLIB, com a versão sincronizada quando houver — quando o acesso estiver autorizado e o aparelho tiver internet.
+3. **Cópia online guardada no aparelho**, se a internet faltar, a busca der erro, demorar mais de uns 4 segundos ou não achar nada.
+4. **Arquivo da música:** LRC/TTML ao lado dela ou a letra embutida nas informações do arquivo de áudio.
+
+Se a busca passar do prazo, a letra do arquivo aparece na hora e a online entra no lugar quando chegar. Uma letra online só em texto, sem tempos, não substitui uma letra sincronizada do arquivo.
+
+Quem escolheu **só letras do aparelho** (fonte online desligada) continua sem nenhuma consulta à internet. O arquivo de áudio e os arquivos LRC/TTML nunca são alterados: o que vem da internet fica guardado à parte, dentro do app.
+
+A tela de letras mostra a origem da letra em exibição: **Online** ou **Arquivo**.
 
 Na busca online, o Onda prioriza a sincronização por palavra do Better Lyrics quando disponível e usa o LRCLIB como alternativa para letras por linha ou texto. Se nenhuma fonte oferecer tempos por palavra, uma letra por linha ainda pode ser usada.
 

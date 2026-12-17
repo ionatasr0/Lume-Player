@@ -383,7 +383,7 @@ private fun StylePage() {
         OptionCard("Só do aparelho", "Arquivos .lrc e tags", !lyr.useOnline, Modifier.weight(1f)) {
             OndaSettings.updateLyrics { it.copy(useOnline = false) }
         }
-        OptionCard("Buscar online", "Quando não houver", lyr.useOnline, Modifier.weight(1f)) {
+        OptionCard("Buscar online", "Primeiro, com internet", lyr.useOnline, Modifier.weight(1f)) {
             OndaSettings.updateLyrics { it.copy(useOnline = true) }
             // Escolher a busca online é a permissão: só as letras usam a internet.
             OndaSettings.setNetworkAllowed(true)
