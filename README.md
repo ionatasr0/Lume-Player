@@ -25,7 +25,7 @@ Player de música local para Android, com **busca online de letras, letras sincr
 
 ### Formatos de áudio
 
-O Onda reúne a reprodução do Media3 com o Motor Lume e decodificadores próprios para ampliar a compatibilidade. Entre os formatos contemplados estão **MP3, AAC, OGG, Opus, WAV, FLAC, WMA e APE (Monkey’s Audio)**.
+O Lume reúne a reprodução do Media3 com o Motor Lume e decodificadores próprios para ampliar a compatibilidade. Entre os formatos contemplados estão **MP3, AAC, OGG, Opus, WAV, FLAC, WMA e APE (Monkey’s Audio)**.
 
 A compatibilidade depende do codec dentro do arquivo, do aparelho e da compilação instalada. A extensão sozinha não garante que todo arquivo daquele tipo será reproduzido.
 
