@@ -178,7 +178,7 @@ fun TrackActionsHost() {
                         Text(t.title, style = OndaType.Body, maxLines = 2, overflow = TextOverflow.Ellipsis)
                         Text(TrackFiles.fileName(t), style = OndaType.Tiny, maxLines = 2, overflow = TextOverflow.Ellipsis)
                         Text(
-                            if (TrackFiles.supported) "O arquivo é apagado do celular, não só do Onda Player. Não dá para desfazer. " +
+                            if (TrackFiles.supported) "O arquivo é apagado do celular, não só do Lume Player. Não dá para desfazer. " +
                                 "Para só tirar da lista, use \"Ocultar\"."
                             else TrackFiles.NEEDS_ANDROID_11,
                             style = OndaType.Small, modifier = Modifier.padding(top = 12.dp),

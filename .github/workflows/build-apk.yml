@@ -1,5 +1,5 @@
-# Compila o APK do Onda (100% Kotlin) a cada envio e quando você aperta "Run workflow".
-# Para baixar: aba Releases > rascunho "Onda Player · <branch> · <commit>".
+# Compila o APK do Lume (100% Kotlin) a cada envio e quando você aperta "Run workflow".
+# Para baixar: aba Releases > rascunho "Lume Player · <branch> · <commit>".
 name: Compilar APK
 
 on:
@@ -71,15 +71,15 @@ jobs:
           ./gradlew --no-daemon :app:assembleRelease 2>&1 | tee build.log || {
             grep -E "^e: |error:|FAILED|What went wrong" -A2 build.log | head -60 | while IFS= read -r line; do echo "::error title=Gradle::${line//%/%25}"; done
             exit 1; }
-          cp app/build/outputs/apk/release/app-release.apk "Onda-novo-${GITHUB_SHA::7}.apk"
+          cp app/build/outputs/apk/release/app-release.apk "Lume-${GITHUB_SHA::7}.apk"
 
       # Cópia de segurança curta (7 dias, ~15 MB): se o GitHub falhar ao criar o release, o APK não se perde.
       - name: Guardar o APK como artefato (7 dias)
         uses: actions/upload-artifact@v4
         with:
-          name: Onda-APK-${{ github.sha }}
+          name: Lume-APK-${{ github.sha }}
           path: |
-            Onda-novo-*.apk
+            Lume-*.apk
           retention-days: 7
           if-no-files-found: error
 
@@ -91,8 +91,8 @@ jobs:
         run: |
           set -euo pipefail
           sha="${GITHUB_SHA::7}"
-          tag="apk-onda-player-$sha"
-          apk="Onda-novo-$sha.apk"
+          tag="apk-lume-player-$sha"
+          apk="Lume-$sha.apk"
           sha256sum "$apk" > "$apk.sha256"
           publish() {
             if gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
@@ -100,7 +100,7 @@ jobs:
             else
               gh release create "$tag" "$apk" "$apk.sha256" \
                 --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --draft --prerelease \
-                --title "Onda Player · ${GITHUB_REF_NAME} · $sha" \
+                --title "Lume Player · ${GITHUB_REF_NAME} · $sha" \
                 --notes "APK debug privado para teste (branch ${GITHUB_REF_NAME}). Rascunho: não é uma versão publicada."
             fi
           }

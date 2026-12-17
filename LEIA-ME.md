@@ -1,4 +1,4 @@
-# Onda Player
+# Lume Player
 
 A apresentação do projeto está no [README](README.md), exibido na página inicial do repositório.
 

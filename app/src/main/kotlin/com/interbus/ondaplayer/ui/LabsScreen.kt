@@ -85,7 +85,7 @@ fun LabsScreen(asTab: Boolean = false) {
             // Como aba da barra não há para onde voltar: fica só o rótulo.
             if (asTab) Text("Seu jeito de ouvir", style = OndaType.Small, modifier = Modifier.padding(start = 20.dp, top = 22.dp))
             else BackHeader("Seu jeito de ouvir", nav.back)
-            Text("Onda Labs", style = OndaType.Display, maxLines = 1, modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 14.dp))
+            Text("Lume Labs", style = OndaType.Display, maxLines = 1, modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 14.dp))
 
             ActiveSummary(cfg)
 
@@ -113,7 +113,7 @@ fun LabsScreen(asTab: Boolean = false) {
             }
 
             Text(
-                "Os efeitos valem para tudo o que tocar no Onda Player.",
+                "Os efeitos valem para tudo o que tocar no Lume Player.",
                 style = OndaType.Tiny,
                 modifier = Modifier.padding(horizontal = 24.dp, vertical = 16.dp),
             )
@@ -488,7 +488,7 @@ private fun PlaybackSection(cfg: LabsConfig) {
     }
 
     val engine by com.interbus.ondaplayer.engine.OndaEngine.status.collectAsState()
-    LabCard("Motor Onda", "O próprio Onda decodifica MP3, AAC, Opus e FLAC e entrega ao AudioTrack (no FLAC, 24 bits viram float 32). WAV já vai direto. Vale a partir da próxima música.", trailing = {
+    LabCard("Motor Lume", "O próprio Lume decodifica MP3, AAC, Opus e FLAC e entrega ao AudioTrack (no FLAC, 24 bits viram float 32). WAV já vai direto. Vale a partir da próxima música.", trailing = {
         OndaSwitch(cfg.engine, { on -> OndaSettings.updateLabs { it.copy(engine = on) } })
     }) {
         if (engine.active) {

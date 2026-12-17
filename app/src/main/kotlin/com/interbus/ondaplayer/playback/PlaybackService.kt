@@ -51,7 +51,7 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlin.random.Random
 
-/** Serviço de reprodução: ExoPlayer + MediaSession, efeitos do Onda Labs, notificação e retomada. */
+/** Serviço de reprodução: ExoPlayer + MediaSession, efeitos do Lume Labs, notificação e retomada. */
 @OptIn(UnstableApi::class)
 class PlaybackService : MediaSessionService() {
     private var session: MediaSession? = null
@@ -140,7 +140,7 @@ class PlaybackService : MediaSessionService() {
 
         player.addListener(object : Player.Listener {
             override fun onPlayerError(error: PlaybackException) {
-                // Se o motor Onda falhar num arquivo, volta para o decodificador do sistema e continua.
+                // Se o motor Lume falhar num arquivo, volta para o decodificador do sistema e continua.
                 var cause: Throwable? = error
                 var fromEngine = false
                 while (cause != null) {

@@ -88,7 +88,7 @@ class OndaFlacDecoder(format: Format) : SimpleDecoder<DecoderInputBuffer, Simple
         SimpleDecoderOutputBuffer { releaseOutputBuffer(it) }
 
     override fun createUnexpectedDecodeException(error: Throwable): OndaFlacException =
-        OndaFlacException("Erro inesperado no motor Onda", error)
+        OndaFlacException("Erro inesperado no motor Lume", error)
 
     override fun decode(inputBuffer: DecoderInputBuffer, outputBuffer: SimpleDecoderOutputBuffer, reset: Boolean): OndaFlacException? {
         val data = inputBuffer.data ?: return OndaFlacException("Buffer vazio")
@@ -129,7 +129,7 @@ class OndaFlacRenderer(handler: Handler?, listener: AudioRendererEventListener?,
         } catch (e: OndaFlacException) {
             throw e
         } catch (e: Exception) {
-            throw OndaFlacException("Não foi possível abrir o FLAC no motor Onda", e)
+            throw OndaFlacException("Não foi possível abrir o FLAC no motor Lume", e)
         }
 
     override fun getOutputFormat(decoder: OndaFlacDecoder): Format = outputFormat(decoder.info)
@@ -146,7 +146,7 @@ class OndaFlacRenderer(handler: Handler?, listener: AudioRendererEventListener?,
     )
 }
 
-/** Fábrica de renderers: o motor Onda entra antes do decodificador do sistema; o AudioTrack aceita float. */
+/** Fábrica de renderers: o motor Lume entra antes do decodificador do sistema; o AudioTrack aceita float. */
 @OptIn(UnstableApi::class)
 class OndaRenderersFactory(context: Context) : DefaultRenderersFactory(context) {
     override fun buildAudioSink(context: Context, enableFloatOutput: Boolean, enableAudioOutputPlaybackParams: Boolean): AudioSink? =

@@ -94,7 +94,7 @@ private val searchIndex: List<SettingsEntry> = listOf(
     SettingsEntry("Letras sincronizadas", "Letras", Route.LyricsSettings, "karaokê palavra"),
     SettingsEntry("Buscar letras online", "Letras", Route.LyricsSettings, "lrclib internet"),
     SettingsEntry("Permitir acesso à rede", "Rede e privacidade", page(SettingsPageId.Privacy), "internet"),
-    SettingsEntry("Onda Vault", "Rede e privacidade", page(SettingsPageId.Vault), "cofre esconder biometria digital"),
+    SettingsEntry("Lume Vault", "Rede e privacidade", page(SettingsPageId.Vault), "cofre esconder biometria digital"),
     SettingsEntry("Limpar histórico", "Rede e privacidade", page(SettingsPageId.Privacy), "recentes mais tocadas"),
     SettingsEntry("Modo leve", "Bateria e desempenho", page(SettingsPageId.Performance), "economia bateria"),
     SettingsEntry("Limpar cache", "Bateria e desempenho", page(SettingsPageId.Performance), "capas memória"),
@@ -148,7 +148,7 @@ fun SettingsHomeScreen() {
             RowDivider()
             LinkRow(OndaIcons.PlayCircle, "Reprodução", play.summary()) { nav.open(page(SettingsPageId.Playback)) }
             RowDivider()
-            LinkRow(OndaIcons.Wave, "Qualidade de áudio", if (labs.engine) "Motor Onda ligado" else "Decodificador do sistema") { nav.open(page(SettingsPageId.Quality)) }
+            LinkRow(OndaIcons.Wave, "Qualidade de áudio", if (labs.engine) "Motor Lume ligado" else "Decodificador do sistema") { nav.open(page(SettingsPageId.Quality)) }
             RowDivider()
             LinkRow(OndaIcons.Flask, "Audio Lab", if (play.labsStartFlat) "Abre sempre no Plano" else "Abre com o último preset · ${labs.preset}") { nav.open(page(SettingsPageId.AudioLab)) }
         }
@@ -170,7 +170,7 @@ fun SettingsHomeScreen() {
             RowDivider()
             LinkRow(OndaIcons.Upload, "Backup", "Exportar e importar .json") { nav.open(page(SettingsPageId.Backup)) }
             RowDivider()
-            LinkRow(OndaIcons.Wave, "Ver o tutorial", "As boas-vindas do Onda Player de novo") { OndaSettings.setOnboarded(false) }
+            LinkRow(OndaIcons.Wave, "Ver o tutorial", "As boas-vindas do Lume Player de novo") { OndaSettings.setOnboarded(false) }
             RowDivider()
             LinkRow(OndaIcons.Info, "Sobre", "Versão $version · JoojDevs") { nav.open(page(SettingsPageId.About)) }
         }
@@ -395,7 +395,7 @@ private fun LyricsPreview(cfg: LyricsConfig, modifier: Modifier = Modifier) {
         Text(
             when {
                 !cfg.synced -> "A letra aparece inteira, sem acompanhar a música."
-                karaoke -> "Quando a letra não tiver tempo por palavra, o Onda Player usa linha por linha."
+                karaoke -> "Quando a letra não tiver tempo por palavra, o Lume Player usa linha por linha."
                 else -> "A linha inteira acende quando começa a ser cantada."
             },
             style = OndaType.Tiny,

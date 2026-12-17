@@ -39,7 +39,7 @@ import com.interbus.ondaplayer.data.OndaSettings
 import kotlin.math.roundToInt
 
 /**
- * Onda Labs dentro do player: as chaves mais usadas ficam aqui, sem abrir outra página.
+ * Lume Labs dentro do player: as chaves mais usadas ficam aqui, sem abrir outra página.
  * O equalizador de 32 bandas e o resto continuam na tela completa ("Abrir completo").
  */
 @Composable
@@ -56,7 +56,7 @@ fun PlayerLabsPanel(onOpenFull: () -> Unit, modifier: Modifier = Modifier) {
 
     Column(modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Row(Modifier.fillMaxWidth().padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text("ONDA LABS", style = PlayerType.Label.copy(color = PlayerInk.on(0.8f)), modifier = Modifier.weight(1f))
+            Text("LUME LABS", style = PlayerType.Label.copy(color = PlayerInk.on(0.8f)), modifier = Modifier.weight(1f))
             Text(
                 "Abrir completo ›",
                 style = PlayerType.Button.copy(color = DarkColors.Accent, fontSize = PlayerType.Small.fontSize),
@@ -179,7 +179,7 @@ fun PlayerLabsPanel(onOpenFull: () -> Unit, modifier: Modifier = Modifier) {
                 OndaSettings.updateLabs { it.copy(skipSilence = on) }
             }
             Spacer(Modifier.height(8.dp))
-            SwitchRow("Motor Onda", "Vale a partir da próxima música", cfg.engine) { on -> OndaSettings.updateLabs { it.copy(engine = on) } }
+            SwitchRow("Motor Lume", "Vale a partir da próxima música", cfg.engine) { on -> OndaSettings.updateLabs { it.copy(engine = on) } }
         }
         Spacer(Modifier.height(6.dp))
     }

@@ -140,7 +140,7 @@ class MainActivity : ComponentActivity() {
     override fun onStop() {
         super.onStop()
         OndaSettings.flushLabs()
-        // O Onda Vault tranca sempre que o app sai da tela.
+        // O Lume Vault tranca sempre que o app sai da tela.
         if (!isChangingConfigurations && !VaultAuth.inProgress) OndaSettings.setVaultLocked(true)
     }
 

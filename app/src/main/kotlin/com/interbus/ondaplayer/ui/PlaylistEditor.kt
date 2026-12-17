@@ -101,7 +101,7 @@ fun PlaylistEditorScreen(lib: Library, user: UserData, id: Long) {
         onDismissRequest = { confirmDelete = false },
         containerColor = OndaColors.Surface2,
         title = { Text("Apagar \"${existing.name}\"?", style = OndaType.CardTitle, maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) },
-        text = { Text("Só a playlist some. As músicas continuam no aparelho e no Onda Player.", style = OndaType.Small) },
+        text = { Text("Só a playlist some. As músicas continuam no aparelho e no Lume Player.", style = OndaType.Small) },
         confirmButton = {
             androidx.compose.material3.TextButton(onClick = {
                 confirmDelete = false

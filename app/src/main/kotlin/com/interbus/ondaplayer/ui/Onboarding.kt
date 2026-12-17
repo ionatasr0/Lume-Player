@@ -92,10 +92,10 @@ fun OnboardingScreen(onRequestPermission: () -> Unit, onDone: () -> Unit) {
         ) { s ->
             Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
                 when (s) {
-                    0 -> Page(OndaIcons.Logo, "Seu som, do seu jeito", "O Onda Player toca as músicas que já estão no seu celular, com letras, fila e um player feito para ficar bonito.")
+                    0 -> Page(OndaIcons.Logo, "Seu som, do seu jeito", "O Lume Player toca as músicas que já estão no seu celular, com letras, fila e um player feito para ficar bonito.")
                     1 -> Page(
                         OndaIcons.Folder, "Suas músicas ficam com você",
-                        "Para tocar, o Onda Player precisa ler os arquivos de áudio do aparelho. Nada sai do seu celular: a rede vem desligada por padrão.",
+                        "Para tocar, o Lume Player precisa ler os arquivos de áudio do aparelho. Nada sai do seu celular: a rede vem desligada por padrão.",
                     ) {
                         if (granted) Text("Acesso liberado ✓", style = OndaType.Body.copy(color = OndaColors.AccentOnBg), modifier = Modifier.padding(top = 20.dp))
                     }
@@ -173,7 +173,7 @@ private fun NameField(value: String, onChange: (String) -> Unit) {
         Modifier.fillMaxWidth().padding(top = 22.dp).height(52.dp).clip(RoundedCornerShape(16.dp)).background(OndaColors.Surface3).padding(horizontal = 16.dp),
         contentAlignment = Alignment.CenterStart,
     ) {
-        if (value.isEmpty()) Text("Como o Onda Player chama você", style = OndaType.Body.copy(color = OndaColors.Faint, fontWeight = FontWeight.Normal))
+        if (value.isEmpty()) Text("Como o Lume Player chama você", style = OndaType.Body.copy(color = OndaColors.Faint, fontWeight = FontWeight.Normal))
         BasicTextField(
             value = value, onValueChange = onChange, singleLine = true,
             textStyle = OndaType.Body.copy(fontWeight = FontWeight.Normal),
@@ -267,7 +267,7 @@ private fun TinyArt(i: Int, modifier: Modifier) {
 private fun HomePreview() {
     Box(Modifier.fillMaxSize().ondaBackground()) {
         Column(Modifier.padding(10.dp)) {
-            Text("onda.", style = OndaType.Body.copy(fontWeight = FontWeight.ExtraBold, color = OndaColors.Text))
+            Text("lume.", style = OndaType.Body.copy(fontWeight = FontWeight.ExtraBold, color = OndaColors.Text))
             Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 Box(Modifier.height(12.dp).width(36.dp).clip(RoundedCornerShape(50)).background(OndaColors.Accent))
                 Box(Modifier.height(12.dp).width(30.dp).clip(RoundedCornerShape(50)).background(OndaColors.Surface2).glassRim(RoundedCornerShape(50)))

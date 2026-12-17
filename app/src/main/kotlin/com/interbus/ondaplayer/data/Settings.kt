@@ -41,7 +41,7 @@ data class TabsConfig(
         else visible.toMutableList().apply { addAll(indexOf(OndaTab.Inicio) + 1, listOf(OndaTab.Albuns, OndaTab.Artistas)) }
 }
 
-/** Ajustes do Onda Labs. As 10 bandas de referência são convertidas para as bandas do aparelho. */
+/** Ajustes do Lume Labs. As 10 bandas de referência são convertidas para as bandas do aparelho. */
 data class LabsConfig(
     val eqEnabled: Boolean = true,
     val preset: String = "Plano",
@@ -50,7 +50,7 @@ data class LabsConfig(
     val fadeOut: Boolean = false,
     val fadeSeconds: Int = 6,
     val skipSilence: Boolean = false,
-    /** Motor Onda: FLAC decodificado em Kotlin e entregue ao AudioTrack (24 bits em float). */
+    /** Motor Lume: FLAC decodificado em Kotlin e entregue ao AudioTrack (24 bits em float). */
     val engine: Boolean = true,
     /** Slowed: velocidade e tom juntos, em % (ex.: 85 = 0,85×). */
     val slowed: Boolean = false,
@@ -225,7 +225,7 @@ object OndaSettings {
     private val _lightMode = MutableStateFlow(LightMode.Auto)
     val lightMode: StateFlow<LightMode> = _lightMode
 
-    /** Onda Vault trancado. Não é salvo: tranca de novo quando o app sai da tela. */
+    /** Lume Vault trancado. Não é salvo: tranca de novo quando o app sai da tela. */
     private val _vaultLocked = MutableStateFlow(true)
     val vaultLocked: StateFlow<Boolean> = _vaultLocked
 

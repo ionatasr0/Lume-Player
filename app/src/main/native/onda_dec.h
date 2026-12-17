@@ -1,4 +1,4 @@
-/* Motor Onda para os formatos com perdas: recebe os pacotes que o Media3 separou e devolve PCM 16. */
+/* Motor Lume para os formatos com perdas: recebe os pacotes que o Media3 separou e devolve PCM 16. */
 #ifndef ONDA_DEC_H
 #define ONDA_DEC_H
 #include <stdint.h>

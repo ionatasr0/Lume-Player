@@ -9,13 +9,12 @@ android {
     compileSdk = 36
 
     defaultConfig {
-        applicationId = "com.interbus.ondaplayer"
+        applicationId = "com.interbus.lumeplayer"
         minSdk = 26
         targetSdk = 36
-        // versionCode igual ao da main: o APK desta branch instala por cima (mesmo applicationId e
-        // mesma assinatura de signing/onda-test.keystore) e a main continua instalando por cima dele.
+        // Lume Player: applicationId novo, então instala ao lado do antigo Onda Player.
         versionCode = 50
-        versionName = "2.0.2-novo"
+        versionName = "2.1.0-lume"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 

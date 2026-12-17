@@ -11,7 +11,7 @@
   <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32" />
   <!-- Só para buscar letras online, e só com Ajustes › Rede e privacidade ligado. -->
   <uses-permission android:name="android.permission.INTERNET" />
-  <!-- Onda Vault: abrir com a digital ou o bloqueio do aparelho. -->
+  <!-- Lume Vault: abrir com a digital ou o bloqueio do aparelho. -->
   <uses-permission android:name="android.permission.USE_BIOMETRIC" />
 
   <application
@@ -102,7 +102,7 @@
       </intent-filter>
     </service>
 
-    <!-- Widgets do Onda: um por modelo, para todos aparecerem na lista do Android. -->
+    <!-- Widgets do Lume: um por modelo, para todos aparecerem na lista do Android. -->
     <receiver
       android:name=".widget.OndaWidgetReceiver"
       android:exported="true"

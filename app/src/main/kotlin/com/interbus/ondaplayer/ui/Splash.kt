@@ -42,7 +42,7 @@ import kotlinx.coroutines.delay
 
 /**
  * Entrada animada do Onda, uma por tema:
- * - Grafite, AMOLED, Verde lodo e Claro: a ondinha se desenha, anéis de pulso saem dela e o "onda." sobe letra por letra.
+ * - Grafite, AMOLED, Verde lodo e Claro: a ondinha se desenha, anéis de pulso saem dela e o "lume." sobe letra por letra.
  * - Retrô: o rádio cai com um quique, a antena abre, a ondinha se desenha no visor e saem ondas de rádio.
  *
  * Fica por cima do app enquanto ele carrega por baixo. Toque para pular.
@@ -64,7 +64,7 @@ fun OndaSplash(onDone: () -> Unit) {
             .graphicsLayer { alpha = fade.value }
             .background(OndaColors.Bg)
             .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { onDone() }
-            .semantics { contentDescription = "Onda Player" },
+            .semantics { contentDescription = "Lume Player" },
         contentAlignment = Alignment.Center,
     ) {
         Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(22.dp)) {
@@ -90,7 +90,7 @@ fun OndaSplash(onDone: () -> Unit) {
 private fun Wordmark(t: () -> Float) {
     val retro = OndaColors.isRetro
     Row {
-        "onda.".forEachIndexed { i, ch ->
+        "lume.".forEachIndexed { i, ch ->
             Text(
                 ch.toString(),
                 style = OndaType.Display.copy(

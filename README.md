@@ -1,8 +1,8 @@
-# Onda Player
+# Lume Player
 
 **Sua música, do seu jeito.**
 
-Player de música local para Android, com **busca online de letras, letras sincronizadas por linha ou por palavra**, uma biblioteca organizada e o Onda Labs para personalizar o som. Ouça os arquivos do seu aparelho, monte suas playlists e escolha a aparência que combina com você.
+Player de música local para Android, com **busca online de letras, letras sincronizadas por linha ou por palavra**, uma biblioteca organizada e o Lume Labs para personalizar o som. Ouça os arquivos do seu aparelho, monte suas playlists e escolha a aparência que combina com você.
 
 **Android 8.0 ou superior · Música local · Kotlin e Jetpack Compose**
 
@@ -17,7 +17,7 @@ Player de música local para Android, com **busca online de letras, letras sincr
 | Sua biblioteca | Músicas organizadas por álbuns, artistas, pastas e playlists, com busca e favoritas. |
 | Player | Capas em destaque, fila reordenável, reprodução em segundo plano e timer. |
 | Letras e busca online | Busca de letras no LRCLIB e Better Lyrics, sincronização por linha ou palavra, arquivos LRC/TTML e letras salvas para uso offline. |
-| Onda Labs | Equalizador de 10 bandas, Modo Pro de 32 bandas, curvas salvas e efeitos de áudio. |
+| Lume Labs | Equalizador de 10 bandas, Modo Pro de 32 bandas, curvas salvas e efeitos de áudio. |
 | Fone e palco | Perfil do fone, referência JM-1, crossfeed e largura estéreo. |
 | Aparência | Temas Grafite, Preto AMOLED, Verde lodo, Claro e Retrô, além de ícones alternativos e navegação personalizável. |
 | Widgets | Controles, capas, letras e atalhos na tela inicial do Android. |
@@ -25,7 +25,7 @@ Player de música local para Android, com **busca online de letras, letras sincr
 
 ### Formatos de áudio
 
-O Onda reúne a reprodução do Media3 com o Motor Onda e decodificadores próprios para ampliar a compatibilidade. Entre os formatos contemplados estão **MP3, AAC, OGG, Opus, WAV, FLAC, WMA e APE (Monkey’s Audio)**.
+O Onda reúne a reprodução do Media3 com o Motor Lume e decodificadores próprios para ampliar a compatibilidade. Entre os formatos contemplados estão **MP3, AAC, OGG, Opus, WAV, FLAC, WMA e APE (Monkey’s Audio)**.
 
 A compatibilidade depende do codec dentro do arquivo, do aparelho e da compilação instalada. A extensão sozinha não garante que todo arquivo daquele tipo será reproduzido.
 
@@ -42,13 +42,13 @@ A disponibilidade da letra e a precisão dos tempos dependem da fonte. A busca d
 
 [Saiba como usar as letras](docs/LETRAS.md) · [Dados usados na busca online](docs/PRIVACIDADE.md)
 
-## Onda Labs — seu jeito de ouvir
+## Lume Labs — seu jeito de ouvir
 
 Quatro áreas para ajustar o som: **Equalizador**, **Efeitos**, **Fone e palco** e **Reprodução**.
 
 | Equalizador de 10 bandas | Modo Pro de 32 bandas | Perfil do fone |
 | --- | --- | --- |
-| <img src="docs/imagens/labs/equalizador.webp" alt="Onda Labs com equalizador de 10 bandas e estilos de som" width="220"> | <img src="docs/imagens/labs/modo-pro.webp" alt="Modo Pro com curva desenhável e ajuste de 32 bandas" width="220"> | <img src="docs/imagens/labs/perfil-do-fone.webp" alt="Perfil do fone com referência JM-1 e controles de crossfeed" width="220"> |
+| <img src="docs/imagens/labs/equalizador.webp" alt="Lume Labs com equalizador de 10 bandas e estilos de som" width="220"> | <img src="docs/imagens/labs/modo-pro.webp" alt="Modo Pro com curva desenhável e ajuste de 32 bandas" width="220"> | <img src="docs/imagens/labs/perfil-do-fone.webp" alt="Perfil do fone com referência JM-1 e controles de crossfeed" width="220"> |
 
 ### Equalização do seu jeito
 
@@ -60,18 +60,18 @@ Experimente **Nightcore**, **Festa ao lado**, **Imersivo**, **slowed + reverb** 
 
 ### Fone, palco e reprodução
 
-Use o perfil do seu fone com referência **JM-1**, ajuste o crossfeed e a largura estéreo ou experimente o karaokê, que reduz a voz central em gravações compatíveis. Na área Reprodução ficam o fade de saída, pular silêncios e o Motor Onda.
+Use o perfil do seu fone com referência **JM-1**, ajuste o crossfeed e a largura estéreo ou experimente o karaokê, que reduz a voz central em gravações compatíveis. Na área Reprodução ficam o fade de saída, pular silêncios e o Motor Lume.
 
 O **modo bit perfect** solicita uma saída compatível com DAC USB no Android 14 ou superior. Sua ativação depende do Android e do dispositivo de áudio; o selo do player indica quando o sistema confirma o modo. Nesse estado, os processamentos de áudio do app são suspensos para preservar o sinal.
 
-[Veja os nove prints e conheça os recursos do Onda Labs](docs/ONDA-LABS.md).
+[Veja os nove prints e conheça os recursos do Lume Labs](docs/ONDA-LABS.md).
 
 ## Baixar e instalar
 
 Quando o lançamento oficial estiver disponível:
 
 1. Abra a página de [Releases](https://github.com/ionatasr0/Onda-Player/releases).
-2. Escolha a versão pública indicada para o Onda Player e abra **Assets**.
+2. Escolha a versão pública indicada para o Lume Player e abra **Assets**.
 3. Baixe o arquivo que termina em **.apk**. Os arquivos “Source code” contêm o código do projeto.
 4. Abra o APK no Android e autorize a instalação pelo aplicativo usado para abri-lo, se o sistema solicitar.
 5. Ao iniciar o Onda, permita o acesso às músicas que deseja ouvir.
@@ -80,7 +80,7 @@ Consulte os [requisitos, as atualizações e as dúvidas de instalação](docs/I
 
 ## Novidades em preparação
 
-As mudanças recentes incluem melhorias no carregamento de capas e na navegação, edição de informações das músicas, uma nova organização do Onda Labs, equalizações salvas, identificação da saída de áudio e modo bit perfect com DAC USB compatível.
+As mudanças recentes incluem melhorias no carregamento de capas e na navegação, edição de informações das músicas, uma nova organização do Lume Labs, equalizações salvas, identificação da saída de áudio e modo bit perfect com DAC USB compatível.
 
 O [histórico de mudanças](CHANGELOG.md) detalha o que já entrou no código e o que ainda depende da publicação de um APK.
 
@@ -90,7 +90,7 @@ Abra uma [issue](https://github.com/ionatasr0/Onda-Player/issues) e informe a ve
 
 ## Desenvolvimento
 
-A interface é feita em Kotlin com Jetpack Compose. A reprodução utiliza Media3/ExoPlayer, o Motor Onda e componentes nativos de áudio.
+A interface é feita em Kotlin com Jetpack Compose. A reprodução utiliza Media3/ExoPlayer, o Motor Lume e componentes nativos de áudio.
 
 - [Como compilar e contribuir](CONTRIBUTING.md)
 - [Preparação do lançamento](docs/LANCAMENTO.md)

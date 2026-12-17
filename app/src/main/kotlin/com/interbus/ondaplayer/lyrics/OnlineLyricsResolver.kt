@@ -13,7 +13,7 @@ import java.io.File
  * Arquivos no cache, por música: `.ttml` (Better Lyrics), `.wn2` (Better Lyrics não tem),
  * `.lrc` / `.txt` / `.none` (LRCLIB). Quem não tem resposta é perguntado de novo depois de 7 dias.
  * Letras salvas antes, só linha por linha, ganham uma tentativa de virar palavra por palavra.
- * O mesmo arquivo no Onda Player e no Onda Max.
+ * O mesmo arquivo no Lume Player e no Onda Max.
  */
 internal object OnlineLyricsResolver {
     private const val RETRY_AFTER_MS = 7L * 24 * 60 * 60 * 1000

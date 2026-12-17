@@ -13,7 +13,7 @@ import kotlin.math.abs
 /**
  * Busca letras no LRCLIB (https://lrclib.net), banco aberto e gratuito.
  * Sem bibliotecas extras: HttpURLConnection + org.json, que já vêm no Android.
- * O mesmo arquivo no Onda Player e no Onda Max.
+ * O mesmo arquivo no Lume Player e no Onda Max.
  *
  * 1. /api/get com título, artista, álbum e duração (em segundos).
  * 2. Se não achar, /api/search e escolhe o resultado com duração parecida,
@@ -23,7 +23,7 @@ import kotlin.math.abs
  */
 object LrclibClient {
     private const val BASE = "https://lrclib.net"
-    private const val CLIENT = "OndaPlayer (https://github.com/ionatasr0/onda-player)"
+    private const val CLIENT = "LumePlayer (https://github.com/ionatasr0/onda-player)"
 
     sealed interface Result {
         data class Found(val synced: String?, val plain: String?) : Result

@@ -124,7 +124,7 @@ fun RetroLcd(now: NowPlaying, track: Track?, modifier: Modifier = Modifier, comp
     val shown = seeking ?: (position.toFloat() / duration).coerceIn(0f, 1f)
     val engine by OndaEngine.status.collectAsState()
     val format = when {
-        track == null -> "ONDA FM"
+        track == null -> "LUME FM"
         engine.active && engine.codec == "FLAC" && track.format == "FLAC" -> {
             val r = engine.sampleRate
             val khz = if (r % 1000 == 0) "${r / 1000}" else "%.1f".format(r / 1000f).replace('.', ',')

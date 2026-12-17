@@ -145,7 +145,7 @@ object OndaWidgetBridge {
         OndaShortcutsWidget(), OndaShuffleWidget(), OndaStatsWidget(),
     )
 
-    /** Resumo para o "Sua Onda" e o "Aleatório"; o app grava quando a biblioteca ou as contagens mudam. */
+    /** Resumo para o "Seu Lume" e o "Aleatório"; o app grava quando a biblioteca ou as contagens mudam. */
     fun saveStats(context: Context, totalPlays: Int, topTitle: String, topArtist: String, topPlays: Int, favorites: Int, library: Int) {
         val app = context.applicationContext
         val p = app.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
@@ -395,7 +395,7 @@ internal class WidgetData(
     val lyricNext: String,
 )
 
-/** Base dos widgets do Onda; cada modelo da lista do Android é uma subclasse. */
+/** Base dos widgets do Lume; cada modelo da lista do Android é uma subclasse. */
 abstract class OndaBaseWidget : GlanceAppWidget() {
     override suspend fun provideGlance(context: Context, id: GlanceId) {
         OndaSettings.init(context)
@@ -465,7 +465,7 @@ private fun TimeBar(now: WidgetNow, c: WidgetColors) {
 }
 
 private fun title(now: WidgetNow) = if (now.has) now.title.ifBlank { "Sem título" } else "Nada tocando"
-private fun artist(now: WidgetNow) = if (now.has) now.artist else "Toque para abrir o Onda Player"
+private fun artist(now: WidgetNow) = if (now.has) now.artist else "Toque para abrir o Lume Player"
 private fun font(c: WidgetColors) = if (c.retro) FontFamily.Monospace else FontFamily.SansSerif
 private fun display(c: WidgetColors) = if (c.retro) FontFamily.Serif else FontFamily.SansSerif
 
@@ -539,7 +539,7 @@ class OndaPlayerWidget : OndaBaseWidget() {
                 CoverImage(d.cover, c, 64.dp, 16.dp)
                 Spacer(GlanceModifier.width(12.dp))
                 Column(GlanceModifier.defaultWeight()) {
-                    Txt(if (d.now.playing) "TOCANDO" else "ONDA PLAYER", c.accent, 10, bold = true, family = font(c))
+                    Txt(if (d.now.playing) "TOCANDO" else "LUME PLAYER", c.accent, 10, bold = true, family = font(c))
                     Txt(title(d.now), c.text, 16, bold = true, family = display(c))
                     Txt(artist(d.now), c.muted, 12, family = font(c))
                 }
@@ -640,7 +640,7 @@ class OndaShortcutsWidget : OndaBaseWidget() {
             Row(GlanceModifier.fillMaxWidth().padding(start = 4.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 Image(ImageProvider(WidgetIcons.get("wave", c.accent)), null, GlanceModifier.size(20.dp))
                 Spacer(GlanceModifier.width(6.dp))
-                Txt("onda.", c.text, 16, bold = true, family = display(c))
+                Txt("lume.", c.text, 16, bold = true, family = display(c))
             }
             Row(GlanceModifier.fillMaxWidth().defaultWeight()) {
                 Tile("shuffle", "Aleatório", "shuffle", c, true, GlanceModifier.defaultWeight())
@@ -688,7 +688,7 @@ class OndaShuffleWidget : OndaBaseWidget() {
     }
 }
 
-/** Sua Onda (2×2): quantas vezes você deu play e a música mais ouvida. */
+/** Seu Lume (2×2): quantas vezes você deu play e a música mais ouvida. */
 class OndaStatsWidget : OndaBaseWidget() {
     @Composable
     override fun Body(d: WidgetData) {
@@ -698,7 +698,7 @@ class OndaStatsWidget : OndaBaseWidget() {
             val label = if (c.retro) c.amber else c.accent
             val strong = if (c.retro) c.amber else c.text
             val soft = if (c.retro) Color(0xFFD9C3A0) else c.muted
-            Txt("SUA ONDA", label, 10, bold = true, family = font(c))
+            Txt("SEU LUME", label, 10, bold = true, family = font(c))
             Spacer(GlanceModifier.defaultWeight())
             Txt("%,d".format(s.plays).replace(',', '.'), strong, 28, bold = true, family = font(c))
             Txt(if (s.plays == 1) "play" else "plays", soft, 11, family = font(c))

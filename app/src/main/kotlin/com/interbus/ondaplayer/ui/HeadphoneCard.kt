@@ -82,7 +82,7 @@ fun HeadphoneCard(cfg: LabsConfig) {
                 Column(
                     Modifier.fillMaxWidth().padding(top = 10.dp).clip(RoundedCornerShape(14.dp)).background(OndaColors.Surface2).padding(12.dp),
                 ) {
-                    Text("O neutro do Onda Player agora é a curva JM-1. A curva do seu fone ainda está na Harman.", style = OndaType.Small.copy(color = OndaColors.Text))
+                    Text("O neutro do Lume Player agora é a curva JM-1. A curva do seu fone ainda está na Harman.", style = OndaType.Small.copy(color = OndaColors.Text))
                     Row(Modifier.padding(top = 8.dp)) {
                         Chip("Atualizar para JM-1", true) { apply(cfg.hpMine, "", cfg.hpAmount) }
                     }
@@ -158,7 +158,7 @@ private fun HeadphonePicker(all: List<HeadphoneDb.Entry>, forMine: Boolean, onPi
                 LazyColumn(Modifier.heightIn(max = 420.dp).padding(top = 8.dp)) {
                     if (query.isBlank()) {
                         val extras = if (forMine) all.filter { it.typical } else emptyList()
-                        if (!forMine) item { PickerItem("Neutro (curva JM-1)", "O som de referência do Onda Player, sem a cara de nenhum fone") { onPick("") } }
+                        if (!forMine) item { PickerItem("Neutro (curva JM-1)", "O som de referência do Lume Player, sem a cara de nenhum fone") { onPick("") } }
                         items(extras) { e -> PickerItem("Não achei o meu: ${e.label.lowercase()}", "Média de ${e.source} medidos. Resultado aproximado.") { onPick(e.key) } }
                         item { Box(Modifier.fillMaxWidth().padding(vertical = 6.dp).height(1.dp).background(OndaColors.Line)) }
                     }

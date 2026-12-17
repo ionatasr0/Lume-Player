@@ -311,7 +311,7 @@ fun LogoMark(modifier: Modifier = Modifier) {
         if (OndaColors.isRetro) RetroRadioIcon(Modifier.size(34.dp))
         else Icon(OndaIcons.Logo, null, Modifier.size(32.dp), tint = OndaColors.AccentOnBg)
         Spacer(Modifier.width(8.dp))
-        Text("onda.", style = OndaType.Display.copy(fontSize = OndaType.Title.fontSize * 1.22f))
+        Text("lume.", style = OndaType.Display.copy(fontSize = OndaType.Title.fontSize * 1.22f))
     }
 }
 

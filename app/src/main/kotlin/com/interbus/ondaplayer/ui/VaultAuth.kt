@@ -15,7 +15,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.core.content.ContextCompat
 
 /**
- * Desbloqueio do Onda Vault com o bloqueio do aparelho: digital, rosto, PIN, padrão ou senha.
+ * Desbloqueio do Lume Vault com o bloqueio do aparelho: digital, rosto, PIN, padrão ou senha.
  * Android 11+: BiometricPrompt do sistema. Android 8–10: a tela de confirmação do bloqueio.
  */
 object VaultAuth {
@@ -41,7 +41,7 @@ fun rememberVaultUnlock(onResult: (Boolean) -> Unit): () -> Unit {
         }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
             val prompt = BiometricPrompt.Builder(context)
-                .setTitle("Abrir o Onda Vault")
+                .setTitle("Abrir o Lume Vault")
                 .setSubtitle("Use o desbloqueio do aparelho")
                 .setAllowedAuthenticators(
                     BiometricManager.Authenticators.BIOMETRIC_WEAK or BiometricManager.Authenticators.DEVICE_CREDENTIAL,
@@ -58,7 +58,7 @@ fun rememberVaultUnlock(onResult: (Boolean) -> Unit): () -> Unit {
         } else {
             val km = context.getSystemService(Context.KEYGUARD_SERVICE) as? KeyguardManager
             @Suppress("DEPRECATION")
-            val intent = km?.createConfirmDeviceCredentialIntent("Abrir o Onda Vault", "Use o desbloqueio do aparelho")
+            val intent = km?.createConfirmDeviceCredentialIntent("Abrir o Lume Vault", "Use o desbloqueio do aparelho")
             if (intent == null || context.findActivity() == null) {
                 onResult(false)
             } else {

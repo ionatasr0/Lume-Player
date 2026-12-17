@@ -33,7 +33,7 @@ class QueueDragGestureTest {
             Box(Modifier.fillMaxWidth().height(275.dp)) {
                 QueueDragList(
                     entries = order.value.mapIndexed { i, key ->
-                        i to QueueEntry(key = key, id = 7L, title = "Faixa repetida", artist = "Onda", albumId = 0L)
+                        i to QueueEntry(key = key, id = 7L, title = "Faixa repetida", artist = "Lume", albumId = 0L)
                     },
                     modifier = Modifier.matchParentSize(),
                     onJump = {}, onRemove = {}, currentKey = "item-0",

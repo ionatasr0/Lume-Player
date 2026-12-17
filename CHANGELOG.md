@@ -2,6 +2,12 @@
 
 Este histórico descreve mudanças incorporadas ao código. Uma mudança só está disponível para download quando aparece nas notas do APK publicado correspondente.
 
+## 2.1.0 · Lume Player
+
+- O Onda Player agora se chama Lume Player (Motor Lume, Lume Labs, Lume Vault, Seu Lume).
+- Novo ID `com.interbus.lumeplayer`: instala ao lado do app antigo. Para levar os dados, faça o backup no Onda Player e restaure no Lume.
+- A logo continua a mesma por enquanto.
+
 ## Em preparação para o lançamento público
 
 Referência inicial desta documentação: revisão `c805d1d` da `main`, com versão interna `2.0.2-novo`. Esta seção não anuncia uma versão pública já lançada.

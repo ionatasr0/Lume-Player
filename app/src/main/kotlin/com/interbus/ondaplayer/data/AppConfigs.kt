@@ -143,7 +143,7 @@ data class LibraryConfig(
     /** Mostra os áudios e mensagens de voz do WhatsApp. */
     val whatsapp: Boolean = false,
     val ignored: Set<String> = emptySet(),
-    /** Onda Vault: pastas que só aparecem depois de desbloquear. */
+    /** Lume Vault: pastas que só aparecem depois de desbloquear. */
     val vault: Set<String> = emptySet(),
     /** Esconde cópias repetidas da mesma música, deixando a de melhor qualidade. Nada é apagado. */
     val hideDuplicates: Boolean = false,

@@ -26,7 +26,7 @@ internal object DecNative {
     external fun channels(handle: Long): Int
 }
 
-/** Os formatos com perdas que o motor Onda assume. FLAC tem o seu, em Kotlin; WAV já é PCM. */
+/** Os formatos com perdas que o motor Lume assume. FLAC tem o seu, em Kotlin; WAV já é PCM. */
 private fun codecFor(mime: String?): Pair<String, String>? = when (mime) {
     MimeTypes.AUDIO_MPEG -> "mp3float" to "MP3"
     MimeTypes.AUDIO_AAC -> "aac" to "AAC"
@@ -52,7 +52,7 @@ class OndaCodecDecoder internal constructor(private val format: Format) :
         val (codec, name) = codecFor(format.sampleMimeType) ?: throw OndaFlacException("Formato sem decodificador")
         label = name
         handle = DecNative.open(codec, format.initializationData.firstOrNull(), format.sampleRate, format.channelCount)
-        if (handle == 0L) throw OndaFlacException("O motor Onda não abriu este $name")
+        if (handle == 0L) throw OndaFlacException("O motor Lume não abriu este $name")
         setInitialInputBufferSize(if (format.maxInputSize != Format.NO_VALUE) format.maxInputSize else scratch.size)
     }
 
@@ -68,7 +68,7 @@ class OndaCodecDecoder internal constructor(private val format: Format) :
         SimpleDecoderOutputBuffer { releaseOutputBuffer(it) }
 
     override fun createUnexpectedDecodeException(error: Throwable): OndaFlacException =
-        OndaFlacException("Erro inesperado no motor Onda", error)
+        OndaFlacException("Erro inesperado no motor Lume", error)
 
     override fun decode(inputBuffer: DecoderInputBuffer, outputBuffer: SimpleDecoderOutputBuffer, reset: Boolean): OndaFlacException? {
         if (reset) DecNative.flush(handle)
@@ -79,7 +79,7 @@ class OndaCodecDecoder internal constructor(private val format: Format) :
         scratch.fill(0, size, size + 64)
         val out = outputBuffer.init(inputBuffer.timeUs, MAX_OUTPUT)
         val written = DecNative.decode(handle, scratch, size, out, MAX_OUTPUT)
-        if (written < 0) return OndaFlacException("O motor Onda não conseguiu decodificar este $label")
+        if (written < 0) return OndaFlacException("O motor Lume não conseguiu decodificar este $label")
         out.position(0)
         out.limit(written)
         // Pacote sem áudio (o decodificador ainda está enchendo): não manda nada para a saída.

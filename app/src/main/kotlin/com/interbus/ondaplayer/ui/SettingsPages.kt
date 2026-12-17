@@ -131,7 +131,7 @@ private fun InfoRow(title: String, value: String) {
         verticalAlignment = Alignment.CenterVertically,
     ) {
         // O valor fica com no máximo 60% da linha e quebra em até duas linhas: um valor comprido
-        // ("Motor Onda · FLAC · 24 bits · 44,1 kHz") não espreme mais o título letra por letra.
+        // ("Motor Lume · FLAC · 24 bits · 44,1 kHz") não espreme mais o título letra por letra.
         Text(title, style = OndaType.Body, modifier = Modifier.weight(0.4f).padding(end = 12.dp))
         Text(
             value, style = OndaType.Small.copy(color = OndaColors.Soft), maxLines = 2, overflow = TextOverflow.Ellipsis,
@@ -180,7 +180,7 @@ private fun ConfirmDialog(title: String, text: String, confirm: String, onConfir
     )
 }
 
-/** Lista de pastas para escolher (Pastas ignoradas e Onda Vault). */
+/** Lista de pastas para escolher (Pastas ignoradas e Lume Vault). */
 @Composable
 private fun FolderPickerDialog(title: String, folders: List<Folder>, onPick: (Folder) -> Unit, onDismiss: () -> Unit) {
     AlertDialog(
@@ -342,7 +342,7 @@ private fun AppearancePage() {
                             .background(OndaColors.Surface3).padding(horizontal = 14.dp),
                         contentAlignment = Alignment.CenterStart,
                     ) {
-                        if (cfg.name.isEmpty()) Text("Como o Onda Player chama você", style = OndaType.Body.copy(color = OndaColors.Faint, fontWeight = FontWeight.Normal))
+                        if (cfg.name.isEmpty()) Text("Como o Lume Player chama você", style = OndaType.Body.copy(color = OndaColors.Faint, fontWeight = FontWeight.Normal))
                         BasicTextField(
                             value = cfg.name,
                             onValueChange = { v -> OndaSettings.updateAppearance { it.copy(name = v.take(24)) } },
@@ -418,21 +418,21 @@ private fun QualityPage() {
     val engine by OndaEngine.status.collectAsState()
     val output = remember { outputRate(context) }
     SettingsPageFrame("Qualidade de áudio") {
-        GroupLabel("Motor Onda")
+        GroupLabel("Motor Lume")
         SettingsGroup {
             SwitchRow(
-                "Usar o Motor Onda",
+                "Usar o Motor Lume",
                 "Decodifica MP3, AAC, Opus e FLAC (este em até 24 bits). WAV já vai direto",
                 labs.engine,
             ) { v -> OndaSettings.updateLabs { it.copy(engine = v) } }
         }
-        Note("Se um arquivo der erro no Motor Onda, o app volta sozinho para o decodificador do sistema e continua tocando.")
+        Note("Se um arquivo der erro no Motor Lume, o app volta sozinho para o decodificador do sistema e continua tocando.")
 
         GroupLabel("Agora")
         SettingsGroup {
             InfoRow(
                 "Tocando",
-                if (engine.active) "Motor Onda · ${engine.codec} · ${engine.bitsPerSample} bits · ${khz(engine.sampleRate)}" else "Decodificador do sistema",
+                if (engine.active) "Motor Lume · ${engine.codec} · ${engine.bitsPerSample} bits · ${khz(engine.sampleRate)}" else "Decodificador do sistema",
             )
             RowDivider()
             InfoRow("Saída do aparelho", output)
@@ -468,7 +468,7 @@ private fun AudioLabPage() {
         }
         Note(
             "Precisa de Android 14 ou mais e de um DAC/fone USB. Pelo Bluetooth o som é sempre recodificado, então não há bit perfect. " +
-                "Para valer, a faixa precisa ser FLAC pelo Motor Onda e o DAC precisa aceitar a mesma taxa; o selo no player mostra BIT PERFECT quando o Android confirma.",
+                "Para valer, a faixa precisa ser FLAC pelo Motor Lume e o DAC precisa aceitar a mesma taxa; o selo no player mostra BIT PERFECT quando o Android confirma.",
         )
         GroupLabel("Ao abrir o app")
         ChoiceChips(listOf(false, true), cfg.labsStartFlat, { if (it) "Sempre Plano" else "Último preset" }) { flat ->
@@ -490,11 +490,11 @@ private fun LibraryPage() {
     val counts = remember(libState, cfg) { LibraryRepository.counts() }
 
     SettingsPageFrame("Pastas e biblioteca", intro = "Esconder não apaga nada: os arquivos continuam no aparelho.") {
-        GroupLabel("No Onda Player")
+        GroupLabel("No Lume Player")
         SettingsGroup {
             InfoRow("Músicas no aparelho", counts.first.toString())
             RowDivider()
-            InfoRow("Aparecendo no Onda Player", counts.second.toString())
+            InfoRow("Aparecendo no Lume Player", counts.second.toString())
         }
 
         GroupLabel("Filtros")
@@ -582,14 +582,14 @@ private fun PrivacyPage() {
             }
         }
 
-        GroupLabel("Onda Vault")
+        GroupLabel("Lume Vault")
         SettingsGroup {
             val state = when {
                 lib.vault.isEmpty() -> "Nenhuma pasta protegida"
                 locked -> plural(lib.vault.size, "pasta", "pastas") + " · trancado"
                 else -> plural(lib.vault.size, "pasta", "pastas") + " · aberto"
             }
-            LinkRow(OndaIcons.Lock, "Onda Vault", state) { nav.open(Route.SettingsPage(SettingsPageId.Vault)) }
+            LinkRow(OndaIcons.Lock, "Lume Vault", state) { nav.open(Route.SettingsPage(SettingsPageId.Vault)) }
         }
 
         GroupLabel("Histórico")
@@ -603,7 +603,7 @@ private fun PrivacyPage() {
 
     if (confirm) {
         ConfirmDialog(
-            "Limpar histórico?", "O Onda Player esquece o que você ouviu. Favoritas e playlists não mudam.", "Limpar",
+            "Limpar histórico?", "O Lume Player esquece o que você ouviu. Favoritas e playlists não mudam.", "Limpar",
             onConfirm = {
                 UserStore.clearHistory()
                 feedback = "Histórico apagado."
@@ -613,7 +613,7 @@ private fun PrivacyPage() {
     }
 }
 
-// ───────────────────────── Onda Vault ─────────────────────────
+// ───────────────────────── Lume Vault ─────────────────────────
 
 @Composable
 private fun VaultPage() {
@@ -633,7 +633,7 @@ private fun VaultPage() {
     }
 
     SettingsPageFrame(
-        "Onda Vault", back = "Rede e privacidade",
+        "Lume Vault", back = "Rede e privacidade",
         intro = "Pastas no Vault somem de todo o app (Início, Pastas, Álbuns, busca) até você abrir com a digital, o rosto ou o PIN do aparelho. Tranca de novo quando o app sai da tela.",
     ) {
         if (!secure) {
@@ -756,7 +756,7 @@ private fun BackupPage() {
         SettingsGroup {
             ActionRow("Exportar backup", "Escolha onde salvar o arquivo", accent = true) {
                 val day = SimpleDateFormat("yyyy-MM-dd", Locale.ROOT).format(Date())
-                exporter.launch("onda-player-backup-$day.json")
+                exporter.launch("lume-player-backup-$day.json")
             }
             RowDivider()
             ActionRow("Importar backup", "Substitui os ajustes e as playlists atuais") {
@@ -793,12 +793,12 @@ private val news = listOf(
 )
 
 private val faq = listOf(
-    "O Onda Player usa internet?" to "Só se você ligar \"Permitir acesso à rede\" em Rede e privacidade, e só para buscar letras. Sem rede, tudo funciona, menos as letras online.",
+    "O Lume Player usa internet?" to "Só se você ligar \"Permitir acesso à rede\" em Rede e privacidade, e só para buscar letras. Sem rede, tudo funciona, menos as letras online.",
     "Por que uma música não aparece?" to "Veja Pastas e biblioteca: áudios com menos de 30 segundos, áudios do WhatsApp, pastas ignoradas, faixas ocultas e pastas do Vault trancado ficam escondidos.",
     "Como salvo a minha equalização?" to "No Labs, parte Equalizador: ajuste as bandas e toque em \"Salvar esta EQ\". Vale para o equalizador de 10 bandas e para o Modo Pro. As salvas aparecem em \"Salvas por você\", onde dá para renomear e apagar, e entram no backup.",
-    "Editar a música mexe no som?" to "Não. Título, artista, álbum e capa são gravados nas etiquetas do arquivo, e o Onda Player confere que o áudio ficou idêntico antes de salvar. Dá para editar MP3, FLAC, M4A e OGG; nos outros formatos só o nome do arquivo muda.",
-    "O FLAC toca em alta resolução?" to "Com \"Usar o Motor Onda\" ligado em Qualidade de áudio, o FLAC de 24 bits chega ao Android em float de 32 bits, sem perder resolução. O Android ainda pode converter a taxa para a do aparelho.",
-    "Por que a letra não vai palavra por palavra?" to "O Onda Player procura primeiro a letra cantada, com o tempo de cada palavra (Better Lyrics). Quando a música não tem essa versão, a letra vai linha por linha. Também vale palavra por palavra quando o arquivo .lrc ou .ttml tem o tempo de cada palavra.",
+    "Editar a música mexe no som?" to "Não. Título, artista, álbum e capa são gravados nas etiquetas do arquivo, e o Lume Player confere que o áudio ficou idêntico antes de salvar. Dá para editar MP3, FLAC, M4A e OGG; nos outros formatos só o nome do arquivo muda.",
+    "O FLAC toca em alta resolução?" to "Com \"Usar o Motor Lume\" ligado em Qualidade de áudio, o FLAC de 24 bits chega ao Android em float de 32 bits, sem perder resolução. O Android ainda pode converter a taxa para a do aparelho.",
+    "Por que a letra não vai palavra por palavra?" to "O Lume Player procura primeiro a letra cantada, com o tempo de cada palavra (Better Lyrics). Quando a música não tem essa versão, a letra vai linha por linha. Também vale palavra por palavra quando o arquivo .lrc ou .ttml tem o tempo de cada palavra.",
 )
 
 @Composable
@@ -815,7 +815,7 @@ private fun AboutPage() {
                 .background(OndaColors.Surface).border(1.dp, OndaColors.Line, RoundedCornerShape(24.dp)).padding(20.dp),
         ) {
             LogoMark()
-            Text("Onda Player", style = OndaType.CardTitle, modifier = Modifier.padding(top = 14.dp))
+            Text("Lume Player", style = OndaType.CardTitle, modifier = Modifier.padding(top = 14.dp))
             Text("Versão $version", style = OndaType.Small)
         }
 
@@ -854,7 +854,7 @@ private fun AboutPage() {
             RowDivider()
             InfoRow("Saída de áudio", output)
             RowDivider()
-            InfoRow("Motor", if (engine.active) "Onda · ${engine.bitsPerSample} bits" else "Sistema")
+            InfoRow("Motor", if (engine.active) "Lume · ${engine.bitsPerSample} bits" else "Sistema")
         }
 
         GroupLabel("Perguntas frequentes")
