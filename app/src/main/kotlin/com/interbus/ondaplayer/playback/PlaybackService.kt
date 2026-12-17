@@ -42,6 +42,8 @@ import com.interbus.ondaplayer.engine.OndaFx
 import com.interbus.ondaplayer.engine.OndaRenderersFactory
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import androidx.media3.inspector.MetadataRetriever
+import kotlinx.coroutines.guava.await
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
@@ -173,8 +175,7 @@ class PlaybackService : MediaSessionService() {
 
             override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
                 LumeRoutes.display(mediaItem?.localConfiguration?.uri)
-                gainFactor = 1f
-                applyVolume()
+                updateNormalization()
                 mediaItem?.mediaId?.toLongOrNull()?.let { UserStore.markPlayed(it) }
                 refreshButtons()
                 if (pendingResumeSave?.isActive != true) saveResume(force = true)
@@ -193,14 +194,14 @@ class PlaybackService : MediaSessionService() {
             override fun onPlaybackStateChanged(playbackState: Int) {
                 if (playbackState == Player.STATE_READY) {
                     LumeRoutes.display(player.currentMediaItem?.localConfiguration?.uri)
+                    updateNormalization()
                     scheduleFxOutputChange()
                 }
             }
 
             override fun onTracksChanged(tracks: Tracks) {
                 LumeRoutes.display(player.currentMediaItem?.localConfiguration?.uri)
-                gainFactor = ReplayGain.factor(tracks, OndaSettings.playback.value.normalize)
-                applyVolume()
+                updateNormalization()
             }
 
             override fun onShuffleModeEnabledChanged(shuffleModeEnabled: Boolean) {
@@ -257,8 +258,7 @@ class PlaybackService : MediaSessionService() {
         scope.launch {
             OndaSettings.playback.collect { cfg ->
                 player.setHandleAudioBecomingNoisy(cfg.pauseOnDisconnect)
-                gainFactor = ReplayGain.factor(player.currentTracks, cfg.normalize)
-                applyVolume()
+                updateNormalization()
             }
         }
         scope.launch { UserStore.data.collect { refreshButtons() } }
@@ -468,6 +468,47 @@ class PlaybackService : MediaSessionService() {
                 if (bb.strengthSupported) bb.setStrength(strength.toShort())
                 bb.setEnabled(strength > 0)
                 appliedBass = strength
+            }
+        }
+    }
+
+    // A ponte PCM não carrega tags. Ler só o cabeçalho original em paralelo,
+    // cancelando a consulta se outra faixa ou modo assumir a sessão.
+    private var normalizationJob: Job? = null
+    private var normalizationKey: Pair<android.net.Uri, com.interbus.ondaplayer.data.NormalizeMode>? = null
+    private fun updateNormalization() {
+        val mode = OndaSettings.playback.value.normalize
+        val uri = player.currentMediaItem?.localConfiguration?.uri
+        if (uri == null || mode == com.interbus.ondaplayer.data.NormalizeMode.Off || !LumeRoutes.active(uri)) {
+            normalizationJob?.cancel()
+            normalizationKey = null
+            gainFactor = ReplayGain.factor(player.currentTracks, mode)
+            applyVolume()
+            return
+        }
+        val key = uri to mode
+        if (normalizationKey == key) return
+        normalizationJob?.cancel()
+        normalizationKey = key
+        gainFactor = 1f
+        applyVolume()
+        normalizationJob = scope.launch {
+            val factor = runCatching {
+                MetadataRetriever.Builder(this@PlaybackService, MediaItem.fromUri(uri)).build().use { reader ->
+                    val groups = reader.retrieveTrackGroups().await()
+                    val tags = mutableListOf<androidx.media3.common.Metadata>()
+                    for (i in 0 until groups.length) {
+                        val group = groups.get(i)
+                        if (group.type == C.TRACK_TYPE_AUDIO) {
+                            for (j in 0 until group.length) group.getFormat(j).metadata?.let { tags.add(it) }
+                        }
+                    }
+                    ReplayGain.originalFactor(tags, mode)
+                }
+            }.getOrDefault(1f)
+            if (isActive && normalizationKey == key && player.currentMediaItem?.localConfiguration?.uri == uri) {
+                gainFactor = factor
+                applyVolume()
             }
         }
     }

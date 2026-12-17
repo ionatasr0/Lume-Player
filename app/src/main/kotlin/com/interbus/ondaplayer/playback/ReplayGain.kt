@@ -26,6 +26,14 @@ object ReplayGain {
         return 10f.pow(db.coerceAtMost(0f) / 20f).coerceIn(0.05f, 1f)
     }
 
+    fun originalFactor(metadata: List<Metadata>, mode: NormalizeMode): Float {
+        if (mode == NormalizeMode.Off) return 1f
+        val tags = HashMap<String, String>()
+        metadata.forEach { collect(it, tags) }
+        val db = gainFromTags(tags, mode) ?: return 1f
+        return 10f.pow(db.coerceAtMost(0f) / 20f).coerceIn(0.05f, 1f)
+    }
+
     private fun gainDb(tracks: Tracks, mode: NormalizeMode): Float? {
         val tags = HashMap<String, String>()
         for (group in tracks.groups) {
@@ -34,6 +42,10 @@ object ReplayGain {
                 group.getTrackFormat(i).metadata?.let { collect(it, tags) }
             }
         }
+        return gainFromTags(tags, mode)
+    }
+
+    private fun gainFromTags(tags: Map<String, String>, mode: NormalizeMode): Float? {
         if (tags.isEmpty()) return null
         val album = mode == NormalizeMode.Album
         val primary = if (album) "REPLAYGAIN_ALBUM_GAIN" else "REPLAYGAIN_TRACK_GAIN"

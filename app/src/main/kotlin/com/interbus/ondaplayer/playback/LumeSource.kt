@@ -20,6 +20,7 @@ import java.nio.ByteOrder
 internal object LumeRoutes {
     private val routes = LruCache<Uri, EngineStatus>(128)
     private val failed = LruCache<Uri, Boolean>(64)
+    fun active(uri: Uri) = routes.get(uri) != null
     fun avoid(uri: Uri) = failed.get(uri) == true
     fun reject(uri: Uri) { failed.put(uri, true) }
     fun remember(uri: Uri, status: EngineStatus) { routes.put(uri, status) }
@@ -92,7 +93,10 @@ internal class LumeSource private constructor(
         val meta = LumeNative.info(handle)
         val rate = meta[0].toInt()
         val bits = meta[2].toInt()
-        val frames = meta[3]
+        val codec = LumeNative.codec(handle)
+        // A duração de ASF é arredondada. Aceitar até um bloco adicional,
+        // parando no EOF real do decoder, sem acrescentar silêncio.
+        val frames = meta[3] + if (codec.startsWith("WMA")) 2048L else 0L
         wide = bits > 16 || bits == 0
         val block = if (wide) 8 else 4 // saída estéreo do Lume
         if (frames <= 0 || frames > 0xffff0000L / block) return false
@@ -121,7 +125,6 @@ internal class LumeSource private constructor(
             put("data".toByteArray())
             putInt(bytes.toInt())
         }.array()
-        val codec = LumeNative.codec(handle)
         LumeRoutes.remember(spec.uri,EngineStatus(true,bits,rate,2,wide,codec))
         source = spec.uri
         return true

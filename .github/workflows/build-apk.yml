@@ -148,3 +148,14 @@ jobs:
               where = f'{loc.get("file","").split("/app/src/")[-1]}:{loc.get("line","")}' if loc is not None else ""
               print(f'ISSUE {i.get("severity")} {i.get("id")} {where} :: {i.get("message")}')
           PY
+
+  teste-motor:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: PCM, seek e fim de faixa
+        working-directory: app/src/main/cpp/lume
+        run: |
+          g++ -std=c++17 -O2 -pthread test/PullTest.cpp engine/*.cpp dsp/*.cpp decoders/*.cpp decoders/opus/*.cpp -o /tmp/pull-test
+          /tmp/pull-test
