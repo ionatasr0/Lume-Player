@@ -45,7 +45,6 @@ import androidx.compose.ui.unit.sp
 import com.interbus.ondaplayer.data.Track
 import com.interbus.ondaplayer.data.lossless
 import com.interbus.ondaplayer.engine.WmaNative
-import com.interbus.ondaplayer.engine.FlacStreamInfo
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.text.DateFormat
@@ -82,26 +81,20 @@ private suspend fun readDetails(context: Context, track: Track): FileDetails = w
                 while (n < head.size) { val r = input.read(head, n, head.size - n); if (r < 0) break; n += r }
                 val at = indexOfFlac(head, n)
                 if (at >= 0 && at + 42 <= n) {
-                    val info = FlacStreamInfo.parse(head.copyOfRange(at, at + 42))
-                    rate = info.sampleRate; bits = info.bitsPerSample; channels = info.channels
+                    // STREAMINFO: taxa (20 bits), canais menos um (3), precisão menos um (5).
+                    val packed = java.nio.ByteBuffer.wrap(head).getInt(at + 18)
+                    rate = packed ushr 12
+                    channels = ((packed ushr 9) and 7) + 1
+                    bits = ((packed ushr 4) and 31) + 1
                 }
             }
         }
     }
-    // APE: o Android não abre, quem sabe a taxa é o FFmpeg.
-    if (track.format == "APE" && WmaNative.available) {
-        runCatching {
-            context.contentResolver.openFileDescriptor(track.uri, "r")?.use { file ->
-                val handle = WmaNative.open(file.fd)
-                if (handle != 0L) {
-                    try {
-                        val info = WmaNative.info(handle)
-                        rate = info[0].toInt(); channels = info[1].toInt()
-                    } finally {
-                        WmaNative.close(handle)
-                    }
-                }
-            }
+    if (track.format == "APE" || track.format == "WMA" || name.endsWith(".wma", true)) {
+        WmaNative.meta(context.contentResolver, track.uri, size)?.let {
+            rate = it.sampleRate
+            channels = it.channels
+            bits = it.bitsPerSample
         }
     }
     if (rate == 0) {

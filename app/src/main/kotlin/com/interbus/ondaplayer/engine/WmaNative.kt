@@ -10,6 +10,9 @@ data class WmaMeta(
     val artist: String?,
     val album: String?,
     val lossless: Boolean = false,
+    val sampleRate: Int = 0,
+    val channels: Int = 0,
+    val bitsPerSample: Int = 0,
 )
 
 /** Somente cabeçalhos e tags. A indexação não abre um decodificador. */
