@@ -2,6 +2,11 @@
 
 Este histórico descreve mudanças incorporadas ao código. Uma mudança só está disponível para download quando aparece nas notas do APK publicado correspondente.
 
+## Início e títulos
+
+- A logo e o "onda." aparecem ao abrir e depois o topo fica só "Faixas".
+- Títulos de todas as páginas no mesmo tamanho.
+
 ## Em preparação para o lançamento público
 
 Referência inicial desta documentação: revisão `c805d1d` da `main`, com versão interna `2.0.2-novo`. Esta seção não anuncia uma versão pública já lançada.

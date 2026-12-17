@@ -76,7 +76,7 @@ fun NavSettingsScreen() {
     Box(Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize().statusBarsPadding().verticalScroll(rememberScrollState())) {
             BackHeader("Ajustes", nav.back)
-            Text("Barra de navegação", style = OndaType.Display.copy(fontSize = OndaType.Display.fontSize * 0.94f), modifier = Modifier.padding(start = 20.dp, top = 18.dp, end = 20.dp))
+            Text("Barra de navegação", style = OndaType.Page, modifier = Modifier.padding(start = 20.dp, top = 18.dp, end = 20.dp))
             Text(
                 "Tire o que você não usa. Segure e arraste ⠿ para mudar a ordem.",
                 style = OndaType.Small.copy(fontSize = OndaType.Body.fontSize * 0.93f),

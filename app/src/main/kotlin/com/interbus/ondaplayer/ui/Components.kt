@@ -211,7 +211,7 @@ fun ScreenTitle(title: String, subtitle: String?, modifier: Modifier = Modifier,
         verticalAlignment = Alignment.Bottom,
     ) {
         Column(Modifier.weight(1f)) {
-            Text(title, style = OndaType.Display)
+            Text(title, style = OndaType.Page)
             if (subtitle != null) Text(subtitle, style = OndaType.Small, modifier = Modifier.padding(top = 8.dp))
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { actions() }

@@ -114,7 +114,7 @@ internal fun ProEqFullScreen(onClose: () -> Unit) {
                     Modifier.size(44.dp).clip(RoundedCornerShape(50)).background(OndaColors.Surface2).clickable(onClickLabel = "Voltar", onClick = onClose),
                     contentAlignment = Alignment.Center,
                 ) { androidx.compose.material3.Icon(OndaIcons.Back, "Voltar", Modifier.size(20.dp), tint = OndaColors.Text) }
-                Text("Equalizador", style = OndaType.Title, modifier = Modifier.padding(start = 12.dp, end = 12.dp))
+                Text("Equalizador", style = OndaType.Page, modifier = Modifier.padding(start = 12.dp, end = 12.dp))
                 // Deitado, os estilos sobem para a linha do título e a tela fica toda para as bandas.
                 if (land) presets(Modifier.weight(1f).padding(end = 12.dp)) else Box(Modifier.weight(1f))
                 Text(if (cfg.proEq) "Pro ligado" else "Pro desligado", style = OndaType.Tiny, modifier = Modifier.padding(end = 10.dp))

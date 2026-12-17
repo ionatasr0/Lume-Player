@@ -308,6 +308,8 @@ class TypeSet internal constructor(c: Palette) {
     val Display = TextStyle(fontFamily = title, fontWeight = titleWeight, fontSynthesis = synth, fontSize = (36 * k).sp, letterSpacing = titleSpacing, lineHeight = (40 * k).sp, color = c.text)
     val Hero = TextStyle(fontFamily = title, fontWeight = titleWeight, fontSynthesis = synth, fontSize = (38 * k).sp, letterSpacing = titleSpacing, lineHeight = (42 * k).sp, color = c.text)
     val Title = TextStyle(fontFamily = title, fontWeight = titleWeight, fontSynthesis = synth, fontSize = (23 * k).sp, letterSpacing = if (c.retro) 0.em else (-0.02).em, color = c.text)
+    /** Título de página: um tamanho só no app inteiro. */
+    val Page = TextStyle(fontFamily = title, fontWeight = titleWeight, fontSynthesis = synth, fontSize = (28 * k).sp, letterSpacing = if (c.retro) 0.em else (-0.02).em, color = c.text)
     val CardTitle = TextStyle(fontFamily = name, fontWeight = FontWeight.Bold, fontSynthesis = synth, fontSize = if (c.retro) 15.sp else 16.sp, letterSpacing = if (c.retro) 0.em else (-0.01).em, color = c.text)
     val Body = TextStyle(fontFamily = name, fontWeight = if (c.retro) FontWeight.Bold else FontWeight.SemiBold, fontSynthesis = synth, fontSize = if (c.retro) 13.5.sp else 14.5.sp, letterSpacing = if (c.retro) 0.em else (-0.005).em, color = c.text)
     val Small = TextStyle(fontFamily = small, fontWeight = FontWeight.Normal, fontSynthesis = synth, fontSize = if (c.retro) 12.sp else 13.sp, color = c.muted)
@@ -325,6 +327,7 @@ object OndaType {
     val Display: TextStyle get() = cur.Display
     val Hero: TextStyle get() = cur.Hero
     val Title: TextStyle get() = cur.Title
+    val Page: TextStyle get() = cur.Page
     val CardTitle: TextStyle get() = cur.CardTitle
     val Body: TextStyle get() = cur.Body
     val Small: TextStyle get() = cur.Small

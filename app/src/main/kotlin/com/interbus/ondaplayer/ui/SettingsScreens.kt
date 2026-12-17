@@ -246,7 +246,7 @@ fun LyricsSettingsScreen() {
         BackHeader("Ajustes", nav.back)
         Text(
             "Letras",
-            style = OndaType.Display.copy(fontSize = OndaType.Display.fontSize * (if (land) 0.7f else 0.94f)),
+            style = OndaType.Page,
             modifier = Modifier.padding(start = 20.dp, top = if (land) 6.dp else 18.dp, end = 20.dp),
         )
         LyricsPreview(cfg, Modifier.padding(start = 20.dp, end = 20.dp, top = if (land) 12.dp else 20.dp))

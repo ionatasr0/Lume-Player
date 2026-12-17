@@ -68,7 +68,7 @@ fun QueueScreen(lib: Library?, onClose: () -> Unit) {
         val panel: @Composable ColumnScope.() -> Unit = {
             Row(Modifier.fillMaxWidth().padding(top = 10.dp, bottom = 14.dp).height(44.dp), verticalAlignment = Alignment.CenterVertically) {
                 GlassCircle(OndaIcons.ChevronDown, "Voltar ao player", onClose)
-                Text("Fila", style = PlayerType.Title.copy(fontSize = 26.sp), modifier = Modifier.weight(1f), textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+                Text("Fila", style = PlayerType.Page, modifier = Modifier.weight(1f), textAlign = androidx.compose.ui.text.style.TextAlign.Center)
                 Box(
                     Modifier.height(44.dp).clip(RoundedCornerShape(22.dp)).background(PlayerInk.on(0.08f))
                         .border(1.dp, PlayerInk.on(0.1f), RoundedCornerShape(22.dp))
