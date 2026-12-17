@@ -179,7 +179,7 @@ fun PlayerLabsPanel(onOpenFull: () -> Unit, modifier: Modifier = Modifier) {
                 OndaSettings.updateLabs { it.copy(skipSilence = on) }
             }
             Spacer(Modifier.height(8.dp))
-            SwitchRow("Motor Onda", "Vale a partir da próxima música", cfg.engine) { on -> OndaSettings.updateLabs { it.copy(engine = on) } }
+            SwitchRow("Motor Onda", "Ligado usa Lume. Desligado usa Android.", cfg.engine) { on -> OndaSettings.updateLabs { it.copy(engine = on) } }
         }
         Spacer(Modifier.height(6.dp))
     }

@@ -422,17 +422,17 @@ private fun QualityPage() {
         SettingsGroup {
             SwitchRow(
                 "Usar o Motor Onda",
-                "Decodifica MP3, AAC, Opus e FLAC (este em até 24 bits). WAV já vai direto",
+                "Ligado usa exclusivamente o Lume. Desligado usa o Android.",
                 labs.engine,
             ) { v -> OndaSettings.updateLabs { it.copy(engine = v) } }
         }
-        Note("Se um arquivo der erro no Motor Onda, o app volta sozinho para o decodificador do sistema e continua tocando.")
+        Note("A troca mantém a posição na faixa. Se o formato for incompatível, selecione o outro modo manualmente. WMA e APE dependem do suporte do aparelho no modo Android.")
 
         GroupLabel("Agora")
         SettingsGroup {
             InfoRow(
                 "Tocando",
-                if (engine.active) "Motor Onda · ${engine.codec} · ${engine.bitsPerSample} bits · ${khz(engine.sampleRate)}" else "Decodificador do sistema",
+                if (engine.active) "Lume · ${engine.codec}${if (engine.bitsPerSample > 0) " · ${engine.bitsPerSample} bits" else ""} · ${khz(engine.sampleRate)}" else if (labs.engine) "Lume selecionado" else "Android",
             )
             RowDivider()
             InfoRow("Saída do aparelho", output)
@@ -854,7 +854,7 @@ private fun AboutPage() {
             RowDivider()
             InfoRow("Saída de áudio", output)
             RowDivider()
-            InfoRow("Motor", if (engine.active) "Onda · ${engine.bitsPerSample} bits" else "Sistema")
+            InfoRow("Motor", if (engine.active) "Lume · ${engine.codec}" else if (OndaEngine.enabled) "Lume" else "Android")
         }
 
         GroupLabel("Perguntas frequentes")

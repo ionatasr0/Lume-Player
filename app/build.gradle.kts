@@ -24,7 +24,7 @@ android {
         // versionCode igual ao da main: o APK desta branch instala por cima (mesmo applicationId e
         // mesma assinatura de signing/onda-test.keystore) e a main continua instalando por cima dele.
         versionCode = 50
-        versionName = "2.0.2-novo"
+        versionName = "2.0.2-rotas"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
@@ -85,7 +85,6 @@ dependencies {
     implementation("androidx.media3:media3-inspector:$media3")
     implementation("androidx.media3:media3-session:$media3")
     implementation("androidx.media3:media3-common:$media3")
-    implementation("androidx.media3:media3-decoder:$media3")
     // Tags ReplayGain (Vorbis comment, ID3 TXXX, MP4) para a normalização de volume.
     implementation("androidx.media3:media3-extractor:$media3")
     // Editar título, artista, álbum e capa dentro do arquivo (MP3, FLAC, M4A, OGG). LGPL.

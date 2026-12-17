@@ -7,6 +7,7 @@ import androidx.annotation.OptIn
 import androidx.media3.common.C
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.DataSource
+import androidx.media3.datasource.DefaultDataSource
 import androidx.media3.datasource.DataSpec
 import androidx.media3.datasource.TransferListener
 import com.interbus.ondaplayer.engine.EngineStatus
@@ -19,10 +20,12 @@ import java.nio.ByteOrder
 // Não publicar o status no open: o Media3 pode estar preparando a próxima faixa.
 internal object LumeRoutes {
     private val routes = LruCache<Uri, EngineStatus>(128)
-    private val failed = LruCache<Uri, Boolean>(64)
     fun active(uri: Uri) = routes.get(uri) != null
-    fun avoid(uri: Uri) = failed.get(uri) == true
-    fun reject(uri: Uri) { failed.put(uri, true) }
+    fun reset() {
+        routes.evictAll()
+        displayed = null
+        OndaEngine.clear()
+    }
     fun remember(uri: Uri, status: EngineStatus) { routes.put(uri, status) }
     fun clear(uri: Uri) { routes.remove(uri) }
     private var displayed: EngineStatus? = null
@@ -36,7 +39,7 @@ internal object LumeRoutes {
     }
 }
 
-internal class LumeReadFailure(val sourceUri: Uri) : IOException("Erro na leitura PCM do Lume")
+internal class LumeReadFailure(message: String) : IOException(message)
 
 /**
  * Ponte de fluxo. O Lume abre e decodifica o arquivo local no thread de carga.
@@ -45,17 +48,17 @@ internal class LumeReadFailure(val sourceUri: Uri) : IOException("Erro na leitur
  */
 @OptIn(UnstableApi::class)
 internal class LumeSource private constructor(
-    private val app: Context, private val fallback: DataSource,
+    private val app: Context, private val androidSource: DataSource,
 ) : DataSource {
     class Factory(context: Context) : DataSource.Factory {
         private val app = context.applicationContext
-        private val original = OndaDataSource.Factory(app)
+        private val original = DefaultDataSource.Factory(app)
         override fun createDataSource(): DataSource = LumeSource(app, original.createDataSource())
     }
 
     private var source: Uri? = null
     private var handle = 0L
-    private var legacy = false
+    private var usingAndroid = false
     private var wide = false
     private var header = ByteArray(0)
     private val pcm = ByteArray(32768)
@@ -65,28 +68,28 @@ internal class LumeSource private constructor(
     private var end = 0
     private var discard = 0
 
-    override fun addTransferListener(transferListener: TransferListener) = fallback.addTransferListener(transferListener)
-    override fun getUri(): Uri? = if (legacy) fallback.uri else source
-    override fun getResponseHeaders(): Map<String, List<String>> = if (legacy) fallback.responseHeaders else emptyMap()
+    override fun addTransferListener(transferListener: TransferListener) = androidSource.addTransferListener(transferListener)
+    override fun getUri(): Uri? = if (usingAndroid) androidSource.uri else source
+    override fun getResponseHeaders(): Map<String, List<String>> = if (usingAndroid) androidSource.responseHeaders else emptyMap()
 
     override fun open(dataSpec: DataSpec): Long {
         val uri = dataSpec.uri
-        if ((uri.scheme == "content" || uri.scheme == "file") &&
-            OndaEngine.enabled && !LumeRoutes.avoid(uri) && LumeNative.available) {
-            handle = runCatching {
-                app.contentResolver.openFileDescriptor(uri,"r")?.use { LumeNative.open(it.fd) } ?: 0L
-            }.getOrDefault(0L)
-            if (handle != 0L) {
-                try {
-                    if (prepare(dataSpec)) return remaining
-                } finally {
-                    if (source == null) releaseHandle()
-                }
-            }
-        }
-        legacy = true
         LumeRoutes.clear(uri)
-        return fallback.open(dataSpec)
+        usingAndroid = !OndaEngine.enabled
+        if (usingAndroid) return androidSource.open(dataSpec)
+
+        // Em caso de erro não devolver bytes comprimidos à saída do sistema.
+        if (uri.scheme != "content" && uri.scheme != "file")
+            throw LumeReadFailure("O Motor Onda exige um arquivo local")
+        if (!LumeNative.available) throw LumeReadFailure("Motor Lume indisponível neste aparelho")
+        handle = app.contentResolver.openFileDescriptor(uri, "r")?.use { LumeNative.open(it.fd) } ?: 0L
+        if (handle == 0L) throw LumeReadFailure("O motor Lume não conseguiu abrir esta faixa")
+        try {
+            if (!prepare(dataSpec)) throw LumeReadFailure("Duração ou tamanho incompatível com o motor Lume")
+            return remaining
+        } finally {
+            if (source == null) releaseHandle()
+        }
     }
 
     private fun prepare(spec: DataSpec): Boolean {
@@ -110,7 +113,7 @@ internal class LumeSource private constructor(
         end = 0
         discard = (offset % block).toInt()
         if (offset >= block && remaining > 0 && !LumeNative.seek(handle, offset/block))
-            throw LumeReadFailure(spec.uri)
+            throw LumeReadFailure("O motor Lume não conseguiu avançar nesta faixa")
         header = ByteBuffer.allocate(44).order(ByteOrder.LITTLE_ENDIAN).apply {
             put("RIFF".toByteArray())
             putInt((36+bytes).toInt())
@@ -125,13 +128,14 @@ internal class LumeSource private constructor(
             put("data".toByteArray())
             putInt(bytes.toInt())
         }.array()
+        if (!OndaEngine.enabled) throw LumeReadFailure("Motor alterado durante a abertura")
         LumeRoutes.remember(spec.uri,EngineStatus(true,bits,rate,2,wide,codec))
         source = spec.uri
         return true
     }
 
     override fun read(buffer: ByteArray, offset: Int, length: Int): Int {
-        if (legacy) return fallback.read(buffer,offset,length)
+        if (usingAndroid) return androidSource.read(buffer,offset,length)
         if (length == 0) return 0
         if (remaining == 0L) return C.RESULT_END_OF_INPUT
         val limit = minOf(remaining,length.toLong()).toInt()
@@ -142,7 +146,7 @@ internal class LumeSource private constructor(
         } else {
             if (at == end) {
                 val got = LumeNative.read(handle,pcm,wide)
-                if (got < 0) throw LumeReadFailure(checkNotNull(source))
+                if (got < 0) throw LumeReadFailure("Erro de leitura no motor Lume")
                 if (got == 0) { remaining = 0; return C.RESULT_END_OF_INPUT }
                 end = got
                 at = discard
@@ -166,6 +170,6 @@ internal class LumeSource private constructor(
         releaseHandle()
         source = null
         remaining = 0
-        if (legacy) { legacy = false; fallback.close() }
+        if (usingAndroid) { usingAndroid = false; androidSource.close() }
     }
 }

@@ -8,6 +8,8 @@ Com o motor do Labs ligado, LumeSource abre o descritor local. OndaBridge chama 
 
 O cabeçalho WAV existe apenas em memória. O Media3 continua responsável pela fila, relógio, transições, foco e sessão. A leitura das tags de normalização usa o arquivo original. Esta integração não comprova Bit-Perfect.
 
-A rota anterior permanece para fontes incompatíveis, arquivos sem duração útil, PCM acima do limite RIFF, falha da biblioteca nativa e motor desligado. A leitura de metadados WMA e APE também continua utilizando o módulo legado. A duração ASF pode diferir em milissegundos da saída efetiva. O seek WMA Lossless ainda pode percorrer a faixa desde o início.
+O modo desligado encaminha o arquivo original ao MediaCodec do Android, com os extratores do Media3. PCM já descomprimido segue para a saída. Não há renderer alternativo em caso de falha. Alternar o motor reabre o item na posição atual, preservando a fila e o estado de pausa.
+
+A biblioteca lê as tags de WMA e APE diretamente nos cabeçalhos. A duração ASF pode diferir em milissegundos da saída efetiva. O seek WMA Lossless ainda pode percorrer a faixa desde o início.
 
 O teste de host test/PullTest.cpp gera seus próprios dados temporários e é executado no workflow. No Android, validar a faixa WMA Lossless estéreo 16 bits, um álbum FLAC contínuo, avançar e voltar com letras, fila, controles da tela de bloqueio, troca de saída e ajustes do Labs.

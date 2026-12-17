@@ -83,7 +83,7 @@ private val searchIndex: List<SettingsEntry> = listOf(
     SettingsEntry("Pausar ao tirar o fone", "Reprodução", page(SettingsPageId.Playback), "desconectar bluetooth fone"),
     SettingsEntry("Timer padrão", "Reprodução", page(SettingsPageId.Playback), "dormir sleep"),
     SettingsEntry("Pular silêncios", "Reprodução", page(SettingsPageId.Playback), "silêncio"),
-    SettingsEntry("Alta resolução para FLAC", "Qualidade de áudio", page(SettingsPageId.Quality), "24 bits hi-res motor onda"),
+    SettingsEntry("Motor Onda e alta resolução", "Qualidade de áudio", page(SettingsPageId.Quality), "24 bits hi-res motor onda"),
     SettingsEntry("Saída de áudio", "Qualidade de áudio", page(SettingsPageId.Quality), "taxa khz"),
     SettingsEntry("Equalizador", "Audio Lab", Route.Labs, "eq graves preset"),
     SettingsEntry("Preset ao abrir o app", "Audio Lab", page(SettingsPageId.AudioLab), "plano último"),
@@ -148,7 +148,7 @@ fun SettingsHomeScreen() {
             RowDivider()
             LinkRow(OndaIcons.PlayCircle, "Reprodução", play.summary()) { nav.open(page(SettingsPageId.Playback)) }
             RowDivider()
-            LinkRow(OndaIcons.Wave, "Qualidade de áudio", if (labs.engine) "Motor Onda ligado" else "Decodificador do sistema") { nav.open(page(SettingsPageId.Quality)) }
+            LinkRow(OndaIcons.Wave, "Qualidade de áudio", if (labs.engine) "Motor Onda · Lume" else "Android") { nav.open(page(SettingsPageId.Quality)) }
             RowDivider()
             LinkRow(OndaIcons.Flask, "Audio Lab", if (play.labsStartFlat) "Abre sempre no Plano" else "Abre com o último preset · ${labs.preset}") { nav.open(page(SettingsPageId.AudioLab)) }
         }

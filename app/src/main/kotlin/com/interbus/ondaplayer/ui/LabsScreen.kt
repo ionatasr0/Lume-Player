@@ -488,15 +488,17 @@ private fun PlaybackSection(cfg: LabsConfig) {
     }
 
     val engine by com.interbus.ondaplayer.engine.OndaEngine.status.collectAsState()
-    LabCard("Motor Onda", "O próprio Onda decodifica MP3, AAC, Opus e FLAC e entrega ao AudioTrack (no FLAC, 24 bits viram float 32). WAV já vai direto. Vale a partir da próxima música.", trailing = {
+    LabCard("Motor Onda", "Ligado usa o Lume. Desligado usa os codecs do Android. A troca recarrega a faixa na posição atual.", trailing = {
         OndaSwitch(cfg.engine, { on -> OndaSettings.updateLabs { it.copy(engine = on) } })
     }) {
         if (engine.active) {
             Text(
-                "Agora: ${engine.codec} ${engine.bitsPerSample}-bit · ${engine.sampleRate} Hz · ${engine.channels} canais · ${if (engine.floatOutput) "float 32" else "PCM 16"}",
+                "Lume · ${engine.codec}${if (engine.bitsPerSample > 0) " · ${engine.bitsPerSample} bits" else ""} · ${engine.sampleRate} Hz · ${engine.channels} canais · ${if (engine.floatOutput) "float 32" else "PCM 16"}",
                 style = OndaType.Tiny.copy(color = OndaColors.AccentOnBg),
                 modifier = Modifier.padding(top = 8.dp),
             )
+        } else {
+            Text(if (cfg.engine) "Lume selecionado" else "Android selecionado", style = OndaType.Tiny)
         }
     }
 }

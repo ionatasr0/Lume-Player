@@ -50,7 +50,7 @@ data class LabsConfig(
     val fadeOut: Boolean = false,
     val fadeSeconds: Int = 6,
     val skipSilence: Boolean = false,
-    /** Motor Onda: FLAC decodificado em Kotlin e entregue ao AudioTrack (24 bits em float). */
+    /** Ligado: Lume. Desligado: codecs do Android. */
     val engine: Boolean = true,
     /** Slowed: velocidade e tom juntos, em % (ex.: 85 = 0,85×). */
     val slowed: Boolean = false,

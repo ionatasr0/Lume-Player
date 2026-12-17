@@ -37,7 +37,6 @@ import com.interbus.ondaplayer.data.LabsConfig
 import com.interbus.ondaplayer.data.OndaSettings
 import com.interbus.ondaplayer.data.UserStore
 import com.interbus.ondaplayer.engine.OndaEngine
-import com.interbus.ondaplayer.engine.OndaFlacException
 import com.interbus.ondaplayer.engine.OndaFx
 import com.interbus.ondaplayer.engine.OndaRenderersFactory
 import kotlinx.coroutines.CoroutineScope
@@ -133,7 +132,8 @@ class PlaybackService : MediaSessionService() {
             .build()
         player = ExoPlayer.Builder(this, OndaRenderersFactory(this))
             .setMediaSourceFactory(DefaultMediaSourceFactory(LumeSource.Factory(this), ExtractorsFactory {
-                arrayOf(WavExtractor(), *DefaultExtractorsFactory().createExtractors().filterNot { it is WavExtractor }.toTypedArray())
+                if (OndaEngine.enabled) arrayOf<androidx.media3.extractor.Extractor>(WavExtractor())
+                else DefaultExtractorsFactory().createExtractors()
             }))
             .setAudioAttributes(attributes, true)
             .setHandleAudioBecomingNoisy(true)
@@ -148,29 +148,15 @@ class PlaybackService : MediaSessionService() {
 
         player.addListener(object : Player.Listener {
             override fun onPlayerError(error: PlaybackException) {
-                // Se o motor Onda falhar num arquivo, volta para o decodificador do sistema e continua.
-                var cause: Throwable? = error
-                var fromEngine = false
-                while (cause != null) {
-                    if (cause is LumeReadFailure && !LumeRoutes.avoid(cause.sourceUri)) {
-                        LumeRoutes.reject(cause.sourceUri)
-                        val index = player.currentMediaItemIndex
-                        val position = player.currentPosition
-                        player.stop()
-                        if (index in 0 until player.mediaItemCount) player.seekTo(index, position)
-                        player.prepare()
-                        return
-                    }
-                    if (cause is OndaFlacException) fromEngine = true
-                    cause = cause.cause
-                }
-                if (fromEngine && !OndaEngine.failedThisSession) {
-                    OndaEngine.failedThisSession = true
-                    OndaEngine.clear()
-                    player.prepare()
-                    return
-                }
-                if (fromEngine || isTrackError(error.errorCode)) skipFailedTrack()
+                val reason = generateSequence<Throwable>(error) { it.cause }
+                    .filterIsInstance<LumeReadFailure>().firstOrNull()
+                LumeRoutes.reset()
+                normalizationJob?.cancel()
+                normalizationKey = null
+                val message = reason?.message ?: if (OndaEngine.enabled)
+                    "Falha na reprodução com o motor Lume" else "O Android não conseguiu tocar esta faixa"
+                android.widget.Toast.makeText(this@PlaybackService, message, android.widget.Toast.LENGTH_SHORT).show()
+                // Reter o item para permitir nova tentativa após a escolha explícita do usuário.
             }
 
             override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
@@ -289,6 +275,7 @@ class PlaybackService : MediaSessionService() {
         exo = null
         com.interbus.ondaplayer.widget.OndaWidgetBridge.stopFollowingLyrics()
         scope.cancel()
+        LumeRoutes.reset()
         runCatching { equalizer?.release() }
         runCatching { bassBoost?.release() }
         session?.run {
@@ -297,32 +284,6 @@ class PlaybackService : MediaSessionService() {
         }
         session = null
         super.onDestroy()
-    }
-
-    private fun isTrackError(code: Int): Boolean = when (code) {
-        PlaybackException.ERROR_CODE_IO_UNSPECIFIED,
-        PlaybackException.ERROR_CODE_IO_FILE_NOT_FOUND,
-        PlaybackException.ERROR_CODE_IO_NO_PERMISSION,
-        PlaybackException.ERROR_CODE_IO_READ_POSITION_OUT_OF_RANGE,
-        PlaybackException.ERROR_CODE_PARSING_CONTAINER_MALFORMED,
-        PlaybackException.ERROR_CODE_PARSING_CONTAINER_UNSUPPORTED,
-        PlaybackException.ERROR_CODE_DECODER_INIT_FAILED,
-        PlaybackException.ERROR_CODE_DECODING_FAILED,
-        PlaybackException.ERROR_CODE_DECODING_FORMAT_EXCEEDS_CAPABILITIES,
-        PlaybackException.ERROR_CODE_DECODING_FORMAT_UNSUPPORTED -> true
-        else -> false
-    }
-
-    private fun skipFailedTrack() {
-        val timeline = player.currentTimeline
-        if (timeline.isEmpty) return
-        // Mantém a ordem atual, inclusive no aleatório, sem voltar a uma faixa que já falhou.
-        val next = timeline.getNextWindowIndex(
-            player.currentMediaItemIndex, Player.REPEAT_MODE_OFF, player.shuffleModeEnabled,
-        )
-        if (next == C.INDEX_UNSET) return
-        player.seekToDefaultPosition(next)
-        player.prepare()
     }
 
     // ── Notificação: favoritar e aleatório ao lado dos controles ──
@@ -428,7 +389,24 @@ class PlaybackService : MediaSessionService() {
 
     private fun apply(raw: LabsConfig) {
         val cfg = effectiveLabs(raw)
-        OndaEngine.enabled = cfg.engine
+        if (OndaEngine.enabled != cfg.engine) {
+            val index = player.currentMediaItemIndex
+            val position = player.currentPosition.coerceAtLeast(0L)
+            val resume = player.playWhenReady
+            val reload = index in 0 until player.mediaItemCount &&
+                (player.playbackState != Player.STATE_IDLE || player.playerError != null)
+            OndaEngine.enabled = cfg.engine
+            normalizationJob?.cancel()
+            normalizationKey = null
+            fxOutputChange?.cancel()
+            if (reload) player.stop()
+            LumeRoutes.reset()
+            if (reload) {
+                player.seekTo(index, position)
+                player.playWhenReady = resume
+                player.prepare()
+            }
+        }
         player.skipSilenceEnabled = cfg.skipSilence
         applyFx(cfg)
         scheduleSystemEffects(cfg)
