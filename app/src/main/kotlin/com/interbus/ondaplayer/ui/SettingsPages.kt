@@ -108,7 +108,7 @@ private fun SettingsPageFrame(title: String, back: String = "Ajustes", intro: St
             )
         }
         content()
-        Spacer(Modifier.height(140.dp))
+        Spacer(Modifier.height(LocalBottomSpace.current))
     }
 }
 

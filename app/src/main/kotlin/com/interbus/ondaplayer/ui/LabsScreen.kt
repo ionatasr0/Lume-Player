@@ -118,7 +118,7 @@ fun LabsScreen(asTab: Boolean = false) {
                 modifier = Modifier.padding(horizontal = 24.dp, vertical = 16.dp),
             )
         }
-        Spacer(Modifier.height(if (asTab) LocalBottomSpace.current else 110.dp))
+        Spacer(Modifier.height(LocalBottomSpace.current))
     }
 }
 
