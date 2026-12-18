@@ -1,6 +1,12 @@
 package com.interbus.ondaplayer.ui
 
 import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableIntStateOf
+import kotlinx.coroutines.delay
 import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.union
@@ -198,7 +204,8 @@ fun OndaApp(onRequestPermission: () -> Unit) {
     val landscape = isLandscape
     val rail = landscape && showNav
     val railPad = if (rail) Modifier.padding(start = RailWidth) else Modifier
-    val bottomSpace = when {
+    // Valores de reserva para o primeiro quadro, antes de o dock ser medido.
+    val fallbackSpace = when {
         landscape && hasMusic -> 96.dp
         landscape -> 32.dp
         showNav && hasMusic -> 156.dp
@@ -206,9 +213,23 @@ fun OndaApp(onRequestPermission: () -> Unit) {
         hasMusic -> 96.dp
         else -> 32.dp
     }
+    // O espaço de baixo é a altura REAL do dock (miniplayer + abas + barra do Android). Valores fixos
+    // não contavam a barra de 3 botões e o miniplayer cobria o fim das páginas e o botão de confirmar.
+    // O miniplayer anima a altura; só adotamos a medida quando ela para de mudar, para as páginas
+    // não recomporem a cada quadro (abrir o player ficaria pesado).
+    val density = LocalDensity.current
+    var dockPx by remember { mutableIntStateOf(0) }
+    var settledDockPx by remember { mutableIntStateOf(0) }
+    LaunchedEffect(dockPx) {
+        delay(250)
+        settledDockPx = dockPx
+    }
+    val navInset = with(density) { WindowInsets.navigationBars.getBottom(density).toDp() }
+    val dockSpace = maxOf(with(density) { settledDockPx.toDp() }, navInset)
+    val bottomSpace = if (settledDockPx > 0 || !(hasMusic || showNav)) dockSpace + 12.dp else fallbackSpace
 
     val onboarded by OndaSettings.onboarded.collectAsState()
-    CompositionLocalProvider(LocalNav provides nav, LocalBottomSpace provides bottomSpace) {
+    CompositionLocalProvider(LocalNav provides nav, LocalBottomSpace provides bottomSpace, LocalDockSpace provides dockSpace) {
       if (!onboarded) {
         OnboardingScreen(onRequestPermission, onDone = { OndaSettings.setOnboarded(true) })
       } else {
@@ -291,7 +312,7 @@ fun OndaApp(onRequestPermission: () -> Unit) {
             // Deitado, o miniplayer é um cartão compacto no canto direito (como no Onda Max).
             val dockPlace = if (landscape) Modifier.align(Alignment.BottomEnd).fillMaxWidth(0.46f)
                 else Modifier.align(Alignment.BottomCenter).fillMaxWidth().then(railPad)
-            Column(dockPlace) {
+            Column(dockPlace.onSizeChanged { dockPx = it.height }) {
                 if ((showNav && !landscape) || hasMusic) {
                     OndaDock(
                     tabs = barTabs,
@@ -337,7 +358,7 @@ fun OndaApp(onRequestPermission: () -> Unit) {
 
             // Excluir e editar faixas (diálogos e permissões do Android) e o aviso com "Desfazer".
             TrackActionsHost()
-            NoticeHost(Modifier.align(Alignment.BottomCenter).padding(bottom = if (playerOpen || queueOpen) 32.dp else bottomSpace - 16.dp).navigationBarsPadding())
+            NoticeHost(Modifier.align(Alignment.BottomCenter).padding(bottom = if (playerOpen || queueOpen) 32.dp + navInset else dockSpace + 8.dp))
         }
       }
     }

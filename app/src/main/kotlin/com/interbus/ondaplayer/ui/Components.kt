@@ -92,8 +92,11 @@ class OndaNav(
 
 val LocalNav = staticCompositionLocalOf<OndaNav> { error("sem navegação") }
 
-/** Espaço livre embaixo para o miniplayer e a barra. */
+/** Espaço livre embaixo para o miniplayer e a barra (altura medida do dock + uma folga). */
 val LocalBottomSpace = staticCompositionLocalOf { 180.dp }
+
+/** Altura real do dock (miniplayer, abas e barra do Android), sem folga: para botões fixos ficarem acima dele. */
+val LocalDockSpace = staticCompositionLocalOf { 0.dp }
 
 fun formatDuration(ms: Long): String {
     val total = (ms / 1000).coerceAtLeast(0)

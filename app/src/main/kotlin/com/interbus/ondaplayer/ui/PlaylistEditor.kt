@@ -284,7 +284,8 @@ fun PlaylistEditorScreen(lib: Library, user: UserData, id: Long) {
                     }
                 }
             }
-            item { Spacer(Modifier.height(130.dp)) }
+            // O botão fixo (≈100 dp) mais o dock (miniplayer e barra do Android) ficam por cima do fim da lista.
+            item { Spacer(Modifier.height(LocalDockSpace.current + 116.dp)) }
         }
         }
 
@@ -292,7 +293,7 @@ fun PlaylistEditorScreen(lib: Library, user: UserData, id: Long) {
         Box(
             Modifier.align(Alignment.BottomCenter).fillMaxWidth()
                 .background(Brush.verticalGradient(0f to Color.Transparent, 0.35f to OndaColors.Bg))
-                .navigationBarsPadding().padding(start = 20.dp, end = 20.dp, top = 28.dp, bottom = 14.dp),
+                .padding(bottom = LocalDockSpace.current).padding(start = 20.dp, end = 20.dp, top = 28.dp, bottom = 14.dp),
         ) {
             val label = (if (existing == null) "Criar playlist" else "Salvar") + " · " + plural(tracks.size, "música", "músicas")
             PillButton(
