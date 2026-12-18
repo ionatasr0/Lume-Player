@@ -41,7 +41,11 @@ android {
         getByName("debug") { signingConfig = signingConfigs.getByName("ondaTest") }
         getByName("release") {
             signingConfig = signingConfigs.getByName("ondaTest")
-            isMinifyEnabled = false
+            // R8 ligado: o Compose e o resto do código rodam otimizados (rolagem bem mais fluida em
+            // aparelho fraco). As regras estão em proguard-rules.pro; os recursos não são removidos.
+            isMinifyEnabled = true
+            isShrinkResources = false
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
         }
     }
 
