@@ -140,7 +140,9 @@ fun PlayerScreen(lib: Library?, open: Boolean = true, onClose: () -> Unit, onOpe
                 alpha = 1f - 0.35f * p
             }
             .clipToBounds()
-            .background(PlayerInk.bg),
+            .background(PlayerInk.bg)
+            // Toque em parte vazia do player não pode chegar na página (ou nas abas) que está atrás.
+            .consumeTouches(),
     ) {
         // No Retrô o fundo é papel café liso; nos outros temas, a capa desfocada.
         if (!PlayerInk.retro) {

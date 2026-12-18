@@ -349,7 +349,7 @@ fun OndaApp(onRequestPermission: () -> Unit) {
                 enter = slideInVertically(spring(dampingRatio = 0.88f, stiffness = 300f)) { it } + fadeIn(tween(220)),
                 exit = slideOutVertically(spring(dampingRatio = 1f, stiffness = 400f)) { it } + fadeOut(tween(220)),
             ) {
-                Box(Modifier.fillMaxSize().ondaBackground().then(SideInsets)) {
+                Box(Modifier.fillMaxSize().ondaBackground().then(SideInsets).consumeTouches()) {
                     QueueScreen((libState as? LibraryState.Ready)?.library) { queueOpen = false }
                 }
             }
