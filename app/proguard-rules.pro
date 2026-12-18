@@ -6,6 +6,13 @@
 -keep class com.interbus.ondaplayer.engine.** { *; }
 -keepclasseswithmembernames class * { native <methods>; }
 
+# jaudiotagger (leitura/edição de tags): cita classes de desktop (java.awt, javax.imageio) que não
+# existem no Android e carrega partes por nome. Fica inteira, sem avisos sobre essas classes.
+-keep class org.jaudiotagger.** { *; }
+-dontwarn java.awt.**
+-dontwarn javax.imageio.**
+-dontwarn javax.swing.**
+
 # Nomes de arquivo e linha nos relatos de erro continuam úteis.
 -keepattributes SourceFile,LineNumberTable
 -renamesourcefileattribute SourceFile
