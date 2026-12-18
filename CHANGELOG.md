@@ -6,6 +6,13 @@ Este histórico descreve mudanças incorporadas ao código. Uma mudança só est
 
 Referência inicial desta documentação: revisão `c805d1d` da `main`, com versão interna `2.0.2-novo`. Esta seção não anuncia uma versão pública já lançada.
 
+### Fluidez da rolagem (Operação Alisa Pelo)
+
+- Release com R8 ligado (`isMinifyEnabled`), mantendo intacto o pacote do motor nativo.
+- Capa da pasta (PNG/JPG ao lado da música) decodificada uma única vez por pasta e lida direto do arquivo, em vez de uma leitura inteira por faixa.
+- Miniaturas das capas guardadas também em disco (cache do app, até 128 MB): depois da primeira abertura, rolar a biblioteca só lê arquivos pequenos. "Limpar cache" nos Ajustes apaga tudo.
+- Decodificação de capas em 3 threads de prioridade mais baixa, para não disputar CPU com a rolagem.
+
 ### Reprodução e qualidade de áudio
 
 - Suporte a APE (Monkey’s Audio) e identificação correta de WMA Lossless.

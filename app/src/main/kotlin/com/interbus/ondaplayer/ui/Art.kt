@@ -48,7 +48,6 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Icon
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import androidx.compose.animation.Crossfade
@@ -56,16 +55,31 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.updateTransition
 import androidx.compose.animation.core.tween
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.asCoroutineDispatcher
+import android.os.Process
+import java.util.concurrent.Executors
+import java.util.concurrent.atomic.AtomicInteger
 import kotlin.math.abs
 
-/** Capas: carrega do MediaStore (ou da tag embutida) e guarda em cache. */
+/** Capas: carrega do MediaStore (ou da tag embutida) e guarda em cache (memória e disco). */
 object ArtCache {
     private val cache = object : LruCache<String, ImageBitmap>(48 * 1024 * 1024) {
         override fun sizeOf(key: String, value: ImageBitmap): Int = value.width * value.height * 4
     }
     private val missing = LruCache<String, Long>(512)
     private val loadLocks = Array(64) { Mutex() }
-    private val imageIo = Dispatchers.IO.limitedParallelism(4)
+
+    /**
+     * Três threads com prioridade um pouco abaixo da normal: decodificar capas não disputa CPU com a
+     * rolagem. Em aparelho fraco (4 GB, núcleos pequenos) quatro decodes em prioridade normal
+     * seguravam a thread da interface e a lista engasgava.
+     */
+    private val imageIo = Executors.newFixedThreadPool(3) { task ->
+        Thread({
+            Process.setThreadPriority(Process.THREAD_PRIORITY_BACKGROUND + Process.THREAD_PRIORITY_MORE_FAVORABLE)
+            task.run()
+        }, "onda-capas").apply { isDaemon = true }
+    }.asCoroutineDispatcher()
     private val cacheLock = Any()
     private var generation = 0L
 
@@ -89,7 +103,10 @@ object ArtCache {
             cache.evictAll()
             missing.evictAll()
             folderPicks.evictAll()
+            folderBitmaps.evictAll()
         }
+        // Apagar milhares de arquivos não pode acontecer na thread da interface.
+        kotlin.concurrent.thread(name = "onda-capas-limpar") { DiskThumbs.clear() }
         version++
     }
 
@@ -107,12 +124,23 @@ object ArtCache {
             }.forEach { cache.remove(it) }
             missing.snapshot().keys.filter { it.startsWith("local:track:$id:") }.forEach { missing.remove(it) }
             folderPicks.evictAll()
+            folderBitmaps.evictAll()
         }
+        DiskThumbs.forget(trackId)
         version++
     }
 
     /** Pasta → imagem escolhida como capa ("" = nenhuma). Evita listar a pasta inteira a cada faixa. */
     private val folderPicks = LruCache<String, String>(256)
+
+    /**
+     * Pasta + tamanho → capa da pasta já decodificada. Todas as faixas da pasta que usam essa imagem
+     * dividem o mesmo bitmap: antes o PNG era lido e decodificado inteiro uma vez por faixa.
+     */
+    private val folderBitmaps = object : LruCache<String, Bitmap>(12 * 1024 * 1024) {
+        override fun sizeOf(key: String, value: Bitmap): Int = value.byteCount
+    }
+    private val folderLocks = Array(16) { Any() }
 
     /** Memória usada pelas capas, em bytes. */
     fun sizeBytes(): Int = cache.size()
@@ -121,8 +149,10 @@ object ArtCache {
         if (albumId <= 0 && trackId <= 0) return null
         val cacheKey = key(albumId, trackId, large)
         val px = if (large) 1024 else 320
+        DiskThumbs.attach(context)
+        // Só as miniaturas vão para o disco; a capa grande do player é uma por vez e se decodifica na hora.
         return loadArt(cacheKey, "$cacheKey:$trackId", cacheKey, retryAfterMs = 60_000) {
-            decode(context, albumId, trackId, px)
+            decode(context, albumId, trackId, px, useDisk = !large)
         }
     }
 
@@ -157,13 +187,22 @@ object ArtCache {
      * A capa é sempre a da própria faixa. O Android junta no mesmo "álbum" os arquivos sem essa tag
      * que estão na mesma pasta, então buscar por albumId repetiria a capa de um em todos.
      */
-    private fun decode(context: Context, albumId: Long, trackId: Long, px: Int): Bitmap? {
-        val resolver = context.contentResolver
+    private fun decode(context: Context, albumId: Long, trackId: Long, px: Int, useDisk: Boolean): Bitmap? {
         if (trackId <= 0) {
             if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return null
             val albumUri = ContentUris.withAppendedId(MediaStore.Audio.Albums.EXTERNAL_CONTENT_URI, albumId)
-            return runCatching { resolver.loadThumbnail(albumUri, Size(px, px), null).software() }.getOrNull()
+            return runCatching { context.contentResolver.loadThumbnail(albumUri, Size(px, px), null).software() }.getOrNull()
         }
+        // Já extraída antes? Ler uma miniatura pequena do disco é bem mais barato que abrir o áudio.
+        if (useDisk) DiskThumbs.read(trackId, px)?.let { return it }
+        val art = decodeFromSource(context, trackId, px) ?: return null
+        if (useDisk) DiskThumbs.write(trackId, px, art)
+        return art
+    }
+
+    /** Capa da faixa direto da fonte: tag embutida, imagem da pasta ou o sistema. */
+    private fun decodeFromSource(context: Context, trackId: Long, px: Int): Bitmap? {
+        val resolver = context.contentResolver
         val trackUri = ContentUris.withAppendedId(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, trackId)
         val r = MediaMetadataRetriever()
         try {
@@ -191,10 +230,17 @@ object ArtCache {
         val path = resolver.query(trackUri, arrayOf(MediaStore.Audio.Media.DATA), null, null, null)
             ?.use { if (it.moveToFirst()) it.getString(0) else null } ?: return@runCatching null
         val folder = File(path).parentFile ?: return@runCatching null
-        val picked = folderPicks.get(folder.path) ?: pickFolderImage(folder).also { folderPicks.put(folder.path, it) }
-        if (picked.isEmpty()) return@runCatching null
-        val chosen = File(picked)
-        chosen.takeIf { it.length() <= 20L * 1024 * 1024 }?.let { decodeSampled(it.readBytes(), px) }
+        val key = "${folder.path}:$px"
+        folderBitmaps.get(key)?.let { return@runCatching it }
+        // Faixas da mesma pasta chegam juntas: só a primeira decodifica a imagem, as outras esperam e reaproveitam.
+        synchronized(folderLocks[(key.hashCode() and Int.MAX_VALUE) % folderLocks.size]) {
+            folderBitmaps.get(key)?.let { return@runCatching it }
+            val picked = folderPicks.get(folder.path) ?: pickFolderImage(folder).also { folderPicks.put(folder.path, it) }
+            if (picked.isEmpty()) return@runCatching null
+            val chosen = File(picked)
+            if (chosen.length() > 20L * 1024 * 1024) return@runCatching null
+            decodeSampledFile(chosen, px)?.also { folderBitmaps.put(key, it) }
+        }
     }.getOrNull()
 
     /** Caminho da imagem que vale como capa da pasta, ou "" se não houver. */
@@ -253,11 +299,28 @@ object ArtCache {
     private fun decodeSampled(bytes: ByteArray, px: Int): Bitmap? {
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
-        var sample = 1
-        while (bounds.outWidth / (sample * 2) >= px && bounds.outHeight / (sample * 2) >= px) sample *= 2
+        val sample = sampleSize(bounds.outWidth, bounds.outHeight, px)
         val decoded = BitmapFactory.decodeByteArray(bytes, 0, bytes.size, BitmapFactory.Options().apply { inSampleSize = sample })
             ?: return null
         return decoded.fitInside(px).also { it.prepareToDraw() }
+    }
+
+    /** Igual a [decodeSampled], mas lê do arquivo: um PNG de pasta não precisa caber inteiro na memória. */
+    private fun decodeSampledFile(file: File, px: Int): Bitmap? {
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeFile(file.path, bounds)
+        if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
+        val sample = sampleSize(bounds.outWidth, bounds.outHeight, px)
+        val decoded = BitmapFactory.decodeFile(file.path, BitmapFactory.Options().apply { inSampleSize = sample })
+            ?: return null
+        return decoded.fitInside(px).also { it.prepareToDraw() }
+    }
+
+    /** Maior potência de 2 que ainda deixa os dois lados com pelo menos [px]. */
+    private fun sampleSize(width: Int, height: Int, px: Int): Int {
+        var sample = 1
+        while (width / (sample * 2) >= px && height / (sample * 2) >= px) sample *= 2
+        return sample
     }
 
     /** Encolhe para o lado menor ficar em [px] (só quando passa bem disso). */
@@ -340,6 +403,68 @@ object ArtCache {
 
     private fun Bitmap.software(): Bitmap =
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && config == Bitmap.Config.HARDWARE) copy(Bitmap.Config.ARGB_8888, false) else this
+}
+
+/**
+ * Miniaturas das capas em disco (cache do app, o sistema pode limpar). A primeira abertura da
+ * biblioteca extrai cada capa uma vez; depois disso rolar só lê arquivinhos de ~10–20 KB, sem abrir
+ * o áudio nem decodificar imagens grandes. "Limpar cache" nos Ajustes apaga tudo e refaz.
+ */
+private object DiskThumbs {
+    private const val MAX_BYTES = 128L * 1024 * 1024
+    private const val TRIM_EVERY = 200
+
+    @Volatile private var root: File? = null
+    private val writes = AtomicInteger()
+
+    fun attach(context: Context) {
+        if (root == null) root = File(context.applicationContext.cacheDir, "capas")
+    }
+
+    private fun file(trackId: Long, px: Int): File? = root?.let { File(it, "t$trackId-$px") }
+
+    fun read(trackId: Long, px: Int): Bitmap? {
+        val f = file(trackId, px) ?: return null
+        if (!f.isFile) return null
+        val bitmap = runCatching { BitmapFactory.decodeFile(f.path) }.getOrNull()
+        if (bitmap == null) { f.delete(); return null }
+        bitmap.prepareToDraw()
+        return bitmap
+    }
+
+    fun write(trackId: Long, px: Int, bitmap: Bitmap) {
+        val dir = root ?: return
+        runCatching {
+            dir.mkdirs()
+            val target = File(dir, "t$trackId-$px")
+            val temp = File(dir, "t$trackId-$px.tmp")
+            val format = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) Bitmap.CompressFormat.WEBP_LOSSY else Bitmap.CompressFormat.JPEG
+            temp.outputStream().use { bitmap.compress(format, 85, it) }
+            if (!temp.renameTo(target)) temp.delete()
+            if (writes.incrementAndGet() % TRIM_EVERY == 0) trim(dir)
+        }
+    }
+
+    /** Passou do limite: apaga as mais antigas até sobrar um quarto de folga. */
+    private fun trim(dir: File) {
+        val files = dir.listFiles() ?: return
+        var total = files.sumOf { it.length() }
+        if (total <= MAX_BYTES) return
+        for (f in files.sortedBy { it.lastModified() }) {
+            if (total <= MAX_BYTES * 3 / 4) break
+            total -= f.length()
+            f.delete()
+        }
+    }
+
+    fun forget(trackId: Long) {
+        val dir = root ?: return
+        dir.listFiles { f -> f.name.startsWith("t$trackId-") }?.forEach { it.delete() }
+    }
+
+    fun clear() {
+        root?.listFiles()?.forEach { it.delete() }
+    }
 }
 
 @Composable
