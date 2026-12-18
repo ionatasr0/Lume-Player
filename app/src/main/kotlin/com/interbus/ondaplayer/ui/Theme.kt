@@ -306,6 +306,8 @@ class TypeSet internal constructor(c: Palette) {
     private val synth = if (c.retro) FontSynthesis.None else FontSynthesis.All
 
     val Display = TextStyle(fontFamily = title, fontWeight = titleWeight, fontSynthesis = synth, fontSize = (36 * k).sp, letterSpacing = titleSpacing, lineHeight = (40 * k).sp, color = c.text)
+    /** Título de toda página (Faixas, Álbuns, Pastas, Ajustes, Labs…): um tamanho só, mude aqui. */
+    val PageTitle = Display
     val Hero = TextStyle(fontFamily = title, fontWeight = titleWeight, fontSynthesis = synth, fontSize = (38 * k).sp, letterSpacing = titleSpacing, lineHeight = (42 * k).sp, color = c.text)
     val Title = TextStyle(fontFamily = title, fontWeight = titleWeight, fontSynthesis = synth, fontSize = (23 * k).sp, letterSpacing = if (c.retro) 0.em else (-0.02).em, color = c.text)
     val CardTitle = TextStyle(fontFamily = name, fontWeight = FontWeight.Bold, fontSynthesis = synth, fontSize = if (c.retro) 15.sp else 16.sp, letterSpacing = if (c.retro) 0.em else (-0.01).em, color = c.text)
@@ -323,6 +325,7 @@ object OndaType {
     private val cache = HashMap<ThemeChoice, TypeSet>()
     private val cur: TypeSet get() = OndaLook.theme.let { t -> cache.getOrPut(t) { TypeSet(palettes.getValue(t)) } }
     val Display: TextStyle get() = cur.Display
+    val PageTitle: TextStyle get() = cur.PageTitle
     val Hero: TextStyle get() = cur.Hero
     val Title: TextStyle get() = cur.Title
     val CardTitle: TextStyle get() = cur.CardTitle
