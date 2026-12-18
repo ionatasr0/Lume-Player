@@ -1,5 +1,7 @@
 package com.interbus.ondaplayer.ui
 
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.verticalScroll
@@ -91,6 +93,13 @@ class OndaNav(
 )
 
 val LocalNav = staticCompositionLocalOf<OndaNav> { error("sem navegação") }
+
+/**
+ * Segura os toques desta área. Uma tela por cima de outra (player expandido, fila) sem isso deixa o
+ * toque em parte vazia "vazar" para a página, as abas ou o miniplayer que estão atrás. Quem tem
+ * botão ou rolagem por dentro continua funcionando: os filhos tratam o toque antes.
+ */
+fun Modifier.consumeTouches(): Modifier = pointerInput(Unit) { detectTapGestures { } }
 
 /** Espaço livre embaixo para o miniplayer e a barra (altura medida do dock + uma folga). */
 val LocalBottomSpace = staticCompositionLocalOf { 180.dp }
