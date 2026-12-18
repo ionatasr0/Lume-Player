@@ -97,7 +97,7 @@ private fun SettingsPageFrame(title: String, back: String = "Ajustes", intro: St
         BackHeader(back, nav.back)
         Text(
             title,
-            style = OndaType.Display.copy(fontSize = OndaType.Display.fontSize * 0.94f),
+            style = OndaType.PageTitle,
             modifier = Modifier.padding(start = 20.dp, top = 18.dp, end = 20.dp),
         )
         if (intro != null) {

@@ -136,8 +136,9 @@ fun HomeScreen(lib: Library, user: UserData) {
             Column(Modifier.enter(0)) {
                 Row(Modifier.fillMaxWidth().padding(top = 16.dp), verticalAlignment = Alignment.CenterVertically) {
                     // Toque longo no logo abre direto o Audio Lab.
-                    LogoMark(Modifier.clip(RoundedCornerShape(12.dp)).combinedClickable(onClick = {}, onLongClick = { nav.open(Route.Labs) }, onLongClickLabel = "Abrir o Audio Lab"))
-                    Spacer(Modifier.weight(1f))
+                    LogoIcon(Modifier.clip(RoundedCornerShape(12.dp)).combinedClickable(onClick = {}, onLongClick = { nav.open(Route.Labs) }, onLongClickLabel = "Abrir o Audio Lab"))
+                    // O nome do app saiu daqui: a Início é a biblioteca de faixas e o título é o dela.
+                    Text("Faixas", style = OndaType.PageTitle, maxLines = 1, modifier = Modifier.weight(1f).padding(start = 12.dp))
                     // A pesquisa fica só no botão de baixo, ao lado da barra (mais perto do dedão).
                     CircleButton(OndaIcons.Sliders, "Ajustes", { nav.open(Route.Settings) })
                 }
@@ -172,7 +173,7 @@ fun HomeScreen(lib: Library, user: UserData) {
                     Playback.play(trackList, shuffle = true, from = origin)
                 }
                 Row(Modifier.fillMaxWidth().padding(top = 14.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text("Faixas", style = OndaType.Title, maxLines = 1, modifier = Modifier.weight(1f))
+                    Spacer(Modifier.weight(1f))
                     OrganizeButton(look, com.interbus.ondaplayer.data.HomeView.Faixas)
                 }
             }
@@ -309,7 +310,7 @@ fun LibraryGridScreen(lib: Library, view: com.interbus.ondaplayer.data.HomeView)
     ) {
         item(span = { GridItemSpan(maxLineSpan) }, key = "title") {
             Row(Modifier.fillMaxWidth().padding(top = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text(view.label, style = OndaType.Title, maxLines = 1, modifier = Modifier.weight(1f))
+                Text(view.label, style = OndaType.PageTitle, maxLines = 1, modifier = Modifier.weight(1f))
                 OrganizeButton(look, view)
             }
         }

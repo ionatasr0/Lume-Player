@@ -303,10 +303,16 @@ fun MiniPlayer(modifier: Modifier = Modifier, subtitle: String? = null) {
 }
 
 @Composable
+fun LogoIcon(modifier: Modifier = Modifier) {
+    if (OndaColors.isRetro) RetroRadioIcon(modifier.size(34.dp))
+    else Icon(OndaIcons.Logo, null, modifier.size(32.dp), tint = OndaColors.AccentOnBg)
+}
+
+/** Logo com o nome "onda." (boas-vindas e Ajustes). A Início usa só o [LogoIcon]. */
+@Composable
 fun LogoMark(modifier: Modifier = Modifier) {
     Row(modifier, verticalAlignment = Alignment.CenterVertically) {
-        if (OndaColors.isRetro) RetroRadioIcon(Modifier.size(34.dp))
-        else Icon(OndaIcons.Logo, null, Modifier.size(32.dp), tint = OndaColors.AccentOnBg)
+        LogoIcon()
         Spacer(Modifier.width(8.dp))
         Text("onda.", style = OndaType.Display.copy(fontSize = OndaType.Title.fontSize * 1.22f))
     }
