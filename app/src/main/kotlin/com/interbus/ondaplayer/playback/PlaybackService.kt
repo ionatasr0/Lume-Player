@@ -316,6 +316,8 @@ class PlaybackService : MediaSessionService() {
         if (!::player.isInitialized || player.mediaItemCount == 0) return
         val now = System.currentTimeMillis()
         if (!force && (pendingResumeSave?.isActive == true || now - lastSave < 5000)) return
+        // Rádio ao vivo não é retomada: a última fila de músicas continua guardada.
+        if (player.currentMediaItem?.mediaId?.startsWith(Playback.RADIO_PREFIX) == true) return
         lastSave = now
         val ids = (0 until player.mediaItemCount).take(2000).mapNotNull { player.getMediaItemAt(it).mediaId.toLongOrNull() }
         ResumeStore.save(this, ids, player.currentMediaItemIndex, player.currentPosition, player.shuffleModeEnabled)

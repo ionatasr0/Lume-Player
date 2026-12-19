@@ -18,6 +18,7 @@ enum class OndaTab(val key: String, val label: String) {
     Pastas("pastas", "Pastas"),
     Playlists("playlists", "Playlists"),
     Labs("labs", "Labs"),
+    Radio("radio", "Rádio"),
     Albuns("albuns", "Álbuns"),
     Artistas("artistas", "Artistas");
 

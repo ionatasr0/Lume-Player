@@ -9,7 +9,7 @@
     <!-- Capa solta na pasta da música (cover.jpg, folder.jpg...). -->
     <uses-permission android:name="android.permission.READ_MEDIA_IMAGES" />
   <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32" />
-  <!-- Só para buscar letras online, e só com Ajustes › Rede e privacidade ligado. -->
+  <!-- Letras online e rádio ao vivo, e só com Ajustes › Rede e privacidade ligado. -->
   <uses-permission android:name="android.permission.INTERNET" />
   <!-- Saber se há internet (modo avião, sem sinal) antes de buscar letras. Só leitura. -->
   <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
@@ -22,6 +22,7 @@
     android:roundIcon="@mipmap/ic_launcher"
     android:theme="@style/Theme.Onda"
     android:allowBackup="false"
+    android:usesCleartextTraffic="true"
     android:supportsRtl="true">
 
     <activity

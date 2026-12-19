@@ -14,6 +14,13 @@ Referência inicial desta documentação: revisão `c805d1d` da `main`, com vers
 - Modo bit perfect com solicitação ao sistema em DAC USB compatível no Android 14 ou superior. A indicação depende da confirmação do sistema.
 - Suspensão dos processamentos do app enquanto o bit perfect estiver ativo.
 
+### Rádio
+
+- Nova aba Rádio: emissoras FM e web ao vivo pela internet (diretório Radio Browser), com busca, filtros (Alagoas, Brasil, gêneros) e favoritas guardadas só no aparelho.
+- Toca pelo mesmo motor, notificação e tela de bloqueio das músicas; mostra a música no ar quando a emissora informa.
+- Só funciona com Ajustes › Rede e privacidade ligado. A rádio ao vivo não substitui a fila de músicas guardada para retomar.
+- Suporte a transmissões HLS e a endereços http (comuns em rádios).
+
 ### Letras sincronizadas e busca online
 
 - Busca opcional no Better Lyrics e no LRCLIB com as informações da música.

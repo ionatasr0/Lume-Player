@@ -62,6 +62,7 @@ private val tabNotes = mapOf(
     OndaTab.Pastas to "Navegar pelo armazenamento",
     OndaTab.Playlists to "Suas listas e as automáticas",
     OndaTab.Labs to "Equalizador e efeitos",
+    OndaTab.Radio to "FM e rádios pela internet",
 )
 
 @Composable
