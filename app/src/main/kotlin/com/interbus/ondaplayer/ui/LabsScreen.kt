@@ -113,7 +113,7 @@ fun LabsScreen(asTab: Boolean = false) {
             }
 
             Text(
-                "Os efeitos valem para tudo o que tocar no Onda Player.",
+                "Os efeitos valem para tudo o que tocar no Lume.",
                 style = OndaType.Tiny,
                 modifier = Modifier.padding(horizontal = 24.dp, vertical = 16.dp),
             )

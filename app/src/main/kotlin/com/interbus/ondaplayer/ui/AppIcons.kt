@@ -35,11 +35,11 @@ import com.interbus.ondaplayer.R
 
 /** Ícones do app. Cada um é um activity-alias no manifesto; só um fica ligado por vez. */
 enum class AppIcon(val alias: String, val label: String, val bg: Color, val fg: Int) {
-    Classico("IconClassic", "Clássico", Color(0xFF060606), R.drawable.ic_launcher_fg),
+    Lume("IconLume", "Lume", Color(0xFF1B1240), R.drawable.ic_icon_lume_fg),
+    Classico("IconClassic", "Onda", Color(0xFF060606), R.drawable.ic_launcher_fg),
     Retro("IconRetro", "Retrô", Color(0xFFEFE4D0), R.drawable.ic_icon_retro_fg),
     Lima("IconLime", "Lima", Color(0xFFC8F37A), R.drawable.ic_icon_lime_fg),
-    Espresso("IconEspresso", "Espresso", Color(0xFF3A2A1F), R.drawable.ic_icon_espresso_fg),
-    Lume("IconLume", "Lume", Color(0xFF1B1240), R.drawable.ic_icon_lume_fg);
+    Espresso("IconEspresso", "Espresso", Color(0xFF3A2A1F), R.drawable.ic_icon_espresso_fg);
 
     fun component(context: Context) = ComponentName(context.packageName, "com.interbus.ondaplayer.$alias")
 }
@@ -50,10 +50,10 @@ object AppIcons {
         return AppIcon.entries.firstOrNull { icon ->
             when (pm.getComponentEnabledSetting(icon.component(context))) {
                 PackageManager.COMPONENT_ENABLED_STATE_ENABLED -> true
-                PackageManager.COMPONENT_ENABLED_STATE_DEFAULT -> icon == AppIcon.Classico
+                PackageManager.COMPONENT_ENABLED_STATE_DEFAULT -> icon == AppIcon.Lume
                 else -> false
             }
-        } ?: AppIcon.Classico
+        } ?: AppIcon.Lume
     }
 
     /** Liga o ícone escolhido e desliga os outros. O launcher pode levar alguns segundos para trocar. */

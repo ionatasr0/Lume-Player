@@ -456,7 +456,7 @@ private fun TimeBar(now: WidgetNow, c: WidgetColors) {
 }
 
 private fun title(now: WidgetNow) = if (now.has) now.title.ifBlank { "Sem título" } else "Nada tocando"
-private fun artist(now: WidgetNow) = if (now.has) now.artist else "Toque para abrir o Onda Player"
+private fun artist(now: WidgetNow) = if (now.has) now.artist else "Toque para abrir o Lume"
 private fun font(c: WidgetColors) = if (c.retro) FontFamily.Monospace else FontFamily.SansSerif
 private fun display(c: WidgetColors) = if (c.retro) FontFamily.Serif else FontFamily.SansSerif
 

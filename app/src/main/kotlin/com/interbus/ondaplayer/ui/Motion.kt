@@ -25,8 +25,8 @@ import kotlinx.coroutines.delay
 
 /** Molas do Onda: suaves, sem quique exagerado. */
 object OndaMotion {
-    fun <T> soft() = spring<T>(dampingRatio = 0.86f, stiffness = Spring.StiffnessMediumLow)
-    fun <T> snappy() = spring<T>(dampingRatio = 0.9f, stiffness = Spring.StiffnessMedium)
+    fun <T> soft() = spring<T>(dampingRatio = 0.92f, stiffness = 230f)
+    fun <T> snappy() = spring<T>(dampingRatio = 0.92f, stiffness = 520f)
 }
 
 /**
@@ -34,7 +34,7 @@ object OndaMotion {
  * (só os primeiros itens esperam; o resto entra junto).
  */
 @Composable
-fun Modifier.enter(index: Int = 0, key: Any? = Unit, distance: Int = 22): Modifier {
+fun Modifier.enter(index: Int = 0, key: Any? = Unit, distance: Int = 28): Modifier {
     // Ajustes › Aparência › Animação de entrada (e o modo leve) desligam a cascata.
     if (!OndaLook.animations) return this
     // Itens lazy salvam este estado pela chave do item quando saem da área visível.
@@ -46,13 +46,14 @@ fun Modifier.enter(index: Int = 0, key: Any? = Unit, distance: Int = 22): Modifi
     val px = with(LocalDensity.current) { distance.dp.toPx() }
     LaunchedEffect(key) {
         entered = true
-        delay(index.coerceIn(0, 10) * 38L)
+        delay(index.coerceIn(0, 10) * 46L)
         progress.animateTo(1f, OndaMotion.soft())
         finished = true
     }
     return this.graphicsLayer {
         val p = progress.value
-        alpha = p.coerceIn(0f, 1f)
+        // O fade termina antes do deslize: o item aparece primeiro e só então assenta no lugar.
+        alpha = (p * 1.35f).coerceIn(0f, 1f)
         translationY = (1f - p) * px
     }
 }
@@ -61,7 +62,7 @@ fun Modifier.enter(index: Int = 0, key: Any? = Unit, distance: Int = 22): Modifi
 @Composable
 fun Modifier.pressScale(source: MutableInteractionSource, pressed: Float = 0.94f): Modifier {
     val isPressed by source.collectIsPressedAsState()
-    val scale by animateFloatAsState(if (isPressed) pressed else 1f, spring(dampingRatio = 0.6f, stiffness = 700f), label = "press")
+    val scale by animateFloatAsState(if (isPressed) pressed else 1f, spring(dampingRatio = 0.72f, stiffness = 650f), label = "press")
     return this.graphicsLayer {
         scaleX = scale
         scaleY = scale

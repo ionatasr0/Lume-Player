@@ -371,9 +371,9 @@ private fun PermissionScreen(onRequest: () -> Unit) {
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Icon(OndaIcons.Logo, null, Modifier.size(72.dp), tint = OndaColors.AccentOnBg)
-        Text("Bem-vindo ao Onda Player.", style = OndaType.Display, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 20.dp))
+        Text("Bem-vindo ao Lume.", style = OndaType.Display, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 20.dp))
         Text(
-            "Para tocar suas músicas, o Onda Player precisa ler os arquivos de áudio do aparelho. Nada sai do seu celular.",
+            "Para tocar suas músicas, o Lume precisa ler os arquivos de áudio do aparelho. Nada sai do seu celular.",
             style = OndaType.Small.copy(fontSize = OndaType.Body.fontSize * 0.95f),
             textAlign = TextAlign.Center,
             modifier = Modifier.padding(top = 12.dp),

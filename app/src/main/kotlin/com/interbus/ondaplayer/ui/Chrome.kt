@@ -36,6 +36,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -131,8 +132,8 @@ fun OndaDock(
                 DockTabs(tabs, selected, onSelect, Modifier.weight(1f), position)
                 Spacer(Modifier.width(10.dp))
                 Box(
-                    Modifier.size(56.dp).shadow(14.dp, CircleShape, ambientColor = Color.Black, spotColor = Color.Black)
-                        .clip(CircleShape).background(OndaColors.Float).border(1.dp, OndaColors.Line, CircleShape).glassRim(CircleShape)
+                    Modifier.size(56.dp).shadow(14.dp, RoundedCornerShape(22.dp), ambientColor = Color.Black, spotColor = Color.Black)
+                        .clip(RoundedCornerShape(22.dp)).background(OndaColors.Float).border(1.dp, OndaColors.Line, RoundedCornerShape(22.dp))
                         .clickable(onClickLabel = "Buscar", role = Role.Button) { nav.open(Route.Search) },
                     contentAlignment = Alignment.Center,
                 ) { Icon(OndaIcons.Search, "Buscar", Modifier.size(24.dp), tint = OndaColors.Text) }
@@ -154,12 +155,14 @@ fun DockTabs(
     position: androidx.compose.runtime.State<Float>? = null,
 ) {
     val n = tabs.size.coerceAtLeast(1)
-    val shape = RoundedCornerShape(50)
+    // Quadrada arredondada (e não cápsula): a barra e a pílula da aba ativa seguem o mesmo desenho.
+    val shape = RoundedCornerShape(22.dp)
+    val pillShape = RoundedCornerShape(17.dp)
     val selIndex = tabs.indexOf(selected)
     val sel by androidx.compose.runtime.rememberUpdatedState(selected)
     val pick by androidx.compose.runtime.rememberUpdatedState(onSelect)
     var dragX by remember { androidx.compose.runtime.mutableStateOf<Float?>(null) }
-    val fallback by animateFloatAsState(selIndex.coerceAtLeast(0).toFloat(), spring(dampingRatio = 0.8f, stiffness = 500f), label = "tabPill")
+    val fallback by animateFloatAsState(selIndex.coerceAtLeast(0).toFloat(), spring(dampingRatio = 0.88f, stiffness = 420f), label = "tabPill")
     val shown by animateFloatAsState(if (selIndex >= 0 || dragX != null) 1f else 0f, tween(180), label = "tabPillIn")
     val haptics = androidx.compose.ui.platform.LocalHapticFeedback.current
 
@@ -200,8 +203,8 @@ fun DockTabs(
                 .offset { androidx.compose.ui.unit.IntOffset((pillPosition() * slotPx).toInt(), 0) }
                 .width(slotDp).fillMaxHeight()
                 .graphicsLayer { alpha = shown; val k = if (dragX != null) 1.06f else 1f; scaleX = k; scaleY = k }
-                .clip(shape).background(OndaColors.On).border(1.dp, OndaColors.Line, shape)
-                .lagrima(shape),
+                .clip(pillShape).background(OndaColors.On).border(1.dp, OndaColors.Line, pillShape)
+                .lagrima(pillShape),
         )
         Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
             tabs.forEachIndexed { i, tab ->
@@ -212,7 +215,7 @@ fun DockTabs(
                 val accent = OndaColors.AccentOnBg
                 val painter = rememberVectorPainter(tab.icon())
                 Box(
-                    Modifier.weight(1f).fillMaxHeight().clip(shape)
+                    Modifier.weight(1f).fillMaxHeight().clip(pillShape)
                         .clickable(onClickLabel = tab.label, role = Role.Tab) { onSelect(tab) },
                     contentAlignment = Alignment.Center,
                 ) {
@@ -244,10 +247,26 @@ fun MiniPlayer(modifier: Modifier = Modifier, subtitle: String? = null) {
         }
     }
     val shape = RoundedCornerShape(22.dp)
+    // Deslizar para cima abre o player: o cartão acompanha o dedo (um pouco) e volta suave.
+    var dragY by remember { mutableFloatStateOf(0f) }
+    val follow by animateFloatAsState(dragY, spring(dampingRatio = 0.86f, stiffness = 380f), label = "miniDrag")
     Box(
         modifier
             .fillMaxWidth()
             .height(58.dp)
+            .graphicsLayer { translationY = (follow * 0.5f).coerceIn(-28.dp.toPx(), 0f) }
+            .pointerInput(Unit) {
+                androidx.compose.foundation.gestures.detectVerticalDragGestures(
+                    onDragEnd = {
+                        if (dragY < -40.dp.toPx()) nav.openPlayer()
+                        dragY = 0f
+                    },
+                    onDragCancel = { dragY = 0f },
+                ) { change, dy ->
+                    change.consume()
+                    dragY = (dragY + dy).coerceAtMost(0f)
+                }
+            }
             .shadow(18.dp, shape, ambientColor = Color.Black, spotColor = Color.Black)
             .clip(shape)
             .background(OndaColors.Float)
@@ -266,7 +285,7 @@ fun MiniPlayer(modifier: Modifier = Modifier, subtitle: String? = null) {
                 targetState = now,
                 contentKey = { it.id },
                 transitionSpec = {
-                    (fadeIn(tween(280)) + androidx.compose.animation.slideInHorizontally(tween(280)) { it / 10 }) togetherWith fadeOut(tween(140))
+                    (fadeIn(tween(320)) + androidx.compose.animation.slideInHorizontally(tween(360, easing = androidx.compose.animation.core.FastOutSlowInEasing)) { it / 10 }) togetherWith fadeOut(tween(160))
                 },
                 label = "mini",
                 modifier = Modifier.weight(1f),
@@ -304,16 +323,16 @@ fun MiniPlayer(modifier: Modifier = Modifier, subtitle: String? = null) {
 @Composable
 fun LogoIcon(modifier: Modifier = Modifier) {
     if (OndaColors.isRetro) RetroRadioIcon(modifier.size(34.dp))
-    else Icon(OndaIcons.Logo, null, modifier.size(32.dp), tint = OndaColors.AccentOnBg)
+    else androidx.compose.foundation.Canvas(modifier.size(34.dp)) { drawLumeOrb(Offset(size.width / 2f, size.height / 2f), size.minDimension / 2f) }
 }
 
-/** Logo com o nome "onda." (boas-vindas e Ajustes). A Início usa só o [LogoIcon]. */
+/** Logo com o nome "lume." (boas-vindas e Ajustes). A Início usa só o [LogoIcon]. */
 @Composable
 fun LogoMark(modifier: Modifier = Modifier) {
     Row(modifier, verticalAlignment = Alignment.CenterVertically) {
         LogoIcon()
         Spacer(Modifier.width(8.dp))
-        Text("onda.", style = OndaType.Display.copy(fontSize = OndaType.Title.fontSize * 1.22f))
+        Text("lume.", style = OndaType.Display.copy(fontSize = OndaType.Title.fontSize * 1.22f))
     }
 }
 

@@ -55,13 +55,13 @@ object Backup {
         val root = runCatching {
             val text = context.contentResolver.openInputStream(uri)?.use { s ->
                 val bytes = s.readBytes()
-                if (bytes.size > 8 * 1024 * 1024) return Result.Failed("Arquivo grande demais para ser um backup do Onda Player")
+                if (bytes.size > 8 * 1024 * 1024) return Result.Failed("Arquivo grande demais para ser um backup do Lume")
                 String(bytes, Charsets.UTF_8)
             } ?: return Result.Failed("Não deu para abrir o arquivo")
             JSONObject(text)
-        }.getOrElse { return Result.Failed("Esse arquivo não é um backup do Onda Player") }
-        if (root.optString("format") != FORMAT) return Result.Failed("Esse arquivo não é um backup do Onda Player")
-        if (root.optInt("version") > VERSION) return Result.Failed("Backup de uma versão mais nova do Onda Player")
+        }.getOrElse { return Result.Failed("Esse arquivo não é um backup do Lume") }
+        if (root.optString("format") != FORMAT) return Result.Failed("Esse arquivo não é um backup do Lume")
+        if (root.optInt("version") > VERSION) return Result.Failed("Backup de uma versão mais nova do Lume")
         val prefs = root.optJSONObject("prefs") ?: return Result.Failed("Backup vazio")
         OndaSettings.flushLabs()
         UserStore.flush()

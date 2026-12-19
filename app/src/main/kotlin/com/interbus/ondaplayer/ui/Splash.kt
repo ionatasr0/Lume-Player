@@ -41,8 +41,8 @@ import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
 
 /**
- * Entrada animada do Onda, uma por tema:
- * - Grafite, AMOLED, Verde lodo e Claro: a ondinha se desenha, anéis de pulso saem dela e o "onda." sobe letra por letra.
+ * Entrada animada do Lume, uma por tema:
+ * - Preto e Claro: o orbe de luz acende (três anéis e a nota), anéis de pulso saem dele e o "lume." sobe letra por letra.
  * - Retrô: o rádio cai com um quique, a antena abre, a ondinha se desenha no visor e saem ondas de rádio.
  *
  * Fica por cima do app enquanto ele carrega por baixo. Toque para pular.
@@ -64,13 +64,13 @@ fun OndaSplash(onDone: () -> Unit) {
             .graphicsLayer { alpha = fade.value }
             .background(OndaColors.Bg)
             .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { onDone() }
-            .semantics { contentDescription = "Onda Player" },
+            .semantics { contentDescription = "Lume" },
         contentAlignment = Alignment.Center,
     ) {
         Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(22.dp)) {
-            val markColor = if (OndaColors.isLight) OndaColors.AccentOnBg else OndaColors.Accent
-            Canvas(Modifier.size(if (retro) 176.dp else 140.dp)) {
-                if (retro) drawRadio(progress.value) else drawWave(progress.value, markColor)
+            Canvas(Modifier.size(if (retro) 176.dp else 200.dp)) {
+                if (retro) drawRadio(progress.value)
+                else drawLumeOrb(Offset(size.width / 2f, size.height / 2f), size.minDimension * 0.34f, progress.value, pulse = true)
             }
             Wordmark { progress.value }
             Text(
@@ -90,11 +90,11 @@ fun OndaSplash(onDone: () -> Unit) {
 private fun Wordmark(t: () -> Float) {
     val retro = OndaColors.isRetro
     Row {
-        "onda.".forEachIndexed { i, ch ->
+        "lume.".forEachIndexed { i, ch ->
             Text(
                 ch.toString(),
                 style = OndaType.Display.copy(
-                    fontSize = if (retro) 56.sp else 68.sp,
+                    fontSize = if (retro) 56.sp else 56.sp,
                     lineHeight = TextUnit.Unspecified,
                     color = if (ch == '.') OndaColors.AccentOnBg else OndaColors.Text,
                 ),
@@ -108,7 +108,50 @@ private fun Wordmark(t: () -> Float) {
     }
 }
 
-/** Marca do Onda: o fone com onda se desenha e três anéis de pulso saem do centro. */
+private val LumeOuter = Color(0xFF3D2A9A)
+private val LumeMid = Color(0xFF6D4AE0)
+private val LumeCore = Color(0xFFE6DDFF)
+private val LumeInk = Color(0xFF2A1B6B)
+
+/**
+ * Marca do Lume: o orbe de luz com a nota musical. Os três anéis crescem de dentro pra fora (com um
+ * leve quique), a nota aparece no miolo e, no [pulse], anéis de luz saem do centro. Com [t] = 1 está pronto.
+ */
+internal fun DrawScope.drawLumeOrb(center: Offset, radius: Float, t: Float = 1f, pulse: Boolean = false) {
+    val u = radius / 42f
+    if (pulse) {
+        for (i in 0..2) {
+            val p = ph(t, 0.50f + i * 0.07f, 0.80f + i * 0.07f)
+            if (p > 0f && p < 1f) {
+                drawCircle(LumeMid.copy(alpha = 0.55f * (1f - p)), radius = (44f + 40f * easeOut(p)) * u, center = center, style = Stroke(width = 1.6f * u))
+            }
+        }
+    }
+    listOf(42f to LumeOuter, 33f to LumeMid, 24f to LumeCore).forEachIndexed { i, (r, c) ->
+        val s = easeOutBack(ph(t, 0.02f + i * 0.08f, 0.30f + i * 0.08f))
+        if (s > 0f) drawCircle(c, r * u * s, center)
+    }
+    val n = easeOutBack(ph(t, 0.34f, 0.58f))
+    if (n <= 0f) return
+    withTransform({
+        translate(center.x, center.y)
+        scale(n, n, pivot = Offset.Zero)
+        translate(-13f * u, -15f * u)
+        scale(0.65f * u, 0.65f * u, pivot = Offset.Zero)
+    }) {
+        rotate(-22f, pivot = Offset(13f, 37f)) { drawOval(LumeInk, Offset(4f, 30f), Size(18f, 14f)) }
+        drawRoundRect(LumeInk, Offset(19.5f, 6f), Size(5f, 31f), CornerRadius(2.5f))
+        val flag = Path().apply {
+            moveTo(22f, 6f)
+            cubicTo(30f, 8f, 36f, 14f, 35f, 24f)
+            cubicTo(32f, 17f, 28f, 16f, 22f, 15f)
+            close()
+        }
+        drawPath(flag, LumeInk)
+    }
+}
+
+/** Marca antiga do Onda: o fone com onda se desenha e três anéis de pulso saem do centro. */
 private fun DrawScope.drawWave(t: Float, color: Color) {
     val u = size.minDimension / 120f
     for (i in 0..2) {

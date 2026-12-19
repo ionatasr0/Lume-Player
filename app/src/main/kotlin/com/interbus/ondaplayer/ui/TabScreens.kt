@@ -169,9 +169,11 @@ fun HomeScreen(lib: Library, user: UserData) {
                         }
                     }
                 }
-                ShuffleAllButton(tracks.size, Modifier.padding(top = 14.dp)) {
-                    Playback.play(trackList, shuffle = true, from = origin)
-                }
+                PlayButtons(
+                    Modifier.padding(top = 14.dp),
+                    onPlay = { Playback.play(trackList, from = origin) },
+                    onShuffle = { Playback.play(trackList, shuffle = true, from = origin) },
+                )
                 Row(Modifier.fillMaxWidth().padding(top = 14.dp), verticalAlignment = Alignment.CenterVertically) {
                     Spacer(Modifier.weight(1f))
                     OrganizeButton(look, com.interbus.ondaplayer.data.HomeView.Faixas)
@@ -195,24 +197,34 @@ fun HomeScreen(lib: Library, user: UserData) {
     }
 }
 
-/** O botão verde de largura total: "Tocar aleatório" e quantas músicas entram. */
+/** Os dois botões do topo da Início: "Tocar" (na ordem em que as faixas aparecem) e "Aleatório". */
 @Composable
-private fun ShuffleAllButton(count: Int, modifier: Modifier = Modifier, onClick: () -> Unit) {
+private fun PlayButtons(modifier: Modifier = Modifier, onPlay: () -> Unit, onShuffle: () -> Unit) {
+    Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        HomeActionButton("Tocar", OndaIcons.Play, filled = true, Modifier.weight(1f), onPlay)
+        HomeActionButton("Aleatório", OndaIcons.Shuffle, filled = false, Modifier.weight(1f), onShuffle)
+    }
+}
+
+@Composable
+private fun HomeActionButton(label: String, icon: androidx.compose.ui.graphics.vector.ImageVector, filled: Boolean, modifier: Modifier, onClick: () -> Unit) {
     val source = remember { MutableInteractionSource() }
+    val shape = RoundedCornerShape(20.dp)
+    val fg = if (filled) OndaColors.AccentInk else OndaColors.Text
     Row(
         modifier
             .pressScale(source, 0.97f)
-            .fillMaxWidth()
             .height(52.dp)
-            .clip(RoundedCornerShape(50))
-            .background(OndaColors.Accent)
-            .clickable(interactionSource = source, indication = null, role = Role.Button, onClickLabel = "Tocar aleatório", onClick = onClick)
-            .padding(horizontal = 22.dp),
+            .clip(shape)
+            .background(if (filled) OndaColors.Accent else OndaColors.Surface2)
+            .then(if (filled) Modifier else Modifier.border(1.dp, OndaColors.Line, shape))
+            .clickable(interactionSource = source, indication = null, role = Role.Button, onClickLabel = label, onClick = onClick)
+            .padding(horizontal = 18.dp),
+        horizontalArrangement = Arrangement.Center,
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(OndaIcons.Shuffle, null, Modifier.size(20.dp), tint = OndaColors.AccentInk)
-        Text("Tocar aleatório", style = OndaType.Button.copy(fontSize = 15.sp, fontWeight = FontWeight.ExtraBold, color = OndaColors.AccentInk), modifier = Modifier.padding(start = 10.dp).weight(1f))
-        Text(plural(count, "música", "músicas"), style = OndaType.Small.copy(color = OndaColors.AccentInk.copy(alpha = 0.7f), fontWeight = FontWeight.SemiBold))
+        Icon(icon, null, Modifier.size(20.dp), tint = fg)
+        Text(label, style = OndaType.Button.copy(fontSize = 15.sp, fontWeight = FontWeight.ExtraBold, color = fg), modifier = Modifier.padding(start = 8.dp))
     }
 }
 

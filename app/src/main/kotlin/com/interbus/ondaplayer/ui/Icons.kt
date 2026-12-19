@@ -70,7 +70,8 @@ object OndaIcons {
         "M20.37,12.24 a1.85,1.85 0 0,1 1.85,1.85 v4.18 a1.85,1.85 0 0,1 -3.7,0 v-4.18 a1.85,1.85 0 0,1 1.85,-1.85 z",
         "M7.46,16.08 L7.8,15.95 L8.14,15.55 L8.48,15.05 L8.82,14.71 L9.16,14.78 L9.5,15.4 L9.84,16.48 L10.18,17.77 L10.52,18.88 L10.86,19.45 L11.2,19.23 L11.55,18.22 L11.89,16.66 L12.23,14.94 L12.57,13.52 L12.91,12.76 L13.25,12.81 L13.59,13.6 L13.93,14.82 L14.27,16.08 L14.61,17.02 L14.95,17.45 L15.29,17.36 L15.63,16.94 L15.98,16.45 L16.32,16.13 L16.54,16.08 L16.54,16.08",
     )
-    val Logo = icon("logo", LogoPaths, width = 1.55f)
+    /** Logo do Lume em linha: orbe com nota musical (a versão colorida é o [drawLumeOrb]). */
+    val Logo = icon("logo", listOf(circle(12f, 12f, 10f), circle(12f, 12f, 6.4f), "M12.5,15.2 V8 c1.9,0.3 3,1.3 3,3"), fill = listOf(circle(10.6f, 15.4f, 1.9f)), width = 1.6f)
     val Lyrics = icon("lyrics", listOf("M4,6 h16", "M4,11 h11", "M4,16 h14", "M4,21 h8"))
     val Share = icon("share", listOf(circle(18f, 5.5f, 2.5f), circle(6f, 12f, 2.5f), circle(18f, 18.5f, 2.5f), "M8.2,10.8 l7.6,-4.1", "M8.2,13.2 l7.6,4.1"))
     val Refresh = icon("refresh", listOf("M19.5,12 a7.5,7.5 0 1 1 -2.2,-5.3", "M19.5,4.5 v4 h-4"))

@@ -11,7 +11,7 @@ import java.net.URLEncoder
  * Letras cantadas (palavra por palavra) da API do Better Lyrics (https://better-lyrics.boidu.dev),
  * a mesma que o Metrolist consulta primeiro. Devolve TTML no formato do Apple Music, com o
  * tempo de cada palavra quando existe. Sem bibliotecas extras. Chame fora da main thread.
- * O mesmo arquivo no Onda Player e no Onda Max.
+ * O mesmo arquivo no Lume e no Onda Max.
  */
 object WordLyricsClient {
     private const val BASE = "https://lyrics-api.boidu.dev/getLyrics"

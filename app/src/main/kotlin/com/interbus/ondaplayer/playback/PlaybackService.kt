@@ -322,7 +322,7 @@ class PlaybackService : Service() {
         )
         return Notification.Builder(this, CHANNEL)
             .setSmallIcon(R.drawable.media3_notification_small_icon)
-            .setContentTitle(item?.title ?: "Onda Player")
+            .setContentTitle(item?.title ?: "Lume")
             .setContentText(item?.artist.orEmpty())
             .setContentIntent(open)
             .setLargeIcon(cover?.takeIf { coverKey == item?.key })

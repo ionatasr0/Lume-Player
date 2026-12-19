@@ -12,7 +12,7 @@ import kotlin.math.sqrt
  * As contas dos perfis de fone, sem nada de Android (dá para testar fora do app).
  *
  * Cada fone do banco traz a correção do AutoEq até a curva Harman, em 48 pontos de 20 Hz a 20 kHz.
- * O neutro do Onda Player é a curva JM-1: [JM1_FROM_HARMAN] leva da Harman até ela. Daí:
+ * O neutro do Lume é a curva JM-1: [JM1_FROM_HARMAN] leva da Harman até ela. Daí:
  * - "Meu fone" sozinho: aplica a correção dele mais a diferença Harman → JM-1 (o fone fica neutro).
  * - "Soar como B": aplica correção(meu) − correção(B). O meu fone perde o jeito dele e ganha o do B.
  *   Isso vale até entre tipos diferentes (in-ear e over-ear), porque cada correção já é relativa ao
