@@ -135,6 +135,11 @@ internal class LumeAudioOutput(
     private var playStartedAtMs = 0L
     private var advanceFromFrames = -1L
 
+    // Depois do stop() o fim da faixa não depende do hardware: a posição é simulada no relógio.
+    private var stopFrames = 0L
+    private var drainedMs = 0.0
+    private var lastTickMs = 0L
+
     override fun addListener(listener: AudioOutput.Listener) { listeners.add(listener) }
     override fun removeListener(listener: AudioOutput.Listener) { listeners.remove(listener) }
 
@@ -179,6 +184,9 @@ internal class LumeAudioOutput(
 
     override fun stop() {
         if (stopped) return
+        stopFrames = playedFrames()
+        drainedMs = 0.0
+        lastTickMs = SystemClock.elapsedRealtime()
         stopped = true
         track.stop()
     }
@@ -266,6 +274,18 @@ internal class LumeAudioOutput(
      */
     private fun playedFrames(): Long {
         val written = writtenFrames()
+        if (stopped) {
+            // Alguns aparelhos congelam ou zeram a cabeça de reprodução após o stop(), e a faixa
+            // nunca "terminava" (a próxima não entrava). Como o Media3 faz, conta o tempo que a
+            // saída ficou tocando desde o stop, só enquanto não está pausada.
+            val now = SystemClock.elapsedRealtime()
+            if (playing) drainedMs += (now - lastTickMs).coerceAtLeast(0L) * speed
+            lastTickMs = now
+            val simulated = stopFrames + (drainedMs * rate / 1000.0).toLong()
+            val frames = minOf(written, maxOf(lastFrames, simulated))
+            lastFrames = frames
+            return frames
+        }
         var frames: Long
         if (track.getTimestamp(stamp)) {
             frames = stamp.framePosition
