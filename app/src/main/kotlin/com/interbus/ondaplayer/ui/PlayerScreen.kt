@@ -414,7 +414,10 @@ private fun TopBar(now: NowPlaying, track: Track?, onClose: () -> Unit, onOpenQu
                 modifier = Modifier.padding(top = 2.dp),
             )
         }
-        if (next == null) {
+        if (now.isRadio) {
+            // Transmissão ao vivo não tem fila: o espaço fica vazio para o título continuar no centro.
+            androidx.compose.foundation.layout.Spacer(Modifier.size(44.dp))
+        } else if (next == null) {
             GlassCircle(OndaIcons.Queue, "Abrir a fila", onOpenQueue, background = PlayerInk.veil(0.25f), line = PlayerInk.on(0.12f), tint = DarkColors.Text)
         } else {
             Row(
@@ -620,7 +623,9 @@ private fun Transport(now: NowPlaying, compact: Boolean = false, showSeek: Boole
     val duration = now.durationMs.coerceAtLeast(1L)
     val shown = seeking ?: (position.toFloat() / duration).coerceIn(0f, 1f)
     Column {
-        if (showSeek) {
+        if (showSeek && now.isRadio) {
+            LiveBadge(compact)
+        } else if (showSeek) {
         // Selo do formato (FLAC · bits · kHz) em cima da barra de tempo, no centro.
         if (format != null) {
             Box(Modifier.fillMaxWidth().padding(top = if (compact) 6.dp else 12.dp), contentAlignment = Alignment.Center) {
@@ -677,11 +682,11 @@ private fun Transport(now: NowPlaying, compact: Boolean = false, showSeek: Boole
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            CircleButton(
+            if (now.isRadio) androidx.compose.foundation.layout.Spacer(Modifier.size(48.dp)) else CircleButton(
                 OndaIcons.Shuffle, "Aleatório", { Playback.toggleShuffle() }, size = 48.dp, iconSize = 22.dp,
                 background = Color.Transparent, border = false, tint = if (now.shuffle) DarkColors.Accent else Warm,
             )
-            CircleButton(OndaIcons.Previous, "Anterior", { Playback.previous() }, size = 56.dp, iconSize = 30.dp, background = Color.Transparent, border = false, tint = DarkColors.Text)
+            CircleButton(OndaIcons.Previous, if (now.isRadio) "Emissora anterior" else "Anterior", { if (now.isRadio) Playback.stepStation(-1) else Playback.previous() }, size = 56.dp, iconSize = 30.dp, background = Color.Transparent, border = false, tint = DarkColors.Text)
             if (PlayerInk.retro) {
                 RetroPlayButton(now.isPlaying, if (compact) 64.dp else 76.dp) { Playback.toggle() }
             } else {
@@ -693,13 +698,35 @@ private fun Transport(now: NowPlaying, compact: Boolean = false, showSeek: Boole
                     size = if (compact) 64.dp else 80.dp, iconSize = if (compact) 26.dp else 30.dp, background = DarkColors.Text, tint = Color(0xFF140D0A), border = false,
                 )
             }
-            CircleButton(OndaIcons.Next, "Próxima", { Playback.next() }, size = 56.dp, iconSize = 30.dp, background = Color.Transparent, border = false, tint = DarkColors.Text)
-            CircleButton(
+            CircleButton(OndaIcons.Next, if (now.isRadio) "Próxima emissora" else "Próxima", { if (now.isRadio) Playback.stepStation(1) else Playback.next() }, size = 56.dp, iconSize = 30.dp, background = Color.Transparent, border = false, tint = DarkColors.Text)
+            if (now.isRadio) androidx.compose.foundation.layout.Spacer(Modifier.size(48.dp)) else CircleButton(
                 if (now.repeatMode == Player.REPEAT_MODE_ONE) OndaIcons.RepeatOne else OndaIcons.Repeat,
                 "Repetir", { Playback.cycleRepeat() }, size = 48.dp, iconSize = 22.dp,
                 background = Color.Transparent, border = false,
                 tint = if (now.repeatMode != Player.REPEAT_MODE_OFF) DarkColors.Accent else Warm,
             )
+        }
+    }
+}
+
+/** No lugar da barra de tempo numa rádio ao vivo: um selo "AO VIVO" com o ponto do tema. */
+@Composable
+private fun LiveBadge(compact: Boolean) {
+    Row(
+        Modifier.fillMaxWidth().padding(top = if (compact) 14.dp else 24.dp, bottom = if (compact) 14.dp else 24.dp),
+        horizontalArrangement = Arrangement.Center,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Row(
+            Modifier.height(32.dp).clip(RoundedCornerShape(50))
+                .background(PlayerInk.veil(0.25f))
+                .border(1.dp, PlayerInk.on(0.12f), RoundedCornerShape(50))
+                .padding(horizontal = 14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Box(Modifier.size(8.dp).clip(androidx.compose.foundation.shape.CircleShape).background(DarkColors.Accent))
+            Text("AO VIVO", style = PlayerType.Label.copy(color = DarkColors.Text))
         }
     }
 }

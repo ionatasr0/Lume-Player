@@ -47,6 +47,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.layout.size
+import com.interbus.ondaplayer.playback.Playback
 import androidx.compose.material3.Icon
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
@@ -397,6 +398,9 @@ fun Cover(albumId: Long, modifier: Modifier, shape: Shape, trackId: Long = 0L, l
                 compositingStrategy = CompositingStrategy.ModulateAlpha
                 alpha = shown
             }, contentScale = if (fit) ContentScale.Fit else ContentScale.Crop, filterQuality = FilterQuality.Medium)
+        } else if (albumId == 0L && trackId == 0L && Playback.now?.isRadio == true) {
+            // Rádio ao vivo não tem capa: o ícone de rádio ocupa o lugar dela.
+            Icon(OndaIcons.Radio, null, Modifier.fillMaxSize(0.42f), tint = Color.White.copy(alpha = 0.7f))
         } else {
             Icon(OndaIcons.Note, null, Modifier.size(28.dp), tint = Color.White.copy(alpha = 0.55f))
         }

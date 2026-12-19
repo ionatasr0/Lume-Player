@@ -16,9 +16,10 @@ Referência inicial desta documentação: revisão `c805d1d` da `main`, com vers
 
 ### Rádio
 
-- Nova aba Rádio: emissoras FM e web ao vivo pela internet (diretório Radio Browser), com busca, filtros (Alagoas, Brasil, gêneros) e favoritas guardadas só no aparelho.
+- Rádio abre por um botão na Início (a barra continua com 4 abas): emissoras FM e web ao vivo pela internet (diretório Radio Browser), com busca, filtros (Alagoas, Brasil, gêneros) e favoritas guardadas só no aparelho.
 - Toca pelo mesmo motor, notificação e tela de bloqueio das músicas; mostra a música no ar quando a emissora informa.
 - Só funciona com Ajustes › Rede e privacidade ligado. A rádio ao vivo não substitui a fila de músicas guardada para retomar.
+- Player adaptado: selo "AO VIVO" no lugar da barra de tempo, ícone de rádio no lugar da capa, sem fila, aleatório e repetir; anterior e próxima trocam de emissora na lista escolhida.
 - Suporte a transmissões HLS e a endereços http (comuns em rádios).
 
 ### Letras sincronizadas e busca online

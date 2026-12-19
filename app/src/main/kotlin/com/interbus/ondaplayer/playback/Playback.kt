@@ -224,15 +224,29 @@ object Playback {
     }
 
     /** Toca uma emissora ao vivo no lugar da fila. Só com Ajustes › Rede e privacidade ligado. */
-    fun playStation(station: RadioStation) {
+    fun playStation(station: RadioStation, list: List<RadioStation> = listOf(station)) {
         val c = controller ?: return
         if (!OndaSettings.network.value) return
+        radioList = list.ifEmpty { listOf(station) }
         origin = "Rádio"
         c.shuffleModeEnabled = false
         c.repeatMode = Player.REPEAT_MODE_OFF
         c.setMediaItem(station.toMediaItem())
         c.prepare()
         c.play()
+    }
+
+    /** Emissoras da lista em que a pessoa escolheu a atual: "anterior" e "próxima" andam por ela. */
+    private var radioList: List<RadioStation> = emptyList()
+
+    /** Pula [delta] emissoras na lista (-1 anterior, 1 próxima), voltando ao começo no fim. */
+    fun stepStation(delta: Int) {
+        val id = now?.radioId ?: return
+        val list = radioList
+        if (list.size < 2) return
+        val at = list.indexOfFirst { it.id == id }
+        if (at < 0) return
+        playStation(list[(at + delta + list.size) % list.size], list)
     }
 
     fun playNext(track: Track) {

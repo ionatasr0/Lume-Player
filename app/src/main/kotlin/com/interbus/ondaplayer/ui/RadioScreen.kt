@@ -71,6 +71,7 @@ private sealed interface RadioResult {
 @Composable
 fun RadioScreen() {
     val context = LocalContext.current
+    val nav = LocalNav.current
     RadioFavorites.init(context)
     val favorites by RadioFavorites.list.collectAsState()
     val network by OndaSettings.network.collectAsState()
@@ -109,6 +110,7 @@ fun RadioScreen() {
     }
 
     LazyColumn(Modifier.fillMaxSize().statusBarsPadding(), contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = LocalBottomSpace.current)) {
+        item { BackHeader("Início", nav.back) }
         item { ScreenTitle("Rádio", "FM e web, ao vivo pela internet") }
 
         item {
@@ -193,7 +195,7 @@ fun RadioScreen() {
                     favorite = favorites.any { it.id == station.id },
                     canPlay = network,
                     onPlay = {
-                        if (network) Playback.playStation(station) else OndaSettings.setNetworkAllowed(true)
+                        if (network) Playback.playStation(station, shown) else OndaSettings.setNetworkAllowed(true)
                     },
                     onFavorite = { RadioFavorites.toggle(station) },
                 )
