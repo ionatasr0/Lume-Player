@@ -273,6 +273,7 @@ fun OndaApp(onRequestPermission: () -> Unit) {
                                         OndaTab.Playlists -> PlaylistsScreen(lib, user)
                                         OndaTab.Labs -> LabsScreen(asTab = true)
                                         OndaTab.Colecao -> ColecaoScreen(lib)
+                                        OndaTab.Radio -> RadioScreen()
                                     }
                                 }
                             }

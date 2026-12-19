@@ -59,6 +59,7 @@ import java.util.Locale
 
 private val tabNotes = mapOf(
     OndaTab.Inicio to "Sempre visível",
+    OndaTab.Radio to "FMs e web rádios ao vivo",
     OndaTab.Pastas to "Navegar pelo armazenamento",
     OndaTab.Playlists to "Suas listas e as automáticas",
     OndaTab.Labs to "Equalizador e efeitos",

@@ -20,6 +20,9 @@ import com.interbus.ondaplayer.engine.FxProcessor
 import com.interbus.ondaplayer.engine.LumeNative
 import com.interbus.ondaplayer.engine.OndaEngine
 import com.interbus.ondaplayer.engine.PcmOut
+import com.interbus.ondaplayer.radio.RadioLive
+import com.interbus.ondaplayer.radio.RadioSession
+import com.interbus.ondaplayer.radio.RadioStation
 import java.util.UUID
 import java.util.concurrent.locks.LockSupport
 
@@ -48,7 +51,11 @@ object OndaPlayer {
         val album: String,
         val albumId: Long,
         val durationMs: Long,
-    )
+        /** Emissora ao vivo (Lume FM); null nas músicas do aparelho. */
+        val radio: RadioStation? = null,
+    ) {
+        val isRadio: Boolean get() = radio != null
+    }
 
     interface Listener {
         /** Sempre na thread principal. [discontinuity]: a posição pulou (seek ou troca de faixa). */
@@ -97,6 +104,9 @@ object OndaPlayer {
     var volume: Float
         get() = userVolume
         set(v) { userVolume = v; applyVolume() }
+
+    /** Rádio: "anterior" e "próxima" (também na notificação e no fone) trocam de emissora. */
+    var radioStep: ((Int) -> Unit)? = null
 
     fun addListener(l: Listener) { if (l !in listeners) listeners.add(l) }
     fun removeListener(l: Listener) { listeners.remove(l) }
@@ -239,12 +249,14 @@ object OndaPlayer {
     fun seekToPosition(ms: Long) = seekTo(idx, ms)
 
     fun next() {
+        if (current?.isRadio == true) { radioStep?.invoke(1); return }
         val n = nextIndex(auto = false)
         if (n >= 0) seekTo(n, 0L)
     }
 
     fun previous() {
         if (queue.isEmpty()) return
+        if (current?.isRadio == true) { radioStep?.invoke(-1); return }
         val s = sequence()
         val p = s.indexOf(idx)
         val back = when {
@@ -263,6 +275,13 @@ object OndaPlayer {
         resumeOnGain = false
         wantPlay = true
         startService()
+        if (current?.isRadio == true) {
+            // Rádio volta sempre ao vivo: reconecta em vez de tocar o que ficou guardado.
+            isEnded = false; isFailed = false
+            restart()
+            changed(timeline = false, disc = true)
+            return
+        }
         if (isEnded) {
             isEnded = false
             idx = sequence().firstOrNull() ?: 0
@@ -298,7 +317,8 @@ object OndaPlayer {
         if (!wantPlay) return
         wantPlay = false
         if (!keepFocus) abandonFocus()
-        publishPlay()
+        // Rádio pausada não fica baixando: a conexão fecha e volta ao vivo no play.
+        if (current?.isRadio == true) restart() else publishPlay()
         changed(timeline = false, disc = false)
     }
 
@@ -396,7 +416,8 @@ object OndaPlayer {
         synchronized(marks) {
             marks.clear()
             eosOut = -1L
-            cmd = Cmd(cmd.gen + 1, if (isHeld) null else current, pendingStartMs, shouldRun())
+            val item = current
+            cmd = Cmd(cmd.gen + 1, if (isHeld || (item?.isRadio == true && !wantPlay)) null else item, pendingStartMs, shouldRun())
         }
         recomputeNext()
         wake()
@@ -507,7 +528,10 @@ object OndaPlayer {
         isFailed = true
         wantPlay = false
         abandonFocus()
-        publishPlay()
+        if (current?.isRadio == true) {
+            current?.radio?.let { st -> RadioLive.update(st.id) { it.copy(state = RadioLive.State.Failed(message)) } }
+            restart()
+        } else publishPlay()
         Toast.makeText(app, message, Toast.LENGTH_SHORT).show()
         changed(timeline = false, disc = false)
     }
@@ -585,20 +609,60 @@ object OndaPlayer {
     private class Session(
         val item: Item,
         val handle: Long,
-        val rate: Int,
+        var rate: Int,
         val wide: Boolean,
         frames: Long,
         codec: String,
         bits: Int,
+        /** Rádio ao vivo: o PCM vem do decodificador do Android, não do Lume. */
+        val radio: RadioSession? = null,
     ) {
         val block = if (wide) 8 else 4
         var mediaFrame = 0L
         val durationMs = frames * 1000L / rate
-        val status = EngineStatus(true, bits, rate, 2, wide, codec)
-        fun close() = LumeNative.close(handle)
+        var status = EngineStatus(true, bits, rate, 2, wide, codec)
+        fun close() { if (radio != null) radio.close() else LumeNative.close(handle) }
     }
 
-    private fun openSession(item: Item, startMs: Long): Session? {
+    /** Mensagem do último erro ao abrir (só a thread de áudio mexe). */
+    private var openError: String? = null
+
+    /** Rádio: liga a transmissão e espera o primeiro som (até 25 s), sem travar a troca de emissora. */
+    private fun openRadio(item: Item, gen: Int): Session? {
+        val st = item.radio ?: return null
+        val key = item.key
+        RadioLive.update(st.id) { it.copy(state = RadioLive.State.Connecting, songTitle = "") }
+        val rs = RadioSession(
+            st,
+            onTitle = { t -> main.post { onRadioTitle(key, t) } },
+            onState = { state -> RadioLive.update(st.id) { it.copy(state = state) } },
+        )
+        rs.start()
+        val err = rs.awaitFirstAudio(25_000L) { cmd.gen == gen }
+        if (err != null) {
+            rs.close()
+            openError = err
+            return null
+        }
+        RadioLive.update(st.id) { it.copy(format = rs.label, bits = rs.bits, sampleRate = rs.rate) }
+        return Session(item, 0L, rs.rate, true, 0L, rs.label, rs.bits, rs)
+    }
+
+    /** A emissora avisou a música no ar: vira o título; o nome da emissora passa para a linha de baixo. */
+    private fun onRadioTitle(key: String, song: String) {
+        val i = queue.indexOfFirst { it.key == key }
+        if (i < 0) return
+        val it = queue[i]
+        val st = it.radio ?: return
+        RadioLive.update(st.id) { info -> info.copy(songTitle = song) }
+        val title = song.takeIf { s -> s.isNotBlank() && !s.equals(st.name, ignoreCase = true) }
+        queue[i] = Item(it.key, it.id, it.uri, title ?: st.name, if (title != null) st.name else it.album, it.album, it.albumId, 0L, st)
+        changed(timeline = true, disc = false)
+    }
+
+    private fun openSession(item: Item, startMs: Long, gen: Int = cmd.gen): Session? {
+        openError = null
+        if (item.isRadio) return openRadio(item, gen)
         if (!LumeNative.available) return null
         val handle = runCatching {
             app.contentResolver.openFileDescriptor(item.uri, "r")?.use { LumeNative.open(it.fd) }
@@ -619,6 +683,7 @@ object OndaPlayer {
     }
 
     private fun seekSession(s: Session, startMs: Long): Boolean {
+        if (s.radio != null) return false   // rádio ao vivo não anda: reconecta
         val frame = (startMs * s.rate / 1000L).coerceAtLeast(0L)
         if (!LumeNative.seek(s.handle, frame)) return false
         s.mediaFrame = frame
@@ -656,9 +721,10 @@ object OndaPlayer {
                     session = null
                     val item = c.item
                     if (item != null) {
-                        val opened = openSession(item, c.startMs)
+                        val opened = openSession(item, c.startMs, gen)
                         if (opened == null) {
-                            main.post { if (cmd.gen == gen) fail("O motor Lume não conseguiu abrir esta faixa") }
+                            val msg = openError ?: "O motor Lume não conseguiu abrir esta faixa"
+                            main.post { if (cmd.gen == gen) fail(msg) }
                         } else if (!ensureOut(opened)) {
                             opened.close()
                             main.post { if (cmd.gen == gen) fail("O aparelho não abriu a saída de áudio") }
@@ -679,7 +745,41 @@ object OndaPlayer {
             }
             out.play()
 
-            val n = LumeNative.read(s.handle, pcm, s.wide)
+            val radio = s.radio
+            val n: Int
+            if (radio != null) {
+                val r = radio.read(pcm)
+                if (r == RadioSession.WAIT) {
+                    // Enchendo o buffer da rádio: o que já foi escrito continua tocando.
+                    LockSupport.parkNanos(10_000_000L)
+                    continue
+                }
+                if (r == RadioSession.FORMAT) {
+                    // A emissora mudou a taxa: termina o que está na saída e abre outra.
+                    while (cmd.gen == gen && out.playedFrames() < out.writtenFrames()) {
+                        if (!cmd.play) out.pause() else out.play()
+                        LockSupport.parkNanos(10_000_000L)
+                    }
+                    if (cmd.gen != gen) continue
+                    synchronized(marks) { if (cmd.gen == gen) marks.clear() }
+                    s.rate = radio.rate
+                    s.status = EngineStatus(true, radio.bits, radio.rate, 2, true, radio.label)
+                    if (!ensureOut(s)) {
+                        main.post { if (cmd.gen == gen) fail("O aparelho não abriu a saída de áudio") }
+                        finished = true
+                    }
+                    continue
+                }
+                if (r <= 0) {
+                    main.post { if (cmd.gen == gen) fail("A rádio saiu do ar") }
+                    finished = true
+                    continue
+                }
+                if (radio.label != s.status.codec) s.status = s.status.copy(codec = radio.label)
+                n = r
+            } else {
+                n = LumeNative.read(s.handle, pcm, s.wide)
+            }
             if (n < 0) {
                 main.post { if (cmd.gen == gen) fail("Erro de leitura no motor Lume") }
                 finished = true
@@ -723,7 +823,7 @@ object OndaPlayer {
 
             val frames = n / s.block
             fx.process(pcm, n, s.wide)
-            if (skipSilence && isSilent(pcm, n, s.wide)) {
+            if (skipSilence && radio == null && isSilent(pcm, n, s.wide)) {
                 silentFrames += frames
                 if (silentFrames > s.rate / 4) {
                     s.mediaFrame += frames

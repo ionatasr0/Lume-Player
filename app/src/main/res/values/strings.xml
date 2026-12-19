@@ -1,18 +1,18 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-  <string name="app_name">Lume</string>
+  <string name="app_name">Lume FM</string>
   <string name="widget_desc_0">Capa grande, música e controles</string>
-  <string name="widget_label_0">Lume · Grande</string>
+  <string name="widget_label_0">Lume FM · Grande</string>
   <string name="widget_desc_1">Uma faixa com capa e controles</string>
-  <string name="widget_label_1">Lume · Mini</string>
+  <string name="widget_label_1">Lume FM · Mini</string>
   <string name="widget_desc_2">A capa da música com o play</string>
-  <string name="widget_label_2">Lume · Capa</string>
+  <string name="widget_label_2">Lume FM · Capa</string>
   <string name="widget_desc_3">A linha da letra que está tocando</string>
-  <string name="widget_label_3">Lume · Letras</string>
+  <string name="widget_label_3">Lume FM · Letras</string>
   <string name="widget_desc_4">Aleatório, favoritas, playlists e busca</string>
-  <string name="widget_label_4">Lume · Atalhos</string>
+  <string name="widget_label_4">Lume FM · Atalhos</string>
   <string name="widget_desc_5">Toca a biblioteca toda embaralhada</string>
-  <string name="widget_label_5">Lume · Aleatório</string>
+  <string name="widget_label_5">Lume FM · Aleatório</string>
   <string name="widget_desc_6">Seus plays e a música mais ouvida</string>
-  <string name="widget_label_6">Lume · Sua Onda</string>
+  <string name="widget_label_6">Lume FM · Sua Onda</string>
 </resources>

@@ -54,6 +54,7 @@ object OndaIcons {
     val Back = icon("back", listOf("M15,5 l-7,7 l7,7"), width = 2.2f)
     val ChevronDown = icon("chevronDown", listOf("M6,9 l6,6 l6,-6"), width = 2.2f)
     val ChevronRight = icon("chevronRight", listOf("M9,6 l6,6 l-6,6"))
+    val Radio = icon("radio", listOf("M4.5,9 h15 a1.5,1.5 0 0 1 1.5,1.5 v8 a1.5,1.5 0 0 1 -1.5,1.5 h-15 A1.5,1.5 0 0 1 3,18.5 v-8 A1.5,1.5 0 0 1 4.5,9 Z", "M7,9 L17,3.5", circle(8.5f, 14.5f, 2.2f), "M14,13 h4", "M14,16.5 h4"))
     val Flask = icon("flask", listOf("M9,3 h6", "M10,3 v6 L4.5,18.5 A1.6,1.6 0 0 0 5.9,21 h12.2 a1.6,1.6 0 0 0 1.4,-2.5 L14,9 V3", "M7,15 h10"))
     val Plus = icon("plus", listOf("M12,5 v14", "M5,12 h14"), width = 2.2f)
     val Star = icon("star", listOf("M12,3.5 l2.6,5.3 l5.9,0.9 l-4.3,4.1 l1,5.8 L12,16.9 l-5.2,2.7 l1,-5.8 l-4.3,-4.1 l5.9,-0.9 Z"), width = 1.6f)

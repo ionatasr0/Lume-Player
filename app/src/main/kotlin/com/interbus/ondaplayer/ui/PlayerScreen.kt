@@ -383,7 +383,7 @@ private fun LandscapeControls(
                     listOfNotNull(now.artist, origin.takeIf { it.isNotBlank() }?.let { "tocando de $it" }).joinToString(" · "),
                     style = PlayerType.Small.copy(color = Warm),
                     maxLines = 1, overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.padding(top = 2.dp).clickable { onClose(); nav.open(Route.ArtistR(now.artist)) },
+                    modifier = Modifier.padding(top = 2.dp).clickable(enabled = !now.isRadio) { onClose(); nav.open(Route.ArtistR(now.artist)) },
                 )
             }
             LikeButton(now, liked)
@@ -416,7 +416,10 @@ private fun TopBar(now: NowPlaying, track: Track?, onClose: () -> Unit, onOpenQu
                 modifier = Modifier.padding(top = 2.dp),
             )
         }
-        if (next == null) {
+        if (now.isRadio) {
+            // Transmissão ao vivo não tem fila: o espaço fica vazio para o título continuar no centro.
+            Spacer(Modifier.size(44.dp))
+        } else if (next == null) {
             GlassCircle(OndaIcons.Queue, "Abrir a fila", onOpenQueue, background = PlayerInk.veil(0.25f), line = PlayerInk.on(0.12f), tint = DarkColors.Text)
         } else {
             Row(
@@ -460,7 +463,7 @@ private fun ColumnScope.TitleBlock(now: NowPlaying, track: Track?, onClose: () -
                     artist,
                     style = PlayerType.Body.copy(color = Warm, fontWeight = FontWeight.Normal),
                     maxLines = 1, overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f, fill = false).clickable { nav.open(Route.ArtistR(artist)) },
+                    modifier = Modifier.weight(1f, fill = false).clickable(enabled = !now.isRadio) { nav.open(Route.ArtistR(artist)) },
                 )
             }
         }
@@ -476,6 +479,20 @@ private fun ColumnScope.TitleBlock(now: NowPlaying, track: Track?, onClose: () -
 
 @Composable
 private fun LikeButton(now: NowPlaying, liked: Boolean, size: androidx.compose.ui.unit.Dp = 48.dp) {
+    if (now.isRadio) {
+        // Rádio: a estrela guarda a emissora nas favoritas do Lume FM.
+        val favs by com.interbus.ondaplayer.radio.RadioFavorites.list.collectAsState()
+        val st = com.interbus.ondaplayer.playback.OndaPlayer.current?.radio
+        val fav = st != null && favs.any { it.id == st.id }
+        CircleButton(
+            OndaIcons.Star, if (fav) "Tirar das rádios favoritas" else "Favoritar rádio",
+            { st?.let { com.interbus.ondaplayer.radio.RadioFavorites.toggle(it) } },
+            size = size, iconSize = if (size < 48.dp) 20.dp else 22.dp,
+            background = if (fav) DarkColors.Accent.copy(alpha = 0.25f) else PlayerInk.on(0.08f),
+            tint = if (fav) DarkColors.Accent else DarkColors.Text,
+        )
+        return
+    }
     CircleButton(
         if (liked) OndaIcons.HeartFilled else OndaIcons.Heart,
         if (liked) "Remover das favoritas" else "Favoritar",
@@ -622,7 +639,9 @@ private fun Transport(now: NowPlaying, compact: Boolean = false, showSeek: Boole
     val duration = now.durationMs.coerceAtLeast(1L)
     val shown = seeking ?: (position.toFloat() / duration).coerceIn(0f, 1f)
     Column {
-        if (showSeek) {
+        if (showSeek && now.isRadio) {
+            LiveBadge(compact)
+        } else if (showSeek) {
         // Selo do formato (FLAC · bits · kHz) em cima da barra de tempo, no centro.
         if (format != null) {
             Box(Modifier.fillMaxWidth().padding(top = if (compact) 6.dp else 12.dp), contentAlignment = Alignment.Center) {
@@ -679,11 +698,11 @@ private fun Transport(now: NowPlaying, compact: Boolean = false, showSeek: Boole
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            CircleButton(
+            if (now.isRadio) Spacer(Modifier.size(48.dp)) else CircleButton(
                 OndaIcons.Shuffle, "Aleatório", { Playback.toggleShuffle() }, size = 48.dp, iconSize = 22.dp,
                 background = Color.Transparent, border = false, tint = if (now.shuffle) DarkColors.Accent else Warm,
             )
-            CircleButton(OndaIcons.Previous, "Anterior", { Playback.previous() }, size = 56.dp, iconSize = 30.dp, background = Color.Transparent, border = false, tint = DarkColors.Text)
+            CircleButton(OndaIcons.Previous, if (now.isRadio) "Emissora anterior" else "Anterior", { Playback.previous() }, size = 56.dp, iconSize = 30.dp, background = Color.Transparent, border = false, tint = DarkColors.Text)
             if (PlayerInk.retro) {
                 RetroPlayButton(now.isPlaying, if (compact) 64.dp else 76.dp) { Playback.toggle() }
             } else {
@@ -695,13 +714,60 @@ private fun Transport(now: NowPlaying, compact: Boolean = false, showSeek: Boole
                     size = if (compact) 64.dp else 80.dp, iconSize = if (compact) 26.dp else 30.dp, background = DarkColors.Text, tint = Color(0xFF140D0A), border = false,
                 )
             }
-            CircleButton(OndaIcons.Next, "Próxima", { Playback.next() }, size = 56.dp, iconSize = 30.dp, background = Color.Transparent, border = false, tint = DarkColors.Text)
-            CircleButton(
+            CircleButton(OndaIcons.Next, if (now.isRadio) "Próxima emissora" else "Próxima", { Playback.next() }, size = 56.dp, iconSize = 30.dp, background = Color.Transparent, border = false, tint = DarkColors.Text)
+            if (now.isRadio) Spacer(Modifier.size(48.dp)) else CircleButton(
                 if (now.repeatMode == OndaPlayer.REPEAT_ONE) OndaIcons.RepeatOne else OndaIcons.Repeat,
                 "Repetir", { Playback.cycleRepeat() }, size = 48.dp, iconSize = 22.dp,
                 background = Color.Transparent, border = false,
                 tint = if (now.repeatMode != OndaPlayer.REPEAT_OFF) DarkColors.Accent else Warm,
             )
+        }
+    }
+}
+
+/**
+ * No lugar da barra de tempo numa rádio ao vivo: "AO VIVO · AAC+ · 48 kHz", com o ponto do tema
+ * piscando enquanto conecta.
+ */
+@Composable
+private fun LiveBadge(compact: Boolean) {
+    val info by com.interbus.ondaplayer.radio.RadioLive.info.collectAsState()
+    val state = info.state
+    val text = when (state) {
+        is com.interbus.ondaplayer.radio.RadioLive.State.Connecting -> "CONECTANDO…"
+        is com.interbus.ondaplayer.radio.RadioLive.State.Reconnecting -> "RECONECTANDO…"
+        is com.interbus.ondaplayer.radio.RadioLive.State.Failed -> "FORA DO AR"
+        else -> listOf(
+            "AO VIVO",
+            info.format,
+            if (info.bits > 16) "${info.bits} bits" else "",
+            if (info.sampleRate > 0) (if (info.sampleRate % 1000 == 0) "${info.sampleRate / 1000} kHz" else "%.1f kHz".format(info.sampleRate / 1000f).replace('.', ',')) else "",
+        ).filter { it.isNotBlank() }.joinToString(" · ")
+    }
+    val pulse = androidx.compose.animation.core.rememberInfiniteTransition(label = "live")
+    val dot by pulse.animateFloat(
+        0.35f, 1f,
+        androidx.compose.animation.core.infiniteRepeatable(tween(900), androidx.compose.animation.core.RepeatMode.Reverse),
+        label = "liveDot",
+    )
+    Row(
+        Modifier.fillMaxWidth().padding(top = if (compact) 14.dp else 24.dp, bottom = if (compact) 14.dp else 24.dp),
+        horizontalArrangement = Arrangement.Center,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Row(
+            Modifier.height(32.dp).clip(RoundedCornerShape(50))
+                .background(PlayerInk.veil(0.25f))
+                .border(1.dp, PlayerInk.on(0.12f), RoundedCornerShape(50))
+                .padding(horizontal = 14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Box(
+                Modifier.size(8.dp).graphicsLayer { alpha = if (state is com.interbus.ondaplayer.radio.RadioLive.State.Playing) dot else 0.5f }
+                    .clip(RoundedCornerShape(50)).background(DarkColors.Accent),
+            )
+            Text(text, style = PlayerType.Label.copy(color = DarkColors.Text), maxLines = 1)
         }
     }
 }

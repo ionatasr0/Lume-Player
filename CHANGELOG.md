@@ -2,6 +2,16 @@
 
 Este histórico descreve mudanças incorporadas ao código. Uma mudança só está disponível para download quando aparece nas notas do APK publicado correspondente.
 
+## Lume FM 1.0 (branch `claude/lume-fm`)
+
+App separado (`com.interbus.ondaplayer.fm`), feito em cima do Lume mais recente: instala ao lado do Lume, com o mesmo orbe no ícone e uma antena no lugar da nota.
+
+- Aba **Rádio** logo depois do Início: Início da rádio (ouvidas há pouco, favoritas, seu estado, em alta no Brasil, Japão, anime e J-Pop, FLAC, AAC+, notícias, mundo), **Estados** (os 27), **Países** (com bandeira e busca), **Gêneros** (Brasil, Japão ou mundo) e **Favoritas**.
+- Capa de cada rádio: o logo do diretório (Radio Browser), reduzido a 256 px e guardado em cache; sem logo, as iniciais num fundo colorido. O logo vira a capa do player, do miniplayer e da notificação.
+- Filtro de qualidade nas listas: Todas, AAC+, FLAC e Alta (256 kbps ou mais).
+- Motor das rádios: conexão própria (aceita Shoutcast antigo com "ICY 200 OK"), títulos ICY, playlists .m3u/.pls, HLS (.m3u8 com MPEG-TS ou AAC puro). Os quadros são separados no app (MP3, AAC/ADTS, FLAC puro, Ogg Vorbis/Opus/FLAC) e decodificados pelo Android: AAC+ v1 e v2 (SBR e PS) e FLAC até 24 bits saem em float. As músicas do aparelho continuam só no Lume.
+- Player ao vivo: selo "AO VIVO · AAC+ · 48 kHz" no lugar da barra de tempo, sem aleatório, repetir e fila; anterior/próxima (também na notificação e no fone) trocam de emissora; estrela favorita a rádio; pausar fecha a conexão e o play volta ao vivo; queda de sinal reconecta sozinho.
+
 ## Em preparação para o lançamento público
 
 Referência inicial desta documentação: revisão `c805d1d` da `main`, com versão interna `2.0.2-novo`. Esta seção não anuncia uma versão pública já lançada.

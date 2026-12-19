@@ -16,15 +16,15 @@ android {
     }
 
     defaultConfig {
-        applicationId = "com.interbus.ondaplayer"
+        // Lume FM: pacote próprio, instala ao lado do Lume.
+        applicationId = "com.interbus.ondaplayer.fm"
         ndk { abiFilters += listOf("arm64-v8a") }
         externalNativeBuild { cmake { arguments += listOf("-DANDROID_STL=c++_static") } }
         minSdk = 26
         targetSdk = 36
-        // versionCode igual ao da main: o APK desta branch instala por cima (mesmo applicationId e
-        // mesma assinatura de signing/onda-test.keystore) e a main continua instalando por cima dele.
-        versionCode = 50
-        versionName = "2.0.2-rotas"
+        // Lume FM tem numeração própria: não instala por cima do Lume, fica ao lado dele.
+        versionCode = 1
+        versionName = "1.0-fm"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 

@@ -94,7 +94,7 @@ class PlaybackService : Service() {
             if (itemChanged) {
                 shownKey = key
                 updateNormalization()
-                OndaPlayer.current?.id?.let { UserStore.markPlayed(it) }
+                OndaPlayer.current?.takeIf { !it.isRadio }?.id?.let { UserStore.markPlayed(it) }
                 if (pendingResumeSave?.isActive != true) saveResume(force = true)
                 loadCover()
             }
@@ -254,7 +254,10 @@ class PlaybackService : Service() {
 
     private fun custom(action: String) {
         when (action) {
-            ACTION_FAVORITE -> OndaPlayer.current?.id?.let { UserStore.toggleFavorite(it) }
+            ACTION_FAVORITE -> OndaPlayer.current?.let { cur ->
+                val st = cur.radio
+                if (st != null) com.interbus.ondaplayer.radio.RadioFavorites.toggle(st) else UserStore.toggleFavorite(cur.id)
+            }
             ACTION_SHUFFLE -> OndaPlayer.setShuffle(!OndaPlayer.shuffle)
         }
         refreshSession()
@@ -265,7 +268,7 @@ class PlaybackService : Service() {
     private fun refreshSession() {
         if (!::session.isInitialized) return
         val item = OndaPlayer.current
-        val liked = item != null && item.id in UserStore.data.value.favorites
+        val liked = item != null && (item.radio?.let { com.interbus.ondaplayer.radio.RadioFavorites.isFavorite(it.id) } ?: (item.id in UserStore.data.value.favorites))
         val isPlaying = OndaPlayer.isPlaying
         val state = when {
             item == null -> PlaybackState.STATE_NONE
@@ -368,7 +371,9 @@ class PlaybackService : Service() {
         if (coverKey == item.key) return
         coverJob = scope.launch {
             val bitmap = withContext(Dispatchers.IO) {
-                runCatching { ArtCache.load(this@PlaybackService, 0L, item.id, large = true)?.asAndroidBitmap() }.getOrNull()
+                val st = item.radio
+                if (st != null) runCatching { com.interbus.ondaplayer.radio.RadioArt.load(this@PlaybackService, st.favicon) }.getOrNull()
+                else runCatching { ArtCache.load(this@PlaybackService, 0L, item.id, large = true)?.asAndroidBitmap() }.getOrNull()
             }
             if (OndaPlayer.current?.key == item.key) {
                 cover = bitmap
@@ -382,7 +387,8 @@ class PlaybackService : Service() {
 
     private fun saveResume(force: Boolean = false) {
         val items = OndaPlayer.items
-        if (items.isEmpty()) return
+        // Rádio ao vivo não é retomada: a última fila de músicas continua guardada.
+        if (items.isEmpty() || OndaPlayer.current?.isRadio == true) return
         val now = System.currentTimeMillis()
         if (!force && (pendingResumeSave?.isActive == true || now - lastSave < 5000)) return
         lastSave = now
@@ -481,7 +487,7 @@ class PlaybackService : Service() {
     private fun updateNormalization() {
         val mode = OndaSettings.playback.value.normalize
         val item = OndaPlayer.current
-        if (item == null || mode == NormalizeMode.Off) {
+        if (item == null || item.isRadio || mode == NormalizeMode.Off) {
             normalizationJob?.cancel()
             normalizationKey = null
             gainFactor = 1f

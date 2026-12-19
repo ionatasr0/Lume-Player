@@ -18,10 +18,11 @@
 
   <application
     android:label="@string/app_name"
-    android:icon="@mipmap/ic_launcher_lume"
-    android:roundIcon="@mipmap/ic_launcher_lume"
+    android:icon="@mipmap/ic_launcher_lume_fm"
+    android:roundIcon="@mipmap/ic_launcher_lume_fm"
     android:theme="@style/Theme.Onda"
     android:allowBackup="false"
+    android:usesCleartextTraffic="true"
     android:supportsRtl="true">
 
     <activity
@@ -50,8 +51,8 @@
       android:targetActivity=".MainActivity"
       android:exported="true"
       android:enabled="true"
-      android:icon="@mipmap/ic_launcher_lume"
-      android:roundIcon="@mipmap/ic_launcher_lume">
+      android:icon="@mipmap/ic_launcher_lume_fm"
+      android:roundIcon="@mipmap/ic_launcher_lume_fm">
       <intent-filter>
         <action android:name="android.intent.action.MAIN" />
         <category android:name="android.intent.category.LAUNCHER" />

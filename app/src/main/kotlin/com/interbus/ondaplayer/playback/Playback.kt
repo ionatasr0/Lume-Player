@@ -8,6 +8,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.interbus.ondaplayer.data.OndaSettings
 import com.interbus.ondaplayer.data.Track
+import com.interbus.ondaplayer.radio.RadioFavorites
+import com.interbus.ondaplayer.radio.RadioStation
 
 data class NowPlaying(
     val id: Long?,
@@ -22,7 +24,13 @@ data class NowPlaying(
     val index: Int,
     /** Índices da fila na ordem em que vão tocar depois da atual (respeita o aleatório). */
     val upcoming: List<Int>,
-)
+    /** Id da emissora quando o que toca é uma rádio ao vivo; null para música do aparelho. */
+    val radioId: String? = null,
+    /** Logo da emissora (rádio). */
+    val radioArt: String = "",
+) {
+    val isRadio: Boolean get() = radioId != null
+}
 
 data class QueueEntry(val id: Long?, val title: String, val artist: String, val albumId: Long, val key: String = "track:$id")
 
@@ -57,6 +65,8 @@ object Playback {
         appContext = app
         OndaPlayer.init(app)
         OndaPlayer.addListener(listener)
+        OndaPlayer.radioStep = { stepStation(it) }
+        RadioFavorites.init(app)
         ready = true
         if (origin.isEmpty()) origin = ResumeStore.origin(app)
         refresh()
@@ -111,7 +121,41 @@ object Playback {
             queue = queue,
             index = index,
             upcoming = OndaPlayer.upcomingIndices(),
+            radioId = item?.radio?.id,
+            radioArt = item?.radio?.favicon.orEmpty(),
         )
+    }
+
+    // ── Rádio (Lume FM) ──
+
+    /** Emissoras da lista em que a pessoa escolheu a atual: "anterior" e "próxima" andam por ela. */
+    private var radioList: List<RadioStation> = emptyList()
+
+    /** Toca uma emissora ao vivo no lugar da fila. */
+    fun playStation(station: RadioStation, list: List<RadioStation> = listOf(station)) {
+        if (!ready) return
+        radioList = list.ifEmpty { listOf(station) }
+        origin = "Rádio"
+        RadioFavorites.played(station)
+        val line = listOf("Rádio", station.state.ifBlank { com.interbus.ondaplayer.radio.RadioPlaces.countryName(station.country) })
+            .filter { it.isNotBlank() }.joinToString(" · ")
+        val item = OndaPlayer.Item(
+            OndaPlayer.newKey(), -1L, android.net.Uri.parse(station.url), station.name, line, line, 0L, 0L, station,
+        )
+        OndaPlayer.setShuffle(false)
+        OndaPlayer.setRepeat(OndaPlayer.REPEAT_OFF)
+        OndaPlayer.setItems(listOf(item), 0, 0L)
+        OndaPlayer.play()
+    }
+
+    /** Pula [delta] emissoras na lista (-1 anterior, 1 próxima), voltando ao começo no fim. */
+    fun stepStation(delta: Int) {
+        val id = OndaPlayer.current?.radio?.id ?: return
+        val list = radioList
+        if (list.size < 2) return
+        val at = list.indexOfFirst { it.id == id }
+        if (at < 0) return
+        playStation(list[(at + delta + list.size) % list.size], list)
     }
 
     fun position(): Long = if (ready) OndaPlayer.positionMs() else 0L

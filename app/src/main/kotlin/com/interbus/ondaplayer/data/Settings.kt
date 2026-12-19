@@ -15,6 +15,8 @@ import kotlin.math.roundToInt
  */
 enum class OndaTab(val key: String, val label: String) {
     Inicio("inicio", "Início"),
+    /** Lume FM: rádios ao vivo, logo depois do Início. */
+    Radio("radio", "Rádio"),
     Colecao("colecao", "Coleção"),
     Pastas("pastas", "Pastas"),
     Playlists("playlists", "Playlists"),

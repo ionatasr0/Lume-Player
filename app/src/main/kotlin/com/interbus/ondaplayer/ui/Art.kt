@@ -473,9 +473,25 @@ private object DiskThumbs {
 @Composable
 fun rememberArt(albumId: Long, trackId: Long = 0L, large: Boolean = false): ImageBitmap? {
     val context = LocalContext.current
+    // Rádio ao vivo (id -1): a capa é o logo da emissora.
+    if (trackId == RADIO_TRACK) return rememberStationArt(com.interbus.ondaplayer.playback.Playback.now?.radioArt.orEmpty())
     return key(albumId, trackId, large, ArtCache.version) {
         produceState(ArtCache.peek(albumId, large, trackId)) {
             if (value == null) value = ArtCache.load(context, albumId, trackId, large)
+        }.value
+    }
+}
+
+/** Id de faixa que a rádio usa na fila: não existe no MediaStore. */
+const val RADIO_TRACK = -1L
+
+/** Logo de uma emissora (do diretório), reduzido e guardado em cache. */
+@Composable
+fun rememberStationArt(url: String): ImageBitmap? {
+    val context = LocalContext.current
+    return key(url) {
+        produceState(com.interbus.ondaplayer.radio.RadioArt.cached(url)?.asImageBitmap()) {
+            if (value == null && url.isNotBlank()) value = com.interbus.ondaplayer.radio.RadioArt.load(context, url)?.asImageBitmap()
         }.value
     }
 }
@@ -526,7 +542,7 @@ fun Cover(albumId: Long, modifier: Modifier, shape: Shape, trackId: Long = 0L, l
                 alpha = shown
             }, contentScale = if (fit) ContentScale.Fit else ContentScale.Crop, filterQuality = FilterQuality.Medium)
         } else {
-            Icon(OndaIcons.Note, null, Modifier.size(28.dp), tint = Color.White.copy(alpha = 0.55f))
+            Icon(if (trackId == RADIO_TRACK) OndaIcons.Radio else OndaIcons.Note, null, Modifier.size(28.dp), tint = Color.White.copy(alpha = 0.55f))
         }
     }
 }
@@ -559,7 +575,8 @@ fun BlurredBackdrop(albumId: Long, trackId: Long, modifier: Modifier = Modifier,
     val sigma = backdropSigma(radius)
     val context = LocalContext.current
     // Sem blur (Ajustes › Aparência) a capa aparece só ampliada; com blur, a versão já borrada.
-    val art = if (light || sigma <= 0f) rememberArt(albumId, trackId, large = false)
+    val radio = trackId == RADIO_TRACK
+    val art = if (light || sigma <= 0f || radio) rememberArt(albumId, trackId, large = false)
     else key(albumId, trackId, sigma, ArtCache.version) {
         produceState(ArtCache.peekBlurred(albumId, trackId, sigma)) {
             if (value == null) value = ArtCache.blurred(context, albumId, trackId, sigma)
@@ -568,7 +585,7 @@ fun BlurredBackdrop(albumId: Long, trackId: Long, modifier: Modifier = Modifier,
     val shown by animateFloatAsState(if (art != null) 1f else 0f, tween(700), label = "backdropIn")
     Box(modifier.clipToBounds().background(rememberPlaceholder(albumId))) {
         if (art != null) {
-            if (!light) {
+            if (!light && !radio) {
                 Image(
                     art, null,
                     Modifier.fillMaxSize().graphicsLayer { scaleX = 1.35f; scaleY = 1.35f; this.alpha = alpha * shown },
@@ -621,7 +638,7 @@ fun FadingCover(albumId: Long, trackId: Long, modifier: Modifier, fadeFrom: Floa
                 contentScale = ContentScale.Crop, filterQuality = FilterQuality.High,
             )
         } else {
-            Icon(OndaIcons.Note, null, Modifier.size(64.dp), tint = Color.White.copy(alpha = 0.45f))
+            Icon(if (trackId == RADIO_TRACK) OndaIcons.Radio else OndaIcons.Note, null, Modifier.size(64.dp), tint = Color.White.copy(alpha = 0.45f))
         }
     }
 }

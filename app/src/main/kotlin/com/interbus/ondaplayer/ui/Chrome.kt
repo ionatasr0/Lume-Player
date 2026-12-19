@@ -80,6 +80,7 @@ fun OndaTab.icon(): ImageVector = when (this) {
     OndaTab.Playlists -> OndaIcons.Playlist
     OndaTab.Labs -> OndaIcons.Flask
     OndaTab.Colecao -> OndaIcons.Disc
+    OndaTab.Radio -> OndaIcons.Radio
 }
 
 /**
