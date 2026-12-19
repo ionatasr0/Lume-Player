@@ -290,9 +290,14 @@ object OndaPlayer {
 
     fun pause() {
         resumeOnGain = false
+        stop(keepFocus = false)
+    }
+
+    /** [keepFocus]: pausa por perda temporária de foco (ligação); sem o foco o sistema não avisa quando voltar. */
+    private fun stop(keepFocus: Boolean) {
         if (!wantPlay) return
         wantPlay = false
-        abandonFocus()
+        if (!keepFocus) abandonFocus()
         publishPlay()
         changed(timeline = false, disc = false)
     }
@@ -522,7 +527,7 @@ object OndaPlayer {
                 if (resumeOnGain) { resumeOnGain = false; play() }
             }
             AudioManager.AUDIOFOCUS_LOSS -> { resumeOnGain = false; pause() }
-            AudioManager.AUDIOFOCUS_LOSS_TRANSIENT -> if (isPlaying) { pause(); resumeOnGain = true }
+            AudioManager.AUDIOFOCUS_LOSS_TRANSIENT -> if (isPlaying) { stop(keepFocus = true); resumeOnGain = true }
             AudioManager.AUDIOFOCUS_LOSS_TRANSIENT_CAN_DUCK -> { duck = 0.2f; applyVolume() }
         }
     }
