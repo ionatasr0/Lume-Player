@@ -37,6 +37,9 @@ import com.interbus.ondaplayer.data.BlurLevel
 import com.interbus.ondaplayer.data.LightMode
 import com.interbus.ondaplayer.data.OndaSettings
 import com.interbus.ondaplayer.data.ThemeChoice
+import com.interbus.ondaplayer.data.ACCENT_DEFAULT
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.luminance
 import kotlinx.coroutines.flow.combine
 
 /** Cores de cada tema. O verde de destaque (preenchimentos) é o mesmo em todos. */
@@ -66,9 +69,7 @@ internal class Palette(
 )
 
 private val palettes = mapOf(
-    ThemeChoice.Grafite to Palette(Color(0xFF0B0B0A), Color(0xFF161614), Color(0xFF1F1F1C), Color(0xFF262623)),
     ThemeChoice.Amoled to Palette(Color(0xFF000000), Color(0xFF0F0F0E), Color(0xFF181816), Color(0xFF21211E)),
-    ThemeChoice.Lodo to Palette(Color(0xFF10160D), Color(0xFF192214), Color(0xFF212C1B), Color(0xFF293522)),
     ThemeChoice.Claro to Palette(
         bg = Color(0xFFF6F5F0), surface = Color(0xFFFFFFFF), surface2 = Color(0xFFEDECE6), surface3 = Color(0xFFE0DFD8),
         light = true,
@@ -83,26 +84,13 @@ private val palettes = mapOf(
         line = Color(0x333A2A1F), accentOnBg = Color(0xFFA8431F), float = Color(0xF2F6EEDD),
         accent = Color(0xFFA8431F), accentInk = Color(0xFFEFE4D0), retro = true,
     ),
-    // Glass escuro: preto quase puro com luzes verdes e azuis no fundo; cartões e barras são vidro fumê.
-    ThemeChoice.Glass to Palette(
-        bg = Color(0xFF050606), surface = Color(0x8C1E2020), surface2 = Color(0x24FFFFFF), surface3 = Color(0x38FFFFFF),
-        text = Color(0xFFF4F2EC), soft = Color(0xFFC8CCC4), muted = Color(0xFFA9ADA5), faint = Color(0xFF767A72),
-        line = Color(0x26FFFFFF), float = Color(0x8C1A1C1C),
-        glass = true, solid = Color(0xFF171918), on = Color(0x26FFFFFF),
-    ),
-    // Glass claro: papel gelo com vidro branco leitoso; o verde vira um verde-escuro para dar leitura.
-    ThemeChoice.GlassClaro to Palette(
-        bg = Color(0xFFF3F3EC), surface = Color(0x8CFFFFFF), surface2 = Color(0x99FFFFFF), surface3 = Color(0x1F000000),
-        light = true,
-        text = Color(0xFF15171A), soft = Color(0xFF3F433C), muted = Color(0xFF5C6058), faint = Color(0xFF8E9288),
-        line = Color(0x17000000), accentOnBg = Color(0xFF3F6B0A), float = Color(0xA6FFFFFF),
-        glass = true, solid = Color(0xFFFBFBF7), on = Color(0x80C9F27A),
-    ),
 )
 
 /** Como o app se desenha agora (Ajustes › Aparência e Bateria). Estado do Compose: mudou, redesenha. */
 object OndaLook {
-    var theme by mutableStateOf(ThemeChoice.Grafite)
+    var theme by mutableStateOf(ThemeChoice.Amoled)
+    /** Cor de destaque escolhida (Preto e Claro). */
+    var accent by mutableStateOf(Color(ACCENT_DEFAULT))
     var blur by mutableStateOf(BlurLevel.Medio)
     var animationsOn by mutableStateOf(true)
     var lightMode by mutableStateOf(LightMode.Auto)
@@ -115,11 +103,22 @@ object OndaLook {
 
     fun sync(a: AppearanceConfig, mode: LightMode) {
         theme = a.theme
+        accent = Color(a.accent)
         blur = a.blur
         animationsOn = a.animations
         lightMode = mode
     }
 }
+
+/** Tinta sobre a cor de destaque: escura nas cores claras, branca nas escuras. */
+internal fun accentInkFor(accent: Color): Color =
+    if (accent == Color(ACCENT_DEFAULT)) Color(0xFF121A04)
+    else if (accent.luminance() > 0.35f) Color(0xFF141414) else Color.White
+
+/** Destaque usado como texto ou ícone sobre o fundo: no tema claro escurece para dar leitura. */
+internal fun accentOnBgFor(accent: Color, p: Palette): Color =
+    if (accent == Color(ACCENT_DEFAULT)) p.accentOnBg
+    else if (p.light) lerp(accent, Color.Black, 0.5f) else accent
 
 object OndaColors {
     private val p: Palette get() = palettes.getValue(OndaLook.theme)
@@ -132,9 +131,9 @@ object OndaColors {
     val Soft: Color get() = p.soft
     val Muted: Color get() = p.muted
     val Faint: Color get() = p.faint
-    val Accent: Color get() = p.accent
-    val AccentInk: Color get() = p.accentInk
-    val AccentOnBg: Color get() = p.accentOnBg
+    val Accent: Color get() = if (p.retro) p.accent else OndaLook.accent
+    val AccentInk: Color get() = if (p.retro) p.accentInk else accentInkFor(OndaLook.accent)
+    val AccentOnBg: Color get() = if (p.retro) p.accentOnBg else accentOnBgFor(OndaLook.accent, p)
     val Float: Color get() = p.float
     val isLight: Boolean get() = p.light
     val isRetro: Boolean get() = p.retro
@@ -241,7 +240,7 @@ fun androidx.compose.ui.Modifier.lagrima(
  */
 object DarkColors {
     private val retro: Boolean get() = OndaLook.theme == ThemeChoice.Retro
-    private val p: Palette get() = palettes.getValue(if (retro) ThemeChoice.Retro else ThemeChoice.Grafite)
+    private val p: Palette get() = palettes.getValue(if (retro) ThemeChoice.Retro else ThemeChoice.Amoled)
     val Bg: Color get() = p.bg
     val Surface: Color get() = p.surface
     val Surface2: Color get() = p.surface2
@@ -251,9 +250,9 @@ object DarkColors {
     val Soft: Color get() = p.soft
     val Muted: Color get() = p.muted
     val Faint: Color get() = p.faint
-    val Accent: Color get() = if (retro) p.accent else Color(0xFFC9F27A)
-    val AccentInk: Color get() = if (retro) p.accentInk else Color(0xFF121A04)
-    val AccentOnBg: Color get() = p.accentOnBg
+    val Accent: Color get() = if (retro) p.accent else OndaLook.accent
+    val AccentInk: Color get() = if (retro) p.accentInk else accentInkFor(OndaLook.accent)
+    val AccentOnBg: Color get() = if (retro) p.accentOnBg else accentOnBgFor(OndaLook.accent, p)
     val Float: Color get() = p.float
     val isLight: Boolean get() = p.light
 }
@@ -338,7 +337,7 @@ object OndaType {
 }
 
 /** Os mesmos estilos, com as cores do tema escuro (player, letras, fila). */
-private val darkPlayerType by lazy { TypeSet(palettes.getValue(ThemeChoice.Grafite)) }
+private val darkPlayerType by lazy { TypeSet(palettes.getValue(ThemeChoice.Amoled)) }
 private val retroPlayerType by lazy { TypeSet(palettes.getValue(ThemeChoice.Retro)) }
 
 /** Tipografia sempre escura (texto claro), para cabeçalhos por cima de capas. */
@@ -365,22 +364,14 @@ object PlayerInk {
  */
 object PlayerTint {
     val top: Color get() = when (OndaLook.theme) {
-        ThemeChoice.Lodo -> Color(0xFF2F6A48)
         ThemeChoice.Amoled -> Color(0xFF1E211E)
         ThemeChoice.Claro -> Color(0xFF4A4A44)
         ThemeChoice.Retro -> Color(0xFFD9C49F)
-        ThemeChoice.Grafite -> Color(0xFF34342F)
-        ThemeChoice.Glass -> Color(0xFF1F5E48)
-        ThemeChoice.GlassClaro -> Color(0xFF3A5A4C)
     }
     val base: Color get() = when (OndaLook.theme) {
-        ThemeChoice.Lodo -> Color(0xFF0A120C)
         ThemeChoice.Amoled -> Color(0xFF000000)
         ThemeChoice.Claro -> Color(0xFF121211)
         ThemeChoice.Retro -> Color(0xFFEFE4D0)
-        ThemeChoice.Grafite -> Color(0xFF0B0B0A)
-        ThemeChoice.Glass -> Color(0xFF050606)
-        ThemeChoice.GlassClaro -> Color(0xFF0E1110)
     }
 }
 

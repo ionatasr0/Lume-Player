@@ -46,6 +46,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
@@ -282,7 +283,23 @@ private fun AppearancePage() {
                 }
             }
         }
-        Note("Muda o fundo, os cartões, o texto e, no Retrô, as fontes. No Glass, cartões e barras viram vidro translúcido, com luzes no fundo. No Retrô o player, as letras e a fila também ficam no papel café; nos outros, escuros por cima da capa.")
+        Note("Muda o fundo, os cartões, o texto e, no Retrô, as fontes. No Retrô o player, as letras e a fila também ficam no papel café; nos outros, escuros por cima da capa.")
+
+        GroupLabel("Cor de destaque")
+        Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+            com.interbus.ondaplayer.data.ACCENT_CHOICES.forEach { c ->
+                val on = cfg.accent == c
+                Box(
+                    Modifier.size(40.dp).clip(RoundedCornerShape(50)).background(Color(c))
+                        .border(if (on) 3.dp else 0.dp, if (on) OndaColors.Text else Color.Transparent, RoundedCornerShape(50))
+                        .clickable(onClickLabel = "Cor de destaque", role = Role.RadioButton) { OndaSettings.updateAppearance { it.copy(accent = c) } },
+                )
+            }
+        }
+        Note(
+            if (cfg.theme == ThemeChoice.Retro) "O Retrô tem as próprias cores (ferrugem e papel café): a cor escolhida vale no Preto e no Claro."
+            else "Botões, chaves, barra de progresso e abas ativas usam essa cor. O verde lodo é o padrão.",
+        )
 
         GroupLabel("Ícone do app")
         AppIconPicker()

@@ -67,7 +67,7 @@ fun OndaApp(onRequestPermission: () -> Unit) {
     val user by UserStore.data.collectAsState()
     val tabsCfg by OndaSettings.tabs.collectAsState()
     val appearance by OndaSettings.appearance.collectAsState()
-    // Álbuns e Artistas sempre têm aba própria na barra.
+    // A Coleção (Álbuns e Artistas) sempre tem aba própria na barra.
     val barTabs = remember(tabsCfg) { tabsCfg.visibleFor(true) }
 
     var chosenTab by rememberSaveable { mutableStateOf(OndaTab.Inicio) }
@@ -272,8 +272,7 @@ fun OndaApp(onRequestPermission: () -> Unit) {
                                         OndaTab.Pastas -> FoldersScreen(lib, user)
                                         OndaTab.Playlists -> PlaylistsScreen(lib, user)
                                         OndaTab.Labs -> LabsScreen(asTab = true)
-                                        OndaTab.Albuns -> LibraryGridScreen(lib, com.interbus.ondaplayer.data.HomeView.Albuns)
-                                        OndaTab.Artistas -> LibraryGridScreen(lib, com.interbus.ondaplayer.data.HomeView.Artistas)
+                                        OndaTab.Colecao -> ColecaoScreen(lib)
                                     }
                                 }
                             }

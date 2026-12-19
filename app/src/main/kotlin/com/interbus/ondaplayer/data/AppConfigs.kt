@@ -1,23 +1,29 @@
 package com.interbus.ondaplayer.data
 
 /**
- * Ajustes › Aparência › Tema. Nos quatro primeiros o destaque é o verde do Onda;
- * o Retrô troca o destaque (ferrugem), as cores (branco café) e as fontes (Shrikhand e Space Mono).
+ * Ajustes › Aparência › Tema. Preto e Claro usam a cor de destaque escolhida em Aparência;
+ * o Retrô tem as próprias cores (ferrugem, branco café) e as fontes (Shrikhand e Space Mono).
  */
 enum class ThemeChoice(val key: String, val label: String) {
-    Grafite("grafite", "Grafite"),
-    Amoled("amoled", "Preto AMOLED"),
-    Lodo("lodo", "Verde lodo"),
+    Amoled("amoled", "Preto"),
     Claro("claro", "Claro"),
-    Retro("retro", "Retrô"),
-    /** Vidro: cartões e barras translúcidos sobre um fundo com luzes, borda fina de luz e a "lágrima" em 3 peças. */
-    Glass("glass", "Glass"),
-    GlassClaro("glass_claro", "Glass claro");
+    Retro("retro", "Retrô");
 
     companion object {
-        fun fromKey(k: String?): ThemeChoice = entries.firstOrNull { it.key == k } ?: Grafite
+        /** Grafite, Verde lodo e Glass saíram: quem tinha um deles fica no Preto; o Glass claro vira Claro. */
+        fun fromKey(k: String?): ThemeChoice = when (k) {
+            "glass_claro" -> Claro
+            else -> entries.firstOrNull { it.key == k } ?: Amoled
+        }
     }
 }
+
+/** Cores de destaque escolhíveis (Preto e Claro). A primeira é o verde lodo do Onda, o padrão. */
+val ACCENT_CHOICES: List<Int> = listOf(
+    0xFFC9F27A, 0xFFE8734A, 0xFF6FB3D9, 0xFFF08BB5, 0xFFB79CF0, 0xFFF2D04A, 0xFFE05A5A,
+).map { it.toInt() }
+
+val ACCENT_DEFAULT: Int = ACCENT_CHOICES.first()
 
 /** Intensidade do desfoque da capa no fundo do player, do álbum e da fila. */
 enum class BlurLevel(val key: String, val label: String, val factor: Float) {
@@ -78,7 +84,11 @@ enum class HomeSort(val key: String, val label: String) {
 
 /** Ajustes › Aparência. */
 data class AppearanceConfig(
-    val theme: ThemeChoice = ThemeChoice.Grafite,
+    val theme: ThemeChoice = ThemeChoice.Amoled,
+    /** Cor de destaque (ARGB) no Preto e no Claro. O Retrô ignora. */
+    val accent: Int = ACCENT_DEFAULT,
+    /** Coleção: último modo usado (Álbuns ou Artistas). */
+    val colecaoView: HomeView = HomeView.Albuns,
     val blur: BlurLevel = BlurLevel.Medio,
     /** Itens entrando em cascata ao abrir as telas. */
     val animations: Boolean = true,

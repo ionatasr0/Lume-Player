@@ -291,9 +291,39 @@ private fun sortArtists(list: List<com.interbus.ondaplayer.data.Artist>, sort: H
     desc,
 )
 
-/** Abas "Álbuns" e "Artistas" da barra, no Início simples. */
+/** Aba "Coleção": Álbuns e Artistas numa página só, com um seletor no topo (lembra o último modo). */
 @Composable
-fun LibraryGridScreen(lib: Library, view: com.interbus.ondaplayer.data.HomeView) {
+fun ColecaoScreen(lib: Library) {
+    val look by OndaSettings.appearance.collectAsState()
+    val view = look.colecaoView
+    LibraryGridScreen(lib, view, titleText = "Coleção") {
+        Row(
+            Modifier.fillMaxWidth().padding(top = 12.dp).clip(RoundedCornerShape(50)).background(OndaColors.Surface2).padding(4.dp),
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            listOf(com.interbus.ondaplayer.data.HomeView.Albuns, com.interbus.ondaplayer.data.HomeView.Artistas).forEach { v ->
+                val on = v == view
+                Box(
+                    Modifier.weight(1f).height(40.dp).clip(RoundedCornerShape(50))
+                        .background(if (on) OndaColors.Accent else Color.Transparent)
+                        .clickable(onClickLabel = v.label, role = Role.Tab) { OndaSettings.updateAppearance { it.copy(colecaoView = v) } },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(v.label, style = OndaType.Body.copy(fontWeight = FontWeight.Medium, color = if (on) OndaColors.AccentInk else OndaColors.Text))
+                }
+            }
+        }
+    }
+}
+
+/** Grade de álbuns ou artistas. Na Coleção, [switcher] põe o seletor Álbuns | Artistas logo abaixo do título. */
+@Composable
+fun LibraryGridScreen(
+    lib: Library,
+    view: com.interbus.ondaplayer.data.HomeView,
+    titleText: String = view.label,
+    switcher: (@Composable () -> Unit)? = null,
+) {
     val nav = LocalNav.current
     val look by OndaSettings.appearance.collectAsState()
     val isAlbums = view == com.interbus.ondaplayer.data.HomeView.Albuns
@@ -310,10 +340,11 @@ fun LibraryGridScreen(lib: Library, view: com.interbus.ondaplayer.data.HomeView)
     ) {
         item(span = { GridItemSpan(maxLineSpan) }, key = "title") {
             Row(Modifier.fillMaxWidth().padding(top = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text(view.label, style = OndaType.PageTitle, maxLines = 1, modifier = Modifier.weight(1f))
+                Text(titleText, style = OndaType.PageTitle, maxLines = 1, modifier = Modifier.weight(1f))
                 OrganizeButton(look, view)
             }
         }
+        if (switcher != null) item(span = { GridItemSpan(maxLineSpan) }, key = "switcher") { switcher() }
         if (isAlbums) items(albums, key = { it.id }, contentType = { "album" }) { a ->
             WallTile(a, playing = a.id == playingAlbum) { nav.open(Route.AlbumR(a.id)) }
         } else items(artists, key = { it.name }, contentType = { "artist" }) { a -> ArtistTile(a) }

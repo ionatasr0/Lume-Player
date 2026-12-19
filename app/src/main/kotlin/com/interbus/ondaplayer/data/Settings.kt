@@ -15,14 +15,13 @@ import kotlin.math.roundToInt
  */
 enum class OndaTab(val key: String, val label: String) {
     Inicio("inicio", "Início"),
+    Colecao("colecao", "Coleção"),
     Pastas("pastas", "Pastas"),
     Playlists("playlists", "Playlists"),
-    Labs("labs", "Labs"),
-    Albuns("albuns", "Álbuns"),
-    Artistas("artistas", "Artistas");
+    Labs("labs", "Labs");
 
-    /** Só aparecem na barra com o Início simples ligado. */
-    val simpleOnly: Boolean get() = this == Albuns || this == Artistas
+    /** Sempre na barra, logo depois do Início: não entra na lista de abas dos Ajustes. */
+    val simpleOnly: Boolean get() = this == Colecao
 
     companion object {
         fun fromKey(k: String): OndaTab? = entries.firstOrNull { it.key == k }
@@ -35,10 +34,10 @@ data class TabsConfig(
 ) {
     val visible: List<OndaTab> get() = order.filter { it == OndaTab.Inicio || it !in hidden }
 
-    /** Abas da barra: no Início simples, Álbuns e Artistas entram logo depois do Início. */
-    fun visibleFor(simple: Boolean): List<OndaTab> =
-        if (!simple) visible
-        else visible.toMutableList().apply { addAll(indexOf(OndaTab.Inicio) + 1, listOf(OndaTab.Albuns, OndaTab.Artistas)) }
+    /** Abas da barra: a Coleção (Álbuns e Artistas numa página só) entra logo depois do Início. */
+    @Suppress("UNUSED_PARAMETER")
+    fun visibleFor(simple: Boolean = true): List<OndaTab> =
+        visible.toMutableList().apply { add(indexOf(OndaTab.Inicio) + 1, OndaTab.Colecao) }
 }
 
 /** Ajustes do Onda Labs. As 10 bandas de referência são convertidas para as bandas do aparelho. */
@@ -259,6 +258,8 @@ object OndaSettings {
         }
         _appearance.value = AppearanceConfig(
             theme = ThemeChoice.fromKey(prefs.getString("look_theme", null)),
+            accent = prefs.getInt("look_accent", ACCENT_DEFAULT),
+            colecaoView = HomeView.fromKey(prefs.getString("look_colecao", "albuns")).let { if (it == HomeView.Artistas) it else HomeView.Albuns },
             blur = BlurLevel.fromKey(prefs.getString("look_blur", null)),
             animations = prefs.getBoolean("look_anim", true),
             welcome = prefs.getBoolean("look_welcome", false),
@@ -369,6 +370,8 @@ object OndaSettings {
         if (!ready) return
         prefs.edit()
             .putString("look_theme", next.theme.key)
+            .putInt("look_accent", next.accent)
+            .putString("look_colecao", next.colecaoView.key)
             .putString("look_blur", next.blur.key)
             .putBoolean("look_anim", next.animations)
             .putBoolean("look_welcome", next.welcome)
