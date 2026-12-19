@@ -55,6 +55,8 @@ class OndaRenderersFactory(context: Context) : DefaultRenderersFactory(context) 
     override fun buildAudioSink(context: Context, enableFloatOutput: Boolean, enableAudioOutputPlaybackParams: Boolean): AudioSink? =
         OndaFxSink(
             DefaultAudioSink.Builder(context)
+                // O AudioTrack é do Onda (LumeOutput.kt); o Media3 só organiza os buffers.
+                .setAudioOutputProvider(LumeAudioOutputProvider(context))
                 .setEnableFloatOutput(true)
                 .setEnableAudioOutputPlaybackParameters(enableAudioOutputPlaybackParams)
                 .build(),

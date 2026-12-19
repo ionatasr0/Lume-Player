@@ -8,7 +8,7 @@ Desde a etapa 1 de "Motor sem helper" o Lume é o único decodificador, sem inte
 
 O cabeçalho WAV existe apenas em memória. O Media3 continua responsável pela fila, relógio, transições, foco e sessão. A leitura das tags de normalização usa o arquivo original. Esta integração não comprova Bit-Perfect.
 
-Não existe mais o modo desligado: o arquivo original nunca vai ao MediaCodec do Android. Se o Lume não abrir ou não ler uma faixa, o erro sobe ao usuário e não há renderer nem decodificador alternativo. A saída usa um renderer próprio (LumePcmRenderer) que só repassa o PCM do Lume à saída do Onda. As formas de onda também são lidas pelo Lume. MediaExtractor continua apenas para ler metadados (formato e taxa), sem decodificar. Media3 ainda cuida de fila, relógio, transições, foco e sessão até a etapa 3.
+Não existe mais o modo desligado: o arquivo original nunca vai ao MediaCodec do Android. Se o Lume não abrir ou não ler uma faixa, o erro sobe ao usuário e não há renderer nem decodificador alternativo. A saída usa um renderer próprio (LumePcmRenderer) que só repassa o PCM do Lume à saída do Onda. As formas de onda também são lidas pelo Lume. MediaExtractor continua apenas para ler metadados (formato e taxa), sem decodificar. O AudioTrack é criado e escrito por LumeOutput.kt (etapa 2), só com PCM do Lume. Media3 ainda cuida de fila, relógio, transições, foco, sessão e do DefaultAudioSink (buffers, silêncio, velocidade) até a etapa 3.
 
 A biblioteca lê as tags de WMA e APE diretamente nos cabeçalhos. A duração ASF pode diferir em milissegundos da saída efetiva. O seek WMA Lossless ainda pode percorrer a faixa desde o início.
 

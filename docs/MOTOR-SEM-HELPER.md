@@ -89,6 +89,15 @@ Cada etapa em sua própria branch, com build e APK. Se uma etapa quebrar, volta-
 - O relógio de posição passa a ser do motor.
 - Manter a taxa de saída seguindo a fonte e a troca de dispositivo de saída.
 
+### Resultado da etapa 2 (`claude/motor-sem-helper-2`) — feita, aguardando teste na A14
+
+- Novo `engine/LumeOutput.kt`: `LumeAudioOutputProvider` e `LumeAudioOutput`, que criam e escrevem no `AudioTrack` do Onda. Só PCM 16 bits ou float, mono ou estéreo; sem passthrough, offload, túnel ou decodificador do sistema.
+- A posição vem do carimbo de tempo do AudioTrack (com a cabeça de reprodução como reserva), com piso monótono e teto no que foi escrito. Velocidade (slowed/nightcore) continua pelo `PlaybackParams` do AudioTrack.
+- Buffer de ~400 ms (folga para aparelho fraco). Liberação do AudioTrack em segundo plano após 20 ms, como no Media3.
+- `OndaRenderersFactory` monta o `DefaultAudioSink` com `setAudioOutputProvider(LumeAudioOutputProvider)`. O `DefaultAudioSink` ainda organiza buffers, silêncio e velocidade até a etapa 3.
+- O que testar: posição/barra de progresso, seek, pausar e retomar, trocar de faixa sem estalo, slowed e nightcore, pular silêncios, fone com e sem fio, rolar a biblioteca durante a música (picotar?).
+- Risco: `isStalled` só dispara se nenhum quadro sair em 3 s depois do play. Se uma faixa tocar e parar de repente, é aqui.
+
 ### Etapa 3: Media3 fora (`claude/motor-sem-helper-3`)
 
 - Fila e player próprios, mantendo a API de `Playback` para a UI mudar pouco.
