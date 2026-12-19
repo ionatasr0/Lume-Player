@@ -38,7 +38,8 @@ enum class AppIcon(val alias: String, val label: String, val bg: Color, val fg: 
     Classico("IconClassic", "Clássico", Color(0xFF060606), R.drawable.ic_launcher_fg),
     Retro("IconRetro", "Retrô", Color(0xFFEFE4D0), R.drawable.ic_icon_retro_fg),
     Lima("IconLime", "Lima", Color(0xFFC8F37A), R.drawable.ic_icon_lime_fg),
-    Espresso("IconEspresso", "Espresso", Color(0xFF3A2A1F), R.drawable.ic_icon_espresso_fg);
+    Espresso("IconEspresso", "Espresso", Color(0xFF3A2A1F), R.drawable.ic_icon_espresso_fg),
+    Lume("IconLume", "Lume", Color(0xFF1B1240), R.drawable.ic_icon_lume_fg);
 
     fun component(context: Context) = ComponentName(context.packageName, "com.interbus.ondaplayer.$alias")
 }
@@ -66,7 +67,7 @@ object AppIcons {
     }
 }
 
-/** Escolha do ícone em Ajustes › Aparência: quatro prévias lado a lado. */
+/** Escolha do ícone em Ajustes › Aparência: cinco prévias lado a lado. */
 @Composable
 fun AppIconPicker() {
     val context = LocalContext.current
