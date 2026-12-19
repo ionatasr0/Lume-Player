@@ -43,55 +43,7 @@
       </intent-filter>
     </activity>
 
-    <!-- Ícones do app: um atalho de abertura por ícone; só um fica ligado (Ajustes › Aparência). -->
-    <activity-alias
-      android:name=".IconClassic"
-      android:targetActivity=".MainActivity"
-      android:exported="true"
-      android:enabled="false"
-      android:icon="@mipmap/ic_launcher"
-      android:roundIcon="@mipmap/ic_launcher">
-      <intent-filter>
-        <action android:name="android.intent.action.MAIN" />
-        <category android:name="android.intent.category.LAUNCHER" />
-      </intent-filter>
-    </activity-alias>
-    <activity-alias
-      android:name=".IconRetro"
-      android:targetActivity=".MainActivity"
-      android:exported="true"
-      android:enabled="false"
-      android:icon="@mipmap/ic_launcher_retro"
-      android:roundIcon="@mipmap/ic_launcher_retro">
-      <intent-filter>
-        <action android:name="android.intent.action.MAIN" />
-        <category android:name="android.intent.category.LAUNCHER" />
-      </intent-filter>
-    </activity-alias>
-    <activity-alias
-      android:name=".IconLime"
-      android:targetActivity=".MainActivity"
-      android:exported="true"
-      android:enabled="false"
-      android:icon="@mipmap/ic_launcher_lime"
-      android:roundIcon="@mipmap/ic_launcher_lime">
-      <intent-filter>
-        <action android:name="android.intent.action.MAIN" />
-        <category android:name="android.intent.category.LAUNCHER" />
-      </intent-filter>
-    </activity-alias>
-    <activity-alias
-      android:name=".IconEspresso"
-      android:targetActivity=".MainActivity"
-      android:exported="true"
-      android:enabled="false"
-      android:icon="@mipmap/ic_launcher_espresso"
-      android:roundIcon="@mipmap/ic_launcher_espresso">
-      <intent-filter>
-        <action android:name="android.intent.action.MAIN" />
-        <category android:name="android.intent.category.LAUNCHER" />
-      </intent-filter>
-    </activity-alias>
+    <!-- Ícone do app: Lume. -->
 
     <activity-alias
       android:name=".IconLume"

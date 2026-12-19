@@ -301,10 +301,6 @@ private fun AppearancePage() {
             else "Botões, chaves, barra de progresso e abas ativas usam essa cor. O verde lodo é o padrão.",
         )
 
-        GroupLabel("Ícone do app")
-        AppIconPicker()
-        Note("O ícone muda na tela inicial e na gaveta de apps. O launcher pode levar alguns segundos, e um atalho antigo na tela inicial pode sumir: é só pôr de novo.")
-
         GroupLabel("Capa no player")
         ChoiceChips(com.interbus.ondaplayer.data.PlayerCoverStyle.entries, cfg.playerCover, { it.label }) { c ->
             OndaSettings.updateAppearance { it.copy(playerCover = c) }

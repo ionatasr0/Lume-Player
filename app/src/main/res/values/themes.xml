@@ -7,7 +7,7 @@
   </style>
   <style name="Theme.Onda.Starting" parent="Theme.SplashScreen">
     <item name="windowSplashScreenBackground">#FF0B0B0A</item>
-    <item name="windowSplashScreenAnimatedIcon">@mipmap/ic_launcher</item>
+    <item name="windowSplashScreenAnimatedIcon">@mipmap/ic_launcher_lume</item>
     <item name="postSplashScreenTheme">@style/Theme.Onda</item>
   </style>
 </resources>
