@@ -49,7 +49,6 @@ jobs:
           # Lume: Outfit (texto e botões) e Unbounded (títulos de página).
           get "$base/outfit/Outfit%5Bwght%5D.ttf" "$dir/outfit.ttf"
           get "$base/unbounded/Unbounded%5Bwght%5D.ttf" "$dir/unbounded.ttf"
-          get "$base/fredoka/Fredoka%5Bwdth%2Cwght%5D.ttf" "$dir/fredoka.ttf"
           # Tema Retrô: Shrikhand nos títulos e Space Mono (normal e negrito) no resto.
           get "$base/shrikhand/Shrikhand-Regular.ttf" "$dir/shrikhand.ttf"
           get "$base/spacemono/SpaceMono-Regular.ttf" "$dir/space_mono_regular.ttf"
@@ -58,10 +57,9 @@ jobs:
           get "$base/sora/OFL.txt" "$lic/OFL-Sora.txt"
           get "$base/outfit/OFL.txt" "$lic/OFL-Outfit.txt"
           get "$base/unbounded/OFL.txt" "$lic/OFL-Unbounded.txt"
-          get "$base/fredoka/OFL.txt" "$lic/OFL-Fredoka.txt"
           get "$base/shrikhand/OFL.txt" "$lic/OFL-Shrikhand.txt"
           get "$base/spacemono/OFL.txt" "$lic/OFL-SpaceMono.txt"
-          for f in "$dir/bricolage_grotesque.ttf" "$dir/sora.ttf" "$dir/outfit.ttf" "$dir/unbounded.ttf" "$dir/fredoka.ttf" "$dir/shrikhand.ttf" "$dir/space_mono_regular.ttf" "$dir/space_mono_bold.ttf"; do
+          for f in "$dir/bricolage_grotesque.ttf" "$dir/sora.ttf" "$dir/outfit.ttf" "$dir/unbounded.ttf" "$dir/shrikhand.ttf" "$dir/space_mono_regular.ttf" "$dir/space_mono_bold.ttf"; do
             head -c 4 "$f" | od -An -tx1 | grep -q "00 01 00 00" || { echo "::error title=Fonte inválida::$f"; exit 1; }
           done
           ls -l "$dir"
@@ -121,7 +119,6 @@ jobs:
           get "$base/sora/Sora%5Bwght%5D.ttf" "$dir/sora.ttf"
           get "$base/outfit/Outfit%5Bwght%5D.ttf" "$dir/outfit.ttf"
           get "$base/unbounded/Unbounded%5Bwght%5D.ttf" "$dir/unbounded.ttf"
-          get "$base/fredoka/Fredoka%5Bwdth%2Cwght%5D.ttf" "$dir/fredoka.ttf"
           get "$base/shrikhand/Shrikhand-Regular.ttf" "$dir/shrikhand.ttf"
           get "$base/spacemono/SpaceMono-Regular.ttf" "$dir/space_mono_regular.ttf"
           get "$base/spacemono/SpaceMono-Bold.ttf" "$dir/space_mono_bold.ttf"
