@@ -163,11 +163,13 @@ class RadioSession(
         var outEncoding = AudioFormat.ENCODING_PCM_16BIT
         var pts = 0L
         var announced = false
+        var checkedEncoding = false
 
         fun readFormat(f: MediaFormat) {
             outRate = f.getInteger(MediaFormat.KEY_SAMPLE_RATE)
             outChannels = f.getInteger(MediaFormat.KEY_CHANNEL_COUNT)
             outEncoding = if (f.containsKey(MediaFormat.KEY_PCM_ENCODING)) f.getInteger(MediaFormat.KEY_PCM_ENCODING) else AudioFormat.ENCODING_PCM_16BIT
+            checkedEncoding = false
             val cfg = config
             if (cfg != null && cfg.adts) {
                 // AAC+: o SBR dobra a taxa; o PS transforma mono em estéreo (v2).
@@ -193,7 +195,12 @@ class RadioSession(
                         if (buf != null && info.size > 0 && outRate > 0) {
                             buf.position(info.offset)
                             buf.limit(info.offset + info.size)
-                            val pcm = toFloatStereo(buf.slice().order(ByteOrder.nativeOrder()), outChannels, outEncoding)
+                            val data = buf.slice().order(ByteOrder.nativeOrder())
+                            if (!checkedEncoding) {
+                                checkedEncoding = true
+                                outEncoding = guessEncoding(data, outChannels, outEncoding)
+                            }
+                            val pcm = toFloatStereo(data, outChannels, outEncoding)
                             if (pcm.isNotEmpty()) {
                                 if (!announced) {
                                     announced = true
@@ -251,10 +258,10 @@ class RadioSession(
     }
 
     private fun createCodec(cfg: CodecConfig): MediaCodec {
-        fun format(float: Boolean) = MediaFormat.createAudioFormat(cfg.mime, cfg.sampleRate, cfg.channels).apply {
+        // Sem pedir float: alguns decodificadores (FLAC) entregavam float sem avisar no formato de
+        // saída, o app lia como 16 bits e saía um "trovão". Em 16 bits todos concordam.
+        fun format(@Suppress("UNUSED_PARAMETER") float: Boolean) = MediaFormat.createAudioFormat(cfg.mime, cfg.sampleRate, cfg.channels).apply {
             cfg.csd.forEachIndexed { k, bytes -> setByteBuffer("csd-$k", ByteBuffer.wrap(bytes)) }
-            // Pede float: o FLAC de 24 bits chega inteiro. Quem não aceita devolve 16 bits e tudo bem.
-            if (float) setInteger(MediaFormat.KEY_PCM_ENCODING, AudioFormat.ENCODING_PCM_FLOAT)
         }
         val codec = try {
             MediaCodec.createDecoderByType(cfg.mime)
@@ -324,6 +331,28 @@ class RadioSession(
         private const val PREBUFFER_MS = 1500L
         private const val MAX_BUFFER_MS = 6000L
         private const val MAX_RETRIES = 4
+
+        /**
+         * Confere com o próprio som se o formato informado bate: 16 bits que na verdade é float
+         * vira barulho alto. Se todos os valores lidos como float forem números pequenos e
+         * normais (e não for silêncio), é float.
+         */
+        fun guessEncoding(buf: ByteBuffer, channels: Int, said: Int): Int {
+            if (said != AudioFormat.ENCODING_PCM_16BIT) return said
+            val base = buf.position()
+            val n = (buf.remaining() / 4).coerceAtMost(512)
+            if (n < 16) return said
+            var nonZero = 0
+            for (k in 0 until n) {
+                val v = buf.getFloat(base + k * 4)
+                if (v.isNaN() || v.isInfinite() || kotlin.math.abs(v) > 2f) return said
+                if (v != 0f) {
+                    if (kotlin.math.abs(v) < 1e-9f) return said   // subnormal: era inteiro
+                    nonZero++
+                }
+            }
+            return if (nonZero > n / 4) AudioFormat.ENCODING_PCM_FLOAT else said
+        }
 
         /** Converte a saída do MediaCodec (16, 24, 32 bits ou float; 1 a 8 canais) em float estéreo. */
         fun toFloatStereo(buf: ByteBuffer, channels: Int, encoding: Int): ByteArray {
