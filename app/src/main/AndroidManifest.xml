@@ -95,14 +95,8 @@
 
     <service
       android:name=".playback.PlaybackService"
-      android:exported="true"
-      android:foregroundServiceType="mediaPlayback">
-      <intent-filter>
-        <action android:name="androidx.media3.session.MediaSessionService" />
-        <!-- Permite ao sistema retomar a última fila (central de controle, fone, carro). -->
-        <action android:name="android.media.browse.MediaBrowserService" />
-      </intent-filter>
-    </service>
+      android:exported="false"
+      android:foregroundServiceType="mediaPlayback" />
 
     <!-- Widgets do Onda: um por modelo, para todos aparecerem na lista do Android. -->
     <receiver
@@ -184,7 +178,7 @@
     </receiver>
 
     <receiver
-      android:name="androidx.media3.session.MediaButtonReceiver"
+      android:name=".playback.OndaMediaButtonReceiver"
       android:exported="true">
       <intent-filter>
         <action android:name="android.intent.action.MEDIA_BUTTON" />

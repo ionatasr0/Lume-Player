@@ -70,7 +70,6 @@ dependencies {
     androidTestImplementation("androidx.test:runner:1.7.0")
     androidTestImplementation("androidx.test.ext:junit:1.3.0")
     debugImplementation("androidx.compose.ui:ui-test-manifest")
-    val media3 = "1.11.1"
     implementation(platform("androidx.compose:compose-bom:2025.10.01"))
     implementation("androidx.compose.ui:ui")
     implementation("androidx.compose.foundation:foundation")
@@ -84,13 +83,6 @@ dependencies {
     // Widgets da tela inicial (Jetpack Glance, em Compose).
     implementation("androidx.glance:glance-appwidget:1.1.1")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.10.2")
-    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-guava:1.10.2")
-    implementation("androidx.media3:media3-exoplayer:$media3")
-    implementation("androidx.media3:media3-inspector:$media3")
-    implementation("androidx.media3:media3-session:$media3")
-    implementation("androidx.media3:media3-common:$media3")
-    // Tags ReplayGain (Vorbis comment, ID3 TXXX, MP4) para a normalização de volume.
-    implementation("androidx.media3:media3-extractor:$media3")
     // Editar título, artista, álbum e capa dentro do arquivo (MP3, FLAC, M4A, OGG). LGPL.
     implementation("net.jthink:jaudiotagger:3.0.1")
 }

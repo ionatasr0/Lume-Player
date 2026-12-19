@@ -73,7 +73,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.media3.common.Player
+import com.interbus.ondaplayer.playback.OndaPlayer
 import com.interbus.ondaplayer.data.Library
 import com.interbus.ondaplayer.data.OndaSettings
 import com.interbus.ondaplayer.data.Track
@@ -404,7 +404,7 @@ private fun LandscapeControls(
 @Composable
 private fun TopBar(now: NowPlaying, track: Track?, onClose: () -> Unit, onOpenQueue: () -> Unit) {
     // A próxima faixa: respeita o aleatório; no "repetir uma", a própria faixa; sem próxima, só o ícone.
-    val next = if (now.repeatMode == androidx.media3.common.Player.REPEAT_MODE_ONE) now.queue.getOrNull(now.index)
+    val next = if (now.repeatMode == OndaPlayer.REPEAT_ONE) now.queue.getOrNull(now.index)
     else now.upcoming.firstOrNull()?.let { now.queue.getOrNull(it) }
     Row(Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
         GlassCircle(OndaIcons.ChevronDown, "Fechar player", onClose, background = PlayerInk.veil(0.25f), line = PlayerInk.on(0.12f), tint = DarkColors.Text)
@@ -697,10 +697,10 @@ private fun Transport(now: NowPlaying, compact: Boolean = false, showSeek: Boole
             }
             CircleButton(OndaIcons.Next, "Próxima", { Playback.next() }, size = 56.dp, iconSize = 30.dp, background = Color.Transparent, border = false, tint = DarkColors.Text)
             CircleButton(
-                if (now.repeatMode == Player.REPEAT_MODE_ONE) OndaIcons.RepeatOne else OndaIcons.Repeat,
+                if (now.repeatMode == OndaPlayer.REPEAT_ONE) OndaIcons.RepeatOne else OndaIcons.Repeat,
                 "Repetir", { Playback.cycleRepeat() }, size = 48.dp, iconSize = 22.dp,
                 background = Color.Transparent, border = false,
-                tint = if (now.repeatMode != Player.REPEAT_MODE_OFF) DarkColors.Accent else Warm,
+                tint = if (now.repeatMode != OndaPlayer.REPEAT_OFF) DarkColors.Accent else Warm,
             )
         }
     }

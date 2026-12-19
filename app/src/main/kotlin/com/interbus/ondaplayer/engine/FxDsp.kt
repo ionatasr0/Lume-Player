@@ -67,24 +67,9 @@ class FxSettings(
             abs(toneBass) > 0.05f || abs(toneTreble) > 0.05f
 }
 
-/** O que o motor sabe sobre o caminho do áudio atual (implementado pelo sink). */
-interface FxSinkState {
-    val highResInput: Boolean
-    val converting: Boolean
-}
-
 /** Ajustes compartilhados entre o app e a thread de áudio. */
 object OndaFx {
     @Volatile var settings: FxSettings = FxSettings()
-
-    /**
-     * Slowed ligado: áudio de alta resolução (24 bits/float) passa a sair em 16 bits, porque é
-     * só nesse caminho que o Media3 aplica velocidade e tom.
-     */
-    @Volatile var forceInt16: Boolean = false
-
-    /** O sink atual (um por player). */
-    @Volatile internal var sink: FxSinkState? = null
 
     val active: Boolean get() = settings.active
 
@@ -101,15 +86,6 @@ object OndaFx {
     const val VINTAGE_VINYL = 1
     const val VINTAGE_TAPE = 2
     const val VINTAGE_RADIO = 3
-
-    /**
-     * true quando a música atual precisa ser reaberta para o slowed valer (ou para voltar ao float):
-     * ela é de alta resolução e o caminho dela não bate com o pedido.
-     */
-    fun needsReconfigure(): Boolean {
-        val s = sink ?: return false
-        return s.highResInput && s.converting != forceInt16
-    }
 }
 
 /**

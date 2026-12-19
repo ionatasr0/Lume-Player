@@ -44,7 +44,7 @@ fun rememberLyricsClock(isPlaying: Boolean, perFrame: Boolean): State<Long> {
                 pos.longValue = Playback.position()
             }
         } else {
-            val speed = Playback.controller?.playbackParameters?.speed ?: 1f
+            val speed = com.interbus.ondaplayer.playback.OndaPlayer.speed
             var base = Playback.position()
             var baseAt = withFrameNanos { it }
             while (true) {

@@ -22,7 +22,6 @@ import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.annotation.OptIn
-import androidx.media3.common.util.UnstableApi
 import androidx.glance.GlanceId
 import androidx.glance.GlanceModifier
 import androidx.glance.Image
@@ -60,12 +59,11 @@ import androidx.glance.text.FontWeight
 import androidx.glance.text.Text
 import androidx.glance.text.TextStyle
 import androidx.glance.unit.ColorProvider
-import androidx.media3.common.Player
 import com.interbus.ondaplayer.MainActivity
 import com.interbus.ondaplayer.data.OndaSettings
 import com.interbus.ondaplayer.data.ThemeChoice
 import com.interbus.ondaplayer.playback.Playback
-import com.interbus.ondaplayer.playback.PlaybackService
+import com.interbus.ondaplayer.playback.OndaPlayer
 import com.interbus.ondaplayer.ui.ArtCache
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -101,25 +99,24 @@ object OndaWidgetBridge {
     private const val PREFS = "onda_widget"
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
-    fun push(context: Context, player: Player) {
-        val item = player.currentMediaItem
-        val md = item?.mediaMetadata
+    fun push(context: Context) {
+        val item = OndaPlayer.current
         context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
             .putBoolean("has", item != null)
-            .putString("title", md?.title?.toString().orEmpty())
-            .putString("artist", md?.artist?.toString().orEmpty())
-            .putLong("album", md?.extras?.getLong(Playback.EXTRA_ALBUM) ?: 0L)
-            .putLong("track", item?.mediaId?.toLongOrNull() ?: 0L)
-            .putBoolean("playing", player.isPlaying || (player.playWhenReady && player.playbackState == Player.STATE_BUFFERING))
-            .putLong("pos", player.currentPosition.coerceAtLeast(0L))
-            .putLong("dur", player.duration.takeIf { it > 0 } ?: 0L)
+            .putString("title", item?.title.orEmpty())
+            .putString("artist", item?.artist.orEmpty())
+            .putLong("album", item?.albumId ?: 0L)
+            .putLong("track", item?.id ?: 0L)
+            .putBoolean("playing", OndaPlayer.isPlaying)
+            .putLong("pos", OndaPlayer.positionMs().coerceAtLeast(0L))
+            .putLong("dur", OndaPlayer.durationMs().takeIf { it > 0 } ?: 0L)
             .apply()
         bump()
         val app = context.applicationContext
         scope.launch {
             listOf(OndaMiniWidget(), OndaPlayerWidget(), OndaCoverWidget(), OndaLyricsWidget()).forEach { w -> runCatching { w.updateAll(app) } }
         }
-        follow(context, player)
+        follow(context)
     }
 
     /**
@@ -181,20 +178,19 @@ object OndaWidgetBridge {
         followJob = null
     }
 
-    internal fun followLyrics(context: Context, player: Player) = follow(context, player)
+    internal fun followLyrics(context: Context) = follow(context)
 
     /**
      * Enquanto toca: anda com o tempo (a cada segundo, se houver widget de player ou de letra) e
      * com a linha da letra. O laço lê o estado de verdade a cada volta, só para quando a música
      * para mesmo e dorme até o que muda primeiro (próxima linha ou próximo segundo), sem acordar à toa.
      */
-    @OptIn(UnstableApi::class)
-    private fun follow(context: Context, player: Player) {
+    private fun follow(context: Context) {
         followJob?.cancel()
         val app = context.applicationContext
-        val trackId = player.currentMediaItem?.mediaId?.toLongOrNull()
-        val speed = player.playbackParameters.speed.coerceAtLeast(0.1f)
-        val skipSilence = (player as? androidx.media3.exoplayer.ExoPlayer)?.skipSilenceEnabled == true
+        val trackId = OndaPlayer.current?.id
+        val speed = OndaPlayer.speed.coerceAtLeast(0.1f)
+        val skipSilence = OndaPlayer.skipSilence
         val prefs = app.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         fun save(now: String, next: String) = prefs.edit().putString("lyric_now", now).putString("lyric_next", next).apply()
         followJob = scope.launch {
@@ -229,9 +225,9 @@ object OndaWidgetBridge {
             while (true) {
                 val (pos, dur, active) = withContext(Dispatchers.Main) {
                     Triple(
-                        player.currentPosition.coerceAtLeast(0L),
-                        player.duration.takeIf { it > 0 } ?: 0L,
-                        player.isPlaying || (player.playWhenReady && player.playbackState == Player.STATE_BUFFERING),
+                        OndaPlayer.positionMs().coerceAtLeast(0L),
+                        OndaPlayer.durationMs().takeIf { it > 0 } ?: 0L,
+                        OndaPlayer.isPlaying,
                     )
                 }
                 var lyricChanged = false
@@ -351,24 +347,19 @@ private object WidgetIcons {
 private val CmdKey = ActionParameters.Key<String>("onda.cmd")
 
 /** Botões do widget: comandam o player direto quando o serviço está vivo. */
-@OptIn(UnstableApi::class)
 class OndaWidgetAction : ActionCallback {
     override suspend fun onAction(context: Context, glanceId: GlanceId, parameters: ActionParameters) {
         val cmd = parameters[CmdKey] ?: return
-        val exo = PlaybackService.exo
-        if (exo != null) {
+        if (Playback.ready) {
             withContext(Dispatchers.Main) {
                 when (cmd) {
-                    "toggle" -> if (exo.isPlaying) exo.pause() else {
-                        if (exo.playbackState == Player.STATE_IDLE) exo.prepare()
-                        exo.play()
-                    }
-                    "next" -> exo.seekToNext()
-                    "prev" -> exo.seekToPrevious()
+                    "toggle" -> Playback.toggle()
+                    "next" -> OndaPlayer.next()
+                    "prev" -> OndaPlayer.previous()
                 }
             }
         } else {
-            // App fechado: pede ao sistema para retomar a última fila (botão de mídia).
+            // App fechado: o receptor de botões de mídia acorda o serviço e retoma a última fila.
             val code = when (cmd) {
                 "next" -> KeyEvent.KEYCODE_MEDIA_NEXT
                 "prev" -> KeyEvent.KEYCODE_MEDIA_PREVIOUS
@@ -377,7 +368,7 @@ class OndaWidgetAction : ActionCallback {
             runCatching {
                 context.sendBroadcast(
                     Intent(Intent.ACTION_MEDIA_BUTTON)
-                        .setClass(context, androidx.media3.session.MediaButtonReceiver::class.java)
+                        .setClass(context, com.interbus.ondaplayer.playback.OndaMediaButtonReceiver::class.java)
                         .putExtra(Intent.EXTRA_KEY_EVENT, KeyEvent(KeyEvent.ACTION_DOWN, code)),
                 )
             }

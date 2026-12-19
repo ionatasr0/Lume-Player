@@ -124,10 +124,10 @@ fun OndaApp(onRequestPermission: () -> Unit) {
     // "Tocar música" pelo sistema: busca o pedido ou toca tudo no aleatório.
     val pending = Playback.pendingSearch
     val readyLib = (libState as? LibraryState.Ready)?.library
-    androidx.compose.runtime.LaunchedEffect(pending, readyLib, Playback.controller) {
+    androidx.compose.runtime.LaunchedEffect(pending, readyLib, Playback.ready) {
         val q = pending ?: return@LaunchedEffect
         val lib = readyLib ?: return@LaunchedEffect
-        if (Playback.controller == null || lib.tracks.isEmpty()) return@LaunchedEffect
+        if (!Playback.ready || lib.tracks.isEmpty()) return@LaunchedEffect
         Playback.pendingSearch = null
         val needle = q.trim().lowercase()
         val hits = if (needle.isEmpty()) emptyList() else lib.tracks.filter {
@@ -140,14 +140,14 @@ fun OndaApp(onRequestPermission: () -> Unit) {
 
     // Atalhos dos widgets.
     val shortcut = Playback.pendingShortcut
-    androidx.compose.runtime.LaunchedEffect(shortcut, readyLib, Playback.controller) {
+    androidx.compose.runtime.LaunchedEffect(shortcut, readyLib, Playback.ready) {
         val sc = shortcut ?: return@LaunchedEffect
         when (sc) {
             "playlists" -> { Playback.pendingShortcut = null; clearStack(); chosenTab = OndaTab.Playlists }
             "search" -> { Playback.pendingShortcut = null; nav.open(Route.Search) }
             "shuffle", "favorites" -> {
                 val lib = readyLib ?: return@LaunchedEffect
-                if (Playback.controller == null || lib.tracks.isEmpty()) return@LaunchedEffect
+                if (!Playback.ready || lib.tracks.isEmpty()) return@LaunchedEffect
                 Playback.pendingShortcut = null
                 val favs = lib.tracks.filter { it.id in user.favorites }
                 if (sc == "favorites" && favs.isNotEmpty()) Playback.play(favs, shuffle = true, from = "Favoritas")

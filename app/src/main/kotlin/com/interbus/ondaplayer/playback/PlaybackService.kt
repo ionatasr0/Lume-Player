@@ -1,47 +1,37 @@
 package com.interbus.ondaplayer.playback
 
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
 import android.app.PendingIntent
-import android.content.ContentUris
-import android.content.Context
+import android.app.Service
+import android.content.ComponentName
 import android.content.Intent
-import android.media.AudioManager
+import android.content.pm.ServiceInfo
+import android.graphics.Bitmap
+import android.graphics.drawable.Icon
+import android.media.MediaMetadata
 import android.media.audiofx.BassBoost
 import android.media.audiofx.Equalizer
-import android.os.Bundle
-import android.provider.MediaStore
-import androidx.annotation.OptIn
-import androidx.media3.common.AudioAttributes
-import androidx.media3.common.C
-import androidx.media3.common.MediaItem
-import androidx.media3.common.MediaMetadata
-import androidx.media3.common.PlaybackException
-import androidx.media3.common.Player
-import androidx.media3.common.Tracks
-import androidx.media3.common.util.UnstableApi
-import androidx.media3.exoplayer.ExoPlayer
-import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
-import androidx.media3.extractor.ExtractorsFactory
-import androidx.media3.extractor.wav.WavExtractor
-import androidx.media3.exoplayer.source.ShuffleOrder
-import androidx.media3.session.CommandButton
-import androidx.media3.session.MediaSession
-import androidx.media3.session.MediaSessionService
-import androidx.media3.session.SessionCommand
-import androidx.media3.session.SessionResult
-import com.google.common.util.concurrent.Futures
-import com.google.common.util.concurrent.ListenableFuture
-import com.google.common.util.concurrent.SettableFuture
+import android.media.session.MediaSession
+import android.media.session.PlaybackState
+import android.os.Build
+import android.os.IBinder
+import android.view.KeyEvent
+import androidx.compose.ui.graphics.asAndroidBitmap
 import com.interbus.ondaplayer.MainActivity
+import com.interbus.ondaplayer.R
 import com.interbus.ondaplayer.data.LabsConfig
+import com.interbus.ondaplayer.data.NormalizeMode
 import com.interbus.ondaplayer.data.OndaSettings
 import com.interbus.ondaplayer.data.UserStore
+import com.interbus.ondaplayer.engine.FxSettings
 import com.interbus.ondaplayer.engine.OndaEngine
 import com.interbus.ondaplayer.engine.OndaFx
-import com.interbus.ondaplayer.engine.OndaRenderersFactory
+import com.interbus.ondaplayer.ui.ArtCache
+import com.interbus.ondaplayer.widget.OndaWidgetBridge
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import androidx.media3.inspector.MetadataRetriever
-import kotlinx.coroutines.guava.await
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
@@ -52,13 +42,16 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
-import kotlin.random.Random
+import kotlinx.coroutines.withContext
 
-/** Serviço de reprodução: ExoPlayer + MediaSession, efeitos do Onda Labs, notificação e retomada. */
-@OptIn(UnstableApi::class)
-class PlaybackService : MediaSessionService() {
-    private var session: MediaSession? = null
-    private lateinit var player: ExoPlayer
+/**
+ * Serviço de reprodução: mantém o processo vivo com a tela apagada, mostra a notificação e a
+ * sessão de mídia (tela de bloqueio, fone, carro) e cuida dos efeitos do sistema, do volume
+ * (normalização, fades, timer de dormir) e da posição salva para a retomada.
+ * Quem toca é o [OndaPlayer]; aqui não há Media3.
+ */
+class PlaybackService : Service() {
+    private lateinit var session: MediaSession
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private var equalizer: Equalizer? = null
     private var bassBoost: BassBoost? = null
@@ -68,53 +61,59 @@ class PlaybackService : MediaSessionService() {
     private var lastSave = 0L
     private var pendingResumeSave: Job? = null
     private val playing = MutableStateFlow(false)
-    private var fxOutputChangePending = false
-    private var fxOutputChange: Job? = null
+    private var foreground = false
 
     /** Normalização (ReplayGain) da música atual: só abaixa, nunca passa de 1. */
     private var gainFactor = 1f
     /** Fade de entrada e de saída: 0..1. */
     private var fadeFactor = 1f
 
+    private var shownKey: String? = null
+    private var cover: Bitmap? = null
+    private var coverKey: String? = null
+    private var coverJob: Job? = null
+
     companion object {
+        const val ACTION_KEY = "onda.KEY"
+        const val EXTRA_KEYCODE = "onda.keycode"
         private const val ACTION_FAVORITE = "onda.FAVORITE"
         private const val ACTION_SHUFFLE = "onda.SHUFFLE"
-        private val favoriteCommand = SessionCommand(ACTION_FAVORITE, Bundle.EMPTY)
-        private val shuffleCommand = SessionCommand(ACTION_SHUFFLE, Bundle.EMPTY)
+        private const val ACTION_PLAY_PAUSE = "onda.PLAY_PAUSE"
+        private const val ACTION_NEXT = "onda.NEXT"
+        private const val ACTION_PREV = "onda.PREV"
+        private const val CHANNEL = "onda_playback"
+        private const val NOTIFICATION_ID = 1
+    }
 
-        /** O player vive no mesmo processo da interface: usado para reordenar a fila no aleatório. */
-        @Volatile internal var exo: ExoPlayer? = null
-            private set
-
-        /** Aleatório a partir da atual: ela primeiro, o resto todo embaralhado depois. */
-        fun shuffleFromCurrent() {
-            val p = exo ?: return
-            val count = p.mediaItemCount
-            if (count < 2) return
-            val cur = p.currentMediaItemIndex.coerceIn(0, count - 1)
-            val rest = (0 until count).filter { it != cur }.shuffled()
-            p.setShuffleOrder(ShuffleOrder.DefaultShuffleOrder((listOf(cur) + rest).toIntArray(), Random.nextLong()))
-        }
-
-        /** Define a ordem do aleatório: o que já tocou, a atual e, depois, [upcoming] nesta ordem. */
-        fun setUpcomingShuffleOrder(upcoming: List<Int>) {
-            val p = exo ?: return
-            val tl = p.currentTimeline
-            if (tl.isEmpty) return
-            val count = p.mediaItemCount
-            val cur = p.currentMediaItemIndex
-            val before = ArrayList<Int>()
-            var i = tl.getFirstWindowIndex(true)
-            var guard = 0
-            while (i != C.INDEX_UNSET && i != cur && guard++ < count) {
-                before += i
-                i = tl.getNextWindowIndex(i, Player.REPEAT_MODE_OFF, true)
+    private val listener = object : OndaPlayer.Listener {
+        override fun onPlayerChanged(timelineChanged: Boolean, discontinuity: Boolean) {
+            val key = OndaPlayer.current?.key
+            val isPlaying = OndaPlayer.isPlaying
+            val itemChanged = key != shownKey
+            val playingChanged = playing.value != isPlaying
+            if (itemChanged) {
+                shownKey = key
+                updateNormalization()
+                OndaPlayer.current?.id?.let { UserStore.markPlayed(it) }
+                if (pendingResumeSave?.isActive != true) saveResume(force = true)
+                loadCover()
             }
-            val used = HashSet<Int>(before).apply { add(cur); addAll(upcoming) }
-            val rest = (0 until count).filter { it !in used }
-            val order = (before + cur + upcoming.filter { it in 0 until count && it != cur } + rest).distinct()
-            if (order.size != count) return
-            p.setShuffleOrder(ShuffleOrder.DefaultShuffleOrder(order.toIntArray(), Random.nextLong()))
+            if (playingChanged) {
+                playing.value = isPlaying
+                if (!isPlaying) {
+                    fadeFactor = 1f
+                    applyVolume()
+                }
+            }
+            if (itemChanged || playingChanged) OndaWidgetBridge.push(this@PlaybackService)
+            else if (discontinuity) OndaWidgetBridge.followLyrics(this@PlaybackService)
+            if (timelineChanged && pendingResumeSave?.isActive != true) {
+                pendingResumeSave = scope.launch {
+                    delay(300)
+                    saveResume(force = true)
+                }
+            }
+            refreshSession()
         }
     }
 
@@ -123,106 +122,47 @@ class PlaybackService : MediaSessionService() {
         OndaSettings.init(this)
         UserStore.init(this)
         OutputRoute.init(this)
+        OndaPlayer.init(this)
 
-        val attributes = AudioAttributes.Builder()
-            .setUsage(C.USAGE_MEDIA)
-            .setContentType(C.AUDIO_CONTENT_TYPE_MUSIC)
-            .build()
-        player = ExoPlayer.Builder(this, OndaRenderersFactory(this))
-            .setMediaSourceFactory(DefaultMediaSourceFactory(LumeSource.Factory(this), ExtractorsFactory {
-                // O Lume entrega um WAV virtual. Nenhum outro extrator, nenhum decodificador do sistema.
-                arrayOf<androidx.media3.extractor.Extractor>(WavExtractor())
-            }))
-            .setAudioAttributes(attributes, true)
-            .setHandleAudioBecomingNoisy(true)
-            .setWakeMode(C.WAKE_MODE_LOCAL)
-            .build()
-        exo = player
-
-        val sessionId = (getSystemService(AUDIO_SERVICE) as AudioManager).generateAudioSessionId()
-        player.audioSessionId = sessionId
+        val sessionId = OndaPlayer.audioSessionId
         equalizer = runCatching { Equalizer(0, sessionId) }.getOrNull()
         bassBoost = runCatching { BassBoost(0, sessionId) }.getOrNull()
 
-        player.addListener(object : Player.Listener {
-            override fun onPlayerError(error: PlaybackException) {
-                val reason = generateSequence<Throwable>(error) { it.cause }
-                    .filterIsInstance<LumeReadFailure>().firstOrNull()
-                LumeRoutes.reset()
-                normalizationJob?.cancel()
-                normalizationKey = null
-                val message = reason?.message ?: "Falha na reprodução com o motor Lume"
-                android.widget.Toast.makeText(this@PlaybackService, message, android.widget.Toast.LENGTH_SHORT).show()
-                // Reter o item para permitir nova tentativa após a escolha explícita do usuário.
-            }
-
-            override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
-                LumeRoutes.display(mediaItem?.localConfiguration?.uri)
-                updateNormalization()
-                mediaItem?.mediaId?.toLongOrNull()?.let { UserStore.markPlayed(it) }
-                refreshButtons()
-                if (pendingResumeSave?.isActive != true) saveResume(force = true)
-                com.interbus.ondaplayer.widget.OndaWidgetBridge.push(this@PlaybackService, player)
-            }
-
-            override fun onIsPlayingChanged(isPlaying: Boolean) {
-                playing.value = isPlaying
-                if (!isPlaying) {
-                    fadeFactor = 1f
-                    applyVolume()
-                }
-                com.interbus.ondaplayer.widget.OndaWidgetBridge.push(this@PlaybackService, player)
-            }
-
-            override fun onPlaybackStateChanged(playbackState: Int) {
-                if (playbackState == Player.STATE_READY) {
-                    LumeRoutes.display(player.currentMediaItem?.localConfiguration?.uri)
-                    updateNormalization()
-                    scheduleFxOutputChange()
-                }
-            }
-
-            override fun onTracksChanged(tracks: Tracks) {
-                LumeRoutes.display(player.currentMediaItem?.localConfiguration?.uri)
-                updateNormalization()
-            }
-
-            override fun onShuffleModeEnabledChanged(shuffleModeEnabled: Boolean) {
-                // Ao ligar o aleatório, a música atual vira a primeira da ordem sorteada e TODAS as
-                // outras vêm depois. (O padrão do Media3 sorteia a fila inteira, e a atual cai no
-                // meio: aí só as que sobraram depois dela tocavam.)
-                if (shuffleModeEnabled) shuffleFromCurrent()
-                refreshButtons()
-            }
-
-            override fun onEvents(player: Player, events: Player.Events) {
-                if (events.containsAny(Player.EVENT_POSITION_DISCONTINUITY, Player.EVENT_PLAYBACK_PARAMETERS_CHANGED, Player.EVENT_SKIP_SILENCE_ENABLED_CHANGED) &&
-                    !events.containsAny(Player.EVENT_MEDIA_ITEM_TRANSITION, Player.EVENT_IS_PLAYING_CHANGED)
-                ) {
-                    com.interbus.ondaplayer.widget.OndaWidgetBridge.followLyrics(this@PlaybackService, player)
-                }
-            }
-
-            override fun onTimelineChanged(timeline: androidx.media3.common.Timeline, reason: Int) {
-                if (pendingResumeSave?.isActive == true) return
-                pendingResumeSave = scope.launch {
-                    delay(300)
-                    saveResume(force = true)
-                }
-            }
-        })
-
-        val open = PendingIntent.getActivity(
-            this, 0,
-            Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
-            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+        val nm = getSystemService(NotificationManager::class.java)
+        nm.createNotificationChannel(
+            NotificationChannel(CHANNEL, "Reprodução", NotificationManager.IMPORTANCE_LOW).apply {
+                setShowBadge(false)
+                setSound(null, null)
+            },
         )
-        session = MediaSession.Builder(this, player)
-            .setSessionActivity(open)
-            .setCallback(SessionCallback())
-            .setBitmapLoader(OndaBitmapLoader(this))
-            .setMediaButtonPreferences(buttons())
-            .build()
+
+        session = MediaSession(this, "Onda").apply {
+            setSessionActivity(
+                PendingIntent.getActivity(
+                    this@PlaybackService, 0,
+                    Intent(this@PlaybackService, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
+                    PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+                ),
+            )
+            setMediaButtonReceiver(
+                PendingIntent.getBroadcast(
+                    this@PlaybackService, 1,
+                    Intent(Intent.ACTION_MEDIA_BUTTON).setComponent(ComponentName(this@PlaybackService, OndaMediaButtonReceiver::class.java)),
+                    PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+                ),
+            )
+            setCallback(object : MediaSession.Callback() {
+                override fun onPlay() = command { OndaPlayer.play() }
+                override fun onPause() = OndaPlayer.pause()
+                override fun onStop() = OndaPlayer.pause()
+                override fun onSkipToNext() = command { OndaPlayer.next() }
+                override fun onSkipToPrevious() = command { OndaPlayer.previous() }
+                override fun onSeekTo(pos: Long) = OndaPlayer.seekToPosition(pos)
+                override fun onCustomAction(action: String, extras: android.os.Bundle?) = custom(action)
+            })
+            isActive = true
+        }
+        OndaPlayer.addListener(listener)
 
         scope.launch { OndaSettings.labs.collect { apply(it) } }
         // Bit perfect: pede ao Android o mixer sem alteração e, enquanto valer, tira EQ, efeitos e normalização.
@@ -238,13 +178,8 @@ class PlaybackService : MediaSessionService() {
                 }
             }
         }
-        scope.launch {
-            OndaSettings.playback.collect { cfg ->
-                player.setHandleAudioBecomingNoisy(cfg.pauseOnDisconnect)
-                updateNormalization()
-            }
-        }
-        scope.launch { UserStore.data.collect { refreshButtons() } }
+        scope.launch { OndaSettings.playback.collect { updateNormalization() } }
+        scope.launch { UserStore.data.collect { refreshSession() } }
         scope.launch {
             combine(playing, OndaSettings.sleepAt) { isPlaying, sleepAt ->
                 isPlaying || sleepAt != null
@@ -257,70 +192,206 @@ class PlaybackService : MediaSessionService() {
                 }
             }
         }
+        shownKey = OndaPlayer.current?.key
+        playing.value = OndaPlayer.isPlaying
+        updateNormalization()
+        loadCover()
     }
 
-    override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaSession? = session
+    override fun onBind(intent: Intent?): IBinder? = null
+
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        // Quem inicia como serviço em primeiro plano tem poucos segundos para mostrar a notificação.
+        enterForeground()
+        when (intent?.action) {
+            ACTION_KEY -> handleKey(intent.getIntExtra(EXTRA_KEYCODE, 0))
+            ACTION_PLAY_PAUSE -> command { if (OndaPlayer.isPlaying) OndaPlayer.pause() else OndaPlayer.play() }
+            ACTION_NEXT -> command { OndaPlayer.next() }
+            ACTION_PREV -> command { OndaPlayer.previous() }
+            ACTION_FAVORITE, ACTION_SHUFFLE -> custom(intent.action!!)
+        }
+        refreshSession()
+        return START_NOT_STICKY
+    }
 
     override fun onTaskRemoved(rootIntent: Intent?) {
         saveResume(force = true)
-        val p = session?.player
-        if (p == null || !p.playWhenReady || p.mediaItemCount == 0) stopSelf()
+        if (!OndaPlayer.isPlaying) {
+            OndaPlayer.pause()
+            stopSelf()
+        }
     }
 
     override fun onDestroy() {
         saveResume(force = true)
-        exo = null
-        com.interbus.ondaplayer.widget.OndaWidgetBridge.stopFollowingLyrics()
+        OndaPlayer.removeListener(listener)
+        OndaWidgetBridge.stopFollowingLyrics()
         scope.cancel()
-        LumeRoutes.reset()
         runCatching { equalizer?.release() }
         runCatching { bassBoost?.release() }
-        session?.run {
-            player.release()
-            release()
-        }
-        session = null
+        runCatching { session.isActive = false; session.release() }
+        getSystemService(NotificationManager::class.java).cancel(NOTIFICATION_ID)
         super.onDestroy()
     }
 
-    // ── Notificação: favoritar e aleatório ao lado dos controles ──
+    // ── Comandos do sistema ──
 
-    private fun buttons(): List<CommandButton> {
-        val id = if (::player.isInitialized) player.currentMediaItem?.mediaId?.toLongOrNull() else null
-        val liked = id != null && id in UserStore.data.value.favorites
-        val shuffle = ::player.isInitialized && player.shuffleModeEnabled
-        return listOf(
-            CommandButton.Builder(if (shuffle) CommandButton.ICON_SHUFFLE_ON else CommandButton.ICON_SHUFFLE_OFF)
-                .setDisplayName(if (shuffle) "Aleatório ligado" else "Aleatório")
-                .setSessionCommand(shuffleCommand)
-                .setSlots(CommandButton.SLOT_BACK_SECONDARY, CommandButton.SLOT_OVERFLOW)
-                .build(),
-            CommandButton.Builder(if (liked) CommandButton.ICON_HEART_FILLED else CommandButton.ICON_HEART_UNFILLED)
-                .setDisplayName(if (liked) "Remover das favoritas" else "Favoritar")
-                .setSessionCommand(favoriteCommand)
-                .setSlots(CommandButton.SLOT_FORWARD_SECONDARY, CommandButton.SLOT_OVERFLOW)
+    /** Com a fila vazia (app recém-aberto pelo fone), primeiro devolve a última fila salva. */
+    private fun command(block: () -> Unit) {
+        if (OndaPlayer.items.isNotEmpty()) return block()
+        Playback.resumeFromDisk(this, play = false) { block() }
+    }
+
+    private fun handleKey(code: Int) {
+        when (code) {
+            KeyEvent.KEYCODE_MEDIA_PLAY -> command { OndaPlayer.play() }
+            KeyEvent.KEYCODE_MEDIA_PAUSE, KeyEvent.KEYCODE_MEDIA_STOP -> OndaPlayer.pause()
+            KeyEvent.KEYCODE_MEDIA_NEXT -> command { OndaPlayer.next() }
+            KeyEvent.KEYCODE_MEDIA_PREVIOUS -> command { OndaPlayer.previous() }
+            else -> command { if (OndaPlayer.isPlaying) OndaPlayer.pause() else OndaPlayer.play() }
+        }
+    }
+
+    private fun custom(action: String) {
+        when (action) {
+            ACTION_FAVORITE -> OndaPlayer.current?.id?.let { UserStore.toggleFavorite(it) }
+            ACTION_SHUFFLE -> OndaPlayer.setShuffle(!OndaPlayer.shuffle)
+        }
+        refreshSession()
+    }
+
+    // ── Sessão de mídia e notificação ──
+
+    private fun refreshSession() {
+        if (!::session.isInitialized) return
+        val item = OndaPlayer.current
+        val liked = item != null && item.id in UserStore.data.value.favorites
+        val isPlaying = OndaPlayer.isPlaying
+        val state = when {
+            item == null -> PlaybackState.STATE_NONE
+            isPlaying -> PlaybackState.STATE_PLAYING
+            else -> PlaybackState.STATE_PAUSED
+        }
+        val actions = PlaybackState.ACTION_PLAY or PlaybackState.ACTION_PAUSE or PlaybackState.ACTION_PLAY_PAUSE or
+            PlaybackState.ACTION_SKIP_TO_NEXT or PlaybackState.ACTION_SKIP_TO_PREVIOUS or
+            PlaybackState.ACTION_SEEK_TO or PlaybackState.ACTION_STOP
+        session.setPlaybackState(
+            PlaybackState.Builder()
+                .setActions(actions)
+                .setState(state, OndaPlayer.positionMs(), if (isPlaying) OndaPlayer.speed else 0f)
+                .addCustomAction(PlaybackState.CustomAction.Builder(ACTION_SHUFFLE, if (OndaPlayer.shuffle) "Aleatório ligado" else "Aleatório", if (OndaPlayer.shuffle) R.drawable.ntf_shuffle_on else R.drawable.ntf_shuffle).build())
+                .addCustomAction(PlaybackState.CustomAction.Builder(ACTION_FAVORITE, if (liked) "Remover das favoritas" else "Favoritar", if (liked) R.drawable.ntf_heart_on else R.drawable.ntf_heart).build())
                 .build(),
         )
+        session.setMetadata(
+            MediaMetadata.Builder()
+                .putString(MediaMetadata.METADATA_KEY_TITLE, item?.title.orEmpty())
+                .putString(MediaMetadata.METADATA_KEY_ARTIST, item?.artist.orEmpty())
+                .putString(MediaMetadata.METADATA_KEY_ALBUM, item?.album.orEmpty())
+                .putLong(MediaMetadata.METADATA_KEY_DURATION, OndaPlayer.durationMs())
+                .apply { cover?.takeIf { coverKey == item?.key }?.let { putBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART, it) } }
+                .build(),
+        )
+        if (item == null) {
+            leaveForeground(remove = true)
+            return
+        }
+        val notification = buildNotification(liked)
+        if (isPlaying) enterForeground(notification) else {
+            leaveForeground(remove = false)
+            getSystemService(NotificationManager::class.java).notify(NOTIFICATION_ID, notification)
+        }
     }
 
-    private fun refreshButtons() {
-        runCatching { session?.setMediaButtonPreferences(buttons()) }
+    private fun action(icon: Int, title: String, action: String, code: Int): Notification.Action =
+        Notification.Action.Builder(
+            Icon.createWithResource(this, icon), title,
+            PendingIntent.getService(
+                this, code, Intent(this, PlaybackService::class.java).setAction(action),
+                PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+            ),
+        ).build()
+
+    private fun buildNotification(liked: Boolean = false): Notification {
+        val item = OndaPlayer.current
+        val isPlaying = OndaPlayer.isPlaying
+        val open = PendingIntent.getActivity(
+            this, 0,
+            Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+        )
+        return Notification.Builder(this, CHANNEL)
+            .setSmallIcon(R.drawable.media3_notification_small_icon)
+            .setContentTitle(item?.title ?: "Onda Player")
+            .setContentText(item?.artist.orEmpty())
+            .setContentIntent(open)
+            .setLargeIcon(cover?.takeIf { coverKey == item?.key })
+            .setVisibility(Notification.VISIBILITY_PUBLIC)
+            .setOnlyAlertOnce(true)
+            .setShowWhen(false)
+            .setOngoing(isPlaying)
+            .addAction(action(if (liked) R.drawable.ntf_heart_on else R.drawable.ntf_heart, if (liked) "Remover das favoritas" else "Favoritar", ACTION_FAVORITE, 10))
+            .addAction(action(R.drawable.ntf_prev, "Anterior", ACTION_PREV, 11))
+            .addAction(
+                if (isPlaying) action(R.drawable.ntf_pause, "Pausar", ACTION_PLAY_PAUSE, 12)
+                else action(R.drawable.ntf_play, "Tocar", ACTION_PLAY_PAUSE, 12),
+            )
+            .addAction(action(R.drawable.ntf_next, "Próxima", ACTION_NEXT, 13))
+            .addAction(action(if (OndaPlayer.shuffle) R.drawable.ntf_shuffle_on else R.drawable.ntf_shuffle, "Aleatório", ACTION_SHUFFLE, 14))
+            .setStyle(Notification.MediaStyle().setMediaSession(session.sessionToken).setShowActionsInCompactView(1, 2, 3))
+            .build()
     }
 
-    // ── Retomada: o sistema (central de controle, fone, carro) pode recomeçar a última fila ──
+    private fun enterForeground(notification: Notification = buildNotification()) {
+        runCatching {
+            if (Build.VERSION.SDK_INT >= 29) {
+                startForeground(NOTIFICATION_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK)
+            } else startForeground(NOTIFICATION_ID, notification)
+            foreground = true
+        }
+    }
+
+    private fun leaveForeground(remove: Boolean) {
+        if (foreground) {
+            foreground = false
+            runCatching { stopForeground(if (remove) STOP_FOREGROUND_REMOVE else STOP_FOREGROUND_DETACH) }
+        } else if (remove) {
+            getSystemService(NotificationManager::class.java).cancel(NOTIFICATION_ID)
+        }
+    }
+
+    /** Capa da notificação e da tela de bloqueio: a mesma, por faixa, que o app mostra. */
+    private fun loadCover() {
+        val item = OndaPlayer.current
+        coverJob?.cancel()
+        if (item == null) { cover = null; coverKey = null; return }
+        if (coverKey == item.key) return
+        coverJob = scope.launch {
+            val bitmap = withContext(Dispatchers.IO) {
+                runCatching { ArtCache.load(this@PlaybackService, 0L, item.id, large = true)?.asAndroidBitmap() }.getOrNull()
+            }
+            if (OndaPlayer.current?.key == item.key) {
+                cover = bitmap
+                coverKey = item.key
+                refreshSession()
+            }
+        }
+    }
+
+    // ── Retomada: a última fila volta igual ao reabrir ──
 
     private fun saveResume(force: Boolean = false) {
-        if (!::player.isInitialized || player.mediaItemCount == 0) return
+        val items = OndaPlayer.items
+        if (items.isEmpty()) return
         val now = System.currentTimeMillis()
         if (!force && (pendingResumeSave?.isActive == true || now - lastSave < 5000)) return
         lastSave = now
-        val ids = (0 until player.mediaItemCount).take(2000).mapNotNull { player.getMediaItemAt(it).mediaId.toLongOrNull() }
-        ResumeStore.save(this, ids, player.currentMediaItemIndex, player.currentPosition, player.shuffleModeEnabled)
+        ResumeStore.save(this, items.take(2000).map { it.id }, OndaPlayer.index, OndaPlayer.positionMs(), OndaPlayer.shuffle)
     }
 
     /** Efeitos do Onda (uma foto inteira por vez para a thread de áudio) e slowed. */
     private fun applyFx(cfg: LabsConfig) {
-        com.interbus.ondaplayer.engine.OndaFx.settings = com.interbus.ondaplayer.engine.FxSettings(
+        OndaFx.settings = FxSettings(
             reverb = cfg.reverb / 100f,
             reverbSize = cfg.reverbSize / 100f,
             reverbDamp = cfg.reverbDamp / 100f,
@@ -348,36 +419,11 @@ class PlaybackService : MediaSessionService() {
         )
         // Nightcore manda na velocidade; senão vale o slowed.
         val speed = when {
-            cfg.funMode == com.interbus.ondaplayer.engine.OndaFx.FUN_NIGHTCORE -> 1.25f
+            cfg.funMode == OndaFx.FUN_NIGHTCORE -> 1.25f
             cfg.slowed -> (cfg.slowSpeed / 100f).coerceIn(0.5f, 1f)
             else -> 1f
         }
-        val forceInt16 = speed != 1f
-        if (OndaFx.forceInt16 != forceInt16) {
-            OndaFx.forceInt16 = forceInt16
-            fxOutputChangePending = true
-            scheduleFxOutputChange()
-        }
-        if (player.playbackParameters.speed != speed || player.playbackParameters.pitch != speed) {
-            player.playbackParameters = androidx.media3.common.PlaybackParameters(speed, speed)
-        }
-    }
-
-    private fun scheduleFxOutputChange() {
-        if (!fxOutputChangePending || player.playbackState != Player.STATE_READY) return
-        fxOutputChange?.cancel()
-        fxOutputChange = scope.launch {
-            // Agrupa mudanças rápidas e espera a preparação atual terminar antes de reabrir.
-            delay(150)
-            if (player.playbackState != Player.STATE_READY) return@launch
-            fxOutputChangePending = false
-            if (!OndaFx.needsReconfigure() || player.mediaItemCount == 0) return@launch
-            val index = player.currentMediaItemIndex
-            val position = player.currentPosition
-            player.stop()
-            player.seekTo(index, position)
-            player.prepare()
-        }
+        if (OndaPlayer.speed != speed) OndaPlayer.setSpeed(speed)
     }
 
     /** Com o bit perfect ativo nada mexe no sinal: EQ, graves, efeitos, slowed e fade ficam de fora. */
@@ -386,7 +432,7 @@ class PlaybackService : MediaSessionService() {
 
     private fun apply(raw: LabsConfig) {
         val cfg = effectiveLabs(raw)
-        player.skipSilenceEnabled = cfg.skipSilence
+        OndaPlayer.skipSilence = cfg.skipSilence
         applyFx(cfg)
         scheduleSystemEffects(cfg)
     }
@@ -429,41 +475,28 @@ class PlaybackService : MediaSessionService() {
         }
     }
 
-    // A ponte PCM não carrega tags. Ler só o cabeçalho original em paralelo,
-    // cancelando a consulta se outra faixa ou modo assumir a sessão.
+    // Lê só as tags ReplayGain do arquivo, fora da thread principal, e cancela se outra faixa assumir.
     private var normalizationJob: Job? = null
-    private var normalizationKey: Pair<android.net.Uri, com.interbus.ondaplayer.data.NormalizeMode>? = null
+    private var normalizationKey: Pair<String, NormalizeMode>? = null
     private fun updateNormalization() {
         val mode = OndaSettings.playback.value.normalize
-        val uri = player.currentMediaItem?.localConfiguration?.uri
-        if (uri == null || mode == com.interbus.ondaplayer.data.NormalizeMode.Off || !LumeRoutes.active(uri)) {
+        val item = OndaPlayer.current
+        if (item == null || mode == NormalizeMode.Off) {
             normalizationJob?.cancel()
             normalizationKey = null
-            gainFactor = ReplayGain.factor(player.currentTracks, mode)
+            gainFactor = 1f
             applyVolume()
             return
         }
-        val key = uri to mode
+        val key = item.key to mode
         if (normalizationKey == key) return
         normalizationJob?.cancel()
         normalizationKey = key
         gainFactor = 1f
         applyVolume()
         normalizationJob = scope.launch {
-            val factor = runCatching {
-                MetadataRetriever.Builder(this@PlaybackService, MediaItem.fromUri(uri)).build().use { reader ->
-                    val groups = reader.retrieveTrackGroups().await()
-                    val tags = mutableListOf<androidx.media3.common.Metadata>()
-                    for (i in 0 until groups.length) {
-                        val group = groups.get(i)
-                        if (group.type == C.TRACK_TYPE_AUDIO) {
-                            for (j in 0 until group.length) group.getFormat(j).metadata?.let { tags.add(it) }
-                        }
-                    }
-                    ReplayGain.originalFactor(tags, mode)
-                }
-            }.getOrDefault(1f)
-            if (isActive && normalizationKey == key && player.currentMediaItem?.localConfiguration?.uri == uri) {
+            val factor = withContext(Dispatchers.IO) { ReplayGain.factor(this@PlaybackService, item.uri, mode) }
+            if (isActive && normalizationKey == key) {
                 gainFactor = factor
                 applyVolume()
             }
@@ -472,23 +505,23 @@ class PlaybackService : MediaSessionService() {
 
     private fun applyVolume() {
         val v = if (OutputRoute.bitPerfectActive.value) 1f else (gainFactor * fadeFactor).coerceIn(0f, 1f)
-        if (kotlin.math.abs(player.volume - v) > 0.001f) player.volume = v
+        if (kotlin.math.abs(OndaPlayer.volume - v) > 0.001f) OndaPlayer.volume = v
     }
 
     /** Timer de dormir, fades e posição salva para a retomada. */
     private fun tick() {
         val sleepAt = OndaSettings.sleepAt.value
         if (sleepAt != null && System.currentTimeMillis() >= sleepAt) {
-            player.pause()
+            OndaPlayer.pause()
             OndaSettings.setSleepTimer(null)
         }
         val cfg = OndaSettings.labs.value
         val fadeIn = OndaSettings.playback.value.fadeIn
-        val duration = player.duration
+        val duration = OndaPlayer.durationMs()
         val fadeMs = cfg.fadeSeconds * 1000L
         var fade = 1f
-        if (player.isPlaying && duration != C.TIME_UNSET && duration > cfg.fadeSeconds * 3000L && fadeMs > 0) {
-            val pos = player.currentPosition
+        if (OndaPlayer.isPlaying && duration > cfg.fadeSeconds * 3000L && fadeMs > 0) {
+            val pos = OndaPlayer.positionMs()
             if (cfg.fadeOut) {
                 val remaining = duration - pos
                 if (remaining < fadeMs) fade = minOf(fade, (remaining.toFloat() / fadeMs).coerceIn(0.03f, 1f))
@@ -497,67 +530,6 @@ class PlaybackService : MediaSessionService() {
         }
         fadeFactor = fade
         applyVolume()
-        if (player.isPlaying) saveResume()
-    }
-
-    private inner class SessionCallback : MediaSession.Callback {
-        override fun onConnect(session: MediaSession, controller: MediaSession.ControllerInfo): MediaSession.ConnectionResult =
-            MediaSession.ConnectionResult.AcceptedResultBuilder(session)
-                .setAvailableSessionCommands(
-                    MediaSession.ConnectionResult.DEFAULT_SESSION_COMMANDS.buildUpon()
-                        .add(favoriteCommand)
-                        .add(shuffleCommand)
-                        .build(),
-                )
-                .setMediaButtonPreferences(buttons())
-                .build()
-
-        override fun onCustomCommand(
-            session: MediaSession,
-            controller: MediaSession.ControllerInfo,
-            customCommand: SessionCommand,
-            args: Bundle,
-        ): ListenableFuture<SessionResult> {
-            when (customCommand.customAction) {
-                ACTION_FAVORITE -> player.currentMediaItem?.mediaId?.toLongOrNull()?.let { UserStore.toggleFavorite(it) }
-                ACTION_SHUFFLE -> player.shuffleModeEnabled = !player.shuffleModeEnabled
-            }
-            refreshButtons()
-            return Futures.immediateFuture(SessionResult(SessionResult.RESULT_SUCCESS))
-        }
-
-        override fun onAddMediaItems(
-            mediaSession: MediaSession,
-            controller: MediaSession.ControllerInfo,
-            mediaItems: MutableList<MediaItem>,
-        ): ListenableFuture<MutableList<MediaItem>> {
-            val resolved = mediaItems.map { item ->
-                val id = item.mediaId.toLongOrNull()
-                if (item.localConfiguration != null || id == null) item
-                else item.buildUpon()
-                    .setUri(ContentUris.withAppendedId(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, id))
-                    .build()
-            }
-            val occupied = (0 until player.mediaItemCount).mapNotNull { QueueIdentity.key(player.getMediaItemAt(it)) }.toSet()
-            return Futures.immediateFuture(QueueIdentity.unique(resolved, occupied).toMutableList())
-        }
-
-        override fun onPlaybackResumption(
-            mediaSession: MediaSession,
-            controller: MediaSession.ControllerInfo,
-            isForPlayback: Boolean,
-        ): ListenableFuture<MediaSession.MediaItemsWithStartPosition> {
-            val future = SettableFuture.create<MediaSession.MediaItemsWithStartPosition>()
-            scope.launch(Dispatchers.IO) {
-                val saved = runCatching { ResumeStore.load(this@PlaybackService) }.getOrNull()
-                if (saved != null) {
-                    launch(Dispatchers.Main) { player.shuffleModeEnabled = saved.shuffle }
-                    future.set(MediaSession.MediaItemsWithStartPosition(QueueIdentity.unique(saved.items), saved.index, saved.positionMs))
-                } else {
-                    future.setException(UnsupportedOperationException("Nada para retomar"))
-                }
-            }
-            return future
-        }
+        if (OndaPlayer.isPlaying) saveResume()
     }
 }

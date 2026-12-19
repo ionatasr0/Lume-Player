@@ -42,7 +42,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.media3.common.Player
+import com.interbus.ondaplayer.playback.OndaPlayer
 import com.interbus.ondaplayer.data.Library
 import com.interbus.ondaplayer.playback.Playback
 import com.interbus.ondaplayer.playback.QueueEntry
@@ -121,9 +121,9 @@ fun QueueScreen(lib: Library?, onClose: () -> Unit) {
                 QueueToggle(OndaIcons.Shuffle, "Aleatório", now.shuffle) { Playback.toggleShuffle() }
                 Spacer(Modifier.width(8.dp))
                 QueueToggle(
-                    if (now.repeatMode == Player.REPEAT_MODE_ONE) OndaIcons.RepeatOne else OndaIcons.Repeat,
-                    if (now.repeatMode == Player.REPEAT_MODE_ONE) "Repetir faixa" else "Repetir fila",
-                    now.repeatMode != Player.REPEAT_MODE_OFF,
+                    if (now.repeatMode == OndaPlayer.REPEAT_ONE) OndaIcons.RepeatOne else OndaIcons.Repeat,
+                    if (now.repeatMode == OndaPlayer.REPEAT_ONE) "Repetir faixa" else "Repetir fila",
+                    now.repeatMode != OndaPlayer.REPEAT_OFF,
                 ) { Playback.cycleRepeat() }
             }
             if (order.size > 1) {
