@@ -419,26 +419,18 @@ private fun QualityPage() {
     val output = remember { outputRate(context) }
     SettingsPageFrame("Qualidade de áudio") {
         GroupLabel("Motor Onda")
-        SettingsGroup {
-            SwitchRow(
-                "Usar o Motor Onda",
-                "Ligado usa exclusivamente o Lume. Desligado usa o Android.",
-                labs.engine,
-            ) { v -> OndaSettings.updateLabs { it.copy(engine = v) } }
-        }
-        Note("A troca mantém a posição na faixa. Se o formato for incompatível, selecione o outro modo manualmente. WMA e APE dependem do suporte do aparelho no modo Android.")
+        Note("O Lume decodifica todos os formatos sozinho. Se ele não conseguir abrir uma faixa, o Onda avisa e não tenta outro decodificador.")
 
         GroupLabel("Agora")
         SettingsGroup {
             InfoRow(
                 "Tocando",
-                if (engine.active) "Lume · ${engine.codec}${if (engine.bitsPerSample > 0) " · ${engine.bitsPerSample} bits" else ""} · ${khz(engine.sampleRate)}" else if (labs.engine) "Lume selecionado" else "Android",
+                if (engine.active) "Lume · ${engine.codec}${if (engine.bitsPerSample > 0) " · ${engine.bitsPerSample} bits" else ""} · ${khz(engine.sampleRate)}" else "Lume",
             )
             RowDivider()
             InfoRow("Saída do aparelho", output)
         }
-        Note("A normalização de volume funciona igual nos dois caminhos.")
-    }
+            }
 }
 
 // ───────────────────────── Audio Lab ─────────────────────────
@@ -854,7 +846,7 @@ private fun AboutPage() {
             RowDivider()
             InfoRow("Saída de áudio", output)
             RowDivider()
-            InfoRow("Motor", if (engine.active) "Lume · ${engine.codec}" else if (OndaEngine.enabled) "Lume" else "Android")
+            InfoRow("Motor", if (engine.active) "Lume · ${engine.codec}" else "Lume")
         }
 
         GroupLabel("Perguntas frequentes")

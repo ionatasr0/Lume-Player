@@ -1,11 +1,8 @@
 package com.interbus.ondaplayer.data
 
 import android.content.Context
-import android.media.AudioFormat
-import android.media.MediaCodec
-import android.media.MediaExtractor
-import android.media.MediaFormat
 import android.os.Process
+import com.interbus.ondaplayer.engine.LumeNative
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.isActive
@@ -13,6 +10,7 @@ import kotlinx.coroutines.withContext
 import java.io.DataInputStream
 import java.io.DataOutputStream
 import java.io.File
+import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import kotlin.math.pow
 import kotlin.math.sqrt
@@ -22,11 +20,11 @@ import kotlin.math.sqrt
  * vira [BARS] alturas (o volume médio de cada pedacinho). O resultado fica guardado no cache,
  * então da segunda vez em diante aparece na hora. Só roda quando a ondinha está escolhida.
  *
- * Formatos que o Android não abre sozinho (WMA) voltam nulo: a barra usa o desenho de reserva.
+ * Quem lê é o Lume, o mesmo motor que toca. Se ele não abrir a faixa, volta nulo e a barra usa o desenho de reserva.
  */
 object Waveforms {
     const val BARS = 72
-    private const val VERSION = 1
+    private const val VERSION = 2
 
     private val memory = object : android.util.LruCache<String, FloatArray>(24) {}
 
@@ -63,75 +61,40 @@ object Waveforms {
         peaks
     }
 
+    /** Lê a faixa inteira pelo Lume (o mesmo motor que toca) e mede o volume de cada pedaço. */
     private suspend fun measure(context: Context, t: Track): FloatArray? {
-        val ex = MediaExtractor()
-        var codec: MediaCodec? = null
+        if (!LumeNative.available) return null
+        val handle = context.contentResolver.openFileDescriptor(t.uri, "r")?.use { LumeNative.open(it.fd) } ?: 0L
+        if (handle == 0L) return null
         try {
-            ex.setDataSource(context, t.uri, null)
-            val idx = (0 until ex.trackCount).firstOrNull { ex.getTrackFormat(it).getString(MediaFormat.KEY_MIME)?.startsWith("audio/") == true } ?: return null
-            val fmt = ex.getTrackFormat(idx)
-            val mime = fmt.getString(MediaFormat.KEY_MIME) ?: return null
-            val durUs = (if (fmt.containsKey(MediaFormat.KEY_DURATION)) fmt.getLong(MediaFormat.KEY_DURATION) else 0L)
-                .takeIf { it > 0 } ?: (t.durationMs * 1000L).takeIf { it > 0 } ?: return null
-            ex.selectTrack(idx)
-            codec = MediaCodec.createDecoderByType(mime).apply { configure(fmt, null, null, 0); start() }
-
+            val meta = LumeNative.info(handle)
+            val bits = meta[2].toInt()
+            val frames = meta[3]
+            if (frames <= 0) return null
+            val wide = bits > 16 || bits == 0 // saída float estéreo; senão PCM 16 bits estéreo
+            val block = if (wide) 8 else 4
+            val pcm = ByteArray(32768)
             val sums = DoubleArray(BARS)
             val counts = IntArray(BARS)
-            val info = MediaCodec.BufferInfo()
-            var inputDone = false
-            var floatPcm = false
-            var channels = fmt.takeIf { it.containsKey(MediaFormat.KEY_CHANNEL_COUNT) }?.getInteger(MediaFormat.KEY_CHANNEL_COUNT) ?: 2
-            var idle = 0
+            var frame = 0L
             while (currentCoroutineContext().isActive) {
-                if (!inputDone) {
-                    val ib = codec.dequeueInputBuffer(5_000)
-                    if (ib >= 0) {
-                        val buf = codec.getInputBuffer(ib) ?: continue
-                        val n = ex.readSampleData(buf, 0)
-                        if (n < 0) {
-                            codec.queueInputBuffer(ib, 0, 0, 0, MediaCodec.BUFFER_FLAG_END_OF_STREAM)
-                            inputDone = true
-                        } else {
-                            codec.queueInputBuffer(ib, 0, n, ex.sampleTime, 0)
-                            ex.advance()
-                        }
-                    }
+                val got = LumeNative.read(handle, pcm, wide)
+                if (got < 0) return null
+                if (got == 0) break
+                val bar = ((frame.toDouble() / frames) * BARS).toInt().coerceIn(0, BARS - 1)
+                val buf = ByteBuffer.wrap(pcm, 0, got).order(ByteOrder.LITTLE_ENDIAN)
+                val count = got / block
+                var s = 0.0
+                var c = 0
+                // Um em cada 8 quadros basta para o volume médio (e gasta 8x menos).
+                var i = 0
+                while (i < count) {
+                    val v = if (wide) buf.getFloat(i * block).toDouble() else buf.getShort(i * block) / 32768.0
+                    s += v * v; c++
+                    i += 8
                 }
-                val ob = codec.dequeueOutputBuffer(info, 5_000)
-                when {
-                    ob == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED -> {
-                        val of = codec.outputFormat
-                        floatPcm = of.containsKey(MediaFormat.KEY_PCM_ENCODING) && of.getInteger(MediaFormat.KEY_PCM_ENCODING) == AudioFormat.ENCODING_PCM_FLOAT
-                        if (of.containsKey(MediaFormat.KEY_CHANNEL_COUNT)) channels = of.getInteger(MediaFormat.KEY_CHANNEL_COUNT)
-                    }
-                    ob >= 0 -> {
-                        idle = 0
-                        val out = codec.getOutputBuffer(ob)
-                        if (out != null && info.size > 0) {
-                            val b = ((info.presentationTimeUs.toDouble() / durUs) * BARS).toInt().coerceIn(0, BARS - 1)
-                            out.position(info.offset); out.limit(info.offset + info.size)
-                            out.order(ByteOrder.nativeOrder())
-                            // Um em cada 8 quadros basta para o volume médio (e gasta 8x menos).
-                            val step = 8 * channels.coerceAtLeast(1)
-                            var s = 0.0
-                            var c = 0
-                            if (floatPcm) {
-                                val fb = out.asFloatBuffer()
-                                var i = 0
-                                while (i < fb.limit()) { val v = fb.get(i).toDouble(); s += v * v; c++; i += step }
-                            } else {
-                                val sb = out.asShortBuffer()
-                                var i = 0
-                                while (i < sb.limit()) { val v = sb.get(i) / 32768.0; s += v * v; c++; i += step }
-                            }
-                            sums[b] += s; counts[b] += c
-                        }
-                        codec.releaseOutputBuffer(ob, false)
-                        if (info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM != 0) break
-                    }
-                    else -> if (inputDone && ++idle > 200) break // decodificador parado: desiste
-                }
+                sums[bar] += s; counts[bar] += c
+                frame += count
             }
             if (!currentCoroutineContext().isActive) return null
             val rms = FloatArray(BARS) { if (counts[it] > 0) sqrt(sums[it] / counts[it]).toFloat() else 0f }
@@ -140,9 +103,7 @@ object Waveforms {
             val max = rms.maxOrNull()?.takeIf { it > 1e-6f } ?: return null
             return FloatArray(BARS) { (0.14f + 0.86f * (rms[it] / max).pow(0.8f)).coerceIn(0.14f, 1f) }
         } finally {
-            runCatching { codec?.stop() }
-            runCatching { codec?.release() }
-            runCatching { ex.release() }
+            LumeNative.close(handle)
         }
     }
 }

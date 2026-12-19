@@ -75,7 +75,7 @@ Segundo `app/src/main/cpp/lume/ORIGIN.md`:
 
 Cada etapa em sua própria branch, com build e APK. Se uma etapa quebrar, volta-se uma etapa.
 
-### Etapa 1: MediaCodec fora (`claude/motor-sem-helper-1`)
+### Etapa 1: MediaCodec fora (`claude/motor-sem-helper-1`) — FEITA, aguardando teste na A14
 
 - Remover o caminho "motor desligado", o renderer com fallback e o `decoderFallback`.
 - O Lume vira o único decodificador. Sem plano B se ele falhar; o erro tem que aparecer claro ao usuário.
@@ -97,6 +97,15 @@ Cada etapa em sua própria branch, com build e APK. Se uma etapa quebrar, volta-
 - Transição entre faixas sem pausa (gapless): é a parte de maior risco.
 - Retomada (`ResumeStore`), ReplayGain, widget, capa da notificação e shuffle reescritos sobre o novo player.
 - Remover as cinco dependências `media3-*` do Gradle e checar o R8 (as regras para `engine.**` e métodos `native` continuam valendo).
+
+### Resultado da etapa 1
+
+- `OndaEngine.enabled` e o campo `engine` das configurações foram removidos; sumiram os interruptores do Labs, do painel do player e de Qualidade de áudio.
+- `LumeSource` não tem mais o caminho do Android (`DefaultDataSource`).
+- O serviço usa só o `WavExtractor` e o novo `LumePcmRenderer`, que repassa o PCM do Lume ao `OndaFxSink`. O `MediaCodecAudioRenderer` e o `SystemAudioRenderer` foram apagados.
+- `Waveforms.kt` lê as ondinhas pelo Lume (cache invalidado: VERSION 2).
+- Ficam por enquanto: `MediaExtractor` só para ler metadados (`TrackInfoSheet`, `TrackFiles`); o Media3 ainda tem classes de vídeo e texto na biblioteca, mas nenhum extrator as aciona. Saem na etapa 3.
+- Risco novo desta etapa: `LumePcmRenderer` foi escrito sem compilar localmente e sem testar áudio; o build só prova que compila.
 
 ## 7. Checklist de validação na A14
 

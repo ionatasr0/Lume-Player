@@ -51,7 +51,6 @@ data class LabsConfig(
     val fadeSeconds: Int = 6,
     val skipSilence: Boolean = false,
     /** Ligado: Lume. Desligado: codecs do Android. */
-    val engine: Boolean = true,
     /** Slowed: velocidade e tom juntos, em % (ex.: 85 = 0,85×). */
     val slowed: Boolean = false,
     val slowSpeed: Int = 85,
@@ -302,7 +301,6 @@ object OndaSettings {
             fadeOut = prefs.getBoolean("fade_out", false),
             fadeSeconds = prefs.getInt("fade_seconds", 6),
             skipSilence = prefs.getBoolean("skip_silence", false),
-            engine = prefs.getBoolean("engine", true),
             slowed = prefs.getBoolean("fx_slowed", false),
             slowSpeed = prefs.getInt("fx_slow_speed", 85),
             reverb = prefs.getInt("fx_reverb", 0),
@@ -483,7 +481,6 @@ object OndaSettings {
             .putBoolean("fade_out", next.fadeOut)
             .putInt("fade_seconds", next.fadeSeconds)
             .putBoolean("skip_silence", next.skipSilence)
-            .putBoolean("engine", next.engine)
             .putBoolean("fx_slowed", next.slowed)
             .putInt("fx_slow_speed", next.slowSpeed)
             .putInt("fx_reverb", next.reverb)

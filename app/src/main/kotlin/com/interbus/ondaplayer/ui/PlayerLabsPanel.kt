@@ -178,8 +178,6 @@ fun PlayerLabsPanel(onOpenFull: () -> Unit, modifier: Modifier = Modifier) {
             SwitchRow("Pular silêncios", "Corta trechos mudos no começo e no fim", cfg.skipSilence) { on ->
                 OndaSettings.updateLabs { it.copy(skipSilence = on) }
             }
-            Spacer(Modifier.height(8.dp))
-            SwitchRow("Motor Onda", "Ligado usa Lume. Desligado usa Android.", cfg.engine) { on -> OndaSettings.updateLabs { it.copy(engine = on) } }
         }
         Spacer(Modifier.height(6.dp))
     }

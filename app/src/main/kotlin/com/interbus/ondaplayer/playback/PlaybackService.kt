@@ -20,7 +20,6 @@ import androidx.media3.common.Tracks
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
-import androidx.media3.extractor.DefaultExtractorsFactory
 import androidx.media3.extractor.ExtractorsFactory
 import androidx.media3.extractor.wav.WavExtractor
 import androidx.media3.exoplayer.source.ShuffleOrder
@@ -125,15 +124,14 @@ class PlaybackService : MediaSessionService() {
         UserStore.init(this)
         OutputRoute.init(this)
 
-        OndaEngine.enabled = OndaSettings.labs.value.engine
         val attributes = AudioAttributes.Builder()
             .setUsage(C.USAGE_MEDIA)
             .setContentType(C.AUDIO_CONTENT_TYPE_MUSIC)
             .build()
         player = ExoPlayer.Builder(this, OndaRenderersFactory(this))
             .setMediaSourceFactory(DefaultMediaSourceFactory(LumeSource.Factory(this), ExtractorsFactory {
-                if (OndaEngine.enabled) arrayOf<androidx.media3.extractor.Extractor>(WavExtractor())
-                else DefaultExtractorsFactory().createExtractors()
+                // O Lume entrega um WAV virtual. Nenhum outro extrator, nenhum decodificador do sistema.
+                arrayOf<androidx.media3.extractor.Extractor>(WavExtractor())
             }))
             .setAudioAttributes(attributes, true)
             .setHandleAudioBecomingNoisy(true)
@@ -153,8 +151,7 @@ class PlaybackService : MediaSessionService() {
                 LumeRoutes.reset()
                 normalizationJob?.cancel()
                 normalizationKey = null
-                val message = reason?.message ?: if (OndaEngine.enabled)
-                    "Falha na reprodução com o motor Lume" else "O Android não conseguiu tocar esta faixa"
+                val message = reason?.message ?: "Falha na reprodução com o motor Lume"
                 android.widget.Toast.makeText(this@PlaybackService, message, android.widget.Toast.LENGTH_SHORT).show()
                 // Reter o item para permitir nova tentativa após a escolha explícita do usuário.
             }
@@ -385,28 +382,10 @@ class PlaybackService : MediaSessionService() {
 
     /** Com o bit perfect ativo nada mexe no sinal: EQ, graves, efeitos, slowed e fade ficam de fora. */
     private fun effectiveLabs(cfg: LabsConfig): LabsConfig =
-        if (OutputRoute.bitPerfectActive.value) LabsConfig(engine = cfg.engine, eqEnabled = false) else cfg
+        if (OutputRoute.bitPerfectActive.value) LabsConfig(eqEnabled = false) else cfg
 
     private fun apply(raw: LabsConfig) {
         val cfg = effectiveLabs(raw)
-        if (OndaEngine.enabled != cfg.engine) {
-            val index = player.currentMediaItemIndex
-            val position = player.currentPosition.coerceAtLeast(0L)
-            val resume = player.playWhenReady
-            val reload = index in 0 until player.mediaItemCount &&
-                (player.playbackState != Player.STATE_IDLE || player.playerError != null)
-            OndaEngine.enabled = cfg.engine
-            normalizationJob?.cancel()
-            normalizationKey = null
-            fxOutputChange?.cancel()
-            if (reload) player.stop()
-            LumeRoutes.reset()
-            if (reload) {
-                player.seekTo(index, position)
-                player.playWhenReady = resume
-                player.prepare()
-            }
-        }
         player.skipSilenceEnabled = cfg.skipSilence
         applyFx(cfg)
         scheduleSystemEffects(cfg)

@@ -488,9 +488,7 @@ private fun PlaybackSection(cfg: LabsConfig) {
     }
 
     val engine by com.interbus.ondaplayer.engine.OndaEngine.status.collectAsState()
-    LabCard("Motor Onda", "Ligado usa o Lume. Desligado usa os codecs do Android. A troca recarrega a faixa na posição atual.", trailing = {
-        OndaSwitch(cfg.engine, { on -> OndaSettings.updateLabs { it.copy(engine = on) } })
-    }) {
+    LabCard("Motor Onda", "O Lume decodifica tudo sozinho. Não há outro decodificador de reserva.") {
         if (engine.active) {
             Text(
                 "Lume · ${engine.codec}${if (engine.bitsPerSample > 0) " · ${engine.bitsPerSample} bits" else ""} · ${engine.sampleRate} Hz · ${engine.channels} canais · ${if (engine.floatOutput) "float 32" else "PCM 16"}",
@@ -498,7 +496,7 @@ private fun PlaybackSection(cfg: LabsConfig) {
                 modifier = Modifier.padding(top = 8.dp),
             )
         } else {
-            Text(if (cfg.engine) "Lume selecionado" else "Android selecionado", style = OndaType.Tiny)
+            Text("Lume pronto. Toque uma faixa para ver o formato.", style = OndaType.Tiny)
         }
     }
 }

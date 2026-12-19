@@ -4,11 +4,11 @@ Base do aplicativo [Onda #542](https://github.com/ionatasr0/Onda-Player/actions/
 
 Origem nativa [PlayerMusica 0.3.1](https://github.com/ionatasr0/PlayerMusica/tree/374367a9d7372d216841626cd1d1f89307d14df4/app/src/main/cpp). As referências e atribuições dos decodificadores e tabelas ficam nos respectivos arquivos.
 
-Com o motor do Labs ligado, LumeSource abre o descritor local. OndaBridge chama o modo síncrono de pm::Engine. Cada fonte tem decodificador, buffer circular e posição próprios. A taxa de saída da ponte acompanha a da fonte. O modo de leitura não inicia uma segunda thread de reprodução, não aplica fades e não abre AAudio ou OpenSL ES. A saída do Onda controla os efeitos e o volume. A conversão de multicanal para estéreo é a do Lume.
+Desde a etapa 1 de "Motor sem helper" o Lume é o único decodificador, sem interruptor. LumeSource abre o descritor local. OndaBridge chama o modo síncrono de pm::Engine. Cada fonte tem decodificador, buffer circular e posição próprios. A taxa de saída da ponte acompanha a da fonte. O modo de leitura não inicia uma segunda thread de reprodução, não aplica fades e não abre AAudio ou OpenSL ES. A saída do Onda controla os efeitos e o volume. A conversão de multicanal para estéreo é a do Lume.
 
 O cabeçalho WAV existe apenas em memória. O Media3 continua responsável pela fila, relógio, transições, foco e sessão. A leitura das tags de normalização usa o arquivo original. Esta integração não comprova Bit-Perfect.
 
-O modo desligado encaminha o arquivo original ao MediaCodec do Android, com os extratores do Media3. PCM já descomprimido segue para a saída. Não há renderer alternativo em caso de falha. Alternar o motor reabre o item na posição atual, preservando a fila e o estado de pausa.
+Não existe mais o modo desligado: o arquivo original nunca vai ao MediaCodec do Android. Se o Lume não abrir ou não ler uma faixa, o erro sobe ao usuário e não há renderer nem decodificador alternativo. A saída usa um renderer próprio (LumePcmRenderer) que só repassa o PCM do Lume à saída do Onda. As formas de onda também são lidas pelo Lume. MediaExtractor continua apenas para ler metadados (formato e taxa), sem decodificar. Media3 ainda cuida de fila, relógio, transições, foco e sessão até a etapa 3.
 
 A biblioteca lê as tags de WMA e APE diretamente nos cabeçalhos. A duração ASF pode diferir em milissegundos da saída efetiva. O seek WMA Lossless ainda pode percorrer a faixa desde o início.
 
