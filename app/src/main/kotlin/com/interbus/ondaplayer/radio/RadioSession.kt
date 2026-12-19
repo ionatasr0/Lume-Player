@@ -164,25 +164,30 @@ class RadioSession(
         var pts = 0L
         var announced = false
 
+        fun readFormat(f: MediaFormat) {
+            outRate = f.getInteger(MediaFormat.KEY_SAMPLE_RATE)
+            outChannels = f.getInteger(MediaFormat.KEY_CHANNEL_COUNT)
+            outEncoding = if (f.containsKey(MediaFormat.KEY_PCM_ENCODING)) f.getInteger(MediaFormat.KEY_PCM_ENCODING) else AudioFormat.ENCODING_PCM_16BIT
+            val cfg = config
+            if (cfg != null && cfg.adts) {
+                // AAC+: o SBR dobra a taxa; o PS transforma mono em estéreo (v2).
+                label = when {
+                    outRate > cfg.sampleRate && cfg.channels == 1 && outChannels >= 2 -> "AAC+ v2"
+                    outRate > cfg.sampleRate -> "AAC+"
+                    else -> "AAC"
+                }
+            }
+        }
+
         fun drain(c: MediaCodec) {
             while (!closed) {
                 val i = c.dequeueOutputBuffer(info, 0)
+                if (i >= 0 && outRate <= 0) {
+                    // Alguns decodificadores entregam o primeiro som sem avisar o formato antes.
+                    readFormat(runCatching { c.getOutputFormat(i) }.getOrElse { c.outputFormat })
+                }
                 when {
-                    i == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED -> {
-                        val f = c.outputFormat
-                        outRate = f.getInteger(MediaFormat.KEY_SAMPLE_RATE)
-                        outChannels = f.getInteger(MediaFormat.KEY_CHANNEL_COUNT)
-                        outEncoding = if (f.containsKey(MediaFormat.KEY_PCM_ENCODING)) f.getInteger(MediaFormat.KEY_PCM_ENCODING) else AudioFormat.ENCODING_PCM_16BIT
-                        val cfg = config
-                        if (cfg != null && cfg.adts) {
-                            // AAC+: o SBR dobra a taxa; o PS transforma mono em estéreo (v2).
-                            label = when {
-                                outRate > cfg.sampleRate && cfg.channels == 1 && outChannels >= 2 -> "AAC+ v2"
-                                outRate > cfg.sampleRate -> "AAC+"
-                                else -> "AAC"
-                            }
-                        }
-                    }
+                    i == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED -> readFormat(c.outputFormat)
                     i >= 0 -> {
                         val buf = c.getOutputBuffer(i)
                         if (buf != null && info.size > 0 && outRate > 0) {

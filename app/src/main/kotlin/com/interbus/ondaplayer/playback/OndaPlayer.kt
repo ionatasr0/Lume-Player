@@ -276,6 +276,12 @@ object OndaPlayer {
         wantPlay = true
         startService()
         if (current?.isRadio == true) {
+            // Já está abrindo esta mesma rádio (ex.: tocar logo depois de escolher): não reabre.
+            if (!isFailed && cmd.item?.key == current?.key) {
+                publishPlay()
+                changed(timeline = false, disc = false)
+                return
+            }
             // Rádio volta sempre ao vivo: reconecta em vez de tocar o que ficou guardado.
             isEnded = false; isFailed = false
             restart()
@@ -641,7 +647,8 @@ object OndaPlayer {
         val err = rs.awaitFirstAudio(25_000L) { cmd.gen == gen }
         if (err != null) {
             rs.close()
-            openError = err
+            // Trocou de rádio no meio: não é erro para mostrar.
+            openError = if (cmd.gen != gen) null else err
             return null
         }
         RadioLive.update(st.id) { it.copy(format = rs.label, bits = rs.bits, sampleRate = rs.rate) }
@@ -724,10 +731,10 @@ object OndaPlayer {
                         val opened = openSession(item, c.startMs, gen)
                         if (opened == null) {
                             val msg = openError ?: "O motor Lume não conseguiu abrir esta faixa"
-                            main.post { if (cmd.gen == gen) fail(msg) }
+                            failLater(gen, msg)
                         } else if (!ensureOut(opened)) {
                             opened.close()
-                            main.post { if (cmd.gen == gen) fail("O aparelho não abriu a saída de áudio") }
+                            failLater(gen, "O aparelho não abriu a saída de áudio")
                         } else session = opened
                     }
                 }
@@ -765,13 +772,13 @@ object OndaPlayer {
                     s.rate = radio.rate
                     s.status = EngineStatus(true, radio.bits, radio.rate, 2, true, radio.label)
                     if (!ensureOut(s)) {
-                        main.post { if (cmd.gen == gen) fail("O aparelho não abriu a saída de áudio") }
+                        failLater(gen, "O aparelho não abriu a saída de áudio")
                         finished = true
                     }
                     continue
                 }
                 if (r <= 0) {
-                    main.post { if (cmd.gen == gen) fail("A rádio saiu do ar") }
+                    failLater(gen, "A rádio saiu do ar")
                     finished = true
                     continue
                 }
@@ -781,7 +788,7 @@ object OndaPlayer {
                 n = LumeNative.read(s.handle, pcm, s.wide)
             }
             if (n < 0) {
-                main.post { if (cmd.gen == gen) fail("Erro de leitura no motor Lume") }
+                failLater(gen, "Erro de leitura no motor Lume")
                 finished = true
                 continue
             }
@@ -797,7 +804,7 @@ object OndaPlayer {
                 if (opened == null) {
                     eosOut = out.writtenFrames()
                     finished = true
-                    main.post { if (cmd.gen == gen) fail("O motor Lume não conseguiu abrir a próxima faixa") }
+                    failLater(gen, "O motor Lume não conseguiu abrir a próxima faixa")
                     continue
                 }
                 if (opened.rate != s.rate || opened.wide != s.wide) {
@@ -810,7 +817,7 @@ object OndaPlayer {
                     synchronized(marks) { if (cmd.gen == gen) marks.clear() }
                     if (!ensureOut(opened)) {
                         opened.close()
-                        main.post { if (cmd.gen == gen) fail("O aparelho não abriu a saída de áudio") }
+                        failLater(gen, "O aparelho não abriu a saída de áudio")
                         finished = true
                         continue
                     }
@@ -840,13 +847,22 @@ object OndaPlayer {
                 if (cmd.play) out.play() else out.pause()
                 val w = out.write(pcm, off, n - off)
                 if (w < 0) {
-                    main.post { if (cmd.gen == gen) fail("Erro na saída de áudio ($w)") }
+                    failLater(gen, "Erro na saída de áudio ($w)")
                     finished = true
                     break
                 }
                 if (w == 0) LockSupport.parkNanos(8_000_000L) else off += w
             }
         }
+    }
+
+    /**
+     * Erro visto na thread de áudio, mostrado na principal só se a pessoa ainda estiver no mesmo
+     * pedido. [g] vai por valor: o `gen` do laço muda depois, e comparar com ele fazia um pedido
+     * cancelado (troca rápida de rádio) derrubar o seguinte com "Cancelado".
+     */
+    private fun failLater(g: Int, message: String) {
+        main.post { if (cmd.gen == g) fail(message) }
     }
 
     private fun isSilent(data: ByteArray, length: Int, wide: Boolean): Boolean {
