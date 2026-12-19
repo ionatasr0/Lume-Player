@@ -343,12 +343,11 @@ private fun SyncedLyrics(l: Lyrics, isPlaying: Boolean, cfg: LyricsConfig, modif
                 val karaoke = isActive && wordMode && line.words.isNotEmpty()
                 val lineStyle = PlayerType.Title.copy(
                     fontSize = fontSp.sp,
-                    lineHeight = (fontSp * 1.42f).sp,
-                    letterSpacing = (-0.02).em,
+                    lineHeight = (fontSp * 1.34f).sp,
+                    letterSpacing = (-0.01).em,
                     color = color,
-                    fontWeight = FontWeight.Normal,
-                    // Linha atual brilha de leve mesmo sem tempo por palavra.
-                    shadow = if (isActive && cfg.glow && !karaoke && !PlayerInk.retro) Shadow(DarkColors.Text.copy(alpha = 0.35f), Offset.Zero, 18f) else null,
+                    fontWeight = FontWeight.Bold,
+                    shadow = null,
                 )
                 // O verso que está tocando cresce; os outros ficam um pouco menores (a partir da esquerda).
                 val scale by androidx.compose.animation.core.animateFloatAsState(

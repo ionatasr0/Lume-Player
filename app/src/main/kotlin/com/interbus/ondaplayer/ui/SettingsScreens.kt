@@ -268,13 +268,6 @@ fun LyricsSettingsScreen() {
                 cfg.wordByWord,
                 enabled = cfg.synced,
             ) { v -> update { it.copy(wordByWord = v) } }
-            RowDivider()
-            SwitchRow(
-                "Brilho na palavra cantada",
-                "Desligue para economizar bateria",
-                cfg.glow,
-                enabled = cfg.synced && cfg.wordByWord,
-            ) { v -> update { it.copy(glow = v) } }
         }
 
         GroupLabel("Tamanho do texto")
@@ -368,8 +361,7 @@ private fun LyricsPreview(cfg: LyricsConfig, modifier: Modifier = Modifier) {
                 i < 4 -> SpanStyle(color = OndaColors.Text)
                 i == 4 -> SpanStyle(
                     color = OndaColors.AccentOnBg,
-                    shadow = if (cfg.glow) Shadow(OndaColors.Accent.copy(alpha = 0.55f), Offset.Zero, 22f) else null,
-                )
+                                    )
                 else -> SpanStyle(color = OndaColors.Text.copy(alpha = 0.42f))
             }
             withStyle(style) { append(w) }

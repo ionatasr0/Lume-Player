@@ -35,7 +35,7 @@ jobs:
 
       # Bricolage Grotesque, Sora, Shrikhand e Space Mono (licença SIL OFL 1.1), direto do repositório do Google Fonts.
       # Se os arquivos já estiverem em app/src/main/res/font, nada é baixado.
-      - name: Fontes do Lume (Outfit, Dela Gothic One, Bricolage, Sora, Shrikhand e Space Mono)
+      - name: Fontes do Onda (Bricolage, Sora, Shrikhand e Space Mono)
         shell: bash
         run: |
           set -euo pipefail
@@ -46,20 +46,15 @@ jobs:
           get() { [ -s "$2" ] || curl -fsSL --retry 3 -o "$2" "$1"; }
           get "$base/bricolagegrotesque/BricolageGrotesque%5Bopsz%2Cwdth%2Cwght%5D.ttf" "$dir/bricolage_grotesque.ttf"
           get "$base/sora/Sora%5Bwght%5D.ttf" "$dir/sora.ttf"
-          # Lume: Outfit (texto e botões) e Dela Gothic One (títulos e letras).
-          get "$base/outfit/Outfit%5Bwght%5D.ttf" "$dir/outfit.ttf"
-          get "$base/delagothicone/DelaGothicOne-Regular.ttf" "$dir/dela_gothic_one.ttf"
           # Tema Retrô: Shrikhand nos títulos e Space Mono (normal e negrito) no resto.
           get "$base/shrikhand/Shrikhand-Regular.ttf" "$dir/shrikhand.ttf"
           get "$base/spacemono/SpaceMono-Regular.ttf" "$dir/space_mono_regular.ttf"
           get "$base/spacemono/SpaceMono-Bold.ttf" "$dir/space_mono_bold.ttf"
           get "$base/bricolagegrotesque/OFL.txt" "$lic/OFL-BricolageGrotesque.txt"
           get "$base/sora/OFL.txt" "$lic/OFL-Sora.txt"
-          get "$base/outfit/OFL.txt" "$lic/OFL-Outfit.txt"
-          get "$base/delagothicone/OFL.txt" "$lic/OFL-DelaGothicOne.txt"
           get "$base/shrikhand/OFL.txt" "$lic/OFL-Shrikhand.txt"
           get "$base/spacemono/OFL.txt" "$lic/OFL-SpaceMono.txt"
-          for f in "$dir/bricolage_grotesque.ttf" "$dir/sora.ttf" "$dir/outfit.ttf" "$dir/dela_gothic_one.ttf" "$dir/shrikhand.ttf" "$dir/space_mono_regular.ttf" "$dir/space_mono_bold.ttf"; do
+          for f in "$dir/bricolage_grotesque.ttf" "$dir/sora.ttf" "$dir/shrikhand.ttf" "$dir/space_mono_regular.ttf" "$dir/space_mono_bold.ttf"; do
             head -c 4 "$f" | od -An -tx1 | grep -q "00 01 00 00" || { echo "::error title=Fonte inválida::$f"; exit 1; }
           done
           ls -l "$dir"
@@ -117,8 +112,6 @@ jobs:
           get() { [ -s "$2" ] || curl -fsSL --retry 3 -o "$2" "$1"; }
           get "$base/bricolagegrotesque/BricolageGrotesque%5Bopsz%2Cwdth%2Cwght%5D.ttf" "$dir/bricolage_grotesque.ttf"
           get "$base/sora/Sora%5Bwght%5D.ttf" "$dir/sora.ttf"
-          get "$base/outfit/Outfit%5Bwght%5D.ttf" "$dir/outfit.ttf"
-          get "$base/delagothicone/DelaGothicOne-Regular.ttf" "$dir/dela_gothic_one.ttf"
           get "$base/shrikhand/Shrikhand-Regular.ttf" "$dir/shrikhand.ttf"
           get "$base/spacemono/SpaceMono-Regular.ttf" "$dir/space_mono_regular.ttf"
           get "$base/spacemono/SpaceMono-Bold.ttf" "$dir/space_mono_bold.ttf"

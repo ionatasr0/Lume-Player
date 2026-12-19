@@ -42,7 +42,7 @@ import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
 import kotlinx.coroutines.flow.combine
 
-/** Cores de cada tema. O verde de destaque (preenchimentos) é o mesmo em todos. */
+/** Cores de cada tema. O destaque (preenchimentos) é o mesmo em todos. */
 internal class Palette(
     val bg: Color, val surface: Color, val surface2: Color, val surface3: Color,
     val light: Boolean = false,
@@ -51,13 +51,13 @@ internal class Palette(
     val muted: Color = Color(0xFF9C9B94),
     val faint: Color = Color(0xFF6E6D67),
     val line: Color = Color(0x14FFFFFF),
-    /** Verde usado como texto/ícone sobre o fundo (no claro, mais escuro para dar leitura). */
-    val accentOnBg: Color = Color(0xFFC9F27A),
+    /** Destaque usado como texto/ícone sobre o fundo (no claro, mais escuro para dar leitura). */
+    val accentOnBg: Color = Color(0xFFB79CF0),
     /** Cartão flutuante (miniplayer). */
     val float: Color = Color(0xF21C1C1B),
     /** Cor de preenchimento do destaque (botões, chaves, barra de progresso) e o texto sobre ela. */
-    val accent: Color = Color(0xFFC9F27A),
-    val accentInk: Color = Color(0xFF121A04),
+    val accent: Color = Color(0xFFB79CF0),
+    val accentInk: Color = Color(0xFF1B1240),
     /** Tema Retrô: troca as fontes (Shrikhand nos títulos, Space Mono no resto). */
     val retro: Boolean = false,
     /** Temas Glass: superfícies translúcidas, luzes no fundo e a lágrima nas peças em destaque. */
@@ -74,7 +74,7 @@ private val palettes = mapOf(
         bg = Color(0xFFF6F5F0), surface = Color(0xFFFFFFFF), surface2 = Color(0xFFEDECE6), surface3 = Color(0xFFE0DFD8),
         light = true,
         text = Color(0xFF151513), soft = Color(0xFF45443F), muted = Color(0xFF6A6963), faint = Color(0xFF9B9A92),
-        line = Color(0x1A000000), accentOnBg = Color(0xFF4E7F12), float = Color(0xF7FFFFFF),
+        line = Color(0x1A000000), accentOnBg = Color(0xFF5B3FC4), float = Color(0xF7FFFFFF),
     ),
     // Retrô: branco café, espresso no texto e ferrugem no destaque (contraste do texto ≥ 4,5:1 no fundo).
     ThemeChoice.Retro to Palette(
@@ -112,7 +112,7 @@ object OndaLook {
 
 /** Tinta sobre a cor de destaque: escura nas cores claras, branca nas escuras. */
 internal fun accentInkFor(accent: Color): Color =
-    if (accent == Color(ACCENT_DEFAULT)) Color(0xFF121A04)
+    if (accent == Color(ACCENT_DEFAULT)) Color(0xFF1B1240)
     else if (accent.luminance() > 0.35f) Color(0xFF141414) else Color.White
 
 /** Destaque usado como texto ou ícone sobre o fundo: no tema claro escurece para dar leitura. */
@@ -221,7 +221,7 @@ fun androidx.compose.ui.Modifier.lagrima(
             listOf(
                 Color.White.copy(alpha = if (light) 0.95f else 0.45f),
                 Color.White.copy(alpha = if (light) 0.25f else 0.06f),
-                (if (light) Color.Black.copy(alpha = 0.10f) else Color(0xFFC9F27A).copy(alpha = 0.22f)),
+                (if (light) Color.Black.copy(alpha = 0.10f) else Color(0xFFB79CF0).copy(alpha = 0.22f)),
             ),
         )
         val stroke = androidx.compose.ui.graphics.drawscope.Stroke(1.5.dp.toPx())
@@ -275,12 +275,6 @@ private fun sora(w: Int) = Font(
     variationSettings = FontVariation.Settings(FontVariation.weight(w)),
 )
 
-@OptIn(ExperimentalTextApi::class)
-private fun outfit(w: Int) = Font(
-    R.font.outfit, FontWeight(w),
-    variationSettings = FontVariation.Settings(FontVariation.weight(w)),
-)
-
 /** Retrô: títulos em Shrikhand (só tem o peso normal) e o resto em Space Mono. Baixadas pelo CI. */
 val Shrikhand = FontFamily(Font(R.font.shrikhand, FontWeight.Normal))
 val SpaceMono = FontFamily(
@@ -290,12 +284,6 @@ val SpaceMono = FontFamily(
 
 val Inter = FontFamily(inter(400), inter(500), inter(600), inter(700))
 
-/** Fonte nova do Lume: redonda, geométrica e simpática. Nomes, botões, títulos menores e números. */
-val Outfit = FontFamily(outfit(400), outfit(500), outfit(600), outfit(700), outfit(800))
-
-/** Dela Gothic One: grossa e marcante. Títulos e letras (LRC). Só tem um peso. */
-val DelaGothic = FontFamily(Font(R.font.dela_gothic_one, FontWeight.Normal))
-
 /** Títulos: logo, nome das telas, nome da música no player e as letras. Tem um quê torto, de revista. */
 val Bricolage = FontFamily(bricolage(600), bricolage(700), bricolage(800))
 
@@ -303,25 +291,20 @@ val Bricolage = FontFamily(bricolage(600), bricolage(700), bricolage(800))
 val Sora = FontFamily(sora(500), sora(600), sora(700), sora(800))
 
 /**
- * Três fontes, cada uma com um papel (fora do Retrô):
- * Dela Gothic One nos títulos e nas letras, Outfit nos nomes, botões, títulos menores e números, Inter no texto pequeno.
+ * Três fontes, cada uma com um papel:
+ * Bricolage Grotesque nos títulos, Sora nos nomes, botões e números, Inter no texto pequeno.
  */
 class TypeSet internal constructor(c: Palette) {
     // No Retrô: Shrikhand (só tem um peso, sem negrito falso) e Space Mono. Nos demais, como sempre.
-    private val title = if (c.retro) Shrikhand else DelaGothic
-    private val display = if (c.retro) Shrikhand else DelaGothic
-    private val name = if (c.retro) SpaceMono else Outfit
+    private val title = if (c.retro) Shrikhand else Bricolage
+    private val name = if (c.retro) SpaceMono else Sora
     private val small = if (c.retro) SpaceMono else Inter
-    private val titleWeight = FontWeight.Normal // Shrikhand e Dela Gothic só têm um peso
-    private val titleSpacing = if (c.retro) 0.em else (-0.02).em
-    private val k = if (c.retro) 0.84f else 0.86f // Shrikhand é larga: títulos um pouco menores
-    private val synth = FontSynthesis.None
+    private val titleWeight = if (c.retro) FontWeight.Normal else FontWeight.ExtraBold
+    private val titleSpacing = if (c.retro) 0.em else (-0.03).em
+    private val k = if (c.retro) 0.84f else 1f // Shrikhand é larga: títulos um pouco menores
+    private val synth = if (c.retro) FontSynthesis.None else FontSynthesis.All
 
-    val Display = TextStyle(
-        fontFamily = display, fontWeight = titleWeight, fontSynthesis = synth,
-        fontSize = if (c.retro) (36 * k).sp else 26.sp, letterSpacing = if (c.retro) titleSpacing else (-0.01).em,
-        lineHeight = if (c.retro) (40 * k).sp else 33.sp, color = c.text,
-    )
+    val Display = TextStyle(fontFamily = title, fontWeight = titleWeight, fontSynthesis = synth, fontSize = (36 * k).sp, letterSpacing = titleSpacing, lineHeight = (40 * k).sp, color = c.text)
     /** Título de toda página (Faixas, Álbuns, Pastas, Ajustes, Labs…): um tamanho só, mude aqui. */
     val PageTitle = Display
     val Hero = TextStyle(fontFamily = title, fontWeight = titleWeight, fontSynthesis = synth, fontSize = (38 * k).sp, letterSpacing = titleSpacing, lineHeight = (42 * k).sp, color = c.text)

@@ -136,8 +136,6 @@ fun KaraokeLine(
     val feather = with(density) { 14.dp.toPx() }
     val dim = style.copy(color = DarkColors.Text.copy(alpha = 0.40f), shadow = null)
     val bright = style.copy(color = DarkColors.Text, shadow = null)
-    val glowStyle = style.copy(color = DarkColors.Accent, shadow = null)
-    val canBlur = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
     // Retrô: em vez do brilho verde, um marca-texto âmbar que corre por trás da palavra.
     val retro = PlayerInk.retro
     val marker = RetroInk.Amber
@@ -166,19 +164,6 @@ fun KaraokeLine(
                                 cornerRadius = androidx.compose.ui.geometry.CornerRadius(padX * 1.5f),
                             )
                         },
-                    )
-                }
-                // Brilho verde atrás da palavra que está sendo cantada.
-                if (glow && canBlur && !retro) {
-                    Text(
-                        u.text, style = glowStyle,
-                        modifier = Modifier
-                            .graphicsLayer {
-                                val t = clock.value
-                                val on = ((t - u.startMs) / 160f).coerceIn(0f, 1f) * (1f - ((t - u.endMs) / 520f).coerceIn(0f, 1f))
-                                alpha = 0.85f * on
-                            }
-                            .blur(10.dp, BlurredEdgeTreatment.Unbounded),
                     )
                 }
                 Text(u.text, style = dim)

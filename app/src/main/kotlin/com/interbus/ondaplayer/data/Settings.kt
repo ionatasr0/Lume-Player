@@ -258,7 +258,7 @@ object OndaSettings {
         }
         _appearance.value = AppearanceConfig(
             theme = ThemeChoice.fromKey(prefs.getString("look_theme", null)),
-            accent = prefs.getInt("look_accent", ACCENT_DEFAULT),
+            accent = prefs.getInt("look_accent", ACCENT_DEFAULT).let { if (it == ACCENT_OLD_GREEN) ACCENT_DEFAULT else it },
             colecaoView = HomeView.fromKey(prefs.getString("look_colecao", "albuns")).let { if (it == HomeView.Artistas) it else HomeView.Albuns },
             blur = BlurLevel.fromKey(prefs.getString("look_blur", null)),
             animations = prefs.getBoolean("look_anim", true),

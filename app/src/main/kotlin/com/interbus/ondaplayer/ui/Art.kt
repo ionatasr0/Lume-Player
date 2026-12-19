@@ -63,8 +63,9 @@ import kotlin.math.abs
 
 /** Capas: carrega do MediaStore (ou da tag embutida) e guarda em cache (memória e disco). */
 object ArtCache {
-    private val cache = object : LruCache<String, ImageBitmap>(48 * 1024 * 1024) {
-        override fun sizeOf(key: String, value: ImageBitmap): Int = value.width * value.height * 4
+    // Cabem umas 400 miniaturas (RGB_565): voltar do fim da lista ao começo não decodifica tudo de novo.
+    private val cache = object : LruCache<String, ImageBitmap>(96 * 1024 * 1024) {
+        override fun sizeOf(key: String, value: ImageBitmap): Int = value.asAndroidBitmap().allocationByteCount
     }
     private val missing = LruCache<String, Long>(512)
     private val loadLocks = Array(64) { Mutex() }
@@ -426,7 +427,9 @@ private object DiskThumbs {
     fun read(trackId: Long, px: Int): Bitmap? {
         val f = file(trackId, px) ?: return null
         if (!f.isFile) return null
-        val bitmap = runCatching { BitmapFactory.decodeFile(f.path) }.getOrNull()
+        // Capa não tem transparência: RGB_565 ocupa metade da memória e cabe o dobro no cache.
+        val opts = BitmapFactory.Options().apply { inPreferredConfig = Bitmap.Config.RGB_565 }
+        val bitmap = runCatching { BitmapFactory.decodeFile(f.path, opts) }.getOrNull()
         if (bitmap == null) { f.delete(); return null }
         bitmap.prepareToDraw()
         return bitmap
@@ -492,7 +495,7 @@ private val palettes = listOf(
     listOf(Color(0xFF5A2A1C), Color(0xFFF4B36A)),
     listOf(Color(0xFF13262A), Color(0xFF6FB3A8)),
     listOf(Color(0xFF1B1435), Color(0xFFE25C8B)),
-    listOf(Color(0xFF1F2B14), Color(0xFFC9F27A)),
+    listOf(Color(0xFF241A4A), Color(0xFFB79CF0)),
     listOf(Color(0xFF0F1630), Color(0xFF4A7BD8)),
     listOf(Color(0xFF2B0B10), Color(0xFFF06B5B)),
     listOf(Color(0xFF2A2420), Color(0xFFE8D9BC)),

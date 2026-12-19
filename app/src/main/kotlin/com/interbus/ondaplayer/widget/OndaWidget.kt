@@ -276,13 +276,13 @@ object OndaWidgetBridge {
     }
 }
 
-/** Cores do widget: as do tema Retrô (papel café) ou as do Onda normal (preto e verde). */
+/** Cores do widget: as do tema Retrô (papel café) ou as do Lume normal (preto e lilás). */
 internal class WidgetColors(val retro: Boolean) {
     val bg = if (retro) Color(0xFFEFE4D0) else Color(0xFF121212)
     val text = if (retro) Color(0xFF3A2A1F) else Color(0xFFF4F2EC)
     val muted = if (retro) Color(0xFF6B5645) else Color(0xFFA3A39C)
-    val accent = if (retro) Color(0xFFA8431F) else Color(0xFFC8F37A)
-    val ink = if (retro) Color(0xFFEFE4D0) else Color(0xFF121A04)
+    val accent = if (retro) Color(0xFFA8431F) else Color(0xFFB79CF0)
+    val ink = if (retro) Color(0xFFEFE4D0) else Color(0xFF1B1240)
     val lcd = Color(0xFF2C1F17)
     val amber = Color(0xFFF2B84B)
     val surface = if (retro) Color(0xFFE3D3B8) else Color(0xFF1F1F1F)

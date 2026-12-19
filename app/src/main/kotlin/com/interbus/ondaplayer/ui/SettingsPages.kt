@@ -298,7 +298,7 @@ private fun AppearancePage() {
         }
         Note(
             if (cfg.theme == ThemeChoice.Retro) "O Retrô tem as próprias cores (ferrugem e papel café): a cor escolhida vale no Preto e no Claro."
-            else "Botões, chaves, barra de progresso e abas ativas usam essa cor. O verde lodo é o padrão.",
+            else "Botões, chaves, barra de progresso e abas ativas usam essa cor. O lilás é o padrão.",
         )
 
         GroupLabel("Capa no player")
@@ -316,7 +316,7 @@ private fun AppearancePage() {
         }
         Note(
             if (cfg.seekStyle == com.interbus.ondaplayer.data.SeekStyle.Simples) "Simples: um fio fino com uma bolinha no ponto atual, como a barra antiga."
-            else "Ondinha: barrinhas com a forma da própria música, pintadas de verde conforme ela toca. Na primeira vez a música é lida em segundo plano; depois a forma fica guardada.",
+            else "Ondinha: barrinhas com a forma da própria música, pintadas com a cor de destaque conforme ela toca. Na primeira vez a música é lida em segundo plano; depois a forma fica guardada.",
         )
 
         GroupLabel("Blur da capa")
@@ -884,7 +884,7 @@ private fun AboutPage() {
 
         GroupLabel("Licenças")
         SettingsGroup {
-            InfoRow("Dela Gothic One, Outfit, Inter, Bricolage Grotesque, Sora, Shrikhand e Space Mono", "SIL Open Font License 1.1")
+            InfoRow("Bricolage Grotesque, Sora, Inter, Shrikhand e Space Mono", "SIL Open Font License 1.1")
             RowDivider()
             InfoRow("FFmpeg (WMA e APE)", "LGPL 2.1 ou mais nova")
             RowDivider()
