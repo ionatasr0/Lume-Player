@@ -75,7 +75,7 @@ Segundo `app/src/main/cpp/lume/ORIGIN.md`:
 
 Cada etapa em sua própria branch, com build e APK. Se uma etapa quebrar, volta-se uma etapa.
 
-### Etapa 1: MediaCodec fora (`claude/motor-sem-helper-1`) — FEITA, aguardando teste na A14
+### Etapa 1: MediaCodec fora (`claude/motor-sem-helper-1`) — FEITA e testada na A14 (todos os formatos tocam, WMA incluso, sem chiado nem som acelerado)
 
 - Remover o caminho "motor desligado", o renderer com fallback e o `decoderFallback`.
 - O Lume vira o único decodificador. Sem plano B se ele falhar; o erro tem que aparecer claro ao usuário.
