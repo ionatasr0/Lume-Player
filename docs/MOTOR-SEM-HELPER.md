@@ -98,14 +98,21 @@ Cada etapa em sua própria branch, com build e APK. Se uma etapa quebrar, volta-
 - O que testar: posição/barra de progresso, seek, pausar e retomar, trocar de faixa sem estalo, slowed e nightcore, pular silêncios, fone com e sem fio, rolar a biblioteca durante a música (picotar?).
 - Risco: `isStalled` só dispara se nenhum quadro sair em 3 s depois do play. Se uma faixa tocar e parar de repente, é aqui.
 
-### Etapa 3: Media3 fora (`claude/motor-sem-helper-3`)
+### Etapa 3: Media3 fora (`claude/motor-sem-helper-3`) — feita, aguardando teste na A14
 
-- Fila e player próprios, mantendo a API de `Playback` para a UI mudar pouco.
-- Foco de áudio próprio e "pausar ao desconectar o fone" (`ACTION_AUDIO_BECOMING_NOISY`).
-- `MediaSession` da plataforma (`android.media.session`), notificação com botões e controles da tela de bloqueio.
-- Transição entre faixas sem pausa (gapless): é a parte de maior risco.
-- Retomada (`ResumeStore`), ReplayGain, widget, capa da notificação e shuffle reescritos sobre o novo player.
-- Remover as cinco dependências `media3-*` do Gradle e checar o R8 (as regras para `engine.**` e métodos `native` continuam valendo).
+O app não depende mais de nenhuma biblioteca `androidx.media3`. O build compilou de primeira (artefato `Onda-APK-7c5b76d...`).
+
+Como ficou:
+
+- **`engine/PcmOut.kt`**: o único AudioTrack. Escrita sem bloqueio, buffer de ~400 ms, posição pelo carimbo de tempo do sistema (com a cabeça de reprodução como reserva) e nunca para trás.
+- **`engine/FxProcessor.kt`**: os efeitos do Labs agora rodam direto sobre o bloco de PCM do Lume (antes ficavam num sink do Media3). Sem efeito ligado, o áudio passa sem cópia.
+- **`playback/OndaPlayer.kt`**: fila, aleatório, repetição, foco de áudio, "fone desconectado" e wake lock. Uma thread de áudio lê o Lume e escreve na saída. Cada bloco escrito deixa uma *marca* (faixa, quadro, posição da saída); posição, faixa atual e duração saem dessas marcas olhando quantos quadros já tocaram, então a faixa só muda na tela quando a nova começa a soar. A troca entre faixas continua na mesma saída (sem pausa) se a taxa e o formato forem iguais; se mudarem, a saída é refeita depois de a anterior terminar.
+- **`playback/PlaybackService.kt`**: serviço comum em primeiro plano com `MediaSession` da plataforma, notificação MediaStyle (favoritar, anterior, tocar/pausar, próxima, aleatório), EQ/graves do sistema, normalização, fades, timer de dormir e posição salva.
+- **`playback/Playback.kt`**: sem `MediaController`, fala direto com o `OndaPlayer`. Saiu a lógica de "fila esperada", que só existia por causa da latência do controlador.
+- **`playback/ReplayGain.kt`**: lê as tags nos bytes do arquivo (começo e fim), sem biblioteca.
+- **Removidos**: `LumeSource`, `QueueIdentity`, `OndaBitmapLoader`, `OndaFx` (sink), `LumeOutput`, `OndaRenderersFactory`, as cinco dependências `media3-*` e `kotlinx-coroutines-guava`.
+
+O que mudou de comportamento de propósito: o slowed/nightcore agora muda a velocidade do próprio AudioTrack e não obriga mais a baixar o áudio de alta resolução para 16 bits.
 
 ### Resultado da etapa 1
 
