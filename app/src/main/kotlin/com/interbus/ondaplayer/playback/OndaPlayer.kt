@@ -735,7 +735,7 @@ object OndaPlayer {
                 if (cmd.play) out.play() else out.pause()
                 val w = out.write(pcm, off, n - off)
                 if (w < 0) {
-                    main.post { if (cmd.gen == gen) fail("Erro na saída de áudio") }
+                    main.post { if (cmd.gen == gen) fail("Erro na saída de áudio ($w)") }
                     finished = true
                     break
                 }

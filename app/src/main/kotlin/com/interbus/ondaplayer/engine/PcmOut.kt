@@ -15,6 +15,8 @@ import android.media.PlaybackParams
  */
 internal class PcmOut(private val sessionId: Int) {
     private var track: AudioTrack? = null
+    private var wrapped: java.nio.ByteBuffer? = null
+    private var wrappedFor: ByteArray? = null
     private var rate = 0
     private var wide = false
     private var frameSize = 4
@@ -104,7 +106,11 @@ internal class PcmOut(private val sessionId: Int) {
     /** Escreve sem travar: devolve quantos bytes entraram (0 se cheio ou pausado) ou um erro negativo. */
     fun write(data: ByteArray, offset: Int, length: Int): Int {
         val t = synchronized(this) { track } ?: return -1
-        val n = t.write(data, offset, length, AudioTrack.WRITE_NON_BLOCKING)
+        // Por ByteBuffer: a escrita por byte[] é recusada pelo AudioTrack quando a saída é float.
+        if (wrappedFor !== data) { wrapped = java.nio.ByteBuffer.wrap(data); wrappedFor = data }
+        val buf = wrapped!!
+        buf.limit(offset + length).position(offset)
+        val n = t.write(buf, length, AudioTrack.WRITE_NON_BLOCKING)
         if (n > 0) synchronized(this) { writtenBytes += n }
         return n
     }
