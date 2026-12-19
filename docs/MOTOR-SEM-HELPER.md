@@ -1,0 +1,138 @@
+# Motor sem helper: guia da operação
+
+Guia de trabalho para deixar o motor do Onda (Lume) sem nenhuma ajuda externa.
+Escrito antes de começar a mexer, para qualquer pessoa (ou Claude) retomar do ponto certo.
+
+## 1. O pedido
+
+Pedido do Jonatas, nas palavras dele:
+
+> o motor tem que ser o mais recente sem FFmpeg, e sem um "helper". Eu sei que é perigoso, mas a gente tem que deixar o motor sem ajuda nenhuma, assim dá pra entender bem como está funcionando e a segurança do motor.
+
+Decisões confirmadas:
+
+- **"Helper" = MediaCodec e Media3.** Os dois saem. O Lume decodifica e toca tudo sozinho.
+- **Base = branch mais nova do motor**, `codex/onda-rotas-exclusivas` (já sem FFmpeg).
+- O risco foi explicado e aceito: ao tirar as redes de segurança, qualquer falha do Lume vira falha do app, sem plano B.
+
+## 2. Regras de trabalho
+
+- Nunca trabalhar na `main`. Tudo em branches separadas.
+- Uma etapa por branch, cada uma com build e APK para testar na Galaxy A14 (4 GB de RAM, barra de 3 botões).
+- Sem compilador local (não há Android SDK/NDK no ambiente do Claude): a verificação é o build do GitHub Actions. Passar no build não prova que toca; quem prova é o teste no aparelho.
+- Não desligar verificação TLS; no GitHub usar a API REST (`gh api`), não GraphQL.
+- O app precisa continuar fluido em aparelho fraco. Nada de thread extra de reprodução sem motivo.
+
+## 3. Estado atual
+
+Branch `claude/alisa-pelo-motor` (commit `db6adaf`), build verde (APK, teste do motor, verificação).
+
+Contém:
+
+- Motor do commit `7247291` (Lume + MediaCodec isolados, **FFmpeg removido**).
+- Operação Alisa Pelo: R8 ligado, cache de capas em disco, capa da pasta decodificada uma vez, threads de capa em prioridade baixa.
+- Títulos de página num tamanho só (`OndaType.PageTitle`) e Início com logo + "Faixas".
+- Mini player que não cobre o fim das páginas nem o botão de confirmar da playlist (`LocalDockSpace`, `LocalBottomSpace`).
+- Player expandido e fila seguram os toques (`consumeTouches`).
+- Workflow `build-alisa-pelo.yml`, que confere no APK que não há `libavcodec`, `libavutil`, `libavformat`, `libswresample` nem `libondawma`.
+
+Ainda **usa** MediaCodec e Media3. Nada disso foi testado no aparelho.
+
+## 4. Mapa do que depende de helper
+
+### Media3 (12 arquivos)
+
+| Arquivo | Papel |
+|---|---|
+| `playback/PlaybackService.kt` (584 linhas) | Cria o `ExoPlayer`, a `MediaSession`, foco de áudio, "pausar ao desconectar", botões, retomada, efeitos, volume, normalização |
+| `playback/Playback.kt` (384) | Fachada da UI. Fala com o serviço por `MediaController`; fila, shuffle, `NowPlaying`, reordenar, remover |
+| `playback/LumeSource.kt` (175) | Fonte de dados que abre o descritor local para o Lume |
+| `playback/ReplayGain.kt`, `ResumeStore.kt`, `QueueIdentity.kt`, `OndaBitmapLoader.kt` | Ganho, retomada, identidade dos itens da fila, capa da notificação |
+| `engine/OndaEngine.kt` (95), `engine/OndaFx.kt` (218) | `OndaRenderersFactory`, `OndaFxSink` em volta do `DefaultAudioSink` |
+| `widget/OndaWidget.kt` (725), `ui/PlayerScreen.kt` (806), `ui/QueueScreen.kt` (223) | Leem estado e comandam o player |
+
+Dependências no Gradle: `media3-exoplayer`, `media3-inspector`, `media3-session`, `media3-common`, `media3-extractor` (versão 1.11.1).
+
+### MediaCodec
+
+Só em `engine/OndaEngine.kt` (caminho "motor desligado" e `MediaCodecAudioRenderer` com `decoderFallback`) e em `data/Waveforms.kt`.
+
+## 5. O que o Lume já tem
+
+Decodificadores nativos (C++): AAC, ALAC, APE, ASF/WMA (inclui WMA Lossless), FLAC, MP3, Ogg (Vorbis e Opus), demuxer MP4 e WAV.
+
+Segundo `app/src/main/cpp/lume/ORIGIN.md`:
+
+- `LumeSource` abre o descritor local; `OndaBridge` chama o modo síncrono de `pm::Engine`.
+- Cada fonte tem decodificador, ring buffer e posição próprios; a taxa de saída segue a fonte.
+- Sem segunda thread de reprodução, sem fades, sem AAudio/OpenSL ES.
+- O Onda controla efeitos e volume na saída.
+- O cabeçalho WAV existe só na memória.
+- **Bit-perfect não está provado.**
+- Limites conhecidos: duração de WMA pode diferir por ms; seek em WMA Lossless pode varrer desde o começo.
+
+## 6. Plano em três etapas
+
+Cada etapa em sua própria branch, com build e APK. Se uma etapa quebrar, volta-se uma etapa.
+
+### Etapa 1: MediaCodec fora (`claude/motor-sem-helper-1`)
+
+- Remover o caminho "motor desligado", o renderer com fallback e o `decoderFallback`.
+- O Lume vira o único decodificador. Sem plano B se ele falhar; o erro tem que aparecer claro ao usuário.
+- Ajustar o botão do Labs, que deixa de ter "ligar/desligar motor" com o sentido antigo.
+- Trocar o uso de MediaCodec em `Waveforms.kt` (decodificar pelo Lume ou ler picos de outra forma).
+- Atualizar `ORIGIN.md`: rotas e propriedades de segurança.
+
+### Etapa 2: saída de áudio própria (`claude/motor-sem-helper-2`)
+
+- O Lume escreve direto num `AudioTrack`, com o `OndaFxSink` e o volume do Onda no meio.
+- O relógio de posição passa a ser do motor.
+- Manter a taxa de saída seguindo a fonte e a troca de dispositivo de saída.
+
+### Etapa 3: Media3 fora (`claude/motor-sem-helper-3`)
+
+- Fila e player próprios, mantendo a API de `Playback` para a UI mudar pouco.
+- Foco de áudio próprio e "pausar ao desconectar o fone" (`ACTION_AUDIO_BECOMING_NOISY`).
+- `MediaSession` da plataforma (`android.media.session`), notificação com botões e controles da tela de bloqueio.
+- Transição entre faixas sem pausa (gapless): é a parte de maior risco.
+- Retomada (`ResumeStore`), ReplayGain, widget, capa da notificação e shuffle reescritos sobre o novo player.
+- Remover as cinco dependências `media3-*` do Gradle e checar o R8 (as regras para `engine.**` e métodos `native` continuam valendo).
+
+## 7. Checklist de validação na A14
+
+Do `ORIGIN.md`:
+
+- [ ] WMA Lossless estéreo 16-bit
+- [ ] Álbum FLAC contínuo
+- [ ] Voltar e avançar faixa com letra aberta
+- [ ] Fila (adicionar, tocar a seguir, remover, reordenar)
+- [ ] Controles da tela de bloqueio
+- [ ] Troca de saída (fone com e sem fio, alto-falante)
+- [ ] Ajustes do Labs
+
+Adicionais desta operação:
+
+- [ ] Todos os formatos: MP3, AAC/M4A, FLAC, Ogg Vorbis, Opus, WAV, ALAC, APE, WMA
+- [ ] Gapless entre faixas do mesmo álbum
+- [ ] Foco de áudio: chamada, outro app, notificação
+- [ ] Desconectar o fone pausa
+- [ ] Matar o app e reabrir retoma de onde parou
+- [ ] Shuffle e repetir
+- [ ] Widget
+- [ ] Rolagem da biblioteca continua fluida durante a reprodução
+- [ ] Uso de RAM e bateria aceitáveis em 4 GB
+
+## 8. Riscos
+
+- Gapless e transições: o ExoPlayer faz isso hoje; reescrever é onde mais se erra.
+- Sem o fallback do MediaCodec, um arquivo que o Lume não abrir simplesmente não toca.
+- Sessão e notificação: erro aqui some o controle da tela de bloqueio e pode derrubar o serviço em primeiro plano.
+- R8: classe ou método chamado por JNI que seja renomeado quebra o motor só no release.
+- Nenhuma etapa é verificada localmente; build verde não é prova de áudio funcionando.
+
+## 9. Referências
+
+- Engine: `app/src/main/cpp/lume/ORIGIN.md`
+- Commits do motor: `ba77246`, `7247291` (branch `codex/onda-rotas-exclusivas`)
+- Release anterior: `codex/release-onda-548`
+- Workflow de build desta operação: `.github/workflows/build-alisa-pelo.yml`
