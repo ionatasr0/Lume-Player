@@ -287,13 +287,18 @@ object Playback {
     /**
      * Toca agora a música que está na posição [pos] de "A seguir" (arrastada até "Tocando agora").
      * O resto da fila fica como estava. Com o aleatório desligado, ela vira a próxima e pula para
-     * ela; ligado, salta direto para ela.
+     * ela; ligado, ela passa na frente na ordem sorteada e as demais seguem depois, sem perder nenhuma.
      */
     fun playUpcomingNow(pos: Int) {
         val c = controller ?: return
         val list = now?.upcoming ?: return
         val target = list.getOrNull(pos) ?: return
-        if (c.shuffleModeEnabled || pos == 0) {
+        if (c.shuffleModeEnabled) {
+            // Só saltar deixaria as que vinham antes dela na ordem sorteada para trás, como se já
+            // tivessem tocado. A escolhida passa na frente e o resto segue na mesma ordem.
+            if (pos > 0) PlaybackService.setUpcomingShuffleOrder(listOf(target) + list.filter { it != target })
+            c.seekToDefaultPosition(target)
+        } else if (pos == 0) {
             c.seekToDefaultPosition(target)
         } else {
             val next = list.first()
