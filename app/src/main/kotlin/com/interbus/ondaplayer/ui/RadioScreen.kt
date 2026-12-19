@@ -137,7 +137,7 @@ private val sections = listOf("home" to "Início", "states" to "Estados", "count
 @Composable
 fun RadioScreen() {
     val network by OndaSettings.network.collectAsState()
-    val stack = rememberSaveable(saver = listSaver(save = { it.toList() }, restore = { mutableStateListOf<String>().apply { addAll(it) } })) {
+    val stack = rememberSaveable(saver = listSaver<androidx.compose.runtime.snapshots.SnapshotStateList<String>, String>(save = { it.toList() }, restore = { mutableStateListOf<String>().apply { addAll(it) } })) {
         mutableStateListOf("home")
     }
     val top = stack.last()
