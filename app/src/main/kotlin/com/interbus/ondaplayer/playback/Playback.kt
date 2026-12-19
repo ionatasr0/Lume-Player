@@ -18,6 +18,7 @@ import androidx.media3.session.SessionToken
 import com.google.common.util.concurrent.ListenableFuture
 import com.interbus.ondaplayer.data.OndaSettings
 import com.interbus.ondaplayer.data.Track
+import com.interbus.ondaplayer.radio.RadioStation
 
 data class NowPlaying(
     val id: Long?,
@@ -32,7 +33,11 @@ data class NowPlaying(
     val index: Int,
     /** Índices da fila na ordem em que vão tocar depois da atual (respeita o aleatório). */
     val upcoming: List<Int>,
-)
+    /** Id da emissora quando o que toca é uma rádio ao vivo; null para música do aparelho. */
+    val radioId: String? = null,
+) {
+    val isRadio: Boolean get() = radioId != null
+}
 
 data class QueueEntry(val id: Long?, val title: String, val artist: String, val albumId: Long, val key: String = "track:$id")
 
@@ -70,7 +75,9 @@ object Playback {
                     if (events.containsAny(Player.EVENT_POSITION_DISCONTINUITY, Player.EVENT_PLAYBACK_PARAMETERS_CHANGED)) {
                         positionRevision++
                     }
-                    if (events.containsAny(
+                    val liveRadio = events.contains(Player.EVENT_MEDIA_METADATA_CHANGED) &&
+                        player.currentMediaItem?.mediaId?.startsWith(RADIO_PREFIX) == true
+                    if (liveRadio || events.containsAny(
                             Player.EVENT_TIMELINE_CHANGED, Player.EVENT_MEDIA_ITEM_TRANSITION,
                             Player.EVENT_POSITION_DISCONTINUITY, Player.EVENT_PLAYBACK_STATE_CHANGED,
                             Player.EVENT_IS_PLAYING_CHANGED, Player.EVENT_PLAY_WHEN_READY_CHANGED,
@@ -175,10 +182,16 @@ object Playback {
                 }
             }
         }
+        val radioId = item?.mediaId?.takeIf { it.startsWith(RADIO_PREFIX) }?.removePrefix(RADIO_PREFIX)
+        // Rádio: o nome da emissora é o título até a emissora informar a música (ICY); aí a música
+        // vira o título e a emissora passa para a linha de baixo.
+        val stationName = md?.title?.toString().orEmpty()
+        val liveTitle = if (radioId != null) c.mediaMetadata.title?.toString()?.trim().orEmpty() else ""
+        val songOnAir = liveTitle.isNotEmpty() && !liveTitle.equals(stationName, ignoreCase = true)
         now = NowPlaying(
             id = item?.mediaId?.toLongOrNull(),
-            title = md?.title?.toString().orEmpty(),
-            artist = md?.artist?.toString().orEmpty(),
+            title = if (songOnAir) liveTitle else stationName,
+            artist = if (radioId != null) (if (songOnAir) stationName else md?.artist?.toString().orEmpty()) else md?.artist?.toString().orEmpty(),
             albumId = md?.extras?.getLong(EXTRA_ALBUM) ?: 0L,
             isPlaying = c.isPlaying || (c.playWhenReady && c.playbackState == Player.STATE_BUFFERING),
             durationMs = c.duration.coerceAtLeast(0L),
@@ -187,6 +200,7 @@ object Playback {
             queue = queue,
             index = c.currentMediaItemIndex,
             upcoming = settledUpcoming(queue, c.currentMediaItemIndex, upcoming),
+            radioId = radioId,
         )
     }
 
@@ -207,6 +221,18 @@ object Playback {
         c.prepare()
         c.play()
         if (shuffle) c.shuffleModeEnabled = true
+    }
+
+    /** Toca uma emissora ao vivo no lugar da fila. Só com Ajustes › Rede e privacidade ligado. */
+    fun playStation(station: RadioStation) {
+        val c = controller ?: return
+        if (!OndaSettings.network.value) return
+        origin = "Rádio"
+        c.shuffleModeEnabled = false
+        c.repeatMode = Player.REPEAT_MODE_OFF
+        c.setMediaItem(station.toMediaItem())
+        c.prepare()
+        c.play()
     }
 
     fun playNext(track: Track) {
@@ -362,6 +388,9 @@ object Playback {
 
     const val EXTRA_ALBUM = "onda.albumId"
 
+    /** Os itens de rádio têm mediaId "radio:<id da emissora>"; o das músicas é só o número. */
+    const val RADIO_PREFIX = "radio:"
+
     /** Pedido vindo do sistema ("tocar música", assistente): "" toca tudo no aleatório. */
     var pendingSearch: String? by mutableStateOf(null)
 
@@ -379,6 +408,20 @@ fun Track.toMediaItem(): MediaItem = QueueIdentity.withKey(MediaItem.Builder()
             .setAlbumTitle(album)
             .setArtworkUri(uri) // a capa sai do próprio arquivo (ver OndaBitmapLoader)
             .setExtras(Bundle().apply { putLong(Playback.EXTRA_ALBUM, albumId) })
+            .build(),
+    )
+    .build())
+
+fun RadioStation.toMediaItem(): MediaItem = QueueIdentity.withKey(MediaItem.Builder()
+    .setMediaId(Playback.RADIO_PREFIX + id)
+    .setUri(url)
+    .setLiveConfiguration(MediaItem.LiveConfiguration.Builder().build())
+    .setMediaMetadata(
+        MediaMetadata.Builder()
+            .setTitle(name)
+            .setArtist(listOf("Rádio", state.ifBlank { country }).filter { it.isNotBlank() }.joinToString(" · "))
+            .setIsPlayable(true)
+            .setExtras(Bundle().apply { putLong(Playback.EXTRA_ALBUM, 0L) })
             .build(),
     )
     .build())
