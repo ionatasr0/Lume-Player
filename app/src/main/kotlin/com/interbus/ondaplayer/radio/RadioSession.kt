@@ -252,7 +252,6 @@ class RadioSession(
 
     private fun createCodec(cfg: CodecConfig): MediaCodec {
         fun format(float: Boolean) = MediaFormat.createAudioFormat(cfg.mime, cfg.sampleRate, cfg.channels).apply {
-            if (cfg.adts) setInteger(MediaFormat.KEY_IS_ADTS, 1)
             cfg.csd.forEachIndexed { k, bytes -> setByteBuffer("csd-$k", ByteBuffer.wrap(bytes)) }
             // Pede float: o FLAC de 24 bits chega inteiro. Quem não aceita devolve 16 bits e tudo bem.
             if (float) setInteger(MediaFormat.KEY_PCM_ENCODING, AudioFormat.ENCODING_PCM_FLOAT)

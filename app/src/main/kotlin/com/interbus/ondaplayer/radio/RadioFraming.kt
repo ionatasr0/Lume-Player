@@ -228,18 +228,27 @@ internal class AdtsDemuxer(private val feed: ByteFeed) : Demuxer {
             if (feed.fill(len + 2)) {
                 if (feed.at(len) != 0xFF || feed.at(len + 1) and 0xF6 != 0xF0) { feed.skip(1); continue }
             } else if (!feed.fill(len)) return null
+            val profile = (feed.at(2) shr 6) + 1
             val rateIdx = feed.at(2) shr 2 and 15
             val ch = (feed.at(2) and 1 shl 2) or (feed.at(3) shr 6)
             val rate = RATES[rateIdx]
             val channels = if (ch == 0) 2 else ch
+            val header = if (feed.at(1) and 1 == 0) 9 else 7   // 9 com CRC
             val c = config
             if (c == null || c.sampleRate != rate || c.channels != channels) {
-                // O AAC+ (SBR/PS) é implícito: o ADTS anuncia metade da taxa e o decodificador do
-                // Android dobra a taxa ao achar o SBR. O selo é corrigido quando sai o primeiro som.
-                config = CodecConfig("audio/mp4a-latm", rate, channels, adts = true, label = "AAC")
+                // Como o Media3 faz: tira o cabeçalho ADTS e entrega o AudioSpecificConfig (csd-0)
+                // com os quadros crus. O "is-adts" do MediaCodec não funciona em todo aparelho.
+                // O AAC+ (SBR/PS) é implícito: o ADTS anuncia metade da taxa e o decodificador
+                // dobra ao achar o SBR. O selo é corrigido quando sai o primeiro som.
+                val asc = byteArrayOf(
+                    ((profile shl 3) or (rateIdx shr 1)).toByte(),
+                    (((rateIdx and 1) shl 7) or (ch shl 3)).toByte(),
+                )
+                config = CodecConfig("audio/mp4a-latm", rate, channels, csd = listOf(asc), adts = true, label = "AAC")
                 return Demuxed.Config(config!!)
             }
-            return Demuxed.Frame(feed.take(len))
+            feed.skip(header)
+            return Demuxed.Frame(feed.take(len - header))
         }
     }
 
@@ -253,7 +262,8 @@ internal class AdtsDemuxer(private val feed: ByteFeed) : Demuxer {
             val rateIdx = feed.at(i + 2) shr 2 and 15
             if (rateIdx >= 13) return 0
             val len = (feed.at(i + 3) and 3 shl 11) or (feed.at(i + 4) shl 3) or (feed.at(i + 5) shr 5)
-            return if (len >= 7) len else 0
+            val header = if (feed.at(i + 1) and 1 == 0) 9 else 7
+            return if (len > header) len else 0
         }
     }
 }
