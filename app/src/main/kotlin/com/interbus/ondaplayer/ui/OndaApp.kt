@@ -251,7 +251,6 @@ fun OndaApp(onRequestPermission: () -> Unit) {
                                         OndaTab.Pastas -> FoldersScreen(lib, user)
                                         OndaTab.Playlists -> PlaylistsScreen(lib, user)
                                         OndaTab.Labs -> LabsScreen(asTab = true)
-                                        OndaTab.Radio -> RadioScreen()
                                         OndaTab.Albuns -> LibraryGridScreen(lib, com.interbus.ondaplayer.data.HomeView.Albuns)
                                         OndaTab.Artistas -> LibraryGridScreen(lib, com.interbus.ondaplayer.data.HomeView.Artistas)
                                     }
@@ -270,6 +269,7 @@ fun OndaApp(onRequestPermission: () -> Unit) {
                                 Route.LyricsSettings -> LyricsSettingsScreen()
                                 is Route.SettingsPage -> SettingsPageScreen(key.page)
                                 Route.Search -> SearchScreen(lib)
+                                Route.Radio -> RadioScreen()
                             }
                         }
                     }

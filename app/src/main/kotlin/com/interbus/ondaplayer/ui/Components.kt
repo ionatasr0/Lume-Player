@@ -65,6 +65,8 @@ sealed interface Route {
     data object LyricsSettings : Route
     data class SettingsPage(val page: SettingsPageId) : Route
     data object Search : Route
+    /** Rádios ao vivo (FM e web), aberta por um botão na Início. */
+    data object Radio : Route
 }
 
 /** As categorias de Ajustes (além de Letras, que tem rota própria). */

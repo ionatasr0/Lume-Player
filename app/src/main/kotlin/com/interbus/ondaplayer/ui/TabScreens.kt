@@ -139,6 +139,8 @@ fun HomeScreen(lib: Library, user: UserData) {
                     LogoMark(Modifier.clip(RoundedCornerShape(12.dp)).combinedClickable(onClick = {}, onLongClick = { nav.open(Route.Labs) }, onLongClickLabel = "Abrir o Audio Lab"))
                     Spacer(Modifier.weight(1f))
                     // A pesquisa fica só no botão de baixo, ao lado da barra (mais perto do dedão).
+                    CircleButton(OndaIcons.Radio, "Rádio", { nav.open(Route.Radio) })
+                    Spacer(Modifier.size(8.dp))
                     CircleButton(OndaIcons.Sliders, "Ajustes", { nav.open(Route.Settings) })
                 }
                 if (look.welcome && look.name.isNotBlank()) {

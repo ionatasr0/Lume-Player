@@ -77,7 +77,6 @@ fun OndaTab.icon(): ImageVector = when (this) {
     OndaTab.Pastas -> OndaIcons.Folder
     OndaTab.Playlists -> OndaIcons.Playlist
     OndaTab.Labs -> OndaIcons.Flask
-    OndaTab.Radio -> OndaIcons.Radio
     OndaTab.Albuns -> OndaIcons.Disc
     OndaTab.Artistas -> OndaIcons.Person
 }
@@ -298,7 +297,7 @@ fun MiniPlayer(modifier: Modifier = Modifier, subtitle: String? = null) {
                 { Playback.toggle() },
                 background = OndaColors.Text, tint = OndaColors.Bg, border = false, iconSize = 18.dp,
             )
-            CircleButton(OndaIcons.Next, "Próxima", { Playback.next() }, background = Color.Transparent, border = false)
+            CircleButton(OndaIcons.Next, "Próxima", { if (now.isRadio) Playback.stepStation(1) else Playback.next() }, background = Color.Transparent, border = false)
         }
     }
 }
