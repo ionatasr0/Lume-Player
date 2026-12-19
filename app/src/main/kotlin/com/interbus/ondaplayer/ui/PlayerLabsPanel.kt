@@ -39,7 +39,7 @@ import com.interbus.ondaplayer.data.OndaSettings
 import kotlin.math.roundToInt
 
 /**
- * Onda Labs dentro do player: as chaves mais usadas ficam aqui, sem abrir outra página.
+ * Lume Labs dentro do player: as chaves mais usadas ficam aqui, sem abrir outra página.
  * O equalizador de 32 bandas e o resto continuam na tela completa ("Abrir completo").
  */
 @Composable

@@ -346,7 +346,7 @@ private fun SyncedLyrics(l: Lyrics, isPlaying: Boolean, cfg: LyricsConfig, modif
                     lineHeight = (fontSp * 1.42f).sp,
                     letterSpacing = (-0.02).em,
                     color = color,
-                    fontWeight = FontWeight.SemiBold,
+                    fontWeight = FontWeight.Normal,
                     // Linha atual brilha de leve mesmo sem tempo por palavra.
                     shadow = if (isActive && cfg.glow && !karaoke && !PlayerInk.retro) Shadow(DarkColors.Text.copy(alpha = 0.35f), Offset.Zero, 18f) else null,
                 )

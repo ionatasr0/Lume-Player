@@ -77,7 +77,7 @@ enum class SettingsPageId(val title: String) {
     AudioLab("Audio Lab"),
     Library("Pastas e biblioteca"),
     Privacy("Rede e privacidade"),
-    Vault("Onda Vault"),
+    Vault("Lume Vault"),
     Performance("Bateria e desempenho"),
     Backup("Backup"),
     About("Sobre"),

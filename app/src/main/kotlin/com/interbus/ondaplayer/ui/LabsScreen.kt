@@ -85,7 +85,7 @@ fun LabsScreen(asTab: Boolean = false) {
             // Como aba da barra não há para onde voltar: fica só o rótulo.
             if (asTab) Text("Seu jeito de ouvir", style = OndaType.Small, modifier = Modifier.padding(start = 20.dp, top = 22.dp))
             else BackHeader("Seu jeito de ouvir", nav.back)
-            Text("Onda Labs", style = OndaType.PageTitle, maxLines = 1, modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 14.dp))
+            Text("Lume Labs", style = OndaType.PageTitle, maxLines = 1, modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 14.dp))
 
             ActiveSummary(cfg)
 
@@ -488,7 +488,7 @@ private fun PlaybackSection(cfg: LabsConfig) {
     }
 
     val engine by com.interbus.ondaplayer.engine.OndaEngine.status.collectAsState()
-    LabCard("Motor Onda", "O Lume decodifica tudo sozinho. Não há outro decodificador de reserva.") {
+    LabCard("Motor Lume", "O Lume decodifica tudo sozinho. Não há outro decodificador de reserva.") {
         if (engine.active) {
             Text(
                 "Lume · ${engine.codec}${if (engine.bitsPerSample > 0) " · ${engine.bitsPerSample} bits" else ""} · ${engine.sampleRate} Hz · ${engine.channels} canais · ${if (engine.floatOutput) "float 32" else "PCM 16"}",

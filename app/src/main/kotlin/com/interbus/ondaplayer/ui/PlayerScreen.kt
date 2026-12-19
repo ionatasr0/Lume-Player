@@ -104,7 +104,7 @@ fun PlayerScreen(lib: Library?, open: Boolean = true, onClose: () -> Unit, onOpe
     val classicCover = look.playerCover == com.interbus.ondaplayer.data.PlayerCoverStyle.Classica
     // Só sobraram duas capas: Clássica e Mini imersiva (padrão).
     val miniCover = !classicCover
-    // 0 = Player, 1 = Letras, 2 = Labs (chaves do Onda Labs dentro do próprio player).
+    // 0 = Player, 1 = Letras, 2 = Labs (chaves do Lume Labs dentro do próprio player).
     var pane by rememberSaveable { mutableStateOf(0) }
     val nav = LocalNav.current
     // Fechar arrastando: a tela cola no dedo (sem animação enquanto arrasta). Ao soltar, ou ela

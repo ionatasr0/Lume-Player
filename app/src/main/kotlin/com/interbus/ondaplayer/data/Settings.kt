@@ -40,7 +40,7 @@ data class TabsConfig(
         visible.toMutableList().apply { add(indexOf(OndaTab.Inicio) + 1, OndaTab.Colecao) }
 }
 
-/** Ajustes do Onda Labs. As 10 bandas de referência são convertidas para as bandas do aparelho. */
+/** Ajustes Lume Labs. As 10 bandas de referência são convertidas para as bandas do aparelho. */
 data class LabsConfig(
     val eqEnabled: Boolean = true,
     val preset: String = "Plano",
@@ -223,7 +223,7 @@ object OndaSettings {
     private val _lightMode = MutableStateFlow(LightMode.Auto)
     val lightMode: StateFlow<LightMode> = _lightMode
 
-    /** Onda Vault trancado. Não é salvo: tranca de novo quando o app sai da tela. */
+    /** Lume Vault trancado. Não é salvo: tranca de novo quando o app sai da tela. */
     private val _vaultLocked = MutableStateFlow(true)
     val vaultLocked: StateFlow<Boolean> = _vaultLocked
 

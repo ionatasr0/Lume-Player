@@ -18,7 +18,7 @@ enum class ThemeChoice(val key: String, val label: String) {
     }
 }
 
-/** Cores de destaque escolhíveis (Preto e Claro). A primeira é o verde lodo do Onda, o padrão. */
+/** Cores de destaque escolhíveis (Preto e Claro). A primeira é o verde lodo do Lume, o padrão. */
 val ACCENT_CHOICES: List<Int> = listOf(
     0xFFC9F27A, 0xFFE8734A, 0xFF6FB3D9, 0xFFF08BB5, 0xFFB79CF0, 0xFFF2D04A, 0xFFE05A5A,
 ).map { it.toInt() }
@@ -153,7 +153,7 @@ data class LibraryConfig(
     /** Mostra os áudios e mensagens de voz do WhatsApp. */
     val whatsapp: Boolean = false,
     val ignored: Set<String> = emptySet(),
-    /** Onda Vault: pastas que só aparecem depois de desbloquear. */
+    /** Lume Vault: pastas que só aparecem depois de desbloquear. */
     val vault: Set<String> = emptySet(),
     /** Esconde cópias repetidas da mesma música, deixando a de melhor qualidade. Nada é apagado. */
     val hideDuplicates: Boolean = false,

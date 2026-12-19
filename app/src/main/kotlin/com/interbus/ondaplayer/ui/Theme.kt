@@ -281,12 +281,6 @@ private fun outfit(w: Int) = Font(
     variationSettings = FontVariation.Settings(FontVariation.weight(w)),
 )
 
-@OptIn(ExperimentalTextApi::class)
-private fun unbounded(w: Int) = Font(
-    R.font.unbounded, FontWeight(w),
-    variationSettings = FontVariation.Settings(FontVariation.weight(w)),
-)
-
 /** Retrô: títulos em Shrikhand (só tem o peso normal) e o resto em Space Mono. Baixadas pelo CI. */
 val Shrikhand = FontFamily(Font(R.font.shrikhand, FontWeight.Normal))
 val SpaceMono = FontFamily(
@@ -299,8 +293,8 @@ val Inter = FontFamily(inter(400), inter(500), inter(600), inter(700))
 /** Fonte nova do Lume: redonda, geométrica e simpática. Nomes, botões, títulos menores e números. */
 val Outfit = FontFamily(outfit(400), outfit(500), outfit(600), outfit(700), outfit(800))
 
-/** Só nos títulos de página: larga e cheia de personalidade, combina com o "lume.". */
-val Unbounded = FontFamily(unbounded(600), unbounded(700), unbounded(800))
+/** Dela Gothic One: grossa e marcante. Títulos e letras (LRC). Só tem um peso. */
+val DelaGothic = FontFamily(Font(R.font.dela_gothic_one, FontWeight.Normal))
 
 /** Títulos: logo, nome das telas, nome da música no player e as letras. Tem um quê torto, de revista. */
 val Bricolage = FontFamily(bricolage(600), bricolage(700), bricolage(800))
@@ -310,21 +304,21 @@ val Sora = FontFamily(sora(500), sora(600), sora(700), sora(800))
 
 /**
  * Três fontes, cada uma com um papel (fora do Retrô):
- * Unbounded nos títulos de página, Outfit nos nomes, botões, títulos menores e números, Inter no texto pequeno.
+ * Dela Gothic One nos títulos e nas letras, Outfit nos nomes, botões, títulos menores e números, Inter no texto pequeno.
  */
 class TypeSet internal constructor(c: Palette) {
     // No Retrô: Shrikhand (só tem um peso, sem negrito falso) e Space Mono. Nos demais, como sempre.
-    private val title = if (c.retro) Shrikhand else Unbounded
-    private val display = if (c.retro) Shrikhand else Unbounded
+    private val title = if (c.retro) Shrikhand else DelaGothic
+    private val display = if (c.retro) Shrikhand else DelaGothic
     private val name = if (c.retro) SpaceMono else Outfit
     private val small = if (c.retro) SpaceMono else Inter
-    private val titleWeight = if (c.retro) FontWeight.Normal else FontWeight.Bold
+    private val titleWeight = FontWeight.Normal // Shrikhand e Dela Gothic só têm um peso
     private val titleSpacing = if (c.retro) 0.em else (-0.02).em
     private val k = if (c.retro) 0.84f else 0.86f // Shrikhand é larga: títulos um pouco menores
-    private val synth = if (c.retro) FontSynthesis.None else FontSynthesis.All
+    private val synth = FontSynthesis.None
 
     val Display = TextStyle(
-        fontFamily = display, fontWeight = if (c.retro) titleWeight else FontWeight.Bold, fontSynthesis = synth,
+        fontFamily = display, fontWeight = titleWeight, fontSynthesis = synth,
         fontSize = if (c.retro) (36 * k).sp else 26.sp, letterSpacing = if (c.retro) titleSpacing else (-0.01).em,
         lineHeight = if (c.retro) (40 * k).sp else 33.sp, color = c.text,
     )

@@ -35,7 +35,7 @@ object TagEditor {
         class Set(val bytes: ByteArray, val mime: String) : Cover
     }
 
-    /** Formatos em que o Onda sabe gravar etiquetas com segurança. */
+    /** Formatos em que o Lume sabe gravar etiquetas com segurança. */
     private val writable = setOf("mp3", "flac", "m4a", "mp4", "m4b", "ogg", "oga")
 
     init {

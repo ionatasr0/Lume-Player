@@ -216,7 +216,7 @@ object LibraryRepository {
         return (raw ?: emptyList()).filter { it.id in ids }.sortedBy { it.title.sortKey() }
     }
 
-    /** Quantas músicas o aparelho tem e quantas aparecem no Onda. */
+    /** Quantas músicas o aparelho tem e quantas aparecem no Lume. */
     fun counts(): Pair<Int, Int> {
         val all = raw?.size ?: 0
         val shown = (state.value as? LibraryState.Ready)?.library?.tracks?.size ?: 0

@@ -26,17 +26,17 @@ import kotlin.coroutines.resume
 /**
  * Mexer no arquivo de uma faixa: excluir do aparelho e editar nome, título, artista, álbum e capa.
  *
- * O Android só deixa o Onda alterar ou apagar arquivos de outros apps depois que a pessoa
+ * O Android só deixa o Lume alterar ou apagar arquivos de outros apps depois que a pessoa
  * confirma num aviso do próprio sistema ([writeRequest] e [deleteRequest], Android 11+).
  *
- * Etiquetas: a edição é feita numa cópia; antes de voltar para o arquivo original, o Onda confere
+ * Etiquetas: a edição é feita numa cópia; antes de voltar para o arquivo original, o Lume confere
  * se as etiquetas ficaram certas e se o áudio continua idêntico (mesmos quadros, byte a byte).
  * Se qualquer conferência falhar, o original não é tocado. Se a cópia de volta falhar no meio,
  * o original é restaurado.
  */
 object TrackFiles {
 
-    /** Excluir e editar pelo Onda precisam do aviso de permissão do Android 11 ou mais novo. */
+    /** Excluir e editar pelo Lume precisam do aviso de permissão do Android 11 ou mais novo. */
     val supported: Boolean get() = Build.VERSION.SDK_INT >= Build.VERSION_CODES.R
 
     const val NEEDS_ANDROID_11 = "Isso precisa do Android 11 ou mais novo: nas versões antigas o Lume não tem permissão para mudar arquivos."
