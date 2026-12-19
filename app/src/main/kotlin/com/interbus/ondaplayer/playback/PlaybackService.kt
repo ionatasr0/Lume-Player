@@ -131,9 +131,20 @@ class PlaybackService : MediaSessionService() {
             .setContentType(C.AUDIO_CONTENT_TYPE_MUSIC)
             .build()
         player = ExoPlayer.Builder(this, OndaRenderersFactory(this))
-            .setMediaSourceFactory(DefaultMediaSourceFactory(LumeSource.Factory(this), ExtractorsFactory {
-                if (OndaEngine.enabled) arrayOf<androidx.media3.extractor.Extractor>(WavExtractor())
-                else DefaultExtractorsFactory().createExtractors()
+            .setMediaSourceFactory(DefaultMediaSourceFactory(LumeSource.Factory(this), object : ExtractorsFactory {
+                override fun createExtractors(): Array<androidx.media3.extractor.Extractor> =
+                    if (OndaEngine.enabled) arrayOf<androidx.media3.extractor.Extractor>(WavExtractor())
+                    else DefaultExtractorsFactory().createExtractors()
+
+                // Rádio ao vivo chega comprimida (MP3/AAC): precisa dos extratores de sempre, mesmo com o Lume ligado.
+                override fun createExtractors(
+                    uri: android.net.Uri,
+                    responseHeaders: Map<String, List<String>>,
+                ): Array<androidx.media3.extractor.Extractor> {
+                    val live = uri.scheme == "http" || uri.scheme == "https"
+                    return if (OndaEngine.enabled && !live) arrayOf<androidx.media3.extractor.Extractor>(WavExtractor())
+                    else DefaultExtractorsFactory().createExtractors(uri, responseHeaders)
+                }
             }))
             .setAudioAttributes(attributes, true)
             .setHandleAudioBecomingNoisy(true)

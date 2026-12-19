@@ -75,7 +75,9 @@ internal class LumeSource private constructor(
     override fun open(dataSpec: DataSpec): Long {
         val uri = dataSpec.uri
         LumeRoutes.clear(uri)
-        usingAndroid = !OndaEngine.enabled
+        // Rádio ao vivo (http/https) não é arquivo: o Lume lê arquivo local com começo e fim, então a
+        // transmissão sem fim passa direto para o decodificador do Android, sem mexer nas músicas.
+        usingAndroid = !OndaEngine.enabled || uri.scheme == "http" || uri.scheme == "https"
         if (usingAndroid) return androidSource.open(dataSpec)
 
         // Em caso de erro não devolver bytes comprimidos à saída do sistema.
