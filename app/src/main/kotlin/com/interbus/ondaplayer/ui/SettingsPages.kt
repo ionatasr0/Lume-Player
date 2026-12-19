@@ -888,7 +888,7 @@ private fun AboutPage() {
 
         GroupLabel("Licenças")
         SettingsGroup {
-            InfoRow("Unbounded, Outfit, Inter, Bricolage Grotesque, Sora, Shrikhand e Space Mono", "SIL Open Font License 1.1")
+            InfoRow("Fredoka, Unbounded, Outfit, Inter, Bricolage Grotesque, Sora, Shrikhand e Space Mono", "SIL Open Font License 1.1")
             RowDivider()
             InfoRow("FFmpeg (WMA e APE)", "LGPL 2.1 ou mais nova")
             RowDivider()

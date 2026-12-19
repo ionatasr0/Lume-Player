@@ -299,6 +299,15 @@ val Inter = FontFamily(inter(400), inter(500), inter(600), inter(700))
 /** Fonte nova do Lume: redonda, geométrica e simpática. Nomes, botões, títulos menores e números. */
 val Outfit = FontFamily(outfit(400), outfit(500), outfit(600), outfit(700), outfit(800))
 
+@OptIn(ExperimentalTextApi::class)
+private fun fredoka(w: Int) = Font(
+    R.font.fredoka, FontWeight(w),
+    variationSettings = FontVariation.Settings(FontVariation.weight(w)),
+)
+
+/** Gordinha e redonda: títulos e letras (LRC). */
+val Fredoka = FontFamily(fredoka(400), fredoka(500), fredoka(600), fredoka(700))
+
 /** Só nos títulos de página: larga e cheia de personalidade, combina com o "lume.". */
 val Unbounded = FontFamily(unbounded(600), unbounded(700), unbounded(800))
 
@@ -314,18 +323,18 @@ val Sora = FontFamily(sora(500), sora(600), sora(700), sora(800))
  */
 class TypeSet internal constructor(c: Palette) {
     // No Retrô: Shrikhand (só tem um peso, sem negrito falso) e Space Mono. Nos demais, como sempre.
-    private val title = if (c.retro) Shrikhand else Outfit
-    private val display = if (c.retro) Shrikhand else Unbounded
+    private val title = if (c.retro) Shrikhand else Fredoka
+    private val display = if (c.retro) Shrikhand else Fredoka
     private val name = if (c.retro) SpaceMono else Outfit
     private val small = if (c.retro) SpaceMono else Inter
-    private val titleWeight = if (c.retro) FontWeight.Normal else FontWeight.ExtraBold
-    private val titleSpacing = if (c.retro) 0.em else (-0.03).em
+    private val titleWeight = if (c.retro) FontWeight.Normal else FontWeight.Bold
+    private val titleSpacing = if (c.retro) 0.em else (-0.01).em
     private val k = if (c.retro) 0.84f else 1f // Shrikhand é larga: títulos um pouco menores
     private val synth = if (c.retro) FontSynthesis.None else FontSynthesis.All
 
     val Display = TextStyle(
         fontFamily = display, fontWeight = if (c.retro) titleWeight else FontWeight.Bold, fontSynthesis = synth,
-        fontSize = if (c.retro) (36 * k).sp else 27.sp, letterSpacing = if (c.retro) titleSpacing else (-0.02).em,
+        fontSize = if (c.retro) (36 * k).sp else 30.sp, letterSpacing = if (c.retro) titleSpacing else (-0.01).em,
         lineHeight = if (c.retro) (40 * k).sp else 34.sp, color = c.text,
     )
     /** Título de toda página (Faixas, Álbuns, Pastas, Ajustes, Labs…): um tamanho só, mude aqui. */
