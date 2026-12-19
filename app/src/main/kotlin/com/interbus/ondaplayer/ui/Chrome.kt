@@ -62,6 +62,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.offset
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
@@ -256,7 +257,7 @@ fun MiniPlayer(modifier: Modifier = Modifier, subtitle: String? = null) {
             .height(58.dp)
             .graphicsLayer { translationY = (follow * 0.5f).coerceIn(-28.dp.toPx(), 0f) }
             .pointerInput(Unit) {
-                androidx.compose.foundation.gestures.detectVerticalDragGestures(
+                detectVerticalDragGestures(
                     onDragEnd = {
                         if (dragY < -40.dp.toPx()) nav.openPlayer()
                         dragY = 0f
