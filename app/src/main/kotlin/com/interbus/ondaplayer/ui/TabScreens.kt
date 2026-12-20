@@ -617,7 +617,7 @@ fun PlaylistsScreen(lib: Library, user: UserData) {
     LazyColumn(Modifier.fillMaxSize().statusBarsPadding()) {
         enterItem(0) {
             ScreenTitle("Playlists", null) {
-                PillButton("Carregar", OndaIcons.Upload, { loader.launch() }, background = OndaColors.Surface2, content = OndaColors.Text, height = 44.dp)
+                CircleButton(OndaIcons.Upload, "Carregar playlist de um arquivo", { loader.launch() }, size = 44.dp, iconSize = 20.dp)
                 PillButton("Nova", OndaIcons.Plus, { nav.open(Route.PlaylistEdit(0L)) }, background = OndaColors.Accent, content = OndaColors.AccentInk, height = 44.dp)
             }
         }

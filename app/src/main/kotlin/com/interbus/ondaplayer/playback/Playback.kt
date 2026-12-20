@@ -268,6 +268,9 @@ object Playback {
     /** Pedido vindo do sistema ("tocar música", assistente): "" toca tudo no aleatório. */
     var pendingSearch: String? by mutableStateOf(null)
 
+    /** Arquivo de áudio que outro app pediu para abrir com o Lume. */
+    var pendingOpen: android.net.Uri? by mutableStateOf(null)
+
     /** Atalho vindo de um widget: "shuffle", "favorites", "playlists" ou "search". */
     var pendingShortcut: String? by mutableStateOf(null)
 }

@@ -41,6 +41,18 @@
         <action android:name="android.media.action.MEDIA_PLAY_FROM_SEARCH" />
         <category android:name="android.intent.category.DEFAULT" />
       </intent-filter>
+      <!-- "Abrir com" de áudio recebido por chat, e-mail ou gerenciador de arquivos. -->
+      <intent-filter>
+        <action android:name="android.intent.action.VIEW" />
+        <category android:name="android.intent.category.DEFAULT" />
+        <category android:name="android.intent.category.BROWSABLE" />
+        <data android:scheme="content" />
+        <data android:scheme="file" />
+        <data android:mimeType="audio/*" />
+        <data android:mimeType="application/ogg" />
+        <data android:mimeType="application/x-ogg" />
+        <data android:mimeType="application/flac" />
+      </intent-filter>
     </activity>
 
     <!-- Ícone do app: Lume. -->

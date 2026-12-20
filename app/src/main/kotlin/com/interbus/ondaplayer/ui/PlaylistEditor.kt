@@ -363,7 +363,8 @@ fun PlaylistEditorScreen(lib: Library, user: UserData, id: Long) {
         Row(Modifier.fillMaxSize().statusBarsPadding()) {
             if (land) Column(Modifier.weight(0.42f).fillMaxHeight().then(StartInsets).verticalScroll(rememberScrollState())) { editorHead() }
             BoxWithConstraints(Modifier.weight(if (land) 0.58f else 1f).fillMaxHeight()) {
-                val navBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+                // Em cima do miniplayer e da barra do Android, não por baixo deles.
+                val navBottom = maxOf(LocalDockSpace.current, WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding())
                 val closedH = 52.dp
                 val openH = maxHeight * 0.6f
                 val drawerH by animateDpAsState(if (open) openH else closedH, label = "drawerH")
@@ -554,10 +555,10 @@ private fun AddDrawer(
 
     Column(
         modifier.fillMaxWidth()
+            .padding(bottom = navBottom)
             .onGloballyPositioned { ctl.drawerBounds = it.boundsInRoot() }
             .clip(shape).background(OndaColors.Surface)
             .border(1.dp, if (removing) OndaColors.Accent else OndaColors.Line, shape)
-            .navigationBarsPadding()
             .height(height),
     ) {
         // Alça: toque ou deslize para abrir e fechar.

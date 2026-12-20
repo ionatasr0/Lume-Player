@@ -29,6 +29,10 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.clickable
+import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
@@ -140,6 +144,71 @@ fun OndaApp(onRequestPermission: () -> Unit) {
         if (hits.isNotEmpty()) Playback.play(hits, 0, from = "Busca")
         else Playback.play(lib.tracks, shuffle = true, from = "Todas as músicas")
         playerOpen = true
+    }
+
+    // Áudio aberto de outro app: salva em Música/Lume Recebidas, toca e oferece mover de pasta.
+    val appContext = androidx.compose.ui.platform.LocalContext.current
+    val openUri = Playback.pendingOpen
+    var moveTrack by remember { androidx.compose.runtime.mutableStateOf<com.interbus.ondaplayer.data.Track?>(null) }
+    androidx.compose.runtime.LaunchedEffect(openUri, readyLib, Playback.ready) {
+        val uri = openUri ?: return@LaunchedEffect
+        if (readyLib == null || !Playback.ready) return@LaunchedEffect
+        Playback.pendingOpen = null
+        val id = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            com.interbus.ondaplayer.data.IncomingAudio.import(appContext, uri)
+        }
+        if (id == null) {
+            Notice.show(
+                if (com.interbus.ondaplayer.data.IncomingAudio.supported) "Não consegui abrir esse áudio."
+                else "Abrir áudio de outros apps precisa do Android 10 ou mais novo.",
+            )
+            return@LaunchedEffect
+        }
+        LibraryRepository.reload(appContext)
+        var track: com.interbus.ondaplayer.data.Track? = null
+        repeat(25) {
+            track = ((LibraryRepository.state.value as? LibraryState.Ready)?.library)?.byId?.get(id)
+            if (track != null) return@repeat
+            kotlinx.coroutines.delay(200)
+        }
+        val t = track
+        if (t == null) {
+            Notice.show("Áudio salvo em Música/Lume Recebidas. Ele aparece na biblioteca em instantes.")
+            return@LaunchedEffect
+        }
+        Playback.play(listOf(t), 0, from = "Recebidas")
+        Notice.show("Salva em Música/Lume Recebidas", "Mover") { moveTrack = t }
+    }
+    moveTrack?.let { t ->
+        val folders = readyLib?.folders.orEmpty().filter { it.path != t.folderPath }
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { moveTrack = null },
+            containerColor = OndaColors.Surface2,
+            title = { androidx.compose.material3.Text("Mover “${t.title}” para…", style = OndaType.CardTitle, maxLines = 2) },
+            text = {
+                androidx.compose.foundation.layout.Column(
+                    Modifier.androidxHeightMax().verticalScroll(androidx.compose.foundation.rememberScrollState()),
+                ) {
+                    folders.forEach { f ->
+                        androidx.compose.material3.Text(
+                            f.name, style = OndaType.Body, maxLines = 1,
+                            modifier = Modifier.fillMaxWidth().clip(androidx.compose.foundation.shape.RoundedCornerShape(12.dp))
+                                .clickable {
+                                    val rel = com.interbus.ondaplayer.data.PlaylistFiles.relativePath(f.path)
+                                    val ok = com.interbus.ondaplayer.data.IncomingAudio.move(appContext, t.id, rel)
+                                    moveTrack = null
+                                    if (ok) LibraryRepository.reload(appContext)
+                                    Notice.show(if (ok) "Movida para ${f.name}." else "Não deu para mover para essa pasta.")
+                                }
+                                .padding(horizontal = 8.dp, vertical = 12.dp),
+                        )
+                    }
+                    if (folders.isEmpty()) androidx.compose.material3.Text("Nenhuma outra pasta com músicas.", style = OndaType.Small)
+                }
+            },
+            confirmButton = {},
+            dismissButton = { androidx.compose.material3.TextButton(onClick = { moveTrack = null }) { androidx.compose.material3.Text("Cancelar", style = OndaType.Button) } },
+        )
     }
 
     // Atalhos dos widgets.
@@ -445,3 +514,5 @@ private fun TabsPager(
         beyondViewportPageCount = 1,
     ) { p -> page(tabs[p]) }
 }
+
+private fun Modifier.androidxHeightMax(): Modifier = this.heightIn(max = 380.dp)
