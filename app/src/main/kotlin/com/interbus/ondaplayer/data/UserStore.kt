@@ -8,7 +8,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 /** [missing]: faixas de uma playlist carregada de arquivo que ainda não estão neste aparelho. */
-data class Playlist(val id: Long, val name: String, val trackIds: List<Long>, val missing: List<MissingTrack> = emptyList())
+data class Playlist(val id: Long, val name: String, val trackIds: List<Long>, val missing: List<MissingTrack> = emptyList(), val cover: String? = null)
 
 data class UserData(
     val favorites: Set<Long> = emptySet(),
@@ -75,7 +75,7 @@ object UserStore {
                     val x = m.getJSONObject(j)
                     MissingTrack(x.optString("p"), x.optString("t"), x.optString("a"), x.optLong("d", -1L))
                 }
-                Playlist(o.getLong("id"), o.getString("name"), List(t.length()) { t.getLong(it) }, missing)
+                Playlist(o.getLong("id"), o.getString("name"), List(t.length()) { t.getLong(it) }, missing, o.optString("cover").ifEmpty { null })
             }
         }.getOrDefault(emptyList())
         val favLists = prefs.getStringSet("favorite_playlists", emptySet()).orEmpty().mapNotNull { it.toLongOrNull() }.toSet()
@@ -102,6 +102,7 @@ object UserStore {
         val playlists = JSONArray().apply {
             next.playlists.forEach { p ->
                 val o = JSONObject().put("id", p.id).put("name", p.name).put("tracks", JSONArray().apply { p.trackIds.forEach { put(it) } })
+                if (p.cover != null) o.put("cover", p.cover)
                 if (p.missing.isNotEmpty()) o.put("missing", JSONArray().apply {
                     p.missing.forEach { m -> put(JSONObject().put("p", m.path).put("t", m.title).put("a", m.artist).put("d", m.durationMs)) }
                 })
@@ -146,12 +147,12 @@ object UserStore {
     }
 
     /** Salva nome e músicas (na ordem) de uma playlist; [id] nulo cria uma nova. Devolve o id. */
-    fun savePlaylist(id: Long?, name: String, tracks: List<Long>): Long {
+    fun savePlaylist(id: Long?, name: String, tracks: List<Long>, cover: String? = null): Long {
         val pid = id ?: System.currentTimeMillis()
         update { d ->
             val clean = name.trim().ifEmpty { d.playlists.firstOrNull { it.id == pid }?.name ?: "Nova playlist" }
-            if (d.playlists.any { it.id == pid }) d.copy(playlists = d.playlists.map { if (it.id == pid) it.copy(name = clean, trackIds = tracks.distinct()) else it })
-            else d.copy(playlists = d.playlists + Playlist(pid, clean, tracks.distinct()))
+            if (d.playlists.any { it.id == pid }) d.copy(playlists = d.playlists.map { if (it.id == pid) it.copy(name = clean, trackIds = tracks.distinct(), cover = cover) else it })
+            else d.copy(playlists = d.playlists + Playlist(pid, clean, tracks.distinct(), cover = cover))
         }
         return pid
     }
@@ -202,6 +203,7 @@ object UserStore {
     fun clearHistory() = update { d -> d.copy(playCounts = emptyMap(), recent = emptyList()) }
 
     fun deletePlaylist(playlistId: Long) = update { d ->
+        PlaylistCovers.delete(d.playlists.firstOrNull { it.id == playlistId }?.cover)
         d.copy(playlists = d.playlists.filterNot { it.id == playlistId }, favoritePlaylists = d.favoritePlaylists - playlistId)
     }
 }

@@ -71,6 +71,7 @@ fun CollectionScreen(
     albums: List<Album> = emptyList(),
     emptyText: String = "Nada aqui ainda.",
     mosaic: List<Long> = emptyList(),
+    coverFile: String? = null,
     /** Pastas e playlists: deixa escolher Lista, 2×2, 3×3 ou 4×4. */
     gridChoice: Boolean = false,
 ) {
@@ -133,7 +134,7 @@ fun CollectionScreen(
                     .padding(start = 20.dp, end = 12.dp, top = 60.dp, bottom = 12.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                Cover(albumId, Modifier.weight(1f, fill = false).aspectRatio(1f), RoundedCornerShape(22.dp), trackId, mosaic = mosaic)
+                Cover(albumId, Modifier.weight(1f, fill = false).aspectRatio(1f), RoundedCornerShape(22.dp), trackId, mosaic = mosaic, file = coverFile)
                 Text(title, style = OndaType.Title, textAlign = TextAlign.Center, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 10.dp))
                 if (link != null) {
                     Text(
@@ -160,6 +161,7 @@ fun CollectionScreen(
                         coverSize.align(Alignment.CenterHorizontally).graphicsLayer { translationY = heroShift * 0.4f },
                         fadeFrom = 0.8f,
                         mosaic = mosaic,
+                        file = coverFile,
                     )
                     Column(
                         Modifier.fillMaxWidth().offset(y = (-24).dp).padding(horizontal = 24.dp),

@@ -683,7 +683,7 @@ fun PlaylistsScreen(lib: Library, user: UserData) {
                 Modifier.fillMaxWidth().clickable { nav.open(Route.PlaylistR("u:${p.id}")) }.padding(horizontal = 20.dp, vertical = 9.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Mosaic(tracks, Modifier.size(54.dp))
+                Mosaic(tracks, Modifier.size(54.dp), p.cover)
                 Column(Modifier.weight(1f).padding(start = 14.dp)) {
                     Text(p.name, style = OndaType.Body, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     Text("${plural(tracks.size, "música", "músicas")} · ${formatLong(tracks.sumOf { it.durationMs })}", style = OndaType.Tiny)
@@ -700,9 +700,11 @@ fun PlaylistsScreen(lib: Library, user: UserData) {
 }
 
 @Composable
-fun Mosaic(tracks: List<Track>, modifier: Modifier) {
+fun Mosaic(tracks: List<Track>, modifier: Modifier, file: String? = null) {
     Box(modifier.clip(RoundedCornerShape(14.dp)).background(OndaColors.Surface2), contentAlignment = Alignment.Center) {
-        if (tracks.isNotEmpty()) {
+        if (file != null) {
+            Cover(0L, Modifier.fillMaxSize(), RoundedCornerShape(0.dp), file = file)
+        } else if (tracks.isNotEmpty()) {
             val first = tracks.first()
             val ids = remember(tracks) { tracks.take(24).map { it.id } }
             Cover(first.albumId, Modifier.fillMaxSize(), RoundedCornerShape(0.dp), first.id, mosaic = ids)

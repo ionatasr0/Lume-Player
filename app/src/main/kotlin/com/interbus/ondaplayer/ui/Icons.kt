@@ -81,6 +81,7 @@ object OndaIcons {
     val PlayCircle = icon("playCircle", listOf(circle(12f, 12f, 9f)), fill = listOf("M10,8.5 v7 l5.5,-3.5 Z"))
     val Shield = icon("shield", listOf("M12,3 l8,3 v6 c0,4.5 -3.4,8.3 -8,9 c-4.6,-0.7 -8,-4.5 -8,-9 V6 Z", "M9,12 l2,2 l4,-4"))
     val Battery = icon("battery", listOf("M3,8 h15 v8 H3 Z", "M21,11 v2", "M6,11 v2", "M9,11 v2"))
+    val Download = icon("download", listOf("M12,4 V15", "M8,11 l4,4 l4,-4", "M5,19 h14"))
     val Upload = icon("upload", listOf("M12,15 V4", "M8,8 l4,-4 l4,4", "M5,19 h14"))
     val Grid = icon("grid", listOf("M4,4 h6.5 v6.5 H4 Z", "M13.5,4 H20 v6.5 h-6.5 Z", "M4,13.5 h6.5 V20 H4 Z", "M13.5,13.5 H20 V20 h-6.5 Z"), width = 1.8f)
     val Rows = icon("rows", listOf("M4,6 h16", "M4,12 h16", "M4,18 h16"))

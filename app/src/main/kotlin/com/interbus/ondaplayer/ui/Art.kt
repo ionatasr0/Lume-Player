@@ -513,9 +513,21 @@ private fun rememberPlaceholder(seed: Long): Brush = remember(seed) { placeholde
  * Capa quadrada (ou o placeholder com nota musical). Com [fit], a imagem aparece inteira, sem
  * cortes: uma capa que não é quadrada sobra com o fundo de trás aparecendo nas bordas.
  */
+/** Foto guardada em arquivo (capa escolhida para uma playlist). Nula enquanto carrega ou se o arquivo sumiu. */
 @Composable
-fun Cover(albumId: Long, modifier: Modifier, shape: Shape, trackId: Long = 0L, large: Boolean = false, fit: Boolean = false, mosaic: List<Long> = emptyList()) {
-    val art = if (mosaic.isEmpty()) rememberArt(albumId, trackId, large) else rememberMosaic(mosaic, large)
+fun rememberFileBitmap(path: String?): ImageBitmap? {
+    val state = produceState<ImageBitmap?>(null, path) {
+        value = if (path == null) null else withContext(kotlinx.coroutines.Dispatchers.IO) {
+            runCatching { BitmapFactory.decodeFile(path)?.asImageBitmap() }.getOrNull()
+        }
+    }
+    return state.value
+}
+
+@Composable
+fun Cover(albumId: Long, modifier: Modifier, shape: Shape, trackId: Long = 0L, large: Boolean = false, fit: Boolean = false, mosaic: List<Long> = emptyList(), file: String? = null) {
+    val fileArt = rememberFileBitmap(file)
+    val art = fileArt ?: if (mosaic.isEmpty()) rememberArt(albumId, trackId, large) else rememberMosaic(mosaic, large)
     // Capa que chega depois aparece com fade; a que já estava em cache entra direto.
     val shown by animateFloatAsState(if (art != null) 1f else 0f, tween(380), label = "coverIn")
     val bg = if (fit && art != null) Modifier else Modifier.background(rememberPlaceholder(albumId))
@@ -594,8 +606,9 @@ fun BlurredBackdrop(albumId: Long, trackId: Long, modifier: Modifier = Modifier,
 /** A capa ocupando a largura toda e se dissolvendo para baixo — usada no álbum e no player. */
 @Composable
 /** [fadeFrom]: até onde a capa fica inteira antes de começar a se dissolver no fundo. */
-fun FadingCover(albumId: Long, trackId: Long, modifier: Modifier, fadeFrom: Float = 0.55f, mosaic: List<Long> = emptyList()) {
-    val art = if (mosaic.isEmpty()) rememberArt(albumId, trackId, large = true) else rememberMosaic(mosaic, large = true)
+fun FadingCover(albumId: Long, trackId: Long, modifier: Modifier, fadeFrom: Float = 0.55f, mosaic: List<Long> = emptyList(), file: String? = null) {
+    val fileArt = rememberFileBitmap(file)
+    val art = fileArt ?: if (mosaic.isEmpty()) rememberArt(albumId, trackId, large = true) else rememberMosaic(mosaic, large = true)
     val shown by animateFloatAsState(if (art != null) 1f else 0f, tween(520), label = "heroIn")
     Box(
         modifier

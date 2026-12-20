@@ -1,6 +1,16 @@
 package com.interbus.ondaplayer.ui
 
+import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.platform.LocalContext
+import com.interbus.ondaplayer.data.PlaylistCovers
+import com.interbus.ondaplayer.data.PlaylistFiles
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -259,6 +269,35 @@ fun PlaylistEditorScreen(lib: Library, user: UserData, id: Long) {
     var open by rememberSaveable { mutableStateOf(existing == null || existing.trackIds.isEmpty()) }
     var mode by rememberSaveable { mutableStateOf(AddMode.Musicas) }
     var query by rememberSaveable { mutableStateOf("") }
+    var cover by rememberSaveable { mutableStateOf(existing?.cover) }
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val photoPicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri: Uri? ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        scope.launch {
+            val path = withContext(Dispatchers.IO) { PlaylistCovers.import(context, uri) }
+            if (path == null) {
+                Notice.show("Não consegui usar essa foto.")
+            } else {
+                // Uma foto escolhida agora e trocada de novo antes de salvar não fica sobrando.
+                if (cover != existing?.cover) PlaylistCovers.delete(cover)
+                cover = path
+            }
+        }
+    }
+    val fileSaver = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream")) { uri: Uri? ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        scope.launch {
+            val text = PlaylistFiles.toM3u8(
+                com.interbus.ondaplayer.data.Playlist(existing?.id ?: 0L, name.trim().ifEmpty { "Playlist" }, chosen.toList(), existing?.missing.orEmpty()),
+                lib,
+            )
+            val ok = withContext(Dispatchers.IO) {
+                runCatching { context.contentResolver.openOutputStream(uri, "wt")?.use { it.write(text.toByteArray(Charsets.UTF_8)) } != null }.getOrDefault(false)
+            }
+            Notice.show(if (ok) "Playlist salva no arquivo." else "Não deu para salvar o arquivo.")
+        }
+    }
     val tracks = chosen.mapNotNull { lib.byId[it] }
     val chosenSet = chosen.toSet()
 
@@ -295,7 +334,8 @@ fun PlaylistEditorScreen(lib: Library, user: UserData, id: Long) {
     )
 
     val save = {
-        val newId = UserStore.savePlaylist(existing?.id, name, chosen.toList())
+        val newId = UserStore.savePlaylist(existing?.id, name, chosen.toList(), cover)
+        if (existing?.cover != null && existing.cover != cover) PlaylistCovers.delete(existing.cover)
         nav.back()
         if (existing == null) nav.open(Route.PlaylistR("u:$newId"))
     }
@@ -316,7 +356,28 @@ fun PlaylistEditorScreen(lib: Library, user: UserData, id: Long) {
             )
         }
         Row(Modifier.padding(horizontal = 20.dp, vertical = 14.dp).enter(0), verticalAlignment = Alignment.CenterVertically) {
-            Mosaic(tracks, Modifier.size(88.dp).shadow(10.dp, RoundedCornerShape(14.dp)))
+            Box(Modifier.size(88.dp)) {
+                Mosaic(
+                    tracks, Modifier.fillMaxSize().shadow(10.dp, RoundedCornerShape(14.dp))
+                        .clickable(onClickLabel = "Escolher foto da playlist") { photoPicker.launch("image/*") },
+                    cover,
+                )
+                // Lápis: escolher foto. X: voltar para a capa em mosaico.
+                Box(
+                    Modifier.align(Alignment.BottomEnd).offset(x = 6.dp, y = 6.dp).size(30.dp).clip(CircleShape)
+                        .background(OndaColors.Accent).clickable(onClickLabel = "Escolher foto da playlist") { photoPicker.launch("image/*") },
+                    contentAlignment = Alignment.Center,
+                ) { Icon(OndaIcons.Pencil, null, Modifier.size(15.dp), tint = OndaColors.AccentInk) }
+                if (cover != null) Box(
+                    Modifier.align(Alignment.TopEnd).offset(x = 6.dp, y = (-6).dp).size(26.dp).clip(CircleShape)
+                        .background(OndaColors.Surface2).border(1.dp, OndaColors.Line, CircleShape)
+                        .clickable(onClickLabel = "Tirar a foto") {
+                            if (cover != existing?.cover) PlaylistCovers.delete(cover)
+                            cover = null
+                        },
+                    contentAlignment = Alignment.Center,
+                ) { Icon(OndaIcons.Close, null, Modifier.size(12.dp), tint = OndaColors.Text) }
+            }
             Column(Modifier.weight(1f).padding(start = 16.dp)) {
                 Box {
                     if (name.isEmpty()) Text("Nome da playlist", style = OndaType.Title.copy(color = OndaColors.Faint))
@@ -332,6 +393,18 @@ fun PlaylistEditorScreen(lib: Library, user: UserData, id: Long) {
                     "${plural(tracks.size, "música", "músicas")} · ${formatLong(tracks.sumOf { it.durationMs })}",
                     style = OndaType.Tiny, modifier = Modifier.padding(top = 8.dp),
                 )
+                Row(
+                    Modifier.padding(top = 6.dp).clip(RoundedCornerShape(12.dp))
+                        .clickable(onClickLabel = "Salvar a playlist num arquivo") {
+                            val base = name.trim().ifEmpty { "Playlist" }.replace(Regex("[\\\\/:*?\"<>|]"), "-")
+                            fileSaver.launch("$base.m3u8")
+                        }
+                        .padding(end = 10.dp, top = 6.dp, bottom = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Icon(OndaIcons.Download, null, Modifier.size(16.dp), tint = OndaColors.AccentOnBg)
+                    Text("Salvar na memória", style = OndaType.Small.copy(color = OndaColors.AccentOnBg), modifier = Modifier.padding(start = 6.dp))
+                }
             }
         }
         Row(
@@ -441,14 +514,17 @@ fun PlaylistEditorScreen(lib: Library, user: UserData, id: Long) {
                         if (tracks.isEmpty()) item(key = "empty", span = { GridItemSpan(maxLineSpan) }) { emptyHint() }
                         items(tracks, key = { it.id }) { t ->
                             val idx = chosen.indexOf(t.id)
-                            Box(
-                                Modifier.animateItem().aspectRatio(1f)
+                            Column(
+                                Modifier.animateItem()
                                     .graphicsLayer { alpha = if (ctl.active && ctl.from == idx) 0.35f else 1f }
                                     .clip(RoundedCornerShape(12.dp))
                                     // Tocar tira da playlist; segurar e arrastar reordena ou devolve à gaveta.
                                     .clickable(onClickLabel = "Tirar da playlist") { ctl.remove(chosen.indexOf(t.id)) }
                                     .then(ctl.source(listOf(t.id), idx, t.albumId, t.id, t.title, true)),
-                            ) { Cover(t.albumId, Modifier.fillMaxSize(), RoundedCornerShape(12.dp), t.id) }
+                            ) {
+                                Cover(t.albumId, Modifier.fillMaxWidth().aspectRatio(1f), RoundedCornerShape(12.dp), t.id)
+                                Text(t.title, style = OndaType.Tiny, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 4.dp, bottom = 2.dp))
+                            }
                         }
                     }
                 }
@@ -619,16 +695,19 @@ private fun AddDrawer(
                     items(picks, key = { it.key }) { p ->
                         val n = p.ids.count { it in chosenSet }
                         val full = n == p.ids.size && n > 0
-                        Box(
-                            Modifier.aspectRatio(1f).clip(RoundedCornerShape(12.dp))
+                        Column(
+                            Modifier.clip(RoundedCornerShape(12.dp))
                                 .clickable(role = Role.Checkbox) { onTap(p) }
                                 .then(ctl.source(p.ids, -1, p.albumId, p.coverTrack, p.title, true)),
                         ) {
-                            Cover(p.albumId, Modifier.fillMaxSize(), RoundedCornerShape(12.dp), p.coverTrack)
-                            if (n > 0) Box(
-                                Modifier.fillMaxSize().background(OndaColors.Accent.copy(alpha = if (full) 0.55f else 0.3f)),
-                                contentAlignment = Alignment.Center,
-                            ) { if (full) Icon(OndaIcons.Check, null, Modifier.size(22.dp), tint = OndaColors.AccentInk) }
+                            Box(Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(12.dp))) {
+                                Cover(p.albumId, Modifier.fillMaxSize(), RoundedCornerShape(12.dp), p.coverTrack)
+                                if (n > 0) Box(
+                                    Modifier.fillMaxSize().background(OndaColors.Accent.copy(alpha = if (full) 0.55f else 0.3f)),
+                                    contentAlignment = Alignment.Center,
+                                ) { if (full) Icon(OndaIcons.Check, null, Modifier.size(22.dp), tint = OndaColors.AccentInk) }
+                            }
+                            Text(p.title, style = OndaType.Tiny, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 4.dp, bottom = 2.dp))
                         }
                     }
                 }
