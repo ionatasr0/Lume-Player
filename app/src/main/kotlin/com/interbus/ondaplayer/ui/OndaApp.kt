@@ -147,7 +147,7 @@ fun OndaApp(onRequestPermission: () -> Unit) {
     }
 
     // Áudio aberto de outro app: salva em Música/Lume Recebidas, toca e oferece mover de pasta.
-    val appContext = androidx.compose.ui.platform.LocalContext.current
+    val appContext = androidx.compose.ui.platform.LocalContext.current.applicationContext
     val openUri = Playback.pendingOpen
     var moveTrack by remember { androidx.compose.runtime.mutableStateOf<com.interbus.ondaplayer.data.Track?>(null) }
     androidx.compose.runtime.LaunchedEffect(openUri, readyLib, Playback.ready) {
@@ -232,7 +232,6 @@ fun OndaApp(onRequestPermission: () -> Unit) {
     }
 
     // Resumo para os widgets "Sua Onda" e "Aleatório".
-    val appContext = androidx.compose.ui.platform.LocalContext.current.applicationContext
     androidx.compose.runtime.LaunchedEffect(user.playCounts, user.favorites, readyLib) {
         val lib = readyLib ?: return@LaunchedEffect
         val counts = user.playCounts
