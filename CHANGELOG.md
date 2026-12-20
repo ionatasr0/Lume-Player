@@ -1,10 +1,26 @@
-# Novidades do Onda Player
+# Novidades do Lume
+
+O app mudou de nome: o **Onda Player** agora é o **Lume**. Alguns textos e nomes internos do código ainda usam "Onda" e serão trocados aos poucos.
 
 Este histórico descreve mudanças incorporadas ao código. Uma mudança só está disponível para download quando aparece nas notas do APK publicado correspondente.
 
 ## Em preparação para o lançamento público
 
 Referência inicial desta documentação: revisão `c805d1d` da `main`, com versão interna `2.0.2-novo`. Esta seção não anuncia uma versão pública já lançada.
+
+### Playlists: gaveta, arrastar e backup em arquivo
+
+- **Gaveta ao criar ou editar:** a playlist fica sempre à vista, em lista ou em 4 por linha. A gaveta de baixo sobe e desce pela alça e traz a biblioteca (músicas, álbuns, pastas, artistas) com busca e visão em lista ou 4×4. Tocar adiciona ou tira; segurar e arrastar coloca no lugar onde você soltar, reordena dentro da playlist e, soltando de volta na gaveta, tira. Nas grades a sombra da faixa no dedo é quadradinha.
+- **Arrastar até a aba Playlists:** segure uma faixa da Início, de qualquer lista ou o miniplayer e arraste até a aba Playlists. Abre uma bandeja com as playlists e "Nova playlist"; soltar adiciona. Segurar sem mexer continua abrindo o menu da faixa.
+- **Backup em arquivo (.m3u8):** em Ajustes › Backup, escolha uma pasta e cada playlist vira um arquivo que é regravado sozinho a cada mudança. Na aba Playlists, **Carregar** lê um arquivo e restaura a playlist em outro celular, achando as músicas pelo caminho ou por título, artista e duração. As que não estiverem no aparelho ficam marcadas como ausentes e entram sozinhas quando os arquivos chegarem.
+
+### Abrir áudio de outros apps
+
+- O Lume aparece em "Abrir com" para áudio recebido por chat, e-mail ou gerenciador de arquivos. O arquivo é salvo em Música/Lume Recebidas, passa a aparecer em Todas as músicas e toca na hora, com a opção de mover para outra pasta. Requer Android 10 ou mais novo.
+
+### Menus
+
+- Os menus (⋮ e do player) não desenham mais uma faixa escura de sombra embaixo do cartão.
 
 ### Letras animadas: brilho que acompanha a intensidade da música
 
