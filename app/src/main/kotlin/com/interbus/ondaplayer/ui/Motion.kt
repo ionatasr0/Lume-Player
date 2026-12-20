@@ -8,6 +8,7 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -30,6 +31,15 @@ object OndaMotion {
 }
 
 /**
+ * Sinal da abertura do app: vira `true` quando o ícone do splash começa a sumir (ver [playLaunchExit]).
+ * Até lá, os itens que entram em cascata esperam escondidos; depois, entram junto com a onda do ícone.
+ * Ao recriar a tela (girar, restaurar) já nasce `true`: nada se repete.
+ */
+object OndaEntrance {
+    var go by mutableStateOf(false)
+}
+
+/**
  * Entrada suave: sobe um pouco e aparece. [index] escalona a entrada em cascata
  * (só os primeiros itens esperam; o resto entra junto).
  */
@@ -44,7 +54,9 @@ fun Modifier.enter(index: Int = 0, key: Any? = Unit, distance: Int = 28): Modifi
     if (!animateOnAttach || finished) return this
     val progress = remember(key) { Animatable(0f) }
     val px = with(LocalDensity.current) { distance.dp.toPx() }
-    LaunchedEffect(key) {
+    LaunchedEffect(key, OndaEntrance.go) {
+        // Na abertura do app, espera o splash do sistema terminar de sair.
+        if (!OndaEntrance.go) return@LaunchedEffect
         entered = true
         delay(index.coerceIn(0, 10) * 46L)
         progress.animateTo(1f, OndaMotion.soft())
@@ -56,6 +68,43 @@ fun Modifier.enter(index: Int = 0, key: Any? = Unit, distance: Int = 28): Modifi
         alpha = (p * 1.35f).coerceIn(0f, 1f)
         translationY = (1f - p) * px
     }
+}
+
+/**
+ * A base do app (abas e miniplayer) sobe de baixo, com uma mola, na abertura do app.
+ * Só roda uma vez: depois da entrada, o modificador deixa de existir.
+ */
+@Composable
+fun Modifier.enterFromBottom(delayMs: Long = 0L): Modifier {
+    val animate = remember { OndaLook.animations && !OndaEntrance.go }
+    if (!animate) return this
+    var finished by remember { mutableStateOf(false) }
+    if (finished) return this
+    val progress = remember { Animatable(0f) }
+    LaunchedEffect(OndaEntrance.go) {
+        if (!OndaEntrance.go) return@LaunchedEffect
+        delay(delayMs)
+        progress.animateTo(1f, spring(dampingRatio = 0.78f, stiffness = 260f))
+        finished = true
+    }
+    return this.graphicsLayer {
+        // Escondida até o sinal: sem isso ela piscaria no lugar antes de descer.
+        translationY = (1f - progress.value) * size.height * 1.4f
+        alpha = if (progress.value > 0f || OndaEntrance.go) 1f else 0f
+    }
+}
+
+/** Ícone da barra que "estoura" (cresce passando um pouco do ponto e assenta) na abertura do app. */
+@Composable
+fun rememberEntrancePop(index: Int, baseDelayMs: Long): State<Float> {
+    val animate = remember { OndaLook.animations && !OndaEntrance.go }
+    val pop = remember { Animatable(if (animate) 0f else 1f) }
+    LaunchedEffect(OndaEntrance.go) {
+        if (!animate || !OndaEntrance.go) return@LaunchedEffect
+        delay(baseDelayMs + index * 50L)
+        pop.animateTo(1f, spring(dampingRatio = 0.55f, stiffness = 420f))
+    }
+    return pop.asState()
 }
 
 /** Afunda um pouco ao tocar — resposta tátil para botões e cartões. */

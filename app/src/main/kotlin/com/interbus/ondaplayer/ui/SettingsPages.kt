@@ -339,7 +339,7 @@ private fun AppearancePage() {
 
         GroupLabel("Movimento e boas-vindas")
         SettingsGroup {
-            SwitchRow("Animação de entrada", "Itens entrando em cascata ao abrir as telas", cfg.animations) { v ->
+            SwitchRow("Animação de entrada", "Ícone saindo em onda ao abrir o app e itens entrando em cascata", cfg.animations) { v ->
                 OndaSettings.updateAppearance { it.copy(animations = v) }
             }
             RowDivider()

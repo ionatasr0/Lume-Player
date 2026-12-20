@@ -97,7 +97,7 @@ fun OndaDock(
     position: androidx.compose.runtime.State<Float>? = null,
     compact: Boolean = false,
 ) {
-    Column(modifier.fillMaxWidth()) {
+    Column(modifier.fillMaxWidth().enterFromBottom(250L)) {
         // Sem miniplayer, só um degradê curto para a lista sumir suave atrás das abas.
         if (!showMini && showTabs) {
             Box(Modifier.fillMaxWidth().height(28.dp).background(Brush.verticalGradient(0f to Color.Transparent, 1f to OndaColors.Bg.copy(alpha = 0.85f))))
@@ -215,15 +215,18 @@ fun DockTabs(
                 val muted = OndaColors.Muted
                 val accent = OndaColors.AccentOnBg
                 val painter = rememberVectorPainter(tab.icon())
+                // Na abertura do app os ícones estouram um depois do outro, logo depois da barra subir.
+                val pop = rememberEntrancePop(i, 430L)
                 Box(
                     Modifier.weight(1f).fillMaxHeight().clip(pillShape)
                         .clickable(onClickLabel = tab.label, role = Role.Tab) { onSelect(tab) },
                     contentAlignment = Alignment.Center,
                 ) {
                     Canvas(Modifier.size(24.dp).graphicsLayer {
-                        val scale = 1f + 0.1f * proximity()
+                        val scale = (1f + 0.1f * proximity()) * (0.3f + 0.7f * pop.value)
                         scaleX = scale
                         scaleY = scale
+                        alpha = pop.value.coerceIn(0f, 1f)
                     }.semantics { contentDescription = tab.label }) {
                         val tint = androidx.compose.ui.graphics.lerp(muted, accent, proximity())
                         with(painter) { draw(size, colorFilter = ColorFilter.tint(tint)) }

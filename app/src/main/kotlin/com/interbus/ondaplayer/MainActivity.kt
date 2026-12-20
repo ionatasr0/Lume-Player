@@ -4,37 +4,39 @@ import android.Manifest
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
+import android.os.SystemClock
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
-import androidx.compose.ui.Modifier
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import com.interbus.ondaplayer.data.LibraryRepository
+import com.interbus.ondaplayer.data.LibraryState
 import com.interbus.ondaplayer.data.OndaSettings
 import com.interbus.ondaplayer.data.UserStore
 import com.interbus.ondaplayer.playback.Playback
 import com.interbus.ondaplayer.ui.ArtCache
 import com.interbus.ondaplayer.ui.OndaApp
 import com.interbus.ondaplayer.ui.OndaLook
-import com.interbus.ondaplayer.ui.OndaSplash
+import com.interbus.ondaplayer.ui.OndaEntrance
+import com.interbus.ondaplayer.ui.playLaunchExit
 import com.interbus.ondaplayer.ui.VaultAuth
 import com.interbus.ondaplayer.ui.OndaTheme
 
 class MainActivity : ComponentActivity() {
+
+    private companion object {
+        /** Quanto o ícone do splash espera, no máximo, a biblioteca carregar antes de sair. */
+        const val SPLASH_HOLD_MS = 1100L
+    }
 
     private val audioPermission: String
         get() = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) Manifest.permission.READ_MEDIA_AUDIO
@@ -72,8 +74,32 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        installSplashScreen()
+        val splash = installSplashScreen()
+        val coldStart = savedInstanceState == null
+        val startedAt = SystemClock.uptimeMillis()
+        // Abertura de uma coisa só: o splash do sistema (o ícone) segura até a biblioteca carregar
+        // (no máximo SPLASH_HOLD_MS), e o próprio ícone sai animado, em vez de um segundo logo dentro do app.
+        splash.setKeepOnScreenCondition {
+            coldStart && OndaLook.animations &&
+                LibraryRepository.state.value is LibraryState.Loading &&
+                SystemClock.uptimeMillis() - startedAt < SPLASH_HOLD_MS
+        }
+        splash.setOnExitAnimationListener { provider ->
+            if (coldStart && OndaLook.animations) {
+                playLaunchExit(provider) { OndaEntrance.go = true }
+            } else {
+                OndaEntrance.go = true
+                provider.remove()
+            }
+        }
         super.onCreate(savedInstanceState)
+        // Ao recriar a tela (girar, restaurar) nada de entrada; na abertura, o sinal vem do splash.
+        OndaEntrance.go = !coldStart
+        // Rede de segurança: se o sistema não chamar a saída do splash, a tela não pode ficar escondida.
+        lifecycleScope.launch {
+            delay(SPLASH_HOLD_MS + 1500)
+            OndaEntrance.go = true
+        }
         enableEdgeToEdge(
             statusBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
             navigationBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
@@ -101,13 +127,7 @@ class MainActivity : ComponentActivity() {
         }
         setContent {
             OndaTheme {
-                // Entrada animada do tema por cima do app, que carrega por baixo.
-                // Só na abertura do app (não volta ao girar a tela) e só com "Animação de entrada" ligada.
-                var splash by rememberSaveable { mutableStateOf(OndaLook.animations) }
-                Box(Modifier.fillMaxSize()) {
-                    OndaApp(onRequestPermission = ::askPermissions)
-                    if (splash) OndaSplash { splash = false }
-                }
+                OndaApp(onRequestPermission = ::askPermissions)
             }
         }
     }

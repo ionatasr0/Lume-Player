@@ -6,6 +6,12 @@ Este histórico descreve mudanças incorporadas ao código. Uma mudança só est
 
 Referência inicial desta documentação: revisão `c805d1d` da `main`, com versão interna `2.0.2-novo`. Esta seção não anuncia uma versão pública já lançada.
 
+### Abertura do app em um movimento só
+
+- O ícone do splash do sistema agora sai animado: pulsa, encolhe até sumir e solta duas ondas. O segundo logo desenhado dentro do app (e a espera de 2,3 s por trás dele) foi removido.
+- O splash espera a biblioteca carregar (no máximo 1,1 s) e, enquanto o ícone sai, os itens entram em cascata, a barra de abas sobe com mola, os ícones estouram um depois do outro e as capas aparecem com fade.
+- Tudo respeita Ajustes › Aparência › Animação de entrada e o modo leve: desligado, o app abre direto.
+
 ### Fluidez da rolagem (Operação Alisa Pelo)
 
 - Release com R8 ligado (`isMinifyEnabled`), mantendo intacto o pacote do motor nativo.
