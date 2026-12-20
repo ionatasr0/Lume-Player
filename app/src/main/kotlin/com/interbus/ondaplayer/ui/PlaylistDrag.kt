@@ -133,14 +133,41 @@ object PlaylistDrag {
  * Faz o elemento começar um arraste de playlist ao segurar e mexer. [onHold] roda quando a pessoa
  * segura e solta sem mexer (abrir o menu da faixa). Deve vir DEPOIS do clickable do elemento.
  */
-fun Modifier.playlistDragSource(item: DragItem?, square: Boolean, onHold: () -> Unit = {}): Modifier = composed {
-    if (item == null) return@composed this
+fun Modifier.playlistDragSource(item: DragItem?, square: Boolean, onHold: () -> Unit = {}): Modifier {
+    if (item == null) return this
+    return longPressDragSource(
+        key = item.id, square = square,
+        onStart = { at, w, h -> PlaylistDrag.begin(item, square, at, w, h) },
+        onMove = { PlaylistDrag.move(it) },
+        onDrop = { PlaylistDrag.drop() },
+        onCancel = { PlaylistDrag.cancel() },
+        onHold = onHold,
+    )
+}
+
+/**
+ * Segurar e mexer começa o arraste ([onStart] já com a posição na janela e o tamanho da sombra);
+ * segurar e soltar sem mexer chama [onHold]. As posições são sempre em coordenadas da janela.
+ */
+fun Modifier.longPressDragSource(
+    key: Any,
+    square: Boolean,
+    onStart: (at: Offset, w: Float, h: Float) -> Unit,
+    onMove: (Offset) -> Unit,
+    onDrop: () -> Unit,
+    onCancel: () -> Unit,
+    onHold: () -> Unit = {},
+): Modifier = composed {
+    val start by rememberUpdatedState(onStart)
+    val move by rememberUpdatedState(onMove)
+    val drop by rememberUpdatedState(onDrop)
+    val cancel by rememberUpdatedState(onCancel)
     val hold by rememberUpdatedState(onHold)
     val haptics = LocalHapticFeedback.current
     var coords by remember { mutableStateOf<LayoutCoordinates?>(null) }
     this
         .onGloballyPositioned { coords = it }
-        .pointerInput(item.id, square) {
+        .pointerInput(key, square) {
             var moved = 0f
             var started = false
             val slop = viewConfiguration.touchSlop * 1.5f
@@ -162,18 +189,18 @@ fun Modifier.playlistDragSource(item: DragItem?, square: Boolean, onHold: () -> 
                             started = true
                             val w = if (square) size.width.toFloat().coerceAtMost(maxSquare) else size.width.toFloat().coerceAtMost(maxRow)
                             val h = if (square) w else size.height.toFloat()
-                            PlaylistDrag.begin(item, square, root, w, h)
+                            start(root, w, h)
                         } else if (started) {
-                            PlaylistDrag.move(root)
+                            move(root)
                         }
                     }
                 },
                 onDragEnd = {
-                    if (started) PlaylistDrag.drop() else hold()
+                    if (started) drop() else hold()
                     started = false
                 },
                 onDragCancel = {
-                    if (started) PlaylistDrag.cancel()
+                    if (started) cancel()
                     started = false
                 },
             )
