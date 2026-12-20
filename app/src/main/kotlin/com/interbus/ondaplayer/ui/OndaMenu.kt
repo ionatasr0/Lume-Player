@@ -94,7 +94,9 @@ fun OndaMenu(
         shape = RoundedCornerShape(24.dp),
         containerColor = look.surface,
         tonalElevation = 0.dp,
-        shadowElevation = 14.dp,
+        // Sem sombra: o popup do Material desenha a sombra dentro da própria janela e ela vira uma faixa
+        // escura retangular embaixo do menu (tema escuro, sobre capa). A borda fina já separa o cartão.
+        shadowElevation = 0.dp,
         border = BorderStroke(1.dp, look.line),
         modifier = Modifier.widthIn(min = 236.dp, max = 300.dp),
     ) {
