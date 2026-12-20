@@ -121,6 +121,9 @@ object OndaPlayer {
         return ((m.mediaFrame + (played - m.outStart)).coerceAtLeast(0L) * 1000L / m.rate)
     }
 
+    /** Volume (dBFS) do que está saindo agora no alto-falante; `NaN` se não há dado. */
+    fun levelDb(): Float = if (inited) out.levelDbAt(out.playedFrames()) else Float.NaN
+
     fun durationMs(): Long {
         val item = current ?: return 0L
         return knownDurations[item.key] ?: item.durationMs

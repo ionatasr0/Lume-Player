@@ -116,6 +116,9 @@ object Playback {
 
     fun position(): Long = if (ready) OndaPlayer.positionMs() else 0L
 
+    /** Volume (dBFS) do trecho que toca agora, para as letras brilharem mais nas partes fortes. */
+    fun levelDb(): Float = if (ready) OndaPlayer.levelDb() else Float.NaN
+
     private fun Track.toItem() = OndaPlayer.Item(OndaPlayer.newKey(), id, uri, title, artist, album, albumId, durationMs)
 
     fun play(tracks: List<Track>, start: Int = 0, shuffle: Boolean = false, from: String? = null) {

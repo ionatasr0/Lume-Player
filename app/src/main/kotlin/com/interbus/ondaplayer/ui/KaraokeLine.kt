@@ -8,6 +8,9 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.State
+import androidx.compose.ui.graphics.Shadow
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.withFrameNanos
@@ -128,6 +131,8 @@ fun KaraokeLine(
     style: TextStyle,
     glow: Boolean,
     modifier: Modifier = Modifier,
+    /** Intensidade da música agora (0..1). Quanto mais forte o trecho, mais intenso o brilho da palavra cantada. */
+    intensity: State<Float>? = null,
 ) {
     val words = remember(line, lineEnd) { units(line, lineEnd) }
     val density = LocalDensity.current
@@ -135,7 +140,30 @@ fun KaraokeLine(
     val lift = with(density) { 3.dp.toPx() }
     val feather = with(density) { 14.dp.toPx() }
     val dim = style.copy(color = DarkColors.Text.copy(alpha = 0.40f), shadow = null)
-    val bright = style.copy(color = DarkColors.Text, shadow = null)
+    // Brilho por intensidade: o halo é a sombra do texto, em 3 níveis (recompõe só quando o nível muda,
+    // poucas vezes por segundo); o clareamento da cor é contínuo e lido só no desenho.
+    val glowOn = glow && intensity != null && !PlayerInk.retro
+    val level by remember(intensity) {
+        derivedStateOf {
+            val v = intensity?.value ?: 0f
+            when {
+                v > 0.72f -> 3
+                v > 0.45f -> 2
+                v > 0.2f -> 1
+                else -> 0
+            }
+        }
+    }
+    val bright = style.copy(
+        color = DarkColors.Text,
+        shadow = if (glowOn && level > 0) {
+            Shadow(
+                color = DarkColors.Accent.copy(alpha = 0.35f + 0.2f * level),
+                offset = androidx.compose.ui.geometry.Offset.Zero,
+                blurRadius = with(density) { (6 + 7 * level).dp.toPx() },
+            )
+        } else null,
+    )
     // Retrô: em vez do brilho verde, um marca-texto âmbar que corre por trás da palavra.
     val retro = PlayerInk.retro
     val marker = RetroInk.Amber
@@ -178,7 +206,12 @@ fun KaraokeLine(
                             drawContent()
                             // Verde enquanto canta, clareando para branco depois.
                             val green = if (retro) 0f else 1f - ((t - u.endMs) / 450f).coerceIn(0f, 1f)
-                            if (green > 0f) drawRect(DarkColors.Accent.copy(alpha = green), blendMode = BlendMode.SrcAtop)
+                            // Trecho forte: o verde clareia em direção ao branco, como uma luz mais viva.
+                            val hot = if (glowOn) (intensity?.value ?: 0f) else 0f
+                            if (green > 0f) {
+                                val tint = androidx.compose.ui.graphics.lerp(DarkColors.Accent, Color.White, 0.4f * hot)
+                                drawRect(tint.copy(alpha = green), blendMode = BlendMode.SrcAtop)
+                            }
                             if (p < 1f) {
                                 val x = p * (size.width + feather)
                                 drawRect(

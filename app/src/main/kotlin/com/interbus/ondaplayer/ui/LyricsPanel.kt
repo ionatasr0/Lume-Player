@@ -281,6 +281,8 @@ private fun SyncedLyrics(l: Lyrics, isPlaying: Boolean, cfg: LyricsConfig, modif
     // Palavra por palavra ou numa pausa: relógio a cada quadro (preenchimento liso). Senão, a cada 120 ms.
     var inPause by remember(l) { mutableStateOf(false) }
     val position = rememberLyricsClock(isPlaying, perFrame = wordMode || inPause)
+    // Brilho que acompanha a intensidade da música (só palavra por palavra, tocando, com o brilho ligado).
+    val intensity = rememberLyricsIntensity(Playback.now?.id, enabled = wordMode && isPlaying && cfg.glow)
     // Versos e pausas: quando a voz para, o verso apaga e a bolinha conta o tempo até o próximo.
     val rows = remember(l) { LyricRows.build(l.synced) }
     // A posição só é lida dentro do derivedStateOf: a tela só recompõe quando a linha ou a palavra muda.
@@ -371,7 +373,7 @@ private fun SyncedLyrics(l: Lyrics, isPlaying: Boolean, cfg: LyricsConfig, modif
                     if (karaoke) {
                         val until = verse.endMs.takeIf { it >= 0 }
                             ?: (rows.getOrNull(i + 1)?.timeMs ?: (line.timeMs + 5_000L))
-                        KaraokeLine(line, until, position, lineStyle, cfg.glow, lineModifier)
+                        KaraokeLine(line, until, position, lineStyle, cfg.glow, lineModifier, intensity)
                     } else {
                         Text(line.text, style = lineStyle, modifier = lineModifier)
                     }
