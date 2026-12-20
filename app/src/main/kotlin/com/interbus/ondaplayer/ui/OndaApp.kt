@@ -328,6 +328,10 @@ fun OndaApp(onRequestPermission: () -> Unit) {
                 }
             }
 
+            // Na hora em que o player abre, ele ainda está subindo de baixo: sem isto, um toque nesse
+            // meio-tempo cairia na lista ou nas abas que estão atrás.
+            if (playerOpen && hasMusic) Box(Modifier.fillMaxSize().consumeTouches())
+
             AnimatedVisibility(
                 visible = playerOpen && hasMusic,
                 enter = slideInVertically(spring(dampingRatio = 0.88f, stiffness = 260f)) { it } + fadeIn(tween(260)) +

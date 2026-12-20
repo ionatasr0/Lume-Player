@@ -6,6 +6,11 @@ Este histórico descreve mudanças incorporadas ao código. Uma mudança só est
 
 Referência inicial desta documentação: revisão `c805d1d` da `main`, com versão interna `2.0.2-novo`. Esta seção não anuncia uma versão pública já lançada.
 
+### Miniplayer sem vazamento de toque e toque longo nas faixas
+
+- O toque na margem, na sombra ou no canto arredondado do miniplayer (e nos espaços vazios da barra de abas) não cai mais na lista que está atrás. Enquanto o player sobe, também não.
+- Segurar uma faixa nas listas abre o mesmo menu do ⋮ (informações, editar informações, playlist, ocultar...), com uma vibração curta. O botão ⋮ continua lá.
+
 ### Abertura do app em um movimento só
 
 - O ícone do splash do sistema agora sai animado: pulsa, encolhe até sumir e solta duas ondas. O segundo logo desenhado dentro do app (e a espera de 2,3 s por trás dele) foi removido.

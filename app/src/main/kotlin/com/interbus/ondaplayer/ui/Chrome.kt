@@ -111,6 +111,8 @@ fun OndaDock(
             Box(
                 Modifier
                     .fillMaxWidth()
+                    // Toque na margem, na sombra ou no canto arredondado do cartão não pode cair na lista atrás.
+                    .consumeTouches()
                     .then(if (compact) Modifier else Modifier.background(Brush.verticalGradient(0f to Color.Transparent, 1f to OndaColors.Bg.copy(alpha = 0.85f))))
                     .then(if (showTabs) Modifier else Modifier.navigationBarsPadding())
                     .then(SideInsets)
@@ -122,6 +124,8 @@ fun OndaDock(
             val nav = LocalNav.current
             Row(
                 Modifier.fillMaxWidth()
+                    // Espaços vazios da base (entre a cápsula e a busca, margens) não passam o toque para a lista.
+                    .consumeTouches()
                     .background(
                         if (OndaColors.isGlass) Brush.verticalGradient(0f to OndaColors.Bg.copy(alpha = 0.55f), 1f to OndaColors.Bg.copy(alpha = 0.8f))
                         else androidx.compose.ui.graphics.SolidColor(OndaColors.Bg.copy(alpha = 0.85f)),

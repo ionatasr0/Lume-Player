@@ -10,6 +10,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.material3.ripple
 import androidx.compose.foundation.layout.Arrangement
@@ -264,6 +265,9 @@ fun TrackRow(
     val playing by remember(track.id) { androidx.compose.runtime.derivedStateOf { Playback.now?.id == track.id } }
     val titleColor by animateColorAsState(if (playing) OndaColors.AccentOnBg else OndaColors.Text, label = "rowTitle")
     val rowBg by animateColorAsState(if (playing) OndaColors.Line else Color.Transparent, label = "rowBg")
+    // Segurar a linha abre o mesmo menu do ⋮ (informações, editar, playlist...), como nas grades.
+    val menuOpen = remember(track.id) { mutableStateOf(false) }
+    val haptics = androidx.compose.ui.platform.LocalHapticFeedback.current
     Row(
         Modifier
             .then(if (index < 14) Modifier.enter(index) else Modifier)
@@ -271,7 +275,13 @@ fun TrackRow(
             .padding(horizontal = 12.dp)
             .clip(RoundedCornerShape(16.dp))
             .background(rowBg)
-            .clickable { Playback.play(queue, index, from = origin) }
+            .combinedClickable(
+                onLongClickLabel = "Opções da faixa",
+                onLongClick = {
+                    haptics.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress)
+                    menuOpen.value = true
+                },
+            ) { Playback.play(queue, index, from = origin) }
             .padding(start = 8.dp, top = vertical, bottom = vertical),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -291,7 +301,7 @@ fun TrackRow(
                 style = OndaType.Tiny, maxLines = 1, overflow = TextOverflow.Ellipsis,
             )
         }
-        TrackMenu(track, extraMenu)
+        TrackMenu(track, extraMenu, external = menuOpen, showButton = true)
     }
 }
 
@@ -301,13 +311,15 @@ enum class TrackLeading { Cover, Number }
 fun TrackMenu(track: Track, extra: List<Pair<String, () -> Unit>> = emptyList(), icon: ImageVector = OndaIcons.MoreVert, tint: Color = OndaColors.Muted,
     /** Preenchido nas grades: o menu abre por toque longo, sem o botão ⋮. */
     external: androidx.compose.runtime.MutableState<Boolean>? = null,
+    /** Com [external], mostra mesmo assim o botão ⋮ (as linhas têm o botão e o toque longo). */
+    showButton: Boolean = false,
 ) {
     val nav = LocalNav.current
     val own = remember { mutableStateOf(false) }
     var open by external ?: own
     var pickPlaylist by remember { mutableStateOf(false) }
     Box {
-        if (external == null) Box(
+        if (external == null || showButton) Box(
             Modifier.size(44.dp).clip(CircleShape).clickable(onClickLabel = "Opções da faixa", role = Role.Button) { open = true },
             contentAlignment = Alignment.Center,
         ) { Icon(icon, "Opções da faixa", Modifier.size(18.dp), tint = tint) }
