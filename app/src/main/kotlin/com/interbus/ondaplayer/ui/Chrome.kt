@@ -1,6 +1,8 @@
 @file:OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 package com.interbus.ondaplayer.ui
 
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.foundation.basicMarquee
@@ -134,7 +136,7 @@ fun OndaDock(
                     .padding(start = 12.dp, end = 12.dp, top = 2.dp, bottom = 10.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                DockTabs(tabs, selected, onSelect, Modifier.weight(1f), position)
+                DockTabs(tabs, selected, onSelect, Modifier.weight(1f), position, dropTarget = true)
                 Spacer(Modifier.width(10.dp))
                 Box(
                     Modifier.size(56.dp).shadow(14.dp, RoundedCornerShape(22.dp), ambientColor = Color.Black, spotColor = Color.Black)
@@ -158,8 +160,11 @@ fun DockTabs(
     onSelect: (OndaTab) -> Unit,
     modifier: Modifier = Modifier,
     position: androidx.compose.runtime.State<Float>? = null,
+    /** Só a barra de verdade (e não a prévia dos Ajustes) recebe faixas arrastadas. */
+    dropTarget: Boolean = false,
 ) {
     val n = tabs.size.coerceAtLeast(1)
+    if (dropTarget) androidx.compose.runtime.DisposableEffect(Unit) { onDispose { PlaylistDrag.tabBounds = null } }
     // Quadrada arredondada (e não cápsula): a barra e a pílula da aba ativa seguem o mesmo desenho.
     val shape = RoundedCornerShape(22.dp)
     val pillShape = RoundedCornerShape(17.dp)
@@ -173,6 +178,13 @@ fun DockTabs(
 
     androidx.compose.foundation.layout.BoxWithConstraints(
         modifier.height(56.dp)
+            .then(
+                if (!dropTarget) Modifier else Modifier.onGloballyPositioned { c ->
+                    val r = c.boundsInRoot()
+                    val i = tabs.indexOf(OndaTab.Playlists)
+                    PlaylistDrag.tabBounds = if (i < 0) null else androidx.compose.ui.geometry.Rect(r.left + r.width * i / n, r.top, r.left + r.width * (i + 1) / n, r.bottom)
+                },
+            )
             .shadow(14.dp, shape, ambientColor = Color.Black, spotColor = Color.Black)
             .clip(shape).background(OndaColors.Float).border(1.dp, OndaColors.Line, shape).glassRim(shape)
             .padding(5.dp)
@@ -280,7 +292,9 @@ fun MiniPlayer(modifier: Modifier = Modifier, subtitle: String? = null) {
             .background(OndaColors.Float)
             .border(1.dp, OndaColors.Line, shape)
             .lagrima(shape)
-            .clickable(onClickLabel = "Abrir o player") { nav.openPlayer() },
+            .clickable(onClickLabel = "Abrir o player") { nav.openPlayer() }
+            // Segurar e arrastar leva a faixa que toca até a aba Playlists.
+            .playlistDragSource(now.id?.let { DragItem(it, now.title, now.artist, now.albumId) }, square = false),
     ) {
         // Progresso: um fio na base do cartão.
         val progressColor = OndaColors.AccentOnBg

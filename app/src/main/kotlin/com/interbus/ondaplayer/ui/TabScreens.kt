@@ -374,12 +374,14 @@ internal fun TrackTile(t: Track, queue: List<Track>, index: Int, origin: String,
     // Sem um [onLongClick] de fora, segurar a capa abre o menu da faixa (informações, editar, playlist...).
     val ownMenu = remember(t.id) { mutableStateOf(false) }
     val haptics = androidx.compose.ui.platform.LocalHapticFeedback.current
-    val longClick = onLongClick ?: {
-        haptics.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress)
-        ownMenu.value = true
-    }
+    val longClick = onLongClick ?: { ownMenu.value = true }
     if (onLongClick == null) TrackMenu(t, external = ownMenu)
-    Column(Modifier.pressScale(source, 0.96f).combinedClickable(interactionSource = source, indication = null, onLongClickLabel = "Opções da faixa", onLongClick = longClick) { Playback.play(queue, index, from = origin) }) {
+    // Segurar e soltar abre o menu; segurar e arrastar leva a capa (quadradinha no dedo) até a aba Playlists.
+    Column(
+        Modifier.pressScale(source, 0.96f)
+            .combinedClickable(interactionSource = source, indication = null) { Playback.play(queue, index, from = origin) }
+            .playlistDragSource(remember(t.id) { DragItem(t) }, square = true, onHold = longClick),
+    ) {
         Cover(t.albumId, Modifier.fillMaxWidth().aspectRatio(1f), RoundedCornerShape(if (small) 12.dp else 18.dp), t.id)
         Text(
             t.title,

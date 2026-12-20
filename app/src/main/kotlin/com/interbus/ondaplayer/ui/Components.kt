@@ -275,13 +275,9 @@ fun TrackRow(
             .padding(horizontal = 12.dp)
             .clip(RoundedCornerShape(16.dp))
             .background(rowBg)
-            .combinedClickable(
-                onLongClickLabel = "Opções da faixa",
-                onLongClick = {
-                    haptics.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress)
-                    menuOpen.value = true
-                },
-            ) { Playback.play(queue, index, from = origin) }
+            .combinedClickable { Playback.play(queue, index, from = origin) }
+            // Segurar e soltar abre o menu; segurar e arrastar leva a faixa até a aba Playlists.
+            .playlistDragSource(remember(track.id) { DragItem(track) }, square = false, onHold = { menuOpen.value = true })
             .padding(start = 8.dp, top = vertical, bottom = vertical),
         verticalAlignment = Alignment.CenterVertically,
     ) {

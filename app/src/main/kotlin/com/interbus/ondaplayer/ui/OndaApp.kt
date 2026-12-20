@@ -365,6 +365,7 @@ fun OndaApp(onRequestPermission: () -> Unit) {
 
             // Excluir e editar faixas (diálogos e permissões do Android) e o aviso com "Desfazer".
             TrackActionsHost()
+            PlaylistDragOverlay()
             NoticeHost(Modifier.align(Alignment.BottomCenter).padding(bottom = if (playerOpen || queueOpen) 32.dp + navInset else dockSpace + 8.dp))
         }
       }
