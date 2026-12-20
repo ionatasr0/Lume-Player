@@ -140,28 +140,9 @@ fun KaraokeLine(
     val lift = with(density) { 3.dp.toPx() }
     val feather = with(density) { 14.dp.toPx() }
     val dim = style.copy(color = DarkColors.Text.copy(alpha = 0.40f), shadow = null)
-    // Brilho por intensidade: o halo é a sombra do texto, em 3 níveis (recompõe só quando o nível muda,
-    // poucas vezes por segundo); o clareamento da cor é contínuo e lido só no desenho.
+    // Intensidade: só na própria letra (a cor clareia em direção ao branco), sem halo colorido em volta.
     val glowOn = glow && intensity != null && !PlayerInk.retro
-    val level by remember(intensity) {
-        derivedStateOf {
-            val v = intensity?.value ?: 0f
-            when {
-                v > 0.72f -> 3
-                v > 0.45f -> 2
-                v > 0.2f -> 1
-                else -> 0
-            }
-        }
-    }
-    val bright = style.copy(
-        color = DarkColors.Text,
-        shadow = if (glowOn && level > 0) {
-            Shadow(
-                color = DarkColors.Accent.copy(alpha = 0.35f + 0.2f * level),
-                offset = androidx.compose.ui.geometry.Offset.Zero,
-                blurRadius = with(density) { (6 + 7 * level).dp.toPx() },
-            )
+    val bright = style.copy(color = DarkColors.Text, shadow = null)
         } else null,
     )
     // Retrô: em vez do brilho verde, um marca-texto âmbar que corre por trás da palavra.
@@ -209,7 +190,7 @@ fun KaraokeLine(
                             // Trecho forte: o verde clareia em direção ao branco, como uma luz mais viva.
                             val hot = if (glowOn) (intensity?.value ?: 0f) else 0f
                             if (green > 0f) {
-                                val tint = androidx.compose.ui.graphics.lerp(DarkColors.Accent, Color.White, 0.4f * hot)
+                                val tint = androidx.compose.ui.graphics.lerp(DarkColors.Accent, Color.White, 0.9f * hot)
                                 drawRect(tint.copy(alpha = green), blendMode = BlendMode.SrcAtop)
                             }
                             if (p < 1f) {

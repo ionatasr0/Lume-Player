@@ -8,7 +8,7 @@ Referência inicial desta documentação: revisão `c805d1d` da `main`, com vers
 
 ### Letras animadas: brilho que acompanha a intensidade da música
 
-- Nas letras palavra por palavra, a palavra cantada brilha mais nos trechos fortes (refrão, nota segurada, grito): a cor clareia em direção ao branco e ganha um halo em 3 níveis. Nos trechos calmos o visual continua o de sempre.
+- Nas letras palavra por palavra, a palavra cantada brilha mais nos trechos fortes (refrão, nota segurada, grito): a própria letra clareia em direção ao branco, sem halo colorido em volta. Nos trechos calmos o visual continua o de sempre.
 - A força vem do volume do que está saindo no alto-falante: o motor guarda o volume de cada trechinho de ~23 ms com o número do quadro em que ele toca, e as letras leem o do quadro atual (o AudioTrack guarda ~400 ms à frente). É relativo à própria música, então vale igual para faixa baixa e alta. Mede a mixagem toda, não só a voz.
 - Respeita a chave de brilho das letras, só roda com a letra palavra por palavra na tela e a música tocando, e não existe no tema Retrô (que usa o marca-texto âmbar).
 
