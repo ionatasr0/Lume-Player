@@ -8,9 +8,7 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.State
-import androidx.compose.ui.graphics.Shadow
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.withFrameNanos
@@ -143,8 +141,6 @@ fun KaraokeLine(
     // Intensidade: só na própria letra (a cor clareia em direção ao branco), sem halo colorido em volta.
     val glowOn = glow && intensity != null && !PlayerInk.retro
     val bright = style.copy(color = DarkColors.Text, shadow = null)
-        } else null,
-    )
     // Retrô: em vez do brilho verde, um marca-texto âmbar que corre por trás da palavra.
     val retro = PlayerInk.retro
     val marker = RetroInk.Amber
