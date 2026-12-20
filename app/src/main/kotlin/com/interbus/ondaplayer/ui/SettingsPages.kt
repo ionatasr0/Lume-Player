@@ -58,6 +58,7 @@ import com.interbus.ondaplayer.data.BlurLevel
 import com.interbus.ondaplayer.data.Folder
 import com.interbus.ondaplayer.data.LibraryRepository
 import com.interbus.ondaplayer.data.LibraryState
+import com.interbus.ondaplayer.data.PlaylistBackup
 import com.interbus.ondaplayer.data.LightMode
 import com.interbus.ondaplayer.data.NormalizeMode
 import com.interbus.ondaplayer.data.OndaSettings
@@ -752,6 +753,21 @@ private fun BackupPage() {
     val importer = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) pendingImport = uri
     }
+    var plFolder by remember { mutableStateOf(PlaylistBackup.folderLabel()) }
+    var plFeedback by remember { mutableStateOf<String?>(null) }
+    val folderPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        scope.launch {
+            val ok = withContext(Dispatchers.IO) { PlaylistBackup.setFolder(context, uri) }
+            if (!ok) {
+                plFeedback = "Não consegui guardar a permissão dessa pasta. Escolha outra."
+                return@launch
+            }
+            plFolder = PlaylistBackup.folderLabel()
+            val n = withContext(Dispatchers.IO) { runCatching { PlaylistBackup.exportNow() }.getOrDefault(-1) }
+            plFeedback = if (n >= 0) "Pasta definida. ${plural(n, "playlist gravada", "playlists gravadas")}." else "Pasta definida. As playlists serão gravadas quando a biblioteca carregar."
+        }
+    }
 
     SettingsPageFrame(
         "Backup",
@@ -769,7 +785,32 @@ private fun BackupPage() {
             }
         }
         Feedback(feedback)
-        Note("As playlists guardam as músicas pelo número que o Android dá a cada arquivo. Em outro aparelho, ou depois de reinstalar o Android, algumas podem não aparecer.")
+        GroupLabel("Playlists em arquivo")
+        SettingsGroup {
+            ActionRow(
+                if (plFolder == null) "Escolher pasta das playlists" else "Pasta das playlists",
+                plFolder ?: "Cada playlist vira um arquivo .m3u8 e é regravada sozinha a cada mudança",
+                accent = plFolder == null,
+            ) { folderPicker.launch(null) }
+            if (plFolder != null) {
+                RowDivider()
+                ActionRow("Gravar agora", "Atualiza os arquivos das playlists") {
+                    scope.launch {
+                        val n = withContext(Dispatchers.IO) { runCatching { PlaylistBackup.exportNow() }.getOrDefault(-1) }
+                        plFeedback = if (n >= 0) "${plural(n, "playlist gravada", "playlists gravadas")}." else "Não deu para gravar agora."
+                    }
+                }
+                RowDivider()
+                ActionRow("Parar o backup automático", "Os arquivos já gravados continuam na pasta") {
+                    PlaylistBackup.clearFolder()
+                    plFolder = null
+                    plFeedback = "Backup automático desligado."
+                }
+            }
+        }
+        Feedback(plFeedback)
+        Note("Em outro celular, copie a pasta junto com as músicas e use Carregar, na aba Playlists. O Lume acha cada música pelo caminho ou pelo título, artista e duração.")
+        Note("As playlists do arquivo .json guardam as músicas pelo número que o Android dá a cada arquivo. Em outro aparelho, ou depois de reinstalar o Android, algumas podem não aparecer.")
     }
 
     pendingImport?.let { uri ->

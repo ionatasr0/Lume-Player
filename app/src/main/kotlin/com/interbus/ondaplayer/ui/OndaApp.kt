@@ -124,6 +124,10 @@ fun OndaApp(onRequestPermission: () -> Unit) {
     // "Tocar música" pelo sistema: busca o pedido ou toca tudo no aleatório.
     val pending = Playback.pendingSearch
     val readyLib = (libState as? LibraryState.Ready)?.library
+    // Músicas que chegaram depois (arquivos copiados) entram nas playlists restauradas que as esperavam.
+    androidx.compose.runtime.LaunchedEffect(readyLib) {
+        if (readyLib != null) com.interbus.ondaplayer.data.UserStore.resolveMissing(readyLib)
+    }
     androidx.compose.runtime.LaunchedEffect(pending, readyLib, Playback.ready) {
         val q = pending ?: return@LaunchedEffect
         val lib = readyLib ?: return@LaunchedEffect

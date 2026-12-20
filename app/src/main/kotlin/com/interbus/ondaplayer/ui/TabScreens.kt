@@ -611,9 +611,11 @@ fun PlaylistsScreen(lib: Library, user: UserData) {
             kotlinx.coroutines.delay((expiresAt * 1000 - nowMs).coerceAtLeast(1))
         }
     }
+    val loader = rememberPlaylistLoader(lib)
     LazyColumn(Modifier.fillMaxSize().statusBarsPadding()) {
         enterItem(0) {
             ScreenTitle("Playlists", null) {
+                PillButton("Carregar", OndaIcons.Upload, { loader.launch() }, background = OndaColors.Surface2, content = OndaColors.Text, height = 44.dp)
                 PillButton("Nova", OndaIcons.Plus, { nav.open(Route.PlaylistEdit(0L)) }, background = OndaColors.Accent, content = OndaColors.AccentInk, height = 44.dp)
             }
         }
@@ -683,6 +685,9 @@ fun PlaylistsScreen(lib: Library, user: UserData) {
                 Column(Modifier.weight(1f).padding(start = 14.dp)) {
                     Text(p.name, style = OndaType.Body, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     Text("${plural(tracks.size, "música", "músicas")} · ${formatLong(tracks.sumOf { it.durationMs })}", style = OndaType.Tiny)
+                    if (p.missing.isNotEmpty()) {
+                        Text(plural(p.missing.size, "ausente", "ausentes"), style = OndaType.Tiny.copy(color = OndaColors.AccentOnBg))
+                    }
                 }
                 if (p.id in user.favoritePlaylists) Icon(OndaIcons.StarFilled, "Favoritada", Modifier.padding(end = 10.dp).size(18.dp), tint = OndaColors.AccentOnBg)
                 Icon(OndaIcons.ChevronRight, null, Modifier.size(18.dp), tint = OndaColors.Faint)

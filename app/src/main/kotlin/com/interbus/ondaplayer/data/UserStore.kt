@@ -7,7 +7,8 @@ import kotlinx.coroutines.flow.StateFlow
 import org.json.JSONArray
 import org.json.JSONObject
 
-data class Playlist(val id: Long, val name: String, val trackIds: List<Long>)
+/** [missing]: faixas de uma playlist carregada de arquivo que ainda não estão neste aparelho. */
+data class Playlist(val id: Long, val name: String, val trackIds: List<Long>, val missing: List<MissingTrack> = emptyList())
 
 data class UserData(
     val favorites: Set<Long> = emptySet(),
@@ -47,6 +48,7 @@ object UserStore {
     fun init(context: Context) {
         if (ready) return
         prefs = context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        PlaylistBackup.attach(context)
         _data.value = read()
         ready = true
     }
@@ -68,7 +70,12 @@ object UserStore {
             List(a.length()) { i ->
                 val o = a.getJSONObject(i)
                 val t = o.getJSONArray("tracks")
-                Playlist(o.getLong("id"), o.getString("name"), List(t.length()) { t.getLong(it) })
+                val m = o.optJSONArray("missing")
+                val missing = if (m == null) emptyList() else List(m.length()) { j ->
+                    val x = m.getJSONObject(j)
+                    MissingTrack(x.optString("p"), x.optString("t"), x.optString("a"), x.optLong("d", -1L))
+                }
+                Playlist(o.getLong("id"), o.getString("name"), List(t.length()) { t.getLong(it) }, missing)
             }
         }.getOrDefault(emptyList())
         val favLists = prefs.getStringSet("favorite_playlists", emptySet()).orEmpty().mapNotNull { it.toLongOrNull() }.toSet()
@@ -94,7 +101,11 @@ object UserStore {
         val recent = JSONArray().apply { next.recent.forEach { put(it) } }
         val playlists = JSONArray().apply {
             next.playlists.forEach { p ->
-                put(JSONObject().put("id", p.id).put("name", p.name).put("tracks", JSONArray().apply { p.trackIds.forEach { put(it) } }))
+                val o = JSONObject().put("id", p.id).put("name", p.name).put("tracks", JSONArray().apply { p.trackIds.forEach { put(it) } })
+                if (p.missing.isNotEmpty()) o.put("missing", JSONArray().apply {
+                    p.missing.forEach { m -> put(JSONObject().put("p", m.path).put("t", m.title).put("a", m.artist).put("d", m.durationMs)) }
+                })
+                put(o)
             }
         }
         prefs.edit()
@@ -105,6 +116,8 @@ object UserStore {
             .putString("playlists", playlists.toString())
             .putStringSet("favorite_playlists", next.favoritePlaylists.map { it.toString() }.toSet())
             .apply()
+        // Backup automático em .m3u8 (só regrava se as playlists mudaram).
+        runCatching { PlaylistBackup.onPersisted(next.playlists) }
     }
 
     fun toggleFavorite(id: Long) = update { d ->
@@ -153,6 +166,36 @@ object UserStore {
 
     fun renamePlaylist(playlistId: Long, name: String) = update { d ->
         d.copy(playlists = d.playlists.map { if (it.id == playlistId) it.copy(name = name.trim().ifEmpty { it.name }) else it })
+    }
+
+    /** Playlist vinda de um arquivo .m3u8: as faixas achadas entram, as que faltam ficam marcadas. */
+    fun importPlaylist(name: String, tracks: List<Long>, missing: List<MissingTrack>): Long {
+        val id = System.currentTimeMillis()
+        update { d -> d.copy(playlists = d.playlists + Playlist(id, name.trim().ifEmpty { "Playlist restaurada" }, tracks.distinct(), missing)) }
+        return id
+    }
+
+    /** Quando músicas novas chegam ao aparelho, as ausentes que passaram a existir entram na playlist. */
+    fun resolveMissing(lib: Library) = update { d ->
+        if (d.playlists.none { it.missing.isNotEmpty() }) return@update d
+        val matcher = PlaylistFiles.Matcher(lib)
+        d.copy(playlists = d.playlists.map { p ->
+            if (p.missing.isEmpty()) p else {
+                val found = ArrayList<Long>()
+                val still = ArrayList<MissingTrack>()
+                for (x in p.missing) {
+                    val t = matcher.find(PlaylistFiles.Entry(x.path, x.title, x.artist, x.durationMs))
+                    if (t == null) still.add(x)
+                    else if (t.id !in p.trackIds && t.id !in found) found.add(t.id)
+                }
+                if (found.isEmpty() && still.size == p.missing.size) p else p.copy(trackIds = p.trackIds + found, missing = still)
+            }
+        })
+    }
+
+    /** "Tirar da lista" no aviso de ausentes. */
+    fun clearMissing(playlistId: Long) = update { d ->
+        d.copy(playlists = d.playlists.map { if (it.id == playlistId) it.copy(missing = emptyList()) else it })
     }
 
     /** Ajustes › Rede e privacidade: apaga o que alimenta o "Tocadas recentemente" e as mais tocadas. */
