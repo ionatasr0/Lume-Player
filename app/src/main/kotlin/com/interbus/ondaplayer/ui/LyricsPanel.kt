@@ -64,6 +64,8 @@ import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
@@ -94,6 +96,13 @@ import kotlinx.coroutines.launch
 @Composable
 fun LyricsPanel(track: Track?, isPlaying: Boolean, modifier: Modifier = Modifier) {
     val context = LocalContext.current
+    // Tela ligada enquanto as letras estão à vista: ao sair das letras (ou do player),
+    // a tela volta a apagar no tempo normal do sistema.
+    val view = LocalView.current
+    DisposableEffect(view) {
+        view.keepScreenOn = true
+        onDispose { view.keepScreenOn = false }
+    }
     val cfg by OndaSettings.lyrics.collectAsState()
     val network by OndaSettings.network.collectAsState()
     // Modo avião ligou/desligou, Wi-Fi caiu ou voltou: online ↔ arquivo.
