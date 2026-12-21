@@ -388,12 +388,22 @@ private fun SyncedLyrics(l: Lyrics, isPlaying: Boolean, cfg: LyricsConfig, modif
                     }
                     if (line.background.isNotEmpty()) {
                         val bgModifier = lineModifier.padding(top = 4.dp)
-                        if (isActive && wordMode) {
+                        // Voz de fundo que ainda está cantando quando o verso principal já passou:
+                        // continua acesa (e andando, no palavra por palavra) até acabar.
+                        // Só os versos com voz de fundo leem o relógio aqui, e só recompõem ao entrar/sair.
+                        val bgStart = line.background.first().timeMs
+                        val bgEnd = line.background.last().endMs.takeIf { it >= 0 } ?: verse.endMs
+                        val bgLive by remember(line, bgEnd) {
+                            derivedStateOf { bgEnd >= 0 && position.value + 150 in bgStart until bgEnd }
+                        }
+                        val bgOverhang = bgLive && i < active
+                        if ((isActive || bgOverhang) && wordMode) {
                             val bg = remember(line) { LyricLine(line.background.first().timeMs, line.backgroundText, line.background) }
-                            val until = line.background.last().endMs.takeIf { it >= 0 } ?: verse.endMs
-                            KaraokeLine(bg, until, position, bgStyle, false, bgModifier)
+                            val style = if (bgOverhang) bgStyle.copy(color = DarkColors.Text.copy(alpha = 0.75f)) else bgStyle
+                            KaraokeLine(bg, bgEnd, position, style, false, bgModifier)
                         } else {
-                            Text(line.backgroundText, style = bgStyle, modifier = bgModifier)
+                            val style = if (bgOverhang) bgStyle.copy(color = DarkColors.Text.copy(alpha = 0.75f)) else bgStyle
+                            Text(line.backgroundText, style = style, modifier = bgModifier)
                         }
                     }
                 }
