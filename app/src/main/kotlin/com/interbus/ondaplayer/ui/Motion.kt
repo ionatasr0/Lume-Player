@@ -37,6 +37,9 @@ object OndaMotion {
  */
 object OndaEntrance {
     var go by mutableStateOf(false)
+
+    /** A primeira tela com a biblioteca já foi montada: a saída do splash não disputa a thread com ela. */
+    @Volatile var composed = false
 }
 
 /**

@@ -93,7 +93,14 @@ private val WarmSoft: Color get() = if (PlayerInk.retro) Color(0xFF8A7560) else 
  * desfocado — o mesmo detalhe da tela de álbum. Com Letras, a capa vira um cabeçalho compacto.
  */
 @Composable
-fun PlayerScreen(lib: Library?, open: Boolean = true, onClose: () -> Unit, onOpenQueue: () -> Unit) {
+fun PlayerScreen(
+    lib: Library?,
+    open: Boolean = true,
+    /** Quanto a tela desceu com o dedo; quem chama usa para saber se o player cobre tudo. */
+    drag: androidx.compose.runtime.MutableFloatState = remember { mutableFloatStateOf(0f) },
+    onClose: () -> Unit,
+    onOpenQueue: () -> Unit,
+) {
     val now = Playback.now
     if (now == null) {
         LaunchedEffect(Unit) { onClose() }
@@ -110,7 +117,7 @@ fun PlayerScreen(lib: Library?, open: Boolean = true, onClose: () -> Unit, onOpe
     // Fechar arrastando: a tela cola no dedo (sem animação enquanto arrasta). Ao soltar, ou ela
     // termina de descer (passou de ~22% da tela ou foi um arremesso) ou volta com uma mola. Nunca
     // "volta e desce de novo": a posição em que o dedo soltou é de onde a saída continua.
-    var dragOffset by remember { mutableFloatStateOf(0f) }
+    var dragOffset by drag
     var closingNow by remember { mutableStateOf(false) }
     var settleJob by remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
     var screenH by remember { mutableFloatStateOf(0f) }

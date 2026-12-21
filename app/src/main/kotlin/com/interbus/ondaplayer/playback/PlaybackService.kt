@@ -19,6 +19,7 @@ import android.os.Build
 import android.os.IBinder
 import android.view.KeyEvent
 import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.core.graphics.scale
 import com.interbus.ondaplayer.MainActivity
 import com.interbus.ondaplayer.R
 import com.interbus.ondaplayer.data.LabsConfig
@@ -83,6 +84,7 @@ class PlaybackService : Service() {
         private const val ACTION_PREV = "onda.PREV"
         private const val CHANNEL = "onda_playback"
         private const val NOTIFICATION_ID = 1
+        private const val COVER_PX = 384
     }
 
     private val listener = object : OndaPlayer.Listener {
@@ -368,7 +370,7 @@ class PlaybackService : Service() {
         if (coverKey == item.key) return
         coverJob = scope.launch {
             val bitmap = withContext(Dispatchers.IO) {
-                runCatching { ArtCache.load(this@PlaybackService, 0L, item.id, large = true)?.asAndroidBitmap() }.getOrNull()
+                runCatching { ArtCache.load(this@PlaybackService, 0L, item.id, large = true)?.asAndroidBitmap()?.forSession() }.getOrNull()
             }
             if (OndaPlayer.current?.key == item.key) {
                 cover = bitmap
@@ -376,6 +378,17 @@ class PlaybackService : Service() {
                 refreshSession()
             }
         }
+    }
+
+    /**
+     * A sessão e a notificação recebem a capa a cada tocar, pausar, pular ou favoritar, na thread da
+     * tela. Com 1024 px (4 MB) isso engasgava a animação do momento; 384 px bastam para o sistema.
+     */
+    private fun Bitmap.forSession(): Bitmap {
+        val side = maxOf(width, height)
+        if (side <= COVER_PX) return this
+        val k = COVER_PX.toFloat() / side
+        return scale((width * k).toInt().coerceAtLeast(1), (height * k).toInt().coerceAtLeast(1), filter = true)
     }
 
     // ── Retomada: a última fila volta igual ao reabrir ──

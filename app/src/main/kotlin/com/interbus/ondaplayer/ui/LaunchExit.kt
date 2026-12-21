@@ -30,8 +30,10 @@ import androidx.core.splashscreen.SplashScreenViewProvider
  */
 fun playLaunchExit(provider: SplashScreenViewProvider, onReveal: () -> Unit) {
     val root = provider.view as? ViewGroup
-    val icon = provider.iconView
-    if (root == null) {
+    // No Android 12+ o sistema pode abrir o app com um splash sem ícone (por exemplo, pela notificação).
+    // Nesse caso o iconView pode vir nulo e derrubar o app na abertura: sem ícone, entra direto.
+    val icon = runCatching { provider.iconView }.getOrNull()
+    if (root == null || icon == null) {
         onReveal()
         provider.remove()
         return

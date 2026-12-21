@@ -14,8 +14,6 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.scaleIn
-import androidx.compose.animation.scaleOut
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.tween
@@ -33,6 +31,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.clickable
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
@@ -256,6 +255,21 @@ fun OndaApp(onRequestPermission: () -> Unit) {
     }
 
     val hasMusic = Playback.now != null
+
+    // Biblioteca pronta e primeira tela montada: agora o ícone do splash pode sair animado.
+    val libReady = readyLib != null
+    LaunchedEffect(libReady) {
+        if (!libReady) return@LaunchedEffect
+        repeat(2) { androidx.compose.runtime.withFrameNanos { } }
+        OndaEntrance.composed = true
+    }
+
+    // Player parado cobrindo a tela inteira: o que está atrás não precisa ser desenhado a cada quadro.
+    val playerSettled = remember { mutableStateOf(false) }
+    val playerDrag = remember { androidx.compose.runtime.mutableFloatStateOf(0f) }
+    val behindPlayer = Modifier.drawWithContent {
+        if (!playerSettled.value || playerDrag.floatValue > 0f) drawContent()
+    }
     // Tema claro: ícones escuros na barra de status, menos com o player/fila (sempre escuros) por cima.
     val view = androidx.compose.ui.platform.LocalView.current
     // No Retrô o player e a fila também são claros (papel café).
@@ -321,19 +335,19 @@ fun OndaApp(onRequestPermission: () -> Unit) {
                             val from = initialState
                             val to = targetState
                             when {
-                                // Abrindo álbum, pasta, Labs…: a tela vem de leve, crescendo e aparecendo.
-                                to is ScreenEntry -> (fadeIn(tween(260)) + scaleIn(OndaMotion.soft(), initialScale = 0.94f) +
-                                    slideInVertically(OndaMotion.soft()) { it / 14 }) togetherWith
-                                    (fadeOut(tween(180)) + scaleOut(tween(220), targetScale = 0.97f))
-                                // Voltando: a tela atual encolhe e some, a de baixo reaparece.
-                                from is ScreenEntry -> (fadeIn(tween(240)) + scaleIn(OndaMotion.soft(), initialScale = 0.97f)) togetherWith
-                                    (fadeOut(tween(200)) + scaleOut(tween(240), targetScale = 0.94f) + slideOutVertically(tween(240)) { it / 14 })
+                                // Abrindo álbum, pasta, Labs…: a tela sobe de leve e aparece. Sem mudar a escala:
+                                // ampliar a tela inteira refaz os textos a cada quadro e pesa em aparelho fraco.
+                                to is ScreenEntry -> (fadeIn(tween(220)) + slideInVertically(OndaMotion.soft()) { it / 14 }) togetherWith
+                                    fadeOut(tween(140))
+                                // Voltando: a tela atual desce e some, a de baixo reaparece.
+                                from is ScreenEntry -> fadeIn(tween(200)) togetherWith
+                                    (fadeOut(tween(160)) + slideOutVertically(tween(200)) { it / 14 })
                                 // Entre abas: rápido, com um leve deslize.
                                 else -> (fadeIn(tween(200)) + slideInVertically(OndaMotion.snappy()) { it / 30 }) togetherWith fadeOut(tween(90))
                             }.apply { targetContentZIndex = if (to is ScreenEntry) 1f else 0f }
                         },
                         label = "screen",
-                        modifier = Modifier.fillMaxSize().then(railPad).then(SideInsets),
+                        modifier = Modifier.fillMaxSize().then(behindPlayer).then(railPad).then(SideInsets),
                     ) { entry ->
                         val route = entry as? ScreenEntry
                         if (route == null) {
@@ -406,23 +420,33 @@ fun OndaApp(onRequestPermission: () -> Unit) {
 
             AnimatedVisibility(
                 visible = playerOpen && hasMusic,
-                enter = slideInVertically(spring(dampingRatio = 0.88f, stiffness = 260f)) { it } + fadeIn(tween(260)) +
-                    scaleIn(spring(dampingRatio = 0.88f, stiffness = 260f), initialScale = 0.96f),
-                exit = slideOutVertically(spring(dampingRatio = 1f, stiffness = 380f)) { it } + fadeOut(tween(260)),
+                // Só deslizar: transparência na tela cheia obriga a GPU a desenhar o player duas vezes por quadro.
+                enter = slideInVertically(spring(dampingRatio = 0.88f, stiffness = 260f)) { it },
+                exit = slideOutVertically(spring(dampingRatio = 1f, stiffness = 380f)) { it },
             ) {
+                val visible = androidx.compose.animation.EnterExitState.Visible
+                val settled = transition.currentState == visible && transition.targetState == visible
+                androidx.compose.runtime.SideEffect { playerSettled.value = settled }
+                androidx.compose.runtime.DisposableEffect(Unit) {
+                    onDispose {
+                        playerSettled.value = false
+                        playerDrag.floatValue = 0f
+                    }
+                }
                 // "open" diz se o player está entrando ou saindo: se ele for reaberto no meio da
                 // saída (toque no miniplayer), a tela volta para o lugar em vez de ficar fora dela.
                 PlayerScreen(
                     (libState as? LibraryState.Ready)?.library,
-                    open = transition.targetState == androidx.compose.animation.EnterExitState.Visible,
+                    open = transition.targetState == visible,
+                    drag = playerDrag,
                     onClose = { playerOpen = false }, onOpenQueue = { queueOpen = true },
                 )
             }
 
             AnimatedVisibility(
                 visible = queueOpen && hasMusic,
-                enter = slideInVertically(spring(dampingRatio = 0.88f, stiffness = 300f)) { it } + fadeIn(tween(220)),
-                exit = slideOutVertically(spring(dampingRatio = 1f, stiffness = 400f)) { it } + fadeOut(tween(220)),
+                enter = slideInVertically(spring(dampingRatio = 0.88f, stiffness = 300f)) { it },
+                exit = slideOutVertically(spring(dampingRatio = 1f, stiffness = 400f)) { it },
             ) {
                 Box(Modifier.fillMaxSize().ondaBackground().then(SideInsets).consumeTouches()) {
                     QueueScreen((libState as? LibraryState.Ready)?.library) { queueOpen = false }

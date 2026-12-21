@@ -8,6 +8,15 @@ Este histórico descreve mudanças incorporadas ao código. Uma mudança só est
 
 Referência inicial desta documentação: revisão `c805d1d` da `main`, com versão interna `2.0.2-novo`. Esta seção não anuncia uma versão pública já lançada.
 
+### Animações mais leves e abertura mais segura
+
+- A abertura não depende mais de o sistema entregar o ícone do splash: sem ícone, o app entra direto.
+- O ícone só começa a sair depois que a primeira tela está montada, para a animação não passar sem aparecer.
+- Player, fila e telas abrem só deslizando (telas também com fade), sem mudar a escala da tela inteira.
+- Com o player aberto, a lista de trás deixa de ser desenhada.
+- A capa enviada à notificação e à tela de bloqueio ficou menor, e o cache de capas encolhe quando o app sai da tela.
+- Perfil de compilação com o código do próprio app, para o Android pré-compilar as telas.
+
 ### Playlists: gaveta, arrastar e backup em arquivo
 
 - **Gaveta ao criar ou editar:** a playlist fica sempre à vista, em lista ou em 4 por linha. A gaveta de baixo sobe e desce pela alça e traz a biblioteca (músicas, álbuns, pastas, artistas) com busca e visão em lista ou 4×4. Tocar adiciona ou tira; segurar e arrastar coloca no lugar onde você soltar, reordena dentro da playlist e, soltando de volta na gaveta, tira. Nas grades a sombra da faixa no dedo é quadradinha.

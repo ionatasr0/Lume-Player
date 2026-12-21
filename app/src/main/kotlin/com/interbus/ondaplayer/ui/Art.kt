@@ -97,6 +97,12 @@ object ArtCache {
     var version by androidx.compose.runtime.mutableIntStateOf(0)
         private set
 
+    /** App fora da tela: fica só com as capas usadas por último. */
+    fun trim() = synchronized(cacheLock) {
+        cache.trimToSize(24 * 1024 * 1024)
+        folderBitmaps.evictAll()
+    }
+
     /** Ajustes › Bateria e desempenho › Limpar cache. */
     fun clear() {
         synchronized(cacheLock) {

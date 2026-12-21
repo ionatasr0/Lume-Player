@@ -36,6 +36,9 @@ class MainActivity : ComponentActivity() {
     private companion object {
         /** Quanto o ícone do splash espera, no máximo, a biblioteca carregar antes de sair. */
         const val SPLASH_HOLD_MS = 1100L
+
+        /** Limite total, contando a montagem da primeira tela depois que a biblioteca chega. */
+        const val SPLASH_MAX_MS = 2000L
     }
 
     private val audioPermission: String
@@ -79,10 +82,16 @@ class MainActivity : ComponentActivity() {
         val startedAt = SystemClock.uptimeMillis()
         // Abertura de uma coisa só: o splash do sistema (o ícone) segura até a biblioteca carregar
         // (no máximo SPLASH_HOLD_MS), e o próprio ícone sai animado, em vez de um segundo logo dentro do app.
+        // Com a biblioteca pronta, espera também a primeira tela ser montada: em aparelho fraco isso
+        // prende a thread por tempo suficiente para a animação inteira passar sem aparecer.
+        if (coldStart) OndaEntrance.composed = false
         splash.setKeepOnScreenCondition {
-            coldStart && OndaLook.animations &&
-                LibraryRepository.state.value is LibraryState.Loading &&
-                SystemClock.uptimeMillis() - startedAt < SPLASH_HOLD_MS
+            val waited = SystemClock.uptimeMillis() - startedAt
+            coldStart && OndaLook.animations && when (LibraryRepository.state.value) {
+                LibraryState.Loading -> waited < SPLASH_HOLD_MS
+                is LibraryState.Ready -> !OndaEntrance.composed && waited < SPLASH_MAX_MS
+                LibraryState.NoPermission -> false
+            }
         }
         splash.setOnExitAnimationListener { provider ->
             if (coldStart && OndaLook.animations) {
@@ -97,7 +106,7 @@ class MainActivity : ComponentActivity() {
         OndaEntrance.go = !coldStart
         // Rede de segurança: se o sistema não chamar a saída do splash, a tela não pode ficar escondida.
         lifecycleScope.launch {
-            delay(SPLASH_HOLD_MS + 1500)
+            delay(SPLASH_MAX_MS + 1500)
             OndaEntrance.go = true
         }
         enableEdgeToEdge(
@@ -167,6 +176,13 @@ class MainActivity : ComponentActivity() {
         OndaSettings.flushLabs()
         // O Lume Vault tranca sempre que o app sai da tela.
         if (!isChangingConfigurations && !VaultAuth.inProgress) OndaSettings.setVaultLocked(true)
+    }
+
+    override fun onTrimMemory(level: Int) {
+        super.onTrimMemory(level)
+        // Fora da tela, devolve a maior parte da memória das capas: com 4 GB de RAM, app pesado em
+        // segundo plano é o primeiro que o sistema fecha. As miniaturas voltam do disco.
+        if (level >= android.content.ComponentCallbacks2.TRIM_MEMORY_UI_HIDDEN) ArtCache.trim()
     }
 
     override fun onDestroy() {
