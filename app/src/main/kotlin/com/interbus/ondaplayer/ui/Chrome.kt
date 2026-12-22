@@ -209,7 +209,7 @@ fun DockTabs(
     val shown by animateFloatAsState(if (selIndex >= 0 || dragX != null) 1f else 0f, tween(180), label = "tabPillIn")
     val haptics = androidx.compose.ui.platform.LocalHapticFeedback.current
 
-    // Interface nova: só os nomes, sem ícone, cápsula nem pílula; a aba ativa fica na cor de destaque.
+    // Interface nova: só os ícones, sem cápsula nem pílula; a aba ativa fica na cor de destaque.
     val flat = OndaShapes.flat
     androidx.compose.foundation.layout.BoxWithConstraints(
         modifier.height(if (flat) 52.dp else 56.dp)
@@ -276,14 +276,7 @@ fun DockTabs(
                         .clickable(onClickLabel = tab.label, role = Role.Tab) { onSelect(tab) },
                     contentAlignment = Alignment.Center,
                 ) {
-                    if (flat) androidx.compose.foundation.text.BasicText(
-                        tab.label,
-                        style = OndaType.Button.copy(fontSize = 13.sp, fontWeight = FontWeight.SemiBold),
-                        color = { androidx.compose.ui.graphics.lerp(muted, accent, proximity()) },
-                        maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.graphicsLayer { alpha = pop.value.coerceIn(0f, 1f) },
-                    )
-                    else Canvas(Modifier.size(24.dp).graphicsLayer {
+                    Canvas(Modifier.size(24.dp).graphicsLayer {
                         val scale = (1f + 0.1f * proximity()) * (0.3f + 0.7f * pop.value)
                         scaleX = scale
                         scaleY = scale

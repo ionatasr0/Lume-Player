@@ -5,7 +5,6 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.basicMarquee
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.Crossfade
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.slideInHorizontally
@@ -304,7 +303,7 @@ fun PlayerScreen(
                     }
                     Spacer(Modifier.height(20.dp))
                     Column(Modifier.enter(1, distance = 30)) { TitleBlock(now, track, onClose) }
-                    Box(Modifier.enter(2, distance = 30)) { Transport(now, format = track, fullLine = true, onSoundPath = openPath) }
+                    Box(Modifier.enter(2, distance = 30)) { Transport(now, format = track, onSoundPath = openPath) }
                     Spacer(Modifier.height(if (flat) 14.dp else 18.dp))
                     Box(Modifier.enter(3, distance = 30)) { BottomActions(pane = p, onPane = { pane = it }) }
                 }
@@ -312,8 +311,7 @@ fun PlayerScreen(
                 // Mini imersiva: a capa vai de ponta a ponta mas só até metade da tela; o título fica
                 // logo abaixo, no espaço que sobra, sobre o fundo borrado.
                 BoxWithConstraints(Modifier.fillMaxSize()) {
-                    // A linha fixa ocupa 28dp a mais que o selo antigo: saem da capa, não do título.
-                    val below = if (flat) 428.dp else 400.dp
+                    val below = 400.dp
                     val coverW = maxWidth
                     val coverH = (maxHeight * 0.58f).coerceAtMost(maxHeight - below).coerceAtLeast(220.dp)
                     Column(Modifier.fillMaxSize().navigationBarsPadding().then(closeDrag)) {
@@ -343,7 +341,7 @@ fun PlayerScreen(
                             if (PlayerInk.retro) {
                                 Box(Modifier.enter(1, distance = 30)) { RetroLcd(now, track) }
                                 Box(Modifier.enter(2, distance = 30)) { Transport(now, showSeek = false) }
-                            } else Box(Modifier.enter(1, distance = 30)) { Transport(now, format = track, fullLine = true, onSoundPath = openPath) }
+                            } else Box(Modifier.enter(1, distance = 30)) { Transport(now, format = track, onSoundPath = openPath) }
                             Spacer(Modifier.height(if (flat) 14.dp else 18.dp))
                             Box(Modifier.enter(3, distance = 30)) { BottomActions(pane = p, onPane = { pane = it }) }
                         }
@@ -372,7 +370,7 @@ fun PlayerScreen(
                             Spacer(Modifier.height(12.dp))
                             Box(Modifier.enter(1, distance = 30)) { RetroLcd(now, track) }
                             Box(Modifier.enter(2, distance = 30)) { Transport(now, showSeek = false) }
-                        } else Box(Modifier.enter(1, distance = 30)) { Transport(now, format = track, fullLine = true, onSoundPath = openPath) }
+                        } else Box(Modifier.enter(1, distance = 30)) { Transport(now, format = track, onSoundPath = openPath) }
                         Spacer(Modifier.height(18.dp))
                         Box(Modifier.enter(3, distance = 30)) { BottomActions(pane = p, onPane = { pane = it }) }
                     }
@@ -683,47 +681,10 @@ private fun EngineStatus.formatLabel(track: Track, compact: Boolean): String {
 private fun EngineStatus.khzText(): String =
     if (sampleRate % 1000 == 0) (sampleRate / 1000).toString() else "%.1f".format(sampleRate / 1000f).replace('.', ',')
 
-/** O lado do arquivo na linha do som; [hot] é o bit perfect confirmado. */
-private data class FileSide(val title: String, val detail: String?, val hot: Boolean)
-
 /**
- * Linha fixa em cima da barra de tempo: por onde o som sai, à esquerda, e o arquivo, à direita.
- * Tocar abre o Caminho do som. Não recebe a posição da música, então não recompõe com o tempo.
+ * Por onde o som sai e qual é o arquivo, numa linha só, igual em Player, Letras e Labs. Tocar abre o
+ * Caminho do som. Ocupa sempre 44dp e não recebe a posição da música, então não recompõe com o tempo.
  */
-@Composable
-private fun SoundRow(track: Track, onOpen: () -> Unit, modifier: Modifier = Modifier) {
-    val route by OutputRoute.route.collectAsState()
-    val bitPerfect by OutputRoute.bitPerfectActive.collectAsState()
-    val file = rememberSoundFile(track)
-    val side = if (bitPerfect) FileSide("Bit perfect", file.line, true) else FileSide(file.label, file.detail, false)
-    val name = PlayerType.Body.copy(fontSize = 13.sp)
-    val small = PlayerType.Tiny.copy(color = Warm)
-    Row(
-        modifier.fillMaxWidth().heightIn(min = 56.dp).clip(OndaShapes.control).background(PlayerInk.on(0.07f))
-            .clickable(onClickLabel = "Abrir o caminho do som", role = Role.Button, onClick = onOpen)
-            .padding(horizontal = 12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        // O arquivo é medido primeiro; o nome do fone fica com o que sobra e ganha reticências.
-        Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
-            Icon(route.icon, null, Modifier.size(20.dp), tint = DarkColors.Accent)
-            Column(Modifier.padding(start = 9.dp)) {
-                Text(route.title, style = name, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text(route.kindText, style = small, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            }
-        }
-        Box(Modifier.padding(horizontal = 12.dp).size(1.dp, 28.dp).background(PlayerInk.on(0.16f)))
-        Icon(SoundIcons.File, null, Modifier.size(20.dp), tint = DarkColors.Accent)
-        Crossfade(side, Modifier.padding(start = 9.dp).widthIn(max = 140.dp), animationSpec = tween(240), label = "fileSide") { s ->
-            Column {
-                Text(s.title, style = if (s.hot) name.copy(color = DarkColors.Accent) else name, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                if (s.detail != null) Text(s.detail, style = small, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            }
-        }
-    }
-}
-
-/** A mesma informação em uma linha só, para Letras, Labs e o player deitado. Ocupa sempre 44dp. */
 @Composable
 private fun SoundLine(track: Track, onOpen: () -> Unit, modifier: Modifier = Modifier) {
     val route by OutputRoute.route.collectAsState()
@@ -738,7 +699,7 @@ private fun SoundLine(track: Track, onOpen: () -> Unit, modifier: Modifier = Mod
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Icon(route.icon, null, Modifier.size(16.dp), tint = Warm)
-            Text(route.title, style = style, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = 7.dp).weight(1f, fill = false))
+            Text(route.shortTitle, style = style, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = 7.dp).weight(1f, fill = false))
             Box(Modifier.padding(horizontal = 12.dp).size(1.dp, 12.dp).background(PlayerInk.on(0.3f)))
             Icon(SoundIcons.File, null, Modifier.size(16.dp), tint = if (bitPerfect) DarkColors.Accent else Warm)
             if (bitPerfect) Text("Bit perfect", style = style.copy(color = DarkColors.Accent), maxLines = 1, softWrap = false, modifier = Modifier.padding(start = 7.dp))
@@ -865,7 +826,6 @@ private fun Transport(
     compact: Boolean = false,
     showSeek: Boolean = true,
     format: Track? = null,
-    fullLine: Boolean = false,
     onSoundPath: () -> Unit = {},
 ) {
     val flat = !PlayerInk.retro
@@ -885,8 +845,7 @@ private fun Transport(
         // A linha discreta soma os mesmos 48dp do selo antigo (12 + 28 + 8): 4 em cima e 44 de toque.
         // Assim a área das letras não muda.
         if (format != null && flat) {
-            if (fullLine) SoundRow(format, onSoundPath, Modifier.padding(top = 12.dp))
-            else SoundLine(format, onSoundPath, Modifier.padding(top = if (compact) 0.dp else 4.dp))
+            SoundLine(format, onSoundPath, Modifier.padding(top = if (compact) 0.dp else 4.dp))
         } else if (format != null) {
             // Selo do formato (FLAC · bits · kHz) em cima da barra de tempo, no centro.
             Box(Modifier.fillMaxWidth().padding(top = if (compact) 6.dp else 12.dp), contentAlignment = Alignment.Center) {
@@ -902,7 +861,7 @@ private fun Transport(
             }
             seeking = null
         }
-        val seekTop = Modifier.padding(top = if (format != null && flat && !fullLine) 0.dp else if (format != null) 8.dp else if (compact) 6.dp else 12.dp)
+        val seekTop = Modifier.padding(top = if (format != null && flat) 0.dp else if (format != null) 8.dp else if (compact) 6.dp else 12.dp)
         if (look.seekStyle == com.interbus.ondaplayer.data.SeekStyle.Ondinha) {
             // Forma real da música: lida uma vez em segundo plano e guardada; até lá, o desenho de reserva.
             val ctx = androidx.compose.ui.platform.LocalContext.current

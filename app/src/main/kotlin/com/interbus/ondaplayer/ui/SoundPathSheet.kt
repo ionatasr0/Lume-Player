@@ -213,6 +213,19 @@ internal fun rememberSoundFile(track: Track): SoundFile {
 internal val OutputRoute.Route.title: String
     get() = if (kind == OutputRoute.Kind.Speaker) "Alto-falante" else name
 
+/** Marcas que vêm na frente do nome do fone ("HUAWEI FreeBuds SE 5 MAX"): na linha do player, só o modelo. */
+private val headphoneBrands = setOf("huawei", "samsung", "xiaomi", "redmi", "sony", "motorola", "philips", "edifier", "soundcore", "lenovo", "realme", "oppo", "baseus")
+
+/** Nome curto da saída para a linha do player. O nome inteiro continua no Caminho do som. */
+internal val OutputRoute.Route.shortTitle: String
+    get() {
+        val full = title
+        if (full.length <= 18) return full
+        val first = full.substringBefore(' ')
+        val rest = full.substringAfter(' ', "").trim()
+        return if (first.lowercase() in headphoneBrands && rest.length >= 4) rest else full
+    }
+
 internal val OutputRoute.Route.kindText: String
     get() = when (kind) {
         OutputRoute.Kind.Bluetooth -> "Bluetooth"
