@@ -116,6 +116,7 @@ class MainActivity : ComponentActivity() {
         pickFastestRefreshRate()
         OndaSettings.init(this)
         UserStore.init(this)
+        com.interbus.ondaplayer.data.ListeningStats.init(this)
         OndaLook.sync(OndaSettings.appearance.value, OndaSettings.lightMode.value)
 
         if (hasAudioPermission()) {

@@ -93,6 +93,7 @@ class PlaybackService : Service() {
             val isPlaying = OndaPlayer.isPlaying
             val itemChanged = key != shownKey
             val playingChanged = playing.value != isPlaying
+            if (itemChanged || playingChanged) countListening(save = true)
             if (itemChanged) {
                 shownKey = key
                 updateNormalization()
@@ -119,10 +120,25 @@ class PlaybackService : Service() {
         }
     }
 
+    /** Consumo de música (minutos por faixa e por dia), só no aparelho. */
+    private fun countListening(save: Boolean) {
+        val item = OndaPlayer.current
+        com.interbus.ondaplayer.data.ListeningStats.sync(item?.id, item?.key, OndaPlayer.durationMs().coerceAtLeast(0L), OndaPlayer.isPlaying, save)
+    }
+
     override fun onCreate() {
         super.onCreate()
         OndaSettings.init(this)
         UserStore.init(this)
+        com.interbus.ondaplayer.data.ListeningStats.init(this)
+        scope.launch {
+            playing.collectLatest { on ->
+                while (on) {
+                    delay(30_000)
+                    countListening(save = false)
+                }
+            }
+        }
         OutputRoute.init(this)
         OndaPlayer.init(this)
 
@@ -225,6 +241,7 @@ class PlaybackService : Service() {
     }
 
     override fun onDestroy() {
+        countListening(save = true)
         saveResume(force = true)
         OndaPlayer.removeListener(listener)
         OndaWidgetBridge.stopFollowingLyrics()

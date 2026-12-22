@@ -18,6 +18,7 @@ Referência inicial desta documentação: revisão `c805d1d` da `main`, com vers
 
 ### Capas mais leves na rolagem
 
+- Em bibliotecas de até 400 faixas, todas as miniaturas ficam prontas na memória: rolar não lê mais o disco.
 - Cada capa da lista é um desenho só, sem remontar a célula quando a imagem chega. As que só passam correndo pela tela nem são lidas.
 - As capas que faltam são preparadas em segundo plano, uma vez por faixa, em vez de no meio da rolagem.
 - As capas grandes do player têm um cache próprio e não expulsam mais as miniaturas. Ao voltar para o app, as da tela continuam prontas.

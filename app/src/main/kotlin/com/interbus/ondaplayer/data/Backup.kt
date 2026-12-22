@@ -12,7 +12,7 @@ import org.json.JSONObject
 object Backup {
     private const val FORMAT = "onda-backup"
     private const val VERSION = 1
-    private val files = listOf(OndaSettings.PREFS, UserStore.PREFS)
+    private val files = listOf(OndaSettings.PREFS, UserStore.PREFS, ListeningStats.PREFS)
 
     sealed interface Result {
         data class Ok(val entries: Int) : Result
@@ -22,6 +22,8 @@ object Backup {
     fun export(context: Context, uri: Uri): Result = runCatching {
         OndaSettings.flushLabs()
         UserStore.flush()
+        ListeningStats.init(context)
+        ListeningStats.flush()
         val root = JSONObject().put("format", FORMAT).put("version", VERSION).put("createdAt", System.currentTimeMillis())
         var count = 0
         val prefs = JSONObject()
@@ -65,6 +67,8 @@ object Backup {
         val prefs = root.optJSONObject("prefs") ?: return Result.Failed("Backup vazio")
         OndaSettings.flushLabs()
         UserStore.flush()
+        ListeningStats.init(context)
+        ListeningStats.flush()
         var count = 0
         for (name in files) {
             val obj = prefs.optJSONObject(name) ?: continue
@@ -89,6 +93,7 @@ object Backup {
         }
         OndaSettings.reload(context)
         UserStore.reload(context)
+        ListeningStats.reload(context)
         LibraryRepository.refilter()
         return Result.Ok(count)
     }

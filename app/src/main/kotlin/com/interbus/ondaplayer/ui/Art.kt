@@ -258,6 +258,25 @@ object ArtCache {
 
     private const val THUMB_PX = 320
 
+    /**
+     * Biblioteca que cabe na memória (até umas 400 faixas): as miniaturas já ficam prontas, e rolar não
+     * lê mais nada do disco. Maior que isso, fica como antes, carregando conforme aparece.
+     */
+    suspend fun preload(context: Context, trackIds: List<Long>) {
+        if (trackIds.size > 400) return
+        withContext(warmIo) {
+            DiskThumbs.attach(context)
+            for (id in trackIds) {
+                val cacheKey = key(0L, id, false)
+                if (cache.get(cacheKey) != null) continue
+                val started = synchronized(cacheLock) { generation }
+                val image = DiskThumbs.read(id, THUMB_PX)?.asImageBitmap() ?: continue
+                synchronized(cacheLock) { if (started == generation && cache.get(cacheKey) == null) cache.put(cacheKey, image) }
+                kotlinx.coroutines.yield()
+            }
+        }
+    }
+
     /** Foto escolhida para uma playlist, reduzida e guardada: antes era lida inteira a cada aparição. */
     suspend fun file(path: String): ImageBitmap? = withContext(imageIo) {
         val f = File(path)

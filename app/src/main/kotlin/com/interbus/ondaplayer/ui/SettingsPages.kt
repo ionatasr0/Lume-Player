@@ -621,6 +621,7 @@ private fun PrivacyPage() {
             "Limpar histórico?", "O Lume esquece o que você ouviu. Favoritas e playlists não mudam.", "Limpar",
             onConfirm = {
                 UserStore.clearHistory()
+                com.interbus.ondaplayer.data.ListeningStats.clear()
                 feedback = "Histórico apagado."
             },
             onDismiss = { confirm = false },
