@@ -136,13 +136,16 @@ fun CircleButton(
     border: Boolean = true,
 ) {
     val source = remember { MutableInteractionSource() }
+    // Na interface nova o botão com fundo é um quadrado de canto discreto, sem contorno; sem [border], segue redondo.
+    val flat = OndaShapes.flat && border
+    val shape: androidx.compose.ui.graphics.Shape = if (flat) OndaShapes.control else CircleShape
     Box(
         modifier
             .pressScale(source, 0.88f)
             .size(size)
-            .clip(CircleShape)
+            .clip(shape)
             .background(background)
-            .then(if (border) Modifier.border(1.dp, OndaColors.Line, CircleShape).glassRim(CircleShape) else Modifier)
+            .then(if (border && !flat) Modifier.border(1.dp, OndaColors.Line, CircleShape).glassRim(CircleShape) else Modifier)
             .clickable(interactionSource = source, indication = ripple(), onClickLabel = label, role = Role.Button, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
@@ -154,6 +157,28 @@ fun CircleButton(
     }
 }
 
+/** Ação só com ícone, sem fundo nem contorno (topo das telas). No Retrô, o botão redondo de sempre. */
+@Composable
+fun IconAction(icon: ImageVector, label: String, onClick: () -> Unit, modifier: Modifier = Modifier, tint: Color = OndaColors.Text) {
+    if (OndaShapes.flat) CircleButton(icon, label, onClick, modifier, iconSize = 22.dp, background = Color.Transparent, tint = tint, border = false)
+    else CircleButton(icon, label, onClick, modifier, tint = tint)
+}
+
+/** Ação só com texto (Organizar, Voltar ao original, Salvar…), com 44dp de toque. */
+@Composable
+fun TextAction(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, icon: ImageVector? = null, color: Color = OndaColors.Muted) {
+    Row(
+        modifier.height(44.dp).clip(OndaShapes.control)
+            .clickable(role = Role.Button, onClickLabel = text, onClick = onClick)
+            .padding(horizontal = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        if (icon != null) Icon(icon, null, Modifier.size(18.dp), tint = color)
+        Text(text, style = OndaType.Button.copy(fontSize = OndaType.Small.fontSize, color = color), maxLines = 1, overflow = TextOverflow.Ellipsis)
+    }
+}
+
 @Composable
 fun PillButton(text: String, icon: ImageVector?, onClick: () -> Unit, modifier: Modifier = Modifier, background: Color = OndaColors.Text, content: Color = OndaColors.Bg, height: Dp = 52.dp) {
     val source = remember { MutableInteractionSource() }
@@ -161,9 +186,9 @@ fun PillButton(text: String, icon: ImageVector?, onClick: () -> Unit, modifier: 
         modifier
             .pressScale(source)
             .height(height)
-            .clip(RoundedCornerShape(50))
+            .clip(OndaShapes.control)
             .background(background)
-            .glassRim(RoundedCornerShape(50))
+            .glassRim(OndaShapes.control)
             .clickable(interactionSource = source, indication = ripple(), role = Role.Button, onClick = onClick)
             .padding(start = if (icon != null) 22.dp else 26.dp, end = 26.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -180,10 +205,10 @@ fun Chip(text: String, selected: Boolean, onClick: () -> Unit) {
     Box(
         Modifier
             .height(36.dp)
-            .clip(RoundedCornerShape(50))
-            .background(bg)
-            .border(1.dp, if (selected) Color.Transparent else OndaColors.Line, RoundedCornerShape(50))
-            .glassRim(RoundedCornerShape(50), on = OndaColors.isGlass && !selected)
+            .clip(OndaShapes.control)
+            .background(if (OndaShapes.flat && !selected) OndaColors.Surface3 else bg)
+            .then(if (OndaShapes.flat) Modifier else Modifier.border(1.dp, if (selected) Color.Transparent else OndaColors.Line, OndaShapes.control))
+            .glassRim(OndaShapes.control, on = OndaColors.isGlass && !selected)
             .clickable(role = Role.Tab, onClick = onClick)
             .padding(horizontal = 16.dp),
         contentAlignment = Alignment.Center,
@@ -233,7 +258,9 @@ fun ScreenTitle(title: String, subtitle: String?, modifier: Modifier = Modifier,
 
 @Composable
 fun SectionLabel(text: String, modifier: Modifier = Modifier) {
-    Text(text.uppercase(), style = OndaType.Label, modifier = modifier)
+    // Interface nova: título de seção em frase normal. No Retrô, segue em maiúsculas espaçadas.
+    if (OndaShapes.flat) Text(text, style = OndaType.Button, modifier = modifier)
+    else Text(text.uppercase(), style = OndaType.Label, modifier = modifier)
 }
 
 @Composable
@@ -242,10 +269,10 @@ fun Card(modifier: Modifier = Modifier, padding: PaddingValues = PaddingValues(1
     Box(
         modifier
             .then(if (onClick != null) Modifier.pressScale(source, 0.97f) else Modifier)
-            .clip(RoundedCornerShape(22.dp))
+            .clip(OndaShapes.card)
             .background(OndaColors.Surface)
-            .border(BorderStroke(1.dp, OndaColors.Line), RoundedCornerShape(22.dp))
-            .glassRim(RoundedCornerShape(22.dp))
+            .then(if (OndaShapes.flat && !OndaColors.isLight) Modifier else Modifier.border(BorderStroke(1.dp, OndaColors.Line), OndaShapes.card))
+            .glassRim(OndaShapes.card)
             .then(if (onClick != null) Modifier.clickable(interactionSource = source, indication = ripple(), onClick = onClick) else Modifier)
             .padding(padding),
     ) { content() }
@@ -282,7 +309,7 @@ fun TrackRow(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         when (leading) {
-            TrackLeading.Cover -> Cover(track.albumId, Modifier.size(46.dp), RoundedCornerShape(12.dp), track.id)
+            TrackLeading.Cover -> Cover(track.albumId, Modifier.size(46.dp), OndaShapes.coverSmall, track.id)
             TrackLeading.Number -> Text(
                 if (track.trackNumber > 0) track.trackNumber.toString() else "${index + 1}",
                 style = OndaType.Small.copy(color = if (playing) OndaColors.AccentOnBg else OndaColors.Muted),
@@ -296,6 +323,10 @@ fun TrackRow(
                 if (leading == TrackLeading.Number) formatDuration(track.durationMs) else "${track.artist} · ${formatDuration(track.durationMs)}",
                 style = OndaType.Tiny, maxLines = 1, overflow = TextOverflow.Ellipsis,
             )
+        }
+        // Formato do arquivo, discreto: quem liga para isso acha, quem não liga nem repara.
+        if (OndaShapes.flat && track.format.isNotBlank()) {
+            Text(track.format, style = OndaType.Tiny, maxLines = 1, softWrap = false, modifier = Modifier.padding(start = 8.dp))
         }
         TrackMenu(track, extraMenu, external = menuOpen, showButton = true)
     }

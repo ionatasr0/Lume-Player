@@ -49,6 +49,7 @@ import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -99,6 +100,10 @@ fun OndaDock(
     position: androidx.compose.runtime.State<Float>? = null,
     compact: Boolean = false,
 ) {
+    if (OndaShapes.flat && showTabs) {
+        FlatDock(tabs, selected, showMini, onSelect, modifier, position)
+        return
+    }
     Column(modifier.fillMaxWidth().enterFromBottom(250L)) {
         // Sem miniplayer, só um degradê curto para a lista sumir suave atrás das abas.
         if (!showMini && showTabs) {
@@ -150,6 +155,35 @@ fun OndaDock(
 }
 
 /**
+ * Base da interface nova: um bloco sólido, de ponta a ponta, com a faixa atual e as abas juntas.
+ * Sem sombra, degradê ou transparência: nada da lista vaza por trás e é mais leve de desenhar.
+ */
+@Composable
+private fun FlatDock(
+    tabs: List<OndaTab>,
+    selected: OndaTab?,
+    showMini: Boolean,
+    onSelect: (OndaTab) -> Unit,
+    modifier: Modifier,
+    position: androidx.compose.runtime.State<Float>?,
+) {
+    Column(
+        modifier.fillMaxWidth().enterFromBottom(250L)
+            .consumeTouches()
+            .background(OndaColors.Solid)
+            .navigationBarsPadding().then(SideInsets),
+    ) {
+        AnimatedVisibility(
+            visible = showMini,
+            enter = androidx.compose.animation.expandVertically(OndaMotion.soft()) + fadeIn(tween(220)),
+            exit = androidx.compose.animation.shrinkVertically(tween(200)) + fadeOut(tween(140)),
+        ) { MiniPlayer(flat = true) }
+        Box(Modifier.fillMaxWidth().height(1.dp).background(OndaColors.Line))
+        DockTabs(tabs, selected, onSelect, Modifier.fillMaxWidth().padding(horizontal = 6.dp), position, dropTarget = true)
+    }
+}
+
+/**
  * Abas numa cápsula, só ícones. A aba ativa ganha uma pílula por dentro que desliza: segue o
  * arrastar das páginas e, arrastando o dedo pela própria cápsula, vai trocando de aba.
  */
@@ -176,8 +210,10 @@ fun DockTabs(
     val shown by animateFloatAsState(if (selIndex >= 0 || dragX != null) 1f else 0f, tween(180), label = "tabPillIn")
     val haptics = androidx.compose.ui.platform.LocalHapticFeedback.current
 
+    // Interface nova: ícone com nome embaixo, sem cápsula nem pílula; a aba ativa fica na cor de destaque.
+    val flat = OndaShapes.flat
     androidx.compose.foundation.layout.BoxWithConstraints(
-        modifier.height(56.dp)
+        modifier.height(if (flat) 60.dp else 56.dp)
             .then(
                 if (!dropTarget) Modifier else Modifier.onGloballyPositioned { c ->
                     val r = c.boundsInRoot()
@@ -185,9 +221,12 @@ fun DockTabs(
                     PlaylistDrag.tabBounds = if (i < 0) null else androidx.compose.ui.geometry.Rect(r.left + r.width * i / n, r.top, r.left + r.width * (i + 1) / n, r.bottom)
                 },
             )
-            .shadow(14.dp, shape, ambientColor = Color.Black, spotColor = Color.Black)
-            .clip(shape).background(OndaColors.Float).border(1.dp, OndaColors.Line, shape).glassRim(shape)
-            .padding(5.dp)
+            .then(
+                if (flat) Modifier
+                else Modifier.shadow(14.dp, shape, ambientColor = Color.Black, spotColor = Color.Black)
+                    .clip(shape).background(OndaColors.Float).border(1.dp, OndaColors.Line, shape).glassRim(shape)
+                    .padding(5.dp),
+            )
             .pointerInput(tabs) {
                 val slot = size.width.toFloat() / n
                 fun idx(x: Float) = (x / slot).toInt().coerceIn(0, n - 1)
@@ -215,7 +254,7 @@ fun DockTabs(
             dragX?.let { (it / slotPx - 0.5f).coerceIn(0f, (n - 1).toFloat()) }
                 ?: position?.value?.coerceIn(0f, (n - 1).toFloat())
                 ?: fallback
-        Box(
+        if (!flat) Box(
             Modifier
                 .offset { androidx.compose.ui.unit.IntOffset((pillPosition() * slotPx).toInt(), 0) }
                 .width(slotDp).fillMaxHeight()
@@ -238,7 +277,8 @@ fun DockTabs(
                         .clickable(onClickLabel = tab.label, role = Role.Tab) { onSelect(tab) },
                     contentAlignment = Alignment.Center,
                 ) {
-                    Canvas(Modifier.size(24.dp).graphicsLayer {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Canvas(Modifier.size(if (flat) 22.dp else 24.dp).graphicsLayer {
                         val scale = (1f + 0.1f * proximity()) * (0.3f + 0.7f * pop.value)
                         scaleX = scale
                         scaleY = scale
@@ -246,6 +286,15 @@ fun DockTabs(
                     }.semantics { contentDescription = tab.label }) {
                         val tint = androidx.compose.ui.graphics.lerp(muted, accent, proximity())
                         with(painter) { draw(size, colorFilter = ColorFilter.tint(tint)) }
+                    }
+                    // O nome já é lido pelo ícone (contentDescription); aqui é só para os olhos.
+                    if (flat) androidx.compose.foundation.text.BasicText(
+                        tab.label,
+                        style = OndaType.Tiny.copy(fontSize = 11.sp, fontWeight = FontWeight.Medium),
+                        color = { androidx.compose.ui.graphics.lerp(muted, accent, proximity()) },
+                        maxLines = 1, overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.clearAndSetSemantics { },
+                    )
                     }
                 }
             }
@@ -255,7 +304,7 @@ fun DockTabs(
 
 /** Miniplayer em faixa: a linha verde no topo é o progresso da música. */
 @Composable
-fun MiniPlayer(modifier: Modifier = Modifier, subtitle: String? = null) {
+fun MiniPlayer(modifier: Modifier = Modifier, subtitle: String? = null, flat: Boolean = false) {
     val now = Playback.now ?: return
     val nav = LocalNav.current
     var progress by remember { mutableFloatStateOf(0f) }
@@ -273,7 +322,7 @@ fun MiniPlayer(modifier: Modifier = Modifier, subtitle: String? = null) {
     Box(
         modifier
             .fillMaxWidth()
-            .height(58.dp)
+            .height(if (flat) 62.dp else 58.dp)
             .graphicsLayer { translationY = (follow * 0.5f).coerceIn(-28.dp.toPx(), 0f) }
             .pointerInput(Unit) {
                 detectVerticalDragGestures(
@@ -287,22 +336,26 @@ fun MiniPlayer(modifier: Modifier = Modifier, subtitle: String? = null) {
                     dragY = (dragY + dy).coerceAtMost(0f)
                 }
             }
-            .shadow(18.dp, shape, ambientColor = Color.Black, spotColor = Color.Black)
-            .clip(shape)
-            .background(OndaColors.Float)
-            .border(1.dp, OndaColors.Line, shape)
-            .lagrima(shape)
+            .then(
+                // Dentro da base sólida o miniplayer é só uma faixa: quem pinta o fundo é a base.
+                if (flat) Modifier
+                else Modifier.shadow(18.dp, shape, ambientColor = Color.Black, spotColor = Color.Black)
+                    .clip(shape)
+                    .background(OndaColors.Float)
+                    .border(1.dp, OndaColors.Line, shape)
+                    .lagrima(shape),
+            )
             .clickable(onClickLabel = "Abrir o player") { nav.openPlayer() }
             // Segurar e arrastar leva a faixa que toca até a aba Playlists.
             .playlistDragSource(now.id?.let { DragItem(it, now.title, now.artist, now.albumId) }, square = false),
     ) {
         // Progresso: um fio na base do cartão.
         val progressColor = OndaColors.AccentOnBg
-        Canvas(Modifier.align(Alignment.BottomStart).padding(horizontal = 18.dp).fillMaxWidth().height(2.dp)
+        Canvas(Modifier.align(if (flat) Alignment.TopStart else Alignment.BottomStart).padding(horizontal = if (flat) 0.dp else 18.dp).fillMaxWidth().height(2.dp)
             .clip(RoundedCornerShape(1.dp)).background(OndaColors.Line)) {
             drawRect(progressColor, size = size.copy(width = size.width * progress.coerceIn(0f, 1f)))
         }
-        Row(Modifier.fillMaxHeight().padding(start = 10.dp, end = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.fillMaxHeight().padding(start = if (flat) 16.dp else 10.dp, end = 6.dp), verticalAlignment = Alignment.CenterVertically) {
             androidx.compose.animation.AnimatedContent(
                 targetState = now,
                 contentKey = { it.id },
@@ -313,7 +366,7 @@ fun MiniPlayer(modifier: Modifier = Modifier, subtitle: String? = null) {
                 modifier = Modifier.weight(1f),
             ) { n ->
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Cover(n.albumId, Modifier.size(44.dp), RoundedCornerShape(12.dp), n.id ?: 0L)
+                    Cover(n.albumId, Modifier.size(44.dp), OndaShapes.coverSmall, n.id ?: 0L)
                     Spacer(Modifier.width(12.dp))
                     Column(Modifier.weight(1f).padding(end = 8.dp)) {
                         // Janelinha do nome rolante: respiro antes do botão e esfumado na borda direita.
@@ -335,7 +388,7 @@ fun MiniPlayer(modifier: Modifier = Modifier, subtitle: String? = null) {
                 if (now.isPlaying) OndaIcons.Pause else OndaIcons.Play,
                 if (now.isPlaying) "Pausar" else "Tocar",
                 { Playback.toggle() },
-                background = OndaColors.Text, tint = OndaColors.Bg, border = false, iconSize = 18.dp,
+                background = if (flat) Color.Transparent else OndaColors.Text, tint = if (flat) OndaColors.Text else OndaColors.Bg, border = false, iconSize = if (flat) 22.dp else 18.dp,
             )
             CircleButton(OndaIcons.Next, "Próxima", { Playback.next() }, background = Color.Transparent, border = false)
         }

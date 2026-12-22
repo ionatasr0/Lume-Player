@@ -1,5 +1,6 @@
 package com.interbus.ondaplayer.ui
 
+import androidx.compose.foundation.shape.RoundedCornerShape
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
@@ -373,6 +374,30 @@ object PlayerTint {
         ThemeChoice.Claro -> Color(0xFF121211)
         ThemeChoice.Retro -> Color(0xFFEFE4D0)
     }
+}
+
+/**
+ * Cantos do app num lugar só. Preto e Claro usam a interface nova (cantos discretos, sem contorno
+ * e com a barra de baixo sólida); o Retrô mantém o desenho dele, sem mudança nenhuma.
+ */
+object OndaShapes {
+    /** Interface nova: vale em todos os temas, menos no Retrô. */
+    val flat: Boolean get() = !OndaColors.isRetro
+    private val pill = RoundedCornerShape(50)
+    private val r8 = RoundedCornerShape(8.dp)
+    private val r10 = RoundedCornerShape(10.dp)
+    private val r12 = RoundedCornerShape(12.dp)
+    private val r14 = RoundedCornerShape(14.dp)
+    private val r22 = RoundedCornerShape(22.dp)
+    /** Botões e chips. */
+    val control: RoundedCornerShape get() = if (flat) r12 else pill
+    /** Peça dentro de um seletor (o seletor usa [segment]). */
+    val segmentItem: RoundedCornerShape get() = if (flat) r10 else pill
+    val segment: RoundedCornerShape get() = if (flat) r14 else pill
+    /** Cartões e painéis. */
+    val card: RoundedCornerShape get() = if (flat) r14 else r22
+    /** Capa pequena, em lista. */
+    val coverSmall: RoundedCornerShape get() = if (flat) r8 else r12
 }
 
 @Composable
