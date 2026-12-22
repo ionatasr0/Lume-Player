@@ -5,6 +5,8 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.basicMarquee
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
@@ -37,6 +39,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
@@ -50,6 +53,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.State
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -62,12 +66,21 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -84,6 +97,8 @@ import com.interbus.ondaplayer.playback.NowPlaying
 import com.interbus.ondaplayer.playback.OutputRoute
 import com.interbus.ondaplayer.playback.Playback
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 private val Warm: Color get() = if (PlayerInk.retro) Color(0xFF6B5645) else Color(0xD1FFF0E1)
 private val WarmSoft: Color get() = if (PlayerInk.retro) Color(0xFF8A7560) else Color(0xB8FFF0E1)
@@ -135,6 +150,19 @@ fun PlayerScreen(
     val sleeve = OndaSettings.appearance.collectAsState().value.retroSleeve
     val retroSleeve = PlayerInk.retro && sleeve
     val dragScope = androidx.compose.runtime.rememberCoroutineScope()
+    val flat = !PlayerInk.retro
+    // Interface nova: véu do topo na cor do próprio fundo. No Retrô não existe.
+    val veil = if (flat) rememberTopVeil(now.albumId, now.id ?: 0L) else null
+    // Caminho do som: folha aberta pela linha da saída e do arquivo.
+    var pathOpen by rememberSaveable { mutableStateOf(false) }
+    val openPath: () -> Unit = remember { { pathOpen = true } }
+    if (flat) WatchHeardTrack(now.id, now.isPlaying)
+    // Labs na barra: abre a mesma aba (um laboratório só). Se a aba estiver escondida, abre por cima.
+    val openFullLabs: () -> Unit = {
+        onClose()
+        if (com.interbus.ondaplayer.data.OndaTab.Labs in OndaSettings.tabs.value.visible) nav.openTab(com.interbus.ondaplayer.data.OndaTab.Labs)
+        else nav.open(Route.Labs)
+    }
 
     Box(
         Modifier
@@ -167,6 +195,8 @@ fun PlayerScreen(
                     ),
                 ),
             )
+            // Fechar, "Tocando de" e Fila não têm mais fundo próprio: o véu garante a leitura.
+            veil?.let { TopVeil(it) }
         } else {
             // Retrô: papel café com um degradê torrado no topo.
             Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0f to PlayerTint.top, 0.6f to PlayerTint.base)))
@@ -214,12 +244,6 @@ fun PlayerScreen(
         ) { p ->
             val showLyrics = p != 0
             val showLabs = p == 2
-            // Labs na barra: abre a mesma aba (um laboratório só). Se a aba estiver escondida, abre por cima.
-            val openFullLabs: () -> Unit = {
-                onClose()
-                if (com.interbus.ondaplayer.data.OndaTab.Labs in OndaSettings.tabs.value.visible) nav.openTab(com.interbus.ondaplayer.data.OndaTab.Labs)
-                else nav.open(Route.Labs)
-            }
             if (landscape) {
                 // Deitado: o lado esquerdo só mostra (capa, letra ou Labs) e TUDO o que se toca fica
                 // na coluna da direita, de cima a baixo: seletor, título, visor, controles, fila/menu.
@@ -241,7 +265,7 @@ fun PlayerScreen(
                     }
                     Spacer(Modifier.width(24.dp))
                     LandscapeControls(
-                        now, track, p, { pane = it }, onClose, onOpenQueue,
+                        now, track, p, { pane = it }, onClose, onOpenQueue, openPath,
                         Modifier.weight(0.48f).fillMaxHeight(),
                     )
                 }
@@ -278,21 +302,25 @@ fun PlayerScreen(
                     }
                     Spacer(Modifier.height(20.dp))
                     Column(Modifier.enter(1, distance = 30)) { TitleBlock(now, track, onClose) }
-                    Box(Modifier.enter(2, distance = 30)) { Transport(now, format = track) }
-                    Spacer(Modifier.height(18.dp))
+                    Box(Modifier.enter(2, distance = 30)) { Transport(now, format = track, fullLine = true, onSoundPath = openPath) }
+                    Spacer(Modifier.height(if (flat) 14.dp else 18.dp))
                     Box(Modifier.enter(3, distance = 30)) { BottomActions(pane = p, onPane = { pane = it }) }
                 }
             } else if (!showLyrics && miniCover) {
                 // Mini imersiva: a capa vai de ponta a ponta mas só até metade da tela; o título fica
                 // logo abaixo, no espaço que sobra, sobre o fundo borrado.
                 BoxWithConstraints(Modifier.fillMaxSize()) {
-                    val coverH = (maxHeight * 0.58f).coerceAtMost(maxHeight - 400.dp).coerceAtLeast(220.dp)
+                    // A linha fixa ocupa 28dp a mais que o selo antigo: saem da capa, não do título.
+                    val below = if (flat) 428.dp else 400.dp
+                    val coverH = (maxHeight * 0.58f).coerceAtMost(maxHeight - below).coerceAtLeast(220.dp)
                     Column(Modifier.fillMaxSize().navigationBarsPadding().then(closeDrag)) {
                         Box(Modifier.fillMaxWidth().height(coverH)) {
                             ArtworkCrossfade(now.albumId, now.id ?: 0L, 420, "coverMini", large = true) { (album, id) ->
                                 FadingCover(album, id, Modifier.fillMaxSize(), fadeFrom = 0.6f)
                             }
-                            Box(
+                            // A capa também se dissolve no topo, na cor do fundo.
+                            if (veil != null) TopVeil(veil)
+                            else Box(
                                 Modifier.fillMaxWidth().height(200.dp)
                                     .background(Brush.verticalGradient(0f to Color(0xB3000000), 1f to Color.Transparent)),
                             )
@@ -304,8 +332,8 @@ fun PlayerScreen(
                             if (PlayerInk.retro) {
                                 Box(Modifier.enter(1, distance = 30)) { RetroLcd(now, track) }
                                 Box(Modifier.enter(2, distance = 30)) { Transport(now, showSeek = false) }
-                            } else Box(Modifier.enter(1, distance = 30)) { Transport(now, format = track) }
-                            Spacer(Modifier.height(18.dp))
+                            } else Box(Modifier.enter(1, distance = 30)) { Transport(now, format = track, fullLine = true, onSoundPath = openPath) }
+                            Spacer(Modifier.height(if (flat) 14.dp else 18.dp))
                             Box(Modifier.enter(3, distance = 30)) { BottomActions(pane = p, onPane = { pane = it }) }
                         }
                     }
@@ -333,7 +361,7 @@ fun PlayerScreen(
                             Spacer(Modifier.height(12.dp))
                             Box(Modifier.enter(1, distance = 30)) { RetroLcd(now, track) }
                             Box(Modifier.enter(2, distance = 30)) { Transport(now, showSeek = false) }
-                        } else Box(Modifier.enter(1, distance = 30)) { Transport(now, format = track) }
+                        } else Box(Modifier.enter(1, distance = 30)) { Transport(now, format = track, fullLine = true, onSoundPath = openPath) }
                         Spacer(Modifier.height(18.dp))
                         Box(Modifier.enter(3, distance = 30)) { BottomActions(pane = p, onPane = { pane = it }) }
                     }
@@ -344,7 +372,7 @@ fun PlayerScreen(
                     CompactHeader(now, track, onClose, Modifier.then(closeDrag))
                     if (showLabs) PlayerLabsPanel(openFullLabs, Modifier.weight(1f).fillMaxWidth())
                     else LyricsPanel(track, now.isPlaying, Modifier.weight(1f).fillMaxWidth())
-                    Transport(now, format = track)
+                    Transport(now, format = track, onSoundPath = openPath)
                     Spacer(Modifier.height(14.dp))
                     BottomActions(pane = p, onPane = { pane = it })
                 }
@@ -353,6 +381,97 @@ fun PlayerScreen(
 
         // Na horizontal, a barra de cima fica dentro da coluna da direita.
         if (!landscape) TopBar(now, track, onClose, onOpenQueue)
+    }
+
+    if (pathOpen && flat && track != null) {
+        SoundPathSheet(track, onOpenLabs = { pathOpen = false; openFullLabs() }, onDismiss = { pathOpen = false })
+    }
+}
+
+/**
+ * Cor do fundo do player na altura da barra de cima: a média da capa naquele pedaço, com a tinta do
+ * tema por cima. Em capa clara escurece até o texto branco ter leitura folgada.
+ */
+@Composable
+private fun rememberTopVeil(albumId: Long, trackId: Long): State<Color> {
+    val context = LocalContext.current
+    val tint = PlayerTint.top
+    val base = PlayerTint.base
+    var tone by remember { mutableStateOf(base) }
+    LaunchedEffect(albumId, trackId, ArtCache.version, tint) {
+        val art = ArtCache.load(context, albumId, trackId, large = false)
+        tone = if (art == null) base else withContext(Dispatchers.Default) { veilTone(art.asAndroidBitmap(), tint) }
+    }
+    return animateColorAsState(tone, tween(420), label = "topVeil")
+}
+
+private fun veilTone(cover: android.graphics.Bitmap, tint: Color): Color {
+    // O fundo é a capa ampliada para cobrir a tela em pé: no topo aparece só este pedaço dela.
+    val x = cover.width / 3
+    val y = cover.height / 8
+    val w = (cover.width / 3).coerceAtLeast(1)
+    val h = (cover.height / 8).coerceAtLeast(1)
+    val px = IntArray(w * h)
+    cover.getPixels(px, 0, w, x, y, w, h)
+    var r = 0L; var g = 0L; var b = 0L
+    for (c in px) { r += (c shr 16) and 0xFF; g += (c shr 8) and 0xFF; b += c and 0xFF }
+    val n = px.size * 255f
+    val tone = tint.copy(alpha = 0.4f).compositeOver(Color(r / n, g / n, b / n))
+    // No Oklab (o espaço do lerp) a luminância cai com o cubo: dá direto o quanto escurecer.
+    val lum = tone.luminance()
+    val max = 0.05f
+    return if (lum <= max) tone else lerp(tone, Color.Black, 1f - kotlin.math.cbrt(max / lum))
+}
+
+/** Cheio atrás da barra de cima e some logo abaixo dela. A cor é lida só no desenho. */
+@Composable
+private fun TopVeil(color: State<Color>) {
+    Box(
+        Modifier.fillMaxWidth()
+            .drawWithCache {
+                val c = color.value
+                val brush = Brush.verticalGradient(
+                    0f to c, 0.5f to c.copy(alpha = 0.9f), 0.78f to c.copy(alpha = 0.4f), 1f to c.copy(alpha = 0f),
+                )
+                onDrawBehind { drawRect(brush) }
+            }
+            .statusBarsPadding().height(130.dp),
+    )
+}
+
+/**
+ * Título do player: se não cabe, diminui a fonte até [min]; só passa a rolar se nem assim couber.
+ * A medida é refeita quando muda o título, a largura ou a fonte, nunca a cada quadro.
+ */
+@Composable
+private fun FitTitle(title: String, style: TextStyle, min: Float = 20f) {
+    BoxWithConstraints(contentAlignment = Alignment.CenterStart) {
+        val measurer = rememberTextMeasurer(cacheSize = 0)
+        val density = LocalDensity.current
+        val width = constraints.maxWidth
+        // Tamanho da fonte, altura da linha no tamanho cheio (o resto não sobe nem desce) e se precisa rolar.
+        val fit = remember(title, width, style, density, measurer) {
+            fun measure(sp: Float) = measurer.measure(title, style.copy(fontSize = sp.sp), softWrap = false, maxLines = 1, density = density).size
+            val full = style.fontSize.value
+            val first = measure(full)
+            var size = full
+            var wide = first.width
+            if (wide > width && full > min) {
+                size = (kotlin.math.floor(full * width / wide * 2f) / 2f).coerceIn(min, full)
+                wide = measure(size).width
+                while (wide > width && size > min) {
+                    size = (size - 0.5f).coerceAtLeast(min)
+                    wide = measure(size).width
+                }
+            }
+            Triple(size, with(density) { first.height.toDp() }, wide > width)
+        }
+        Box(Modifier.heightIn(min = fit.second), contentAlignment = Alignment.CenterStart) {
+            Text(
+                title, style = style.copy(fontSize = fit.first.sp), maxLines = 1, softWrap = false, overflow = TextOverflow.Clip,
+                modifier = if (fit.third) Modifier.basicMarquee(iterations = Int.MAX_VALUE, initialDelayMillis = 1500, repeatDelayMillis = 1500, velocity = 40.dp) else Modifier,
+            )
+        }
     }
 }
 
@@ -368,6 +487,7 @@ private fun LandscapeControls(
     onPane: (Int) -> Unit,
     onClose: () -> Unit,
     onOpenQueue: () -> Unit,
+    onSoundPath: () -> Unit,
     modifier: Modifier,
 ) {
     val user by UserStore.data.collectAsState()
@@ -377,11 +497,12 @@ private fun LandscapeControls(
         Row(verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.weight(1f)) { BottomActions(pane = pane, onPane = onPane, bottomPad = 0.dp) }
             Spacer(Modifier.width(10.dp))
-            GlassCircle(OndaIcons.ChevronDown, "Fechar player", onClose, background = PlayerInk.veil(0.25f), line = PlayerInk.on(0.12f), tint = DarkColors.Text)
+            CloseButton(onClose)
         }
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                Text(
+                if (!PlayerInk.retro) FitTitle(now.title, PlayerType.Title)
+                else Text(
                     now.title, style = PlayerType.Title, maxLines = 1, overflow = TextOverflow.Clip,
                     modifier = Modifier.basicMarquee(iterations = Int.MAX_VALUE, initialDelayMillis = 1500, repeatDelayMillis = 1500, velocity = 40.dp),
                 )
@@ -399,7 +520,7 @@ private fun LandscapeControls(
             RetroLcd(now, track, compact = true)
             Transport(now, compact = true, showSeek = false)
         } else {
-            Transport(now, compact = true, format = track)
+            Transport(now, compact = true, format = track, onSoundPath = onSoundPath)
         }
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             PillButton("Fila", OndaIcons.Queue, onOpenQueue, Modifier.weight(1f), background = PlayerInk.on(0.08f), content = DarkColors.Text, height = 44.dp)
@@ -408,11 +529,40 @@ private fun LandscapeControls(
     }
 }
 
+/** Fechar: só a seta na interface nova; no Retrô, o botão redondo. */
+@Composable
+private fun CloseButton(onClose: () -> Unit) {
+    if (!PlayerInk.retro) IconAction(OndaIcons.ChevronDown, "Fechar player", onClose, tint = DarkColors.Text)
+    else GlassCircle(OndaIcons.ChevronDown, "Fechar player", onClose, background = PlayerInk.veil(0.25f), line = PlayerInk.on(0.12f), tint = DarkColors.Text)
+}
+
 @Composable
 private fun TopBar(now: NowPlaying, track: Track?, onClose: () -> Unit, onOpenQueue: () -> Unit) {
     // A próxima faixa: respeita o aleatório; no "repetir uma", a própria faixa; sem próxima, só o ícone.
     val next = if (now.repeatMode == OndaPlayer.REPEAT_ONE) now.queue.getOrNull(now.index)
     else now.upcoming.firstOrNull()?.let { now.queue.getOrNull(it) }
+    if (!PlayerInk.retro) {
+        Row(Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 14.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            // Os dois lados com a mesma largura: o nome fica no centro da tela.
+            Box(Modifier.width(92.dp)) { CloseButton(onClose) }
+            Column(Modifier.weight(1f).padding(horizontal = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                Text("Tocando de", style = PlayerType.Tiny.copy(color = PlayerInk.on(0.85f)), maxLines = 1)
+                Text(Playback.origin.ifBlank { track?.album ?: "" }, style = PlayerType.Button, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+            Row(
+                Modifier.widthIn(min = 92.dp).height(44.dp).clip(OndaShapes.control)
+                    .clickable(onClickLabel = "Abrir a fila", role = Role.Button, onClick = onOpenQueue)
+                    .padding(horizontal = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
+            ) {
+                if (next == null) Icon(OndaIcons.Queue, null, Modifier.size(22.dp), tint = DarkColors.Text)
+                else Cover(next.albumId, Modifier.size(32.dp), OndaShapes.coverSmall, next.id ?: 0L)
+                Text("Fila", style = PlayerType.Button.copy(color = DarkColors.Text), maxLines = 1, softWrap = false)
+            }
+        }
+        return
+    }
     Row(Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
         GlassCircle(OndaIcons.ChevronDown, "Fechar player", onClose, background = PlayerInk.veil(0.25f), line = PlayerInk.on(0.12f), tint = DarkColors.Text)
         Column(Modifier.weight(1f).padding(horizontal = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -461,7 +611,9 @@ private fun ColumnScope.TitleBlock(now: NowPlaying, track: Track?, onClose: () -
             modifier = Modifier.weight(1f),
         ) { (_, title, artist) ->
         Column {
-            Text(title, style = PlayerType.Title.copy(fontSize = PlayerType.Title.fontSize * 1.3f), maxLines = 1, overflow = TextOverflow.Clip, modifier = Modifier.basicMarquee(iterations = Int.MAX_VALUE, initialDelayMillis = 1500, repeatDelayMillis = 1500, velocity = 40.dp))
+            val big = PlayerType.Title.copy(fontSize = PlayerType.Title.fontSize * 1.3f)
+            if (!PlayerInk.retro) FitTitle(title, big)
+            else Text(title, style = big, maxLines = 1, overflow = TextOverflow.Clip, modifier = Modifier.basicMarquee(iterations = Int.MAX_VALUE, initialDelayMillis = 1500, repeatDelayMillis = 1500, velocity = 40.dp))
             Row(Modifier.padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     artist,
@@ -473,22 +625,36 @@ private fun ColumnScope.TitleBlock(now: NowPlaying, track: Track?, onClose: () -
         }
         }
         // Coração e "mais opções" lado a lado, no canto do título.
-        Spacer(Modifier.width(12.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+        Spacer(Modifier.width(if (PlayerInk.retro) 12.dp else 4.dp))
+        TitleButtons {
             LikeButton(now, liked)
             PlayerMoreMenu(track, now.artist, onClose, inline = true)
         }
     }
 }
 
+/** Coração e ⋯. Sem círculo, o desenho dos ícones encosta na margem do texto, como o resto da tela. */
+@Composable
+private fun TitleButtons(content: @Composable () -> Unit) {
+    val retro = PlayerInk.retro
+    Row(
+        if (retro) Modifier else Modifier.offset(x = 10.dp),
+        horizontalArrangement = Arrangement.spacedBy(if (retro) 8.dp else 0.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) { content() }
+}
+
 @Composable
 private fun LikeButton(now: NowPlaying, liked: Boolean, size: androidx.compose.ui.unit.Dp = 48.dp) {
+    val retro = PlayerInk.retro
     CircleButton(
         if (liked) OndaIcons.HeartFilled else OndaIcons.Heart,
         if (liked) "Remover das favoritas" else "Favoritar",
         { now.id?.let { UserStore.toggleFavorite(it) } },
-        size = size, iconSize = if (size < 48.dp) 20.dp else 22.dp,
-        background = PlayerInk.on(0.08f),
+        size = if (retro) size else size.coerceAtLeast(44.dp),
+        iconSize = if (!retro) 24.dp else if (size < 48.dp) 20.dp else 22.dp,
+        background = if (retro) PlayerInk.on(0.08f) else Color.Transparent,
+        border = retro,
         tint = if (liked) DarkColors.Accent else DarkColors.Text,
     )
 }
@@ -506,8 +672,72 @@ private fun EngineStatus.formatLabel(track: Track, compact: Boolean): String {
 private fun EngineStatus.khzText(): String =
     if (sampleRate % 1000 == 0) (sampleRate / 1000).toString() else "%.1f".format(sampleRate / 1000f).replace('.', ',')
 
+/** O lado do arquivo na linha do som; [hot] é o bit perfect confirmado. */
+private data class FileSide(val title: String, val detail: String?, val hot: Boolean)
+
 /**
- * Selo em cima da barra de tempo. Alterna, a cada poucos segundos, entre "Tocando em <fone>" e a
+ * Linha fixa em cima da barra de tempo: por onde o som sai, à esquerda, e o arquivo, à direita.
+ * Tocar abre o Caminho do som. Não recebe a posição da música, então não recompõe com o tempo.
+ */
+@Composable
+private fun SoundRow(track: Track, onOpen: () -> Unit, modifier: Modifier = Modifier) {
+    val route by OutputRoute.route.collectAsState()
+    val bitPerfect by OutputRoute.bitPerfectActive.collectAsState()
+    val file = rememberSoundFile(track)
+    val side = if (bitPerfect) FileSide("Bit perfect", file.line, true) else FileSide(file.label, file.detail, false)
+    val name = PlayerType.Body.copy(fontSize = 13.sp)
+    val small = PlayerType.Tiny.copy(color = Warm)
+    Row(
+        modifier.fillMaxWidth().heightIn(min = 56.dp).clip(OndaShapes.control).background(PlayerInk.on(0.07f))
+            .clickable(onClickLabel = "Abrir o caminho do som", role = Role.Button, onClick = onOpen)
+            .padding(horizontal = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        // O arquivo é medido primeiro; o nome do fone fica com o que sobra e ganha reticências.
+        Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
+            Icon(route.icon, null, Modifier.size(20.dp), tint = DarkColors.Accent)
+            Column(Modifier.padding(start = 9.dp)) {
+                Text(route.title, style = name, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(route.kindText, style = small, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+        }
+        Box(Modifier.padding(horizontal = 12.dp).size(1.dp, 28.dp).background(PlayerInk.on(0.16f)))
+        Icon(SoundIcons.File, null, Modifier.size(20.dp), tint = DarkColors.Accent)
+        Crossfade(side, Modifier.padding(start = 9.dp).widthIn(max = 180.dp), animationSpec = tween(240), label = "fileSide") { s ->
+            Column {
+                Text(s.title, style = if (s.hot) name.copy(color = DarkColors.Accent) else name, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                if (s.detail != null) Text(s.detail, style = small, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+        }
+    }
+}
+
+/** A mesma informação em uma linha só, para Letras, Labs e o player deitado. Ocupa sempre 44dp. */
+@Composable
+private fun SoundLine(track: Track, onOpen: () -> Unit, modifier: Modifier = Modifier) {
+    val route by OutputRoute.route.collectAsState()
+    val bitPerfect by OutputRoute.bitPerfectActive.collectAsState()
+    val file = rememberSoundFile(track)
+    val style = PlayerType.Tiny.copy(color = Warm, fontWeight = FontWeight.Medium)
+    Box(modifier.fillMaxWidth().height(44.dp), contentAlignment = Alignment.Center) {
+        Row(
+            Modifier.height(44.dp).clip(OndaShapes.control)
+                .clickable(onClickLabel = "Abrir o caminho do som", role = Role.Button, onClick = onOpen)
+                .padding(horizontal = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(route.icon, null, Modifier.size(16.dp), tint = Warm)
+            Text(route.title, style = style, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = 7.dp).weight(1f, fill = false))
+            Box(Modifier.padding(horizontal = 12.dp).size(1.dp, 12.dp).background(PlayerInk.on(0.3f)))
+            Icon(SoundIcons.File, null, Modifier.size(16.dp), tint = if (bitPerfect) DarkColors.Accent else Warm)
+            if (bitPerfect) Text("Bit perfect", style = style.copy(color = DarkColors.Accent), maxLines = 1, softWrap = false, modifier = Modifier.padding(start = 7.dp))
+            Text(file.line, style = style, maxLines = 1, softWrap = false, modifier = Modifier.padding(start = 7.dp))
+        }
+    }
+}
+
+/**
+ * Selo do Retrô em cima da barra de tempo. Alterna, a cada poucos segundos, entre "Tocando em <fone>" e a
  * qualidade do arquivo. Quando o bit perfect é confirmado, o selo se abre mostrando
  * BIT PERFECT, os bits e os kHz, e depois volta ao ciclo.
  */
@@ -607,16 +837,27 @@ private fun CompactHeader(now: NowPlaying, track: Track?, onClose: () -> Unit, m
                 Text(now.artist, style = PlayerType.Small.copy(color = Warm), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
             }
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+        TitleButtons {
             LikeButton(now, liked, 40.dp)
             PlayerMoreMenu(track, now.artist, onClose, inline = true, inlineSize = 40.dp)
         }
     }
 }
 
+/**
+ * [format]: a faixa mostrada em cima da barra de tempo. Na interface nova, com [fullLine] é a linha
+ * grande do Player; sem ela, a linha discreta. No Retrô continua o selo que alterna.
+ */
 @Composable
-/** [format]: mostra o selo do formato (FLAC · bits · kHz) no meio da linha do tempo. */
-private fun Transport(now: NowPlaying, compact: Boolean = false, showSeek: Boolean = true, format: Track? = null) {
+private fun Transport(
+    now: NowPlaying,
+    compact: Boolean = false,
+    showSeek: Boolean = true,
+    format: Track? = null,
+    fullLine: Boolean = false,
+    onSoundPath: () -> Unit = {},
+) {
+    val flat = !PlayerInk.retro
     var position by remember { mutableLongStateOf(Playback.position()) }
     var seeking by remember { mutableStateOf<Float?>(null) }
     LaunchedWhileStarted(now.id, now.isPlaying, Playback.positionRevision) {
@@ -630,8 +871,13 @@ private fun Transport(now: NowPlaying, compact: Boolean = false, showSeek: Boole
     val shown = seeking ?: (position.toFloat() / duration).coerceIn(0f, 1f)
     Column {
         if (showSeek) {
-        // Selo do formato (FLAC · bits · kHz) em cima da barra de tempo, no centro.
-        if (format != null) {
+        // A linha discreta soma os mesmos 48dp do selo antigo (12 + 28 + 8): 4 em cima e 44 de toque.
+        // Assim a área das letras não muda.
+        if (format != null && flat) {
+            if (fullLine) SoundRow(format, onSoundPath, Modifier.padding(top = 12.dp))
+            else SoundLine(format, onSoundPath, Modifier.padding(top = if (compact) 0.dp else 4.dp))
+        } else if (format != null) {
+            // Selo do formato (FLAC · bits · kHz) em cima da barra de tempo, no centro.
             Box(Modifier.fillMaxWidth().padding(top = if (compact) 6.dp else 12.dp), contentAlignment = Alignment.Center) {
                 FormatChip(format, Modifier)
             }
@@ -645,7 +891,7 @@ private fun Transport(now: NowPlaying, compact: Boolean = false, showSeek: Boole
             }
             seeking = null
         }
-        val seekTop = Modifier.padding(top = if (format != null) 8.dp else if (compact) 6.dp else 12.dp)
+        val seekTop = Modifier.padding(top = if (format != null && flat && !fullLine) 0.dp else if (format != null) 8.dp else if (compact) 6.dp else 12.dp)
         if (look.seekStyle == com.interbus.ondaplayer.data.SeekStyle.Ondinha) {
             // Forma real da música: lida uma vez em segundo plano e guardada; até lá, o desenho de reserva.
             val ctx = androidx.compose.ui.platform.LocalContext.current
@@ -682,7 +928,8 @@ private fun Transport(now: NowPlaying, compact: Boolean = false, showSeek: Boole
         }
         }
         Row(
-            Modifier.fillMaxWidth().padding(top = 8.dp),
+            // Deitado: a linha discreta tem 2dp a mais que o selo, compensados aqui.
+            Modifier.fillMaxWidth().padding(top = if (compact && flat && format != null) 6.dp else 8.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -717,7 +964,8 @@ private fun Transport(now: NowPlaying, compact: Boolean = false, showSeek: Boole
 @Composable
 private fun BottomActions(pane: Int, onPane: (Int) -> Unit, bottomPad: Dp = 14.dp) {
     Row(
-        Modifier.fillMaxWidth().padding(bottom = bottomPad).clip(RoundedCornerShape(26.dp)).background(PlayerInk.veil(0.28f))
+        if (!PlayerInk.retro) Modifier.fillMaxWidth().padding(bottom = bottomPad).clip(OndaShapes.segment).background(PlayerInk.on(0.07f)).padding(4.dp)
+        else Modifier.fillMaxWidth().padding(bottom = bottomPad).clip(RoundedCornerShape(26.dp)).background(PlayerInk.veil(0.28f))
             .border(if (PlayerInk.retro) 2.dp else 1.dp, PlayerInk.on(if (PlayerInk.retro) 0.85f else 0.14f), RoundedCornerShape(26.dp))
             .glassRim(RoundedCornerShape(26.dp), light = false).padding(4.dp),
         horizontalArrangement = Arrangement.spacedBy(4.dp),
@@ -732,17 +980,19 @@ private fun BottomActions(pane: Int, onPane: (Int) -> Unit, bottomPad: Dp = 14.d
 private fun BottomAction(label: String, icon: ImageVector, modifier: Modifier, selected: Boolean = false, onClick: () -> Unit) {
     // No Glass a aba escolhida é uma gota de vidro (com a lágrima) e o texto fica verde, como na barra do app.
     val glass = OndaColors.isGlass
+    val retro = PlayerInk.retro
+    val shape = if (retro) RoundedCornerShape(22.dp) else OndaShapes.segmentItem
     val bg by androidx.compose.animation.animateColorAsState(if (selected) (if (glass) Color(0x2EFFFFFF) else DarkColors.Accent) else Color.Transparent, tween(180), label = "segBg")
     val fg by androidx.compose.animation.animateColorAsState(if (selected) (if (glass) DarkColors.Accent else DarkColors.AccentInk) else PlayerInk.on(0.9f), tween(180), label = "segFg")
     Row(
-        modifier.height(44.dp).clip(RoundedCornerShape(22.dp))
+        modifier.height(44.dp).clip(shape)
             .background(bg)
-            .lagrima(RoundedCornerShape(22.dp), on = glass && selected, light = false)
+            .lagrima(shape, on = glass && selected, light = false)
             .clickable(role = Role.Tab, onClick = onClick),
         horizontalArrangement = Arrangement.Center,
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(icon, null, Modifier.size(17.dp), tint = if (selected) fg else if (label == "Labs") DarkColors.Accent else fg)
+        Icon(icon, null, Modifier.size(if (retro) 17.dp else 20.dp), tint = if (retro && !selected && label == "Labs") DarkColors.Accent else fg)
         Text(label, style = PlayerType.Button.copy(fontSize = 13.5.sp, color = fg), modifier = Modifier.padding(start = 7.dp))
     }
 }
@@ -763,6 +1013,10 @@ private fun PlayerMoreMenu(track: Track?, artist: String, onClose: () -> Unit, m
     }
     Box(modifier) {
         if (pill) PillButton("Mais opções", OndaIcons.More, { open = true }, Modifier.fillMaxWidth(), background = PlayerInk.on(0.08f), content = DarkColors.Text, height = 44.dp)
+        else if (inline && !PlayerInk.retro) CircleButton(
+            OndaIcons.More, "Mais opções", { open = true }, size = inlineSize.coerceAtLeast(44.dp), iconSize = 22.dp,
+            background = Color.Transparent, tint = DarkColors.Text, border = false,
+        )
         else if (inline) GlassCircle(OndaIcons.More, "Mais opções", { open = true }, size = inlineSize, background = PlayerInk.on(0.08f), line = Color.Transparent)
         else GlassCircle(OndaIcons.More, "Mais opções", { open = true })
         OndaMenu(open, { open = false; timerMenu = false }, MenuLook.player) {
