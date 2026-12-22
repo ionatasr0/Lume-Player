@@ -97,6 +97,8 @@ internal object HeardTrack {
 /** Marca a faixa como aberta pelo motor assim que a posição anda. Uma vez por faixa, depois para. */
 @Composable
 internal fun WatchHeardTrack(trackId: Long?, isPlaying: Boolean) {
+    // Com o player fechado ninguém confere: a faixa pode mudar e os números deixam de ser dela.
+    androidx.compose.runtime.DisposableEffect(Unit) { onDispose { HeardTrack.id = null } }
     LaunchedWhileStarted(trackId, isPlaying) {
         val first = !HeardTrack.watched
         HeardTrack.watched = true

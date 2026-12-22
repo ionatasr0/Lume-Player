@@ -703,7 +703,7 @@ private fun SoundRow(track: Track, onOpen: () -> Unit, modifier: Modifier = Modi
         }
         Box(Modifier.padding(horizontal = 12.dp).size(1.dp, 28.dp).background(PlayerInk.on(0.16f)))
         Icon(SoundIcons.File, null, Modifier.size(20.dp), tint = DarkColors.Accent)
-        Crossfade(side, Modifier.padding(start = 9.dp).widthIn(max = 180.dp), animationSpec = tween(240), label = "fileSide") { s ->
+        Crossfade(side, Modifier.padding(start = 9.dp).widthIn(max = 140.dp), animationSpec = tween(240), label = "fileSide") { s ->
             Column {
                 Text(s.title, style = if (s.hot) name.copy(color = DarkColors.Accent) else name, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 if (s.detail != null) Text(s.detail, style = small, maxLines = 1, overflow = TextOverflow.Ellipsis)

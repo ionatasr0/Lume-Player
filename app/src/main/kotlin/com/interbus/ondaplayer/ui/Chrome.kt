@@ -337,8 +337,8 @@ fun MiniPlayer(modifier: Modifier = Modifier, subtitle: String? = null, flat: Bo
                 }
             }
             .then(
-                // Dentro da base sólida o miniplayer é só uma faixa: quem pinta o fundo é a base.
-                if (flat) Modifier
+                // Dentro da base sólida é só uma faixa. Tem fundo próprio porque sobe um pouco ao ser arrastado.
+                if (flat) Modifier.background(OndaColors.Solid)
                 else Modifier.shadow(18.dp, shape, ambientColor = Color.Black, spotColor = Color.Black)
                     .clip(shape)
                     .background(OndaColors.Float)

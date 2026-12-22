@@ -143,8 +143,9 @@ private fun LabsOnePage(asTab: Boolean) {
                 horizontalArrangement = Arrangement.SpaceBetween,
             ) {
                 Text("Lume Labs", style = OndaType.PageTitle, maxLines = 1, modifier = Modifier.align(Alignment.CenterVertically))
-                if (cfg.changesSound()) {
-                    TextAction("Voltar ao original", { backToOriginal(cfg) }, Modifier.align(Alignment.CenterVertically))
+                Row(Modifier.align(Alignment.CenterVertically), verticalAlignment = Alignment.CenterVertically) {
+                    if (cfg.changesSound()) TextAction("Voltar ao original", { backToOriginal(cfg) })
+                    if (asTab) SearchAction()
                 }
             }
 
@@ -505,7 +506,9 @@ private fun turnOffEffects(before: LabsConfig) {
 /** Nomes curtos do que está ligado, na ordem das partes do Labs. */
 private fun activeEffects(c: LabsConfig): List<String> = buildList {
     if (c.eqEnabled && !c.proEq && c.gains.any { it != 0f }) add("EQ ${c.preset}")
-    if (c.bass > 0) add("Graves ${c.bass / 10}%")
+    // Os graves passam pelo equalizador e o perfil do fone, pelo Modo Pro: sem eles, não mudam o som.
+    val flat = OndaShapes.flat
+    if (c.bass > 0 && (!flat || c.eqEnabled)) add("Graves ${c.bass / 10}%")
     if (c.proEq) add("Modo Pro")
     when (c.funMode) { 1 -> add("Nightcore"); 2 -> add("Festa ao lado"); 3 -> add("Imersivo") }
     if (c.slowed) add("Slowed ${"%.2f".format(c.slowSpeed / 100f).replace('.', ',')}×")
@@ -518,7 +521,7 @@ private fun activeEffects(c: LabsConfig): List<String> = buildList {
     if (c.toneBass != 0 || c.toneTreble != 0) add("Tom")
     when (c.vintage) { 1 -> add("Vinil"); 2 -> add("Fita cassete"); 3 -> add("Rádio AM") }
     if (c.night > 0) add("Volume noturno")
-    if (c.hpMine.isNotBlank()) add("Perfil do fone")
+    if (c.hpMine.isNotBlank() && (!flat || c.proEq)) add("Perfil do fone")
     if (c.crossfeed > 0) add("Crossfeed")
     if (c.width != 100) add(if (c.width == 0) "Mono" else "Largura ${c.width}%")
     if (c.karaoke) add("Karaokê")
@@ -646,6 +649,10 @@ private fun ProModeContent(cfg: LabsConfig, library: EqLibrary, onExpand: (() ->
 
 @Composable
 private fun EffectsSection(cfg: LabsConfig) {
+    // Só os efeitos, sem mexer no equalizador ("Voltar ao original" desliga tudo).
+    if (OndaShapes.flat && cfg.hasSoundEffects()) {
+        TextAction("Desligar efeitos", { turnOffEffects(cfg) }, Modifier.padding(start = 12.dp), color = OndaColors.AccentOnBg)
+    }
     // Modo diversão: um toque e a música muda de cara. Tocar de novo desliga.
     LabCard("Modo diversão", "Um efeito por vez. Toque de novo para desligar.") {
         LabOptions(

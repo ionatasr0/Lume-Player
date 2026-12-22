@@ -252,6 +252,11 @@ fun CollectionScreen(
             } else {
                 Spacer(Modifier.weight(1f))
             }
+            // Deitado, a lupa do app fica na barra lateral.
+            if (OndaShapes.flat && !searching && !isLandscape) {
+                CoverAction(OndaIcons.Search, "Buscar", { nav.open(Route.Search) })
+                Spacer(Modifier.width(8.dp))
+            }
             // A lupa do app busca em tudo: "Pesquisar aqui" mora no menu ⋯.
             val fullMenu = if (tracks.size > 1) listOf<Pair<String, () -> Unit>>("Pesquisar aqui" to {
                 searching = true

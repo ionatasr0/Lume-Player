@@ -326,7 +326,9 @@ fun TrackRow(
         }
         // Formato do arquivo, discreto: quem liga para isso acha, quem não liga nem repara.
         if (OndaShapes.flat && track.format.isNotBlank()) {
-            Text(track.format, style = OndaType.Tiny, maxLines = 1, softWrap = false, modifier = Modifier.padding(start = 8.dp))
+            // Um .m4a pode ser AAC ou ALAC, e a biblioteca não sabe qual: aqui vale o nome do arquivo.
+            val shown = if (track.format == "AAC" && ("mp4" in track.mimeType || "m4a" in track.mimeType)) "M4A" else track.format
+            Text(shown, style = OndaType.Tiny, maxLines = 1, softWrap = false, modifier = Modifier.padding(start = 8.dp))
         }
         TrackMenu(track, extraMenu, external = menuOpen, showButton = true)
     }

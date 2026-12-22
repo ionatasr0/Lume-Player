@@ -194,7 +194,7 @@ fun SearchScreen(lib: Library) {
             val shape = newCorner(OndaShapes.control, 24.dp)
             Row(
                 Modifier.weight(1f).padding(start = if (flat) 4.dp else 10.dp).height(48.dp).clip(shape).background(OndaColors.Surface)
-                    .oldOutline(shape).padding(start = 16.dp, end = if (flat) 4.dp else 16.dp),
+                    .oldOutline(shape, keepOnLight = true).padding(start = 16.dp, end = if (flat) 4.dp else 16.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Icon(OndaIcons.Search, null, Modifier.size(18.dp), tint = OndaColors.Muted)

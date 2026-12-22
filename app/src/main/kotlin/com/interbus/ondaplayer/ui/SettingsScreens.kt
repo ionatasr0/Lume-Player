@@ -257,7 +257,7 @@ private fun SettingsSearchField(value: String, onChange: (String) -> Unit, modif
     val shape = newCorner(OndaShapes.control, 26.dp)
     Row(
         modifier.fillMaxWidth().height(if (flat) 48.dp else 52.dp).clip(shape).background(OndaColors.Surface)
-            .oldOutline(shape).padding(start = 16.dp, end = if (flat) 4.dp else 16.dp),
+            .oldOutline(shape, keepOnLight = true).padding(start = 16.dp, end = if (flat) 4.dp else 16.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(OndaIcons.Search, null, Modifier.size(18.dp), tint = OndaColors.Muted)
@@ -473,7 +473,12 @@ internal fun Modifier.oldOutline(shape: Shape, keepOnLight: Boolean = false): Mo
     if (OndaShapes.flat && !(keepOnLight && OndaColors.isLight)) this else border(1.dp, OndaColors.Line, shape)
 
 /** O Audio Lab aparece como "Lume Labs", igual à aba. No Retrô o texto não muda. */
-internal fun labsText(text: String): String = if (OndaShapes.flat) text.replace("Audio Lab", "Lume Labs") else text
+internal fun labsText(text: String): String = if (!OndaShapes.flat) text else text
+    .replace("segure o logo do Início", "segure o título Faixas, no Início,")
+    .replace("Toque longo no logo do Início", "Toque longo no título Faixas, no Início,")
+    .replace("Salvar esta EQ", "Salvar como meu")
+    .replace("As salvas aparecem em \"Salvas por você\", onde", "As salvas aparecem junto dos estilos, onde")
+    .replace("Audio Lab", "Lume Labs")
 
 @Composable
 internal fun GroupLabel(text: String) {

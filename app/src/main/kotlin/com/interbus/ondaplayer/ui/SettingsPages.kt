@@ -923,7 +923,7 @@ private fun AboutPage() {
                             Modifier.size(18.dp), tint = OndaColors.Faint,
                         )
                     }
-                    if (open == i) Text(a, style = OndaType.Small, modifier = Modifier.padding(top = 8.dp))
+                    if (open == i) Text(labsText(a), style = OndaType.Small, modifier = Modifier.padding(top = 8.dp))
                 }
             }
         }

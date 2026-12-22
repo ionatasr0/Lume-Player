@@ -92,7 +92,7 @@ private fun TabHeader(title: String, modifier: Modifier = Modifier, titleModifie
 
 /** Buscar no topo da aba. Deitado não aparece: a barra lateral já tem a lupa. */
 @Composable
-private fun SearchAction() {
+internal fun SearchAction() {
     val nav = LocalNav.current
     if (!isLandscape) IconAction(OndaIcons.Search, "Buscar", { nav.open(Route.Search) })
 }
@@ -149,7 +149,7 @@ private fun FilterTabs(filters: List<HomeFilter>, current: HomeFilter, onPick: (
         items(filters, key = { it.path ?: "" }, contentType = { "filterTab" }) { f ->
             val on = f.path == current.path
             val fg by animateColorAsState(if (on) OndaColors.Text else OndaColors.Muted, label = "tabText")
-            val mark by animateColorAsState(if (on) OndaColors.Accent else Color.Transparent, label = "tabMark")
+            val mark by animateColorAsState(if (on) OndaColors.AccentOnBg else Color.Transparent, label = "tabMark")
             Box(
                 Modifier
                     .height(44.dp)
