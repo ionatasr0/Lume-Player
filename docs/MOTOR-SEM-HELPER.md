@@ -104,7 +104,7 @@ O app não depende mais de nenhuma biblioteca `androidx.media3`. O build compilo
 
 Como ficou:
 
-- **`engine/PcmOut.kt`**: o único AudioTrack. Escrita sem bloqueio, buffer de ~400 ms, posição pelo carimbo de tempo do sistema (com a cabeça de reprodução como reserva) e nunca para trás.
+- **`engine/PcmOut.kt`** (depois trocado por AAudio, veja [SAIDA-AAUDIO.md](SAIDA-AAUDIO.md)): o único AudioTrack. Escrita sem bloqueio, buffer de ~400 ms, posição pelo carimbo de tempo do sistema (com a cabeça de reprodução como reserva) e nunca para trás.
 - **`engine/FxProcessor.kt`**: os efeitos do Labs agora rodam direto sobre o bloco de PCM do Lume (antes ficavam num sink do Media3). Sem efeito ligado, o áudio passa sem cópia.
 - **`playback/OndaPlayer.kt`**: fila, aleatório, repetição, foco de áudio, "fone desconectado" e wake lock. Uma thread de áudio lê o Lume e escreve na saída. Cada bloco escrito deixa uma *marca* (faixa, quadro, posição da saída); posição, faixa atual e duração saem dessas marcas olhando quantos quadros já tocaram, então a faixa só muda na tela quando a nova começa a soar. A troca entre faixas continua na mesma saída (sem pausa) se a taxa e o formato forem iguais; se mudarem, a saída é refeita depois de a anterior terminar.
 - **`playback/PlaybackService.kt`**: serviço comum em primeiro plano com `MediaSession` da plataforma, notificação MediaStyle (favoritar, anterior, tocar/pausar, próxima, aleatório), EQ/graves do sistema, normalização, fades, timer de dormir e posição salva.

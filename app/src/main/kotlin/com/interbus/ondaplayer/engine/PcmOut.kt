@@ -1,116 +1,84 @@
 package com.interbus.ondaplayer.engine
 
-import android.media.AudioAttributes
-import android.media.AudioFormat
-import android.media.AudioTimestamp
-import android.media.AudioTrack
-import android.media.PlaybackParams
+import android.os.Build
+
+/** Um fluxo de saída aberto: recebe PCM estéreo (16 bits ou float) e diz quanto dele já soou. */
+internal interface PcmSink {
+    /** Abre (ou reaproveita) a saída neste formato. Falso se o aparelho não abriu. */
+    fun ensure(rate: Int, wide: Boolean): Boolean
+
+    /** [force]: começa mesmo com pouco no buffer (fim da fila). Falso se a saída caiu e não volta. */
+    fun play(force: Boolean): Boolean
+    fun pause()
+
+    /** Descarta o que ainda não saiu e zera a contagem de quadros. */
+    fun flush()
+
+    /** Não trava: devolve quantos bytes entraram (0 se cheio) ou um erro negativo. */
+    fun write(data: ByteArray, offset: Int, length: Int): Int
+
+    /** Quadros da música que já soaram, desde o último [flush] ou formato novo. */
+    fun playedFrames(): Long
+    fun setVolume(v: Float)
+    fun setSpeed(s: Float)
+    fun setBitPerfect(on: Boolean)
+}
 
 /**
- * A saída de áudio do Onda: o único lugar que cria e escreve num AudioTrack.
+ * A saída de áudio do Lume, vista pelo OndaPlayer. Quem toca é o AAudio, em C++ ([AAudioSink]).
+ * Só o Android 8.0 e o 8.1 ficam no AudioTrack ([TrackSink]): lá o AAudio não aceita a sessão de
+ * áudio, e sem ela o equalizador e o grave do sistema não pegariam na música.
  *
- * Recebe o PCM do Lume (estéreo, 16 bits ou float) e só o entrega ao sistema. Não decide fila,
- * transição nem fim de faixa: quem decide é o OndaPlayer, olhando quantos quadros já saíram
- * ([playedFrames]).
+ * Não decide fila, transição nem fim de faixa: quem decide é o OndaPlayer, olhando quantos
+ * quadros já saíram ([playedFrames]).
  */
-internal class PcmOut(private val sessionId: Int) {
-    private var track: AudioTrack? = null
-    private var wrapped: java.nio.ByteBuffer? = null
-    private var wrappedFor: ByteArray? = null
+internal class PcmOut(sessionId: Int) {
+    private val sink: PcmSink = if (Build.VERSION.SDK_INT >= 28) AAudioSink(sessionId) else TrackSink(sessionId)
     private var rate = 0
     private var wide = false
     private var frameSize = 4
     private var writtenBytes = 0L
-    private var playing = false
-    private var volume = 1f
     private var speed = 1f
 
-    // Posição: carimbo de tempo do AudioTrack (suave) ou a cabeça de reprodução como reserva.
-    private val stamp = AudioTimestamp()
-    private var lastHead = 0L
-    private var headWraps = 0L
-    private var lastFrames = 0L
-    private var flushedAtNs = 0L
+    /** A saída caiu e não abriu de novo: o próximo [write] devolve erro. */
+    @Volatile var broken = false
+        private set
 
-    /** Garante um AudioTrack com este formato. Devolve falso se o aparelho não abriu a saída. */
-    @Synchronized
+    /** Garante uma saída com este formato. Devolve falso se o aparelho não abriu. */
     fun ensure(rate: Int, wide: Boolean): Boolean {
-        if (track != null && this.rate == rate && this.wide == wide) return true
-        release()
-        val encoding = if (wide) AudioFormat.ENCODING_PCM_FLOAT else AudioFormat.ENCODING_PCM_16BIT
-        val mask = AudioFormat.CHANNEL_OUT_STEREO
-        val frame = if (wide) 8 else 4
-        val min = AudioTrack.getMinBufferSize(rate, mask, encoding)
-        if (min <= 0) return false
-        // ~400 ms de folga: aparelho fraco não pode picotar quando o processador engasga.
-        val size = (maxOf(min * 2, (rate.toLong() * frame * 4 / 10).toInt()) / frame) * frame
-        val built = try {
-            AudioTrack.Builder()
-                .setAudioAttributes(
-                    AudioAttributes.Builder()
-                        .setUsage(AudioAttributes.USAGE_MEDIA)
-                        .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
-                        .build(),
-                )
-                .setAudioFormat(AudioFormat.Builder().setSampleRate(rate).setChannelMask(mask).setEncoding(encoding).build())
-                .setTransferMode(AudioTrack.MODE_STREAM)
-                .setBufferSizeInBytes(size)
-                .setSessionId(sessionId)
-                .build()
-        } catch (_: UnsupportedOperationException) {
-            return false
-        } catch (_: IllegalArgumentException) {
+        val same = this.rate == rate && this.wide == wide
+        if (!sink.ensure(rate, wide)) {
+            this.rate = 0
             return false
         }
-        if (built.state != AudioTrack.STATE_INITIALIZED) {
-            runCatching { built.release() }
-            return false
+        if (!same) synchronized(this) {
+            this.rate = rate
+            this.wide = wide
+            frameSize = if (wide) 8 else 4
+            resetCounters()
         }
-        track = built
-        this.rate = rate
-        this.wide = wide
-        frameSize = frame
-        resetCounters()
-        built.setVolume(volume)
-        applySpeed(built)
-        playing = false
+        broken = false
         return true
     }
 
-    @Synchronized
-    fun play() {
-        val t = track ?: return
-        if (playing) return
-        playing = true
-        runCatching { t.play() }
-    }
+    fun play() { broken = !sink.play(force = false) }
 
-    @Synchronized
-    fun pause() {
-        val t = track ?: return
-        if (!playing) return
-        playing = false
-        runCatching { t.pause() }
-    }
+    /** Nada mais vai ser escrito por agora: toca o que há, mesmo que seja pouco. */
+    fun drain() { broken = !sink.play(force = true) }
+
+    fun pause() = sink.pause()
 
     /** Descarta o que ainda não saiu e zera os contadores (seek, troca de faixa). */
-    @Synchronized
     fun flush() {
-        val t = track ?: return
-        playing = false
-        runCatching { t.pause() }
-        runCatching { t.flush() }
-        resetCounters()
+        sink.flush()
+        broken = false
+        synchronized(this) { resetCounters() }
     }
 
-    /** Escreve sem travar: devolve quantos bytes entraram (0 se cheio ou pausado) ou um erro negativo. */
+    /** Escreve sem travar: devolve quantos bytes entraram (0 se cheio) ou um erro negativo. */
     fun write(data: ByteArray, offset: Int, length: Int): Int {
-        val t = synchronized(this) { track } ?: return -1
-        // Por ByteBuffer: a escrita por byte[] é recusada pelo AudioTrack quando a saída é float.
-        if (wrappedFor !== data) { wrapped = java.nio.ByteBuffer.wrap(data); wrappedFor = data }
-        val buf = wrapped!!
-        buf.limit(offset + length).position(offset)
-        val n = t.write(buf, length, AudioTrack.WRITE_NON_BLOCKING)
+        if (broken) return -1
+        val n = sink.write(data, offset, length)
         if (n > 0) synchronized(this) {
             val startFrame = writtenBytes / frameSize
             writtenBytes += n
@@ -120,7 +88,7 @@ internal class PcmOut(private val sessionId: Int) {
     }
 
     // ── Medidor de volume ──
-    // O AudioTrack guarda ~400 ms à frente do alto-falante. Por isso o volume de cada trechinho (~23 ms)
+    // A saída guarda ~400 ms à frente do alto-falante. Por isso o volume de cada trechinho (~23 ms)
     // é guardado com o número do quadro em que ele toca, e quem pergunta usa o quadro que está saindo agora
     // ([levelDbAt]). Serve para as letras animadas brilharem mais nos trechos mais fortes da música.
     private val meterStart = LongArray(METER_CAP)
@@ -196,87 +164,31 @@ internal class PcmOut(private val sessionId: Int) {
     @Synchronized
     fun writtenFrames(): Long = writtenBytes / frameSize
 
-    @Synchronized
-    fun setVolume(v: Float) {
-        volume = v
-        track?.let { runCatching { it.setVolume(v) } }
-    }
+    fun setVolume(v: Float) = sink.setVolume(v)
 
-    @Synchronized
     fun setSpeed(s: Float) {
         speed = s
-        track?.let { applySpeed(it) }
+        sink.setSpeed(s)
     }
 
-    val currentSpeed: Float @Synchronized get() = speed
+    val currentSpeed: Float get() = speed
 
-    @Synchronized
-    fun release() {
-        val t = track ?: return
-        track = null
-        playing = false
-        runCatching { t.pause() }
-        runCatching { t.flush() }
-        runCatching { t.release() }
-        resetCounters()
-    }
+    /** O Android aceitou (ou soltou) o bit perfect: a saída precisa abrir de novo para entrar nele. */
+    fun setBitPerfect(on: Boolean) = sink.setBitPerfect(on)
 
-    /**
-     * Quadros que já saíram pelo alto-falante. Nunca anda para trás nem passa do que foi escrito.
-     * Um carimbo de antes do último flush, ou velho demais, é ignorado.
-     */
-    @Synchronized
-    fun playedFrames(): Long {
-        val t = track ?: return 0L
-        val written = writtenBytes / frameSize
-        var frames: Long
-        val ok = runCatching { t.getTimestamp(stamp) }.getOrDefault(false) &&
-            stamp.nanoTime > flushedAtNs && stamp.framePosition <= written + rate / 10 &&
-            System.nanoTime() - stamp.nanoTime < 1_000_000_000L
-        if (ok) {
-            frames = stamp.framePosition
-            if (playing) {
-                val since = System.nanoTime() - stamp.nanoTime
-                if (since > 0) frames += (since * rate / 1_000_000_000L * speed).toLong()
-            }
-        } else {
-            val head = t.playbackHeadPosition.toLong() and 0xFFFFFFFFL
-            if (head < lastHead) headWraps++
-            lastHead = head
-            frames = headWraps * (1L shl 32) + head
-        }
-        frames = frames.coerceIn(lastFrames, maxOf(lastFrames, written))
-        lastFrames = frames
-        return frames
-    }
-
-    private fun applySpeed(t: AudioTrack) {
-        val p = PlaybackParams()
-            .allowDefaults()
-            .setSpeed(speed.coerceIn(0.1f, 8f))
-            .setPitch(speed.coerceIn(0.1f, 8f))
-            .setAudioFallbackMode(PlaybackParams.AUDIO_FALLBACK_MODE_FAIL)
-        try {
-            t.playbackParams = p
-        } catch (_: IllegalArgumentException) {
-            // O aparelho recusou essa velocidade: fica na anterior.
-        }
-    }
+    /** Quadros que já saíram pelo alto-falante. Nunca anda para trás nem passa do que foi escrito. */
+    fun playedFrames(): Long = sink.playedFrames().coerceIn(0L, writtenFrames())
 
     private fun resetCounters() {
         meterNext = 0
         meterCount = 0
         writtenBytes = 0
-        lastHead = 0
-        headWraps = 0
-        lastFrames = 0
-        flushedAtNs = System.nanoTime()
     }
 
     private companion object {
         /** Quadros por janela do medidor (~23 ms a 44,1 kHz). */
         const val METER_FRAMES = 1024
-        /** Janelas guardadas: ~6 s, bem mais que a folga de 400 ms do AudioTrack. */
+        /** Janelas guardadas: ~6 s, bem mais que a folga de 400 ms da saída. */
         const val METER_CAP = 256
     }
 }

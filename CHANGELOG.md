@@ -8,6 +8,13 @@ Este histórico descreve mudanças incorporadas ao código. Uma mudança só est
 
 Referência inicial desta documentação: revisão `c805d1d` da `main`, com versão interna `2.0.2-novo`. Esta seção não anuncia uma versão pública já lançada.
 
+### Saída de áudio por AAudio
+
+- O som agora sai por AAudio, em C++, no lugar do AudioTrack. No Android 8.0 e 8.1 continua o AudioTrack, para o equalizador do sistema funcionar.
+- Ao trocar de fone no meio da música, a reprodução volta ao ponto que estava soando.
+- Bit perfect: a saída reabre quando o Android aceita o modo, para valer já na faixa que está tocando.
+- Detalhes em [docs/SAIDA-AAUDIO.md](docs/SAIDA-AAUDIO.md).
+
 ### Interface nova
 
 - Barra de baixo só com os ícones das abas, sem cápsula, na mesma base da faixa atual. A aba Início agora se chama Faixas.

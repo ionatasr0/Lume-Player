@@ -194,6 +194,8 @@ class PlaybackService : Service() {
                     apply(OndaSettings.labs.value)
                     applyVolume()
                 }
+                // O mixer novo só vale para um fluxo aberto depois do pedido, e cada taxa é outro pedido.
+                if (now || was) OndaPlayer.setBitPerfect(now)
             }
         }
         scope.launch { OndaSettings.playback.collect { updateNormalization() } }

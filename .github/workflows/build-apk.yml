@@ -161,3 +161,7 @@ jobs:
         run: |
           g++ -std=c++17 -O2 -pthread test/PullTest.cpp engine/*.cpp dsp/*.cpp decoders/*.cpp decoders/opus/*.cpp -o /tmp/pull-test
           /tmp/pull-test
+      - name: Saída de áudio (AAudio de mentira, sem aparelho)
+        run: |
+          ls "$ANDROID_HOME/ndk" >/dev/null 2>&1 || yes | $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager 'ndk;27.0.12077973' >/dev/null
+          app/src/main/cpp/lume/test/output.sh
