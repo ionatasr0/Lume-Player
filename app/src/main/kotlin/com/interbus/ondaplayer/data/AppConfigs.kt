@@ -10,10 +10,17 @@ enum class ThemeChoice(val key: String, val label: String) {
     Retro("retro", "Retrô");
 
     companion object {
+        /**
+         * Temas que o usuário pode escolher. O Retrô está guardado até ser adaptado à interface nova:
+         * o desenho dele continua no código e volta quando entrar nesta lista.
+         */
+        val available: List<ThemeChoice> = listOf(Amoled, Claro)
+
         /** Grafite, Verde lodo e Glass saíram: quem tinha um deles fica no Preto; o Glass claro vira Claro. */
         fun fromKey(k: String?): ThemeChoice = when (k) {
             "glass_claro" -> Claro
-            else -> entries.firstOrNull { it.key == k } ?: Amoled
+            // Quem usava um tema guardado (Retrô) fica no Preto.
+            else -> available.firstOrNull { it.key == k } ?: Amoled
         }
     }
 }

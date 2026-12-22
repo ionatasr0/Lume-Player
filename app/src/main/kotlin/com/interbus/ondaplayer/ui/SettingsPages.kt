@@ -260,8 +260,8 @@ private fun AppearancePage() {
     SettingsPageFrame("Aparência") {
         GroupLabel("Tema")
         Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            // Três cartões por linha: com cinco temas, uma linha só deixaria os nomes espremidos.
-            ThemeChoice.entries.chunked(3).forEach { linha ->
+            // No máximo três cartões por linha.
+            ThemeChoice.available.chunked(3).forEach { linha ->
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     linha.forEach { t ->
                         val on = cfg.theme == t
@@ -282,11 +282,11 @@ private fun AppearancePage() {
                         }
                     }
                     // Completa a última linha para os cartões manterem a mesma largura.
-                    repeat(3 - linha.size) { Box(Modifier.weight(1f)) }
+                    repeat(minOf(3, ThemeChoice.available.size) - linha.size) { Box(Modifier.weight(1f)) }
                 }
             }
         }
-        Note("Muda o fundo, os cartões, o texto e, no Retrô, as fontes. No Retrô o player, as letras e a fila também ficam no papel café; nos outros, escuros por cima da capa.")
+        Note("Muda o fundo, os cartões e o texto. O player, as letras e a fila ficam sempre escuros, por cima da capa.")
 
         GroupLabel("Cor de destaque")
         Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp), horizontalArrangement = Arrangement.SpaceBetween) {
@@ -310,7 +310,7 @@ private fun AppearancePage() {
         }
         Note(
             if (cfg.playerCover == com.interbus.ondaplayer.data.PlayerCoverStyle.Mini) "Mini imersiva: a capa vai de ponta a ponta, só até um pouco mais da metade da tela, e se dissolve no fundo."
-            else "Clássica: a capa inteira, quadrada e sem cortes, com o fundo borrado atrás. No Retrô o encarte continua igual.",
+            else "Clássica: a capa inteira, quadrada e sem cortes, com o fundo borrado atrás.",
         )
 
         GroupLabel("Barra de tempo")
@@ -335,7 +335,7 @@ private fun AppearancePage() {
             }
         }
 
-        GroupLabel("Faixas no Início")
+        GroupLabel("Lista de faixas")
         ChoiceChips(listOf(1, 2, 3, 4), cfg.trackCols, { if (it == 1) "Lista" else "$it×$it" }) { n ->
             OndaSettings.updateAppearance { it.copy(trackCols = n) }
         }
@@ -346,7 +346,7 @@ private fun AppearancePage() {
                 OndaSettings.updateAppearance { it.copy(animations = v) }
             }
             RowDivider()
-            SwitchRow("Boas-vindas com nome", "Saudação no topo do Início", cfg.welcome) { v ->
+            SwitchRow("Boas-vindas com nome", "Saudação no topo de Faixas", cfg.welcome) { v ->
                 OndaSettings.updateAppearance { it.copy(welcome = v) }
             }
             if (cfg.welcome) {
@@ -643,7 +643,7 @@ private fun VaultPage() {
     SettingsPageFrame(
         // Na interface nova o Vault também abre pela tela principal: o voltar vai sem nome.
         "Lume Vault", back = if (OndaShapes.flat) null else "Rede e privacidade",
-        intro = "Pastas no Vault somem de todo o app (Início, Pastas, Álbuns, busca) até você abrir com a digital, o rosto ou o PIN do aparelho. Tranca de novo quando o app sai da tela.",
+        intro = "Pastas no Vault somem de todo o app (Faixas, Pastas, Álbuns, busca) até você abrir com a digital, o rosto ou o PIN do aparelho. Tranca de novo quando o app sai da tela.",
     ) {
         if (!secure) {
             Feedback("Para usar o Vault, configure um bloqueio de tela no Android (PIN, padrão, senha ou digital).")

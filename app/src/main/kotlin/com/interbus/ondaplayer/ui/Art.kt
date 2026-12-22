@@ -612,7 +612,9 @@ fun BlurredBackdrop(albumId: Long, trackId: Long, modifier: Modifier = Modifier,
 /** A capa ocupando a largura toda e se dissolvendo para baixo — usada no álbum e no player. */
 @Composable
 /** [fadeFrom]: até onde a capa fica inteira antes de começar a se dissolver no fundo. */
-fun FadingCover(albumId: Long, trackId: Long, modifier: Modifier, fadeFrom: Float = 0.55f, mosaic: List<Long> = emptyList(), file: String? = null) {
+fun FadingCover(albumId: Long, trackId: Long, modifier: Modifier, fadeFrom: Float = 0.55f, mosaic: List<Long> = emptyList(), file: String? = null,
+    /** Altura em que a capa também se dissolve no topo (0 = topo inteiro). */
+    fadeTop: androidx.compose.ui.unit.Dp = androidx.compose.ui.unit.Dp(0f)) {
     val fileArt = rememberFileBitmap(file)
     val art = fileArt ?: if (mosaic.isEmpty()) rememberArt(albumId, trackId, large = true) else rememberMosaic(mosaic, large = true)
     val shown by animateFloatAsState(if (art != null) 1f else 0f, tween(520), label = "heroIn")
@@ -620,7 +622,9 @@ fun FadingCover(albumId: Long, trackId: Long, modifier: Modifier, fadeFrom: Floa
         modifier
             .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
             .drawWithCache {
-                val fade = Brush.verticalGradient(0f to Color.Black, fadeFrom to Color.Black, 1f to Color.Transparent)
+                val top = if (size.height > 0f) (fadeTop.toPx() / size.height).coerceIn(0f, fadeFrom) else 0f
+                val fade = if (top > 0f) Brush.verticalGradient(0f to Color.Transparent, top to Color.Black, fadeFrom to Color.Black, 1f to Color.Transparent)
+                    else Brush.verticalGradient(0f to Color.Black, fadeFrom to Color.Black, 1f to Color.Transparent)
                 onDrawWithContent {
                     drawContent()
                     drawRect(fade, blendMode = BlendMode.DstIn)

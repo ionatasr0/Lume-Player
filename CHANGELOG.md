@@ -10,10 +10,11 @@ Referência inicial desta documentação: revisão `c805d1d` da `main`, com vers
 
 ### Interface nova
 
-- Barra de baixo com o nome de cada aba e a faixa atual na mesma base.
+- Barra de baixo só com os nomes das abas, na mesma base da faixa atual. A aba Início agora se chama Faixas.
+- No player, a capa aparece inteira, logo abaixo da barra de cima, sem véu por cima dela.
 - Player com o fone e o tipo de arquivo juntos; tocar ali abre o Caminho do som, do arquivo até a saída.
 - Lume Labs numa tela só, pastas separadas por local (memória interna e cartão SD) e Ajustes em três grupos: Som, Visual e App.
-- Cantos mais discretos e menos contornos no Preto e no Claro. O Retrô continua como era.
+- Cantos mais discretos e menos contornos no Preto e no Claro. O Retrô saiu da lista de temas até ser adaptado; quem usava fica no Preto.
 
 ### Animações mais leves e abertura mais segura
 

@@ -14,7 +14,7 @@ import kotlin.math.roundToInt
  * são modos do próprio Início (Álbuns / Faixas / Artistas), e o Labs ganhou o lugar.
  */
 enum class OndaTab(val key: String, val label: String) {
-    Inicio("inicio", "Início"),
+    Inicio("inicio", "Faixas"),
     Colecao("colecao", "Coleção"),
     Pastas("pastas", "Pastas"),
     Playlists("playlists", "Playlists"),

@@ -104,11 +104,11 @@ fun OnboardingScreen(onRequestPermission: () -> Unit, onDone: () -> Unit) {
                         Text("Deixe com a sua cara", style = OndaType.Display.copy(fontSize = OndaType.Display.fontSize * 0.8f), textAlign = TextAlign.Center)
                         Text("Veja como fica antes de escolher. Dá pra mudar depois em Ajustes.", style = OndaType.Small.copy(fontSize = OndaType.Body.fontSize), textAlign = TextAlign.Center, modifier = Modifier.padding(top = 8.dp))
                         Row(Modifier.fillMaxWidth().padding(top = 18.dp), horizontalArrangement = Arrangement.spacedBy(14.dp, Alignment.CenterHorizontally)) {
-                            PreviewFrame("Início") { HomePreview() }
+                            PreviewFrame("Faixas") { HomePreview() }
                             PreviewFrame("Player") { PlayerPreview(look.playerCover, look.seekStyle) }
                         }
                         Label("Tema")
-                        Chips(com.interbus.ondaplayer.data.ThemeChoice.entries, look.theme, { it.label }) { t -> OndaSettings.updateAppearance { it.copy(theme = t) } }
+                        Chips(com.interbus.ondaplayer.data.ThemeChoice.available, look.theme, { it.label }) { t -> OndaSettings.updateAppearance { it.copy(theme = t) } }
                         Label("Capa no player")
                         Chips(com.interbus.ondaplayer.data.PlayerCoverStyle.entries, look.playerCover, { it.label }) { c -> OndaSettings.updateAppearance { it.copy(playerCover = c) } }
                         Label("Barra de tempo")
@@ -394,7 +394,7 @@ private fun StylePage() {
     val lyr by OndaSettings.lyrics.collectAsState()
     Text("Do seu jeito", style = OndaType.Display.copy(fontSize = OndaType.Display.fontSize * 0.8f), textAlign = TextAlign.Center)
     Text("Dá pra mudar depois nos Ajustes.", style = OndaType.Small.copy(fontSize = OndaType.Body.fontSize), textAlign = TextAlign.Center, modifier = Modifier.padding(top = 8.dp))
-    Label("Faixas no Início")
+    Label("Lista de faixas")
     Chips(listOf(1, 2, 3, 4), look.trackCols, { if (it == 1) "Lista" else "$it×$it" }) { n -> OndaSettings.updateAppearance { it.copy(trackCols = n) } }
 
     Label("Letras")

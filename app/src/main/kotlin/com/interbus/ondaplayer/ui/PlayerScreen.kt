@@ -44,6 +44,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.DropdownMenu
@@ -312,15 +314,24 @@ fun PlayerScreen(
                 BoxWithConstraints(Modifier.fillMaxSize()) {
                     // A linha fixa ocupa 28dp a mais que o selo antigo: saem da capa, não do título.
                     val below = if (flat) 428.dp else 400.dp
+                    val coverW = maxWidth
                     val coverH = (maxHeight * 0.58f).coerceAtMost(maxHeight - below).coerceAtLeast(220.dp)
                     Column(Modifier.fillMaxSize().navigationBarsPadding().then(closeDrag)) {
-                        Box(Modifier.fillMaxWidth().height(coverH)) {
+                        if (flat) {
+                            // A capa começa logo abaixo da barra de cima, quadrada (sem cortar o rosto de ninguém),
+                            // e só uma faixa curta do alto se dissolve no fundo.
+                            val bar = with(LocalDensity.current) { WindowInsets.statusBars.getTop(this).toDp() } + 40.dp
+                            Spacer(Modifier.height(bar))
+                            Box(Modifier.fillMaxWidth().height((coverH - bar).coerceAtLeast(140.dp).coerceAtMost(coverW))) {
+                                ArtworkCrossfade(now.albumId, now.id ?: 0L, 420, "coverMini", large = true) { (album, id) ->
+                                    FadingCover(album, id, Modifier.fillMaxSize(), fadeFrom = 0.7f, fadeTop = 28.dp)
+                                }
+                            }
+                        } else Box(Modifier.fillMaxWidth().height(coverH)) {
                             ArtworkCrossfade(now.albumId, now.id ?: 0L, 420, "coverMini", large = true) { (album, id) ->
                                 FadingCover(album, id, Modifier.fillMaxSize(), fadeFrom = 0.6f)
                             }
-                            // A capa também se dissolve no topo, na cor do fundo.
-                            if (veil != null) TopVeil(veil)
-                            else Box(
+                            Box(
                                 Modifier.fillMaxWidth().height(200.dp)
                                     .background(Brush.verticalGradient(0f to Color(0xB3000000), 1f to Color.Transparent)),
                             )

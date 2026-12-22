@@ -474,8 +474,8 @@ internal fun Modifier.oldOutline(shape: Shape, keepOnLight: Boolean = false): Mo
 
 /** O Audio Lab aparece como "Lume Labs", igual à aba. No Retrô o texto não muda. */
 internal fun labsText(text: String): String = if (!OndaShapes.flat) text else text
-    .replace("segure o logo do Início", "segure o título Faixas, no Início,")
-    .replace("Toque longo no logo do Início", "Toque longo no título Faixas, no Início,")
+    .replace("segure o logo do Início", "segure o título Faixas")
+    .replace("Toque longo no logo do Início", "Toque longo no título Faixas")
     .replace("Salvar esta EQ", "Salvar como meu")
     .replace("As salvas aparecem em \"Salvas por você\", onde", "As salvas aparecem junto dos estilos, onde")
     .replace("Audio Lab", "Lume Labs")
