@@ -76,7 +76,7 @@ fun OnboardingScreen(onRequestPermission: () -> Unit, onDone: () -> Unit) {
             if (step == 0 || step in 2..3) {
                 Text(
                     "Pular", style = OndaType.Body.copy(color = OndaColors.Muted),
-                    modifier = Modifier.clip(RoundedCornerShape(50)).clickable(role = Role.Button) { onDone() }.padding(horizontal = 14.dp, vertical = 10.dp),
+                    modifier = Modifier.clip(OndaShapes.control).clickable(role = Role.Button) { onDone() }.padding(horizontal = 14.dp, vertical = 10.dp),
                 )
             }
         }
@@ -159,7 +159,7 @@ fun OnboardingScreen(onRequestPermission: () -> Unit, onDone: () -> Unit) {
 
 @Composable
 private fun Page(icon: ImageVector, title: String, text: String, extra: @Composable () -> Unit = {}) {
-    Box(Modifier.size(96.dp).clip(RoundedCornerShape(28.dp)).background(OndaColors.Surface3), contentAlignment = Alignment.Center) {
+    Box(Modifier.size(96.dp).clip(newCorner(OndaShapes.card, 28.dp)).background(OndaColors.Surface3), contentAlignment = Alignment.Center) {
         androidx.compose.material3.Icon(icon, null, Modifier.size(44.dp), tint = OndaColors.AccentOnBg)
     }
     Text(title, style = OndaType.Display.copy(fontSize = OndaType.Display.fontSize * 0.8f), textAlign = TextAlign.Center, modifier = Modifier.padding(top = 28.dp))
@@ -185,7 +185,7 @@ private fun NameField(value: String, onChange: (String) -> Unit) {
 
 @Composable
 private fun Label(text: String) {
-    Text(text, style = OndaType.Label, modifier = Modifier.fillMaxWidth().padding(top = 20.dp, bottom = 8.dp))
+    Text(text, style = if (OndaShapes.flat) OndaType.Button else OndaType.Label, modifier = Modifier.fillMaxWidth().padding(top = 20.dp, bottom = 8.dp))
 }
 
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
@@ -201,7 +201,7 @@ private fun <T> Chips(options: List<T>, selected: T, label: (T) -> String, onPic
             Text(
                 label(o),
                 style = OndaType.Small.copy(color = if (on) OndaColors.AccentInk else OndaColors.Text, fontWeight = FontWeight.SemiBold),
-                modifier = Modifier.clip(RoundedCornerShape(50))
+                modifier = Modifier.clip(OndaShapes.control)
                     .background(if (on) OndaColors.Accent else OndaColors.Surface3)
                     .clickable(role = Role.RadioButton) { onPick(o) }
                     .padding(horizontal = 16.dp, vertical = 10.dp),
@@ -213,11 +213,11 @@ private fun <T> Chips(options: List<T>, selected: T, label: (T) -> String, onPic
 /** Exemplo do fundo desfocado: uma "capa" de mentira, ao fundo (com o blur escolhido) e inteira na frente. */
 @Composable
 private fun BlurExample(level: com.interbus.ondaplayer.data.BlurLevel) {
-    Box(Modifier.fillMaxWidth().padding(vertical = 18.dp).height(150.dp).clip(RoundedCornerShape(20.dp)), contentAlignment = Alignment.Center) {
+    Box(Modifier.fillMaxWidth().padding(vertical = 18.dp).height(150.dp).clip(newCorner(OndaShapes.card, 20.dp)), contentAlignment = Alignment.Center) {
         val blurMod = if (level.factor > 0f && android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S)
             Modifier.blur((28 * level.factor).dp, androidx.compose.ui.draw.BlurredEdgeTreatment.Rectangle) else Modifier
         Box(Modifier.fillMaxSize().then(blurMod)) { SampleArt(Modifier.fillMaxSize()) }
-        SampleArt(Modifier.size(104.dp).clip(RoundedCornerShape(14.dp)))
+        SampleArt(Modifier.size(104.dp).clip(newCorner(OndaShapes.coverSmall, 14.dp)))
     }
 }
 
@@ -265,22 +265,41 @@ private fun TinyArt(i: Int, modifier: Modifier) {
 /** O Início no tema escolhido: fundo, cartões, miniplayer e a barra de abas (com o vidro, no Glass). */
 @Composable
 private fun HomePreview() {
+    // Miniatura: canto proporcional ao tamanho das peças.
+    val newPill = if (OndaShapes.flat) RoundedCornerShape(4.dp) else RoundedCornerShape(50)
     Box(Modifier.fillMaxSize().ondaBackground()) {
         Column(Modifier.padding(10.dp)) {
-            Text("onda.", style = OndaType.Body.copy(fontWeight = FontWeight.ExtraBold, color = OndaColors.Text))
+            Text(if (OndaShapes.flat) "lume." else "onda.", style = OndaType.Body.copy(fontWeight = FontWeight.ExtraBold, color = OndaColors.Text))
             Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                Box(Modifier.height(12.dp).width(36.dp).clip(RoundedCornerShape(50)).background(OndaColors.Accent))
-                Box(Modifier.height(12.dp).width(30.dp).clip(RoundedCornerShape(50)).background(OndaColors.Surface2).glassRim(RoundedCornerShape(50)))
+                Box(Modifier.height(12.dp).width(36.dp).clip(newPill).background(OndaColors.Accent))
+                Box(Modifier.height(12.dp).width(30.dp).clip(newPill).background(OndaColors.Surface2).glassRim(newPill))
             }
             Column(Modifier.padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 repeat(2) { r ->
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        repeat(2) { c -> TinyArt(r * 2 + c, Modifier.size(54.dp).clip(RoundedCornerShape(10.dp))) }
+                        repeat(2) { c -> TinyArt(r * 2 + c, Modifier.size(54.dp).clip(newCorner(OndaShapes.coverSmall, 10.dp))) }
                     }
                 }
             }
         }
-        Column(Modifier.align(Alignment.BottomCenter).padding(6.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+        if (OndaShapes.flat) Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().background(OndaColors.Solid)) {
+            // Base sólida: a faixa atual e as abas com nome (aqui, um tracinho).
+            Row(Modifier.fillMaxWidth().height(32.dp).padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                TinyArt(0, Modifier.size(20.dp).clip(RoundedCornerShape(4.dp)))
+                Box(Modifier.padding(start = 6.dp).weight(1f).height(6.dp).clip(RoundedCornerShape(3.dp)).background(OndaColors.Text.copy(alpha = 0.7f)))
+                Box(Modifier.padding(start = 10.dp).size(10.dp).clip(RoundedCornerShape(3.dp)).background(OndaColors.Text))
+            }
+            Box(Modifier.fillMaxWidth().height(1.dp).background(OndaColors.Line))
+            Row(Modifier.fillMaxWidth().height(34.dp), verticalAlignment = Alignment.CenterVertically) {
+                repeat(4) { i ->
+                    val c = if (i == 0) OndaColors.AccentOnBg else OndaColors.Muted
+                    Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Box(Modifier.size(9.dp).clip(RoundedCornerShape(3.dp)).background(c))
+                        Box(Modifier.size(16.dp, 3.dp).clip(RoundedCornerShape(2.dp)).background(c))
+                    }
+                }
+            }
+        } else Column(Modifier.align(Alignment.BottomCenter).padding(6.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
             val mini = RoundedCornerShape(12.dp)
             Row(
                 Modifier.fillMaxWidth().height(30.dp).clip(mini).background(OndaColors.Float)
@@ -399,7 +418,7 @@ private fun StylePage() {
 
 @Composable
 private fun OptionCard(title: String, desc: String, selected: Boolean, modifier: Modifier, onClick: () -> Unit) {
-    val shape = RoundedCornerShape(18.dp)
+    val shape = newCorner(OndaShapes.card, 18.dp)
     Column(
         modifier.clip(shape).background(if (selected) OndaColors.Accent.copy(alpha = 0.16f) else OndaColors.Surface3)
             .border(2.dp, if (selected) OndaColors.Accent else androidx.compose.ui.graphics.Color.Transparent, shape)

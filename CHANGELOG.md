@@ -8,6 +8,13 @@ Este histórico descreve mudanças incorporadas ao código. Uma mudança só est
 
 Referência inicial desta documentação: revisão `c805d1d` da `main`, com versão interna `2.0.2-novo`. Esta seção não anuncia uma versão pública já lançada.
 
+### Interface nova
+
+- Barra de baixo com o nome de cada aba e a faixa atual na mesma base.
+- Player com o fone e o tipo de arquivo juntos; tocar ali abre o Caminho do som, do arquivo até a saída.
+- Lume Labs numa tela só, pastas separadas por local (memória interna e cartão SD) e Ajustes em três grupos: Som, Visual e App.
+- Cantos mais discretos e menos contornos no Preto e no Claro. O Retrô continua como era.
+
 ### Animações mais leves e abertura mais segura
 
 - A abertura não depende mais de o sistema entregar o ícone do splash: sem ícone, o app entra direto.

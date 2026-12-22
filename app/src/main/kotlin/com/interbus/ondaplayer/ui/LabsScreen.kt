@@ -1,5 +1,30 @@
 package com.interbus.ondaplayer.ui
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.MutableTransitionState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.runtime.key
+import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.vector.addPathNodes
+import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.layout.onPlaced
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.layout.positionInParent
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
+import com.interbus.ondaplayer.playback.OutputRoute
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.foundation.border
@@ -59,7 +84,7 @@ import com.interbus.ondaplayer.data.EqPresets
 import com.interbus.ondaplayer.data.OndaSettings
 import kotlin.math.roundToInt
 
-/** As partes do Labs, uma de cada vez (menos rolagem, cada coisa no seu lugar). */
+/** As partes do Labs. No Retrô, uma de cada vez; na interface nova, tudo numa tela só. */
 private enum class LabsSection(val label: String) {
     Equalizador("Equalizador"),
     Efeitos("Efeitos"),
@@ -69,6 +94,314 @@ private enum class LabsSection(val label: String) {
 
 @Composable
 fun LabsScreen(asTab: Boolean = false) {
+    if (OndaShapes.flat) LabsOnePage(asTab) else LabsByParts(asTab)
+}
+
+/** Interface nova: o equalizador aberto e, embaixo, as outras partes, que abrem no lugar (uma por vez). */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun LabsOnePage(asTab: Boolean) {
+    val nav = LocalNav.current
+    val cfg by OndaSettings.labs.collectAsState()
+    val bitPerfect by OutputRoute.bitPerfectActive.collectAsState()
+    var open by rememberSaveable { mutableIntStateOf(-1) }
+    val scroll = rememberScrollState()
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    // Medidas para a rolagem: não são estado, mudar não redesenha nada.
+    val tapped = remember { booleanArrayOf(false) }
+    val openHeight = remember { intArrayOf(0) }
+    val rowY = remember { FloatArray(LabsSection.entries.size) }
+
+    fun toggle(i: Int) {
+        val closing = open == i
+        // Fechou uma parte acima: a rolagem desconta a altura dela e a linha tocada não pula.
+        if (open in 0 until i) scroll.dispatchRawDelta(-openHeight[0].toFloat())
+        openHeight[0] = 0
+        tapped[0] = true
+        open = if (closing) -1 else i
+        if (!closing) scope.launch {
+            // Dois quadros: a parte nova já foi montada e medida.
+            withFrameNanos { }
+            withFrameNanos { }
+            val target = rowY[i].roundToInt()
+            if (target > scroll.value) {
+                if (OndaLook.animations) scroll.animateScrollTo(target, tween(320)) else scroll.scrollTo(target)
+            }
+        }
+    }
+
+    Column(
+        Modifier.fillMaxSize().statusBarsPadding().verticalScroll(scroll),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        // Deitado ou em tela larga, o conteúdo não estica de ponta a ponta.
+        Column(Modifier.widthIn(max = 640.dp).fillMaxWidth()) {
+            if (!asTab) BackHeader(null, nav.back)
+            // Com letra grande no Android, a ação desce para a linha de baixo em vez de cortar o título.
+            FlowRow(
+                Modifier.fillMaxWidth().padding(start = 20.dp, end = 12.dp, top = 12.dp).heightIn(min = 48.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                Text("Lume Labs", style = OndaType.PageTitle, maxLines = 1, modifier = Modifier.align(Alignment.CenterVertically))
+                if (cfg.changesSound()) {
+                    TextAction("Voltar ao original", { backToOriginal(cfg) }, Modifier.align(Alignment.CenterVertically))
+                }
+            }
+
+            EqualizerCard(cfg)
+
+            // Embaixo do equalizador: se o texto quebrar em duas linhas, as bandas não saem do lugar.
+            val on = remember(cfg) { activeEffects(cfg) }
+            Text(
+                when {
+                    bitPerfect -> "Bit perfect ativo: nenhum ajuste muda o som agora."
+                    on.isEmpty() -> "Som natural: nenhum ajuste ligado."
+                    else -> "Ligado agora: ${on.joinToString(", ")}"
+                },
+                style = OndaType.Tiny,
+                modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 12.dp, bottom = 4.dp),
+            )
+
+            LabsSection.entries.forEachIndexed { i, sec ->
+                if (sec != LabsSection.Equalizador) key(sec) {
+                    Column(Modifier.fillMaxWidth().onPlaced { rowY[i] = it.positionInParent().y }) {
+                        LabsRow(
+                            icon = when (sec) {
+                                LabsSection.Efeitos -> OndaIcons.Flask
+                                LabsSection.Fone -> HeadphoneIcon
+                                else -> OndaIcons.Disc
+                            },
+                            title = sec.label,
+                            summary = when (sec) {
+                                LabsSection.Efeitos -> effectsSummary(cfg)
+                                LabsSection.Fone -> headphoneSummary(cfg)
+                                else -> playbackSummary(cfg)
+                            },
+                            open = open == i,
+                            onClick = { toggle(i) },
+                        )
+                        if (open == i) {
+                            Column(Modifier.fillMaxWidth().onSizeChanged { openHeight[0] = it.height }) {
+                                Reveal(animate = tapped[0] && OndaLook.animations) {
+                                    when (sec) {
+                                        LabsSection.Efeitos -> EffectsSection(cfg)
+                                        LabsSection.Fone -> HeadphoneSection(cfg)
+                                        else -> PlaybackSection(cfg)
+                                    }
+                                    Spacer(Modifier.height(14.dp))
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            Text(
+                "Os efeitos valem para tudo o que tocar no Lume.",
+                style = OndaType.Tiny,
+                modifier = Modifier.padding(horizontal = 20.dp, vertical = 16.dp),
+            )
+        }
+        Spacer(Modifier.height(LocalBottomSpace.current))
+    }
+}
+
+/** Linha de uma parte do Labs: ícone, nome, como ela está agora e a seta (virada para baixo quando aberta). */
+@Composable
+private fun LabsRow(icon: ImageVector, title: String, summary: String, open: Boolean, onClick: () -> Unit) {
+    val turn by animateFloatAsState(if (open) 90f else 0f, label = "labsRow")
+    Row(
+        Modifier.fillMaxWidth()
+            .clickable(role = Role.Button, onClickLabel = if (open) "Fechar $title" else "Abrir $title", onClick = onClick)
+            .semantics { stateDescription = if (open) "Aberto" else "Fechado" }
+            .padding(horizontal = 20.dp).heightIn(min = 62.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(icon, null, Modifier.size(22.dp), tint = OndaColors.Muted)
+        Column(Modifier.weight(1f).padding(horizontal = 14.dp, vertical = 10.dp)) {
+            Text(title, style = OndaType.Body, maxLines = 1)
+            Text(summary, style = OndaType.Tiny, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 2.dp))
+        }
+        Icon(OndaIcons.ChevronRight, null, Modifier.size(18.dp).graphicsLayer { rotationZ = turn }, tint = OndaColors.Muted)
+    }
+    Box(Modifier.fillMaxWidth().padding(horizontal = 20.dp).height(1.dp).background(OndaColors.Line))
+}
+
+/** Abre para baixo só quando a pessoa tocou; ao voltar para a tela, já aparece aberta. */
+@Composable
+private fun Reveal(animate: Boolean, content: @Composable () -> Unit) {
+    val state = remember { MutableTransitionState(!animate).apply { targetState = true } }
+    AnimatedVisibility(
+        visibleState = state,
+        enter = expandVertically(tween(220), expandFrom = Alignment.Top) + fadeIn(tween(220)),
+        exit = ExitTransition.None,
+    ) { Column(Modifier.fillMaxWidth()) { content() } }
+}
+
+/** O equalizador inteiro num cartão: estilos, 10 bandas, salvar, 32 bandas, graves e Modo Pro. */
+@Composable
+private fun EqualizerCard(cfg: LabsConfig) {
+    val library by OndaSettings.eqLibrary.collectAsState()
+    var expanded by rememberSaveable { mutableStateOf(false) }
+    if (expanded) ProEqFullScreen { expanded = false }
+    LabCard("Equalizador", eqPhrase(cfg), trailing = {
+        OndaSwitch(cfg.eqEnabled, { on -> OndaSettings.updateLabs { it.copy(eqEnabled = on) } })
+    }) {
+        Row(
+            Modifier.fillMaxWidth().padding(top = 8.dp).horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            eqPresetsOrdered.forEach { (name, gains) ->
+                LabChip(name, cfg.preset == name) { OndaSettings.updateLabs { it.copy(preset = name, gains = gains, eqEnabled = true) } }
+            }
+            // As salvas pela pessoa, na mesma fileira.
+            library.simple.forEach { e ->
+                LabChip(e.name, cfg.preset == e.name) { OndaSettings.updateLabs { it.copy(preset = e.name, gains = e.gains, eqEnabled = true) } }
+            }
+            if (cfg.preset == EqPresets.CUSTOM) LabChip(EqPresets.CUSTOM, true) {}
+        }
+        EqBands(cfg.gains, enabled = cfg.eqEnabled && !cfg.proEq, onChange = { index, db ->
+            OndaSettings.updateLabs { c ->
+                c.copy(preset = EqPresets.CUSTOM, eqEnabled = true, gains = c.gains.toMutableList().also { it[index] = db })
+            }
+        }, showValues = true)
+        EqRegions()
+        Hint("Arraste as bandas. Toque duplo zera a banda.")
+        SavedEqActions(
+            pro = false,
+            library = library,
+            current = cfg.preset.takeIf { library.find(false, it) != null },
+            gains = cfg.gains,
+            onSelected = { name -> OndaSettings.updateLabs { it.copy(preset = name, eqEnabled = true) } },
+            onCurrentGone = { OndaSettings.updateLabs { it.copy(preset = EqPresets.CUSTOM) } },
+            trailing = { TextAction("Abrir 32 bandas", { expanded = true }, color = OndaColors.AccentOnBg) },
+        )
+        LabDivider()
+        BassSlider(cfg, "Graves reforçados", "Mais peso embaixo, sem mexer no resto")
+        LabDivider(top = 0.dp)
+        ToggleRow("Modo Pro", "32 bandas, de 20 Hz a 20 kHz, no lugar das 10 de cima", cfg.proEq) { on ->
+            OndaSettings.updateLabs { it.copy(proEq = on) }
+        }
+        ProModeContent(cfg, library)
+    }
+}
+
+/** Sob as bandas, em que parte do som elas mexem: nome, primeira e última banda. */
+private val eqRegions = listOf(Triple("Graves", 0, 3), Triple("Voz", 4, 6), Triple("Agudos", 7, 9))
+
+/** Graves, Voz e Agudos com uma linha fina, nas mesmas colunas de [EqBands] (28dp, espalhadas por igual). */
+@Composable
+private fun EqRegions() {
+    val line = OndaColors.Faint.copy(alpha = 0.6f)
+    Layout(
+        content = { eqRegions.forEach { (name, _, _) -> Text(name, style = OndaType.Tiny.copy(color = OndaColors.Text), maxLines = 1) } },
+        modifier = Modifier.fillMaxWidth().padding(top = 8.dp).drawBehind {
+            val band = 28.dp.toPx()
+            val step = (size.width - band) / 9f
+            val inset = 4.dp.toPx()
+            eqRegions.forEach { (_, first, last) ->
+                drawLine(line, Offset(step * first + inset, 0f), Offset(step * last + band - inset, 0f), strokeWidth = 1.dp.toPx())
+            }
+        },
+    ) { texts, constraints ->
+        val placeables = texts.map { it.measure(constraints.copy(minWidth = 0, minHeight = 0)) }
+        val band = 28.dp.toPx()
+        val step = (constraints.maxWidth - band) / 9f
+        val top = 6.dp.roundToPx()
+        layout(constraints.maxWidth, top + placeables.maxOf { it.height }) {
+            placeables.forEachIndexed { i, p ->
+                val (_, first, last) = eqRegions[i]
+                val center = band / 2f + step * (first + last) / 2f
+                p.place((center - p.width / 2f).roundToInt(), top)
+            }
+        }
+    }
+}
+
+/** Os estilos na ordem da interface nova: a JM-1 (o neutro do Lume) logo depois do Plano. */
+internal val eqPresetsOrdered: List<Pair<String, List<Float>>> by lazy {
+    val first = listOf("Plano", "JM-1")
+    EqPresets.all.toList().sortedBy { (name, _) -> first.indexOf(name).let { if (it < 0) first.size else it } }
+}
+
+/** O que o equalizador está fazendo, em português simples. */
+private fun eqPhrase(c: LabsConfig): String = when {
+    c.proEq -> "O Modo Pro está no lugar deste"
+    !c.eqEnabled -> "Desligado"
+    c.gains.all { it == 0f } -> "Não muda o som"
+    else -> when (c.preset) {
+        "JM-1" -> "O som neutro do Lume"
+        "Quente" -> "Graves cheios e voz mais macia"
+        "Mais graves" -> "Mais graves, sem mexer na voz"
+        "Mais médios" -> "Voz e instrumentos na frente"
+        "Mais agudos" -> "Mais brilho nos agudos"
+        "Vocal" -> "A voz na frente"
+        "V" -> "Graves e agudos fortes, voz atrás"
+        "U" -> "Graves e agudos um pouco acima"
+        "M" -> "Mais corpo e mais presença"
+        "W" -> "Graves, voz e agudos em destaque"
+        EqPresets.CUSTOM -> "Ajustado por você"
+        else -> "Salva por você: ${c.preset}"
+    }
+}
+
+/** Efeitos ligados, só os nomes, na ordem em que aparecem na parte Efeitos. */
+private fun effectsSummary(c: LabsConfig): String = buildList {
+    when (c.funMode) { 1 -> add("Nightcore"); 2 -> add("Festa ao lado"); 3 -> add("Imersivo") }
+    if (c.slowed) add("Slowed")
+    if (c.reverb > 0) add("Reverb")
+    if (c.surround) add("8D")
+    if (c.echo > 0) add("Eco")
+    if (c.chorus > 0) add("Chorus")
+    if (c.exciter > 0) add("Brilho")
+    if (c.deEsser > 0) add("Menos \"S\"")
+    if (c.toneBass != 0) add("Grave")
+    if (c.toneTreble != 0) add("Agudo")
+    when (c.vintage) { 1 -> add("Vinil"); 2 -> add("Fita cassete"); 3 -> add("Rádio AM") }
+    if (c.night > 0) add("Volume noturno")
+}.joinToString(", ").ifEmpty { "Nenhum ligado" }
+
+private fun headphoneSummary(c: LabsConfig): String = buildList {
+    if (c.hpMine.isNotBlank()) {
+        // A chave do fone é "nome|tipo"; a curva dele só vale com o Modo Pro ligado.
+        val name = c.hpMine.substringBeforeLast('|').let { if (it == com.interbus.ondaplayer.data.HeadphoneDb.TYPICAL) "Fone típico" else it }
+        add(if (c.proEq) name else "$name (Modo Pro desligado)")
+    }
+    if (c.crossfeed > 0) add("Crossfeed")
+    if (c.width != 100) add(if (c.width == 0) "Mono" else "Largura ${c.width}%")
+    if (c.karaoke) add("Karaokê")
+}.joinToString(", ").ifEmpty { "Sem perfil, palco normal" }
+
+/** Velocidade de agora, como o player calcula: o Nightcore manda; senão, vale o Slowed. */
+private fun speedPercent(c: LabsConfig): Int = if (c.funMode == 1) 125 else if (c.slowed) c.slowSpeed.coerceIn(50, 100) else 100
+
+private fun speedText(percent: Int): String = "${"%.2f".format(percent / 100f).replace('.', ',')}×"
+
+private fun playbackSummary(c: LabsConfig): String = buildList {
+    val speed = speedPercent(c)
+    add(if (speed == 100) "Velocidade normal" else "Velocidade ${speedText(speed)}")
+    if (c.fadeOut) add("Fade ${c.fadeSeconds} s")
+    if (c.skipSilence) add("Pular silêncios")
+}.joinToString(", ")
+
+/** Fone de ouvido, no mesmo traço dos outros ícones. */
+private val HeadphoneIcon: ImageVector by lazy {
+    ImageVector.Builder("headphone", 24.dp, 24.dp, 24f, 24f).apply {
+        listOf("M4,15 v-3 a8,8 0 0 1 16,0 v3", "M4,14 h3 v6 h-3 Z", "M17,14 h3 v6 h-3 Z").forEach { d ->
+            addPath(
+                pathData = addPathNodes(d),
+                stroke = SolidColor(Color.White),
+                strokeLineWidth = 2f,
+                strokeLineCap = StrokeCap.Round,
+                strokeLineJoin = StrokeJoin.Round,
+            )
+        }
+    }.build()
+}
+
+/** Tema Retrô: uma parte de cada vez, com o seletor em cima. */
+@Composable
+private fun LabsByParts(asTab: Boolean) {
     val nav = LocalNav.current
     val cfg by OndaSettings.labs.collectAsState()
     var section by rememberSaveable { mutableIntStateOf(0) }
@@ -151,11 +484,7 @@ private fun ActiveSummary(cfg: LabsConfig) {
             if (cfg.hasSoundEffects()) {
                 Row(
                     Modifier.padding(top = 10.dp).clip(RoundedCornerShape(50)).border(1.dp, OndaColors.Line, RoundedCornerShape(50))
-                        .clickable(role = Role.Button) {
-                            val before = cfg
-                            OndaSettings.updateLabs { it.withoutSoundEffects() }
-                            Notice.show("Efeitos desligados. O equalizador continua.", "Desfazer") { OndaSettings.updateLabs { before } }
-                        }
+                        .clickable(role = Role.Button) { turnOffEffects(cfg) }
                         .padding(horizontal = 14.dp, vertical = 8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
@@ -165,6 +494,12 @@ private fun ActiveSummary(cfg: LabsConfig) {
             }
         }
     }
+}
+
+/** Desliga os efeitos de uma vez, com Desfazer. O equalizador, os graves e o perfil do fone ficam. */
+private fun turnOffEffects(before: LabsConfig) {
+    OndaSettings.updateLabs { it.withoutSoundEffects() }
+    Notice.show("Efeitos desligados. O equalizador continua.", "Desfazer") { OndaSettings.updateLabs { before } }
 }
 
 /** Nomes curtos do que está ligado, na ordem das partes do Labs. */
@@ -193,6 +528,16 @@ private fun activeEffects(c: LabsConfig): List<String> = buildList {
 private fun LabsConfig.hasSoundEffects(): Boolean =
     funMode != 0 || slowed || reverb > 0 || surround || echo > 0 || chorus > 0 || exciter > 0 || deEsser > 0 ||
         toneBass != 0 || toneTreble != 0 || vintage != 0 || night != 0 || crossfeed != 0 || width != 100 || karaoke
+
+/** Alguma coisa no Labs está mudando o som agora (equalizador, graves, Modo Pro ou efeito)? */
+private fun LabsConfig.changesSound(): Boolean =
+    hasSoundEffects() || bass > 0 || proEq || (eqEnabled && gains.any { it != 0f })
+
+/** Desliga tudo o que muda o som. As curvas ficam guardadas: é só ligar o equalizador de novo. */
+private fun backToOriginal(before: LabsConfig) {
+    OndaSettings.updateLabs { it.withoutSoundEffects().copy(eqEnabled = false, proEq = false, bass = 0) }
+    Notice.show("Som original. Suas equalizações continuam guardadas.", "Desfazer") { OndaSettings.updateLabs { before } }
+}
 
 private fun LabsConfig.withoutSoundEffects(): LabsConfig = copy(
     funMode = 0, slowed = false, reverb = 0, surround = false, echo = 0, chorus = 0, exciter = 0, deEsser = 0,
@@ -242,49 +587,60 @@ private fun EqualizerSection(cfg: LabsConfig) {
     }
 
     LabCard("Graves reforçados", "Mais peso embaixo, sem mexer no resto.") {
-        LabSlider("Intensidade", if (cfg.bass == 0) "Desligado" else "${cfg.bass / 10}%", cfg.bass / 1000f) { v ->
-            OndaSettings.updateLabs { it.copy(bass = (v * 1000).roundToInt()) }
-        }
+        BassSlider(cfg, "Intensidade")
     }
 
     LabCard("Modo Pro", "Equalizador de 32 bandas, de 20 Hz a 20 kHz. Substitui o de cima.", trailing = {
         OndaSwitch(cfg.proEq, { on -> OndaSettings.updateLabs { it.copy(proEq = on) } })
     }) {
-        if (library.pro.isNotEmpty()) {
-            Hint(if (cfg.proEq) "Salvas por você" else "Salvas por você · tocar numa liga o Modo Pro")
-            ChipFlow(Modifier.padding(top = 0.dp)) {
-                library.pro.forEach { e ->
-                    Chip(e.name, cfg.proEq && cfg.proPreset == e.name) {
-                        OndaSettings.updateLabs { it.copy(proEq = true, proGains = e.gains, proPreset = e.name) }
-                    }
+        ProModeContent(cfg, library, onExpand = { expanded = true })
+    }
+}
+
+@Composable
+private fun BassSlider(cfg: LabsConfig, title: String, hint: String? = null) {
+    LabSlider(title, if (cfg.bass == 0) "Desligado" else "${cfg.bass / 10}%", cfg.bass / 1000f, hint) { v ->
+        OndaSettings.updateLabs { it.copy(bass = (v * 1000).roundToInt()) }
+    }
+}
+
+/** Miolo do Modo Pro: curvas salvas, o desenho das 32 bandas e as ações. Usado dentro de um cartão. */
+@Composable
+private fun ProModeContent(cfg: LabsConfig, library: EqLibrary, onExpand: (() -> Unit)? = null) {
+    if (library.pro.isNotEmpty()) {
+        Hint(if (cfg.proEq) "Salvas por você" else "Salvas por você · tocar numa liga o Modo Pro")
+        ChipFlow(Modifier.padding(top = 0.dp)) {
+            library.pro.forEach { e ->
+                LabChip(e.name, cfg.proEq && cfg.proPreset == e.name) {
+                    OndaSettings.updateLabs { it.copy(proEq = true, proGains = e.gains, proPreset = e.name) }
                 }
             }
         }
-        ChipFlow(Modifier.padding(top = 0.dp)) { Chip("Expandir em tela cheia", false) { expanded = true } }
-        if (cfg.proEq) {
-            ProEqGraph(cfg.proGains) { g -> OndaSettings.updateLabs { it.copy(proGains = g, proPreset = "") } }
-            ChipFlow(Modifier.padding(top = 12.dp)) {
-                Chip("Zerar", false) { OndaSettings.updateLabs { it.copy(proGains = List(32) { 0f }, proPreset = "") } }
-                Chip("Copiar do equalizador", false) {
-                    OndaSettings.updateLabs { c ->
-                        c.copy(
-                            proGains = com.interbus.ondaplayer.engine.OndaFx.proFreqs.map { hz -> c.gainAt(hz.toFloat()).coerceIn(-12f, 12f) },
-                            proPreset = "",
-                        )
-                    }
+    }
+    if (onExpand != null) ChipFlow(Modifier.padding(top = 0.dp)) { LabChip("Expandir em tela cheia", false, onExpand) }
+    if (cfg.proEq) {
+        ProEqGraph(cfg.proGains) { g -> OndaSettings.updateLabs { it.copy(proGains = g, proPreset = "") } }
+        ChipFlow(Modifier.padding(top = 12.dp)) {
+            LabChip("Zerar", false) { OndaSettings.updateLabs { it.copy(proGains = List(32) { 0f }, proPreset = "") } }
+            LabChip("Copiar do equalizador", false) {
+                OndaSettings.updateLabs { c ->
+                    c.copy(
+                        proGains = com.interbus.ondaplayer.engine.OndaFx.proFreqs.map { hz -> c.gainAt(hz.toFloat()).coerceIn(-12f, 12f) },
+                        proPreset = "",
+                    )
                 }
             }
-            SavedEqActions(
-                pro = true,
-                library = library,
-                current = cfg.proPreset.takeIf { it.isNotEmpty() && library.find(true, it) != null },
-                gains = cfg.proGains,
-                onSelected = { name -> OndaSettings.updateLabs { it.copy(proPreset = name) } },
-                onCurrentGone = { OndaSettings.updateLabs { it.copy(proPreset = "") } },
-            )
-        } else {
-            Hint("O perfil do fone (em Fone e palco) também usa o Modo Pro.")
         }
+        SavedEqActions(
+            pro = true,
+            library = library,
+            current = cfg.proPreset.takeIf { it.isNotEmpty() && library.find(true, it) != null },
+            gains = cfg.proGains,
+            onSelected = { name -> OndaSettings.updateLabs { it.copy(proPreset = name) } },
+            onCurrentGone = { OndaSettings.updateLabs { it.copy(proPreset = "") } },
+        )
+    } else {
+        Hint("O perfil do fone (em Fone e palco) também usa o Modo Pro.")
     }
 }
 
@@ -310,7 +666,7 @@ private fun EffectsSection(cfg: LabsConfig) {
     // Slowed + reverb + surround: o "som de edit".
     val fxOn = cfg.slowed || cfg.reverb > 0 || cfg.surround
     LabCard("Slowed + reverb", "Mais lento, mais grave, numa sala grande.") {
-        ChipFlow { Chip(if (fxOn) "Desligar os três" else "Ligar o clássico", fxOn) {
+        ChipFlow { LabChip(if (fxOn) "Desligar os três" else "Ligar o clássico", fxOn) {
             OndaSettings.updateLabs {
                 if (fxOn) it.copy(slowed = false, reverb = 0, surround = false)
                 else it.copy(slowed = true, slowSpeed = 85, reverb = 45, funMode = if (it.funMode == 1) 0 else it.funMode)
@@ -325,7 +681,7 @@ private fun EffectsSection(cfg: LabsConfig) {
         if (cfg.slowed) {
             ChipFlow(Modifier.padding(bottom = 10.dp)) {
                 listOf(80, 85, 90, 95).forEach { v ->
-                    Chip("${"%.2f".format(v / 100f).replace('.', ',')}×", cfg.slowSpeed == v) { OndaSettings.updateLabs { it.copy(slowSpeed = v) } }
+                    LabChip("${"%.2f".format(v / 100f).replace('.', ',')}×", cfg.slowSpeed == v) { OndaSettings.updateLabs { it.copy(slowSpeed = v) } }
                 }
             }
         }
@@ -336,7 +692,7 @@ private fun EffectsSection(cfg: LabsConfig) {
         if (cfg.reverb > 0) {
             ChipFlow(Modifier.padding(bottom = 6.dp)) {
                 listOf(0 to "Placa · estúdio", 1 to "Salão de concerto").forEach { (v, name) ->
-                    Chip(name, cfg.reverbType == v) { OndaSettings.updateLabs { it.copy(reverbType = v) } }
+                    LabChip(name, cfg.reverbType == v) { OndaSettings.updateLabs { it.copy(reverbType = v) } }
                 }
             }
             LabSlider("Sala", if (cfg.reverbSize < 34) "Quarto" else if (cfg.reverbSize < 67) "Salão" else "Catedral", cfg.reverbSize / 100f) { v ->
@@ -368,7 +724,7 @@ private fun EffectsSection(cfg: LabsConfig) {
     LabCard("Mais efeitos", "Eco, chorus, brilho e tom.") {
         ChipFlow {
             // Sala de festa: ambiência curta, um eco discreto e um pouco mais de grave.
-            Chip(if (party) "Festa ligada" else "Festa", party) {
+            LabChip(if (party) "Festa ligada" else "Festa", party) {
                 OndaSettings.updateLabs {
                     if (party) it.copy(echo = 0, reverb = 0, toneBass = 0)
                     else it.copy(
@@ -425,7 +781,7 @@ private fun EffectsSection(cfg: LabsConfig) {
     LabCard("Volume noturno", "O baixinho sobe e o alto desce. Bom à noite, no ônibus ou com volume baixo.") {
         ChipFlow {
             listOf(0 to "Desligado", 1 to "Leve", 2 to "Forte").forEach { (v, name) ->
-                Chip(name, cfg.night == v) { OndaSettings.updateLabs { it.copy(night = v) } }
+                LabChip(name, cfg.night == v) { OndaSettings.updateLabs { it.copy(night = v) } }
             }
         }
     }
@@ -441,7 +797,7 @@ private fun HeadphoneSection(cfg: LabsConfig) {
         Hint("Mistura um pouco de cada lado no outro, como caixas de som. Tira o cansaço de discos antigos no fone.")
         ChipFlow(Modifier.padding(top = 10.dp)) {
             listOf(0 to "Desligado", 1 to "Suave", 2 to "Médio", 3 to "Forte").forEach { (v, name) ->
-                Chip(name, cfg.crossfeed == v) { OndaSettings.updateLabs { it.copy(crossfeed = v) } }
+                LabChip(name, cfg.crossfeed == v) { OndaSettings.updateLabs { it.copy(crossfeed = v) } }
             }
         }
         LabDivider(top = 14.dp)
@@ -470,6 +826,10 @@ private fun HeadphoneSection(cfg: LabsConfig) {
 @Composable
 private fun PlaybackSection(cfg: LabsConfig) {
     LabCard("Entre as músicas", null) {
+        val speed = speedPercent(cfg)
+        if (OndaShapes.flat && speed != 100) {
+            Hint("Velocidade ${speedText(speed)} por causa do ${if (cfg.funMode == 1) "Nightcore" else "Slowed"}, na parte Efeitos.")
+        }
         ToggleRow("Fade de saída", "Termina cada faixa suavemente · ${cfg.fadeSeconds} s", cfg.fadeOut) { on ->
             OndaSettings.updateLabs { it.copy(fadeOut = on) }
         }
@@ -477,7 +837,7 @@ private fun PlaybackSection(cfg: LabsConfig) {
             ChipFlow(Modifier.padding(bottom = 12.dp)) {
                 // As mesmas durações de Ajustes › Reprodução.
                 listOf(3, 6, 10, 12).forEach { s ->
-                    Chip("$s s", cfg.fadeSeconds == s) { OndaSettings.updateLabs { it.copy(fadeSeconds = s) } }
+                    LabChip("$s s", cfg.fadeSeconds == s) { OndaSettings.updateLabs { it.copy(fadeSeconds = s) } }
                 }
             }
         }
@@ -507,6 +867,7 @@ private fun PlaybackSection(cfg: LabsConfig) {
  * Salvar a curva de agora com um nome (ou atualizar uma salva) e, quando a curva de agora é uma
  * salva, renomear e apagar. Vale para o EQ de 10 bandas ([pro] falso) e para o Modo Pro.
  */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun SavedEqActions(
     pro: Boolean,
@@ -515,6 +876,8 @@ internal fun SavedEqActions(
     gains: List<Float>,
     onSelected: (String) -> Unit,
     onCurrentGone: () -> Unit,
+    /** Interface nova: outra ação na mesma linha. */
+    trailing: (@Composable () -> Unit)? = null,
 ) {
     // Última salva escolhida: mexer numa banda vira "Personalizado", mas o nome dela continua
     // sendo a sugestão para salvar por cima.
@@ -522,19 +885,28 @@ internal fun SavedEqActions(
     androidx.compose.runtime.LaunchedEffect(current) { if (current != null) lastPicked = current }
     var dialog by remember { mutableStateOf<String?>(null) } // "salvar" ou "renomear"
 
-    ChipFlow(Modifier.padding(top = 12.dp)) {
+    fun delete(name: String) {
+        val before = library
+        OndaSettings.updateEqLibrary { it.removed(pro, name) }
+        onCurrentGone()
+        Notice.show("“$name” foi apagada. O som continua igual.", "Desfazer") {
+            OndaSettings.updateEqLibrary { before }
+            onSelected(name)
+        }
+    }
+
+    if (OndaShapes.flat) FlowRow(Modifier.fillMaxWidth().padding(top = 6.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+        TextAction("Salvar como meu", { dialog = "salvar" }, color = OndaColors.Text)
+        if (current != null) {
+            TextAction("Renomear", { dialog = "renomear" })
+            TextAction("Apagar", { delete(current) })
+        }
+        trailing?.invoke()
+    } else ChipFlow(Modifier.padding(top = 12.dp)) {
         Chip("Salvar esta EQ", false) { dialog = "salvar" }
         if (current != null) {
             Chip("Renomear", false) { dialog = "renomear" }
-            Chip("Apagar", false) {
-                val before = library
-                OndaSettings.updateEqLibrary { it.removed(pro, current) }
-                onCurrentGone()
-                Notice.show("“$current” foi apagada. O som continua igual.", "Desfazer") {
-                    OndaSettings.updateEqLibrary { before }
-                    onSelected(current)
-                }
-            }
+            Chip("Apagar", false) { delete(current) }
         }
     }
 
@@ -655,6 +1027,26 @@ private fun LabDivider(top: androidx.compose.ui.unit.Dp = 6.dp) {
     Box(Modifier.fillMaxWidth().padding(top = top).height(1.dp).background(OndaColors.Line))
 }
 
+/** Opção do Labs: na interface nova, 44dp de toque e a cor de destaque quando ligada. No Retrô, o [Chip] de sempre. */
+@Composable
+internal fun LabChip(text: String, selected: Boolean, onClick: () -> Unit) {
+    if (!OndaShapes.flat) {
+        Chip(text, selected, onClick)
+        return
+    }
+    val bg by animateColorAsState(if (selected) OndaColors.Accent else OndaColors.Surface3, label = "labChip")
+    Box(
+        Modifier.height(44.dp).clip(OndaShapes.control).background(bg)
+            .clickable(role = Role.Tab, onClick = onClick).padding(horizontal = 14.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            text, style = OndaType.Button.copy(fontSize = OndaType.Small.fontSize, color = if (selected) OndaColors.AccentInk else OndaColors.Text),
+            maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.widthIn(max = 240.dp),
+        )
+    }
+}
+
 /** Pílulas que descem para a linha de baixo quando não cabem (nada sai cortado da tela). */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -673,7 +1065,7 @@ private fun LabOptions(options: List<Triple<Int, String, String>>, selected: Int
         options.forEach { (mode, name, desc) ->
             val on = selected == mode
             Row(
-                Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp))
+                Modifier.fillMaxWidth().clip(if (OndaShapes.flat) OndaShapes.control else RoundedCornerShape(16.dp))
                     .background(if (on) OndaColors.Accent else OndaColors.Surface2)
                     .clickable(role = Role.Switch, onClickLabel = if (on) "Desligar $name" else "Ligar $name") { onPick(mode) }
                     .padding(horizontal = 16.dp, vertical = 12.dp),
@@ -720,6 +1112,10 @@ private fun ToggleRow(title: String, desc: String, checked: Boolean, onChange: (
     }
 }
 
+/** Valor curto de uma banda: 0, +5, −2,5. */
+private fun bandText(v: Float): String =
+    if (v == 0f) "0" else (if (v > 0f) "+" else "−") + "%.1f".format(kotlin.math.abs(v)).replace('.', ',').removeSuffix(",0")
+
 /** As 10 bandas, cada uma um controle vertical arrastável (−12 a +12 dB). */
 @Composable
 internal fun EqBands(
@@ -734,9 +1130,21 @@ internal fun EqBands(
     knob: Color = OndaColors.Text,
     knobOff: Color = OndaColors.Soft,
     label: androidx.compose.ui.text.TextStyle = OndaType.Tiny,
+    /** Mostra o valor de cada banda em cima dela. */
+    showValues: Boolean = false,
 ) {
     val max = EqPresets.MAX_DB
     Column(Modifier.padding(top = 18.dp)) {
+        if (showValues) Row(Modifier.fillMaxWidth().padding(bottom = 12.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+            gains.forEach { g ->
+                Text(
+                    bandText(g),
+                    style = label.copy(fontSize = label.fontSize * 0.85f, color = if (g != 0f && enabled) accent else label.color),
+                    textAlign = TextAlign.Center, maxLines = 1, softWrap = false, overflow = TextOverflow.Visible,
+                    modifier = Modifier.width(28.dp),
+                )
+            }
+        }
         Box(Modifier.fillMaxWidth().height(trackHeight)) {
             Box(Modifier.fillMaxWidth().height(1.dp).align(Alignment.Center).background(line))
             Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.SpaceBetween) {
@@ -836,11 +1244,11 @@ private fun ProEqGraph(gains: List<Float>, onChange: (List<Float>) -> Unit) {
         // Visão geral da curva. Toque numa região para ir até a banda; no "Desenhar", arraste para pintar.
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(if (painting) "Arraste para desenhar a curva" else "Toque na curva para escolher a banda", style = OndaType.Tiny, modifier = Modifier.weight(1f))
-            Chip("Desenhar", painting) { painting = !painting }
+            LabChip("Desenhar", painting) { painting = !painting }
         }
         androidx.compose.foundation.Canvas(
             Modifier.fillMaxWidth().height(96.dp).padding(top = 10.dp)
-                .clip(RoundedCornerShape(14.dp)).background(OndaColors.Surface2)
+                .clip(if (OndaShapes.flat) OndaShapes.control else RoundedCornerShape(14.dp)).background(OndaColors.Surface2)
                 .pointerInput(painting) {
                     awaitEachGesture {
                         val down = awaitFirstDown()
@@ -907,15 +1315,15 @@ private fun ProEqGraph(gains: List<Float>, onChange: (List<Float>) -> Unit) {
 
         // Ajuste fino da banda escolhida.
         Row(
-            Modifier.fillMaxWidth().padding(top = 14.dp).clip(RoundedCornerShape(16.dp)).background(OndaColors.Surface2).padding(horizontal = 8.dp, vertical = 6.dp),
+            Modifier.fillMaxWidth().padding(top = 14.dp).clip(if (OndaShapes.flat) OndaShapes.control else RoundedCornerShape(16.dp)).background(OndaColors.Surface2).padding(horizontal = 8.dp, vertical = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            CircleButton(OndaIcons.ChevronRight, "Banda anterior", { focus((sel - 1).coerceAtLeast(0)) }, Modifier.graphicsLayer { rotationZ = 180f }, size = 36.dp, iconSize = 16.dp, background = Color.Transparent, border = false)
+            CircleButton(OndaIcons.ChevronRight, "Banda anterior", { focus((sel - 1).coerceAtLeast(0)) }, Modifier.graphicsLayer { rotationZ = 180f }, size = if (OndaShapes.flat) 44.dp else 36.dp, iconSize = 16.dp, background = Color.Transparent, border = false)
             Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
                 Text(hzLabel(sel), style = OndaType.Body)
                 Text(dbText(local.getOrElse(sel) { 0f }), style = OndaType.Tiny.copy(color = accentText))
             }
-            CircleButton(OndaIcons.ChevronRight, "Próxima banda", { focus((sel + 1).coerceAtMost(n - 1)) }, size = 36.dp, iconSize = 16.dp, background = Color.Transparent, border = false)
+            CircleButton(OndaIcons.ChevronRight, "Próxima banda", { focus((sel + 1).coerceAtMost(n - 1)) }, size = if (OndaShapes.flat) 44.dp else 36.dp, iconSize = 16.dp, background = Color.Transparent, border = false)
             Spacer(Modifier.width(6.dp))
             StepButton("−") { set(sel, local[sel] - 0.5f) }
             Spacer(Modifier.width(6.dp))
@@ -977,7 +1385,7 @@ private fun ProEqGraph(gains: List<Float>, onChange: (List<Float>) -> Unit) {
 @Composable
 private fun StepButton(label: String, onClick: () -> Unit) {
     Box(
-        Modifier.size(40.dp).clip(CircleShape).background(OndaColors.Text).clickable(onClick = onClick),
+        Modifier.size(if (OndaShapes.flat) 44.dp else 40.dp).clip(if (OndaShapes.flat) OndaShapes.control else CircleShape).background(OndaColors.Text).clickable(onClick = onClick),
         contentAlignment = Alignment.Center,
     ) { Text(label, style = OndaType.CardTitle.copy(color = OndaColors.Bg)) }
 }

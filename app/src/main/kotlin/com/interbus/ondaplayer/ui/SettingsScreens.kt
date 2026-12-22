@@ -35,6 +35,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shadow
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
@@ -42,12 +43,14 @@ import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.graphics.SolidColor
+import com.interbus.ondaplayer.data.BlurLevel
 import com.interbus.ondaplayer.data.LibraryConfig
 import com.interbus.ondaplayer.data.LibraryRepository
 import com.interbus.ondaplayer.data.LibraryState
@@ -85,8 +88,8 @@ private val searchIndex: List<SettingsEntry> = listOf(
     SettingsEntry("Pular silêncios", "Reprodução", page(SettingsPageId.Playback), "silêncio"),
     SettingsEntry("Motor Lume e alta resolução", "Qualidade de áudio", page(SettingsPageId.Quality), "24 bits hi-res motor lume"),
     SettingsEntry("Saída de áudio", "Qualidade de áudio", page(SettingsPageId.Quality), "taxa khz"),
-    SettingsEntry("Equalizador", "Audio Lab", Route.Labs, "eq graves preset"),
-    SettingsEntry("Preset ao abrir o app", "Audio Lab", page(SettingsPageId.AudioLab), "plano último"),
+    SettingsEntry("Equalizador", "Audio Lab", Route.Labs, "eq graves preset lume labs"),
+    SettingsEntry("Preset ao abrir o app", "Audio Lab", page(SettingsPageId.AudioLab), "plano último lume labs"),
     SettingsEntry("Ignorar áudios curtos", "Pastas e biblioteca", page(SettingsPageId.Library), "toques 30 segundos"),
     SettingsEntry("Áudios do WhatsApp", "Pastas e biblioteca", page(SettingsPageId.Library), "whatsapp voz mensagem"),
     SettingsEntry("Pastas ignoradas", "Pastas e biblioteca", page(SettingsPageId.Library), "esconder pasta"),
@@ -118,13 +121,21 @@ fun SettingsHomeScreen() {
     val labs by OndaSettings.labs.collectAsState()
     val libCfg by OndaSettings.library.collectAsState()
     val light by OndaSettings.lightMode.collectAsState()
+    val tabs by OndaSettings.tabs.collectAsState()
     val libState by LibraryRepository.state.collectAsState()
     var query by rememberSaveable { mutableStateOf("") }
     val version = remember { appVersion(context) }
 
     Column(Modifier.fillMaxSize().statusBarsPadding().verticalScroll(rememberScrollState())) {
-        BackHeader(null, nav.back)
-        ScreenTitle("Ajustes", null)
+        if (OndaShapes.flat) {
+            Row(Modifier.fillMaxWidth().padding(start = 8.dp, end = 20.dp, top = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+                IconAction(OndaIcons.Back, "Voltar", nav.back)
+                Text("Ajustes", style = OndaType.PageTitle, modifier = Modifier.padding(start = 4.dp))
+            }
+        } else {
+            BackHeader(null, nav.back)
+            ScreenTitle("Ajustes", null)
+        }
 
         SettingsSearchField(query, { query = it }, Modifier.padding(start = 20.dp, end = 20.dp, top = 18.dp))
 
@@ -135,13 +146,63 @@ fun SettingsHomeScreen() {
             if (hits.isNotEmpty()) SettingsGroup {
                 hits.forEachIndexed { i, e ->
                     if (i > 0) RowDivider()
-                    LinkRow(null, e.title, e.where) { nav.open(e.route) }
+                    LinkRow(null, e.title, labsText(e.where)) { nav.open(e.route) }
                 }
             }
             Spacer(Modifier.height(LocalBottomSpace.current))
             return@Column
         }
 
+        val shown = (libState as? LibraryState.Ready)?.library?.tracks?.size
+        if (OndaShapes.flat) {
+            GroupLabel("Som")
+            SettingsGroup {
+                LinkRow(OndaIcons.Wave, "Qualidade de áudio", "Motor Lume") { nav.open(page(SettingsPageId.Quality)) }
+                RowDivider()
+                LinkRow(OndaIcons.PlayCircle, "Reprodução", play.summary()) { nav.open(page(SettingsPageId.Playback)) }
+                RowDivider()
+                val eq = when {
+                    labs.proEq -> "Modo Pro (32 bandas)"
+                    labs.eqEnabled -> "Preset ${labs.preset}"
+                    else -> "Equalizador desligado"
+                }
+                LinkRow(OndaIcons.Flask, "Lume Labs", eq) { nav.open(page(SettingsPageId.AudioLab)) }
+            }
+
+            GroupLabel("Visual")
+            SettingsGroup {
+                val blur = if (look.blur == BlurLevel.Off) "sem blur" else "blur ${look.blur.label.lowercase()}"
+                LinkRow(OndaIcons.Palette, "Aparência", "${look.theme.label} · $blur") { nav.open(page(SettingsPageId.Appearance)) }
+                RowDivider()
+                LinkRow(OndaIcons.Lyrics, "Letras", lyrics.summary()) { nav.open(Route.LyricsSettings) }
+                RowDivider()
+                LinkRow(OndaIcons.Sliders, "Barra de navegação", plural(tabs.visible.size, "aba visível", "abas visíveis")) { nav.open(Route.NavSettings) }
+            }
+
+            GroupLabel("App")
+            SettingsGroup {
+                LinkRow(OndaIcons.Folder, "Pastas e biblioteca", libCfg.summary(shown)) { nav.open(page(SettingsPageId.Library)) }
+                RowDivider()
+                LinkRow(OndaIcons.Battery, "Bateria e desempenho", "Modo leve: ${light.label.lowercase()}" + if (OndaLook.light) " · ativo agora" else "") { nav.open(page(SettingsPageId.Performance)) }
+                RowDivider()
+                LinkRow(OndaIcons.Shield, "Rede e privacidade", if (network) "Rede ligada" else "Rede desligada") { nav.open(page(SettingsPageId.Privacy)) }
+                RowDivider()
+                LinkRow(OndaIcons.Upload, "Backup", "Exportar e importar") { nav.open(page(SettingsPageId.Backup)) }
+                RowDivider()
+                LinkRow(
+                    OndaIcons.Lock, "Lume Vault",
+                    if (libCfg.vault.isEmpty()) "Nenhuma pasta protegida" else plural(libCfg.vault.size, "pasta protegida", "pastas protegidas"),
+                ) { nav.open(page(SettingsPageId.Vault)) }
+                RowDivider()
+                LinkRow(OndaIcons.Note, "Ver o tutorial", "As boas-vindas do Lume de novo") { OndaSettings.setOnboarded(false) }
+                RowDivider()
+                LinkRow(OndaIcons.Info, "Sobre", "Versão $version · JoojDevs") { nav.open(page(SettingsPageId.About)) }
+            }
+            Spacer(Modifier.height(LocalBottomSpace.current))
+            return@Column
+        }
+
+        // Retrô: a ordem de sempre.
         GroupLabel("Ouvir")
         SettingsGroup {
             LinkRow(OndaIcons.Palette, "Aparência", "${look.theme.label} · blur ${look.blur.label.lowercase()}") { nav.open(page(SettingsPageId.Appearance)) }
@@ -155,7 +216,6 @@ fun SettingsHomeScreen() {
 
         GroupLabel("Músicas")
         SettingsGroup {
-            val shown = (libState as? LibraryState.Ready)?.library?.tracks?.size
             LinkRow(OndaIcons.Folder, "Pastas e biblioteca", libCfg.summary(shown)) { nav.open(page(SettingsPageId.Library)) }
             RowDivider()
             LinkRow(OndaIcons.Lyrics, "Letras", lyrics.summary()) { nav.open(Route.LyricsSettings) }
@@ -193,9 +253,11 @@ private fun LibraryConfig.summary(shown: Int?): String = buildList {
 
 @Composable
 private fun SettingsSearchField(value: String, onChange: (String) -> Unit, modifier: Modifier = Modifier) {
+    val flat = OndaShapes.flat
+    val shape = newCorner(OndaShapes.control, 26.dp)
     Row(
-        modifier.fillMaxWidth().height(52.dp).clip(RoundedCornerShape(26.dp)).background(OndaColors.Surface)
-            .border(1.dp, OndaColors.Line, RoundedCornerShape(26.dp)).padding(horizontal = 16.dp),
+        modifier.fillMaxWidth().height(if (flat) 48.dp else 52.dp).clip(shape).background(OndaColors.Surface)
+            .oldOutline(shape).padding(start = 16.dp, end = if (flat) 4.dp else 16.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(OndaIcons.Search, null, Modifier.size(18.dp), tint = OndaColors.Muted)
@@ -213,7 +275,7 @@ private fun SettingsSearchField(value: String, onChange: (String) -> Unit, modif
         if (value.isNotEmpty()) {
             Icon(
                 OndaIcons.Close, "Limpar busca",
-                Modifier.size(32.dp).clip(RoundedCornerShape(16.dp)).clickable(role = Role.Button) { onChange("") }.padding(7.dp),
+                Modifier.size(if (flat) 44.dp else 32.dp).clip(newCorner(OndaShapes.control, 16.dp)).clickable(role = Role.Button) { onChange("") }.padding(if (flat) 13.dp else 7.dp),
                 tint = OndaColors.Muted,
             )
         }
@@ -305,7 +367,7 @@ fun LyricsSettingsScreen() {
         if (cfg.useOnline && !network) {
             Row(
                 Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 12.dp)
-                    .clip(RoundedCornerShape(18.dp)).background(OndaColors.Accent.copy(alpha = 0.10f))
+                    .clip(newCorner(OndaShapes.card, 18.dp)).background(OndaColors.Accent.copy(alpha = 0.10f))
                     .padding(start = 16.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -317,7 +379,7 @@ fun LyricsSettingsScreen() {
                 Text(
                     "Permitir",
                     style = OndaType.Button.copy(color = OndaColors.AccentOnBg),
-                    modifier = Modifier.clip(RoundedCornerShape(50)).clickable(role = Role.Button) {
+                    modifier = Modifier.clip(OndaShapes.control).clickable(role = Role.Button) {
                         OndaSettings.setNetworkAllowed(true)
                     }.padding(horizontal = 12.dp, vertical = 12.dp),
                 )
@@ -367,18 +429,18 @@ private fun LyricsPreview(cfg: LyricsConfig, modifier: Modifier = Modifier) {
             withStyle(style) { append(w) }
         }
     }
+    val shape = newCorner(OndaShapes.card, 24.dp)
     Column(
-        modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(OndaColors.Surface)
-            .border(1.dp, OndaColors.Line, RoundedCornerShape(24.dp)).padding(18.dp),
+        modifier.fillMaxWidth().clip(shape).background(OndaColors.Surface)
+            .oldOutline(shape, keepOnLight = true).padding(18.dp),
     ) {
-        Text(
-            "PRÉVIA · " + when {
-                !cfg.synced -> "TEXTO FIXO"
-                karaoke -> "PALAVRA POR PALAVRA"
-                else -> "LINHA POR LINHA"
-            },
-            style = OndaType.Label.copy(color = OndaColors.AccentOnBg),
-        )
+        val mode = when {
+            !cfg.synced -> "texto fixo"
+            karaoke -> "palavra por palavra"
+            else -> "linha por linha"
+        }
+        if (OndaShapes.flat) Text("Prévia, $mode", style = OndaType.Small)
+        else Text("PRÉVIA · ${mode.uppercase()}", style = OndaType.Label.copy(color = OndaColors.AccentOnBg))
         Text(
             text,
             style = OndaType.Title.copy(
@@ -402,17 +464,29 @@ private fun LyricsPreview(cfg: LyricsConfig, modifier: Modifier = Modifier) {
 
 // ───────────────────────── Peças ─────────────────────────
 
+/** Canto da interface nova; no Retrô, o de sempre ([old]). */
+internal fun newCorner(flat: RoundedCornerShape, old: Dp): RoundedCornerShape =
+    if (OndaShapes.flat) flat else RoundedCornerShape(old)
+
+/** Contorno antigo: fica só no Retrô e, com [keepOnLight], nos cartões brancos do tema Claro. */
+internal fun Modifier.oldOutline(shape: Shape, keepOnLight: Boolean = false): Modifier =
+    if (OndaShapes.flat && !(keepOnLight && OndaColors.isLight)) this else border(1.dp, OndaColors.Line, shape)
+
+/** O Audio Lab aparece como "Lume Labs", igual à aba. No Retrô o texto não muda. */
+internal fun labsText(text: String): String = if (OndaShapes.flat) text.replace("Audio Lab", "Lume Labs") else text
+
 @Composable
 internal fun GroupLabel(text: String) {
-    SectionLabel(text, Modifier.padding(start = 24.dp, end = 20.dp, top = 26.dp, bottom = 10.dp))
+    SectionLabel(text, Modifier.padding(start = if (OndaShapes.flat) 20.dp else 24.dp, end = 20.dp, top = 26.dp, bottom = 10.dp))
 }
 
 @Composable
 internal fun SettingsGroup(content: @Composable ColumnScope.() -> Unit) {
+    val shape = newCorner(OndaShapes.card, 24.dp)
     Column(
-        Modifier.fillMaxWidth().padding(horizontal = 20.dp).clip(RoundedCornerShape(24.dp))
-            .background(OndaColors.Surface).border(1.dp, OndaColors.Line, RoundedCornerShape(24.dp))
-            .glassRim(RoundedCornerShape(24.dp)),
+        Modifier.fillMaxWidth().padding(horizontal = 20.dp).clip(shape)
+            .background(OndaColors.Surface).oldOutline(shape, keepOnLight = true)
+            .glassRim(shape),
         content = content,
     )
 }
@@ -429,12 +503,14 @@ internal fun LinkRow(icon: ImageVector?, title: String, subtitle: String, onClic
             .padding(horizontal = 16.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        if (icon != null) {
+        if (icon != null && OndaShapes.flat) {
+            Icon(icon, null, Modifier.size(22.dp), tint = OndaColors.Soft)
+        } else if (icon != null) {
             Box(Modifier.size(38.dp).clip(RoundedCornerShape(12.dp)).background(OndaColors.Surface3), contentAlignment = Alignment.Center) {
                 Icon(icon, null, Modifier.size(20.dp), tint = OndaColors.Text)
             }
         }
-        Column(Modifier.weight(1f).padding(start = if (icon != null) 12.dp else 0.dp)) {
+        Column(Modifier.weight(1f).padding(start = if (icon == null) 0.dp else if (OndaShapes.flat) 14.dp else 12.dp)) {
             Text(title, style = OndaType.Body)
             Text(subtitle, style = OndaType.Tiny)
         }

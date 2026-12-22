@@ -67,11 +67,12 @@ fun QueueScreen(lib: Library?, onClose: () -> Unit) {
         val land = isLandscape
         val panel: @Composable ColumnScope.() -> Unit = {
             Row(Modifier.fillMaxWidth().padding(top = 10.dp, bottom = 14.dp).height(44.dp), verticalAlignment = Alignment.CenterVertically) {
-                GlassCircle(OndaIcons.ChevronDown, "Voltar ao player", onClose)
+                if (PlayerInk.retro) GlassCircle(OndaIcons.ChevronDown, "Voltar ao player", onClose)
+                else IconAction(OndaIcons.ChevronDown, "Voltar ao player", onClose, tint = DarkColors.Text)
                 Text("Fila", style = PlayerType.Title.copy(fontSize = 26.sp), modifier = Modifier.weight(1f), textAlign = androidx.compose.ui.text.style.TextAlign.Center)
                 Box(
-                    Modifier.height(44.dp).clip(RoundedCornerShape(22.dp)).background(PlayerInk.on(0.08f))
-                        .border(1.dp, PlayerInk.on(0.1f), RoundedCornerShape(22.dp))
+                    Modifier.height(44.dp).clip(newCorner(OndaShapes.control, 22.dp)).background(PlayerInk.on(0.08f))
+                        .then(if (PlayerInk.retro) Modifier.border(1.dp, PlayerInk.on(0.1f), RoundedCornerShape(22.dp)) else Modifier)
                         .clickable(enabled = order.isNotEmpty(), role = Role.Button, onClickLabel = "Tirar da fila as músicas que vêm a seguir") { Playback.clearUpcoming() }
                         .padding(horizontal = 16.dp),
                     contentAlignment = Alignment.Center,
@@ -86,19 +87,21 @@ fun QueueScreen(lib: Library?, onClose: () -> Unit) {
                 when { dropHot -> DarkColors.Accent; dragging -> PlayerInk.on(0.25f); else -> Color.Transparent }, label = "nowLine",
             )
             val cardScale by androidx.compose.animation.core.animateFloatAsState(if (dropHot) 1.02f else 1f, label = "nowScale")
+            val cardShape = newCorner(OndaShapes.card, 24.dp)
             Row(
                 Modifier.fillMaxWidth().heightIn(min = 88.dp)
                     .graphicsLayer { scaleX = cardScale; scaleY = cardScale }
-                    .clip(RoundedCornerShape(24.dp)).background(cardBg)
-                    .border(1.dp, cardLine, RoundedCornerShape(24.dp))
+                    .clip(cardShape).background(cardBg)
+                    .border(1.dp, cardLine, cardShape)
                     .padding(start = 12.dp, end = 16.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Cover(now.albumId, Modifier.size(62.dp), RoundedCornerShape(16.dp), now.id ?: 0L)
+                Cover(now.albumId, Modifier.size(62.dp), newCorner(OndaShapes.coverSmall, 16.dp), now.id ?: 0L)
                 Column(Modifier.weight(1f).padding(start = 14.dp)) {
+                    val state = when { dropHot -> "Solte para tocar agora"; dragging -> "Arraste até aqui"; else -> "Tocando agora" }
                     Text(
-                        when { dropHot -> "SOLTE PARA TOCAR AGORA"; dragging -> "ARRASTE ATÉ AQUI"; else -> "TOCANDO AGORA" },
-                        style = PlayerType.Label.copy(fontSize = PlayerType.Tiny.fontSize * 0.92f, color = if (dropHot || !dragging) DarkColors.Accent else PlayerInk.on(0.78f)),
+                        if (PlayerInk.retro) state.uppercase() else state,
+                        style = (if (PlayerInk.retro) PlayerType.Label else PlayerType.Tiny).copy(fontSize = PlayerType.Tiny.fontSize * 0.92f, color = if (dropHot || !dragging) DarkColors.Accent else PlayerInk.on(0.78f)),
                         maxLines = 1, overflow = TextOverflow.Ellipsis,
                     )
                     Text(now.title, style = PlayerType.CardTitle, maxLines = 2, overflow = TextOverflow.Ellipsis)
@@ -183,7 +186,7 @@ internal fun QueueRow(
         modifier
             .fillMaxWidth()
             .height(height)
-            .clip(RoundedCornerShape(16.dp))
+            .clip(newCorner(OndaShapes.control, 16.dp))
             .background(if (dragging) DarkColors.Surface2 else Color.Transparent)
             .padding(start = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -196,7 +199,7 @@ internal fun QueueRow(
             ),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Cover(entry.albumId, Modifier.size(48.dp), RoundedCornerShape(12.dp), entry.id ?: 0L)
+            Cover(entry.albumId, Modifier.size(48.dp), OndaShapes.coverSmall, entry.id ?: 0L)
             Column(Modifier.weight(1f).padding(start = 12.dp)) {
                 Text(entry.title, style = PlayerType.Body, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(entry.artist, style = PlayerType.Tiny, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -216,7 +219,7 @@ internal fun QueueRow(
 private fun QueueToggle(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, on: Boolean, onClick: () -> Unit) {
     CircleButton(
         icon, label, onClick,
-        size = 40.dp, iconSize = 18.dp,
+        size = if (PlayerInk.retro) 40.dp else 44.dp, iconSize = 18.dp,
         background = if (on) DarkColors.Accent.copy(alpha = 0.18f) else PlayerInk.on(0.08f),
         tint = if (on) DarkColors.Accent else DarkColors.Soft,
     )

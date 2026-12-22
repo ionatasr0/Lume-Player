@@ -358,7 +358,7 @@ fun PlaylistEditorScreen(lib: Library, user: UserData, id: Long) {
         Row(Modifier.padding(horizontal = 20.dp, vertical = 14.dp).enter(0), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(88.dp)) {
                 Mosaic(
-                    tracks, Modifier.fillMaxSize().shadow(10.dp, RoundedCornerShape(14.dp))
+                    tracks, Modifier.fillMaxSize().then(if (OndaShapes.flat) Modifier.clip(OndaShapes.card) else Modifier.shadow(10.dp, RoundedCornerShape(14.dp)))
                         .clickable(onClickLabel = "Escolher foto da playlist") { photoPicker.launch("image/*") },
                     cover,
                 )
@@ -370,7 +370,7 @@ fun PlaylistEditorScreen(lib: Library, user: UserData, id: Long) {
                 ) { Icon(OndaIcons.Pencil, null, Modifier.size(15.dp), tint = OndaColors.AccentInk) }
                 if (cover != null) Box(
                     Modifier.align(Alignment.TopEnd).offset(x = 6.dp, y = (-6).dp).size(26.dp).clip(CircleShape)
-                        .background(OndaColors.Surface2).border(1.dp, OndaColors.Line, CircleShape)
+                        .background(OndaColors.Surface2).oldOutline(CircleShape)
                         .clickable(onClickLabel = "Tirar a foto") {
                             if (cover != existing?.cover) PlaylistCovers.delete(cover)
                             cover = null
@@ -465,7 +465,7 @@ fun PlaylistEditorScreen(lib: Library, user: UserData, id: Long) {
                                     }
                                     .fillMaxWidth().height(rowH)
                                     .padding(horizontal = 12.dp, vertical = 3.dp)
-                                    .clip(RoundedCornerShape(16.dp))
+                                    .clip(newCorner(OndaShapes.control, 16.dp))
                                     .background(if (isDragging) OndaColors.Surface2 else Color.Transparent)
                                     // Segurar e arrastar a linha: muda de lugar ou, solta na gaveta, sai da playlist.
                                     .then(ctl.source(listOf(t.id), idx, t.albumId, t.id, t.title, false))
@@ -492,7 +492,7 @@ fun PlaylistEditorScreen(lib: Library, user: UserData, id: Long) {
                                     },
                                     contentAlignment = Alignment.Center,
                                 ) { Icon(OndaIcons.Grip, "Arrastar para reordenar", Modifier.size(20.dp), tint = OndaColors.Muted) }
-                                Cover(t.albumId, Modifier.size(44.dp), RoundedCornerShape(10.dp), t.id)
+                                Cover(t.albumId, Modifier.size(44.dp), newCorner(OndaShapes.coverSmall, 10.dp), t.id)
                                 Column(Modifier.weight(1f).padding(start = 12.dp)) {
                                     Text(t.title, style = OndaType.Body, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                     Text(t.artist, style = OndaType.Tiny, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -522,7 +522,7 @@ fun PlaylistEditorScreen(lib: Library, user: UserData, id: Long) {
                                     .clickable(onClickLabel = "Tirar da playlist") { ctl.remove(chosen.indexOf(t.id)) }
                                     .then(ctl.source(listOf(t.id), idx, t.albumId, t.id, t.title, true)),
                             ) {
-                                Cover(t.albumId, Modifier.fillMaxWidth().aspectRatio(1f), RoundedCornerShape(12.dp), t.id)
+                                Cover(t.albumId, Modifier.fillMaxWidth().aspectRatio(1f), OndaShapes.coverSmall, t.id)
                                 Text(t.title, style = OndaType.Tiny, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 4.dp, bottom = 2.dp))
                             }
                         }
@@ -563,14 +563,14 @@ fun PlaylistEditorScreen(lib: Library, user: UserData, id: Long) {
                     .graphicsLayer { scaleX = 1.06f; scaleY = 1.06f; alpha = 0.96f },
             ) {
                 if (ctl.square) {
-                    Cover(ctl.albumId, Modifier.fillMaxSize(), RoundedCornerShape(if (gw < 100.dp) 12.dp else 18.dp), ctl.coverTrack)
+                    Cover(ctl.albumId, Modifier.fillMaxSize(), newCorner(OndaShapes.coverSmall, if (gw < 100.dp) 12.dp else 18.dp), ctl.coverTrack)
                 } else {
-                    val shape = RoundedCornerShape(16.dp)
+                    val shape = newCorner(OndaShapes.control, 16.dp)
                     Row(
-                        Modifier.fillMaxSize().clip(shape).background(OndaColors.Surface2).border(1.dp, OndaColors.Line, shape).padding(horizontal = 8.dp),
+                        Modifier.fillMaxSize().clip(shape).background(OndaColors.Surface2).oldOutline(shape).padding(horizontal = 8.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Cover(ctl.albumId, Modifier.size(42.dp), RoundedCornerShape(10.dp), ctl.coverTrack)
+                        Cover(ctl.albumId, Modifier.size(42.dp), newCorner(OndaShapes.coverSmall, 10.dp), ctl.coverTrack)
                         Text(
                             if (ctl.ids.size > 1) "${ctl.label} · ${ctl.ids.size}" else ctl.label,
                             style = OndaType.Body, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = 12.dp),
@@ -627,14 +627,16 @@ private fun AddDrawer(
     val canGrid = mode == AddMode.Musicas || mode == AddMode.Albuns
     val asGrid = grid && canGrid
     val removing = ctl.active && ctl.from >= 0 && ctl.overDrawer
-    val shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
+    val top = if (OndaShapes.flat) 14.dp else 28.dp
+    val shape = RoundedCornerShape(topStart = top, topEnd = top)
 
     Column(
         modifier.fillMaxWidth()
             .padding(bottom = navBottom)
             .onGloballyPositioned { ctl.drawerBounds = it.boundsInRoot() }
             .clip(shape).background(OndaColors.Surface)
-            .border(1.dp, if (removing) OndaColors.Accent else OndaColors.Line, shape)
+            // Interface nova: o contorno só aparece ao soltar para tirar (e no Claro, para separar do fundo).
+            .border(1.dp, if (removing) OndaColors.Accent else if (OndaShapes.flat && !OndaColors.isLight) Color.Transparent else OndaColors.Line, shape)
             .height(height),
     ) {
         // Alça: toque ou deslize para abrir e fechar.
@@ -667,7 +669,7 @@ private fun AddDrawer(
         if (height > 140.dp) {
             Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                 Row(
-                    Modifier.weight(1f).height(44.dp).clip(RoundedCornerShape(22.dp)).background(OndaColors.Surface2).padding(horizontal = 16.dp),
+                    Modifier.weight(1f).height(44.dp).clip(newCorner(OndaShapes.control, 22.dp)).background(OndaColors.Surface2).padding(horizontal = 16.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Icon(OndaIcons.Search, null, Modifier.size(18.dp), tint = OndaColors.Muted)
@@ -700,8 +702,8 @@ private fun AddDrawer(
                                 .clickable(role = Role.Checkbox) { onTap(p) }
                                 .then(ctl.source(p.ids, -1, p.albumId, p.coverTrack, p.title, true)),
                         ) {
-                            Box(Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(12.dp))) {
-                                Cover(p.albumId, Modifier.fillMaxSize(), RoundedCornerShape(12.dp), p.coverTrack)
+                            Box(Modifier.fillMaxWidth().aspectRatio(1f).clip(OndaShapes.coverSmall)) {
+                                Cover(p.albumId, Modifier.fillMaxSize(), OndaShapes.coverSmall, p.coverTrack)
                                 if (n > 0) Box(
                                     Modifier.fillMaxSize().background(OndaColors.Accent.copy(alpha = if (full) 0.55f else 0.3f)),
                                     contentAlignment = Alignment.Center,
@@ -722,10 +724,10 @@ private fun AddDrawer(
                             modifier = ctl.source(p.ids, -1, p.albumId, p.coverTrack, p.title, false),
                         ) {
                             if (p.icon == null) {
-                                Cover(p.albumId, Modifier.size(44.dp), RoundedCornerShape(10.dp), p.coverTrack)
+                                Cover(p.albumId, Modifier.size(44.dp), newCorner(OndaShapes.coverSmall, 10.dp), p.coverTrack)
                             } else {
                                 Box(
-                                    Modifier.size(44.dp).clip(if (p.round) CircleShape else RoundedCornerShape(10.dp)).background(OndaColors.Surface2),
+                                    Modifier.size(44.dp).clip(if (p.round) CircleShape else newCorner(OndaShapes.coverSmall, 10.dp)).background(OndaColors.Surface2),
                                     contentAlignment = Alignment.Center,
                                 ) { Icon(p.icon, null, Modifier.size(20.dp), tint = OndaColors.AccentOnBg) }
                             }

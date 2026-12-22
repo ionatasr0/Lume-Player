@@ -7,7 +7,6 @@ import android.media.MediaFormat
 import android.provider.OpenableColumns
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -168,10 +167,10 @@ fun TrackInfoSheet(track: Track, onDismiss: () -> Unit) {
     val badgeBg = if (lossless) (if (retro) Color(0xFFF2B84B) else OndaColors.Accent) else cardText.copy(alpha = 0.14f)
     val badgeFg = if (lossless) (if (retro) Color(0xFF2C1F17) else OndaColors.AccentInk) else cardText
 
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheet, containerColor = OndaColors.Bg) {
+    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheet, shape = if (OndaShapes.flat) RoundedCornerShape(topStart = 14.dp, topEnd = 14.dp) else androidx.compose.material3.BottomSheetDefaults.ExpandedShape, containerColor = OndaColors.Bg) {
         Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 24.dp).navigationBarsPadding()) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Cover(track.albumId, Modifier.size(76.dp), RoundedCornerShape(18.dp), track.id)
+                Cover(track.albumId, Modifier.size(76.dp), newCorner(OndaShapes.coverSmall, 18.dp), track.id)
                 Column(Modifier.weight(1f).padding(start = 16.dp)) {
                     Text(track.title, style = OndaType.Title.copy(fontSize = 24.sp, color = OndaColors.Text), maxLines = 2, overflow = TextOverflow.Ellipsis)
                     Text("${track.artist} · ${track.album}", style = OndaType.Small.copy(color = OndaColors.Soft), maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -181,14 +180,14 @@ fun TrackInfoSheet(track: Track, onDismiss: () -> Unit) {
 
             // Cartão do formato
             Column(
-                Modifier.padding(top = 20.dp).fillMaxWidth().clip(RoundedCornerShape(26.dp)).background(cardBg).padding(20.dp),
+                Modifier.padding(top = 20.dp).fillMaxWidth().clip(newCorner(OndaShapes.card, 26.dp)).background(cardBg).padding(20.dp),
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(track.format, style = OndaType.Hero.copy(fontSize = 44.sp, lineHeight = 46.sp, color = cardText), modifier = Modifier.weight(1f))
                     Text(
                         if (lossless) "Sem perdas" else "Com perdas",
                         style = OndaType.Button.copy(color = badgeFg),
-                        modifier = Modifier.clip(RoundedCornerShape(50))
+                        modifier = Modifier.clip(OndaShapes.control)
                             .background(badgeBg)
                             .padding(horizontal = 14.dp, vertical = 8.dp),
                     )
@@ -265,7 +264,7 @@ fun TrackInfoSheet(track: Track, onDismiss: () -> Unit) {
 @Composable
 private fun InfoTile(label: String, value: String, modifier: Modifier, bg: Color, soft: Color, text: Color) {
     Column(
-        modifier.fillMaxHeight().clip(RoundedCornerShape(18.dp)).background(bg).padding(horizontal = 14.dp, vertical = 12.dp),
+        modifier.fillMaxHeight().clip(newCorner(OndaShapes.segmentItem, 18.dp)).background(bg).padding(horizontal = 14.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.SpaceBetween,
     ) {
         Text(label, style = OndaType.Small.copy(color = soft))

@@ -18,7 +18,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -59,19 +58,26 @@ class MenuLook(
     val accentInk: Color,
     val body: TextStyle,
     val small: TextStyle,
+    /** Contorno do cartão: na interface nova escura, o tom mais claro do cartão já o separa do fundo. */
+    val outline: Boolean = true,
 ) {
     companion object {
+        private val darkFlat: Boolean get() = OndaShapes.flat && !OndaColors.isLight
         val app: MenuLook
             get() = MenuLook(
                 // No Glass, menu quase sólido: vidro fumê, mas o texto de trás não atrapalha a leitura.
-                surface = if (OndaColors.isGlass) OndaColors.Solid.copy(alpha = 0.95f) else OndaColors.Surface, tile = OndaColors.Surface2,
+                surface = if (OndaColors.isGlass) OndaColors.Solid.copy(alpha = 0.95f) else if (darkFlat) OndaColors.Surface2 else OndaColors.Surface,
+                tile = if (darkFlat) OndaColors.Surface3 else OndaColors.Surface2,
+                outline = !darkFlat,
                 line = OndaColors.Text.copy(alpha = 0.10f), text = OndaColors.Text, muted = OndaColors.Muted,
                 icon = OndaColors.AccentOnBg, accent = OndaColors.Accent, accentInk = OndaColors.AccentInk,
                 body = OndaType.Body, small = OndaType.Tiny,
             )
         val player: MenuLook
             get() = MenuLook(
-                surface = DarkColors.Surface, tile = DarkColors.Surface2,
+                surface = if (OndaShapes.flat) DarkColors.Surface2 else DarkColors.Surface,
+                tile = if (OndaShapes.flat) DarkColors.Surface3 else DarkColors.Surface2,
+                outline = !OndaShapes.flat,
                 line = DarkColors.Text.copy(alpha = 0.10f), text = DarkColors.Text, muted = DarkColors.Muted,
                 icon = DarkColors.AccentOnBg, accent = DarkColors.Accent, accentInk = DarkColors.AccentInk,
                 body = PlayerType.Body, small = PlayerType.Tiny,
@@ -91,13 +97,13 @@ fun OndaMenu(
     DropdownMenu(
         expanded = expanded,
         onDismissRequest = onDismiss,
-        shape = RoundedCornerShape(24.dp),
+        shape = newCorner(OndaShapes.card, 24.dp),
         containerColor = look.surface,
         tonalElevation = 0.dp,
         // Sem sombra: o popup do Material desenha a sombra dentro da própria janela e ela vira uma faixa
         // escura retangular embaixo do menu (tema escuro, sobre capa). A borda fina já separa o cartão.
         shadowElevation = 0.dp,
-        border = BorderStroke(1.dp, look.line),
+        border = if (look.outline) BorderStroke(1.dp, look.line) else null,
         modifier = Modifier.widthIn(min = 236.dp, max = 300.dp),
     ) {
         CompositionLocalProvider(LocalMenuLook provides look) {
@@ -117,12 +123,12 @@ fun OndaMenuItem(
 ) {
     val l = LocalMenuLook.current
     Row(
-        Modifier.fillMaxWidth().height(46.dp).clip(RoundedCornerShape(14.dp))
+        Modifier.fillMaxWidth().height(46.dp).clip(newCorner(OndaShapes.control, 14.dp))
             .clickable(role = Role.Button, onClick = onClick).padding(horizontal = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (icon != null) {
-            Icon(icon, null, Modifier.size(18.dp), tint = if (danger) Color(0xFFE5675A) else l.icon)
+            Icon(icon, null, Modifier.size(18.dp), tint = if (danger) Color(0xFFE5675A) else if (OndaShapes.flat) l.muted else l.icon)
             Spacer(Modifier.width(12.dp))
         }
         Text(
@@ -144,12 +150,13 @@ fun OndaMenuTiles(tiles: List<MenuTile>) {
     Row(Modifier.fillMaxWidth().padding(bottom = 6.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
         tiles.forEach { t ->
             Column(
-                Modifier.weight(1f).height(62.dp).clip(RoundedCornerShape(18.dp)).background(l.tile)
+                Modifier.weight(1f).height(62.dp).clip(newCorner(OndaShapes.control, 18.dp)).background(l.tile)
                     .clickable(role = Role.Button, onClick = t.onClick),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Center,
             ) {
-                Icon(t.icon, null, Modifier.size(20.dp), tint = l.icon)
+                // Interface nova: destaque só no que está ligado (a favorita).
+                Icon(t.icon, null, Modifier.size(20.dp), tint = if (OndaShapes.flat && !t.on) l.text else l.icon)
                 Text(t.label, style = l.small.copy(fontSize = 11.sp, color = l.text), maxLines = 1, modifier = Modifier.padding(top = 5.dp))
             }
         }
@@ -175,14 +182,14 @@ fun OndaMenuLabel(text: String) {
 fun OndaMenuSegments(options: List<String>, selected: Int, onPick: (Int) -> Unit) {
     val l = LocalMenuLook.current
     Row(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(25.dp)).background(l.tile).padding(3.dp),
+        Modifier.fillMaxWidth().clip(newCorner(OndaShapes.segment, 25.dp)).background(l.tile).padding(3.dp),
         horizontalArrangement = Arrangement.spacedBy(2.dp),
     ) {
         options.forEachIndexed { i, o ->
             val on = i == selected
             val bg by animateColorAsState(if (on) l.accent else Color.Transparent, label = "seg")
             Box(
-                Modifier.weight(1f).height(44.dp).clip(RoundedCornerShape(22.dp)).background(bg)
+                Modifier.weight(1f).height(44.dp).clip(newCorner(OndaShapes.segmentItem, 22.dp)).background(bg)
                     .clickable(role = Role.RadioButton) { onPick(i) },
                 contentAlignment = Alignment.Center,
             ) {
@@ -197,13 +204,13 @@ fun OndaMenuSegments(options: List<String>, selected: Int, onPick: (Int) -> Unit
 fun OndaMenuChoices(options: List<String>, selected: Int, onPick: (Int) -> Unit) {
     val l = LocalMenuLook.current
     Column(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(l.tile).padding(4.dp),
+        Modifier.fillMaxWidth().clip(newCorner(OndaShapes.segment, 18.dp)).background(l.tile).padding(4.dp),
         verticalArrangement = Arrangement.spacedBy(2.dp),
     ) {
         options.forEachIndexed { i, o ->
             val on = i == selected
             Row(
-                Modifier.fillMaxWidth().height(44.dp).clip(RoundedCornerShape(14.dp))
+                Modifier.fillMaxWidth().height(44.dp).clip(newCorner(OndaShapes.segmentItem, 14.dp))
                     .background(if (on) l.accent else Color.Transparent)
                     .clickable(role = Role.RadioButton) { onPick(i) }.padding(horizontal = 14.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -223,8 +230,8 @@ fun OndaMenuGrids(options: List<Int>, selected: Int, label: (Int) -> String = { 
         options.forEach { n ->
             val on = n == selected
             Column(
-                Modifier.weight(1f).height(74.dp).clip(RoundedCornerShape(18.dp))
-                    .border(2.dp, if (on) l.accent else Color.Transparent, RoundedCornerShape(18.dp))
+                Modifier.weight(1f).height(74.dp).clip(newCorner(OndaShapes.control, 18.dp))
+                    .border(2.dp, if (on) l.accent else Color.Transparent, newCorner(OndaShapes.control, 18.dp))
                     .background(l.tile)
                     .clickable(role = Role.RadioButton) { onPick(n) },
                 horizontalAlignment = Alignment.CenterHorizontally,

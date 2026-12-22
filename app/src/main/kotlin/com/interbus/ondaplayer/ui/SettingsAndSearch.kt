@@ -1,7 +1,6 @@
 package com.interbus.ondaplayer.ui
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.layout.Box
@@ -82,9 +81,11 @@ fun NavSettingsScreen() {
                 style = OndaType.Small.copy(fontSize = OndaType.Body.fontSize * 0.93f),
                 modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 10.dp),
             )
+            val flat = OndaShapes.flat
+            val shape = newCorner(OndaShapes.card, 24.dp)
             Column(
-                Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 22.dp).clip(RoundedCornerShape(24.dp))
-                    .background(OndaColors.Surface).border(1.dp, OndaColors.Line, RoundedCornerShape(24.dp)).padding(horizontal = 16.dp),
+                Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 22.dp).clip(shape)
+                    .background(OndaColors.Surface).oldOutline(shape, keepOnLight = true).padding(horizontal = 16.dp),
             ) {
                 cfg.order.forEachIndexed { index, tab -> key(tab) {
                     val isDragging = dragging == tab
@@ -100,7 +101,7 @@ fun NavSettingsScreen() {
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Box(
-                            Modifier.size(36.dp).pointerInput(tab) {
+                            Modifier.size(if (flat) 44.dp else 36.dp).pointerInput(tab) {
                                 detectDragGesturesAfterLongPress(
                                     onDragStart = { dragging = tab; dragOffset = 0f },
                                     onDragEnd = { dragging = null; dragOffset = 0f },
@@ -121,7 +122,8 @@ fun NavSettingsScreen() {
                             },
                             contentAlignment = Alignment.Center,
                         ) { Icon(OndaIcons.Grip, "Arrastar ${tab.label}", Modifier.size(18.dp), tint = OndaColors.Faint) }
-                        Box(Modifier.padding(start = 6.dp).size(38.dp).clip(RoundedCornerShape(12.dp)).background(OndaColors.Surface3), contentAlignment = Alignment.Center) {
+                        if (flat) Icon(tab.icon(), null, Modifier.padding(start = 4.dp).size(22.dp), tint = OndaColors.Soft)
+                        else Box(Modifier.padding(start = 6.dp).size(38.dp).clip(RoundedCornerShape(12.dp)).background(OndaColors.Surface3), contentAlignment = Alignment.Center) {
                             Icon(tab.icon(), null, Modifier.size(20.dp), tint = OndaColors.Text)
                         }
                         Column(Modifier.weight(1f).padding(start = 12.dp)) {
@@ -136,8 +138,12 @@ fun NavSettingsScreen() {
                     if (index < cfg.order.lastIndex) Box(Modifier.fillMaxWidth().height(1.dp).background(OndaColors.Line))
                 } }
             }
-            Text("Prévia", style = OndaType.Label, modifier = Modifier.padding(start = 20.dp, top = 26.dp, bottom = 12.dp))
-            DockTabs(cfg.visible, OndaTab.Inicio, {}, Modifier.padding(horizontal = 16.dp))
+            Text("Prévia", style = if (flat) OndaType.Button else OndaType.Label, modifier = Modifier.padding(start = 20.dp, top = 26.dp, bottom = 12.dp))
+            // A barra nova é sólida e de ponta a ponta: a prévia usa o mesmo fundo e o mesmo recuo.
+            if (flat) Column(Modifier.fillMaxWidth().background(OndaColors.Solid)) {
+                Box(Modifier.fillMaxWidth().height(1.dp).background(OndaColors.Line))
+                DockTabs(cfg.visible, OndaTab.Inicio, {}, Modifier.fillMaxWidth().padding(horizontal = 6.dp))
+            } else DockTabs(cfg.visible, OndaTab.Inicio, {}, Modifier.padding(horizontal = 16.dp))
             Spacer(Modifier.height(LocalBottomSpace.current))
         }
     }
@@ -182,11 +188,13 @@ fun SearchScreen(lib: Library) {
     val artists = remember(q, index) { pick(lib.artists, index?.artists, 20) }
 
     Column(Modifier.fillMaxSize().statusBarsPadding().imePadding()) {
-        Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-            CircleButton(OndaIcons.Back, "Voltar", nav.back)
+        Row(Modifier.fillMaxWidth().padding(start = if (OndaShapes.flat) 8.dp else 16.dp, end = 16.dp, top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+            IconAction(OndaIcons.Back, "Voltar", nav.back)
+            val flat = OndaShapes.flat
+            val shape = newCorner(OndaShapes.control, 24.dp)
             Row(
-                Modifier.weight(1f).padding(start = 10.dp).height(48.dp).clip(RoundedCornerShape(24.dp)).background(OndaColors.Surface)
-                    .border(1.dp, OndaColors.Line, RoundedCornerShape(24.dp)).padding(horizontal = 16.dp),
+                Modifier.weight(1f).padding(start = if (flat) 4.dp else 10.dp).height(48.dp).clip(shape).background(OndaColors.Surface)
+                    .oldOutline(shape).padding(start = 16.dp, end = if (flat) 4.dp else 16.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Icon(OndaIcons.Search, null, Modifier.size(18.dp), tint = OndaColors.Muted)
@@ -202,7 +210,8 @@ fun SearchScreen(lib: Library) {
                     )
                 }
                 if (query.isNotEmpty()) {
-                    Icon(OndaIcons.Close, "Limpar", Modifier.size(18.dp).clip(CircleShape).clickable { query = "" }, tint = OndaColors.Muted)
+                    if (flat) Icon(OndaIcons.Close, "Limpar", Modifier.size(44.dp).clip(OndaShapes.control).clickable(role = androidx.compose.ui.semantics.Role.Button) { query = "" }.padding(13.dp), tint = OndaColors.Muted)
+                    else Icon(OndaIcons.Close, "Limpar", Modifier.size(18.dp).clip(CircleShape).clickable { query = "" }, tint = OndaColors.Muted)
                 }
             }
         }

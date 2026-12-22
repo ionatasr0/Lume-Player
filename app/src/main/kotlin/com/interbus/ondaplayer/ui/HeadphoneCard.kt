@@ -80,11 +80,11 @@ fun HeadphoneCard(cfg: LabsConfig) {
             if (mine != null && target == null && cfg.hpNeutral != LabsConfig.HP_NEUTRAL_JM1) {
                 // Curva calculada com o neutro antigo: não troca sozinha (pode ter retoques à mão no Modo Pro).
                 Column(
-                    Modifier.fillMaxWidth().padding(top = 10.dp).clip(RoundedCornerShape(14.dp)).background(OndaColors.Surface2).padding(12.dp),
+                    Modifier.fillMaxWidth().padding(top = 10.dp).clip(if (OndaShapes.flat) OndaShapes.control else RoundedCornerShape(14.dp)).background(OndaColors.Surface2).padding(12.dp),
                 ) {
                     Text("O neutro do Lume agora é a curva JM-1. A curva do seu fone ainda está na Harman.", style = OndaType.Small.copy(color = OndaColors.Text))
                     Row(Modifier.padding(top = 8.dp)) {
-                        Chip("Atualizar para JM-1", true) { apply(cfg.hpMine, "", cfg.hpAmount) }
+                        LabChip("Atualizar para JM-1", true) { apply(cfg.hpMine, "", cfg.hpAmount) }
                     }
                 }
             }
@@ -98,7 +98,7 @@ fun HeadphoneCard(cfg: LabsConfig) {
                     colors = SliderDefaults.colors(thumbColor = OndaColors.Text, activeTrackColor = OndaColors.AccentOnBg, inactiveTrackColor = OndaColors.Surface3),
                 )
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Chip("Desligar perfil", false) {
+                    LabChip("Desligar perfil", false) {
                         OndaSettings.updateLabs { it.copy(hpMine = "", hpTarget = "", proEq = false, proGains = List(32) { 0f }) }
                     }
                 }
@@ -124,7 +124,7 @@ fun HeadphoneCard(cfg: LabsConfig) {
 @Composable
 private fun PickRow(title: String, value: String, enabled: Boolean = true, onClick: () -> Unit) {
     Row(
-        Modifier.fillMaxWidth().padding(top = 12.dp).clip(RoundedCornerShape(14.dp)).background(OndaColors.Surface2)
+        Modifier.fillMaxWidth().padding(top = 12.dp).clip(if (OndaShapes.flat) OndaShapes.control else RoundedCornerShape(14.dp)).background(OndaColors.Surface2)
             .clickable(enabled = enabled, role = Role.Button, onClick = onClick).padding(horizontal = 14.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {

@@ -105,7 +105,7 @@ fun CollectionScreen(
                 horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                GlassCircle(OndaIcons.Shuffle, "Aleatório", { Playback.play(tracks, shuffle = true, from = title) }, size = 52.dp)
+                CoverAction(OndaIcons.Shuffle, "Aleatório", { Playback.play(tracks, shuffle = true, from = title) }, size = 52.dp)
                 PillButton("Tocar", OndaIcons.Play, { Playback.play(tracks, 0, from = title) })
                 if (tracks.isNotEmpty()) {
                     Box(Modifier.width(52.dp), contentAlignment = Alignment.Center) {
@@ -134,7 +134,7 @@ fun CollectionScreen(
                     .padding(start = 20.dp, end = 12.dp, top = 60.dp, bottom = 12.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                Cover(albumId, Modifier.weight(1f, fill = false).aspectRatio(1f), RoundedCornerShape(22.dp), trackId, mosaic = mosaic, file = coverFile)
+                Cover(albumId, Modifier.weight(1f, fill = false).aspectRatio(1f), RoundedCornerShape(if (OndaShapes.flat) 12.dp else 22.dp), trackId, mosaic = mosaic, file = coverFile)
                 Text(title, style = OndaType.Title, textAlign = TextAlign.Center, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 10.dp))
                 if (link != null) {
                     Text(
@@ -222,12 +222,12 @@ fun CollectionScreen(
 
         }
         Row(Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 16.dp, vertical = 8.dp)) {
-            GlassCircle(OndaIcons.Back, "Voltar", { if (searching) { searching = false; query = "" } else nav.back() })
+            CoverAction(OndaIcons.Back, "Voltar", { if (searching) { searching = false; query = "" } else nav.back() })
             if (searching) {
                 val focus = remember { androidx.compose.ui.focus.FocusRequester() }
                 LaunchedEffect(Unit) { focus.requestFocus() }
                 Row(
-                    Modifier.weight(1f).padding(horizontal = 10.dp).height(44.dp).clip(RoundedCornerShape(50))
+                    Modifier.weight(1f).padding(horizontal = 10.dp).height(44.dp).clip(OndaShapes.control)
                         .background(Color(0xB3000000)).padding(horizontal = 16.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
@@ -252,7 +252,7 @@ fun CollectionScreen(
             } else {
                 Spacer(Modifier.weight(1f))
             }
-            // Uma lupa só no app (a da barra de baixo): "Pesquisar aqui" mora no menu ⋯.
+            // A lupa do app busca em tudo: "Pesquisar aqui" mora no menu ⋯.
             val fullMenu = if (tracks.size > 1) listOf<Pair<String, () -> Unit>>("Pesquisar aqui" to {
                 searching = true
                 // Rola até os botões, para os resultados aparecerem logo abaixo.
@@ -263,11 +263,19 @@ fun CollectionScreen(
     }
 }
 
+/** Botão por cima da capa: canto discreto e sem contorno na interface nova, vidro redondo no Retrô. */
+@Composable
+private fun CoverAction(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, onClick: () -> Unit, size: androidx.compose.ui.unit.Dp = 44.dp) {
+    // No tema claro o véu é mais escuro, para o ícone branco continuar legível.
+    if (OndaShapes.flat) CircleButton(icon, label, onClick, size = size, background = if (OndaColors.isLight) Color(0x99000000) else Color(0x59000000), tint = Color(0xFFF4F3EE))
+    else GlassCircle(icon, label, onClick, size = size)
+}
+
 @Composable
 private fun QueueAllMenu(tracks: List<Track>) {
     var open by remember { mutableStateOf(false) }
     Box {
-        GlassCircle(OndaIcons.Plus, "Adicionar tudo à fila", { open = true }, size = 52.dp)
+        CoverAction(OndaIcons.Plus, "Adicionar tudo à fila", { open = true }, size = 52.dp)
         OndaMenu(open, { open = false }) {
             OndaMenuItem("Tocar tudo a seguir", OndaIcons.PlayNext, {
                 open = false
@@ -287,7 +295,7 @@ private fun CollectionMenu(items: List<Pair<String, () -> Unit>>, sort: MenuSort
     // "Ordenar" abre e fecha dentro do próprio menu, para não virar uma lista comprida.
     var sorting by remember { mutableStateOf(false) }
     Box {
-        GlassCircle(OndaIcons.More, "Mais opções", { open = true })
+        CoverAction(OndaIcons.More, "Mais opções", { open = true })
         OndaMenu(open, { open = false; sorting = false }) {
             items.forEach { (label, action) ->
                 OndaMenuItem(label, menuIconFor(label), {
@@ -331,7 +339,7 @@ private fun CollectionMenu(items: List<Pair<String, () -> Unit>>, sort: MenuSort
 @Composable
 fun AlbumTile(album: Album, modifier: Modifier = Modifier, onClick: () -> Unit) {
     Column(modifier.clickable(onClick = onClick)) {
-        Cover(album.id, Modifier.fillMaxWidth().aspectRatio(1f), RoundedCornerShape(18.dp), album.firstTrackId)
+        Cover(album.id, Modifier.fillMaxWidth().aspectRatio(1f), RoundedCornerShape(if (OndaShapes.flat) 12.dp else 18.dp), album.firstTrackId)
         Text(album.title, style = OndaType.Body, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 10.dp))
         Text(
             if (album.year > 0) "${album.artist} · ${album.year}" else album.artist,

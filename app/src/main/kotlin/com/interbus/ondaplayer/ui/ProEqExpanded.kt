@@ -94,16 +94,17 @@ internal fun ProEqFullScreen(onClose: () -> Unit) {
         properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
     ) {
         val land = isLandscape
+        val panel = if (OndaShapes.flat) OndaShapes.card else RoundedCornerShape(24.dp)
         Column(Modifier.fillMaxSize().ondaBackground().statusBarsPadding().navigationBarsPadding().then(SideInsets)) {
             val presets: @Composable (Modifier) -> Unit = { m ->
                 Row(m.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    EqPresets.all.keys.forEach { name ->
-                        Chip(name, cfg.proEq && cfg.proPreset == name) {
+                    (if (OndaShapes.flat) eqPresetsOrdered.map { it.first } else EqPresets.all.keys).forEach { name ->
+                        LabChip(name, cfg.proEq && cfg.proPreset == name) {
                             proGainsFor(name)?.let { g -> OndaSettings.updateLabs { it.copy(proEq = true, proGains = g, proPreset = name) } }
                         }
                     }
                     library.pro.forEach { e ->
-                        Chip(e.name, cfg.proEq && cfg.proPreset == e.name) {
+                        LabChip(e.name, cfg.proEq && cfg.proPreset == e.name) {
                             OndaSettings.updateLabs { it.copy(proEq = true, proGains = e.gains, proPreset = e.name) }
                         }
                     }
@@ -111,7 +112,7 @@ internal fun ProEqFullScreen(onClose: () -> Unit) {
             }
             Row(Modifier.fillMaxWidth().padding(start = 12.dp, end = 20.dp, top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 Box(
-                    Modifier.size(44.dp).clip(RoundedCornerShape(50)).background(OndaColors.Surface2).clickable(onClickLabel = "Voltar", onClick = onClose),
+                    Modifier.size(44.dp).clip(OndaShapes.control).background(if (OndaShapes.flat) OndaColors.Bg else OndaColors.Surface2).clickable(onClickLabel = "Voltar", onClick = onClose),
                     contentAlignment = Alignment.Center,
                 ) { androidx.compose.material3.Icon(OndaIcons.Back, "Voltar", Modifier.size(20.dp), tint = OndaColors.Text) }
                 Text("Equalizador", style = OndaType.Title, modifier = Modifier.padding(start = 12.dp, end = 12.dp))
@@ -124,7 +125,8 @@ internal fun ProEqFullScreen(onClose: () -> Unit) {
 
             Box(
                 Modifier.weight(1f).fillMaxWidth().padding(start = 12.dp, end = 12.dp, top = if (land) 8.dp else 0.dp)
-                    .clip(RoundedCornerShape(24.dp)).background(OndaColors.Surface).border(1.dp, OndaColors.Line, RoundedCornerShape(24.dp)),
+                    .clip(panel).background(OndaColors.Surface)
+                    .then(if (OndaShapes.flat && !OndaColors.isLight) Modifier else Modifier.border(1.dp, OndaColors.Line, panel)),
             ) {
                 Row(Modifier.fillMaxSize().horizontalScroll(rememberScrollState()).padding(horizontal = 8.dp, vertical = if (land) 8.dp else 12.dp)) {
                     cfg.proGains.forEachIndexed { i, g ->
@@ -138,7 +140,7 @@ internal fun ProEqFullScreen(onClose: () -> Unit) {
             }
             if (!land) Text("← deslize para ver todas as bandas →", style = OndaType.Tiny, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(top = 6.dp))
 
-            Row(Modifier.fillMaxWidth().padding(end = 20.dp, bottom = if (land) 4.dp else 12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.fillMaxWidth().padding(start = if (OndaShapes.flat) 12.dp else 0.dp, end = if (OndaShapes.flat) 12.dp else 20.dp, bottom = if (land) 4.dp else 12.dp), verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.weight(1f)) {
                     SavedEqActions(
                         pro = true,
@@ -149,9 +151,9 @@ internal fun ProEqFullScreen(onClose: () -> Unit) {
                         onCurrentGone = { OndaSettings.updateLabs { it.copy(proPreset = "") } },
                     )
                 }
-                Box(Modifier.padding(top = 12.dp)) {
-                    Chip("Zerar", false) { OndaSettings.updateLabs { it.copy(proGains = List(OndaFx.PRO_BANDS) { 0f }, proPreset = "") } }
-                }
+                val zero = { OndaSettings.updateLabs { it.copy(proGains = List(OndaFx.PRO_BANDS) { 0f }, proPreset = "") } }
+                if (OndaShapes.flat) TextAction("Zerar", zero, Modifier.padding(top = 6.dp))
+                else Box(Modifier.padding(top = 12.dp)) { Chip("Zerar", false, zero) }
             }
         }
     }
@@ -169,6 +171,7 @@ private fun ProBandColumn(index: Int, gain: Float, enabled: Boolean, compact: Bo
             val knobH = if (compact) 40.dp else 50.dp
             val frac = ((max - gain) / (2 * max)).coerceIn(0f, 1f)
             val knobY = h * frac
+            val knobShape = if (OndaShapes.flat) OndaShapes.control else RoundedCornerShape(17.dp)
             Box(
                 Modifier.fillMaxSize()
                     .pointerInput(index) {
@@ -194,8 +197,8 @@ private fun ProBandColumn(index: Int, gain: Float, enabled: Boolean, compact: Bo
                 Box(Modifier.offset(y = top).width(4.dp).height(fillH).clip(RoundedCornerShape(2.dp)).background(accent))
                 Box(
                     Modifier.offset(y = knobY - knobH / 2).width(34.dp).height(knobH)
-                        .shadow(4.dp, RoundedCornerShape(17.dp)).clip(RoundedCornerShape(17.dp))
-                        .background(OndaColors.Surface2).border(2.dp, accent, RoundedCornerShape(17.dp)),
+                        .shadow(4.dp, knobShape).clip(knobShape)
+                        .background(OndaColors.Surface2).border(2.dp, accent, knobShape),
                     contentAlignment = Alignment.Center,
                 ) { Box(Modifier.width(12.dp).height(2.dp).background(accent)) }
             }

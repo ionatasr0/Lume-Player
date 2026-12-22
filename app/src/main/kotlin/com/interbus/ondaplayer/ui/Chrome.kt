@@ -413,10 +413,10 @@ fun LogoMark(modifier: Modifier = Modifier) {
 
 @Composable
 fun BackHeader(label: String?, onBack: () -> Unit, modifier: Modifier = Modifier, trailing: @Composable () -> Unit = {}) {
-    Row(modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-        CircleButton(OndaIcons.Back, "Voltar", onBack)
+    Row(modifier.fillMaxWidth().padding(start = if (OndaShapes.flat) 8.dp else 16.dp, end = 16.dp, top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+        IconAction(OndaIcons.Back, "Voltar", onBack)
         if (label != null) {
-            Spacer(Modifier.width(12.dp))
+            Spacer(Modifier.width(if (OndaShapes.flat) 4.dp else 12.dp))
             SectionLabel(label)
         }
         Spacer(Modifier.weight(1f))

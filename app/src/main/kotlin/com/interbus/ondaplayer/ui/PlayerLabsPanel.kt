@@ -56,11 +56,13 @@ fun PlayerLabsPanel(onOpenFull: () -> Unit, modifier: Modifier = Modifier) {
 
     Column(modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Row(Modifier.fillMaxWidth().padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text("ONDA LABS", style = PlayerType.Label.copy(color = PlayerInk.on(0.8f)), modifier = Modifier.weight(1f))
+            // Interface nova: título em frase normal. No Retrô, o rótulo de sempre.
+            if (PlayerInk.retro) Text("ONDA LABS", style = PlayerType.Label.copy(color = PlayerInk.on(0.8f)), modifier = Modifier.weight(1f))
+            else Text("Lume Labs", style = PlayerType.CardTitle, modifier = Modifier.weight(1f))
             Text(
                 "Abrir completo ›",
                 style = PlayerType.Button.copy(color = DarkColors.Accent, fontSize = PlayerType.Small.fontSize),
-                modifier = Modifier.clip(RoundedCornerShape(12.dp)).clickable(onClick = onOpenFull).padding(horizontal = 8.dp, vertical = 6.dp),
+                modifier = Modifier.clip(RoundedCornerShape(12.dp)).clickable(onClick = onOpenFull).padding(horizontal = 8.dp, vertical = if (PlayerInk.retro) 6.dp else 14.dp),
             )
         }
 
@@ -185,9 +187,10 @@ fun PlayerLabsPanel(onOpenFull: () -> Unit, modifier: Modifier = Modifier) {
 
 @Composable
 private fun LabBlock(index: Int, content: @Composable () -> Unit) {
+    val shape = if (PlayerInk.retro) RoundedCornerShape(20.dp) else OndaShapes.card
     Column(
-        Modifier.enter(index, distance = 26).fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(PlayerInk.veil(0.28f))
-            .border(1.dp, PlayerInk.on(0.14f), RoundedCornerShape(20.dp)).padding(horizontal = 16.dp, vertical = 12.dp),
+        Modifier.enter(index, distance = 26).fillMaxWidth().clip(shape).background(PlayerInk.veil(0.28f))
+            .then(if (PlayerInk.retro) Modifier.border(1.dp, PlayerInk.on(0.14f), shape) else Modifier).padding(horizontal = 16.dp, vertical = 12.dp),
     ) { content() }
 }
 
@@ -221,10 +224,11 @@ private fun LabSwitch(checked: Boolean, onChange: (Boolean) -> Unit) {
 
 @Composable
 private fun PillChip(text: String, selected: Boolean, onClick: () -> Unit) {
-    val bg by animateColorAsState(if (selected) DarkColors.Accent else Color.Transparent, label = "labChip")
+    val retro = PlayerInk.retro
+    val bg by animateColorAsState(if (selected) DarkColors.Accent else if (retro) Color.Transparent else PlayerInk.on(0.12f), label = "labChip")
     Box(
-        Modifier.height(34.dp).clip(RoundedCornerShape(50)).background(bg)
-            .border(1.dp, if (selected) Color.Transparent else PlayerInk.on(0.2f), RoundedCornerShape(50))
+        Modifier.height(if (retro) 34.dp else 44.dp).clip(OndaShapes.control).background(bg)
+            .then(if (retro) Modifier.border(1.dp, if (selected) Color.Transparent else PlayerInk.on(0.2f), OndaShapes.control) else Modifier)
             .clickable(role = Role.Tab, onClick = onClick).padding(horizontal = 14.dp),
         contentAlignment = Alignment.Center,
     ) {

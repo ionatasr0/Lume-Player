@@ -93,7 +93,7 @@ fun SettingsPageScreen(page: SettingsPageId) {
 // ───────────────────────── Peças das páginas ─────────────────────────
 
 @Composable
-private fun SettingsPageFrame(title: String, back: String = "Ajustes", intro: String? = null, content: @Composable ColumnScope.() -> Unit) {
+private fun SettingsPageFrame(title: String, back: String? = "Ajustes", intro: String? = null, content: @Composable ColumnScope.() -> Unit) {
     val nav = LocalNav.current
     Column(Modifier.fillMaxSize().statusBarsPadding().verticalScroll(rememberScrollState())) {
         BackHeader(back, nav.back)
@@ -165,7 +165,7 @@ private fun Note(text: String, modifier: Modifier = Modifier) {
 private fun Feedback(text: String?) {
     if (text == null) return
     Row(
-        Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 14.dp).clip(RoundedCornerShape(18.dp))
+        Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 14.dp).clip(newCorner(OndaShapes.card, 18.dp))
             .background(OndaColors.Accent.copy(alpha = 0.10f)).padding(horizontal = 16.dp, vertical = 12.dp),
     ) { Text(text, style = OndaType.Small.copy(color = OndaColors.Text)) }
 }
@@ -223,7 +223,7 @@ private fun FolderListRow(name: String, path: String, onRemove: () -> Unit) {
         }
         Icon(
             OndaIcons.Close, "Tirar $name",
-            Modifier.size(44.dp).clip(RoundedCornerShape(22.dp)).clickable(role = Role.Button, onClick = onRemove).padding(12.dp),
+            Modifier.size(44.dp).clip(newCorner(OndaShapes.control, 22.dp)).clickable(role = Role.Button, onClick = onRemove).padding(12.dp),
             tint = OndaColors.Muted,
         )
     }
@@ -266,9 +266,11 @@ private fun AppearancePage() {
                     linha.forEach { t ->
                         val on = cfg.theme == t
                         val (bg, card) = themeSwatch(t)
+                        val shape = newCorner(OndaShapes.card, 18.dp)
                         Column(
-                            Modifier.weight(1f).clip(RoundedCornerShape(18.dp)).background(OndaColors.Surface)
-                                .border(2.dp, if (on) OndaColors.Accent else OndaColors.Line, RoundedCornerShape(18.dp))
+                            Modifier.weight(1f).clip(shape).background(OndaColors.Surface)
+                                // Interface nova: só o tema escolhido tem contorno.
+                                .border(2.dp, if (on) OndaColors.Accent else if (OndaShapes.flat) Color.Transparent else OndaColors.Line, shape)
                                 .clickable(role = Role.RadioButton) { OndaSettings.updateAppearance { it.copy(theme = t) } }
                                 .padding(10.dp),
                         ) {
@@ -291,8 +293,8 @@ private fun AppearancePage() {
             com.interbus.ondaplayer.data.ACCENT_CHOICES.forEach { c ->
                 val on = cfg.accent == c
                 Box(
-                    Modifier.size(40.dp).clip(RoundedCornerShape(50)).background(Color(c))
-                        .border(if (on) 3.dp else 0.dp, if (on) OndaColors.Text else Color.Transparent, RoundedCornerShape(50))
+                    Modifier.size(40.dp).clip(OndaShapes.control).background(Color(c))
+                        .border(if (on) 3.dp else 0.dp, if (on) OndaColors.Text else Color.Transparent, OndaShapes.control)
                         .clickable(onClickLabel = "Cor de destaque", role = Role.RadioButton) { OndaSettings.updateAppearance { it.copy(accent = c) } },
                 )
             }
@@ -352,7 +354,7 @@ private fun AppearancePage() {
                 Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp)) {
                     Text("Seu nome", style = OndaType.Tiny)
                     Box(
-                        Modifier.fillMaxWidth().padding(top = 8.dp).height(48.dp).clip(RoundedCornerShape(14.dp))
+                        Modifier.fillMaxWidth().padding(top = 8.dp).height(48.dp).clip(newCorner(OndaShapes.control, 14.dp))
                             .background(OndaColors.Surface3).padding(horizontal = 14.dp),
                         contentAlignment = Alignment.CenterStart,
                     ) {
@@ -454,9 +456,9 @@ private fun AudioLabPage() {
     val nav = LocalNav.current
     val cfg by OndaSettings.playback.collectAsState()
     val labs by OndaSettings.labs.collectAsState()
-    SettingsPageFrame("Audio Lab", intro = "Equalizador, graves, fades e o motor de áudio ficam no Audio Lab. Dica: segure o logo do Início para abrir direto.") {
+    SettingsPageFrame(labsText("Audio Lab"), intro = labsText("Equalizador, graves, fades e o motor de áudio ficam no Audio Lab. Dica: segure o logo do Início para abrir direto.")) {
         PillButton(
-            "Abrir o Audio Lab", OndaIcons.Flask, { nav.open(Route.Labs) },
+            labsText("Abrir o Audio Lab"), OndaIcons.Flask, { nav.open(Route.Labs) },
             modifier = Modifier.padding(start = 20.dp, top = 20.dp),
             background = OndaColors.Accent, content = OndaColors.AccentInk,
         )
@@ -639,7 +641,8 @@ private fun VaultPage() {
     }
 
     SettingsPageFrame(
-        "Lume Vault", back = "Rede e privacidade",
+        // Na interface nova o Vault também abre pela tela principal: o voltar vai sem nome.
+        "Lume Vault", back = if (OndaShapes.flat) null else "Rede e privacidade",
         intro = "Pastas no Vault somem de todo o app (Início, Pastas, Álbuns, busca) até você abrir com a digital, o rosto ou o PIN do aparelho. Tranca de novo quando o app sai da tela.",
     ) {
         if (!secure) {
@@ -647,9 +650,10 @@ private fun VaultPage() {
             return@SettingsPageFrame
         }
         if (locked) {
+            val shape = newCorner(OndaShapes.card, 24.dp)
             Column(
-                Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 22.dp).clip(RoundedCornerShape(24.dp))
-                    .background(OndaColors.Surface).border(1.dp, OndaColors.Line, RoundedCornerShape(24.dp)).padding(20.dp),
+                Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 22.dp).clip(shape)
+                    .background(OndaColors.Surface).oldOutline(shape, keepOnLight = true).padding(20.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 Icon(OndaIcons.Lock, null, Modifier.size(36.dp), tint = OndaColors.AccentOnBg)
@@ -856,9 +860,10 @@ private fun AboutPage() {
     val output = remember { outputRate(context) }
 
     SettingsPageFrame("Sobre") {
+        val shape = newCorner(OndaShapes.card, 24.dp)
         Column(
-            Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 20.dp).clip(RoundedCornerShape(24.dp))
-                .background(OndaColors.Surface).border(1.dp, OndaColors.Line, RoundedCornerShape(24.dp)).padding(20.dp),
+            Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 20.dp).clip(shape)
+                .background(OndaColors.Surface).oldOutline(shape, keepOnLight = true).padding(20.dp),
         ) {
             LogoMark()
             Text("Lume", style = OndaType.CardTitle, modifier = Modifier.padding(top = 14.dp))
@@ -869,7 +874,7 @@ private fun AboutPage() {
         SettingsGroup {
             news.forEachIndexed { i, n ->
                 if (i > 0) RowDivider()
-                Text(n, style = OndaType.Small.copy(color = OndaColors.Text), modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp))
+                Text(labsText(n), style = OndaType.Small.copy(color = OndaColors.Text), modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp))
             }
         }
 
@@ -887,7 +892,7 @@ private fun AboutPage() {
                 }
                 Column(Modifier.weight(1f).padding(start = 12.dp)) {
                     Text("Desenvolvido por JoojDevs", style = OndaType.Body)
-                    Text("Design, motor de áudio e Audio Lab", style = OndaType.Tiny)
+                    Text(labsText("Design, motor de áudio e Audio Lab"), style = OndaType.Tiny)
                 }
             }
         }

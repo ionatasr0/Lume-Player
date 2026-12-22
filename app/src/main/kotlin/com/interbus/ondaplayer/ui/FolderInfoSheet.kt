@@ -7,7 +7,6 @@ import android.os.StatFs
 import android.provider.MediaStore
 import android.widget.Toast
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -113,15 +112,15 @@ fun FolderInfoSheet(folder: Folder, onDismiss: () -> Unit) {
     val newest = tracks.maxOfOrNull { it.dateAdded } ?: 0L
     val starred = folder.path in user.favoriteFolders
 
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheet, containerColor = OndaColors.Bg) {
+    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheet, shape = if (OndaShapes.flat) RoundedCornerShape(topStart = 14.dp, topEnd = 14.dp) else androidx.compose.material3.BottomSheetDefaults.ExpandedShape, containerColor = OndaColors.Bg) {
         Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 24.dp).navigationBarsPadding()) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Box(
-                    Modifier.size(64.dp).clip(RoundedCornerShape(18.dp)).background(OndaColors.Accent),
+                    Modifier.size(64.dp).clip(newCorner(OndaShapes.card, 18.dp)).background(if (retro) OndaColors.Accent else OndaColors.Surface2),
                     contentAlignment = Alignment.Center,
-                ) { Icon(OndaIcons.Folder, null, Modifier.size(30.dp), tint = OndaColors.AccentInk) }
+                ) { Icon(OndaIcons.Folder, null, Modifier.size(30.dp), tint = if (retro) OndaColors.AccentInk else OndaColors.Soft) }
                 Column(Modifier.weight(1f).padding(start = 16.dp)) {
-                    Text("DETALHES DA PASTA", style = OndaType.Tiny.copy(color = OndaColors.Soft, fontWeight = FontWeight.Bold))
+                    Text(if (retro) "DETALHES DA PASTA" else "Detalhes da pasta", style = OndaType.Tiny.copy(color = OndaColors.Soft, fontWeight = if (retro) FontWeight.Bold else FontWeight.Normal))
                     Text(folder.name, style = OndaType.Title.copy(fontSize = 24.sp, color = OndaColors.Text), maxLines = 2, overflow = TextOverflow.Ellipsis)
                     Text(humanPlace(folder.path), style = OndaType.Small.copy(color = OndaColors.Soft), maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
@@ -130,7 +129,7 @@ fun FolderInfoSheet(folder: Folder, onDismiss: () -> Unit) {
 
             // Caminho completo, com botão de copiar.
             Row(
-                Modifier.padding(top = 18.dp).fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(OndaColors.Surface2)
+                Modifier.padding(top = 18.dp).fillMaxWidth().clip(newCorner(OndaShapes.control, 16.dp)).background(OndaColors.Surface2)
                     .padding(start = 14.dp, end = 6.dp, top = 6.dp, bottom = 6.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -147,9 +146,9 @@ fun FolderInfoSheet(folder: Folder, onDismiss: () -> Unit) {
 
             // Cartão do armazenamento: quanto a pasta ocupa e a barra do disco.
             Column(
-                Modifier.padding(top = 14.dp).fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(cardBg).padding(20.dp),
+                Modifier.padding(top = 14.dp).fillMaxWidth().clip(newCorner(OndaShapes.card, 24.dp)).background(cardBg).padding(20.dp),
             ) {
-                Text("OCUPANDO", style = OndaType.Tiny.copy(color = cardAccent, fontWeight = FontWeight.Bold))
+                Text(if (retro) "OCUPANDO" else "Ocupando", style = OndaType.Tiny.copy(color = if (retro) cardAccent else cardSoft, fontWeight = if (retro) FontWeight.Bold else FontWeight.Normal))
                 Row(verticalAlignment = Alignment.Bottom) {
                     Text(disk?.let { bytes(it.folderBytes) } ?: "…", style = OndaType.Hero.copy(fontSize = 40.sp, lineHeight = 44.sp, color = cardText))
                     val d = disk
@@ -200,11 +199,12 @@ fun FolderInfoSheet(folder: Folder, onDismiss: () -> Unit) {
             Text("Qualidade", style = OndaType.Small.copy(color = OndaColors.Soft), modifier = Modifier.padding(top = 18.dp, bottom = 8.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 formats.take(4).forEach { (f, n) ->
+                    val hot = retro && f == "FLAC"
                     Text(
                         "$f · $n",
-                        style = OndaType.Button.copy(fontSize = 13.sp, color = if (f == "FLAC") OndaColors.AccentInk else OndaColors.Text),
-                        modifier = Modifier.clip(RoundedCornerShape(50)).background(if (f == "FLAC") OndaColors.Accent else OndaColors.Surface2)
-                            .border(1.dp, OndaColors.Line, RoundedCornerShape(50)).padding(horizontal = 12.dp, vertical = 7.dp),
+                        style = OndaType.Button.copy(fontSize = 13.sp, color = if (hot) OndaColors.AccentInk else OndaColors.Text),
+                        modifier = Modifier.clip(OndaShapes.control).background(if (hot) OndaColors.Accent else OndaColors.Surface2)
+                            .oldOutline(OndaShapes.control).padding(horizontal = 12.dp, vertical = 7.dp),
                     )
                 }
             }
@@ -250,9 +250,10 @@ private fun Legend(color: Color, label: String, text: Color) {
 
 @Composable
 private fun StatTile(label: String, value: String, modifier: Modifier) {
+    val shape = newCorner(OndaShapes.control, 18.dp)
     Column(
-        modifier.fillMaxHeight().clip(RoundedCornerShape(18.dp)).background(OndaColors.Surface2)
-            .border(1.dp, OndaColors.Line, RoundedCornerShape(18.dp)).padding(horizontal = 14.dp, vertical = 12.dp),
+        modifier.fillMaxHeight().clip(shape).background(OndaColors.Surface2)
+            .oldOutline(shape).padding(horizontal = 14.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.SpaceBetween,
     ) {
         Text(label, style = OndaType.Tiny.copy(color = OndaColors.Soft))
