@@ -272,6 +272,7 @@ object OndaSettings {
             homeSort = HomeSort.fromKey(prefs.getString("look_home_sort", null)),
             homeSortDesc = prefs.getBoolean("look_home_desc", true),
             seekStyle = SeekStyle.fromKey(prefs.getString("look_seek", null)),
+            headphoneBrand = prefs.getBoolean("look_headphone_brand", false),
             collectionCols = prefs.getInt("look_cols_collection", 1).coerceIn(1, 4),
         )
         _playback.value = PlaybackConfig(
@@ -384,6 +385,7 @@ object OndaSettings {
             .putString("look_home_sort", next.homeSort.key)
             .putBoolean("look_home_desc", next.homeSortDesc)
             .putString("look_seek", next.seekStyle.key)
+            .putBoolean("look_headphone_brand", next.headphoneBrand)
             .putInt("look_cols_collection", next.collectionCols)
             .apply()
     }

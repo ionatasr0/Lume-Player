@@ -37,6 +37,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
@@ -164,9 +165,10 @@ fun Modifier.longPressDragSource(
     val cancel by rememberUpdatedState(onCancel)
     val hold by rememberUpdatedState(onHold)
     val haptics = LocalHapticFeedback.current
-    var coords by remember { mutableStateOf<LayoutCoordinates?>(null) }
+    // Guardado fora do estado do Compose: isto muda a cada quadro da rolagem e ninguém redesenha por causa dele.
+    val coords = remember { arrayOfNulls<LayoutCoordinates>(1) }
     this
-        .onGloballyPositioned { coords = it }
+        .onPlaced { coords[0] = it }
         .pointerInput(key, square) {
             var moved = 0f
             var started = false
@@ -182,7 +184,7 @@ fun Modifier.longPressDragSource(
                 onDrag = { change, amount ->
                     change.consume()
                     moved += amount.getDistance()
-                    val c = coords
+                    val c = coords[0]
                     if (c != null && c.isAttached) {
                         val root = c.localToRoot(change.position)
                         if (!started && moved > slop) {

@@ -246,6 +246,13 @@ fun OndaApp(onRequestPermission: () -> Unit) {
         }
     }
 
+    // Com o app parado há alguns segundos, prepara em disco as miniaturas que ainda faltam.
+    androidx.compose.runtime.LaunchedEffect(readyLib) {
+        val lib = readyLib ?: return@LaunchedEffect
+        kotlinx.coroutines.delay(4000)
+        if (!OndaLook.light) ArtCache.warm(appContext, lib.tracks.map { it.id })
+    }
+
     // Capa grande e fundo desfocado da música atual já prontos: o player abre com tudo no lugar.
     val nowArt = Playback.now?.let { it.albumId to (it.id ?: 0L) }
     androidx.compose.runtime.LaunchedEffect(nowArt, OndaLook.blur) {

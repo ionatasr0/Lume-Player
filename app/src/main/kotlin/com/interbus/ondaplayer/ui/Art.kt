@@ -22,6 +22,12 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.animation.core.Animatable
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.key
@@ -67,6 +73,14 @@ object ArtCache {
     private val cache = object : LruCache<String, ImageBitmap>(96 * 1024 * 1024) {
         override fun sizeOf(key: String, value: ImageBitmap): Int = value.asAndroidBitmap().allocationByteCount
     }
+    /**
+     * Capas grandes (até 4 MB cada) num cache só delas: a do player, a vizinha e pouca coisa mais.
+     * Antes elas dividiam espaço com as miniaturas e cada troca de música expulsava umas dez da lista.
+     */
+    private val largeCache = object : LruCache<String, ImageBitmap>(20 * 1024 * 1024) {
+        override fun sizeOf(key: String, value: ImageBitmap): Int = value.asAndroidBitmap().allocationByteCount
+    }
+    private fun cacheFor(key: String) = if (key.endsWith(":true")) largeCache else cache
     private val missing = LruCache<String, Long>(512)
     private val loadLocks = Array(64) { Mutex() }
 
@@ -88,7 +102,11 @@ object ArtCache {
         "local:${if (trackId > 0) "track:$trackId" else "album:$albumId"}:$large"
 
     fun peek(albumId: Long, large: Boolean, trackId: Long = 0L): ImageBitmap? =
-        cache.get(key(albumId, trackId, large))
+        key(albumId, trackId, large).let { cacheFor(it).get(it) }
+
+    fun peekMosaic(trackIds: List<Long>, large: Boolean): ImageBitmap? = mosaicKey(trackIds, large).let { cacheFor(it).get(it) }
+
+    private fun mosaicKey(trackIds: List<Long>, large: Boolean) = "mosaic:${trackIds.take(24).joinToString(",")}:$large"
 
     /**
      * Muda quando capas são esquecidas (limpar cache, capa editada): as capas na tela leem de novo
@@ -99,7 +117,9 @@ object ArtCache {
 
     /** App fora da tela: fica só com as capas usadas por último. */
     fun trim() = synchronized(cacheLock) {
-        cache.trimToSize(24 * 1024 * 1024)
+        // Umas 250 miniaturas: voltar ao app não pode recarregar a tela inteira.
+        cache.trimToSize(48 * 1024 * 1024)
+        largeCache.trimToSize(5 * 1024 * 1024)
         folderBitmaps.evictAll()
     }
 
@@ -108,6 +128,7 @@ object ArtCache {
         synchronized(cacheLock) {
             generation++
             cache.evictAll()
+            largeCache.evictAll()
             missing.evictAll()
             folderPicks.evictAll()
             folderBitmaps.evictAll()
@@ -125,10 +146,10 @@ object ArtCache {
         synchronized(cacheLock) {
             generation++
             val id = trackId.toString()
-            cache.snapshot().keys.filter { k ->
+            for (c in listOf(cache, largeCache)) c.snapshot().keys.filter { k ->
                 k.startsWith("local:track:$id:") || k.startsWith("blur:$id:") ||
                     (k.startsWith("mosaic:") && k.removePrefix("mosaic:").substringBeforeLast(':').split(',').contains(id))
-            }.forEach { cache.remove(it) }
+            }.forEach { c.remove(it) }
             missing.snapshot().keys.filter { it.startsWith("local:track:$id:") }.forEach { missing.remove(it) }
             folderPicks.evictAll()
             folderBitmaps.evictAll()
@@ -150,12 +171,12 @@ object ArtCache {
     private val folderLocks = Array(16) { Any() }
 
     /** Memória usada pelas capas, em bytes. */
-    fun sizeBytes(): Int = cache.size()
+    fun sizeBytes(): Int = cache.size() + largeCache.size()
 
     suspend fun load(context: Context, albumId: Long, trackId: Long, large: Boolean): ImageBitmap? {
         if (albumId <= 0 && trackId <= 0) return null
         val cacheKey = key(albumId, trackId, large)
-        val px = if (large) 1024 else 320
+        val px = if (large) 1024 else THUMB_PX
         DiskThumbs.attach(context)
         // Só as miniaturas vão para o disco; a capa grande do player é uma por vez e se decodifica na hora.
         return loadArt(cacheKey, "$cacheKey:$trackId", cacheKey, retryAfterMs = 60_000) {
@@ -170,10 +191,11 @@ object ArtCache {
         retryAfterMs: Long,
         decode: () -> Bitmap?,
     ): ImageBitmap? {
-        cache.get(cacheKey)?.let { return it }
+        val store = cacheFor(cacheKey)
+        store.get(cacheKey)?.let { return it }
         val lock = loadLocks[(lockKey.hashCode() and Int.MAX_VALUE) % loadLocks.size]
         return lock.withLock {
-            cache.get(cacheKey)?.let { return@withLock it }
+            store.get(cacheKey)?.let { return@withLock it }
             if ((missing.get(failureKey) ?: 0L) > SystemClock.elapsedRealtime()) return@withLock null
             val started = synchronized(cacheLock) { generation }
             // O cache recebe o resultado antes de voltarmos à tela, inclusive se o item saiu da lista.
@@ -181,7 +203,7 @@ object ArtCache {
                 val image = decode()?.asImageBitmap()
                 synchronized(cacheLock) {
                     if (started == generation) {
-                        if (image != null) cache.put(cacheKey, image)
+                        if (image != null) store.put(cacheKey, image)
                         else missing.put(failureKey, SystemClock.elapsedRealtime() + retryAfterMs)
                     }
                 }
@@ -203,8 +225,45 @@ object ArtCache {
         // Já extraída antes? Ler uma miniatura pequena do disco é bem mais barato que abrir o áudio.
         if (useDisk) DiskThumbs.read(trackId, px)?.let { return it }
         val art = decodeFromSource(context, trackId, px) ?: return null
-        if (useDisk) DiskThumbs.write(trackId, px, art)
-        return art
+        if (!useDisk) return art
+        DiskThumbs.write(trackId, px, art)
+        // Igual à que volta do disco: metade da memória e metade do envio para a GPU.
+        return art.copy(Bitmap.Config.RGB_565, false)?.also { it.prepareToDraw() } ?: art
+    }
+
+    /** Uma thread só, na prioridade mais baixa: prepara capas enquanto o aparelho está folgado. */
+    private val warmIo = Executors.newSingleThreadExecutor { task ->
+        Thread({
+            Process.setThreadPriority(Process.THREAD_PRIORITY_LOWEST)
+            task.run()
+        }, "onda-capas-preparo").apply { isDaemon = true }
+    }.asCoroutineDispatcher()
+
+    /**
+     * Deixa em disco a miniatura de cada faixa que ainda não tem. Abrir o áudio para tirar a capa é a
+     * parte cara, e fazer isso no meio da rolagem travava a lista. Roda uma vez por faixa.
+     */
+    suspend fun warm(context: Context, trackIds: List<Long>) = withContext(warmIo) {
+        DiskThumbs.attach(context)
+        for (id in trackIds) {
+            if (DiskThumbs.known(id, THUMB_PX)) continue
+            val started = synchronized(cacheLock) { generation }
+            val art = decodeFromSource(context, id, THUMB_PX)
+            // Limparam o cache ou trocaram uma capa no meio: esta pode ser a antiga.
+            if (started != synchronized(cacheLock) { generation }) continue
+            if (art != null) DiskThumbs.write(id, THUMB_PX, art) else DiskThumbs.markEmpty(id, THUMB_PX)
+            kotlinx.coroutines.delay(15)
+        }
+    }
+
+    private const val THUMB_PX = 320
+
+    /** Foto escolhida para uma playlist, reduzida e guardada: antes era lida inteira a cada aparição. */
+    suspend fun file(path: String): ImageBitmap? = withContext(imageIo) {
+        val f = File(path)
+        val cacheKey = "file:$path:${f.lastModified()}:true"
+        largeCache.get(cacheKey) ?: runCatching { decodeSampledFile(f, 640)?.asImageBitmap() }.getOrNull()
+            ?.also { largeCache.put(cacheKey, it) }
     }
 
     /** Capa da faixa direto da fonte: tag embutida, imagem da pasta ou o sistema. */
@@ -267,8 +326,8 @@ object ArtCache {
      * Com menos de quatro, devolve a primeira capa encontrada.
      */
     suspend fun mosaic(context: Context, trackIds: List<Long>, large: Boolean): ImageBitmap? {
-        val cacheKey = "mosaic:${trackIds.take(24).joinToString(",")}:$large"
-        cache.get(cacheKey)?.let { return it }
+        val cacheKey = mosaicKey(trackIds, large)
+        cacheFor(cacheKey).get(cacheKey)?.let { return it }
         val started = synchronized(cacheLock) { generation }
         val covers = ArrayList<Bitmap>(4)
         for (id in trackIds.take(24)) {
@@ -294,7 +353,7 @@ object ArtCache {
                 canvas.drawBitmap(b, Rect(x, y, x + side, y + side), Rect(left, top, left + half, top + half), paint)
             }
             out.asImageBitmap().also { image ->
-                synchronized(cacheLock) { if (started == generation) cache.put(cacheKey, image) }
+                synchronized(cacheLock) { if (started == generation) cacheFor(cacheKey).put(cacheKey, image) }
             }
         }
     }
@@ -441,6 +500,18 @@ private object DiskThumbs {
         return bitmap
     }
 
+    /** Já tem miniatura, ou já se sabe que a faixa não tem capa. */
+    fun known(trackId: Long, px: Int): Boolean {
+        val dir = root ?: return true
+        return File(dir, "t$trackId-$px").isFile || File(dir, "t$trackId-$px.vazia").isFile
+    }
+
+    /** Só o preparo em segundo plano olha esta marca; a lista continua procurando a capa normalmente. */
+    fun markEmpty(trackId: Long, px: Int) {
+        val dir = root ?: return
+        runCatching { dir.mkdirs(); File(dir, "t$trackId-$px.vazia").createNewFile() }
+    }
+
     fun write(trackId: Long, px: Int, bitmap: Bitmap) {
         val dir = root ?: return
         runCatching {
@@ -480,9 +551,10 @@ private object DiskThumbs {
 fun rememberArt(albumId: Long, trackId: Long = 0L, large: Boolean = false): ImageBitmap? {
     val context = LocalContext.current
     return key(albumId, trackId, large, ArtCache.version) {
-        produceState(ArtCache.peek(albumId, large, trackId)) {
-            if (value == null) value = ArtCache.load(context, albumId, trackId, large)
-        }.value
+        val art = remember { mutableStateOf(ArtCache.peek(albumId, large, trackId)) }
+        // Capa em cache não abre corrotina nenhuma.
+        if (art.value == null) LaunchedEffect(Unit) { art.value = ArtCache.load(context, albumId, trackId, large) }
+        art.value
     }
 }
 
@@ -490,9 +562,12 @@ fun rememberArt(albumId: Long, trackId: Long = 0L, large: Boolean = false): Imag
 private fun rememberMosaic(trackIds: List<Long>, large: Boolean): ImageBitmap? {
     val context = LocalContext.current
     return key(trackIds, large, ArtCache.version) {
-        produceState<ImageBitmap?>(null) {
-            if (trackIds.isNotEmpty()) value = ArtCache.mosaic(context, trackIds, large)
-        }.value
+        val art = remember { mutableStateOf(if (trackIds.isEmpty()) null else ArtCache.peekMosaic(trackIds, large)) }
+        if (art.value == null && trackIds.isNotEmpty()) LaunchedEffect(Unit) {
+            // Comparar as capas entre si não pode ser na thread da interface.
+            art.value = withContext(kotlinx.coroutines.Dispatchers.Default) { ArtCache.mosaic(context, trackIds, large) }
+        }
+        art.value
     }
 }
 
@@ -507,13 +582,11 @@ private val palettes = listOf(
     listOf(Color(0xFF2A2420), Color(0xFFE8D9BC)),
 )
 
-fun placeholderBrush(seed: Long): Brush {
-    val (dark, light) = palettes[abs(seed % palettes.size).toInt()]
-    return Brush.radialGradient(listOf(light.copy(alpha = 0.9f), dark), radius = 600f)
+private val placeholderBrushes = palettes.map { (dark, light) ->
+    Brush.radialGradient(listOf(light.copy(alpha = 0.9f), dark), radius = 600f)
 }
 
-@Composable
-private fun rememberPlaceholder(seed: Long): Brush = remember(seed) { placeholderBrush(seed) }
+fun placeholderBrush(seed: Long): Brush = placeholderBrushes[abs(seed % placeholderBrushes.size).toInt()]
 
 /**
  * Capa quadrada (ou o placeholder com nota musical). Com [fit], a imagem aparece inteira, sem
@@ -523,20 +596,23 @@ private fun rememberPlaceholder(seed: Long): Brush = remember(seed) { placeholde
 @Composable
 fun rememberFileBitmap(path: String?): ImageBitmap? {
     val state = produceState<ImageBitmap?>(null, path) {
-        value = if (path == null) null else withContext(kotlinx.coroutines.Dispatchers.IO) {
-            runCatching { BitmapFactory.decodeFile(path)?.asImageBitmap() }.getOrNull()
-        }
+        value = if (path == null) null else ArtCache.file(path)
     }
     return state.value
 }
 
 @Composable
 fun Cover(albumId: Long, modifier: Modifier, shape: Shape, trackId: Long = 0L, large: Boolean = false, fit: Boolean = false, mosaic: List<Long> = emptyList(), file: String? = null) {
+    // Capa comum de lista e grade: o caminho leve, um nó só.
+    if (file == null && mosaic.isEmpty() && !fit) {
+        PlainCover(albumId, trackId, large, modifier, shape)
+        return
+    }
     val fileArt = rememberFileBitmap(file)
     val art = fileArt ?: if (mosaic.isEmpty()) rememberArt(albumId, trackId, large) else rememberMosaic(mosaic, large)
     // Capa que chega depois aparece com fade; a que já estava em cache entra direto.
     val shown by animateFloatAsState(if (art != null) 1f else 0f, tween(380), label = "coverIn")
-    val bg = if (fit && art != null) Modifier else Modifier.background(rememberPlaceholder(albumId))
+    val bg = if (fit && art != null) Modifier else Modifier.background(placeholderBrush(albumId))
     Box(modifier.clip(shape).then(bg), contentAlignment = Alignment.Center) {
         if (art != null) {
             Image(art, null, Modifier.fillMaxSize().graphicsLayer {
@@ -545,6 +621,56 @@ fun Cover(albumId: Long, modifier: Modifier, shape: Shape, trackId: Long = 0L, l
             }, contentScale = if (fit) ContentScale.Fit else ContentScale.Crop, filterQuality = FilterQuality.Medium)
         } else {
             Icon(OndaIcons.Note, null, Modifier.size(28.dp), tint = Color.White.copy(alpha = 0.55f))
+        }
+    }
+}
+
+/**
+ * A capa das listas e grades. Tudo é pintado num nó só e lido no desenho: quando a imagem chega (ou
+ * faz o fade) o Compose só redesenha, sem recompor nem medir a célula. Em cache, não abre corrotina.
+ */
+@Composable
+private fun PlainCover(albumId: Long, trackId: Long, large: Boolean, modifier: Modifier, shape: Shape) {
+    val context = LocalContext.current
+    key(albumId, trackId, large, ArtCache.version) {
+        val art = remember { mutableStateOf(ArtCache.peek(albumId, large, trackId)) }
+        val cached = remember { art.value != null }
+        val shown = remember { Animatable(if (cached) 1f else 0f) }
+        var empty by remember { mutableStateOf(false) }
+        if (!cached) LaunchedEffect(Unit) {
+            // Rolagem rápida: a capa que só passou pela tela nem chega a ser lida.
+            if (!large) kotlinx.coroutines.delay(48)
+            val loaded = ArtCache.load(context, albumId, trackId, large)
+            if (loaded == null) empty = true
+            else {
+                art.value = loaded
+                shown.animateTo(1f, tween(220))
+            }
+        }
+        val back = placeholderBrush(albumId)
+        Box(
+            modifier.clip(shape).drawBehind {
+                val image = art.value
+                val a = shown.value
+                if (image == null || a < 1f) drawRect(back)
+                if (image != null && size.width > 0f && size.height > 0f) {
+                    // Recorte central, como ContentScale.Crop.
+                    val k = maxOf(size.width / image.width, size.height / image.height)
+                    val w = (size.width / k).toInt().coerceIn(1, image.width)
+                    val h = (size.height / k).toInt().coerceIn(1, image.height)
+                    drawImage(
+                        image,
+                        srcOffset = IntOffset((image.width - w) / 2, (image.height - h) / 2),
+                        srcSize = IntSize(w, h),
+                        dstSize = IntSize(kotlin.math.ceil(size.width).toInt(), kotlin.math.ceil(size.height).toInt()),
+                        alpha = a,
+                        filterQuality = FilterQuality.Medium,
+                    )
+                }
+            },
+            contentAlignment = Alignment.Center,
+        ) {
+            if (empty) Icon(OndaIcons.Note, null, Modifier.size(28.dp), tint = Color.White.copy(alpha = 0.55f))
         }
     }
 }
@@ -584,7 +710,7 @@ fun BlurredBackdrop(albumId: Long, trackId: Long, modifier: Modifier = Modifier,
         }.value
     }
     val shown by animateFloatAsState(if (art != null) 1f else 0f, tween(700), label = "backdropIn")
-    Box(modifier.clipToBounds().background(rememberPlaceholder(albumId))) {
+    Box(modifier.clipToBounds().background(placeholderBrush(albumId))) {
         if (art != null) {
             if (!light) {
                 Image(
@@ -630,7 +756,7 @@ fun FadingCover(albumId: Long, trackId: Long, modifier: Modifier, fadeFrom: Floa
                     drawRect(fade, blendMode = BlendMode.DstIn)
                 }
             }
-            .background(rememberPlaceholder(albumId)),
+            .background(placeholderBrush(albumId)),
         contentAlignment = Alignment.Center,
     ) {
         if (art != null) {

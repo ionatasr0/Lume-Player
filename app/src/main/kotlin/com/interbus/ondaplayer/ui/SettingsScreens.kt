@@ -74,6 +74,7 @@ private fun page(id: SettingsPageId) = Route.SettingsPage(id)
 
 private val searchIndex: List<SettingsEntry> = listOf(
     SettingsEntry("Tema", "Aparência", page(SettingsPageId.Appearance), "cor preto amoled claro retrô destaque escuro"),
+    SettingsEntry("Mostrar a marca do fone", "Aparência", page(SettingsPageId.Appearance), "nome fone bluetooth huawei player"),
     SettingsEntry("Blur da capa", "Aparência", page(SettingsPageId.Appearance), "desfoque fundo"),
     SettingsEntry("Animação de entrada", "Aparência", page(SettingsPageId.Appearance), "cascata movimento"),
     SettingsEntry("Início simples", "Aparência", page(SettingsPageId.Appearance), "favoritos favorita tela inicial"),

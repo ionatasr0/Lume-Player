@@ -120,6 +120,8 @@ data class AppearanceConfig(
     val collectionCols: Int = 1,
     /** Barra de tempo do player. A simples é o padrão (a antiga, que o pessoal preferia). */
     val seekStyle: SeekStyle = SeekStyle.Simples,
+    /** Mostra a marca do fone no player ("HUAWEI FreeBuds…"); desligado, só o modelo. */
+    val headphoneBrand: Boolean = false,
 ) {
     fun colsFor(v: HomeView): Int = when (v) {
         HomeView.Albuns -> albumCols

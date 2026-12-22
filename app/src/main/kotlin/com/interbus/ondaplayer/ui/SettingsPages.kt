@@ -322,6 +322,13 @@ private fun AppearancePage() {
             else "Ondinha: barrinhas com a forma da própria música, pintadas com a cor de destaque conforme ela toca. Na primeira vez a música é lida em segundo plano; depois a forma fica guardada.",
         )
 
+        GroupLabel("Fone no player")
+        SettingsGroup {
+            SwitchRow("Mostrar a marca do fone", "Ex.: HUAWEI FreeBuds em vez de FreeBuds. Com nome comprido, o arquivo aparece resumido: FLAC 16/44,1", cfg.headphoneBrand) { v ->
+                OndaSettings.updateAppearance { it.copy(headphoneBrand = v) }
+            }
+        }
+
         GroupLabel("Blur da capa")
         ChoiceChips(BlurLevel.entries, cfg.blur, { it.label }) { b -> OndaSettings.updateAppearance { it.copy(blur = b) } }
         Note("Fundo desfocado do player, da fila e dos álbuns. No modo leve o desfoque fica mais simples.")

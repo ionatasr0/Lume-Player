@@ -148,6 +148,10 @@ internal data class SoundFile(
             numbers ?: when (lossless) { true -> "sem perdas"; false -> "com compressão"; null -> null },
         ).joinToString(", ")
 
+    /** Versão curta, para quando o nome do fone é comprido: "FLAC 16/44,1". */
+    val shortLine: String
+        get() = if (lossless != false && bits > 0 && rate > 0 && numbers != null) "$label $bits/${khzText(rate).removeSuffix(" kHz")}" else line
+
     /** O motor entrega em 16 bits ou float: até 24 bits inteiros (ou 32 em float) passam sem arredondar. */
     val exact: Boolean
         get() = lossless == true && codec != null && (bits in 1..24 || (codec == "WAV float" && bits == 32))

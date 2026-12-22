@@ -16,6 +16,16 @@ Referência inicial desta documentação: revisão `c805d1d` da `main`, com vers
 - Lume Labs numa tela só, pastas separadas por local (memória interna e cartão SD) e Ajustes em três grupos: Som, Visual e App.
 - Cantos mais discretos e menos contornos no Preto e no Claro. O Retrô saiu da lista de temas até ser adaptado; quem usava fica no Preto.
 
+### Capas mais leves na rolagem
+
+- Cada capa da lista é um desenho só, sem remontar a célula quando a imagem chega. As que só passam correndo pela tela nem são lidas.
+- As capas que faltam são preparadas em segundo plano, uma vez por faixa, em vez de no meio da rolagem.
+- As capas grandes do player têm um cache próprio e não expulsam mais as miniaturas. Ao voltar para o app, as da tela continuam prontas.
+
+### Fone no player
+
+- Ajustes › Aparência › Mostrar a marca do fone: "HUAWEI FreeBuds" em vez de só "FreeBuds".
+
 ### Animações mais leves e abertura mais segura
 
 - A abertura não depende mais de o sistema entregar o ícone do splash: sem ícone, o app entra direto.

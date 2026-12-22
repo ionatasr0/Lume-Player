@@ -690,6 +690,10 @@ private fun SoundLine(track: Track, onOpen: () -> Unit, modifier: Modifier = Mod
     val route by OutputRoute.route.collectAsState()
     val bitPerfect by OutputRoute.bitPerfectActive.collectAsState()
     val file = rememberSoundFile(track)
+    // Com a marca na frente o nome pode não caber: o arquivo encurta para dar lugar a ele.
+    val brand = OndaSettings.appearance.collectAsState().value.headphoneBrand
+    val name = if (brand) route.title else route.shortTitle
+    val fileText = if (brand && name != route.shortTitle) file.shortLine else file.line
     val style = PlayerType.Tiny.copy(color = Warm, fontWeight = FontWeight.Medium)
     Box(modifier.fillMaxWidth().height(44.dp), contentAlignment = Alignment.Center) {
         Row(
@@ -699,11 +703,11 @@ private fun SoundLine(track: Track, onOpen: () -> Unit, modifier: Modifier = Mod
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Icon(route.icon, null, Modifier.size(16.dp), tint = Warm)
-            Text(route.shortTitle, style = style, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = 7.dp).weight(1f, fill = false))
+            Text(name, style = style, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = 7.dp).weight(1f, fill = false))
             Box(Modifier.padding(horizontal = 12.dp).size(1.dp, 12.dp).background(PlayerInk.on(0.3f)))
             Icon(SoundIcons.File, null, Modifier.size(16.dp), tint = if (bitPerfect) DarkColors.Accent else Warm)
             if (bitPerfect) Text("Bit perfect", style = style.copy(color = DarkColors.Accent), maxLines = 1, softWrap = false, modifier = Modifier.padding(start = 7.dp))
-            Text(file.line, style = style, maxLines = 1, softWrap = false, modifier = Modifier.padding(start = 7.dp))
+            Text(fileText, style = style, maxLines = 1, softWrap = false, modifier = Modifier.padding(start = 7.dp))
         }
     }
 }
