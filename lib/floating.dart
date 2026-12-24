@@ -22,7 +22,7 @@ class FloatingApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => MaterialApp(
-        title: 'Lume Mini',
+        title: 'Lume Player',
         debugShowCheckedModeBanner: false,
         color: Colors.transparent,
         theme: ThemeData(brightness: Brightness.dark, fontFamily: 'Inter', splashFactory: InkRipple.splashFactory),

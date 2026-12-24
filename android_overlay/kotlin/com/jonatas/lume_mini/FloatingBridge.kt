@@ -1,9 +1,9 @@
 package com.jonatas.lume_mini
 
-import com.interbus.ondaplayer.engine.OndaEngine
-import com.interbus.ondaplayer.playback.Guest
-import com.interbus.ondaplayer.playback.OndaPlayer
-import com.interbus.ondaplayer.playback.OutputRoute
+import com.jonatas.lume.engine.LumeEngine
+import com.jonatas.lume.playback.Guest
+import com.jonatas.lume.playback.LumePlayer
+import com.jonatas.lume.playback.OutputRoute
 import io.flutter.plugin.common.BinaryMessenger
 import io.flutter.plugin.common.EventChannel
 import io.flutter.plugin.common.MethodCall
@@ -15,7 +15,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
 
 /** O player visto pela janelinha: uma faixa só, na mesma língua da [PlayerBridge]. */
-class FloatingBridge(messenger: BinaryMessenger) : MethodChannel.MethodCallHandler, EventChannel.StreamHandler, OndaPlayer.Listener {
+class FloatingBridge(messenger: BinaryMessenger) : MethodChannel.MethodCallHandler, EventChannel.StreamHandler, LumePlayer.Listener {
     private val commands = MethodChannel(messenger, "lume/player").also { it.setMethodCallHandler(this) }
     private val events = EventChannel(messenger, "lume/player/state").also { it.setStreamHandler(this) }
     private var sink: EventChannel.EventSink? = null
@@ -29,7 +29,7 @@ class FloatingBridge(messenger: BinaryMessenger) : MethodChannel.MethodCallHandl
 
     override fun onListen(arguments: Any?, sink: EventChannel.EventSink) {
         this.sink = sink
-        OndaPlayer.addListener(this)
+        LumePlayer.addListener(this)
         onPlayerChanged(timelineChanged = true, discontinuity = false)
         watching?.cancel()
         watching = CoroutineScope(Dispatchers.Main.immediate).launch {
@@ -41,13 +41,13 @@ class FloatingBridge(messenger: BinaryMessenger) : MethodChannel.MethodCallHandl
 
     override fun onCancel(arguments: Any?) {
         watching?.cancel()
-        OndaPlayer.removeListener(this)
+        LumePlayer.removeListener(this)
         sink = null
     }
 
     override fun onPlayerChanged(timelineChanged: Boolean, discontinuity: Boolean) {
         val out = sink ?: return
-        val item = OndaPlayer.current
+        val item = LumePlayer.current
         if (!Guest.active || item == null) return
         out.success(
             mapOf(
@@ -58,22 +58,22 @@ class FloatingBridge(messenger: BinaryMessenger) : MethodChannel.MethodCallHandl
                         "durationMs" to item.durationMs, "uri" to item.uri.toString(),
                     ),
                 ),
-                "index" to 0, "upcoming" to IntArray(0), "playing" to OndaPlayer.isPlaying, "positionMs" to OndaPlayer.positionMs(),
-                "durationMs" to OndaPlayer.durationMs(), "speed" to OndaPlayer.speed.toDouble(), "shuffle" to false, "repeat" to 0,
-                "origin" to "", "error" to OndaPlayer.lastError,
+                "index" to 0, "upcoming" to IntArray(0), "playing" to LumePlayer.isPlaying, "positionMs" to LumePlayer.positionMs(),
+                "durationMs" to LumePlayer.durationMs(), "speed" to LumePlayer.speed.toDouble(), "shuffle" to false, "repeat" to 0,
+                "origin" to "", "error" to LumePlayer.lastError,
             ),
         )
     }
 
     override fun onMethodCall(call: MethodCall, result: MethodChannel.Result) {
         if (Guest.active) when (call.method) {
-            "toggle" -> if (OndaPlayer.isPlaying) OndaPlayer.pause() else OndaPlayer.play()
-            "seek" -> OndaPlayer.seekToPosition(call.argument<Number>("ms")!!.toLong())
+            "toggle" -> if (LumePlayer.isPlaying) LumePlayer.pause() else LumePlayer.play()
+            "seek" -> LumePlayer.seekToPosition(call.argument<Number>("ms")!!.toLong())
             "pulse" -> return result.success(
-                OndaEngine.status.value.let {
+                LumeEngine.status.value.let {
                     mapOf(
-                        "id" to OndaPlayer.current?.id, "positionMs" to OndaPlayer.positionMs(), "underruns" to OndaPlayer.underruns,
-                        "active" to it.active, "codec" to it.codec, "bits" to it.bitsPerSample, "rate" to it.sampleRate, "speed" to OndaPlayer.speed.toDouble(),
+                        "id" to LumePlayer.current?.id, "positionMs" to LumePlayer.positionMs(), "underruns" to LumePlayer.underruns,
+                        "active" to it.active, "codec" to it.codec, "bits" to it.bitsPerSample, "rate" to it.sampleRate, "speed" to LumePlayer.speed.toDouble(),
                     )
                 },
             )

@@ -31,7 +31,7 @@ object BlackBox {
         val manager = context.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
         val memory = ActivityManager.MemoryInfo().also(manager::getMemoryInfo)
         val version = context.packageManager.getPackageInfo(context.packageName, 0).versionName
-        appendLine("Lume Mini $version, ${Build.MANUFACTURER} ${Build.MODEL}, Android ${Build.VERSION.RELEASE}")
+        appendLine("Lume Player $version, ${Build.MANUFACTURER} ${Build.MODEL}, Android ${Build.VERSION.RELEASE}")
         appendLine("Memória livre: ${memory.availMem shr 20} de ${memory.totalMem shr 20} MB${if (memory.lowMemory) " (no limite)" else ""}")
         appendLine()
         appendLine("FECHAMENTOS")

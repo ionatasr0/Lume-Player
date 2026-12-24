@@ -36,7 +36,7 @@ public:
     Engine(int preferredRate, int framesPerBurst, OutputFactory primary, OutputFactory fallback, EngineCallbacks cb);
     ~Engine();
 
-    // Modo síncrono. O carregador do Onda já tem thread, relógio e saída.
+    // Modo síncrono. O carregador do Lume já tem thread, relógio e saída.
     // O descritor é duplicado e cada fonte possui seu próprio motor.
     Engine();
     const StreamInfo* openPull(int fd);

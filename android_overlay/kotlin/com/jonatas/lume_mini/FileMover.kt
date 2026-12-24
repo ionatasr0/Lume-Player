@@ -4,10 +4,10 @@ import android.app.Activity
 import android.app.PendingIntent
 import android.os.Build
 import android.provider.MediaStore
-import com.interbus.ondaplayer.data.LibraryRepository
-import com.interbus.ondaplayer.data.LibraryState
-import com.interbus.ondaplayer.data.UserStore
-import com.interbus.ondaplayer.playback.Playback
+import com.jonatas.lume.data.LibraryRepository
+import com.jonatas.lume.data.LibraryState
+import com.jonatas.lume.data.UserStore
+import com.jonatas.lume.playback.Playback
 import io.flutter.plugin.common.MethodChannel
 import java.util.concurrent.Executor
 

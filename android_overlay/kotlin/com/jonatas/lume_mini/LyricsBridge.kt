@@ -3,20 +3,20 @@ package com.jonatas.lume_mini
 import android.app.Activity
 import android.content.Intent
 import android.view.WindowManager
-import com.interbus.ondaplayer.data.Connectivity
-import com.interbus.ondaplayer.data.LibraryRepository
-import com.interbus.ondaplayer.data.LibraryState
-import com.interbus.ondaplayer.data.LyricsTextSize
-import com.interbus.ondaplayer.data.OndaSettings
-import com.interbus.ondaplayer.data.Track
-import com.interbus.ondaplayer.lyrics.LyricRow
-import com.interbus.ondaplayer.lyrics.LyricRows
-import com.interbus.ondaplayer.lyrics.LyricWord
-import com.interbus.ondaplayer.lyrics.Lyrics
-import com.interbus.ondaplayer.lyrics.LyricsChoice
-import com.interbus.ondaplayer.lyrics.LyricsRepository
-import com.interbus.ondaplayer.lyrics.WordLyricsClient
-import com.interbus.ondaplayer.playback.Playback
+import com.jonatas.lume.data.Connectivity
+import com.jonatas.lume.data.LibraryRepository
+import com.jonatas.lume.data.LibraryState
+import com.jonatas.lume.data.LyricsTextSize
+import com.jonatas.lume.data.LumeSettings
+import com.jonatas.lume.data.Track
+import com.jonatas.lume.lyrics.LyricRow
+import com.jonatas.lume.lyrics.LyricRows
+import com.jonatas.lume.lyrics.LyricWord
+import com.jonatas.lume.lyrics.Lyrics
+import com.jonatas.lume.lyrics.LyricsChoice
+import com.jonatas.lume.lyrics.LyricsRepository
+import com.jonatas.lume.lyrics.WordLyricsClient
+import com.jonatas.lume.playback.Playback
 import io.flutter.plugin.common.BinaryMessenger
 import io.flutter.plugin.common.EventChannel
 import io.flutter.plugin.common.MethodCall
@@ -49,7 +49,7 @@ class LyricsBridge(private val activity: Activity, messenger: BinaryMessenger) {
                 watching?.cancel()
                 watching = scope.launch {
                     launch {
-                        combine(OndaSettings.lyrics, OndaSettings.network, OndaSettings.onlineAsked, Connectivity.online) { cfg, network, asked, internet ->
+                        combine(LumeSettings.lyrics, LumeSettings.network, LumeSettings.onlineAsked, Connectivity.online) { cfg, network, asked, internet ->
                             mapOf(
                                 "synced" to cfg.synced, "word" to cfg.wordByWord, "glow" to cfg.glow, "size" to cfg.textSize.key,
                                 "files" to cfg.useFiles, "embedded" to cfg.useEmbedded, "online" to cfg.useOnline, "save" to cfg.saveOffline,
@@ -97,15 +97,15 @@ class LyricsBridge(private val activity: Activity, messenger: BinaryMessenger) {
             "pickFile" -> pick(id, result, FILE, Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*"))
             "pickFolder" -> pick(id, result, FOLDER, Intent(Intent.ACTION_OPEN_DOCUMENT_TREE))
             "answer" -> {
-                OndaSettings.answerOnlineLyrics(call.argument<Boolean>("allow") == true)
+                LumeSettings.answerOnlineLyrics(call.argument<Boolean>("allow") == true)
                 result.success(null)
             }
             "network" -> {
-                OndaSettings.setNetworkAllowed(call.argument<Boolean>("allow") == true)
+                LumeSettings.setNetworkAllowed(call.argument<Boolean>("allow") == true)
                 result.success(null)
             }
             "set" -> {
-                OndaSettings.updateLyrics {
+                LumeSettings.updateLyrics {
                     it.copy(
                         synced = call.argument<Boolean>("synced")!!, wordByWord = call.argument<Boolean>("word")!!,
                         glow = call.argument<Boolean>("glow")!!, textSize = LyricsTextSize.fromKey(call.argument<String>("size")),
@@ -136,7 +136,7 @@ class LyricsBridge(private val activity: Activity, messenger: BinaryMessenger) {
 
     private suspend fun load(id: Long, force: Boolean): Map<String, Any?> {
         val lyrics = track(id)?.let { LyricsRepository.load(activity, it, force) }
-        val cfg = OndaSettings.lyrics.value
+        val cfg = LumeSettings.lyrics.value
         return withContext(Dispatchers.Default) {
             mapOf(
                 "choice" to LyricsRepository.choice(activity, id).name,

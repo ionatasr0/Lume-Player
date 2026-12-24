@@ -176,7 +176,7 @@ class Phone {
   String get label => typical ? '$kind típico' : name;
 }
 
-/// Fala com o OndaSettings do Lume, no lado Kotlin. Quem aplica no som é o motor.
+/// Fala com o LumeSettings, no lado Kotlin. Quem aplica no som é o motor.
 abstract final class LabsLink {
   static const _calls = MethodChannel('lume/labs');
   static const _states = EventChannel('lume/labs/state');

@@ -12,8 +12,8 @@
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/>
 
     <application
-        android:label="Lume Mini"
-        android:name="${applicationName}"
+        android:label="Lume Player"
+        android:name=".LumeApp"
         android:icon="@mipmap/ic_mini">
         <activity
             android:name=".MainActivity"
@@ -57,11 +57,11 @@
         </activity>
 
         <service
-            android:name="com.interbus.ondaplayer.playback.PlaybackService"
+            android:name="com.jonatas.lume.playback.PlaybackService"
             android:exported="false"
             android:foregroundServiceType="mediaPlayback"/>
         <receiver
-            android:name="com.interbus.ondaplayer.playback.OndaMediaButtonReceiver"
+            android:name="com.jonatas.lume.playback.LumeMediaButtonReceiver"
             android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.MEDIA_BUTTON"/>

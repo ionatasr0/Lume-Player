@@ -6,11 +6,11 @@ import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.Rect
 import android.os.StatFs
-import com.interbus.ondaplayer.data.Library
-import com.interbus.ondaplayer.data.Track
-import com.interbus.ondaplayer.data.UserStore
-import com.interbus.ondaplayer.data.lossless
-import com.interbus.ondaplayer.data.sortKey
+import com.jonatas.lume.data.Library
+import com.jonatas.lume.data.Track
+import com.jonatas.lume.data.UserStore
+import com.jonatas.lume.data.lossless
+import com.jonatas.lume.data.sortKey
 import java.text.Normalizer
 import java.util.Locale
 

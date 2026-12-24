@@ -14,15 +14,15 @@ import android.view.WindowManager
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
-import com.interbus.ondaplayer.data.HomeSort
-import com.interbus.ondaplayer.data.HomeView
-import com.interbus.ondaplayer.data.LibraryRepository
-import com.interbus.ondaplayer.data.LibraryState
-import com.interbus.ondaplayer.data.OndaSettings
-import com.interbus.ondaplayer.data.ThemeChoice
-import com.interbus.ondaplayer.data.UserStore
-import com.interbus.ondaplayer.playback.OutputRoute
-import com.interbus.ondaplayer.playback.Playback
+import com.jonatas.lume.data.HomeSort
+import com.jonatas.lume.data.HomeView
+import com.jonatas.lume.data.LibraryRepository
+import com.jonatas.lume.data.LibraryState
+import com.jonatas.lume.data.LumeSettings
+import com.jonatas.lume.data.ThemeChoice
+import com.jonatas.lume.data.UserStore
+import com.jonatas.lume.playback.OutputRoute
+import com.jonatas.lume.playback.Playback
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodCall
@@ -64,7 +64,7 @@ class MainActivity : FlutterActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         BlackBox.install(applicationContext)
-        OndaSettings.init(this)
+        LumeSettings.init(this)
         UserStore.init(this)
         OutputRoute.init(this)
         super.onCreate(savedInstanceState)
@@ -257,7 +257,7 @@ class MainActivity : FlutterActivity() {
 
     override fun onStop() {
         super.onStop()
-        OndaSettings.flushLabs()
+        LumeSettings.flushLabs()
     }
 
     override fun onDestroy() {
@@ -297,7 +297,7 @@ class MainActivity : FlutterActivity() {
 
     private val folderOrders by lazy { folderOrders(this) }
 
-    private fun setLook(call: MethodCall) = OndaSettings.updateAppearance { now ->
+    private fun setLook(call: MethodCall) = LumeSettings.updateAppearance { now ->
         now.copy(
             theme = ThemeChoice.entries.first { it.key == call.argument<String>("theme") },
             accent = call.argument<Number>("accent")!!.toInt(),
@@ -315,10 +315,10 @@ class MainActivity : FlutterActivity() {
         const val OPEN_PLAYER = "abrir_player"
 
         /** A ordem escolhida em cada pasta, no mesmo arquivo de preferências do Lume. */
-        private fun folderOrders(context: Context) = context.getSharedPreferences("onda_folder_sort", MODE_PRIVATE)
+        private fun folderOrders(context: Context) = context.getSharedPreferences("lume_folder_sort", MODE_PRIVATE)
 
         /** As escolhas de aparência ficam no mesmo lugar e com as mesmas chaves do Lume. */
-        fun look(context: Context): Map<String, Any> = OndaSettings.appearance.value.let {
+        fun look(context: Context): Map<String, Any> = LumeSettings.appearance.value.let {
             mapOf(
                 "theme" to it.theme.key, "accent" to it.accent, "cols" to it.trackCols,
                 "sort" to it.homeSort.key, "desc" to it.homeSortDesc,

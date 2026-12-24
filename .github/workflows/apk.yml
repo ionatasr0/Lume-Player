@@ -49,10 +49,10 @@ jobs:
           set -o pipefail
           flutter build apk --release --target-platform android-arm64 2>&1 | tee build.txt || { grep -E '^e:|error:|Error|wrong|FAILURE' -A2 build.txt | head -30 | sed 's/^/::error::/'; exit 1; }
           tool/conferir_apk.sh build/app/outputs/flutter-apk/app-release.apk
-          cp build/app/outputs/flutter-apk/app-release.apk "LumeMini-${GITHUB_SHA::7}.apk"
-          ls -l LumeMini-*.apk | awk '{print "::notice::APK " $5 " bytes"}'
+          cp build/app/outputs/flutter-apk/app-release.apk "LumePlayer-${GITHUB_SHA::7}.apk"
+          ls -l LumePlayer-*.apk | awk '{print "::notice::APK " $5 " bytes"}'
       - uses: actions/upload-artifact@v4
         with:
-          name: LumeMini-APK
-          path: LumeMini-*.apk
+          name: LumePlayer-APK
+          path: LumePlayer-*.apk
           retention-days: 14

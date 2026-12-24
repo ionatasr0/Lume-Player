@@ -4,7 +4,7 @@
 namespace {
 lume::AAudioOut* get(jlong id) { return reinterpret_cast<lume::AAudioOut*>(id); }
 }
-#define API(name) Java_com_interbus_ondaplayer_engine_AAudioNative_##name
+#define API(name) Java_com_jonatas_lume_engine_AAudioNative_##name
 extern "C" JNIEXPORT jlong JNICALL API(create)(JNIEnv*, jobject, jint rate, jboolean wide, jint session, jboolean exact) {
     try {
         auto out = std::make_unique<lume::AAudioOut>(rate, wide, session, exact);

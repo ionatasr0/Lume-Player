@@ -2,13 +2,13 @@ package com.jonatas.lume_mini
 
 import android.content.Context
 import android.os.Build
-import com.interbus.ondaplayer.data.EqPresets
-import com.interbus.ondaplayer.data.HeadphoneDb
-import com.interbus.ondaplayer.data.HeadphoneFit
-import com.interbus.ondaplayer.data.LabsConfig
-import com.interbus.ondaplayer.data.OndaSettings
-import com.interbus.ondaplayer.data.SavedEq
-import com.interbus.ondaplayer.engine.OndaFx
+import com.jonatas.lume.data.EqPresets
+import com.jonatas.lume.data.HeadphoneDb
+import com.jonatas.lume.data.HeadphoneFit
+import com.jonatas.lume.data.LabsConfig
+import com.jonatas.lume.data.LumeSettings
+import com.jonatas.lume.data.SavedEq
+import com.jonatas.lume.engine.LumeFx
 import io.flutter.plugin.common.BinaryMessenger
 import io.flutter.plugin.common.EventChannel
 import io.flutter.plugin.common.MethodCall
@@ -24,7 +24,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-/** Os ajustes do Labs para a tela do Flutter. Quem aplica no som é o PlaybackService do Lume, que escuta o OndaSettings. */
+/** Os ajustes do Labs para a tela do Flutter. Quem aplica no som é o PlaybackService do Lume, que escuta o LumeSettings. */
 class LabsBridge(private val context: Context, messenger: BinaryMessenger) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val calls = MethodChannel(messenger, "lume/labs")
@@ -45,11 +45,11 @@ class LabsBridge(private val context: Context, messenger: BinaryMessenger) {
                 )
                 watching = scope.launch {
                     launch {
-                        combine(OndaSettings.labs, OndaSettings.playback) { _, _ -> now() }
+                        combine(LumeSettings.labs, LumeSettings.playback) { _, _ -> now() }
                             .collect { sink.success(mapOf("labs" to it)) }
                     }
                     launch {
-                        OndaSettings.eqLibrary.collect { sink.success(mapOf("saved" to mapOf("simple" to pack(it.simple), "pro" to pack(it.pro)))) }
+                        LumeSettings.eqLibrary.collect { sink.success(mapOf("saved" to mapOf("simple" to pack(it.simple), "pro" to pack(it.pro)))) }
                     }
                 }
             }
@@ -71,14 +71,14 @@ class LabsBridge(private val context: Context, messenger: BinaryMessenger) {
             "set" -> {
                 @Suppress("UNCHECKED_CAST")
                 val changes = call.arguments as Map<String, Any?>
-                OndaSettings.updateLabs { merge(it, changes) }
-                (changes["bitPerfect"] as? Boolean)?.let { on -> OndaSettings.updatePlayback { it.copy(bitPerfect = on) } }
+                LumeSettings.updateLabs { merge(it, changes) }
+                (changes["bitPerfect"] as? Boolean)?.let { on -> LumeSettings.updatePlayback { it.copy(bitPerfect = on) } }
                 result.success(now())
             }
             "library" -> {
                 val simple = saved(call.argument("simple"), 10)
-                val pro = saved(call.argument("pro"), OndaFx.PRO_BANDS)
-                OndaSettings.updateEqLibrary { it.copy(simple = simple, pro = pro) }
+                val pro = saved(call.argument("pro"), LumeFx.PRO_BANDS)
+                LumeSettings.updateEqLibrary { it.copy(simple = simple, pro = pro) }
                 result.success(null)
             }
             "phones" -> scope.launch {
@@ -97,15 +97,15 @@ class LabsBridge(private val context: Context, messenger: BinaryMessenger) {
                 val entry = HeadphoneDb.find(all, mine)
                 if (entry != null) {
                     val gains = HeadphoneDb.gains(entry, HeadphoneDb.find(all, target), amount)
-                    OndaSettings.updateLabs {
+                    LumeSettings.updateLabs {
                         it.copy(hpMine = mine, hpTarget = target, hpAmount = amount, proEq = true, proGains = gains, proPreset = "", hpNeutral = LabsConfig.HP_NEUTRAL_JM1)
                     }
                 }
                 result.success(entry != null)
             }
             "copyToPro" -> {
-                OndaSettings.updateLabs { c ->
-                    c.copy(proGains = OndaFx.proFreqs.map { hz -> c.gainAt(hz.toFloat()).coerceIn(-EqPresets.MAX_DB, EqPresets.MAX_DB) }, proPreset = "")
+                LumeSettings.updateLabs { c ->
+                    c.copy(proGains = LumeFx.proFreqs.map { hz -> c.gainAt(hz.toFloat()).coerceIn(-EqPresets.MAX_DB, EqPresets.MAX_DB) }, proPreset = "")
                 }
                 result.success(null)
             }
@@ -113,7 +113,7 @@ class LabsBridge(private val context: Context, messenger: BinaryMessenger) {
         }
     }
 
-    private fun now() = pack(OndaSettings.labs.value) + ("bitPerfect" to OndaSettings.playback.value.bitPerfect)
+    private fun now() = pack(LumeSettings.labs.value) + ("bitPerfect" to LumeSettings.playback.value.bitPerfect)
 
     private fun numbers(gains: List<Float>) = DoubleArray(gains.size) { gains[it].toDouble() }
 
@@ -163,7 +163,7 @@ class LabsBridge(private val context: Context, messenger: BinaryMessenger) {
     }
 
     /** Os estilos de 10 bandas levados para as 32 do Pro: a mesma conta do ProEqExpanded do Lume. */
-    private fun proGainsFor(name: String, ten: List<Float>): List<Float> = OndaFx.proFreqs.map { hz ->
+    private fun proGainsFor(name: String, ten: List<Float>): List<Float> = LumeFx.proFreqs.map { hz ->
         val refs = EqPresets.frequencies
         val f = hz.toFloat()
         val v = when {

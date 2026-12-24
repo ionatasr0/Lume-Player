@@ -1,7 +1,7 @@
 name: lume_mini
 description: Teste do Lume em Flutter.
 publish_to: none
-version: 0.14.0+17
+version: 0.15.0+18
 
 environment:
   sdk: ^3.8.0

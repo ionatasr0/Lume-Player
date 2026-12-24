@@ -5,14 +5,14 @@ import android.content.Intent
 import android.media.MediaExtractor
 import android.media.MediaFormat
 import android.os.Build
-import com.interbus.ondaplayer.data.LabsConfig
-import com.interbus.ondaplayer.data.OndaSettings
-import com.interbus.ondaplayer.data.PlaybackConfig
-import com.interbus.ondaplayer.data.Track
-import com.interbus.ondaplayer.data.UserStore
-import com.interbus.ondaplayer.engine.WmaNative
-import com.interbus.ondaplayer.playback.OutputRoute
-import com.interbus.ondaplayer.playback.ReplayGain
+import com.jonatas.lume.data.LabsConfig
+import com.jonatas.lume.data.LumeSettings
+import com.jonatas.lume.data.PlaybackConfig
+import com.jonatas.lume.data.Track
+import com.jonatas.lume.data.UserStore
+import com.jonatas.lume.engine.WmaNative
+import com.jonatas.lume.playback.OutputRoute
+import com.jonatas.lume.playback.ReplayGain
 import java.io.File
 import java.nio.ByteBuffer
 
@@ -80,10 +80,10 @@ object FileFacts {
 
     /** Com [deep], também abre o arquivo: quantos canais ele tem e quanto a normalização de volume abaixa. */
     fun path(context: Context, track: Track, deep: Boolean): Map<String, Any?> {
-        val play = OndaSettings.playback.value
+        val play = LumeSettings.playback.value
         val gain = if (deep) ReplayGain.factor(context, track.uri, play.normalize) else 1f
         return mapOf(
-            "adjustments" to adjustments(OndaSettings.labs.value, play, gain, OutputRoute.bitPerfectActive.value),
+            "adjustments" to adjustments(LumeSettings.labs.value, play, gain, OutputRoute.bitPerfectActive.value),
             "bitPerfectWanted" to play.bitPerfect, "sdk" to Build.VERSION.SDK_INT,
             "channels" to if (deep) read(context, track, track.sizeBytes).channels else null,
         )

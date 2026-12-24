@@ -15,15 +15,15 @@ import android.provider.OpenableColumns
 import android.system.Os
 import android.system.OsConstants
 import android.webkit.MimeTypeMap
-import com.interbus.ondaplayer.data.Library
-import com.interbus.ondaplayer.data.OndaSettings
-import com.interbus.ondaplayer.data.UserStore
-import com.interbus.ondaplayer.engine.WmaNative
-import com.interbus.ondaplayer.playback.Guest
-import com.interbus.ondaplayer.playback.OndaPlayer
-import com.interbus.ondaplayer.playback.OutputRoute
-import com.interbus.ondaplayer.playback.Playback
-import com.interbus.ondaplayer.playback.ResumeStore
+import com.jonatas.lume.data.Library
+import com.jonatas.lume.data.LumeSettings
+import com.jonatas.lume.data.UserStore
+import com.jonatas.lume.engine.WmaNative
+import com.jonatas.lume.playback.Guest
+import com.jonatas.lume.playback.LumePlayer
+import com.jonatas.lume.playback.OutputRoute
+import com.jonatas.lume.playback.Playback
+import com.jonatas.lume.playback.ResumeStore
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.android.FlutterActivityLaunchConfigs.BackgroundMode
 import io.flutter.embedding.engine.FlutterEngine
@@ -39,7 +39,7 @@ import java.util.concurrent.Executors
  */
 class FloatingActivity : FlutterActivity() {
     /** O arquivo aberto. [libraryId]: a mesma música na biblioteca, se já estiver lá. */
-    private class Opened(val item: OndaPlayer.Item, val name: String, val mime: String?, val size: Long, val folder: String?, var libraryId: Long?)
+    private class Opened(val item: LumePlayer.Item, val name: String, val mime: String?, val size: Long, val folder: String?, var libraryId: Long?)
 
     private val worker = Executors.newSingleThreadExecutor { job ->
         Thread({
@@ -60,10 +60,10 @@ class FloatingActivity : FlutterActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         BlackBox.install(applicationContext)
-        OndaSettings.init(this)
+        LumeSettings.init(this)
         UserStore.init(this)
         OutputRoute.init(this)
-        OndaPlayer.init(this)
+        LumePlayer.init(this)
         current = WeakReference(this)
         super.onCreate(savedInstanceState)
     }
@@ -120,7 +120,7 @@ class FloatingActivity : FlutterActivity() {
                     // Já veio outro arquivo: quem responde é ele.
                     mine != turn -> result.success(null)
                     file == null -> {
-                        OndaPlayer.pause()
+                        LumePlayer.pause()
                         result.error("lume", "Não consegui abrir este arquivo.", read.exceptionOrNull()?.message)
                     }
                     else -> {
@@ -191,10 +191,10 @@ class FloatingActivity : FlutterActivity() {
         }.getOrNull()
     }
 
-    private fun describe(uri: Uri, name: String, size: Long): OndaPlayer.Item {
+    private fun describe(uri: Uri, name: String, size: Long): LumePlayer.Item {
         val plain = name.substringBeforeLast('.')
-        fun item(title: String?, artist: String?, album: String?, duration: Long) = OndaPlayer.Item(
-            OndaPlayer.newKey(), --lastId, uri,
+        fun item(title: String?, artist: String?, album: String?, duration: Long) = LumePlayer.Item(
+            LumePlayer.newKey(), --lastId, uri,
             title?.trim()?.ifEmpty { null } ?: plain, artist?.trim()?.ifEmpty { null } ?: Library.UNKNOWN_ARTIST, album?.trim().orEmpty(), 0L, duration,
         )
         if (name.endsWith(".wma", true) || name.endsWith(".ape", true)) WmaNative.meta(contentResolver, uri, size)?.let { return item(it.title, it.artist, it.album, it.durationMs) }
@@ -220,15 +220,15 @@ class FloatingActivity : FlutterActivity() {
     // ── Guardar na biblioteca, somar à fila e abrir no app ──
 
     /** A música na biblioteca; se ainda não está lá, é copiada antes. Fora da thread principal. */
-    private fun intoLibrary(file: Opened): OndaPlayer.Item {
+    private fun intoLibrary(file: Opened): LumePlayer.Item {
         val id = file.libraryId ?: AudioFiles.import(this, file.item.uri, file.name, file.mime).also { file.libraryId = it }
         val item = ResumeStore.queryItems(this, listOf(id)).firstOrNull() ?: throw AudioFiles.Refused("Não achei o arquivo depois de guardar.")
         // O Android pode demorar para ler as etiquetas do arquivo novo; a janelinha já leu.
         return if (file.item.id > 0) item
-        else OndaPlayer.Item(item.key, item.id, item.uri, file.item.title, file.item.artist, item.album.ifEmpty { file.item.album }, item.albumId, item.durationMs.takeIf { it > 0 } ?: file.item.durationMs)
+        else LumePlayer.Item(item.key, item.id, item.uri, file.item.title, file.item.artist, item.album.ifEmpty { file.item.album }, item.albumId, item.durationMs.takeIf { it > 0 } ?: file.item.durationMs)
     }
 
-    private fun withLibrary(result: MethodChannel.Result, then: (OndaPlayer.Item) -> Unit) {
+    private fun withLibrary(result: MethodChannel.Result, then: (LumePlayer.Item) -> Unit) {
         val file = opened ?: return result.error("lume", null, null)
         worker.execute {
             val item = runCatching { intoLibrary(file) }
@@ -247,8 +247,8 @@ class FloatingActivity : FlutterActivity() {
     private fun addToQueue(result: MethodChannel.Result) = withLibrary(result) { Guest.addToQueue(this, it) }
 
     private fun openInLume(result: MethodChannel.Result) = withLibrary(result) { item ->
-        val position = OndaPlayer.positionMs()
-        val playing = OndaPlayer.isPlaying
+        val position = LumePlayer.positionMs()
+        val playing = LumePlayer.isPlaying
         leaving = true
         Playback.connect(applicationContext)
         Guest.end(this, resume = false) { Playback.playInQueue(item, position, playing) }

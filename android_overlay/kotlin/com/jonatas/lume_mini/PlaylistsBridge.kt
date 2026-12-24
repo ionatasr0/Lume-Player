@@ -2,14 +2,14 @@ package com.jonatas.lume_mini
 
 import android.app.Activity
 import android.content.Intent
-import com.interbus.ondaplayer.data.LibraryRepository
-import com.interbus.ondaplayer.data.LibraryState
-import com.interbus.ondaplayer.data.Playlist
-import com.interbus.ondaplayer.data.PlaylistBackup
-import com.interbus.ondaplayer.data.PlaylistCovers
-import com.interbus.ondaplayer.data.PlaylistFiles
-import com.interbus.ondaplayer.data.UserData
-import com.interbus.ondaplayer.data.UserStore
+import com.jonatas.lume.data.LibraryRepository
+import com.jonatas.lume.data.LibraryState
+import com.jonatas.lume.data.Playlist
+import com.jonatas.lume.data.PlaylistBackup
+import com.jonatas.lume.data.PlaylistCovers
+import com.jonatas.lume.data.PlaylistFiles
+import com.jonatas.lume.data.UserData
+import com.jonatas.lume.data.UserStore
 import io.flutter.plugin.common.BinaryMessenger
 import io.flutter.plugin.common.EventChannel
 import io.flutter.plugin.common.MethodCall

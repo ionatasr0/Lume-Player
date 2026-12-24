@@ -1,15 +1,15 @@
 package com.jonatas.lume_mini
 
 import android.content.Context
-import com.interbus.ondaplayer.data.LibraryRepository
-import com.interbus.ondaplayer.data.LibraryState
-import com.interbus.ondaplayer.data.OndaSettings
-import com.interbus.ondaplayer.data.UserStore
-import com.interbus.ondaplayer.engine.OndaEngine
-import com.interbus.ondaplayer.playback.Guest
-import com.interbus.ondaplayer.playback.OndaPlayer
-import com.interbus.ondaplayer.playback.OutputRoute
-import com.interbus.ondaplayer.playback.Playback
+import com.jonatas.lume.data.LibraryRepository
+import com.jonatas.lume.data.LibraryState
+import com.jonatas.lume.data.LumeSettings
+import com.jonatas.lume.data.UserStore
+import com.jonatas.lume.engine.LumeEngine
+import com.jonatas.lume.playback.Guest
+import com.jonatas.lume.playback.LumePlayer
+import com.jonatas.lume.playback.OutputRoute
+import com.jonatas.lume.playback.Playback
 import io.flutter.plugin.common.BinaryMessenger
 import io.flutter.plugin.common.EventChannel
 import io.flutter.plugin.common.MethodCall
@@ -24,10 +24,10 @@ import kotlinx.coroutines.launch
 
 /**
  * Liga a tela (Flutter) ao player do Lume. A fila oficial mora aqui, no lado Android: a tela manda
- * comandos e recebe o estado. Tudo na thread principal, como o OndaPlayer pede.
+ * comandos e recebe o estado. Tudo na thread principal, como o LumePlayer pede.
  */
 class PlayerBridge(private val context: Context, messenger: BinaryMessenger) :
-    MethodChannel.MethodCallHandler, EventChannel.StreamHandler, OndaPlayer.Listener {
+    MethodChannel.MethodCallHandler, EventChannel.StreamHandler, LumePlayer.Listener {
     private val commands = MethodChannel(messenger, "lume/player")
     private val events = EventChannel(messenger, "lume/player/state")
     private var sink: EventChannel.EventSink? = null
@@ -46,7 +46,7 @@ class PlayerBridge(private val context: Context, messenger: BinaryMessenger) :
 
     fun close() {
         watching?.cancel()
-        OndaPlayer.removeListener(this)
+        LumePlayer.removeListener(this)
         commands.setMethodCallHandler(null)
         events.setStreamHandler(null)
         sink = null
@@ -57,8 +57,8 @@ class PlayerBridge(private val context: Context, messenger: BinaryMessenger) :
         described.clear()
         // O Playback entra antes na lista de ouvintes: quando a ponte é avisada, ele já está em dia.
         Playback.connect(context)
-        OndaPlayer.removeListener(this)
-        OndaPlayer.addListener(this)
+        LumePlayer.removeListener(this)
+        LumePlayer.addListener(this)
         send(queue = true)
         watching?.cancel()
         // O que muda fora da fila: saída de som, favoritas e timer. Cada um vai sozinho, só quando muda.
@@ -76,13 +76,13 @@ class PlayerBridge(private val context: Context, messenger: BinaryMessenger) :
                 UserStore.data.map { it.favoriteFolders }.distinctUntilChanged()
                     .collect { sink.success(mapOf("starred" to it.toList())) }
             }
-            launch { OndaSettings.sleepAt.collect { sink.success(mapOf("sleepAt" to (it ?: 0L))) } }
+            launch { LumeSettings.sleepAt.collect { sink.success(mapOf("sleepAt" to (it ?: 0L))) } }
         }
     }
 
     override fun onCancel(arguments: Any?) {
         watching?.cancel()
-        OndaPlayer.removeListener(this)
+        LumePlayer.removeListener(this)
         sink = null
     }
 
@@ -94,7 +94,7 @@ class PlayerBridge(private val context: Context, messenger: BinaryMessenger) :
         if (Guest.active) return
         val state = HashMap<String, Any?>()
         if (queue) {
-            val items = OndaPlayer.items
+            val items = LumePlayer.items
             val live = HashMap<String, Int>(items.size * 2)
             state["ids"] = LongArray(items.size) { items[it].id }
             state["keys"] = IntArray(items.size) { i -> (keys[items[i].key] ?: nextKey++).also { live[items[i].key] = it } }
@@ -107,16 +107,16 @@ class PlayerBridge(private val context: Context, messenger: BinaryMessenger) :
                 )
             }
         }
-        state["index"] = OndaPlayer.index
-        state["upcoming"] = OndaPlayer.upcomingIndices().toIntArray()
-        state["playing"] = OndaPlayer.isPlaying
-        state["positionMs"] = OndaPlayer.positionMs()
-        state["durationMs"] = OndaPlayer.durationMs()
-        state["speed"] = OndaPlayer.speed.toDouble()
-        state["shuffle"] = OndaPlayer.shuffle
-        state["repeat"] = OndaPlayer.repeat
+        state["index"] = LumePlayer.index
+        state["upcoming"] = LumePlayer.upcomingIndices().toIntArray()
+        state["playing"] = LumePlayer.isPlaying
+        state["positionMs"] = LumePlayer.positionMs()
+        state["durationMs"] = LumePlayer.durationMs()
+        state["speed"] = LumePlayer.speed.toDouble()
+        state["shuffle"] = LumePlayer.shuffle
+        state["repeat"] = LumePlayer.repeat
         state["origin"] = Playback.origin
-        state["error"] = OndaPlayer.lastError
+        state["error"] = LumePlayer.lastError
         out.success(state)
     }
 
@@ -146,21 +146,21 @@ class PlayerBridge(private val context: Context, messenger: BinaryMessenger) :
             "remove" -> indexOf(call, "key")?.let(Playback::removeAt)
             // Por chave, e não por posição: se a faixa trocou no meio do arrastar, nada sai do lugar errado.
             "move" -> {
-                val upcoming = OndaPlayer.upcomingIndices()
+                val upcoming = LumePlayer.upcomingIndices()
                 val from = upcoming.indexOf(indexOf(call, "key"))
                 val to = upcoming.indexOf(indexOf(call, "target"))
                 if (from >= 0 && to >= 0) Playback.reorderUpcoming(from, to)
                 send(queue = false)
             }
             "playNow" -> {
-                val at = OndaPlayer.upcomingIndices().indexOf(indexOf(call, "key"))
+                val at = LumePlayer.upcomingIndices().indexOf(indexOf(call, "key"))
                 if (at >= 0) Playback.playUpcomingNow(at)
             }
             "clearUpcoming" -> Playback.clearUpcoming()
             "shuffle" -> Playback.toggleShuffle()
             "favorite" -> UserStore.toggleFavorite(call.argument<Number>("id")!!.toLong())
             "star" -> UserStore.toggleFolder(call.argument<String>("path")!!)
-            "sleep" -> OndaSettings.setSleepTimer(call.argument<Int>("minutes"))
+            "sleep" -> LumeSettings.setSleepTimer(call.argument<Int>("minutes"))
             "repeat" -> Playback.cycleRepeat()
             else -> return result.notImplemented()
         }
@@ -173,21 +173,21 @@ class PlayerBridge(private val context: Context, messenger: BinaryMessenger) :
 
     private fun indexOf(call: MethodCall, name: String): Int? {
         val wanted = call.argument<Int>(name) ?: return null
-        return OndaPlayer.items.indexOfFirst { keys[it.key] == wanted }.takeIf { it >= 0 }
+        return LumePlayer.items.indexOfFirst { keys[it.key] == wanted }.takeIf { it >= 0 }
     }
 
     /** Onde a música está e o que o motor contou do arquivo aberto. */
-    private fun pulse(): Map<String, Any?> = OndaEngine.status.value.let {
+    private fun pulse(): Map<String, Any?> = LumeEngine.status.value.let {
         mapOf(
-            "id" to OndaPlayer.current?.id, "positionMs" to OndaPlayer.positionMs(), "underruns" to OndaPlayer.underruns,
-            "active" to it.active, "codec" to it.codec, "bits" to it.bitsPerSample, "rate" to it.sampleRate, "speed" to OndaPlayer.speed.toDouble(),
+            "id" to LumePlayer.current?.id, "positionMs" to LumePlayer.positionMs(), "underruns" to LumePlayer.underruns,
+            "active" to it.active, "codec" to it.codec, "bits" to it.bitsPerSample, "rate" to it.sampleRate, "speed" to LumePlayer.speed.toDouble(),
         )
     }
 
-    private fun engine(): Map<String, Any?> = OndaEngine.status.value.let {
+    private fun engine(): Map<String, Any?> = LumeEngine.status.value.let {
         mapOf(
             "active" to it.active, "codec" to it.codec, "bits" to it.bitsPerSample, "rate" to it.sampleRate,
-            "float" to it.floatOutput, "underruns" to OndaPlayer.underruns, "output" to OutputRoute.route.value.name, "api" to OndaPlayer.outputApi,
+            "float" to it.floatOutput, "underruns" to LumePlayer.underruns, "output" to OutputRoute.route.value.name, "api" to LumePlayer.outputApi,
         )
     }
 }
