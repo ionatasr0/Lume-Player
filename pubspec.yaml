@@ -1,0 +1,28 @@
+name: lume_mini
+description: Teste do Lume em Flutter.
+publish_to: none
+version: 0.14.0+17
+
+environment:
+  sdk: ^3.8.0
+
+dependencies:
+  flutter:
+    sdk: flutter
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+
+flutter:
+  uses-material-design: true
+  fonts:
+    - family: Inter
+      fonts:
+        - asset: assets/fonts/inter.ttf
+    - family: Sora
+      fonts:
+        - asset: assets/fonts/sora.ttf
+    - family: Bricolage
+      fonts:
+        - asset: assets/fonts/bricolage.ttf

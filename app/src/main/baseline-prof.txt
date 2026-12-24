@@ -1,5 +1,0 @@
-# O que o Android deve pré-compilar do próprio app (o Compose já traz o perfil dele).
-HSPLcom/interbus/ondaplayer/MainActivity;->**(**)**
-HSPLcom/interbus/ondaplayer/ui/**->**(**)**
-HSPLcom/interbus/ondaplayer/playback/**->**(**)**
-HSPLcom/interbus/ondaplayer/data/**->**(**)**

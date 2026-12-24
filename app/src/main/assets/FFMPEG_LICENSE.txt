@@ -1,6 +1,0 @@
-O Onda usa bibliotecas do FFmpeg (https://ffmpeg.org), versão n7.1.1, no motor de áudio (MP3, AAC, Opus e WMA).
-Licença: GNU Lesser General Public License 2.1 ou posterior
-https://www.gnu.org/licenses/old-licenses/lgpl-2.1.html
-Código-fonte: https://github.com/FFmpeg/FFmpeg/tree/n7.1.1
-Como foi compilado: tools/build-ffmpeg-wma.sh no repositório do app.
-As bibliotecas são dinâmicas (libavcodec, libavformat, libavutil, libswresample) e podem ser substituídas.

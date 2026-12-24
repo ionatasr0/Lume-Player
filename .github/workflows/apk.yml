@@ -1,0 +1,58 @@
+name: Compilar APK
+
+on:
+  push:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - name: Criar a pasta Android e colocar os nossos arquivos
+        run: |
+          tool/preparar_android.sh
+          mkdir -p ~/.android
+          cp signing/teste.keystore ~/.android/debug.keystore
+      - name: Testar o motor (C++)
+        run: |
+          cd android_overlay/cpp/lume
+          g++ -std=c++17 -O2 -pthread test/PullTest.cpp engine/*.cpp dsp/*.cpp decoders/*.cpp decoders/opus/*.cpp -o /tmp/pull-test
+          /tmp/pull-test
+      - name: Instalar o NDK do motor
+        run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" 'ndk;27.0.12077973' 'cmake;3.22.1' > /dev/null
+      - name: Testar a saída de áudio (AAudio de mentira)
+        run: android_overlay/cpp/lume/test/output.sh
+      - run: flutter pub get
+      - name: Analisar
+        run: |
+          set -o pipefail
+          flutter analyze --no-fatal-infos --no-fatal-warnings 2>&1 | tee analyze.txt || { grep -E ' (error|warning) ' analyze.txt | head -20 | sed 's/^/::error::/'; exit 1; }
+          grep -E ' (warning|info) ' analyze.txt | head -10 | sed 's/^/::warning::/' || true
+      - name: Testes
+        run: |
+          set -o pipefail
+          flutter test 2>&1 | tee test.txt || { tail -20 test.txt | sed 's/^/::error::/'; exit 1; }
+      - name: APK
+        run: |
+          set -o pipefail
+          flutter build apk --release --target-platform android-arm64 2>&1 | tee build.txt || { grep -E '^e:|error:|Error|wrong|FAILURE' -A2 build.txt | head -30 | sed 's/^/::error::/'; exit 1; }
+          tool/conferir_apk.sh build/app/outputs/flutter-apk/app-release.apk
+          cp build/app/outputs/flutter-apk/app-release.apk "LumeMini-${GITHUB_SHA::7}.apk"
+          ls -l LumeMini-*.apk | awk '{print "::notice::APK " $5 " bytes"}'
+      - uses: actions/upload-artifact@v4
+        with:
+          name: LumeMini-APK
+          path: LumeMini-*.apk
+          retention-days: 14
