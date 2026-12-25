@@ -3,6 +3,7 @@ import 'package:flutter/physics.dart';
 import 'package:flutter/services.dart';
 
 import 'icons.dart';
+import 'landscape.dart';
 import 'motion.dart';
 import 'player.dart';
 import 'shell.dart';
@@ -13,10 +14,13 @@ import 'widgets.dart';
 /// A base do app: a barra de abas, só ícones, e o miniplayer solto acima dela. Nas telas abertas por
 /// cima das abas, a barra some e o miniplayer desce.
 class Dock extends StatefulWidget {
-  const Dock({super.key, required this.player, required this.showTabs});
+  const Dock({super.key, required this.player, required this.showTabs, this.half = false});
 
   final LumePlayer player;
   final bool showTabs;
+
+  /// Deitado, só na metade esquerda: na outra fica a gaveta de criar playlist.
+  final bool half;
 
   static const mini = 60.0;
 
@@ -25,7 +29,7 @@ class Dock extends StatefulWidget {
   static const tabs = 53.0;
 
   /// Espaço que as páginas deixam livre embaixo.
-  static double space(BuildContext context, {bool withTabs = false}) => MediaQuery.viewPaddingOf(context).bottom + mini + gap + (withTabs ? tabs : 0) + 14;
+  static double space(BuildContext context, {bool withTabs = false}) => MediaQuery.viewPaddingOf(context).bottom + mini + gap + (withTabs && !landscape(context) ? tabs : 0) + 14;
 
   @override
   State<Dock> createState() => _DockState();
@@ -54,7 +58,10 @@ class _DockState extends State<Dock> with SingleTickerProviderStateMixin {
   @override
   Widget build(BuildContext context) {
     final c = context.c;
-    final inset = MediaQuery.viewPaddingOf(context).bottom;
+    final insets = MediaQuery.viewPaddingOf(context);
+    final inset = insets.bottom;
+    // Deitado, as abas ficam na lateral e aqui sobra só o miniplayer.
+    final wide = landscape(context);
     final mini = ValueListenableBuilder(
       valueListenable: widget.player.nowId,
       builder: (context, id, _) => AnimatedSize(
@@ -73,7 +80,10 @@ class _DockState extends State<Dock> with SingleTickerProviderStateMixin {
                       ),
                     ),
                   ),
-                  Padding(padding: const EdgeInsets.fromLTRB(12, 14, 12, Dock.gap), child: MiniPlayer(player: widget.player)),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(12, 14, 12, Dock.gap),
+                    child: Center(heightFactor: 1, child: ConstrainedBox(constraints: BoxConstraints(maxWidth: wide ? 560 : double.infinity), child: MiniPlayer(player: widget.player))),
+                  ),
                 ],
               ),
       ),
@@ -95,12 +105,17 @@ class _DockState extends State<Dock> with SingleTickerProviderStateMixin {
     final full = Dock.tabs + inset;
     return AnimatedBuilder(
       animation: _entrance,
-      child: Column(
+      child: AnimatedPadding(
+        // Ao pôr o celular em pé, a largura toda volta na hora: no caminho, ele ficaria espremido.
+        duration: Duration(milliseconds: wide ? 260 : 0),
+        curve: Curves.fastOutSlowIn,
+        padding: EdgeInsets.only(left: wide ? insets.left + (widget.showTabs ? Rail.width : 0) : 0, right: !wide ? 0 : insets.right + (widget.half ? (MediaQuery.sizeOf(context).width - insets.horizontal) / 2 : 0)),
+        child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
           mini,
           TweenAnimationBuilder(
-            tween: Tween<double>(end: widget.showTabs ? 1 : 0),
+            tween: Tween<double>(end: widget.showTabs && !wide ? 1 : 0),
             duration: const Duration(milliseconds: 260),
             curve: Curves.fastOutSlowIn,
             child: bar,
@@ -123,16 +138,42 @@ class _DockState extends State<Dock> with SingleTickerProviderStateMixin {
           ),
         ],
       ),
+      ),
       builder: (context, child) => FractionalTranslation(translation: Offset(0, (1 - _at(0.25, _rise)) * 1.4), child: child),
     );
   }
 }
 
+/// As abas com o celular deitado: em pé, na lateral, para não gastar a altura da tela.
+class Rail extends StatelessWidget {
+  const Rail({super.key});
+
+  static const width = 64.0;
+
+  /// A coluna dos ícones na tela, sem a câmera, a barra de status e a de gestos.
+  static Rect area(MediaQueryData screen) =>
+      Rect.fromLTRB(screen.viewPadding.left, screen.viewPadding.top, screen.viewPadding.left + width, screen.size.height - screen.viewPadding.bottom);
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.c;
+    final insets = MediaQuery.viewPaddingOf(context);
+    return DecoratedBox(
+      decoration: BoxDecoration(color: c.surface, border: Border(right: BorderSide(color: c.line))),
+      child: Padding(
+        padding: EdgeInsets.fromLTRB(insets.left, insets.top, 0, insets.bottom),
+        child: SizedBox(width: width, child: _Tabs(entrance: kAlwaysCompleteAnimation, pop: (_) => 1, upright: true)),
+      ),
+    );
+  }
+}
+
 class _Tabs extends StatefulWidget {
-  const _Tabs({required this.entrance, required this.pop});
+  const _Tabs({required this.entrance, required this.pop, this.upright = false});
 
   final Animation<double> entrance;
   final double Function(int) pop;
+  final bool upright;
 
   @override
   State<_Tabs> createState() => _TabsState();
@@ -142,7 +183,8 @@ class _TabsState extends State<_Tabs> {
   static const _tabs = LumeTab.values;
 
   /// O dedo arrastando pela barra vai trocando de aba.
-  void _dragTo(double x, double width) {
+  void _dragTo(Offset at, Size size) {
+    final (x, width) = widget.upright ? (at.dy, size.height) : (at.dx, size.width);
     final shell = Shell.of(context);
     final tab = _tabs[(x / (width / _tabs.length)).floor().clamp(0, _tabs.length - 1)];
     if (tab == shell.tab.value) return;
@@ -156,11 +198,14 @@ class _TabsState extends State<_Tabs> {
     final shell = Shell.of(context);
     return LayoutBuilder(
       builder: (context, box) => GestureDetector(
-        onHorizontalDragStart: (d) => _dragTo(d.localPosition.dx, box.maxWidth),
-        onHorizontalDragUpdate: (d) => _dragTo(d.localPosition.dx, box.maxWidth),
+        onHorizontalDragStart: widget.upright ? null : (d) => _dragTo(d.localPosition, box.biggest),
+        onHorizontalDragUpdate: widget.upright ? null : (d) => _dragTo(d.localPosition, box.biggest),
+        onVerticalDragStart: widget.upright ? (d) => _dragTo(d.localPosition, box.biggest) : null,
+        onVerticalDragUpdate: widget.upright ? (d) => _dragTo(d.localPosition, box.biggest) : null,
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 6),
-          child: Row(
+          padding: widget.upright ? const EdgeInsets.symmetric(vertical: 6) : const EdgeInsets.symmetric(horizontal: 6),
+          child: Flex(
+            direction: widget.upright ? Axis.vertical : Axis.horizontal,
             children: [
               for (final (i, tab) in _tabs.indexed)
                 Expanded(

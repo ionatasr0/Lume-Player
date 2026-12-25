@@ -6,6 +6,7 @@ import 'art.dart';
 import 'dock.dart';
 import 'folder_info.dart';
 import 'icons.dart';
+import 'landscape.dart';
 import 'look.dart';
 import 'menu.dart';
 import 'pictures.dart';
@@ -250,6 +251,7 @@ class _CollectionPageState extends State<CollectionPage> with SingleTickerProvid
     final shown = [for (var i = 0; i < songs.length; i++) if (q.isEmpty || songs[i].words.contains(q)) i];
     final keyboard = MediaQuery.viewInsetsOf(context).bottom;
     final dock = Dock.space(context);
+    final wide = landscape(context);
     // Pesquisando, sobra espaço embaixo para os botões subirem até o alto mesmo com um resultado só.
     final room = _searching ? MediaQuery.sizeOf(context).height * 0.75 : max(keyboard, dock);
     return PopScope(
@@ -257,8 +259,15 @@ class _CollectionPageState extends State<CollectionPage> with SingleTickerProvid
       onPopInvokedWithResult: (left, _) => left ? null : _stopSearch(),
       child: Stack(
         fit: StackFit.expand,
+        clipBehavior: Clip.none,
         children: [
-          RepaintBoundary(
+          Positioned(
+            // Deitado, o fundo continua até a borda, atrás da câmera.
+            left: -Sides.of(context).left,
+            right: -Sides.of(context).right,
+            top: 0,
+            bottom: 0,
+            child: RepaintBoundary(
             child: Stack(
               fit: StackFit.expand,
               children: [
@@ -285,6 +294,7 @@ class _CollectionPageState extends State<CollectionPage> with SingleTickerProvid
                 ),
               ],
             ),
+            ),
           ),
           Rolling(
             builder: (context, physics) => NotificationListener<Notification>(
@@ -298,10 +308,10 @@ class _CollectionPageState extends State<CollectionPage> with SingleTickerProvid
                 controller: _scroll,
                 physics: physics,
                 slivers: [
-                  SliverToBoxAdapter(child: _hero(context)),
+                  SliverToBoxAdapter(child: wide ? _besides(context) : _hero(context)),
                   if (songs.isEmpty)
                     SliverToBoxAdapter(child: Padding(padding: const EdgeInsets.all(32), child: Text(widget.empty, textAlign: TextAlign.center, style: c.small)))
-                  else
+                  else if (!wide)
                     SliverToBoxAdapter(child: _actions(c)),
                   if (widget.albums.length > 1)
                     SliverToBoxAdapter(
@@ -333,8 +343,6 @@ class _CollectionPageState extends State<CollectionPage> with SingleTickerProvid
   Widget _hero(BuildContext context) {
     final c = context.c;
     final side = MediaQuery.sizeOf(context).width;
-    final linkColor = c.light ? const Color(0xFF9A5A14) : const Color(0xFFF6CFA0);
-    final link = widget.link;
     return Column(
       children: [
         AnimatedBuilder(
@@ -344,23 +352,60 @@ class _CollectionPageState extends State<CollectionPage> with SingleTickerProvid
           child: RepaintBoundary(
             child: SizedBox.square(
               dimension: side,
-              child: ArtFader(
-                song: widget.face,
-                token: widget.coverFile ?? (widget.mosaic ? widget.songs : null),
-                load: (song) => Artwork.hero(song, mix: widget.mosaic ? widget.songs : null, file: widget.coverFile),
-                duration: const Duration(milliseconds: 420),
-                appear: true,
-              ),
+              child: _face(soft: true),
             ),
           ),
         ),
         Transform.translate(
           offset: const Offset(0, -24),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 24),
+          child: Padding(padding: const EdgeInsets.symmetric(horizontal: 24), child: _names(c, TextAlign.center)),
+        ),
+      ],
+    );
+  }
+
+  Widget _face({required bool soft}) => ArtFader(
+        song: widget.face,
+        token: (widget.coverFile ?? (widget.mosaic ? widget.songs : null), soft),
+        load: (song) => Artwork.hero(song, mix: widget.mosaic ? widget.songs : null, file: widget.coverFile, soft: soft),
+        duration: const Duration(milliseconds: 420),
+        appear: true,
+      );
+
+  /// Com o celular deitado, a capa fica ao lado do nome e dos botões.
+  Widget _besides(BuildContext context) {
+    final screen = MediaQuery.sizeOf(context);
+    final top = MediaQuery.viewPaddingOf(context).top + 60;
+    return Padding(
+      padding: EdgeInsets.fromLTRB(28, top, 28, 18),
+      child: Row(
+        children: [
+          SizedBox.square(
+            dimension: (screen.height - top - 90).clamp(120.0, screen.width * 0.36),
+            child: ClipRRect(borderRadius: Corner.card, child: RepaintBoundary(child: _face(soft: false))),
+          ),
+          const SizedBox(width: 28),
+          Expanded(
             child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(widget.title, maxLines: 2, overflow: TextOverflow.ellipsis, textAlign: TextAlign.center, style: c.hero),
+                _names(context.c, TextAlign.start),
+                if (widget.songs.isNotEmpty) _actions(context.c, start: true),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _names(Palette c, TextAlign align) {
+    final linkColor = c.light ? const Color(0xFF9A5A14) : const Color(0xFFF6CFA0);
+    final link = widget.link;
+    return Column(
+              crossAxisAlignment: align == TextAlign.start ? CrossAxisAlignment.start : CrossAxisAlignment.center,
+              children: [
+                Text(widget.title, maxLines: 2, overflow: TextOverflow.ellipsis, textAlign: align, style: c.hero),
                 if (link != null)
                   Padding(
                     padding: const EdgeInsets.only(top: 10),
@@ -368,7 +413,7 @@ class _CollectionPageState extends State<CollectionPage> with SingleTickerProvid
                       onTap: widget.onLink,
                       child: Text(
                         link,
-                        textAlign: TextAlign.center,
+                        textAlign: align,
                         style: c.body.weight(500).copyWith(
                               color: linkColor,
                               decoration: widget.onLink == null ? null : TextDecoration.underline,
@@ -378,24 +423,20 @@ class _CollectionPageState extends State<CollectionPage> with SingleTickerProvid
                     ),
                   ),
                 const SizedBox(height: 8),
-                Text(widget.meta, textAlign: TextAlign.center, style: c.small.copyWith(color: c.light ? c.soft : const Color(0xB8F4F3EE))),
+                Text(widget.meta, textAlign: align, style: c.small.copyWith(color: c.light ? c.soft : const Color(0xB8F4F3EE))),
               ],
-            ),
-          ),
-        ),
-      ],
-    );
+            );
   }
 
   Widget _over(Glyph glyph, String label, VoidCallback onTap, {double size = 44}) =>
       // No tema claro o véu é mais escuro, para o ícone branco continuar legível.
       Btn(glyph, label, onTap, size: size, bg: Color(context.c.light ? 0x99000000 : 0x59000000), color: _ink);
 
-  Widget _actions(Palette c) => Padding(
+  Widget _actions(Palette c, {bool start = false}) => Padding(
         key: _actionsKey,
-        padding: const EdgeInsets.only(top: 22, bottom: 18),
+        padding: EdgeInsets.only(top: 22, bottom: start ? 0 : 18),
         child: Row(
-          mainAxisAlignment: MainAxisAlignment.center,
+          mainAxisAlignment: start ? MainAxisAlignment.start : MainAxisAlignment.center,
           spacing: 12,
           children: [
             _over(Glyphs.shuffle, 'Aleatório', () => widget.player.playSongs(widget.songs, shuffle: true, from: widget.title), size: 52),
@@ -427,7 +468,8 @@ class _CollectionPageState extends State<CollectionPage> with SingleTickerProvid
     // Tocar um resultado toca a coleção inteira a partir dele.
     void play(int i) => widget.player.playSongs(songs, start: i, from: widget.title);
     Widget enter(int at, Widget child) => _clock.isCompleted ? child : Enter(clock: _clock, index: at, child: child);
-    final columns = widget.grid ? Look.now.insideColumns : 1;
+    final chosen = widget.grid ? Look.now.insideColumns : 1;
+    final columns = columnsFor(context, chosen);
     if (columns == 1) {
       return SliverFixedExtentList.builder(
         itemExtent: widget.numbered ? SongRow.heightOf(context, numbered: true) : SongRow.heightOf(context) + 4,
@@ -454,10 +496,10 @@ class _CollectionPageState extends State<CollectionPage> with SingleTickerProvid
           crossAxisCount: columns,
           crossAxisSpacing: 12,
           mainAxisSpacing: 16,
-          mainAxisExtent: width + SongTile.textHeight(context, small: columns == 4),
+          mainAxisExtent: width + SongTile.textHeight(context, small: chosen == 4),
         ),
         itemCount: shown.length,
-        itemBuilder: (context, at) => SongTile(player: widget.player, song: songs[shown[at]], small: columns == 4, onTap: () => play(shown[at]), extra: widget.extra),
+        itemBuilder: (context, at) => SongTile(player: widget.player, song: songs[shown[at]], small: chosen == 4, onTap: () => play(shown[at]), extra: widget.extra),
       ),
     );
   }

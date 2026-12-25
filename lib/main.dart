@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -25,7 +27,8 @@ Future<void> main() async {
     Library.autoRest().then((on) => Rest.auto.value = on),
     Library.amoledRest().then((on) => Rest.amoled.value = on),
     Library.looseScroll().then((on) => Lab.looseScroll.value = on),
-    SystemChrome.setPreferredOrientations([DeviceOrientation.portraitUp]),
+    // Deita junto com o celular, respeitando o giro automático do Android; de ponta-cabeça, não.
+    SystemChrome.setPreferredOrientations([DeviceOrientation.portraitUp, DeviceOrientation.landscapeLeft, DeviceOrientation.landscapeRight]),
     SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge),
   ).wait;
   LyricsLink.connect();
@@ -60,7 +63,23 @@ class LumeApp extends StatelessWidget {
           snackBarTheme: const SnackBarThemeData(behavior: SnackBarBehavior.floating),
         ),
         // Trocar tema ou cor refaz só quem usa as cores.
-        builder: (context, child) => SteadyInsets(child: ListenableBuilder(listenable: Look.now, builder: (context, _) => Tinted(palette: Look.now.palette, child: child!))),
+        builder: (context, child) => SteadyInsets(
+          child: ListenableBuilder(listenable: Look.now, builder: (context, _) => Tinted(palette: Look.now.palette, child: _Notices(child: child!))),
+        ),
         home: Shell(player: player, store: store),
       );
+}
+
+/// Com o celular deitado, os avisos ficam no meio em vez de atravessar a tela. Girar com um aberto o acerta.
+class _Notices extends StatelessWidget {
+  const _Notices({required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final side = max(15.0, (MediaQuery.sizeOf(context).width - 560) / 2);
+    final theme = Theme.of(context);
+    return Theme(data: theme.copyWith(snackBarTheme: theme.snackBarTheme.copyWith(insetPadding: EdgeInsets.fromLTRB(side, 5, side, 10))), child: child);
+  }
 }

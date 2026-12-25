@@ -13,8 +13,8 @@ import 'song.dart';
 import 'theme.dart';
 import 'widgets.dart';
 
-/// A prévia da letra embaixo do nome: só o verso de agora, com as palavras acendendo no ritmo.
-/// O lugar é sempre de duas linhas, para o nome não pular a cada verso. No descanso, fica maior. Sem letra com tempo, não ocupa lugar.
+/// A prévia da letra em cima do nome: só o verso de agora, com as palavras acendendo no ritmo.
+/// O lugar é sempre de duas linhas, para nada pular a cada verso; verso de uma linha encosta no nome. No descanso, fica maior. Sem letra com tempo, não ocupa lugar.
 class LyricsGlimpse extends StatefulWidget {
   const LyricsGlimpse({super.key, required this.player, required this.song, required this.feed, required this.rest, required this.onOpen});
 
@@ -181,9 +181,9 @@ class _LyricsGlimpseState extends State<LyricsGlimpse> with TickerProviderStateM
         return ClipRect(
           clipBehavior: open == 1 ? Clip.none : Clip.hardEdge,
           child: Align(
-            alignment: Alignment.topLeft,
+            alignment: Alignment.bottomLeft,
             heightFactor: open,
-            child: Opacity(opacity: open, child: Padding(padding: EdgeInsets.only(top: gap), child: SizedBox(width: double.infinity, height: height, child: child))),
+            child: Opacity(opacity: open, child: Padding(padding: EdgeInsets.only(bottom: gap), child: SizedBox(width: double.infinity, height: height, child: child))),
           ),
         );
       },
@@ -249,14 +249,14 @@ class _LinesState extends State<_Lines> {
   Widget _verse(_Fit fit, double scale, double opacity) {
     final style = _style(fit.size);
     return Positioned(
-      top: 0,
+      bottom: 0,
       left: 0,
       right: 0,
       child: Opacity(
         opacity: opacity.clamp(0, 1),
         child: Transform.scale(
           scale: scale / fit.size,
-          alignment: Alignment.topLeft,
+          alignment: Alignment.bottomLeft,
           child: RepaintBoundary(
             child: switch (widget.words) {
               final words? when fit.whole => KaraokeLine(text: widget.now!, words: words, clock: widget.clock, style: style, accent: widget.accent),

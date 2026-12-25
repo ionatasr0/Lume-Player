@@ -556,7 +556,7 @@ class FitTitle extends StatelessWidget {
 /// Aviso curto embaixo da tela. [lift] sobe ele para não tapar botões.
 void say(BuildContext context, String text, {VoidCallback? undo, double lift = 0}) => ScaffoldMessenger.of(context)
   ..hideCurrentSnackBar()
-  ..showSnackBar(SnackBar(content: Text(text), persist: false, margin: EdgeInsets.fromLTRB(15, 5, 15, 10 + lift), action: undo == null ? null : SnackBarAction(label: 'Desfazer', onPressed: undo)));
+  ..showSnackBar(SnackBar(content: Text(text), persist: false, margin: lift == 0 ? null : EdgeInsets.fromLTRB(15, 5, 15, 10 + lift), action: undo == null ? null : SnackBarAction(label: 'Desfazer', onPressed: undo)));
 
 /// Altura de uma linha de texto em [style], com o tamanho de letra que a pessoa escolheu no Android.
 double lineHeight(BuildContext context, TextStyle style) {

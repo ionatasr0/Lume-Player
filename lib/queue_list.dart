@@ -33,13 +33,16 @@ int slotShift(int i, int from, int to) => from < to && i > from && i <= to
 /// "A seguir": tocar pula para a música; segurar traz para primeira; segurar no ⠿ arrasta. Solta em
 /// cima de "Tocando agora", ela toca na hora.
 class QueueList extends StatefulWidget {
-  const QueueList({super.key, required this.player, required this.entries, required this.drag, required this.physics, required this.bottom});
+  const QueueList({super.key, required this.player, required this.entries, required this.drag, required this.physics, required this.bottom, this.beside = false});
 
   final LumePlayer player;
   final List<QueueEntry> entries;
   final ValueNotifier<QueueDrag> drag;
   final ScrollPhysics? physics;
   final double bottom;
+
+  /// "Tocando agora" está à esquerda da lista, e não em cima.
+  final bool beside;
 
   static const row = 68.0;
   static const _grip = 44.0;
@@ -63,6 +66,9 @@ class _QueueListState extends State<QueueList> with TickerProviderStateMixin {
   int _to = 0;
   double _finger = 0;
   double _grab = 0;
+
+  /// O dedo está em cima de "Tocando agora".
+  bool _out = false;
   Duration _last = Duration.zero;
   bool _dropped = false;
 
@@ -112,6 +118,7 @@ class _QueueListState extends State<QueueList> with TickerProviderStateMixin {
     HapticFeedback.mediumImpact();
     _from = _to = i;
     _finger = d.localPosition.dy;
+    _out = false;
     _grab = _finger + _scroll.offset - i * _row;
     _dropped = false;
     _last = Duration.zero;
@@ -124,11 +131,12 @@ class _QueueListState extends State<QueueList> with TickerProviderStateMixin {
   void _moved(LongPressMoveUpdateDetails d) {
     if (_held == null || _dropped) return;
     _finger = d.localPosition.dy;
+    _out = widget.beside ? d.localPosition.dx < 0 : _finger < 0;
     _follow();
   }
 
   void _follow() {
-    final hot = _finger < 0;
+    final hot = _out;
     _top.value = (_finger - _grab).clamp(0.0, max(0.0, _viewport - _row));
     final to = hot ? _from : ((_top.value + _scroll.offset) / _row).round().clamp(0, widget.entries.length - 1);
     final state = hot ? QueueDrag.hot : QueueDrag.dragging;
@@ -141,7 +149,7 @@ class _QueueListState extends State<QueueList> with TickerProviderStateMixin {
     final seconds = (now - _last).inMicroseconds / 1e6;
     _last = now;
     // Em cima do cartão, a lista espera parada.
-    if (_finger < 0) return;
+    if (_out) return;
     final by = edgeScroll(pointerY: _finger, viewport: _viewport, row: _row, seconds: min(seconds, 0.05));
     final next = (_scroll.offset + by).clamp(0.0, _scroll.position.maxScrollExtent);
     if (next == _scroll.offset) return;

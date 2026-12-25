@@ -519,7 +519,11 @@ class EqBands extends StatelessWidget {
         padding: const EdgeInsets.only(top: 14),
         child: SizedBox(
           height: height + (values ? 52 : 26),
-          child: Row(
+          child: LayoutBuilder(
+          // Painel estreito, com o celular deitado: as dez encolhem juntas.
+          builder: (context, box) => FittedBox(
+            fit: BoxFit.scaleDown,
+            child: SizedBox(width: max(box.maxWidth, BandLook.simple.width * 10), height: box.maxHeight, child: Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               for (final (i, name) in eqLabels.indexed)
@@ -544,7 +548,7 @@ class EqBands extends StatelessWidget {
                   }),
                 ),
             ],
-          ),
+          )))),
         ),
       ),
     );

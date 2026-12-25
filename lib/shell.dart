@@ -9,6 +9,7 @@ import 'flight.dart';
 import 'folders_tab.dart';
 import 'icons.dart';
 import 'labs_screen.dart';
+import 'landscape.dart';
 import 'library.dart';
 import 'look.dart';
 import 'motion.dart';
@@ -101,7 +102,8 @@ class ShellState extends State<Shell> with TickerProviderStateMixin, WidgetsBind
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    Artwork.coverSize = PlayerScreen.coverSize(context) * MediaQuery.devicePixelRatioOf(context);
+    Artwork.sideways = landscape(context);
+    Artwork.coverSize = PlayerScreen.coverRect(context).size * MediaQuery.devicePixelRatioOf(context);
   }
 
   @override
@@ -139,7 +141,7 @@ class ShellState extends State<Shell> with TickerProviderStateMixin, WidgetsBind
 
   /// [name] evita empilhar a mesma tela em cima dela mesma.
   void openPage(String name, Widget page) {
-    if (_depth.top != name) _navigator.currentState!.push(LiftRoute(page, name: name));
+    if (_depth.top != name) _navigator.currentState!.push(LiftRoute(Sides(child: page), name: name));
   }
 
   void openSearch() => openPage('busca', SearchScreen(player: widget.player, store: widget.store));
@@ -227,9 +229,9 @@ class ShellState extends State<Shell> with TickerProviderStateMixin, WidgetsBind
                   // Quem cuida do botão voltar é o PopScope de cima.
                   NotificationListener<NavigationNotification>(
                     onNotification: (_) => true,
-                    child: Navigator(key: _navigator, observers: [_depth], onGenerateRoute: (_) => LiftRoute(_tabs(), name: 'abas')),
+                    child: Navigator(key: _navigator, observers: [_depth], onGenerateRoute: (_) => LiftRoute(Builder(builder: _tabs), name: 'abas')),
                   ),
-                  Align(alignment: Alignment.bottomCenter, child: RepaintBoundary(child: ValueListenableBuilder(valueListenable: _depth.count, builder: (context, depth, _) => Dock(player: widget.player, showTabs: depth == 0)))),
+                  Align(alignment: Alignment.bottomCenter, child: RepaintBoundary(child: ValueListenableBuilder(valueListenable: _depth.count, builder: (context, depth, _) => Dock(player: widget.player, showTabs: depth == 0, half: _depth.top == PlaylistEditor.route)))),
                 ],
               ),
               builder: (context, child) {
@@ -268,7 +270,16 @@ class ShellState extends State<Shell> with TickerProviderStateMixin, WidgetsBind
     );
   }
 
-  Widget _tabs() => PageView(
+  Widget _tabs(BuildContext context) => Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (landscape(context)) const Rail(),
+          // A mesma chave em pé e deitado: girar o celular não refaz as abas.
+          Expanded(key: const ValueKey('abas'), child: _Beside(child: _pages())),
+        ],
+      );
+
+  Widget _pages() => PageView(
         controller: pages,
         allowImplicitScrolling: true,
         onPageChanged: (i) {
@@ -282,6 +293,20 @@ class ShellState extends State<Shell> with TickerProviderStateMixin, WidgetsBind
           LabsScreen(player: widget.player),
         ],
       );
+}
+
+/// O espaço das páginas, sem a lateral das abas.
+class _Beside extends StatelessWidget {
+  const _Beside({required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final data = MediaQuery.of(context);
+    final rail = landscape(context) ? data.viewPadding.left + Rail.width : 0.0;
+    return MediaQuery(data: data.copyWith(size: Size(data.size.width - rail, data.size.height)), child: Sides(left: false, child: child));
+  }
 }
 
 /// Conta as telas abertas por cima das abas.

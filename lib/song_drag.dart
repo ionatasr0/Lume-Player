@@ -1,8 +1,11 @@
+import 'dart:math';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import 'dock.dart';
 import 'icons.dart';
+import 'landscape.dart';
 import 'library.dart';
 import 'move_sheet.dart';
 import 'playlist_dialogs.dart';
@@ -41,10 +44,17 @@ class SongDrag extends ChangeNotifier {
   static const _chip = 46.0;
   static const _gap = 4.0;
 
+  bool get _wide => landscape(_shell.context);
+
   MediaQueryData get _screen => MediaQuery.of(_shell.context);
 
   Rect? _tab(LumeTab tab) {
     if (!_shell.showsTabs) return null;
+    if (_wide) {
+      final rail = Rail.area(_screen);
+      final each = (rail.height - 12) / LumeTab.values.length;
+      return Rect.fromLTWH(0, rail.top + 6 + each * tab.index, rail.right, each);
+    }
     final Size(:width, :height) = _screen.size;
     final each = (width - 12) / LumeTab.values.length;
     return Rect.fromLTRB(6 + each * tab.index, height - _screen.viewPadding.bottom - Dock.tabs, 6 + each * (tab.index + 1), height);
@@ -54,6 +64,12 @@ class SongDrag extends ChangeNotifier {
     final Size(:width, :height) = _screen.size;
     final tab = _tab(_tray == _Tray.folders ? LumeTab.pastas : LumeTab.playlists);
     final tall = 16 + _label + _spots.length * (_chip + _gap);
+    if (_wide) {
+      final insets = _screen.viewPadding;
+      // Ao lado da aba; nas telas sem abas, no canto, longe do miniplayer.
+      final top = ((tab?.center.dy ?? height / 2) - tall / 2).clamp(insets.top + 8, max(insets.top + 8, height - insets.bottom - 8 - tall)).toDouble();
+      return Rect.fromLTWH(tab == null ? width - insets.right - _width - 12 : tab.right + 8, top, _width, tall);
+    }
     final center = (tab?.center.dx ?? width / 2).clamp(_width / 2 + 8, width - _width / 2 - 8);
     return Rect.fromLTWH(center - _width / 2, (tab == null ? height - 200 : tab.top - 8) - tall, _width, tall);
   }
@@ -83,7 +99,7 @@ class SongDrag extends ChangeNotifier {
     } else if (_tray != _Tray.none) {
       // Vale até a barra, para o dedo poder subir sem a bandeja fechar no caminho.
       final area = _trayArea.inflate(24);
-      if (!Rect.fromLTRB(area.left, area.top, area.right, _tab(LumeTab.pastas)!.top + 1).contains(to)) _tray = _Tray.none;
+      if (!_way(area).contains(to)) _tray = _Tray.none;
     }
     _over = null;
     if (_tray != _Tray.none) {
@@ -96,15 +112,26 @@ class SongDrag extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Da bandeja até a barra.
+  Rect _way(Rect area) => _wide ? Rect.fromLTRB(0, area.top, area.right, area.bottom) : Rect.fromLTRB(area.left, area.top, area.right, _tab(LumeTab.pastas)!.top + 1);
+
   void _open(_Tray tray) {
     if (_tray == tray) return;
     _tray = tray;
     final all = Playlists.all.value;
     _spots = [
       // As cinco mais novas, como no Lume; as outras estão em "Adicionar à playlist", no menu.
-      if (tray == _Tray.playlists) ...[for (final p in all.skip(all.length > 5 ? all.length - 5 : 0)) (playlist: p.id, folder: false), (playlist: null, folder: false)],
+      if (tray == _Tray.playlists) ...[for (final p in all.skip(max(0, all.length - _most))) (playlist: p.id, folder: false), (playlist: null, folder: false)],
       if (tray == _Tray.folders || !_shell.showsTabs) (playlist: null, folder: true),
     ];
+  }
+
+  /// Deitado, só as que cabem na altura.
+  int get _most {
+    if (!_wide) return 5;
+    final Size(:height) = _screen.size;
+    final room = height - _screen.viewPadding.vertical - 32 - _label;
+    return (room ~/ (_chip + _gap) - (_shell.showsTabs ? 1 : 2)).clamp(1, 5);
   }
 
   void cancel() {

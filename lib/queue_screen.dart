@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import 'art.dart';
 import 'icons.dart';
+import 'landscape.dart';
 import 'player.dart';
 import 'queue_list.dart';
 import 'slide.dart';
@@ -48,32 +49,8 @@ class _QueueScreenState extends State<QueueScreen> {
     final upcoming = player.upcoming;
     final total = Duration(milliseconds: upcoming.fold(0, (sum, e) => sum + e.song.durationMs));
     final padding = MediaQuery.viewPaddingOf(context);
-    return Stack(
-      fit: StackFit.expand,
-      children: [
-        RepaintBoundary(
-          child: Stack(
-            fit: StackFit.expand,
-            children: [
-              ClipRect(child: Transform.scale(scale: 1.35, child: ArtFader(song: now, load: Artwork.backdrop, duration: const Duration(milliseconds: 600), solid: true))),
-              const DecoratedBox(
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    begin: Alignment.topCenter,
-                    end: Alignment.bottomCenter,
-                    stops: [0, 0.4, 1],
-                    colors: [Color(0xB30B0B0A), Color(0xEB0B0B0A), Color(0xFF000000)],
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
-        Padding(
-          padding: EdgeInsets.fromLTRB(16, padding.top, 16, 0),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
+    final wide = landscape(context);
+    final top = [
               DragDown(
                 slide: slide,
                 child: Padding(
@@ -149,17 +126,50 @@ class _QueueScreenState extends State<QueueScreen> {
                     style: c.tiny,
                   ),
                 ),
-              Expanded(
-                child: upcoming.isEmpty
+    ];
+    final list = upcoming.isEmpty
                     ? Padding(
                         padding: const EdgeInsets.only(top: 24),
                         child: Text('A fila está vazia. Use “A seguir” ou “Fila” no menu ⋮ de qualquer música.', style: c.small.copyWith(height: 1.5)),
                       )
                     : Rolling(
-                        builder: (context, physics) => QueueList(player: player, entries: upcoming, drag: _drag, physics: physics, bottom: padding.bottom + 24),
-                      ),
+                        builder: (context, physics) => QueueList(player: player, entries: upcoming, drag: _drag, physics: physics, bottom: padding.bottom + 24, beside: wide),
+                      );
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        RepaintBoundary(
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              ClipRect(child: Transform.scale(scale: 1.35, child: ArtFader(song: now, load: Artwork.backdrop, duration: const Duration(milliseconds: 600), solid: true))),
+              const DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                    stops: [0, 0.4, 1],
+                    colors: [Color(0xB30B0B0A), Color(0xEB0B0B0A), Color(0xFF000000)],
+                  ),
+                ),
               ),
             ],
+          ),
+        ),
+        Sides(
+          child: Padding(
+            padding: EdgeInsets.fromLTRB(16, padding.top, 16, 0),
+            // Deitado, a lista fica ao lado do que toca agora, com a altura toda para ela.
+            child: wide
+                ? Row(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Expanded(flex: 9, child: SingleChildScrollView(padding: EdgeInsets.only(bottom: padding.bottom + 12), child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: top))),
+                      const SizedBox(width: 20),
+                      Expanded(flex: 11, child: Padding(padding: const EdgeInsets.only(top: 10), child: list)),
+                    ],
+                  )
+                : Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [...top, Expanded(child: list)]),
           ),
         ),
       ],

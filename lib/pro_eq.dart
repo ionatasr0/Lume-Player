@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 
 import 'dialogs.dart';
 import 'icons.dart';
+import 'landscape.dart';
 import 'labs.dart';
 import 'labs_widgets.dart';
 import 'theme.dart';
@@ -15,6 +16,8 @@ class ProEqScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.c;
+    // Deitado, os estilos sobem para a linha do título: a altura fica para as bandas.
+    final wide = landscape(context);
     return Scaffold(
       backgroundColor: c.bg,
       resizeToAvoidBottomInset: false,
@@ -27,7 +30,12 @@ class ProEqScreen extends StatelessWidget {
                 children: [
                   Btn(Glyphs.back, 'Voltar', () => Navigator.maybePop(context)),
                   const SizedBox(width: 8),
-                  Expanded(child: Text('Equalizador', maxLines: 1, overflow: TextOverflow.ellipsis, style: c.title)),
+                  if (wide) ...[
+                    Text('Equalizador', maxLines: 1, style: c.title),
+                    const Expanded(child: EqStyles(pro: true, padding: EdgeInsets.symmetric(horizontal: 20, vertical: 6))),
+                    const SizedBox(width: 12),
+                  ] else
+                    Expanded(child: Text('Equalizador', maxLines: 1, overflow: TextOverflow.ellipsis, style: c.title)),
                   Pick(
                     (l) => l.proEq,
                     (context, on) => Row(
@@ -38,7 +46,7 @@ class ProEqScreen extends StatelessWidget {
                 ],
               ),
             ),
-            const Align(
+            if (wide) const SizedBox(height: 6) else const Align(
               alignment: Alignment.centerLeft,
               child: EqStyles(pro: true, padding: EdgeInsets.symmetric(horizontal: 20, vertical: 12)),
             ),
@@ -69,7 +77,7 @@ class ProEqScreen extends StatelessWidget {
                 ),
               ),
             ),
-            Padding(padding: const EdgeInsets.only(top: 6), child: Text('Deslize para ver todas as bandas', style: c.tiny)),
+            if (!wide) Padding(padding: const EdgeInsets.only(top: 6), child: Text('Deslize para ver todas as bandas', style: c.tiny)),
             const Padding(
               padding: EdgeInsets.fromLTRB(12, 0, 12, 8),
               child: SavedEqActions(pro: true, lift: 56, trailing: TextAction('Zerar', LabsLink.zeroPro)),

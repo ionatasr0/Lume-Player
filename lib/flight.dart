@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 
 import 'art.dart';
 import 'dock.dart';
+import 'landscape.dart';
 import 'player.dart';
 import 'player_screen.dart';
 import 'slide.dart';
@@ -107,14 +108,14 @@ class Flight extends StatelessWidget {
             builder: (context, _) {
               final t = slide.position.value.clamp(0.0, 1.0);
               // Medida a cada quadro: ao abrir uma tela do player, a barra some e a pílula desce junto.
-              final pill = spots.pill ?? Rect.fromLTWH(12, size.height - 130, size.width - 24, Dock.mini);
+              final pill = spots.pill ?? Rect.fromLTWH(12, size.height - (landscape(context) ? 94 : 130), size.width - 24, Dock.mini);
               slide.travel = pill.top;
               final sheet = Rect.lerp(pill, Offset.zero & size, t)!;
               final still = t == 1;
               final corner = Radius.circular(lerpDouble(Dock.mini / 2, 0, _part(t, 0.35, 1))!);
               final veil = 1 - _part(t, 0, 0.24);
               final from = Rect.fromLTWH(sheet.left + 8, sheet.top + 8, 44, 44);
-              final to = (spots._landing ?? Offset(0, PlayerScreen.coverTop(context)) & PlayerScreen.coverSize(context)).shift(Offset(0, sheet.top));
+              final to = (spots._landing ?? PlayerScreen.coverRect(context)).shift(Offset(0, sheet.top));
               return Stack(
                 fit: StackFit.expand,
                 children: [
@@ -199,7 +200,7 @@ class _FlyingCover extends StatelessWidget {
         valueListenable: player.nowId,
         builder: (context, _, _) => switch (player.current?.song) {
           null => const SizedBox.shrink(),
-          final song when big => ArtFader(song: song, load: Artwork.cover, duration: const Duration(milliseconds: 420)),
+          final song when big => ArtFader(song: song, token: Artwork.shape, load: Artwork.cover, duration: const Duration(milliseconds: 420)),
           final song => Cover(song, radius: 0),
         },
       );

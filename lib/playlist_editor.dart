@@ -10,6 +10,7 @@ import 'package:flutter/services.dart';
 import 'dialogs.dart';
 import 'dock.dart';
 import 'icons.dart';
+import 'landscape.dart';
 import 'labs_widgets.dart';
 import 'library.dart';
 import 'player.dart';
@@ -131,8 +132,19 @@ class _PlaylistEditorState extends State<PlaylistEditor> with TickerProviderStat
   /// Embaixo: o miniplayer flutua por cima da gaveta.
   double get _bottom => widget.player.nowId.value == null ? MediaQuery.viewPaddingOf(context).bottom : Dock.space(context) - 6;
 
+  /// Deitado, a playlist fica à esquerda e a gaveta à direita.
+  bool get _wide => landscape(context);
+  double get _width => MediaQuery.sizeOf(context).width;
+  double get _split => _wide ? (_width * 0.5).roundToDouble() : _width;
+
+  bool _inDrawer(Offset p) => _wide ? p.dx > _split : p.dy > _drawerTop;
+
   void _measure() {
     final height = MediaQuery.sizeOf(context).height;
+    if (_wide) {
+      final all = height - _top;
+      return _motion.measure(closed: all, half: all, full: all, fixed: true);
+    }
     _motion.measure(closed: SongDrawer.head + _bottom, half: height * 0.6, full: height - _top - 8);
   }
 
@@ -208,16 +220,17 @@ class _PlaylistEditorState extends State<PlaylistEditor> with TickerProviderStat
   late final Ticker _edges = createTicker(_tick);
   Duration _last = Duration.zero;
 
-  double get _drawerTop => MediaQuery.sizeOf(context).height - _motion.now;
+  /// Onde a playlist acaba embaixo.
+  double get _drawerTop => MediaQuery.sizeOf(context).height - (_wide ? _bottom : _motion.now);
   double get _headHeight => _headKey.currentContext?.size?.height ?? 0;
   double get _row => max(44.0, lineHeight(context, context.c.body) + lineHeight(context, context.c.tiny)) + 20;
-  Cells get _cells => Cells.of(context, grid: _grid, row: _row);
+  Cells get _cells => Cells.of(context, grid: _grid, row: _row, width: _split);
 
   /// Da tela para dentro da lista de músicas.
   Offset _inList(Offset p) => p - Offset(0, _top - (_scroll.hasClients ? _scroll.offset : 0) + _headHeight);
   Offset _onScreen(Offset p) => p - _inList(Offset.zero);
 
-  int? _songAt(Offset p) => p.dy < _top || p.dy > _drawerTop ? null : _cells.hit(_inList(p), _ids.length);
+  int? _songAt(Offset p) => p.dy < _top || _inDrawer(p) ? null : _cells.hit(_inList(p), _ids.length);
 
   bool _onGrip(Offset p) => !_grid && _held == null && p.dx > 8 && p.dx < _gripArea && _songAt(p) != null;
 
@@ -229,7 +242,7 @@ class _PlaylistEditorState extends State<PlaylistEditor> with TickerProviderStat
       if (grip) _move(p);
       return;
     }
-    if (p.dy <= _drawerTop) return;
+    if (!_inDrawer(p)) return;
     final area = _areaKey.currentContext!.findRenderObject()! as RenderBox;
     final hit = _drawer.hit(context, area.localToGlobal(p));
     if (hit == null) return;
@@ -240,7 +253,7 @@ class _PlaylistEditorState extends State<PlaylistEditor> with TickerProviderStat
   /// Tem o que levantar embaixo do dedo? Senão, segurar não prende o gesto: a gaveta e a lista andam.
   bool _onSomething(Offset global) {
     final p = (_areaKey.currentContext!.findRenderObject()! as RenderBox).globalToLocal(global);
-    return _songAt(p) != null || (p.dy > _drawerTop && _drawer.hit(context, global) != null);
+    return _songAt(p) != null || (_inDrawer(p) && _drawer.hit(context, global) != null);
   }
 
   void _lift(_Held held, Offset p) {
@@ -277,7 +290,7 @@ class _PlaylistEditorState extends State<PlaylistEditor> with TickerProviderStat
   void _follow() {
     final held = _held!;
     final p = _finger.value;
-    final over = p.dy > _drawerTop;
+    final over = _inDrawer(p);
     // Uma linha da própria playlist é medida pelo meio dela; o que vem da gaveta, pelo dedo.
     final at = _inList(held.from >= 0 ? p - held.grab + held.size.center(Offset.zero) : p);
     final allIn = held.from < 0 && held.songs.every((s) => _chosen.contains(s.id));
@@ -295,7 +308,7 @@ class _PlaylistEditorState extends State<PlaylistEditor> with TickerProviderStat
     _last = now;
     if (_dropping || _held == null || !_scroll.hasClients) return;
     final y = _finger.value.dy;
-    if (y <= _drawerTop) {
+    if (!_inDrawer(_finger.value)) {
       final by = edgeScroll(pointerY: y - _top, viewport: _drawerTop - _top, row: _row, seconds: seconds);
       final next = (_scroll.offset + by).clamp(0.0, _scroll.position.maxScrollExtent);
       if (next != _scroll.offset) _scroll.jumpTo(next);
@@ -430,7 +443,8 @@ class _PlaylistEditorState extends State<PlaylistEditor> with TickerProviderStat
                   ? 'Solte aqui para desistir'
                   : 'Leve até a playlist',
       hot: held != null && _overDrawer && _moving,
-      bottom: _bottom,
+      bottom: _wide ? MediaQuery.viewPaddingOf(context).bottom : _bottom,
+      width: _wide ? _width - _split : _width,
       onToggle: _toggle,
     );
     return PopScope(
@@ -462,9 +476,9 @@ class _PlaylistEditorState extends State<PlaylistEditor> with TickerProviderStat
         child: Stack(
           fit: StackFit.expand,
           children: [
-            Positioned.fill(top: _top, child: _playlist(context)),
+            Positioned(left: 0, top: _top, bottom: 0, width: _split, child: _playlist(context)),
             Align(alignment: Alignment.topCenter, child: _header(c)),
-            Align(alignment: Alignment.bottomCenter, child: _drawer),
+            Align(alignment: Alignment.bottomRight, child: _drawer),
             if (held != null)
               ValueListenableBuilder(
                 valueListenable: _finger,
@@ -534,7 +548,7 @@ class _PlaylistEditorState extends State<PlaylistEditor> with TickerProviderStat
               ),
             ),
           // A última linha sempre para acima da gaveta, onde quer que ela esteja.
-          SliverToBoxAdapter(child: AnimatedBuilder(animation: _motion.height, builder: (context, _) => SizedBox(height: _motion.now + 12))),
+          SliverToBoxAdapter(child: AnimatedBuilder(animation: _motion.height, builder: (context, _) => SizedBox(height: (_wide ? _bottom : _motion.now) + 12))),
         ],
       ),
     );

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import 'icons.dart';
+import 'landscape.dart';
 import 'library.dart';
 import 'menu.dart';
 import 'sheet.dart';
@@ -124,7 +125,9 @@ class _MoveSheetState extends State<_MoveSheet> {
     final places = _places;
     final twice = {for (final f in _folders) if (_folders.where((o) => _nameOf(o) == _nameOf(f)).length > 1) f};
     final now = places == null || places.now.isEmpty ? '' : ', agora em ${_nameOf(places.now)}';
-    return Padding(
+    // Deitado, com o teclado aberto, não sobra altura para nada: a folha inteira rola.
+    final wide = landscape(context);
+    final sheet = Padding(
       padding: EdgeInsets.fromLTRB(20, 22, 20, 16 + MediaQuery.viewPaddingOf(context).bottom + MediaQuery.viewInsetsOf(context).bottom),
       child: Column(
         mainAxisSize: MainAxisSize.min,
@@ -139,6 +142,9 @@ class _MoveSheetState extends State<_MoveSheet> {
           else if (places.problem case final problem?)
             Padding(padding: const EdgeInsets.only(bottom: 16), child: Text(problem, style: c.body.weight(400)))
           else ...[
+            if (wide)
+              for (final f in _folders) Padding(padding: const EdgeInsets.only(bottom: 6), child: _row(c, f, twice.contains(f)))
+            else
             Flexible(
               child: ConstrainedBox(
                 constraints: const BoxConstraints(maxHeight: 300),
@@ -178,6 +184,7 @@ class _MoveSheetState extends State<_MoveSheet> {
         ],
       ),
     );
+    return wide ? SingleChildScrollView(child: sheet) : sheet;
   }
 
   Widget _row(Palette c, String path, bool twice) {

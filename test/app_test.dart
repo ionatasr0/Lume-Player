@@ -17,6 +17,9 @@ import 'package:lume_mini/look.dart';
 import 'package:lume_mini/pro_eq.dart';
 import 'package:lume_mini/lyrics.dart';
 import 'package:lume_mini/lyrics_glimpse.dart';
+import 'package:lume_mini/lyrics_settings.dart';
+import 'package:lume_mini/move_sheet.dart';
+import 'package:lume_mini/song_editor.dart';
 import 'package:lume_mini/main.dart';
 import 'package:lume_mini/player.dart';
 import 'package:lume_mini/player_screen.dart';
@@ -203,7 +206,7 @@ void main() {
     });
   }
 
-  Future<void> open(WidgetTester tester, {bool music = true, Size size = const Size(1080, 2408), double ratio = 2.625, double bottom = 126}) async {
+  Future<void> open(WidgetTester tester, {bool music = true, Size size = const Size(1080, 2408), double ratio = 2.625, double bottom = 126, FakeViewPadding? insets}) async {
     sent.clear();
     change = null;
     // O que um teste deixou pronto é do relógio falso dele.
@@ -213,7 +216,7 @@ void main() {
     Rest.barsHidden.value = false;
     tester.view.physicalSize = size;
     tester.view.devicePixelRatio = ratio;
-    tester.view.padding = tester.view.viewPadding = FakeViewPadding(top: 80, bottom: bottom);
+    tester.view.padding = tester.view.viewPadding = insets ?? FakeViewPadding(top: 80, bottom: bottom);
     addTearDown(tester.view.reset);
     art = {};
     await tester.runAsync(() async {
@@ -1361,6 +1364,306 @@ void main() {
       await tester.pumpWidget(const SizedBox());
     });
   }
+
+  // ───────── Celular deitado ─────────
+
+  const lyingSize = Size(2408, 1080);
+  const lyingInsets = FakeViewPadding(left: 80, top: 63, bottom: 63);
+
+  void turn(WidgetTester tester, {required bool lying}) {
+    tester.view.physicalSize = lying ? lyingSize : const Size(1080, 2408);
+    tester.view.padding = tester.view.viewPadding = lying ? lyingInsets : const FakeViewPadding(top: 80, bottom: 126);
+  }
+
+  testWidgets('deitado: abas na lateral, grades com mais colunas e o miniplayer solto', (tester) async {
+    await open(tester, size: lyingSize, insets: lyingInsets);
+    await shot(tester, '200-faixas');
+    final screen = tester.view.physicalSize / tester.view.devicePixelRatio;
+    final pill = tester.getRect(find.byKey(shell(tester).spots.mini));
+    expect(pill.width, lessThanOrEqualTo(560));
+    expect(pill.bottom, lessThanOrEqualTo(screen.height - 24));
+    // Os cinco ícones, um embaixo do outro, fora da câmera.
+    final icons = [for (final t in LumeTab.values) tester.getRect(find.bySemanticsLabel(t.label).hitTestable().last)];
+    for (final (i, r) in icons.indexed) {
+      expect(r.left, greaterThanOrEqualTo(80 / 2.625 - 0.1));
+      if (i > 0) expect(r.top, greaterThanOrEqualTo(icons[i - 1].bottom - 0.1));
+    }
+    for (final (i, t) in LumeTab.values.indexed.skip(1)) {
+      await tester.tap(find.bySemanticsLabel(t.label).hitTestable().last);
+      await settle(tester);
+      expect(shell(tester).tab.value, t);
+      await shot(tester, '20$i-${t.name}');
+    }
+    shell(tester).goTo(LumeTab.faixas);
+    await settle(tester);
+    Look.now.change(columns: 3);
+    await settle(tester);
+    await shot(tester, '205-faixas-grade');
+    // Girar com uma aba aberta não troca de aba.
+    shell(tester).goTo(LumeTab.pastas);
+    await settle(tester);
+    turn(tester, lying: false);
+    await settle(tester);
+    expect(shell(tester).tab.value, LumeTab.pastas);
+    expect(shell(tester).pages.page, 2);
+    turn(tester, lying: true);
+    await settle(tester);
+    expect(shell(tester).pages.page, 2);
+  });
+
+  testWidgets('deitado: álbum, artista, playlist, busca, ajustes, menus e folhas', (tester) async {
+    await open(tester, size: lyingSize, insets: lyingInsets);
+    final s = shell(tester);
+    s.openAlbum(s.widget.store.shelves.albums.first.id);
+    await settle(tester);
+    await shot(tester, '210-album');
+    s.openArtist('Marés');
+    await settle(tester);
+    await shot(tester, '211-artista');
+    s.openPlaylist(71);
+    await settle(tester);
+    await shot(tester, '212-playlist');
+    await tester.tap(find.bySemanticsLabel('Mais opções').hitTestable().first);
+    await settle(tester);
+    await shot(tester, '213-menu');
+    s.goTo(LumeTab.faixas);
+    Navigator.of(tester.element(find.byType(Shell)), rootNavigator: true).popUntil((r) => r.isFirst);
+    await settle(tester);
+    s.openSearch();
+    await settle(tester);
+    await shot(tester, '214-busca');
+    s.goTo(LumeTab.faixas);
+    await settle(tester);
+    await tester.tap(find.bySemanticsLabel('Ajustes'));
+    await settle(tester);
+    await shot(tester, '215-ajustes');
+    s.goTo(LumeTab.faixas);
+    await settle(tester);
+    await tester.longPress(find.text('Vidro').hitTestable().first);
+    await settle(tester);
+    await shot(tester, '216-opcoes');
+    await tester.ensureVisible(find.text('Informações'));
+    await tester.pump();
+    await tester.tap(find.text('Informações').hitTestable());
+    await settle(tester);
+    await shot(tester, '217-informacoes');
+  });
+
+  testWidgets('deitado: criar playlist com a gaveta ao lado', (tester) async {
+    await open(tester, size: lyingSize, insets: lyingInsets);
+    shell(tester).editPlaylist(71);
+    await settle(tester);
+    await shot(tester, '220-editor');
+    final drawer = tester.getRect(find.byType(SongDrawer));
+    expect(drawer.left, greaterThan(400));
+    // Tocar na gaveta adiciona.
+    expect(find.textContaining('5 músicas'), findsWidgets);
+    await tester.tap(find.descendant(of: find.byType(SongDrawer), matching: find.text('Vidro')).first);
+    await settle(tester);
+    final list = find.descendant(of: find.byType(PlaylistEditor), matching: find.byType(CustomScrollView)).first;
+    // A playlist rolou até a que entrou.
+    expect(find.descendant(of: list, matching: find.text('Vidro')), findsOneWidget);
+    await tester.drag(list, const Offset(0, 800));
+    await settle(tester);
+    expect(find.textContaining('6 músicas'), findsWidgets);
+    // Levar da playlist para a gaveta tira.
+    final row = tester.getCenter(find.text('Noite adentro').hitTestable().first);
+    final finger = await tester.startGesture(row);
+    await tester.pump(const Duration(milliseconds: 600));
+    for (var i = 1; i <= 6; i++) {
+      await finger.moveTo(Offset.lerp(row, drawer.center, i / 6)!);
+      await tester.pump(const Duration(milliseconds: 40));
+    }
+    await shot(tester, '221-editor-arrastar');
+    await finger.up();
+    await settle(tester);
+    expect(find.textContaining('5 músicas'), findsWidgets);
+    // Girar no meio da edição não perde nada.
+    turn(tester, lying: false);
+    await settle(tester);
+    await shot(tester, '222-editor-em-pe');
+    expect(find.textContaining('5 músicas'), findsWidgets);
+    turn(tester, lying: true);
+    await settle(tester);
+    expect(find.textContaining('5 músicas'), findsWidgets);
+  });
+
+  testWidgets('deitado: levar a música até a aba Playlists', (tester) async {
+    await open(tester, size: lyingSize, insets: lyingInsets);
+    final from = tester.getCenter(find.text('Vidro').hitTestable().first);
+    final to = tester.getCenter(find.bySemanticsLabel('Playlists').hitTestable().last);
+    final finger = await tester.startGesture(from);
+    await tester.pump(const Duration(milliseconds: 600));
+    for (var i = 1; i <= 6; i++) {
+      await finger.moveTo(Offset.lerp(from, to, i / 6)!);
+      await tester.pump(const Duration(milliseconds: 40));
+    }
+    await settle(tester);
+    await shot(tester, '223-bandeja');
+    final spot = tester.getCenter(find.text('Estrada').hitTestable(at: Alignment.center).evaluate().isEmpty ? find.text('Estrada').last : find.text('Estrada').hitTestable().last);
+    await finger.moveTo(Offset((to.dx + spot.dx) / 2, to.dy));
+    await tester.pump(const Duration(milliseconds: 40));
+    await finger.moveTo(spot);
+    await tester.pump(const Duration(milliseconds: 40));
+    await finger.up();
+    await settle(tester);
+    expect(sent.where((c) => c.method == 'add').single.arguments, containsPair('id', 71));
+  });
+
+  testWidgets('deitado: mover, editar, equalizador, ajustes de letra e janelinha', (tester) async {
+    await open(tester, size: lyingSize, insets: lyingInsets);
+    final s = shell(tester);
+    final root = Navigator.of(tester.element(find.byType(Shell)));
+    showMove(s, s.widget.store.songs.first);
+    await settle(tester);
+    await shot(tester, '250-mover');
+    await tester.ensureVisible(find.text('Nova pasta'));
+    await tester.tap(find.text('Nova pasta'));
+    tester.view.viewInsets = const FakeViewPadding(bottom: 560);
+    await settle(tester);
+    await shot(tester, '251-mover-teclado');
+    expect(tester.takeException(), isNull);
+    tester.view.viewInsets = FakeViewPadding.zero;
+    root.pop();
+    await settle(tester);
+    editSong(s, s.widget.store.songs.first);
+    await settle(tester);
+    await shot(tester, '252-editar');
+    root.pop();
+    await settle(tester);
+    root.push(LiftRoute(const ProEqScreen(), name: 'equalizador'));
+    await settle(tester);
+    await shot(tester, '253-equalizador');
+    root.pop();
+    await settle(tester);
+    s.openPage('letras', const LyricsSettings());
+    await settle(tester);
+    await shot(tester, '254-ajustes-letra');
+    expect(tester.takeException(), isNull);
+    messenger.setMockMethodCallHandler(const MethodChannel('lume/flutuante'), (call) async => call.method == 'open' ? <String, Object?>{'file': 'a.flac', 'folder': null, 'bytes': 3145728, 'known': false, 'waiting': 'Noite adentro'} : null);
+    await tester.pumpWidget(const SizedBox());
+    final p = LumePlayer();
+    await tester.pumpWidget(FloatingApp(player: p));
+    p.apply(playing);
+    await settle(tester);
+    await shot(tester, '255-janelinha');
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('deitado: a fila ao lado, e soltar à esquerda toca na hora', (tester) async {
+    await open(tester, size: lyingSize, insets: lyingInsets);
+    shell(tester).openPlayer();
+    await settle(tester);
+    shell(tester).queueSlide.open();
+    await settle(tester);
+    await shot(tester, '224-fila');
+    final grip = tester.getCenter(find.bySemanticsLabel('Mudar a ordem').hitTestable().at(1));
+    final finger = await tester.startGesture(grip);
+    await tester.pump(const Duration(milliseconds: 600));
+    await finger.moveTo(tester.getCenter(find.text('Arraste até aqui')));
+    await tester.pump(const Duration(milliseconds: 200));
+    expect(find.text('Solte para tocar agora'), findsOneWidget);
+    await finger.up();
+    await settle(tester);
+    expect(find.text('Solte para tocar agora'), findsNothing);
+  });
+
+  for (final (name, size, ratio, insets, scale) in const [
+    ('camera', lyingSize, 2.625, lyingInsets, 1.0),
+    ('a14-botoes', lyingSize, 2.8125, FakeViewPadding(left: 80, top: 68, right: 135), 1.0),
+    ('a14-zoom', lyingSize, 3.375, FakeViewPadding(top: 81, right: 162), 1.3),
+    ('pequeno', Size(1280, 720), 2.0, FakeViewPadding(top: 48, right: 96), 1.0),
+    ('tablet', Size(2560, 1600), 2.0, FakeViewPadding(top: 48, bottom: 48), 1.0),
+  ]) {
+    testWidgets('deitado, player e descanso: $name', (tester) async {
+      tester.platformDispatcher.textScaleFactorTestValue = scale;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      answer = _answer(_lyrics());
+      await open(tester, size: size, ratio: ratio, insets: insets);
+      final screen = Rect.fromLTRB(insets.left / ratio, insets.top / ratio, (size.width - insets.right) / ratio, (size.height - insets.bottom) / ratio);
+      void inside(Finder f) {
+        final r = tester.getRect(f);
+        expect(r.left >= screen.left - 0.5 && r.top >= screen.top - 0.5 && r.right <= screen.right + 0.5 && r.bottom <= screen.bottom + 0.5, isTrue, reason: '$f em $r, fora de $screen');
+      }
+
+      shell(tester).openPlayer();
+      player.apply({...playing, 'playing': true, 'positionMs': 60000});
+      await settle(tester);
+      await shot(tester, '230-$name');
+      fits(tester);
+      for (final f in [find.byType(LyricsGlimpse), find.byType(SeekBar), find.bySemanticsLabel('Pausar').hitTestable(), find.bySemanticsLabel('Fechar player').hitTestable(), find.bySemanticsLabel('Abrir a fila').hitTestable()]) {
+        inside(f);
+      }
+      final seek = tester.getRect(find.byType(SeekBar));
+      for (final pane in ['Letras', 'Labs']) {
+        await tester.tap(find.bySemanticsLabel(pane).hitTestable().last);
+        await settle(tester);
+        await shot(tester, '231-$name-$pane');
+        // Os controles não saem do lugar.
+        expect(tester.getRect(find.byType(SeekBar)), seek);
+      }
+      await tester.tap(find.bySemanticsLabel('Player').hitTestable().last);
+      await settle(tester);
+      final rest = shell(tester).rest..enter();
+      await settle(tester);
+      await shot(tester, '232-$name-descanso');
+      expect(rest.on, isTrue);
+      fits(tester);
+      inside(find.byType(SeekBar));
+      inside(find.byType(LyricsGlimpse));
+      rest.leave();
+      await settle(tester);
+      expect(tester.getRect(find.byType(SeekBar)), seek);
+      Rest.amoled.value = true;
+      rest.enter();
+      await settle(tester);
+      await shot(tester, '233-$name-amoled');
+      for (final c in await colors(tester, [Offset(screen.right - 3, 3), Offset(screen.right - 3, size.height / ratio - 3)])) {
+        expect(c, const Color(0xFF000000));
+      }
+      inside(find.byType(SeekBar));
+      await tester.pumpWidget(const SizedBox());
+    });
+  }
+
+  testWidgets('girar com o player aberto e no descanso: tudo continua', (tester) async {
+    final rest = await openPlaying(tester, lyrics: _lyrics());
+    turn(tester, lying: true);
+    await settle(tester);
+    expect(shell(tester).playerSlide.covering, isTrue);
+    fits(tester);
+    await tester.tap(find.bySemanticsLabel('Letras').hitTestable().last);
+    await settle(tester);
+    turn(tester, lying: false);
+    await settle(tester);
+    expect(find.byType(KaraokeLine), findsWidgets);
+    await tester.tap(find.text('Player'));
+    await settle(tester);
+    rest.enter();
+    await settle(tester);
+    turn(tester, lying: true);
+    await settle(tester);
+    expect(rest.on, isTrue);
+    await shot(tester, '240-descanso-girado');
+    fits(tester);
+    turn(tester, lying: false);
+    await settle(tester);
+    expect(rest.on, isTrue);
+    await shot(tester, '241-descanso-de-volta');
+    fits(tester);
+    // Descer o player deitado volta para o miniplayer.
+    rest.leave();
+    turn(tester, lying: true);
+    await settle(tester);
+    shell(tester).playerSlide.close();
+    await tester.pump(const Duration(milliseconds: 16));
+    await tester.pump(const Duration(milliseconds: 120));
+    await shot(tester, '242-voo');
+    await settle(tester);
+    expect(shell(tester).playerSlide.shown, isFalse);
+    await tester.pumpWidget(const SizedBox());
+  });
 
   Map<Object?, Object?> lastSet() => sent.lastWhere((c) => c.method == 'set').arguments as Map;
 

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import 'dock.dart';
 import 'icons.dart';
+import 'landscape.dart';
 import 'look.dart';
 import 'order.dart';
 import 'player.dart';
@@ -68,7 +69,7 @@ class _CollectionTabState extends State<CollectionTab> with AutomaticKeepAliveCl
         final artists = look.artists;
         final list = _arranged();
         int columns() => Look.now.artists ? Look.now.artistColumns : Look.now.albumColumns;
-        final n = columns();
+        final n = columnsFor(context, columns());
         final width = (MediaQuery.sizeOf(context).width - 40 - 14 * (n - 1)) / n;
         return Rolling(
           builder: (context, physics) => CustomScrollView(

@@ -9,6 +9,7 @@ import 'diary.dart';
 import 'flight.dart';
 import 'icons.dart';
 import 'labs_panel.dart';
+import 'landscape.dart';
 import 'lyrics_feed.dart';
 import 'lyrics_glimpse.dart';
 import 'lyrics_panel.dart';
@@ -60,6 +61,15 @@ class PlayerScreen extends StatefulWidget {
     return Size(screen.width, min(max(bottom - coverTop(context), 140), screen.width));
   }
 
+  /// Deitado, a capa ocupa a altura toda do lado esquerdo, ao lado da câmera.
+  static Rect _side(BuildContext context) {
+    final screen = MediaQuery.sizeOf(context);
+    final insets = MediaQuery.viewPaddingOf(context);
+    return Rect.fromLTWH(insets.left, 0, min(screen.height, (screen.width - insets.horizontal) * 0.46), screen.height);
+  }
+
+  static Rect coverRect(BuildContext context) => landscape(context) ? _side(context) : Offset(0, coverTop(context)) & coverSize(context);
+
   @override
   State<PlayerScreen> createState() => _PlayerScreenState();
 }
@@ -82,13 +92,19 @@ class PlayerTopBar extends StatelessWidget {
         builder: (context, _) => switch (player.current?.song) { null => const SizedBox.shrink(), final song => _bar(context, song) },
       ),
     );
-    return DragDown(
+    final wide = landscape(context);
+    final insets = MediaQuery.viewPaddingOf(context);
+    return Padding(
+      // Deitado, só em cima do lado direito: a capa fica livre.
+      padding: wide ? EdgeInsets.only(left: PlayerScreen._side(context).right, right: insets.right) : EdgeInsets.zero,
+      child: DragDown(
       slide: slide,
       child: AnimatedBuilder(
         animation: Listenable.merge([slide.position, rest]),
         // Só aparece quando a capa, no caminho dela, já passou por aqui. No descanso, some.
         builder: (context, child) => Opacity(opacity: ((slide.position.value - 0.6) / 0.35).clamp(0.0, 1.0) * max(0, 1 - rest.value * 1.8), child: child),
         child: RepaintBoundary(child: bar),
+      ),
       ),
     );
   }
@@ -105,6 +121,10 @@ class PlayerTopBar extends StatelessWidget {
             width: 92,
             child: Align(alignment: Alignment.centerLeft, heightFactor: 1, child: Btn(Glyphs.chevronDown, 'Fechar player', slide.close, iconSize: 22)),
           ),
+          // Deitado, no meio ficam Player, Letras e Labs.
+          if (landscape(context))
+            const Spacer()
+          else
           Expanded(
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 8),
@@ -199,9 +219,6 @@ class _PlayerScreenState extends State<PlayerScreen> {
       );
 
   Widget _screen(BuildContext context, Song song) {
-    final padding = MediaQuery.viewPaddingOf(context);
-    final player = widget.player;
-    final clock = widget.slide.clock;
     return Stack(
       fit: StackFit.expand,
       children: [
@@ -215,11 +232,15 @@ class _PlayerScreenState extends State<PlayerScreen> {
           slide: widget.slide,
           child: _Drifting(
             rest: widget.rest,
-            child: Column(
-            children: [
-              // Só a parte de cima troca de painel: a barra de tempo e os botões ficam no lugar.
-              Expanded(
-                child: AnimatedSwitcher(
+            child: landscape(context) ? _lying(context, song) : _standing(context, song),
+          ),
+        ),
+      ],
+    );
+  }
+
+  /// A capa e, no lugar dela, Letras e Labs.
+  Widget _panes(Widget child) => AnimatedSwitcher(
                   duration: const Duration(milliseconds: 340),
                   switchInCurve: Curves.linear,
                   layoutBuilder: (now, before) => Stack(fit: StackFit.expand, children: [...before, ?now]),
@@ -235,12 +256,17 @@ class _PlayerScreenState extends State<PlayerScreen> {
                       ),
                     );
                   },
-                  child: KeyedSubtree(
-                    key: ValueKey(_pane),
-                    child: _pane == _Pane.player ? _coverPane(context, song) : _smallPane(context, song, _pane),
-                  ),
-                ),
-              ),
+                  child: KeyedSubtree(key: ValueKey(_pane), child: child),
+                );
+
+  Widget _standing(BuildContext context, Song song) {
+    final padding = MediaQuery.viewPaddingOf(context);
+    final player = widget.player;
+    final clock = widget.slide.clock;
+    return Column(
+            children: [
+              // Só a parte de cima troca de painel: a barra de tempo e os botões ficam no lugar.
+              Expanded(child: _panes(_pane == _Pane.player ? _coverPane(context, song) : _smallPane(context, song))),
               Padding(
                 padding: EdgeInsets.fromLTRB(24, 0, 24, padding.bottom),
                 child: Column(
@@ -255,12 +281,76 @@ class _PlayerScreenState extends State<PlayerScreen> {
                 ),
               ),
             ],
+    );
+  }
+
+  /// Deitado: a capa (ou a letra, ou o Labs) à esquerda; à direita, o nome e os controles, sempre no lugar.
+  Widget _lying(BuildContext context, Song song) {
+    final padding = MediaQuery.viewPaddingOf(context);
+    final clock = widget.slide.clock;
+    final side = PlayerScreen._side(context);
+    final cover = _pane == _Pane.player;
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        Positioned.fromRect(
+          rect: side,
+          child: _panes(
+            cover
+                ? _SideCover(rest: widget.rest, child: Landing(slide: widget.slide, spots: widget.spots, big: true, child: RepaintBoundary(child: _RestingCover(song: song, rest: _rest))))
+                : Padding(
+                    padding: EdgeInsets.fromLTRB(20, padding.top + 8, 0, _pane == _Pane.labs ? padding.bottom : 0),
+                    child: _panel(song),
+                  ),
           ),
+        ),
+        Positioned(
+          left: side.right,
+          right: padding.right,
+          top: padding.top,
+          bottom: padding.bottom,
+          child: Column(
+            children: [
+              Fold(
+                _rest,
+                child: Padding(padding: const EdgeInsets.fromLTRB(66, 4, 112, 0), child: Enter(clock: clock, distance: 30, child: _PaneBar(pane: _pane, onPick: _show))),
+              ),
+              Expanded(
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(24, 2, 24, 8),
+                  child: LayoutBuilder(
+                    // Tela baixa ou letra grande: tudo encolhe junto, em vez de passar da borda.
+                    builder: (context, box) => FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: SizedBox(
+                        width: max(box.maxWidth, MediaQuery.textScalerOf(context).scale(320)),
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Stack(
+                              alignment: Alignment.bottomLeft,
+                              children: [
+                                // Fora da capa o lugar do nome continua do mesmo tamanho: os controles não saem do lugar.
+                                Visibility.maintain(visible: cover, child: Enter(clock: clock, distance: 30, child: _titleBlock(context, song))),
+                                if (!cover) _smallHead(context, song),
+                              ],
+                            ),
+                            Enter(clock: clock, index: 1, distance: 30, child: Transport(player: widget.player, song: song, rest: _rest, low: true)),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ],
           ),
         ),
       ],
     );
   }
+
+  Widget _panel(Song song) => _pane == _Pane.letras ? LyricsPanel(player: widget.player, song: song, feed: _feed) : PlayerLabs(player: widget.player);
 
   Widget _coverPane(BuildContext context, Song song) => CustomMultiChildLayout(
         delegate: _CoverLayout(widget.rest, MediaQuery.viewPaddingOf(context).top, PlayerScreen.coverTop(context), PlayerScreen.coverSize(context)),
@@ -280,13 +370,21 @@ class _PlayerScreenState extends State<PlayerScreen> {
       );
 
   /// Cabeçalho pequeno de Letras e Labs.
-  Widget _smallPane(BuildContext context, Song song, _Pane pane) {
-    final c = context.c;
-    return Padding(
+  Widget _smallPane(BuildContext context, Song song) => Padding(
       padding: EdgeInsets.fromLTRB(24, MediaQuery.viewPaddingOf(context).top + 60, 24, 0),
       child: Column(
         children: [
-          Row(
+          _smallHead(context, song),
+          Expanded(
+            child: _panel(song),
+          ),
+        ],
+      ),
+    );
+
+  Widget _smallHead(BuildContext context, Song song) {
+    final c = context.c;
+    return Row(
             children: [
               SizedBox.square(dimension: 48, child: Landing(slide: widget.slide, spots: widget.spots, big: false, child: Cover(song, radius: 12))),
               const SizedBox(width: 12),
@@ -301,15 +399,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
               ),
               _titleButtons(context, song),
             ],
-          ),
-          Expanded(
-            child: pane == _Pane.letras
-                ? LyricsPanel(player: widget.player, song: song, feed: _feed)
-                : PlayerLabs(player: widget.player),
-          ),
-        ],
-      ),
-    );
+          );
   }
 
   Widget _titleBlock(BuildContext context, Song song) {
@@ -318,6 +408,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
+        LyricsGlimpse(player: widget.player, song: song, feed: _feed, rest: _rest, onOpen: () => _show(_Pane.letras)),
         Row(
           children: [
             Expanded(
@@ -349,7 +440,6 @@ class _PlayerScreenState extends State<PlayerScreen> {
         ),
         if (widget.player.error != null)
           Padding(padding: const EdgeInsets.only(top: 6), child: Text(widget.player.error!, maxLines: 2, overflow: TextOverflow.ellipsis, style: c.small.copyWith(color: const Color(0xFFFFB4AB)))),
-        LyricsGlimpse(player: widget.player, song: song, feed: _feed, rest: _rest, onOpen: () => _show(_Pane.letras)),
       ],
     );
   }
@@ -473,6 +563,21 @@ class _CoverLayout extends MultiChildLayoutDelegate {
   bool shouldRelayout(_CoverLayout old) => old.inset != inset || old.top != top || old.cover != cover;
 }
 
+/// Deitado a capa já está no lugar; só no jeito AMOLED ela encolhe um pouco, para poder passear.
+class _SideCover extends StatelessWidget {
+  const _SideCover({required this.rest, required this.child});
+
+  final Rest rest;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => AnimatedBuilder(
+        animation: rest.care,
+        child: child,
+        builder: (context, child) => Padding(padding: EdgeInsets.all(Rest.amoled.value ? 16 * Curves.easeInOutCubic.transform(rest.progress.value) : 0), child: child),
+      );
+}
+
 /// A capa de sempre, com as bordas dissolvidas; no descanso, a inteira e nítida surge por cima dela.
 class _RestingCover extends StatefulWidget {
   const _RestingCover({required this.song, required this.rest});
@@ -507,7 +612,7 @@ class _RestingCoverState extends State<_RestingCover> with SingleTickerProviderS
 
   @override
   Widget build(BuildContext context) {
-    final soft = ArtFader(song: widget.song, load: Artwork.cover, duration: const Duration(milliseconds: 420));
+    final soft = ArtFader(song: widget.song, token: Artwork.shape, load: Artwork.cover, duration: const Duration(milliseconds: 420));
     final whole = ArtFader(song: widget.song, load: Artwork.whole, duration: const Duration(milliseconds: 420), fit: BoxFit.contain, onShown: (_) => _arrived.forward());
     return AnimatedBuilder(
       animation: Listenable.merge([widget.rest, _arrived]),
@@ -644,20 +749,23 @@ class SoundLine extends StatelessWidget {
 
 /// Linha do som, barra de tempo e os cinco botões.
 class Transport extends StatelessWidget {
-  const Transport({super.key, required this.player, required this.song, required this.rest});
+  const Transport({super.key, required this.player, required this.song, required this.rest, this.low = false});
 
   final LumePlayer player;
   final Song song;
   final Animation<double> rest;
+
+  /// Mais baixo, para o celular deitado.
+  final bool low;
 
   @override
   Widget build(BuildContext context) {
     final c = context.c;
     return Column(
       children: [
-        Fold(rest, child: Padding(padding: const EdgeInsets.only(top: 4), child: SoundLine(player: player, song: song))),
+        Fold(rest, child: Padding(padding: EdgeInsets.only(top: low ? 0 : 4), child: SoundLine(player: player, song: song))),
         SeekBar(player: player, song: song, rest: rest),
-        Fold(rest, child: Padding(padding: const EdgeInsets.only(top: 8), child: _Snug(width: 288, child: Row(
+        Fold(rest, child: Padding(padding: EdgeInsets.only(top: low ? 0 : 8), child: _Snug(width: 288, child: Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
             Btn(Glyphs.shuffle, player.shuffled ? 'Aleatório, ligado' : 'Aleatório, desligado', player.toggleShuffle, size: 48, iconSize: 22, color: player.shuffled ? c.accent : _warm),
@@ -666,7 +774,7 @@ class Transport extends StatelessWidget {
               player.playing ? Glyphs.pause : Glyphs.play,
               player.playing ? 'Pausar' : 'Tocar',
               player.toggle,
-              size: 80,
+              size: low ? 64 : 80,
               iconSize: 30,
               bg: c.text,
               color: const Color(0xFF140D0A),
@@ -853,7 +961,7 @@ class _PaneBar extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(4),
       decoration: BoxDecoration(color: _on(0.07), borderRadius: Corner.segment),
-      child: Row(
+      child: LayoutBuilder(builder: (context, box) => Row(
         spacing: 4,
         children: [
           for (final p in _Pane.values)
@@ -872,8 +980,11 @@ class _PaneBar extends StatelessWidget {
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
                         Drawn(p.glyph, size: 20, color: p == pane ? c.accentInk : _on(0.9)),
-                        const SizedBox(width: 7),
-                        Flexible(child: Text(p.label, maxLines: 1, style: c.button.copyWith(fontSize: 13.5, color: p == pane ? c.accentInk : _on(0.9)))),
+                        // No aperto, só o desenho.
+                        if (box.maxWidth >= 250) ...[
+                          const SizedBox(width: 7),
+                          Flexible(child: Text(p.label, maxLines: 1, style: c.button.copyWith(fontSize: 13.5, color: p == pane ? c.accentInk : _on(0.9)))),
+                        ],
                       ],
                     ),
                   ),
@@ -881,7 +992,7 @@ class _PaneBar extends StatelessWidget {
               ),
             ),
         ],
-      ),
+      )),
     );
   }
 }

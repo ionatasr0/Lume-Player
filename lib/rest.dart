@@ -349,12 +349,15 @@ class _SteadyInsetsState extends State<SteadyInsets> {
     final data = MediaQuery.of(context);
     if (!_hold || data.size != _size) _known = data.viewPadding;
     _size = data.size;
-    final top = max(_known.top, data.viewPadding.top), bottom = max(_known.bottom, data.viewPadding.bottom);
+    final now = data.viewPadding;
+    final top = max(_known.top, now.top), bottom = max(_known.bottom, now.bottom);
+    // Com o celular deitado, a câmera e os botões ficam dos lados.
+    final left = max(_known.left, now.left), right = max(_known.right, now.right);
     return MediaQuery(
       data: data.copyWith(
-        viewPadding: data.viewPadding.copyWith(top: top, bottom: bottom),
+        viewPadding: EdgeInsets.fromLTRB(left, top, right, bottom),
         // Com o teclado aberto o recuo de baixo é mesmo zero.
-        padding: data.padding.copyWith(top: top, bottom: data.viewInsets.bottom > 0 ? data.padding.bottom : bottom),
+        padding: EdgeInsets.fromLTRB(left, top, right, data.viewInsets.bottom > 0 ? data.padding.bottom : bottom),
       ),
       child: widget.child,
     );

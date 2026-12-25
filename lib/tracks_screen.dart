@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'diary.dart';
 import 'dock.dart';
 import 'icons.dart';
+import 'landscape.dart';
 import 'look.dart';
 import 'menu.dart';
 import 'motion.dart';
@@ -85,7 +86,8 @@ class _TracksScreenState extends State<TracksScreen> with SingleTickerProviderSt
     if (_folder != null && folders.every((f) => f.path != _folder)) _folder = null;
     final songs = _arranged();
     final from = folders.where((f) => f.path == _folder).firstOrNull?.name ?? 'Todas as músicas';
-    final columns = Look.now.columns;
+    final chosen = Look.now.columns;
+    final columns = columnsFor(context, chosen);
 
     void play(int start) => widget.player.playSongs(songs, start: start, from: from);
     // Só os primeiros entram em cascata, e só na abertura do app.
@@ -110,11 +112,11 @@ class _TracksScreenState extends State<TracksScreen> with SingleTickerProviderSt
             crossAxisCount: columns,
             crossAxisSpacing: 14,
             mainAxisSpacing: 18,
-            mainAxisExtent: width + SongTile.textHeight(context, small: columns == 4),
+            mainAxisExtent: width + SongTile.textHeight(context, small: chosen == 4),
           ),
           itemCount: songs.length,
           itemBuilder: (context, i) {
-            final tile = SongTile(player: widget.player, song: songs[i], small: columns == 4, onTap: () => play(i));
+            final tile = SongTile(player: widget.player, song: songs[i], small: chosen == 4, onTap: () => play(i));
             return i < 8 ? enter(2 + i ~/ 2, tile) : tile;
           },
         ),

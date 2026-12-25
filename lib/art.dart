@@ -43,6 +43,12 @@ class Artwork {
   /// Tamanho da capa do player em pixels de verdade; a tela informa antes de pedir.
   static Size coverSize = const Size(1080, 1080);
 
+  /// Com o celular deitado, são os lados da capa que se dissolvem.
+  static bool sideways = false;
+
+  /// Muda quando o celular gira: a capa precisa ser montada de novo.
+  static Object get shape => (coverSize, sideways);
+
   /// A capa inteira, nítida até a borda e na proporção dela, para o modo de descanso.
   static Future<Baked> whole(Song song) => _wholes.get(_key(song), () => _bakeCover(song, Library.art(song, 1024), null, const [0, 1], const [_full, _full]));
 
@@ -78,7 +84,8 @@ class Artwork {
   }
 
   static Future<Baked> cover(Song song) =>
-      _covers.get(_key(song), () => _bakeCover(song, Library.art(song, 1024), coverSize, const [0, 0.07, 0.7, 1], const [_clear, _full, _full, _clear]));
+      _covers.get((_key(song), shape), () => _bakeCover(song, Library.art(song, 1024), coverSize, const [0, 0.07, 0.7, 1], const [_clear, _full, _full, _clear], sideways: sideways));
+
   /// Com [file], a foto escolhida no lugar da capa da música.
   static Future<Baked> backdrop(Song song, {String? file}) => _backdrops.get(file ?? _key(song), () => _bakeBackdrop(song, file));
 
@@ -86,13 +93,14 @@ class Artwork {
   static Object _key(Song song) => (song.id, song.modified);
 
   /// A capa do alto de um álbum, artista ou pasta: só a borda de baixo se dissolve. Com [mix], um
-  /// quadrado de quatro capas dessas músicas. Com [file], a foto escolhida para a playlist.
-  static Future<Baked> hero(Song song, {List<Song>? mix, String? file}) {
+  /// quadrado de quatro capas dessas músicas. Com [file], a foto escolhida para a playlist. Sem [soft], a
+  /// borda fica inteira.
+  static Future<Baked> hero(Song song, {List<Song>? mix, String? file, bool soft = true}) {
     final side = min(coverSize.width, 800.0);
-    Future<Baked> make(Future<Uint8List?> art) => _bakeCover(song, art, Size.square(side), const [0, 0.8, 1], const [_full, _full, _clear]);
-    if (file != null) return _heroes.get(file, () => make(File(file).readAsBytes().then<Uint8List?>((b) => b).catchError((Object _) => null)));
-    if (mix == null) return _heroes.get(_key(song), () => make(Library.art(song, 1024)));
-    return _heroes.get(Library.mosaicKey(mix), () => make(Library.mosaic(mix)));
+    Future<Baked> make(Future<Uint8List?> art) => _bakeCover(song, art, Size.square(side), const [0, 0.8, 1], [_full, _full, soft ? _clear : _full]);
+    if (file != null) return _heroes.get((file, soft), () => make(File(file).readAsBytes().then<Uint8List?>((b) => b).catchError((Object _) => null)));
+    if (mix == null) return _heroes.get((_key(song), soft), () => make(Library.art(song, 1024)));
+    return _heroes.get((Library.mosaicKey(mix), soft), () => make(Library.mosaic(mix)));
   }
 
   static const _clear = Color(0x00000000);
@@ -114,7 +122,7 @@ class Artwork {
     _backdrops.clear();
   }
 
-  static Future<Baked> _bakeCover(Song song, Future<Uint8List?> loading, Size? wanted, List<double> stops, List<Color> fade) async {
+  static Future<Baked> _bakeCover(Song song, Future<Uint8List?> loading, Size? wanted, List<double> stops, List<Color> fade, {bool sideways = false}) async {
     final bytes = await loading;
     final art = bytes == null ? null : await _open(bytes);
     // Sem tamanho pedido, o da própria capa, até a largura da tela.
@@ -139,7 +147,7 @@ class Artwork {
         area,
         Paint()
           ..blendMode = BlendMode.dstIn
-          ..shader = LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, stops: stops, colors: fade).createShader(area),
+          ..shader = LinearGradient(begin: sideways ? Alignment.centerLeft : Alignment.topCenter, end: sideways ? Alignment.centerRight : Alignment.bottomCenter, stops: stops, colors: fade).createShader(area),
       );
       canvas.restore();
     });

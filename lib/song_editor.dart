@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import 'icons.dart';
+import 'landscape.dart';
 import 'library.dart';
 import 'look.dart';
 import 'pictures.dart';
@@ -12,7 +13,7 @@ import 'widgets.dart';
 
 /// "Editar informações", por cima de tudo, também do player.
 void editSong(ShellState shell, Song song) => Navigator.of(shell.context, rootNavigator: true).push(
-      LiftRoute(Tinted(palette: Look.now.palette, child: SongEditor(shell, song)), name: 'editar'),
+      LiftRoute(Tinted(palette: Look.now.palette, child: Sides(child: SongEditor(shell, song))), name: 'editar'),
     );
 
 class SongEditor extends StatefulWidget {

@@ -38,11 +38,16 @@ class DrawerMotion extends ChangeNotifier {
   double get now => height.value.clamp(_closed, max(_closed, _full));
 
   /// 0 fechada, 1 na metade ou mais.
-  double get opened => _half <= _closed ? 0 : ((now - _closed) / (_half - _closed)).clamp(0.0, 1.0);
+  double get opened => fixed ? 1 : _half <= _closed ? 0 : ((now - _closed) / (_half - _closed)).clamp(0.0, 1.0);
+
+  /// Deitado, ela não sobe nem desce: fica sempre aberta, ao lado da playlist.
+  bool fixed = false;
 
   /// As paradas, em pontos. Muda com a tela e com o miniplayer.
-  void measure({required double closed, required double half, required double full}) {
-    if (closed == _closed && half == _half && full == _full) return;
+  void measure({required double closed, required double half, required double full, bool fixed = false}) {
+    if (closed == _closed && half == _half && full == _full && fixed == this.fixed) return;
+    this.fixed = fixed;
+    if (fixed) stop = DrawerStop.half;
     final first = _full == 0;
     _closed = closed;
     _half = half;
@@ -52,6 +57,7 @@ class DrawerMotion extends ChangeNotifier {
   }
 
   Future<void> settle(DrawerStop to, [double velocity = 0]) async {
+    if (fixed) to = DrawerStop.half;
     _held = byList = false;
     final changed = to != stop;
     stop = to;
@@ -70,7 +76,7 @@ class DrawerMotion extends ChangeNotifier {
     }
   }
 
-  void toggle() => settle(stop == DrawerStop.closed ? DrawerStop.half : DrawerStop.closed);
+  void toggle() => fixed ? null : settle(stop == DrawerStop.closed ? DrawerStop.half : DrawerStop.closed);
 
   void grab() {
     _held = true;
@@ -143,11 +149,12 @@ class Cells {
   const Cells({required this.columns, required this.size, this.left = 0, this.gapX = 0, this.gapY = 0});
 
   /// Uma linha por item na largura toda, ou quatro quadradinhos por linha.
-  factory Cells.of(BuildContext context, {required bool grid, required double row}) {
-    final width = MediaQuery.sizeOf(context).width;
+  factory Cells.of(BuildContext context, {required bool grid, required double row, required double width}) {
     if (!grid) return Cells(columns: 1, size: Size(width, row));
-    final side = (width - 2 * 16 - 3 * 8) / 4;
-    return Cells(columns: 4, size: Size(side, side + 6 + lineHeight(context, context.c.tiny)), left: 16, gapX: 8, gapY: 8);
+    // Deitado sobra largura: mais quadradinhos por linha, do mesmo tamanho.
+    final columns = max(4, width ~/ 100);
+    final side = (width - 2 * 16 - (columns - 1) * 8) / columns;
+    return Cells(columns: columns, size: Size(side, side + 6 + lineHeight(context, context.c.tiny)), left: 16, gapX: 8, gapY: 8);
   }
 
   final int columns;
@@ -308,6 +315,7 @@ class SongDrawer extends StatelessWidget {
     required this.title,
     required this.hot,
     required this.bottom,
+    required this.width,
     required this.onToggle,
   });
 
@@ -324,6 +332,7 @@ class SongDrawer extends StatelessWidget {
 
   /// Espaço embaixo, do miniplayer e da barra do Android.
   final double bottom;
+  final double width;
   final ValueChanged<List<Song>> onToggle;
 
   static const head = 56.0;
@@ -336,7 +345,7 @@ class SongDrawer extends StatelessWidget {
     const top = BorderRadius.vertical(top: Radius.circular(18));
     return AnimatedBuilder(
       animation: motion.height,
-      builder: (context, child) => SizedBox(height: motion.now, child: child),
+      builder: (context, child) => SizedBox(width: width, height: motion.now, child: child),
       child: RepaintBoundary(
         child: AnimatedContainer(
           duration: const Duration(milliseconds: 160),
@@ -391,7 +400,7 @@ class SongDrawer extends StatelessWidget {
             focus.unfocus();
             motion.toggle();
           },
-          label: motion.stop == DrawerStop.closed ? 'Abrir a gaveta de músicas' : 'Fechar a gaveta de músicas',
+          label: motion.fixed ? null : motion.stop == DrawerStop.closed ? 'Abrir a gaveta de músicas' : 'Fechar a gaveta de músicas',
           radius: BorderRadius.zero,
           child: SizedBox(
             height: head,
@@ -399,6 +408,7 @@ class SongDrawer extends StatelessWidget {
               maxScaleFactor: 1.3,
               child: Stack(
                 children: [
+                  if (!motion.fixed)
                   Align(
                     alignment: Alignment.topCenter,
                     child: Container(margin: const EdgeInsets.only(top: 8), width: 38, height: 4, decoration: BoxDecoration(color: c.faint, borderRadius: BorderRadius.circular(2))),
@@ -421,6 +431,7 @@ class SongDrawer extends StatelessWidget {
                           child: Text('${chosen.length} na playlist', key: ValueKey(chosen.length), style: c.tiny),
                         ),
                         const SizedBox(width: 8),
+                        if (!motion.fixed)
                         AnimatedBuilder(
                           animation: motion.height,
                           builder: (context, child) => Transform.rotate(angle: (1 - motion.opened) * pi, child: child),
@@ -530,7 +541,7 @@ class SongDrawer extends StatelessWidget {
 
   Widget _list(BuildContext context, List<Pick> shown) {
     final grid = picks.asGrid;
-    final cells = Cells.of(context, grid: grid, row: rowOf(context));
+    final cells = Cells.of(context, grid: grid, row: rowOf(context), width: width);
     final keyboard = MediaQuery.viewInsetsOf(context).bottom;
     return Rolling(
       builder: (context, physics) => GridView.builder(
@@ -557,7 +568,7 @@ class SongDrawer extends StatelessWidget {
     if (box == null || motion.opened == 0) return null;
     final local = box.globalToLocal(finger);
     if (!(Offset.zero & box.size).contains(local)) return null;
-    final cells = Cells.of(context, grid: picks.asGrid, row: rowOf(context));
+    final cells = Cells.of(context, grid: picks.asGrid, row: rowOf(context), width: width);
     final scrolled = Offset(0, picks.scroll.offset);
     final i = cells.hit(local + scrolled, picks.shown.length);
     return i == null ? null : (pick: picks.shown[i], at: box.localToGlobal(cells.at(i) - scrolled) & cells.size);

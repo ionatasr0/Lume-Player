@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:flutter/material.dart';
 
 import 'delete_song.dart';
@@ -98,10 +100,11 @@ class _MenuPlace extends SingleChildLayoutDelegate {
 
   @override
   Offset getPositionForChild(Size size, Size child) {
-    final x = anchor.left + child.width <= size.width - 8 ? anchor.left : anchor.right - child.width;
+    final least = padding.left + 8, most = size.width - padding.right - 8 - child.width;
+    final x = anchor.left <= most ? anchor.left : anchor.right - child.width;
     final bottom = size.height - padding.bottom - 8 - child.height;
     final y = anchor.bottom <= bottom ? anchor.bottom : anchor.top - child.height;
-    return Offset(x.clamp(8, size.width - child.width - 8), y.clamp(padding.top + 8, bottom));
+    return Offset(x.clamp(least, max(least, most)), y.clamp(padding.top + 8, bottom));
   }
 
   @override
